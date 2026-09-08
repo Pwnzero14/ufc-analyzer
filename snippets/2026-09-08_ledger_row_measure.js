@@ -9,6 +9,15 @@
  * opponent name), so the number that matters is the max across ALL rows, not
  * the row on screen.
  *
+ * v2 — v1 WAS BROKEN AND ITS SLACK COLUMN WAS MEANINGLESS. It used
+ * cell.scrollWidth, but a grid item whose content fits reports its own TRACK
+ * width, so "widest content" came back exactly equal to "given" on all nine
+ * tracks and every slack read 0. It measured the box, not the ink.
+ *
+ * v2 measures the ink with a Range over each cell's contents, which reports the
+ * union of the text rectangles and ignores the box entirely. The emptiness
+ * counts in v1 were always sound — only the width comparison was junk.
+ *
  * Open Data -> Placed with an event EXPANDED, then paste into the ANALYZER console.
  */
 (() => {
@@ -28,8 +37,16 @@
     kids.forEach((k, i) => {
       if (i >= need.length) return;
       const t = k.textContent.trim();
-      // scrollWidth is the laid-out content; for a flex/grid cell measure the inner run
-      const w = Math.max(k.scrollWidth, ...[...k.children].map((c) => c.getBoundingClientRect().width || 0));
+      // INK, not box. A Range over the cell's contents reports the union of the
+      // text/element rectangles, which is what the column actually needs; the
+      // cell's own scrollWidth just echoes the track back at you.
+      let w = 0;
+      if (t || k.children.length) {
+        const rg = document.createRange();
+        rg.selectNodeContents(k);
+        w = rg.getBoundingClientRect().width || 0;
+        rg.detach?.();
+      }
       if (w > need[i]) need[i] = w;
       if (t) filled[i]++;
     });
