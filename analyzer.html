@@ -34019,7 +34019,14 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    overridden and their track lists are historical, which is why 317's base
    still lists 10 tracks against 11 children. Editing a dead rule would have
    looked like a fix and changed nothing. Same failure shape as GLOW-UP 363,
-   which shipped past </style> and never parsed at all.
+   which shipped outside the stylesheet and never parsed at all.
+
+   NEVER write the closing style tag as a literal inside this sheet, not even in
+   a comment. The HTML parser does not know CSS comments exist — it scans the
+   raw text for that tag and ENDS the stylesheet at the first one it finds. The
+   first draft of this very block said it in prose, terminated the sheet from
+   inside a comment, dumped the rest of the CSS onto the page as visible text
+   and killed every rule below it. Say "the closing style tag" in words.
 
    Child count is now 9 / 8 / 7 across the breakpoints, against 9 children with
    .plc-tag hidden under 1500 and .bps-vs hidden under 1180. Verified: nothing

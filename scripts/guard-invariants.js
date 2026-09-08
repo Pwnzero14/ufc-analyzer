@@ -61,6 +61,35 @@ if (!/"unlimitedStorage"/.test(read('manifest.json'))) {
   failures.push('manifest.json\n    -> "unlimitedStorage" permission missing. The archive is 6.4MB and growing;\n       the default 10MB quota silently rejects writes once reached.');
 }
 
+// 5 - the stylesheet must actually parse (2026-09-08). Two failures in two
+// sessions, both silent to tsc because CSS is not compiled, only served:
+// GLOW-UP 363 appended a block AFTER the closing html tag (never parsed), and
+// GLOW-UP 365 wrote the closing style tag as a literal inside a CSS comment.
+// The HTML parser does not know CSS comments exist - it scans raw text for that
+// tag and ends the stylesheet at the first one, so the rest of the CSS rendered
+// on the page as visible text and every rule below it died.
+{
+  const html = read('analyzer.html');
+  const opens = (html.match(/<style\b/gi) || []).length;
+  const closes = (html.match(/<\/style\s*>/gi) || []).length;
+  if (opens !== closes) {
+    failures.push('analyzer.html\n    -> ' + opens + ' <style> vs ' + closes + ' closing tags. An unbalanced sheet\n       dumps CSS onto the page as text and kills every rule after the break.');
+  }
+  const lastClose = html.toLowerCase().lastIndexOf('</style');
+  const headEnd = html.toLowerCase().indexOf('</head');
+  if (lastClose < 0 || headEnd < 0 || lastClose > headEnd) {
+    failures.push('analyzer.html\n    -> the stylesheet does not close before </head>. CSS outside the sheet\n       is served but never parsed - a clean tsc build proves nothing here.');
+  }
+  const htmlEnd = html.toLowerCase().lastIndexOf('</html');
+  const styleStart = html.toLowerCase().indexOf('<style');
+  if (htmlEnd >= 0 && styleStart >= 0 && lastClose > 0) {
+    const trailing = html.slice(htmlEnd);
+    if (/[{};]\s*$/.test(trailing.replace(/<\/html\s*>/i, '').trim())) {
+      failures.push('analyzer.html\n    -> CSS-looking text appears AFTER the closing html tag. That is where\n       GLOW-UP 363 shipped 8 dead levels.');
+    }
+  }
+}
+
 if (failures.length) {
   console.error('\nX ' + failures.length + ' invariant violation(s) - each of these was a real bug once.\n');
   failures.forEach((f) => console.error('  ' + f + '\n'));
