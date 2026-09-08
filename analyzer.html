@@ -34061,6 +34061,57 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   .plc-bet { grid-template-columns: 40px 48px auto; gap: 5px; }
 }
 
+
+/* ═══ GLOW-UP 365 · STAGE 2 — the ceilings were never checked against content ══
+   MEASURED, not guessed, across all 198 rows (snippets/2026-09-08_ledger_row_measure.js):
+
+     track          given    ink    slack   empty
+     fighter        300px   150px   150px     0%
+     opponent       240px   122px   118px     0%
+     book            92px    81px    11px     0%
+     entry->close   112px   104px     8px    52%
+     margin         420px     0px   420px   100%
+
+   The table is handed 1084px and needs 716px. Half the row is nothing.
+
+   The waste is NOT in the columns that look empty. entry->close is blank on 52%
+   of rows but sized within 8px of its content, and actual/result are filled on
+   95% of all rows — they only read as hollow on a pending card, which 364's
+   dimming already covers. The waste is in the two tracks that are NEVER empty:
+   319 gave fighter a 300px ceiling and opponent 240px, and the longest values in
+   the whole ledger are 150px and 122px. That is where the void between a name
+   and its OVER glyph comes from — the gap is INSIDE the fighter cell, not
+   between cells, which is exactly why it survived three previous width passes.
+
+   Ceilings pulled to ink + a small pad. FLOORS are untouched: 130px is what
+   stops the name becoming the shrink victim, the failure GLOW-UP 280 caused and
+   317 wrote its comment about.
+
+   The trailing three are deliberately left alone. actual's 48px of slack sits to
+   the LEFT of a right-aligned value, so it is the gutter that makes the result
+   column findable down the page — 317's design, not an oversight.
+
+   Reclaimed width falls into the margin track, which is 319's explicit choice:
+   slack belongs at the END so the table left-packs and the leftover reads as
+   page margin rather than a hole through the middle of every row. */
+.plg-leg {
+  grid-template-columns:
+    minmax(130px, 170px)  /* fighter  — was 300, ink 150 */
+    150px                 /* BET      */
+    minmax(0, 140px)      /* opponent — was 240, ink 122 */
+    92px                  /* book     */
+    46px                  /* N legs   */
+    112px                 /* entry -> close */
+    78px                  /* actual   */
+    66px                  /* result   */
+    minmax(0, 1fr);       /* margin   */
+}
+@media (max-width: 1500px) {
+  .plg-leg { grid-template-columns: minmax(120px,170px) 146px minmax(0,140px) 88px 108px 74px 64px minmax(0,1fr); }
+}
+/* <=1180 keeps fighter fractional and drops opponent entirely, so neither
+   ceiling applies there. Left as 319 had it. */
+
 </style>
 </head>
 <body>
