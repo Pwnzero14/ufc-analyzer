@@ -17296,7 +17296,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const sharedTag = shared > 1
             ? `<i class="plp-shared" title="This same leg is in ${shared} of your slips for this event. They are not independent bets — if this prop misses, all ${shared} die together.">×${shared}</i>`
             : '';
-          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st} ${prettyName(x.l.fighter)} <b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b> <span class="bps-line">${x.l.line ?? '—'}</span> <i class="bps-stat st-${x.l.stat}">${x.l.statLabel}</i>${sharedTag}</span>`;
+          // The name is wrapped in .plp-who rather than left as a bare text run.
+          // A text run becomes an ANONYMOUS grid item, which no selector can
+          // reach — so 363 L6's ellipsis rule (.plp-leg > :nth-child(2)) was
+          // landing on the direction chip, since :nth-child counts elements and
+          // the name is not one. The name track has been capped at 300px since
+          // 363 with nothing able to truncate it.
+          // dir/line/stat share .plc-bet with the placed ledger: one class
+          // decides how a bet renders in both, so the two cannot drift.
+          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span><i class="bps-stat st-${x.l.stat}">${x.l.statLabel}</i></span>${sharedTag}</span>`;
         }).join('');
         // Plain-text summary for the confirm dialog — the user should see exactly
         // which slip they are about to drop, not just "this parlay".

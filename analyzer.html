@@ -34112,6 +34112,39 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 /* <=1180 keeps fighter fractional and drops opponent entirely, so neither
    ceiling applies there. Left as 319 had it. */
 
+
+/* ═══ GLOW-UP 365 · STAGE 3 — the same token in the parlay ledger ════════════
+   Two fixes in one, both structural.
+
+   1. THE ELLIPSIS RULE HAS NEVER WORKED. The leg's fighter name was a bare text
+      run, and a text run in a grid becomes an ANONYMOUS item that no selector
+      can reach. :nth-child counts ELEMENTS, so 363 L6's
+      `.plp-leg > :nth-child(2)` was applying overflow/ellipsis to the DIRECTION
+      chip. The name track has been capped at 300px since 363 with nothing able
+      to truncate it — latent only because names run ~140px at this size.
+      The name is now .plp-who, an actual element, and the rule targets it by
+      class instead of position. Positional selectors over a list whose shape
+      can change are how this kind of bug survives; the placed grid was checked
+      for exactly this before Stage 1 touched it.
+
+   2. ONE .plc-bet IN BOTH LEDGERS. dir/line/stat were three tracks here too.
+      Sharing the class means a bet renders identically in both places and the
+      two cannot drift — the recurring lesson in this codebase that a fact
+      classified in two places eventually disagrees.
+
+   Sub-track widths are the OLD track widths exactly (46/52/44, and 42/48/40
+   narrow), so every column lands on the same x it did before. This stage is
+   meant to be invisible: 6 grid items become 4, nothing moves. */
+.plp-leg {
+  grid-template-columns: 14px minmax(0, 300px) 154px 28px;
+}
+.plp-leg .plc-bet { grid-template-columns: 46px 52px 44px; gap: 6px; }
+.plp-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@media (max-width: 1180px) {
+  .plp-leg { grid-template-columns: 14px minmax(0, 1fr) 138px 26px; gap: 4px; }
+  .plp-leg .plc-bet { grid-template-columns: 42px 48px 40px; gap: 4px; }
+}
+
 </style>
 </head>
 <body>
