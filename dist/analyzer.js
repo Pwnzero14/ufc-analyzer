@@ -16750,9 +16750,7 @@ async function renderArchivePanel(container) {
                 const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
                 return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name">${r.pretty}${legMoney}</span>
-          <b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b>
-          <span class="bps-line">${r.line ?? '—'}</span>
-          <i class="bps-stat st-${r.source}">${r.statLabel}</i>
+          <span class="plc-bet"><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span><i class="bps-stat st-${r.source}">${r.statLabel}</i></span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
           <span class="plc-tag">${groupTag}</span>
@@ -16766,8 +16764,8 @@ async function renderArchivePanel(container) {
             // the same, but each event is its own scroll destination and a table you have
             // scrolled into needs its headings within reach.
             const colHead = `<div class="plg-leg plg-colhead">
-        <span class="plc-name">FIGHTER</span><b class="bps-dir">SIDE</b><span class="bps-line">LINE</span>
-        <i class="bps-stat">STAT</i><span class="bps-vs">OPPONENT</span><span class="plc-book-cell">BOOK</span>
+        <span class="plc-name">FIGHTER</span><span class="plc-bet"><b class="bps-dir">SIDE</b><span class="bps-line">LINE</span><i class="bps-stat">STAT</i></span>
+        <span class="bps-vs">OPPONENT</span><span class="plc-book-cell">BOOK</span>
         <span class="plc-tag"></span><span class="plc-clv">ENTRY → CLOSE</span>
         <span class="plc-actual">ACTUAL</span><span class="plc-status">RESULT</span><span class="plc-gap"></span>
       </div>`;

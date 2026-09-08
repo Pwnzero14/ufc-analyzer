@@ -34001,6 +34001,59 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   opacity: 1;
 }
 
+
+/* ═══ GLOW-UP 365 · STAGE 1 — the bet is one thing, so it gets one cell ═══════
+   SIDE / LINE / STAT were three grid tracks (46 + 54 + 46 plus two 8px gaps).
+   They are not three facts, they are one: "OVER 44.5 SS" is the bet. Splitting
+   it across three columns made the eye assemble it on every row, and cost 162px
+   of the table to say something 140px wide.
+
+   .plc-bet is now ONE outer track holding an inline-grid of the same three
+   parts. That matters more than it sounds: a plain inline run would have killed
+   the LINE column, and the right-aligned rule of numbers down the page is the
+   thing that makes a price findable without reading. Fixed sub-tracks keep that
+   rule intact while the outer grid drops 11 tracks to 9.
+
+   WHY A NEW BLOCK RATHER THAN AN EDIT: .plg-leg's tracks are declared THREE
+   times (317, 318, 319). Only the LAST is live — the earlier two are fully
+   overridden and their track lists are historical, which is why 317's base
+   still lists 10 tracks against 11 children. Editing a dead rule would have
+   looked like a fix and changed nothing. Same failure shape as GLOW-UP 363,
+   which shipped past </style> and never parsed at all.
+
+   Child count is now 9 / 8 / 7 across the breakpoints, against 9 children with
+   .plc-tag hidden under 1500 and .bps-vs hidden under 1180. Verified: nothing
+   selects these cells by position (.plg-leg > * and :first-child only). */
+.plc-bet {
+  display: inline-grid;
+  grid-template-columns: 44px 52px auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.plc-bet .bps-line { text-align: right; }
+.plc-bet .bps-stat { white-space: nowrap; }
+
+.plg-leg {
+  grid-template-columns:
+    minmax(130px, 300px)  /* fighter  */
+    150px                 /* BET      — side · line · stat, one token */
+    minmax(0, 240px)      /* opponent */
+    92px                  /* book     */
+    46px                  /* N legs   */
+    112px                 /* entry -> close */
+    78px                  /* actual   */
+    66px                  /* result   */
+    minmax(0, 1fr);       /* margin   */
+}
+@media (max-width: 1500px) {
+  .plg-leg { grid-template-columns: minmax(120px,260px) 146px minmax(0,200px) 88px 108px 74px 64px minmax(0,1fr); }
+}
+@media (max-width: 1180px) {
+  .plg-leg { grid-template-columns: minmax(110px,1.6fr) 138px 80px 104px 70px 62px minmax(0,0.001fr); gap: 6px; }
+  .plc-bet { grid-template-columns: 40px 48px auto; gap: 5px; }
+}
+
 </style>
 </head>
 <body>
