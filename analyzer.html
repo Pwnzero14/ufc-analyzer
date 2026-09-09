@@ -34686,6 +34686,267 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   .plg-ev-name, .plg-leg, .plp-head, .lgr-seg { transition: none !important; }
 }
 
+
+/* GLOW-UP 369 - THE FINISH. CSS ONLY, fifteen levels.
+   367 was too quiet, 368 committed, this one finishes the surfaces those two
+   left flat: the section header, the roll-up chip rows, the book and stat
+   chips, the strip, the controls.
+
+   SCOPED HARD. Every selector below is prefixed with one of the three ledger
+   section ids. The fighter board, Best Picks, Parlay Lab and the archive
+   panels share most of these class names, and an unscoped rule would repaint
+   surfaces nobody asked me to touch. 368 got away with it on classes that only
+   exist here; these do not.
+
+   Same three prohibitions as before, all from this file's own history: no
+   TypeScript, no grid track changes, no backdrop-filter, no transform
+   entrances. */
+
+/* ── L1 · THE SECTION HEADER IS THE FASCIA ─────────────────────────────────
+   MY PLACED LEDGER sat on the same flat ground as its contents. It is the
+   front panel of the instrument: give it a floor, a lit edge and a gradient
+   that resolves toward the chevron. */
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header,
+.best-picks-section[data-section-id="bankroll"] > .best-picks-header {
+  background: linear-gradient(90deg,
+    rgba(86,195,255,0.10) 0%, rgba(86,195,255,0.035) 30%,
+    rgba(255,255,255,0.012) 65%, transparent 100%);
+  border-bottom: 1px solid rgba(86,195,255,0.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), inset 0 -8px 14px -12px rgba(86,195,255,0.5);
+  border-radius: 5px 5px 0 0;
+}
+
+/* ── L2 · THE COUNT CHIP IS A READOUT ──────────────────────────────────────
+   `198 LEGS · YOU 98/188 (52%)` is the headline number of the whole panel and
+   it rendered as grey parenthetical text. */
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header .best-picks-count,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header .best-picks-count,
+.best-picks-section[data-section-id="bankroll"] > .best-picks-header .best-picks-count {
+  background: rgba(4,10,20,0.55);
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,0.22), inset 0 1px 6px rgba(0,0,0,0.5);
+  border-radius: 3px;
+  padding: 2px 8px;
+  letter-spacing: 0.05em;
+}
+
+/* ── L3 · THE ROLL-UP ROWS BECOME AN INSTRUMENT CLUSTER ────────────────────
+   SELECTION / BY BOOK / BY STAT were three undifferentiated bands of chips
+   stacked above the table. Recess them so they read as a readout block that
+   the table hangs beneath. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-selection,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-selection,
+.best-picks-section[data-section-id="bankroll"] .plg-selection,
+.best-picks-section[data-section-id="placed-ledger"] .plg-brk,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-brk,
+.best-picks-section[data-section-id="bankroll"] .plg-brk {
+  background: linear-gradient(180deg, rgba(0,0,0,0.22), rgba(0,0,0,0.10));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.03), inset 0 -1px 0 rgba(0,0,0,0.35);
+  border-radius: 3px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-sel-label,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-sel-label,
+.best-picks-section[data-section-id="bankroll"] .plg-sel-label {
+  color: var(--accent, #56c3ff);
+  opacity: 0.75;
+  letter-spacing: 0.16em;
+  font-weight: 800;
+}
+
+/* ── L4 · BOOK CHIPS GAIN IDENTITY DEPTH ───────────────────────────────────
+   They already carry the book's hue - the one place identity colour is
+   legitimate, since no stat axis competes here. They were flat fills; an inner
+   light makes each read as a key rather than a label. currentColor means each
+   book lights in its OWN hue with a single rule. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-book,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-book,
+.best-picks-section[data-section-id="bankroll"] .plp-book,
+.best-picks-section[data-section-id="placed-ledger"] .plg-book,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-book,
+.best-picks-section[data-section-id="bankroll"] .plg-book {
+  box-shadow: inset 0 0 0 1px currentColor, inset 0 5px 9px -6px currentColor;
+  border-radius: 3px;
+  text-shadow: 0 0 7px currentColor;
+}
+
+/* ── L5 · THE LINE IS THE PRICE ────────────────────────────────────────────
+   The one number every row exists to state. Tabular figures so the decimals
+   stack into a rule down the page, and the faintest emission to lift it off
+   the row without changing its colour. */
+.best-picks-section[data-section-id="placed-ledger"] .bps-line,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-line,
+.best-picks-section[data-section-id="bankroll"] .bps-line {
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 10px rgba(244,247,255,0.18);
+}
+
+/* ── L6 · STAT LABELS EMIT THEIR OWN FAMILY COLOUR ─────────────────────────
+   SS / FP / TD / CTRL already own a hue from the stat family lane. Let it
+   glow at the same value rather than adding any new colour. */
+.best-picks-section[data-section-id="placed-ledger"] .bps-stat,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-stat,
+.best-picks-section[data-section-id="bankroll"] .bps-stat { text-shadow: 0 0 8px currentColor; opacity: 0.95; }
+
+/* ── L7 · THE OUTCOME STRIP IS A TRACE ─────────────────────────────────────
+   Taller, with rounded caps and a bloom, it reads as a signal rather than a
+   row of tally marks - and the shape of a card's night becomes legible at a
+   glance. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-strip i,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-strip i,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-strip i,
+.best-picks-section[data-section-id="placed-ledger"] .ledger-strip i,
+.best-picks-section[data-section-id="parlay-ledger"] .ledger-strip i,
+.best-picks-section[data-section-id="bankroll"] .ledger-strip i {
+  border-radius: 1.5px;
+  box-shadow: 0 0 6px -1px currentColor;
+  min-height: 11px;
+}
+
+/* ── L8 · THE CARET IS A CONTROL ───────────────────────────────────────────
+   A bare glyph that rotated. Seat it in a well so it reads as pressable. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-caret,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-caret,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-caret {
+  width: 15px; height: 15px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 3px;
+  background: rgba(86,195,255,0.09);
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,0.22);
+  color: var(--accent, #56c3ff);
+  font-size: 8px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head:hover .plg-ev-caret,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head:hover .plg-ev-caret,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-head:hover .plg-ev-caret {
+  background: rgba(86,195,255,0.20);
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,0.5), 0 0 10px -2px rgba(86,195,255,0.8);
+}
+
+/* ── L9 · THE SEARCH FIELD IS AN INPUT ─────────────────────────────────────
+   It looked like static text with a magnifier next to it. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search-wrap,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search-wrap,
+.best-picks-section[data-section-id="bankroll"] .lgr-search-wrap {
+  background: rgba(4,10,20,0.6);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 1px 5px rgba(0,0,0,0.5);
+  transition: box-shadow 0.15s ease;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search-wrap:focus-within,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search-wrap:focus-within,
+.best-picks-section[data-section-id="bankroll"] .lgr-search-wrap:focus-within {
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,0.55), 0 0 14px -4px rgba(86,195,255,0.7);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search-ico,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search-ico,
+.best-picks-section[data-section-id="bankroll"] .lgr-search-ico { color: var(--accent, #56c3ff); opacity: 0.65; }
+
+/* ── L10 · COLLAPSE ALL IS A BUTTON ────────────────────────────────────────*/
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn,
+.best-picks-section[data-section-id="bankroll"] .lgr-allbtn {
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.10);
+  transition: box-shadow 0.13s ease, color 0.13s ease;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn:hover,
+.best-picks-section[data-section-id="bankroll"] .lgr-allbtn:hover {
+  color: var(--text, #f4f7ff);
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,0.45), 0 0 12px -4px rgba(86,195,255,0.6);
+}
+
+/* ── L11 · A COLLAPSED EVENT INVITES ───────────────────────────────────────
+   Six collapsed cards in a column with no affordance. Lift on hover. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed .plg-ev-head,
+.best-picks-section[data-section-id="bankroll"] .plg-event.ev-collapsed .plg-ev-head { transition: background 0.15s ease, box-shadow 0.15s ease; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed .plg-ev-head:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed .plg-ev-head:hover,
+.best-picks-section[data-section-id="bankroll"] .plg-event.ev-collapsed .plg-ev-head:hover {
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,0.30), 0 0 18px -8px rgba(86,195,255,0.8);
+}
+
+/* ── L12 · PANEL DEPTH ─────────────────────────────────────────────────────
+   A vignette at the top of the body so content emerges from the fascia rather
+   than butting against it. */
+.best-picks-section[data-section-id="placed-ledger"] > .section-body,
+.best-picks-section[data-section-id="parlay-ledger"] > .section-body,
+.best-picks-section[data-section-id="bankroll"] > .section-body {
+  background-image:
+    linear-gradient(180deg, rgba(0,0,0,0.30), transparent 90px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 4px);
+}
+
+/* ── L13 · MONEY READS AS MONEY ────────────────────────────────────────────
+   The stake chip is the one control that changes a stored value; give it more
+   presence than a hover affordance and less than an alert. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-money:not(.empty),
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money:not(.empty),
+.best-picks-section[data-section-id="bankroll"] .plp-money:not(.empty),
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty),
+.best-picks-section[data-section-id="parlay-ledger"] .plc-money:not(.empty),
+.best-picks-section[data-section-id="bankroll"] .plc-money:not(.empty) {
+  background: rgba(32,223,143,0.07);
+  box-shadow: inset 0 0 0 1px rgba(32,223,143,0.24);
+  border-radius: 3px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plp-money:not(.empty):hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money:not(.empty):hover,
+.best-picks-section[data-section-id="bankroll"] .plp-money:not(.empty):hover,
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty):hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plc-money:not(.empty):hover,
+.best-picks-section[data-section-id="bankroll"] .plc-money:not(.empty):hover {
+  box-shadow: inset 0 0 0 1px rgba(32,223,143,0.55), 0 0 12px -4px rgba(32,223,143,0.8);
+}
+
+/* ── L14 · THE SCROLL TRACK BELONGS TO THE PANEL ───────────────────────────*/
+.best-picks-section[data-section-id="placed-ledger"] > .section-body::-webkit-scrollbar,
+.best-picks-section[data-section-id="parlay-ledger"] > .section-body::-webkit-scrollbar,
+.best-picks-section[data-section-id="bankroll"] > .section-body::-webkit-scrollbar { width: 9px; }
+.best-picks-section[data-section-id="placed-ledger"] > .section-body::-webkit-scrollbar-track,
+.best-picks-section[data-section-id="parlay-ledger"] > .section-body::-webkit-scrollbar-track,
+.best-picks-section[data-section-id="bankroll"] > .section-body::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); }
+.best-picks-section[data-section-id="placed-ledger"] > .section-body::-webkit-scrollbar-thumb,
+.best-picks-section[data-section-id="parlay-ledger"] > .section-body::-webkit-scrollbar-thumb,
+.best-picks-section[data-section-id="bankroll"] > .section-body::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(86,195,255,0.35), rgba(86,195,255,0.12));
+  border-radius: 5px;
+}
+.best-picks-section[data-section-id="placed-ledger"] > .section-body::-webkit-scrollbar-thumb:hover,
+.best-picks-section[data-section-id="parlay-ledger"] > .section-body::-webkit-scrollbar-thumb:hover,
+.best-picks-section[data-section-id="bankroll"] > .section-body::-webkit-scrollbar-thumb:hover { background: rgba(86,195,255,0.55); }
+
+/* ── L15 · THE PENDING EVENT STILL READS AS LIVE ───────────────────────────
+   364 dimmed an all-pending card's settled columns so it stops looking broken.
+   Pair that with a warm edge on the card itself: dimmed means WAITING, and a
+   waiting card is the one you will come back to. Amber, the warning family
+   already used for exactly this state, so no new lane. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.all-pending,
+.best-picks-section[data-section-id="bankroll"] .plg-event.all-pending {
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.045),
+    inset 2px 0 0 rgba(248,198,74,0.35),
+    0 1px 2px rgba(0,0,0,0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-caret,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-caret,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-caret,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn,
+.best-picks-section[data-section-id="bankroll"] .lgr-allbtn,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search-wrap,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search-wrap,
+.best-picks-section[data-section-id="bankroll"] .lgr-search-wrap,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed .plg-ev-head,
+.best-picks-section[data-section-id="bankroll"] .plg-event.ev-collapsed .plg-ev-head { transition: none !important; }
+}
+
 </style>
 </head>
 <body>
