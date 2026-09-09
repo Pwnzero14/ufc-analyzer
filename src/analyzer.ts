@@ -14287,6 +14287,11 @@ function ledgerShell(ledgerId: 'placed' | 'parlay', body: string): string {
     ? [['all', 'ALL'], ['hit', 'HITS'], ['miss', 'MISSES'], ['pending', 'PENDING']]
     : [['all', 'ALL'], ['hit', 'CASHED'], ['miss', 'BUST'], ['pending', 'PENDING']];
   const unit = ledgerId === 'placed' ? 'legs' : 'slips';
+  // L9 - 364 made the money affordance hover-only, which removed 198 dollar
+  // signs from the page and made the feature invisible to anyone who did not
+  // already know it was there. A line of text is the cheapest possible fix and
+  // costs no row space.
+  const hint = `<span class="lgr-hint" title="Stake and payout are recorded per ${ledgerId === 'placed' ? 'straight bet' : 'slip'}. The control only appears on the row you are pointing at, so the ledger is not carrying a money chip on every row.">hover a row to record money</span>`;
   const seg = opts.map(([v, lbl]) =>
     `<button type="button" class="lgr-seg${v === 'all' ? ' on' : ''}" data-lgr-filter="${v}" aria-pressed="${v === 'all'}" title="${v === 'all' ? `Show every ${unit.slice(0, -1)}` : `Show only ${unit} that ${v === 'pending' ? 'have not settled' : v === 'hit' ? (ledgerId === 'placed' ? 'hit' : 'cashed') : (ledgerId === 'placed' ? 'missed' : 'busted')}`}. Filtering opens every event — a collapsed card cannot hide a match.">${lbl}</button>`).join('');
   // ── GLOW-UP 359 · find a fighter without expanding five cards ───────────────
@@ -14306,6 +14311,7 @@ function ledgerShell(ledgerId: 'placed' | 'parlay', body: string): string {
         <span class="lgr-search-ico" aria-hidden="true">⌕</span>
         <input type="search" class="lgr-search" data-lgr-search placeholder="fighter…" aria-label="Filter ${unit} by fighter name" autocomplete="off" spellcheck="false">
       </label>
+      ${hint}
       <button type="button" class="lgr-allbtn" data-lgr-all title="Collapse or expand every event on this ledger at once. Collapse state is per-session and is not saved.">⊟ COLLAPSE ALL</button>
     </div>
     ${body}
@@ -16537,6 +16543,39 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   //    on a winner.
   //  · nothing settled, or no stake, yields nulls. "Not tracked" and "$0" are
   //    different claims.
+  // GLOW-UP 366 L1/L3 - two facts every ledger record already carries and
+  // neither ledger ever showed: WHEN the card was, and HOW EARLY you got on.
+  //
+  // The event date is derived from the archive rather than stored on the ledger,
+  // because the ledger key is only the lowercased event NAME. Earliest row wins:
+  // a card's rows span the fetch window, and the first is closest to the card.
+  const ledgerEvDate = (evKey: string): number | null => {
+    const k = String(evKey).trim().toLowerCase();
+    let best: number | null = null;
+    for (const r of allRows) {
+      if (String(r?.event ?? '').trim().toLowerCase() !== k) continue;
+      const t = Date.parse(String(r?.date ?? ''));
+      if (!Number.isFinite(t)) continue;
+      if (best === null || t < best) best = t;
+    }
+    return best;
+  };
+  const fmtEvDate = (ms: number | null): string => {
+    if (ms === null) return '';
+    const d = new Date(ms);
+    return d.toISOString().slice(0, 10);
+  };
+  // Lead time is the point of CLV, not a curiosity: getting on early IS the
+  // mechanism a good closing-line number measures. Rendered in whole days
+  // because anything finer reads as precision the placedAt stamp does not have.
+  const leadLabel = (placedAt: number | undefined, evMs: number | null): string => {
+    if (!Number.isFinite(Number(placedAt)) || evMs === null) return '';
+    const days = (evMs - Number(placedAt)) / 86400000;
+    if (days < -1.5) return '';                      // stamped after the card
+    if (days < 0.5) return 'same day';
+    return Math.round(days) + 'd early';
+  };
+
   type WagerMoney = { stake: number | null; pl: number | null; returned: number | null; actual: boolean; countable: boolean };
   const wagerMoney = (w: { stake?: number; payout?: number; returned?: number },
                       st: { settled: boolean; lost: boolean }): WagerMoney => {
@@ -16668,6 +16707,33 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // already resolved against the archive. Recomputing would mean a second
   // classifier, and two classifiers of the same fact eventually disagree.
   type EvMoney = { staked: number; net: number; settledWagers: number; projected: number; skipped: number };
+  // GLOW-UP 366 L6 - a blank money cell meant TWO different things.
+  // A placed leg with no stake is either riding inside a parlay (the parlay
+  // carries the money, by design) or simply untracked. The ledger rendered both
+  // as the same empty chip, so the reader could not tell "accounted for
+  // elsewhere" from "no record". The parlay store knows; it was never joined.
+  //
+  // Keyed the same way the parlay ledger keys its own legs. Conservative on
+  // purpose: only an EXACT fighter+dir+line+stat match marks a rider, because a
+  // wrong mark here would claim money is tracked when it is not.
+  const parlayRiderKeys = ((): Map<string, Set<string>> => {
+    const out = new Map<string, Set<string>>();
+    const raw = result[STORAGE_PARLAY_PLACED_KEY];
+    const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
+    for (const [evKey, list] of Object.entries(all)) {
+      if (!Array.isArray(list)) continue;
+      const set = new Set<string>();
+      for (const slip of list) {
+        if (slip?.voidedAt) continue;                 // void slip carries no money
+        for (const l of (slip?.legs || [])) {
+          set.add(String(l.fighter || '').toLowerCase() + '|' + String(l.dir || '').toLowerCase() + '|' + l.line + '|' + l.stat);
+        }
+      }
+      if (set.size) out.set(String(evKey).trim().toLowerCase(), set);
+    }
+    return out;
+  })();
+
   const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney> } => {
     const moneyByEvent = new Map<string, EvMoney>();
     const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
@@ -17014,6 +17080,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // GLOW-UP 360 — per-card straight-bet totals. Parlay stakes live in the
       // parlay ledger; counting them here too would double-count the same money.
       let evLegStaked = 0, evLegNet = 0, evLegSettled = 0, evLegProj = 0, evLegSkipped = 0;
+      let evClvBeat = 0, evClvTotal = 0;    // L4 - per-leg CLV was computed and only ever shown per leg
       const sortedLegs = [...e.legs].sort((a, b) => {
         const ka = fightKeyOf(a.rec), kb = fightKeyOf(b.rec);
         if (ka !== kb) return ka < kb ? -1 : 1;
@@ -17096,6 +17163,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const delta = (r.dir === 'OVER' ? 1 : -1) * (closeLn - entryLn);
           if (Math.abs(delta) <= 20 && Math.abs(delta) >= 0.5) {
             const good = delta > 0;
+            evClvTotal++; if (good) evClvBeat++;
             clvHtml = `<span class="plg-clv ${good ? 'pos' : 'neg'}" title="You entered at ${entryLn}${unit}; the line closed at ${closeLn}${unit}. ${good
               ? `The market moved TOWARD your side by ${Math.abs(delta).toFixed(1)} — you took a better price than the close.`
               : `The market moved AGAINST your side by ${Math.abs(delta).toFixed(1)} — the close was a better price than you got.`} This is your ACTUAL entry against the close; the CLV panel above measures the board's lines, which differ from yours on most legs.">${entryLn}→${closeLn} <b>${good ? '▲' : '▼'}${Math.abs(delta).toFixed(1)}</b></span>`;
@@ -17135,8 +17203,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           else if (l.outcome !== 'pending') evLegSkipped++;   // settled, return unknowable
         }
         const escM = (x: string): string => String(x).replace(/"/g, '&quot;');
+        // L6: is this leg riding inside a parlay? If so the blank is CORRECT and
+        // should say so, rather than looking like a gap in the record.
+        const isRider = (parlayRiderKeys.get(String(e.evKey).trim().toLowerCase())
+          || new Set<string>()).has(String(r.name || '').toLowerCase() + '|' + String(r.dir || '').toLowerCase() + '|' + r.line + '|' + r.source);
         const legMoney = lStake == null
-          ? `<button class="plc-money empty" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="No stake on this leg. Leave it blank if the leg rides inside a parlay — the parlay carries the money. Click to record a stake if you bet this one straight.">＄</button>`
+          ? (isRider
+            ? `<span class="plc-rider" title="This leg rides inside a parlay on this card, so it carries no stake of its own — the parlay holds the money. That is why this is blank, and it is why the same dollar is never counted twice between the two ledgers.">in slip</span>`
+            : `<button class="plc-money empty" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="No stake on this leg, and it is not in any parlay on this card — so it is untracked rather than accounted for elsewhere. Click to record what you risked.">＄</button>`)
           : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned!)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
         return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
@@ -17167,6 +17241,25 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const collapsed = _ledgerCollapsedEvents.has(ledgerEvKey('placed', e.evKey));
       const strip = ledgerOutcomeStrip(sortedLegs.map(l => l.outcome === 'hit' ? 'hit' : l.outcome === 'miss' ? 'miss' : 'pending'));
       const pendN = e.legs.length - evSettled;
+      // L1 - the ledger sorts by recency and never said WHEN. A date is the one
+      //      thing that makes "recent" checkable rather than asserted.
+      const evMs = ledgerEvDate(e.evKey);
+      const dateChip = evMs === null ? ''
+        : `<span class="plg-ev-date" title="Card date, taken from the archive rows for this event. Both ledgers sort by recency of PLACEMENT, which is a different thing — this is when the card actually was.">${fmtEvDate(evMs)}</span>`;
+      // L4 - CLV was computed for EVERY leg and only ever rendered per leg, so
+      //      the question it exists to answer ("did I get good prices on this
+      //      card") could only be answered by reading down the column.
+      //      Only legs where a close exists AND the move cleared the 0.5 noise
+      //      floor are counted, so the denominator is legs it could measure —
+      //      not legs placed. A ratio over the wrong denominator is a lie.
+      const clvChip = evClvTotal === 0 ? ''
+        : `<span class="plg-ev-clv ${evClvBeat * 2 >= evClvTotal ? 'good' : 'bad'}" title="On ${evClvTotal} of the legs on this card the line moved enough to measure (at least 0.5, and a close was found). You beat the close on ${evClvBeat}. Legs with no close, or a move inside the noise floor, are excluded from BOTH figures — the denominator is legs this could measure, not legs you placed.">CLV ${evClvBeat}/${evClvTotal}</span>`;
+      // L7 - the parlay ledger announces "0/4 SETTLED" on every card; the placed
+      //      ledger showed an outcome strip with no count beside it, so "how much
+      //      of this card is still live" had to be counted off the strip by eye.
+      const evSettledN = e.legs.filter(l => l.outcome !== 'pending').length;
+      const settledChip = e.legs.length === 0 ? ''
+        : `<span class="plg-ev-settled${evSettledN === 0 ? ' none' : evSettledN === e.legs.length ? ' all' : ''}" title="${evSettledN} of ${e.legs.length} legs on this card have settled.${evSettledN === 0 ? ' Nothing has graded yet, so every empty result column below is waiting rather than missing.' : evSettledN === e.legs.length ? ' This card is fully graded.' : ''}">${evSettledN}/${e.legs.length}</span>`;
       if (evLegStaked > 0) moneyByEvent.set(e.evKey, { staked: evLegStaked, net: evLegNet,
         settledWagers: evLegSettled, projected: evLegProj, skipped: evLegSkipped });
       const evLegMoney = evLegStaked > 0
@@ -17183,6 +17276,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           <span class="plg-ev-caret" aria-hidden="true">▾</span>
           <span class="plg-ev-name">${e.evKey}</span>
           <span class="plg-ev-legs" title="${e.legs.length} placed legs on this card">${e.legs.length}</span>
+          ${dateChip}${settledChip}${clvChip}
           ${concChip}${strip}${evLegMoney}${evSummary}${pendChip}
         </button>
         <div class="plg-ev-body"><div class="plg-ev-inner">${colHead}${rows}</div></div>
@@ -17388,9 +17482,30 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           : ` <i class="plp-pl ${pPL >= 0 ? 'pos' : 'neg'}${plActual ? '' : ' est'}" title="${plActual
               ? `Actual: the book returned $${fmtMoney(pReturned!)} on a $${fmtMoney(pStake!)} stake.`
               : `PROJECTED from the TO WIN figure, assuming all-or-nothing. If this book pays anything on a partial hit, the real number is higher — click the chip to record what actually came back.`}">${plActual ? '' : '≈'}${pPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(pPL))}</i>`;
+        // L2 - the slip said "$150 → $405" and never said 2.7x. A multiplier is
+        //      how a slip is actually chosen and talked about, and it was the one
+        //      number derivable from what is stored that nothing derived.
+        // L5 - "$405" is the TOTAL RETURN. Profit is $255. That distinction lived
+        //      only in a tooltip, which is exactly where a number that changes the
+        //      reading should NOT live.
+        // Narrowed inside the block rather than asserted: TS cannot infer that a
+        // non-null `mult` implies non-null stake and payout, and a `!` here would
+        // be a claim rather than a check.
+        const multChip = ((): string => {
+          if (pStake == null || pPayout == null || pStake <= 0) return '';
+          const m = pPayout / pStake;
+          return `<i class="plp-mult" title="$${fmtMoney(pPayout)} total return on a $${fmtMoney(pStake)} stake — ${m.toFixed(2)}x. Profit on a cash is $${fmtMoney(pPayout - pStake)}: the TO WIN figure books show is the total coming back, stake included, which is why it is not the profit.">${m.toFixed(m >= 10 ? 1 : 2)}x</i>`;
+        })();
+        // L3 - how early you got on. Stored on every slip since day one, never
+        // shown. It is the MECHANISM the CLV numbers measure: a good closing-line
+        // figure is usually just evidence you were early.
+        const leadTxt = leadLabel(p.placedAt, pEvMs);
+        const leadChip = leadTxt
+          ? `<i class="plp-lead" title="Placed ${leadTxt === 'same day' ? 'on the day of the card' : leadTxt.replace('d early', ' days before the card')}. Entry timing is what CLV is really measuring — beating the close is usually a consequence of being early, not a separate skill.">${leadTxt}</i>`
+          : '';
         const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${anyPending ? '' : '1'}" title="${pStake == null
           ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
-          : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add' : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${plTag}</button>`;
+          : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add' : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${multChip}${plTag}</button>`;
         // TWO controls, because the old single ✕ conflated two different things.
         // ⊘ VOID  — the BOOK killed it. You did place it; keep the history, stop
         //           counting it. Reversible.
@@ -17413,7 +17528,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // surface every parlay you have exposure to them in, not just slips where
         // they happen to be the first leg.
         const slipSearchKey = ledgerSearchKey(p.legs.map(x => `${x.fighter} ${x.opponent || ''}`).join(' '));
-        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${p.legs[0]?.bookLabel ? `<span class="plp-book ${(() => { const k = String(p.legs[0]?.book || '').toLowerCase(); return k === 'pick6' ? 'bk-p6' : k === 'underdog' ? 'bk-ud' : k === 'prizepicks' ? 'bk-pp' : k === 'betr' ? 'bk-betr' : k.startsWith('draftkings') || k === 'dk' ? 'bk-dk' : ''; })()}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${statusChip}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
+        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${p.legs[0]?.bookLabel ? `<span class="plp-book ${(() => { const k = String(p.legs[0]?.book || '').toLowerCase(); return k === 'pick6' ? 'bk-p6' : k === 'underdog' ? 'bk-ud' : k === 'prizepicks' ? 'bk-pp' : k === 'betr' ? 'bk-betr' : k.startsWith('draftkings') || k === 'dk' ? 'bk-dk' : ''; })()}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${statusChip}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -17421,6 +17536,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const recChip = evSettledSlips
         ? `<span class="plg-ev-record ${evCashed * 3 >= evSettledSlips ? 'good' : 'bad'}" title="${evCashed} of ${evSettledSlips} settled slips cashed on this card">CASHED ${evCashed}/${evSettledSlips}</span>`
         : `<span class="plg-ev-record">all pending</span>`;
+      const pEvMs = ledgerEvDate(e.evKey);
+      const pDateChip = pEvMs === null ? ''
+        : `<span class="plg-ev-date" title="Card date, from the archive rows for this event. The ledger sorts by recency of PLACEMENT, which is a different thing.">${fmtEvDate(pEvMs)}</span>`;
       if (evStaked > 0) moneyByEvent.set(e.evKey, { staked: evStaked, net: evNet,
         settledWagers: evNetSlips, projected: evProjected, skipped: evSkipped });
       const evMoney = evStaked > 0
@@ -17431,6 +17549,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           <span class="plg-ev-caret" aria-hidden="true">▾</span>
           <span class="plg-ev-name">${e.evKey}</span>
           <span class="plg-ev-legs" title="${e.list.length} slips placed on this card">${e.list.length}</span>
+          ${pDateChip}
           ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${recChip}
         </button>
         <div class="plg-ev-body"><div class="plg-ev-inner">${cards}</div></div>
