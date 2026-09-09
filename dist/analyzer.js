@@ -27748,18 +27748,57 @@ async function backfillDismissedFlag(write = false) {
             && !Number.isInteger(Number(r.result)));
         const provenPairs = new Set(proven.map(nk));
         const inferred = cand.filter((r) => !proven.includes(r) && provenPairs.has(nk(r)));
-        const ambiguous = cand.filter((r) => !proven.includes(r) && !inferred.includes(r));
-        return { proven, inferred, ambiguous };
+        // TIER 3 — OFF-ROSTER. result === line on a fighter who is not on that
+        // event's SETTLED roster. A fighter who was not on the card cannot have a
+        // genuine result, so the equality cannot be a real push.
+        //
+        // The roster is built from rows with result !== line, NOT merely from rows
+        // that have a result. A synthetic row carries one, so counting those would
+        // let a ghost vouch for ITSELF onto the roster it is being tested against —
+        // which is exactly what made the first survey find nothing.
+        //
+        // This is what reaches the Underdog cross-promotion rows (Rousey, Ngannou,
+        // Perry, Despaigne on a UFC card) and the name-order swap
+        // ("Parnasse Salahdine"). FLAGGING, NOT DELETING, is deliberate: line data
+        // is irreplaceable, the flag already stops the row polluting every grading
+        // path, and it is reversible. Whether the underlying scrape should have
+        // produced the row at all is a separate, scraper-side question.
+        const sur = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+            .replace(/[^A-Za-z ]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().split(' ').filter(Boolean).pop() || '';
+        const evk = (r) => String(r?.event ?? '').trim().toLowerCase();
+        const settledRoster = new Map();
+        for (const r of archive) {
+            if (!Number.isFinite(Number(r?.result)) || r?.dismissed === true)
+                continue;
+            if (Number(r.result) === Number(r.line))
+                continue; // synthetic — cannot vouch
+            const e = evk(r);
+            if (!e)
+                continue;
+            if (!settledRoster.has(e))
+                settledRoster.set(e, new Set());
+            settledRoster.get(e).add(sur(r.fighter));
+        }
+        const offRoster = cand.filter((r) => {
+            if (proven.includes(r) || inferred.includes(r))
+                return false;
+            const rs = settledRoster.get(evk(r));
+            return !!rs && rs.size >= 2 && !rs.has(sur(r.fighter)); // roster must be known
+        });
+        const ambiguous = cand.filter((r) => !proven.includes(r) && !inferred.includes(r) && !offRoster.includes(r));
+        return { proven, inferred, offRoster, ambiguous };
     };
     if (!write) {
         const cur = await storageGet(['prop_archive_v1']);
         const rows = Array.isArray(cur['prop_archive_v1']) ? cur['prop_archive_v1'] : [];
-        const { proven, inferred, ambiguous } = pick(rows);
+        const { proven, inferred, offRoster, ambiguous } = pick(rows);
         console.log(`[dismiss-backfill] DRY RUN over ${rows.length} rows — writes nothing`);
-        console.table([...proven, ...inferred].map((r) => ({ tier: proven.includes(r) ? 'PROVEN' : 'INFERRED',
+        console.table([...proven, ...inferred, ...offRoster].map((r) => ({
+            tier: proven.includes(r) ? 'PROVEN' : inferred.includes(r) ? 'INFERRED' : 'OFF-ROSTER',
             fighter: r.fighter, propType: r.propType, result: Number(r.result), platform: r.platform ?? '',
-            event: String(r.event ?? '').slice(0, 30) })));
-        console.log(`  would flag ${proven.length + inferred.length} (${proven.length} proven + ${inferred.length} inferred) · leaving ${ambiguous.length} ambiguous`);
+            event: String(r.event ?? '').slice(0, 30)
+        })));
+        console.log(`  would flag ${proven.length + inferred.length + offRoster.length} (${proven.length} proven + ${inferred.length} inferred + ${offRoster.length} off-roster) · leaving ${ambiguous.length} ambiguous`);
         console.log('%c  NOTHING WAS WRITTEN. Run window.backfillDismissedFlag(true) to write.', 'color:#d29922;font-weight:bold');
         return;
     }
@@ -27767,10 +27806,10 @@ async function backfillDismissedFlag(write = false) {
     const report = [];
     await PropArchiveService.mutate(async (archive) => {
         before = archive.length;
-        const { proven, inferred, ambiguous } = pick(archive);
+        const { proven, inferred, offRoster, ambiguous } = pick(archive);
         left = ambiguous.length;
-        for (const r of [...proven, ...inferred]) {
-            report.push({ tier: proven.includes(r) ? 'PROVEN' : 'INFERRED', fighter: r.fighter,
+        for (const r of [...proven, ...inferred, ...offRoster]) {
+            report.push({ tier: proven.includes(r) ? 'PROVEN' : inferred.includes(r) ? 'INFERRED' : 'OFF-ROSTER', fighter: r.fighter,
                 propType: r.propType, result: Number(r.result), event: String(r.event ?? '').slice(0, 30) });
             r.dismissed = true;
             flagged++;
