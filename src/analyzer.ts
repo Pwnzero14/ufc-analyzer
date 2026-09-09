@@ -17,6 +17,7 @@ import {
   scoringFor,
   winBonusForPlatform,
   calcFPForPlatform,
+  archiveFP,
   calcFP,
   getFightFantasyValueForPlatform,
   isFinish,
@@ -17098,9 +17099,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
         return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name">${r.pretty}${legMoney}</span>
-          <b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b>
-          <span class="bps-line">${r.line ?? '—'}</span>
-          <i class="bps-stat st-${r.source}">${r.statLabel}</i>
+          <span class="plc-bet"><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span><i class="bps-stat st-${r.source}">${r.statLabel}</i></span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
           <span class="plc-tag">${groupTag}</span>
@@ -17114,8 +17113,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // the same, but each event is its own scroll destination and a table you have
       // scrolled into needs its headings within reach.
       const colHead = `<div class="plg-leg plg-colhead">
-        <span class="plc-name">FIGHTER</span><b class="bps-dir">SIDE</b><span class="bps-line">LINE</span>
-        <i class="bps-stat">STAT</i><span class="bps-vs">OPPONENT</span><span class="plc-book-cell">BOOK</span>
+        <span class="plc-name">FIGHTER</span><span class="plc-bet"><b class="bps-dir">SIDE</b><span class="bps-line">LINE</span><i class="bps-stat">STAT</i></span>
+        <span class="bps-vs">OPPONENT</span><span class="plc-book-cell">BOOK</span>
         <span class="plc-tag"></span><span class="plc-clv">ENTRY → CLOSE</span>
         <span class="plc-actual">ACTUAL</span><span class="plc-status">RESULT</span><span class="plc-gap"></span>
       </div>`;
@@ -17298,7 +17297,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const sharedTag = shared > 1
             ? `<i class="plp-shared" title="This same leg is in ${shared} of your slips for this event. They are not independent bets — if this prop misses, all ${shared} die together.">×${shared}</i>`
             : '';
-          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st} ${prettyName(x.l.fighter)} <b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b> <span class="bps-line">${x.l.line ?? '—'}</span> <i class="bps-stat st-${x.l.stat}">${x.l.statLabel}</i>${sharedTag}</span>`;
+          // The name is wrapped in .plp-who rather than left as a bare text run.
+          // A text run becomes an ANONYMOUS grid item, which no selector can
+          // reach — so 363 L6's ellipsis rule (.plp-leg > :nth-child(2)) was
+          // landing on the direction chip, since :nth-child counts elements and
+          // the name is not one. The name track has been capped at 300px since
+          // 363 with nothing able to truncate it.
+          // dir/line/stat share .plc-bet with the placed ledger: one class
+          // decides how a bet renders in both, so the two cannot drift.
+          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span><i class="bps-stat st-${x.l.stat}">${x.l.statLabel}</i></span>${sharedTag}</span>`;
         }).join('');
         // Plain-text summary for the confirm dialog — the user should see exactly
         // which slip they are about to drop, not just "this parlay".
@@ -27769,8 +27776,12 @@ async function healArchiveFromCache(): Promise<{ fighters: number; rowsChanged: 
       // CTRL is archived under BOTH 'ctrl' (settled, carries the line) and
       // 'Control' (backfill) — see [[project_ctrl_archive_dual_proptype]].
       const targets: Array<[string[], number | null]> = [
-        [['fantasy'],    calcFPForPlatform('pick6', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round)],
-        [['fantasy_pp'], calcFPForPlatform('prizepicks', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round)],
+        // archiveFP, NOT the raw scorer value. Settle stores FP at 1dp; this pass
+        // stored full precision, so the two rewrote each other forever — repair
+        // moved 104.9 -> 104.86 (0.04 clears its 0.005 tolerance) and settle's
+        // shadow-row corrector moved it straight back. Same storage contract now.
+        [['fantasy'],    archiveFP(calcFPForPlatform('pick6', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round))],
+        [['fantasy_pp'], archiveFP(calcFPForPlatform('prizepicks', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round))],
         [['ss'],         f.sigStr ?? null],
         [['td'],         f.td ?? null],
         [['ctrl', 'control'], f.ctrlSecs != null ? ctrlMinsOf(f.ctrlSecs) : null],
@@ -28123,8 +28134,12 @@ async function archivePerformanceForRosterFighter(
     const won = fight.result === 'win';
 
     if (fight.sigStr != null || fight.totStr != null || fight.kd != null || fight.td != null || fight.ctrlSecs != null) {
-      const fantasy = calcFPForPlatform('pick6', fight.sigStr, fight.totStr, fight.ctrlSecs, fight.timeSecs, fight.kd, fight.td, fight.rev, fight.sub, won, fight.method, fight.round);
-      const fantasyPP = calcFPForPlatform('prizepicks', fight.sigStr, fight.totStr, fight.ctrlSecs, fight.timeSecs, fight.kd, fight.td, fight.rev, fight.sub, won, fight.method, fight.round);
+      // archiveFP: this is a WRITE INTO THE ARCHIVE, so it takes the storage
+      // contract. Writing the raw scorer value here is what left 2227 rows at
+      // full precision for Repair from Cache to "correct" to 1dp — not a loop,
+      // but permanent churn, since every fetch re-seeded it.
+      const fantasy = archiveFP(calcFPForPlatform('pick6', fight.sigStr, fight.totStr, fight.ctrlSecs, fight.timeSecs, fight.kd, fight.td, fight.rev, fight.sub, won, fight.method, fight.round));
+      const fantasyPP = archiveFP(calcFPForPlatform('prizepicks', fight.sigStr, fight.totStr, fight.ctrlSecs, fight.timeSecs, fight.kd, fight.td, fight.rev, fight.sub, won, fight.method, fight.round));
       records.push({ fighter: fighterNorm, opponent, event: eventName, date: dateIso, propType: 'Fantasy', result: fantasy });
       records.push({ fighter: fighterNorm, opponent, event: eventName, date: dateIso, propType: 'Fantasy_PP', result: fantasyPP });
       if (fight.sigStr != null) records.push({ fighter: fighterNorm, opponent, event: eventName, date: dateIso, propType: 'SS', result: Number(fight.sigStr) });
@@ -28144,8 +28159,8 @@ async function archivePerformanceForRosterFighter(
     const oppName = normalizeName(oppStats?.oppName || opponent) || String(oppStats?.oppName || opponent || 'Unknown Opponent');
     if (oppStats && (oppStats.sigStr != null || oppStats.td != null || oppStats.kd != null || oppStats.ctrlSecs != null)) {
       const oppWon = fight.result === 'loss';
-      const oppFantasy = calcFPForPlatform('pick6', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round);
-      const oppFantasyPP = calcFPForPlatform('prizepicks', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round);
+      const oppFantasy = archiveFP(calcFPForPlatform('pick6', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round));
+      const oppFantasyPP = archiveFP(calcFPForPlatform('prizepicks', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round));
       records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Fantasy', result: oppFantasy });
       records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Fantasy_PP', result: oppFantasyPP });
       if (oppStats.sigStr != null) records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'SS', result: Number(oppStats.sigStr) });

@@ -34001,6 +34001,150 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   opacity: 1;
 }
 
+
+/* ═══ GLOW-UP 365 · STAGE 1 — the bet is one thing, so it gets one cell ═══════
+   SIDE / LINE / STAT were three grid tracks (46 + 54 + 46 plus two 8px gaps).
+   They are not three facts, they are one: "OVER 44.5 SS" is the bet. Splitting
+   it across three columns made the eye assemble it on every row, and cost 162px
+   of the table to say something 140px wide.
+
+   .plc-bet is now ONE outer track holding an inline-grid of the same three
+   parts. That matters more than it sounds: a plain inline run would have killed
+   the LINE column, and the right-aligned rule of numbers down the page is the
+   thing that makes a price findable without reading. Fixed sub-tracks keep that
+   rule intact while the outer grid drops 11 tracks to 9.
+
+   WHY A NEW BLOCK RATHER THAN AN EDIT: .plg-leg's tracks are declared THREE
+   times (317, 318, 319). Only the LAST is live — the earlier two are fully
+   overridden and their track lists are historical, which is why 317's base
+   still lists 10 tracks against 11 children. Editing a dead rule would have
+   looked like a fix and changed nothing. Same failure shape as GLOW-UP 363,
+   which shipped outside the stylesheet and never parsed at all.
+
+   NEVER write the closing style tag as a literal inside this sheet, not even in
+   a comment. The HTML parser does not know CSS comments exist — it scans the
+   raw text for that tag and ENDS the stylesheet at the first one it finds. The
+   first draft of this very block said it in prose, terminated the sheet from
+   inside a comment, dumped the rest of the CSS onto the page as visible text
+   and killed every rule below it. Say "the closing style tag" in words.
+
+   Child count is now 9 / 8 / 7 across the breakpoints, against 9 children with
+   .plc-tag hidden under 1500 and .bps-vs hidden under 1180. Verified: nothing
+   selects these cells by position (.plg-leg > * and :first-child only). */
+.plc-bet {
+  display: inline-grid;
+  grid-template-columns: 44px 52px auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.plc-bet .bps-line { text-align: right; }
+.plc-bet .bps-stat { white-space: nowrap; }
+
+.plg-leg {
+  grid-template-columns:
+    minmax(130px, 300px)  /* fighter  */
+    150px                 /* BET      — side · line · stat, one token */
+    minmax(0, 240px)      /* opponent */
+    92px                  /* book     */
+    46px                  /* N legs   */
+    112px                 /* entry -> close */
+    78px                  /* actual   */
+    66px                  /* result   */
+    minmax(0, 1fr);       /* margin   */
+}
+@media (max-width: 1500px) {
+  .plg-leg { grid-template-columns: minmax(120px,260px) 146px minmax(0,200px) 88px 108px 74px 64px minmax(0,1fr); }
+}
+@media (max-width: 1180px) {
+  .plg-leg { grid-template-columns: minmax(110px,1.6fr) 138px 80px 104px 70px 62px minmax(0,0.001fr); gap: 6px; }
+  .plc-bet { grid-template-columns: 40px 48px auto; gap: 5px; }
+}
+
+
+/* ═══ GLOW-UP 365 · STAGE 2 — the ceilings were never checked against content ══
+   MEASURED, not guessed, across all 198 rows (snippets/2026-09-08_ledger_row_measure.js):
+
+     track          given    ink    slack   empty
+     fighter        300px   150px   150px     0%
+     opponent       240px   122px   118px     0%
+     book            92px    81px    11px     0%
+     entry->close   112px   104px     8px    52%
+     margin         420px     0px   420px   100%
+
+   The table is handed 1084px and needs 716px. Half the row is nothing.
+
+   The waste is NOT in the columns that look empty. entry->close is blank on 52%
+   of rows but sized within 8px of its content, and actual/result are filled on
+   95% of all rows — they only read as hollow on a pending card, which 364's
+   dimming already covers. The waste is in the two tracks that are NEVER empty:
+   319 gave fighter a 300px ceiling and opponent 240px, and the longest values in
+   the whole ledger are 150px and 122px. That is where the void between a name
+   and its OVER glyph comes from — the gap is INSIDE the fighter cell, not
+   between cells, which is exactly why it survived three previous width passes.
+
+   Ceilings pulled to ink + a small pad. FLOORS are untouched: 130px is what
+   stops the name becoming the shrink victim, the failure GLOW-UP 280 caused and
+   317 wrote its comment about.
+
+   The trailing three are deliberately left alone. actual's 48px of slack sits to
+   the LEFT of a right-aligned value, so it is the gutter that makes the result
+   column findable down the page — 317's design, not an oversight.
+
+   Reclaimed width falls into the margin track, which is 319's explicit choice:
+   slack belongs at the END so the table left-packs and the leftover reads as
+   page margin rather than a hole through the middle of every row. */
+.plg-leg {
+  grid-template-columns:
+    minmax(130px, 170px)  /* fighter  — was 300, ink 150 */
+    150px                 /* BET      */
+    minmax(0, 140px)      /* opponent — was 240, ink 122 */
+    92px                  /* book     */
+    46px                  /* N legs   */
+    112px                 /* entry -> close */
+    78px                  /* actual   */
+    66px                  /* result   */
+    minmax(0, 1fr);       /* margin   */
+}
+@media (max-width: 1500px) {
+  .plg-leg { grid-template-columns: minmax(120px,170px) 146px minmax(0,140px) 88px 108px 74px 64px minmax(0,1fr); }
+}
+/* <=1180 keeps fighter fractional and drops opponent entirely, so neither
+   ceiling applies there. Left as 319 had it. */
+
+
+/* ═══ GLOW-UP 365 · STAGE 3 — the same token in the parlay ledger ════════════
+   Two fixes in one, both structural.
+
+   1. THE ELLIPSIS RULE HAS NEVER WORKED. The leg's fighter name was a bare text
+      run, and a text run in a grid becomes an ANONYMOUS item that no selector
+      can reach. :nth-child counts ELEMENTS, so 363 L6's
+      `.plp-leg > :nth-child(2)` was applying overflow/ellipsis to the DIRECTION
+      chip. The name track has been capped at 300px since 363 with nothing able
+      to truncate it — latent only because names run ~140px at this size.
+      The name is now .plp-who, an actual element, and the rule targets it by
+      class instead of position. Positional selectors over a list whose shape
+      can change are how this kind of bug survives; the placed grid was checked
+      for exactly this before Stage 1 touched it.
+
+   2. ONE .plc-bet IN BOTH LEDGERS. dir/line/stat were three tracks here too.
+      Sharing the class means a bet renders identically in both places and the
+      two cannot drift — the recurring lesson in this codebase that a fact
+      classified in two places eventually disagrees.
+
+   Sub-track widths are the OLD track widths exactly (46/52/44, and 42/48/40
+   narrow), so every column lands on the same x it did before. This stage is
+   meant to be invisible: 6 grid items become 4, nothing moves. */
+.plp-leg {
+  grid-template-columns: 14px minmax(0, 300px) 154px 28px;
+}
+.plp-leg .plc-bet { grid-template-columns: 46px 52px 44px; gap: 6px; }
+.plp-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@media (max-width: 1180px) {
+  .plp-leg { grid-template-columns: 14px minmax(0, 1fr) 138px 26px; gap: 4px; }
+  .plp-leg .plc-bet { grid-template-columns: 42px 48px 40px; gap: 4px; }
+}
+
 </style>
 </head>
 <body>

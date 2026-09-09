@@ -32,6 +32,22 @@ export declare function scoringFor(platform: HistoricalScoringPlatform): {
     };
 };
 export declare function winBonusForPlatform(platform: HistoricalScoringPlatform, won: boolean, method: string | null | undefined, round: number | null | undefined): number;
+/**
+ * The precision at which an FP result is STORED in the archive.
+ *
+ * Settle and Repair from Cache both write Fantasy/Fantasy_PP results, and they
+ * disagreed: settle rounded to 1dp inside computeFP while healArchiveFromCache
+ * wrote calcFPForPlatform's raw value. That is a self-sustaining oscillation,
+ * not a cosmetic difference — repair rewrites 104.9 -> 104.86 because 0.04
+ * clears its 0.005 tolerance, then settle's shadow-row corrector rewrites it
+ * back because it compared with an exact !==. Each pass then reports the churn
+ * as real corrections.
+ *
+ * Rounding lives HERE so the two cannot drift again. Do NOT fold it into
+ * calcFPForPlatform: that value is also used for display and projections, where
+ * full precision is wanted. This is specifically the storage contract.
+ */
+export declare const archiveFP: (fp: number) => number;
 export declare function calcFPForPlatform(platform: HistoricalScoringPlatform, sigStr: number | null | undefined, totStr: number | null | undefined, ctrlSecs: number | null | undefined, timeSecs: number | null | undefined, kd: number | null | undefined, td: number | null | undefined, rev: number | null | undefined, sub: number | null | undefined, won: boolean, method: string | null | undefined, round: number | null | undefined): number;
 export declare function calcFP(sigStr: number | null | undefined, totStr: number | null | undefined, ctrlSecs: number | null | undefined, kd: number | null | undefined, td: number | null | undefined, rev: number | null | undefined, won: boolean, method: string | null | undefined, round: number | null | undefined): number;
 export declare function getFightFantasyValueForPlatform(h: {
