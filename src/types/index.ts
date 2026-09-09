@@ -353,6 +353,21 @@ export interface PropArchiveRecord {
   // Paired with `line` (closing / latest) to compute market CLV = line - openLine.
   openLine?: number;
   result: number;
+  /**
+   * TRUE when `result` was SYNTHESISED by the ✕ DISMISS button rather than
+   * observed. Dismiss stamps `result = line` on rows that can never settle —
+   * name variants the settle cannot match (Betr's "A. Pico", "P. Pitbull"),
+   * shadow-event twins — so the pending counter can reach zero.
+   *
+   * Without this flag a dismissed row is indistinguishable from a measurement
+   * once written, and it feeds hit rates, per-fighter records and platform bias
+   * as if the fighter really threw exactly the line. Same defect shape as a
+   * computed 0.0 being indistinguishable from a measured zero, which is what
+   * the ⌀ NO HISTORY badge exists to prevent.
+   *
+   * Read it through `isDismissedRow()`; never grade a row that carries it.
+   */
+  dismissed?: true;
 }
 
 // ── PROP LINE PREDICTOR ─────────────────────────────────────────────────

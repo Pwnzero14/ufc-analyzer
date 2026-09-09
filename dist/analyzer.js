@@ -8384,6 +8384,8 @@ async function renderLearningDiagnosticsWidget() {
                 const result = Number(row.result);
                 if (!Number.isFinite(line) || !Number.isFinite(result) || result === line)
                     continue;
+                if (isDismissedRow(row))
+                    continue; // synthesised, not observed
                 total += 1;
                 if (result > line)
                     hits += 1;
@@ -8463,6 +8465,8 @@ async function renderLearningDiagnosticsWidget() {
             const result = Number(row.result);
             if (!Number.isFinite(line) || !Number.isFinite(result) || result === line)
                 continue;
+            if (isDismissedRow(row))
+                continue; // synthesised, not observed
             const platform = String(row.platform || 'unknown').toLowerCase();
             const propType = String(row.propType || 'Unknown');
             const key = `${platform}|${propType}`;
@@ -17446,6 +17450,11 @@ async function renderArchivePanel(container) {
             const line = Number(r.line), result = Number(r.result);
             if (!Number.isFinite(line) || !Number.isFinite(result))
                 continue;
+            // Was counted as a MISS (result > median is false when they are equal).
+            // Worst here of the four sites: this is per-FIGHTER, so someone with three
+            // archived fights and one dismissed carried a third of a synthetic record.
+            if (isDismissedRow(r))
+                continue;
             const fighter = normalizeName(r.fighter) || String(r.fighter);
             const date = String(r.date || "").slice(0, 10);
             if (!fighter || !date)
@@ -18445,6 +18454,9 @@ async function renderArchivePanel(container) {
             for (const r of archive) {
                 if (Number.isFinite(Number(r.line)) && Number(r.line) > 0 && !Number.isFinite(Number(r.result))) {
                     r.result = Number(r.line); // mark as push
+                    r.dismissed = true; // ...and SAY it was synthesised, so no
+                    // grading path mistakes it for a
+                    // measurement. See isDismissedRow.
                     dismissed++;
                 }
             }
@@ -19036,7 +19048,10 @@ async function initPlatformBiasCache() {
             return;
         const londonTs = Date.parse(UFC_LONDON_CUTOFF_ISO);
         const resolved = allRows.filter(r => Number.isFinite(Number(r.line)) && Number.isFinite(Number(r.result)) &&
-            Number.isFinite(Date.parse(r.date)) && Date.parse(r.date) >= londonTs && !!r.platform);
+            Number.isFinite(Date.parse(r.date)) && Date.parse(r.date) >= londonTs && !!r.platform
+            // Dismissed rows were counted as misses contributing 0 edge. This cache
+            // feeds leanBestBook, so that reached the MODEL, not just a panel.
+            && !isDismissedRow(r));
         const map = new Map();
         // Same dedupe as the panel — this cache feeds leanBestBook, so a doubled sample here
         // silently overweights whichever books covered the double-filed cards.
@@ -27290,6 +27305,23 @@ async function healLastCompletedCard() {
 // resolveVsArchive then grades placed CTRL legs against it — an OVER reads as a hit
 // and an UNDER as a miss whatever actually happened. Rounded to 2dp to match the
 // settle path exactly so the two can't differ by a rounding either.
+// ── DISMISSED ROWS ─────────────────────────────────────────────────────────
+// ✕ DISMISS synthesises `result = line` on rows that can never settle, so the
+// pending counter can reach zero. Those rows are NOT measurements and must
+// never be graded.
+//
+// ONE predicate, because the four grading sites already disagreed about the
+// closely-related `result === line` case: the over-rate panel and the pattern
+// map skip it as a push, while the per-fighter hit rate and the platform-bias
+// cache count it as a MISS. A row classified in several places eventually is
+// classified several ways — the lesson this codebase keeps relearning.
+//
+// SCOPE: this excludes DISMISSED rows only. A genuine push (a real result that
+// landed exactly on the line) is left handled exactly as each site handles it
+// today, because changing that would silently move every platform-bias number
+// and every fighter hit rate — a model change nobody asked for. The
+// inconsistency is real and is noted here rather than fixed by stealth.
+const isDismissedRow = (r) => r?.dismissed === true;
 const ctrlMinsOf = (secs) => Math.round((Number(secs) / 60) * 100) / 100;
 // ── REPAIR PASS: re-derive archived results from the local UFCStats cache ──
 // The settle parser in background.ts never read `method` (its regex predated
