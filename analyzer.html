@@ -35881,6 +35881,160 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   }
 }
 
+
+/* ══ GLOW-UP 373 · FALSE AFFORDANCES, AND THE LAST CORRECTIONS ═════════════
+   372 L4 seated the parlay leg's status glyph in a bordered box. It made the
+   shape of a slip readable at a glance, which was the goal - and it also made
+   a green boxed checkmark, which is the universal form control for "click me
+   to toggle". Those glyphs are DISPLAY-ONLY verdicts. Nothing happens.
+
+   A false affordance is worse than a plain one: it spends the reader's
+   attention on an action that does not exist, and the only way to learn that
+   is to click and get nothing. Same category as the ⊘/✕ pair before 370 gave
+   them different colours - the interface implying something untrue about what
+   it will do.
+
+   Keep the legibility, drop the button-ness: no border, no square, a disc
+   instead. A filled dot reads as a STATUS LIGHT, which is what it is. */
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini,
+.best-picks-section[data-section-id="bankroll"] .plp-mini {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  box-shadow: none;
+  font-size: 8px;
+  cursor: default;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini.hit,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.hit,
+.best-picks-section[data-section-id="bankroll"] .plp-mini.hit {
+  background: rgba(var(--lg-pos),0.16);
+  color: rgba(var(--lg-pos),1);
+  box-shadow: 0 0 8px -2px rgba(var(--lg-pos),0.8);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini.miss,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.miss,
+.best-picks-section[data-section-id="bankroll"] .plp-mini.miss {
+  background: rgba(var(--lg-neg),0.16);
+  color: rgba(var(--lg-neg),1);
+  box-shadow: 0 0 8px -2px rgba(var(--lg-neg),0.7);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini.pending,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.pending,
+.best-picks-section[data-section-id="bankroll"] .plp-mini.pending {
+  background: rgba(255,255,255,0.05);
+  color: var(--text3, #5c6d92);
+  box-shadow: none;
+}
+
+
+/* ── L2 · NOTHING ELSE SHOULD LOOK PRESSABLE THAT IS NOT ───────────────────
+   Sweeping the same question across everything the six passes gave a box to.
+   These four carry a rim and a ground and are pure output; state the cursor so
+   the pointer never promises an interaction the row cannot honour. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-status,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status,
+.best-picks-section[data-section-id="bankroll"] .plg-status,
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-clv,
+.best-picks-section[data-section-id="bankroll"] .plg-clv,
+.best-picks-section[data-section-id="placed-ledger"] .plp-contain,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-contain,
+.best-picks-section[data-section-id="bankroll"] .plp-contain,
+.best-picks-section[data-section-id="placed-ledger"] .plp-shared,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-shared,
+.best-picks-section[data-section-id="bankroll"] .plp-shared,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-money,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-money,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-money,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-rec,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-rec,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-rec {
+  cursor: default;
+}
+
+
+/* ── L3 · AND EVERYTHING THAT IS PRESSABLE SAYS SO ─────────────────────────
+   The converse, which matters more: five of these DO act. 369 styled the
+   caret, the search and COLLAPSE ALL but never set a pointer on them. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-head,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg,
+.best-picks-section[data-section-id="bankroll"] .lgr-seg,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn,
+.best-picks-section[data-section-id="bankroll"] .lgr-allbtn,
+.best-picks-section[data-section-id="placed-ledger"] .plp-void,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-void,
+.best-picks-section[data-section-id="bankroll"] .plp-void,
+.best-picks-section[data-section-id="placed-ledger"] .plp-remove,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-remove,
+.best-picks-section[data-section-id="bankroll"] .plp-remove,
+.best-picks-section[data-section-id="placed-ledger"] .plc-money,
+.best-picks-section[data-section-id="parlay-ledger"] .plc-money,
+.best-picks-section[data-section-id="bankroll"] .plc-money,
+.best-picks-section[data-section-id="placed-ledger"] .plp-money,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money,
+.best-picks-section[data-section-id="bankroll"] .plp-money {
+  cursor: pointer;
+}
+
+
+/* ── L4 · THE EMPTY BANKROLL PANEL STOPS FLOATING ──────────────────────────
+   372 framed the message and centred it in a tall body, so it sits alone in
+   the middle of a large empty box. Pull it to the top of its panel where a
+   status line belongs, and let the panel size to its content. */
+.best-picks-section[data-section-id="bankroll"] > .section-body {
+  min-height: 0;
+  padding-top: 10px; padding-bottom: 12px;
+}
+
+.best-picks-section[data-section-id="bankroll"] .inline-empty-msg {
+  margin: 0;
+  max-width: none;
+}
+
+
+/* ── L5 · THE HINT EARNED ITS PLACE OR IT SHOULD GO ────────────────────────
+   Three passes moved this string and it is still the faintest thing in the
+   toolbar, sitting at the far right where nothing else lives. Either it is
+   worth reading or it is noise. Make it legible - it is the ONLY signpost to a
+   feature 364 deliberately hid on hover. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-hint,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-hint,
+.best-picks-section[data-section-id="bankroll"] .lgr-hint {
+  opacity: 0.8;
+  color: var(--text2, #99a8c8);
+  background: rgba(var(--lg-accent),0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent),0.14);
+  border-radius: 3px;
+  padding: 2px 7px;
+  cursor: help;
+}
+
+
+/* ── L6 · THE LAST OF THE COMPOUNDING ──────────────────────────────────────
+   Six passes have each set a background on .plg-leg for a different reason -
+   banding, hover, group tint, all-pending dim. Declare the resting state once,
+   last, so the stack has one definite answer instead of four partial ones. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):not(:hover),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead):not(:hover),
+.best-picks-section[data-section-id="bankroll"] .plg-leg:not(.plg-colhead):not(:hover) {
+  background-color: transparent;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):nth-child(even):not(:hover),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead):nth-child(even):not(:hover),
+.best-picks-section[data-section-id="bankroll"] .plg-leg:not(.plg-colhead):nth-child(even):not(:hover) {
+  background-color: rgba(255,255,255,0.014);
+}
+
 </style>
 </head>
 <body>
