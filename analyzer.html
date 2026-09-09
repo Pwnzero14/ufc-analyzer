@@ -34947,6 +34947,477 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="bankroll"] .plg-event.ev-collapsed .plg-ev-head { transition: none !important; }
 }
 
+
+/* ══ GLOW-UP 370 · THE DEEP PASS ═══════════════════════════════════════════
+   367 was too quiet. 368 committed on structure. 369 finished the fascia and
+   the controls. All three left the DATA CELLS and the STATE CHIPS untouched -
+   twenty-one classes that carry the actual reading of a row and had never been
+   styled beyond their original flat fills.
+
+   This pass takes those. It is the largest of the four and the last one that
+   should be needed, because after it there is no unstyled surface left in
+   either ledger.
+
+   THREE RULES HELD THROUGHOUT, all from this file's own scar tissue:
+   · SCOPED to the three ledger section ids, every rule. .bps-line, .plg-book,
+     .best-picks-header and most of the rest also exist on the fighter board,
+     Best Picks, Parlay Lab and the archive.
+   · NO new colour meaning. Green/red stay direction and outcome, amber stays
+     warning, violet stays system note, cyan stays data provenance. Chrome blue
+     never lands on a value.
+   · CSS ONLY. No TypeScript, no grid track changes, no backdrop-filter, no
+     transform entrances - the last two are documented failures here.
+
+   A TOKEN LAYER FIRST. Four passes have each hand-picked their own rgba values
+   and they have started to disagree with one another. One scoped block of
+   variables means the next pass turns knobs instead of guessing, and it is why
+   this file can say "dial the glow down" and have that be one edit. */
+
+:root {
+  --lg-accent:      86,195,255;   /* chrome only - frames, rails, controls */
+  --lg-pos:         32,223,143;   /* direction/outcome positive */
+  --lg-neg:         255,91,120;   /* direction/outcome negative */
+  --lg-warn:        248,198,74;   /* warning family - pending, void, caution */
+  --lg-ink:         244,247,255;
+  --lg-well:        rgba(4,10,20,0.55);      /* recessed ground */
+  --lg-hair:        rgba(255,255,255,0.07);  /* hairline */
+  --lg-lift:        inset 0 1px 0 rgba(255,255,255,0.05);
+  --lg-glow-soft:   0 0 10px -3px;
+  --lg-glow-hard:   0 0 14px -3px;
+  --lg-r:           3px;          /* chip radius */
+}
+
+
+/* ── L1 · CLV IS A MEASUREMENT, SO IT GETS A GAUGE ─────────────────────────
+   `97.5→106.5 ▲9.0` was a flat tinted pill. It is the single most analytical
+   value in the row - your entry against the close - and it deserves to read as
+   an instrument: recessed ground, a lit rim in its own direction colour, and
+   tabular figures so the arrows line up down the column. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-clv,
+.best-picks-section[data-section-id="bankroll"] .plg-clv {
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--lg-r);
+  background: var(--lg-well);
+  padding: 0 5px;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv.pos,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-clv.pos,
+.best-picks-section[data-section-id="bankroll"] .plg-clv.pos {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-pos),0.35), inset 0 5px 8px -6px rgba(var(--lg-pos),0.9);
+  text-shadow: 0 0 8px rgba(var(--lg-pos),0.45);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv.neg,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-clv.neg,
+.best-picks-section[data-section-id="bankroll"] .plg-clv.neg {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-neg),0.35), inset 0 5px 8px -6px rgba(var(--lg-neg),0.9);
+  text-shadow: 0 0 8px rgba(var(--lg-neg),0.40);
+}
+
+
+/* ── L2 · THE ACTUAL IS THE VERDICT'S EVIDENCE ─────────────────────────────
+   The settled number sat at body weight beside a loud HIT/MISS chip, so the
+   chip got read and the evidence did not. Tabular, brighter, and the unit
+   suffix (the `m` on fight time) recedes so `15m` reads as one value. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-actual,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-actual,
+.best-picks-section[data-section-id="bankroll"] .plg-actual {
+  font-variant-numeric: tabular-nums;
+  color: var(--text, #f4f7ff);
+  font-weight: 700;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-actual i,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-actual i,
+.best-picks-section[data-section-id="bankroll"] .plg-actual i,
+.best-picks-section[data-section-id="placed-ledger"] .plg-actual small,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-actual small,
+.best-picks-section[data-section-id="bankroll"] .plg-actual small {
+  opacity: 0.45; font-weight: 500; font-size: 0.85em;
+}
+
+
+/* ── L3 · THE DRIFT MARK ───────────────────────────────────────────────────
+   When a stored result disagrees with a fresh re-resolve, the cell is flagged.
+   That is a DATA-PROVENANCE statement, not an outcome, so it takes cyan - the
+   lane [[project_semantic_color_mapping]] already assigns to provenance, the
+   same one ⌀ NO HISTORY uses. Using green or red here would read as a result. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-actual[title*="drift"],
+.best-picks-section[data-section-id="parlay-ledger"] .plg-actual[title*="drift"],
+.best-picks-section[data-section-id="bankroll"] .plg-actual[title*="drift"],
+.best-picks-section[data-section-id="placed-ledger"] .plg-actual.drift,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-actual.drift,
+.best-picks-section[data-section-id="bankroll"] .plg-actual.drift {
+  box-shadow: inset 0 -2px 0 -1px var(--cyan, #2cd4d0);
+}
+
+
+/* ── L4 · PROFIT AND LOSS CARRIES ITS OWN CERTAINTY ────────────────────────
+   `≈+$280` and `+$280` mean different things - one is projected from TO WIN
+   assuming all-or-nothing, the other is what the book actually returned. The ≈
+   said so in a character most readers skim past. A dashed underline on the
+   estimate makes the uncertainty structural rather than typographic. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-pl,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-pl,
+.best-picks-section[data-section-id="bankroll"] .plp-pl {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  border-radius: 2px;
+  padding: 0 3px;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-pl.pos,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-pl.pos,
+.best-picks-section[data-section-id="bankroll"] .plp-pl.pos { background: rgba(var(--lg-pos),0.10); text-shadow: 0 0 8px rgba(var(--lg-pos),0.5); }
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-pl.neg,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-pl.neg,
+.best-picks-section[data-section-id="bankroll"] .plp-pl.neg { background: rgba(var(--lg-neg),0.10); text-shadow: 0 0 8px rgba(var(--lg-neg),0.45); }
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-pl.est,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-pl.est,
+.best-picks-section[data-section-id="bankroll"] .plp-pl.est {
+  border-bottom: 1px dashed currentColor;
+  opacity: 0.82;
+}
+
+
+/* ── L5 · ONE AWAY IS THE MOST PAINFUL STATE IN THE LEDGER ─────────────────
+   `✗ BUST 2/3 1 away` is a different feeling from `✗ BUST 0/4`, and they
+   rendered identically. The near-miss gets a warmer edge - amber over red,
+   because it is a caution about how the slip was BUILT, not a stronger loss. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.miss.near,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.miss.near,
+.best-picks-section[data-section-id="bankroll"] .plg-status.miss.near {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn),0.45), inset 0 6px 10px -7px rgba(var(--lg-warn),0.9);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.miss.near i,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.miss.near i,
+.best-picks-section[data-section-id="bankroll"] .plg-status.miss.near i {
+  color: rgba(var(--lg-warn),1); font-style: normal; font-weight: 800;
+  text-shadow: 0 0 8px rgba(var(--lg-warn),0.6);
+}
+
+
+/* ── L6 · A VOID SLIP IS SUSPENDED, NOT LOST ───────────────────────────────
+   The book killed it; it never resolved. It must not read as a bust. Struck
+   through, desaturated, and carrying the neutral system tone rather than any
+   outcome colour. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.void,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.void,
+.best-picks-section[data-section-id="bankroll"] .plg-status.void {
+  color: var(--text3, #5c6d92);
+  background: rgba(255,255,255,0.03);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.10);
+  text-shadow: none;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-parlay.is-void,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.is-void,
+.best-picks-section[data-section-id="bankroll"] .plp-parlay.is-void {
+  opacity: 0.55;
+  filter: saturate(0.35);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-parlay.is-void:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.is-void:hover,
+.best-picks-section[data-section-id="bankroll"] .plp-parlay.is-void:hover { opacity: 0.85; filter: saturate(0.7); }
+
+
+/* ── L7 · CONTAINMENT IS CONCENTRATION, AND IT SHOULD LOOK LIKE A WARNING ──
+   `⊂ INSIDE 4-LEG` and `⊃ HOLDS 1` mean the slips are not independent bets -
+   one result swings several of them. That is the single most under-read fact
+   in the parlay ledger. Amber, the warning family, because it is a caution
+   about correlation and not an outcome. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-contain,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-contain,
+.best-picks-section[data-section-id="bankroll"] .plp-contain {
+  background: rgba(var(--lg-warn),0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn),0.32);
+  color: rgba(var(--lg-warn),1);
+  border-radius: var(--lg-r);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 7px rgba(var(--lg-warn),0.35);
+}
+
+
+/* ── L8 · THE ×n MARKER IS THE SAME WARNING AT LEG SCALE ───────────────────
+   A leg sitting in three slips takes all three down together. It was a faint
+   superscript. Same amber, smaller, so the two read as one idea at two scales. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-shared,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-shared,
+.best-picks-section[data-section-id="bankroll"] .plp-shared {
+  color: rgba(var(--lg-warn),0.95);
+  font-style: normal; font-weight: 800;
+  background: rgba(var(--lg-warn),0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn),0.25);
+  border-radius: 2px; padding: 0 3px;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-fight-n,
+.best-picks-section[data-section-id="bankroll"] .plg-fight-n {
+  color: rgba(var(--lg-warn),0.85);
+  background: rgba(var(--lg-warn),0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn),0.20);
+  border-radius: 2px; padding: 0 4px; font-style: normal; font-weight: 700;
+}
+
+
+/* ── L9 · EVENT MONEY IS THE BOTTOM LINE OF THE CARD ───────────────────────
+   `$215` and `$40 · +$280` were the same grey as the leg count beside them. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-money,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-money,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-money {
+  font-variant-numeric: tabular-nums; font-weight: 800;
+  background: var(--lg-well); border-radius: var(--lg-r); padding: 1px 6px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.10);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-money.pos,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-money.pos,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-money.pos {
+  color: rgba(var(--lg-pos),1);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-pos),0.38), var(--lg-glow-soft) rgba(var(--lg-pos),0.35);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-money.neg,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-money.neg,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-money.neg {
+  color: rgba(var(--lg-neg),1);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-neg),0.38), var(--lg-glow-soft) rgba(var(--lg-neg),0.30);
+}
+
+
+/* ── L10 · YOU vs BOARD IS A COMPARISON, SO PAIR THEM ──────────────────────
+   They sat as two unrelated chips at the end of the row. GLOW-UP 355 already
+   established these are NOT like-for-like - YOU is every leg, BOARD is the
+   capped top-16 - so they must look related without looking equal. Same shell,
+   BOARD recessed. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-rec,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-rec,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-rec {
+  border-radius: var(--lg-r); padding: 1px 6px;
+  font-variant-numeric: tabular-nums; font-weight: 700;
+  background: var(--lg-well);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.09);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-rec.board,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-rec.board,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-rec.board { opacity: 0.62; }
+
+
+/* ── L11 · AN EMPTY STATE IS STILL A PANEL ─────────────────────────────────
+   Centred grey text floating in a void reads as a failure. Framed, it reads as
+   a state the app knows it is in - which is exactly the absent-by-design vs
+   missing distinction the Bankroll copy already makes in words. */
+.best-picks-section[data-section-id="placed-ledger"] .inline-empty-msg,
+.best-picks-section[data-section-id="parlay-ledger"] .inline-empty-msg,
+.best-picks-section[data-section-id="bankroll"] .inline-empty-msg {
+  background: linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.10));
+  box-shadow: inset 0 0 0 1px var(--lg-hair), var(--lg-lift);
+  border-radius: 4px;
+  padding: 16px 18px;
+  color: var(--text2, #99a8c8);
+  line-height: 1.6;
+}
+
+
+/* ── L12 · THE BANKROLL TILES ARE THE HEADLINE ─────────────────────────────
+   NET / STAKED / ROI / WAGERS answer "am I up", which is the question the whole
+   money feature exists for. They rendered as four faint boxes. Wells with lit
+   rims, and NET carries its own direction colour on the rim - the number is
+   already coloured, so the frame agreeing with it costs no new lane. */
+.best-picks-section[data-section-id="placed-ledger"] .bkr-tile,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-tile,
+.best-picks-section[data-section-id="bankroll"] .bkr-tile {
+  background: linear-gradient(180deg, rgba(0,0,0,0.34), rgba(0,0,0,0.14));
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent),0.16), var(--lg-lift);
+  border: none;
+  border-radius: 5px;
+  position: relative;
+  overflow: hidden;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .bkr-tile::after,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-tile::after,
+.best-picks-section[data-section-id="bankroll"] .bkr-tile::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--lg-accent),0.55), transparent);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .bkr-tl,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-tl,
+.best-picks-section[data-section-id="bankroll"] .bkr-tl { color: rgba(var(--lg-accent),0.72); opacity: 1; }
+
+.best-picks-section[data-section-id="placed-ledger"] .bkr-tv,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-tv,
+.best-picks-section[data-section-id="bankroll"] .bkr-tv { font-variant-numeric: tabular-nums; }
+
+.best-picks-section[data-section-id="placed-ledger"] .bkr-tv.pos,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-tv.pos,
+.best-picks-section[data-section-id="bankroll"] .bkr-tv.pos { text-shadow: 0 0 14px rgba(var(--lg-pos),0.45); }
+
+.best-picks-section[data-section-id="placed-ledger"] .bkr-tv.neg,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-tv.neg,
+.best-picks-section[data-section-id="bankroll"] .bkr-tv.neg { text-shadow: 0 0 14px rgba(var(--lg-neg),0.40); }
+
+
+/* ── L13 · THE CAVEAT IS PART OF THE MEASUREMENT ───────────────────────────
+   `3 projected` qualifies every number above it: a projected figure assumes
+   all-or-nothing, which is exactly what partial pick'em payouts break, so the
+   curve is a FLOOR wherever one is used. That is not a footnote. Give it a
+   warning rail so it is read as a condition on the tiles. */
+.best-picks-section[data-section-id="placed-ledger"] .bkr-caveat,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-caveat,
+.best-picks-section[data-section-id="bankroll"] .bkr-caveat {
+  padding: 6px 10px;
+  border-radius: 3px;
+  background: rgba(var(--lg-warn),0.06);
+  box-shadow: inset 2px 0 0 rgba(var(--lg-warn),0.55);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .bkr-caveat.ok,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-caveat.ok,
+.best-picks-section[data-section-id="bankroll"] .bkr-caveat.ok {
+  background: rgba(var(--lg-pos),0.05);
+  box-shadow: inset 2px 0 0 rgba(var(--lg-pos),0.45);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .bkr-svg,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-svg,
+.best-picks-section[data-section-id="bankroll"] .bkr-svg {
+  background: linear-gradient(180deg, rgba(0,0,0,0.20), transparent);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--lg-hair);
+}
+
+
+/* ── L14 · A FIGHT GROUP IS ONE WAGER, NOT THREE ROWS ──────────────────────
+   Legs on the same bout share a duration and a pace, so they move together -
+   [[feedback_same_fight_corr_is_concentration_not_conflict]]. The spine marking
+   that was a 1px line. A gradient rail with a lit cap on the group head makes
+   the block read as one unit, which is how the risk actually behaves. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.in-group,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg.in-group,
+.best-picks-section[data-section-id="bankroll"] .plg-leg.in-group {
+  box-shadow: inset 2px 0 0 rgba(var(--lg-warn),0.16);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg.group-head,
+.best-picks-section[data-section-id="bankroll"] .plg-leg.group-head {
+  box-shadow: inset 2px 0 0 rgba(var(--lg-warn),0.45);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.in-group:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg.in-group:hover,
+.best-picks-section[data-section-id="bankroll"] .plg-leg.in-group:hover {
+  box-shadow: inset 2px 0 0 rgba(var(--lg-warn),0.7);
+}
+
+
+/* ── L15 · VOID AND REMOVE ARE DIFFERENT ACTS ──────────────────────────────
+   ⊘ keeps the history and stops it counting; ✕ erases a slip you recorded by
+   mistake. They rendered as two identical grey glyphs, which is how a
+   destructive action gets clicked. ⊘ takes the warning lane, ✕ takes red, and
+   red appears ONLY on hover so the row is not shouting at rest. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-void:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-void:hover,
+.best-picks-section[data-section-id="bankroll"] .plp-void:hover {
+  color: rgba(var(--lg-warn),1);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn),0.45), var(--lg-glow-soft) rgba(var(--lg-warn),0.6);
+  background: rgba(var(--lg-warn),0.10);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-void.on,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-void.on,
+.best-picks-section[data-section-id="bankroll"] .plp-void.on {
+  color: rgba(var(--lg-warn),1);
+  background: rgba(var(--lg-warn),0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn),0.5);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-remove:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-remove:hover,
+.best-picks-section[data-section-id="bankroll"] .plp-remove:hover {
+  color: rgba(var(--lg-neg),1);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-neg),0.45), var(--lg-glow-soft) rgba(var(--lg-neg),0.6);
+  background: rgba(var(--lg-neg),0.10);
+}
+
+
+/* ── L16 · THE PASS HOLDS AT NARROW WIDTHS ─────────────────────────────────
+   Four passes of chrome tuned at full width. The user runs this at 50% zoom
+   sometimes, and glow that reads as depth at 1900px reads as mud at 1100px.
+   Pull the decoration back before it competes with the text. */
+@media (max-width: 1180px) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head,
+.best-picks-section[data-section-id="bankroll"] .plg-ev-head { background: rgba(var(--lg-accent),0.05); }
+.best-picks-section[data-section-id="placed-ledger"] > .section-body,
+.best-picks-section[data-section-id="parlay-ledger"] > .section-body,
+.best-picks-section[data-section-id="bankroll"] > .section-body { background-image: linear-gradient(180deg, rgba(0,0,0,0.25), transparent 60px); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-clv,
+.best-picks-section[data-section-id="bankroll"] .plg-clv { padding: 0 3px; }
+.best-picks-section[data-section-id="placed-ledger"] .bkr-tile::after,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-tile::after,
+.best-picks-section[data-section-id="bankroll"] .bkr-tile::after { display: none; }
+}
+
+
+/* ── L17 · AND AT PRINT / HIGH-CONTRAST ────────────────────────────────────
+   Every glow here is decoration. Under forced-colors the browser is telling us
+   the user needs contrast over style, so drop all of it rather than let the OS
+   fight the stylesheet. */
+@media (forced-colors: active) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-clv,
+.best-picks-section[data-section-id="bankroll"] .plg-clv,
+.best-picks-section[data-section-id="placed-ledger"] .plg-status,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status,
+.best-picks-section[data-section-id="bankroll"] .plg-status,
+.best-picks-section[data-section-id="placed-ledger"] .plp-contain,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-contain,
+.best-picks-section[data-section-id="bankroll"] .plp-contain,
+.best-picks-section[data-section-id="placed-ledger"] .plp-shared,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-shared,
+.best-picks-section[data-section-id="bankroll"] .plp-shared,
+.best-picks-section[data-section-id="placed-ledger"] .bkr-tile,
+.best-picks-section[data-section-id="parlay-ledger"] .bkr-tile,
+.best-picks-section[data-section-id="bankroll"] .bkr-tile {
+    box-shadow: none !important; text-shadow: none !important;
+  }
+}
+
+
+/* ── L18 · MOTION STAYS OPTIONAL ───────────────────────────────────────────
+   Every transition added across 367-370, revoked in one block. A 198-row
+   ledger is the worst possible place to ignore this preference. */
+@media (prefers-reduced-motion: reduce) {
+.best-picks-section[data-section-id="placed-ledger"] .plp-void,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-void,
+.best-picks-section[data-section-id="bankroll"] .plp-void,
+.best-picks-section[data-section-id="placed-ledger"] .plp-remove,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-remove,
+.best-picks-section[data-section-id="bankroll"] .plp-remove,
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-clv,
+.best-picks-section[data-section-id="bankroll"] .plg-clv,
+.best-picks-section[data-section-id="placed-ledger"] .plp-parlay,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay,
+.best-picks-section[data-section-id="bankroll"] .plp-parlay,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg,
+.best-picks-section[data-section-id="bankroll"] .plg-leg { transition: none !important; }
+}
+
 </style>
 </head>
 <body>
