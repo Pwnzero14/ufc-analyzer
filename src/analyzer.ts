@@ -28080,6 +28080,85 @@ async function clearOrphanResults(targets: Array<[string, string]>): Promise<voi
 }
 (window as unknown as { clearOrphanResults: typeof clearOrphanResults }).clearOrphanResults = clearOrphanResults;
 
+// ── BACKFILL THE `dismissed` FLAG ──────────────────────────────────────────
+// Stamps `dismissed` on rows the ✕ DISMISS button synthesised BEFORE the flag
+// existed. analyzer.ts stamps it at write time now; this is for the history.
+//
+// IN CODE FOR THE SAME REASON AS clearOrphanResults ABOVE, and proven the same
+// way: the snippet version reported no error and read back 0 of 28 rows
+// flagged. A raw console write to prop_archive_v1 loses the lock race with the
+// settle that runs on page load. mutate() takes the lock.
+//
+//   window.backfillDismissedFlag()       // dry run, writes nothing
+//   window.backfillDismissedFlag(false)  // write
+//
+// TWO TIERS, because telling synthetic from real is the whole difficulty —
+// DISMISS stamps `result = line`, and a GENUINE push is also result === line.
+//   PROVEN   a COUNT prop (SS/TD/KD) holding a FRACTIONAL result. Not
+//            observable; strikes are counted in whole numbers.
+//   INFERRED shares fighter+event with a PROVEN row. Sound because DISMISS
+//            stamps every unresolved row in ONE pass and settle matches a
+//            fighter+event by NAME — so if that fighter's SS never matched,
+//            no propType matched, and every row they hold for that event was
+//            unresolved at the same moment.
+// Anything else matching result === line is left ALONE. Wrongly flagging a real
+// push silently drops a true measurement out of every hit rate, which is worse
+// than leaving one unflagged.
+async function backfillDismissedFlag(write = false): Promise<void> {
+  const COUNT_PROPS = new Set(['ss', 'ss_r1', 'td', 'kd', 'ss_body', 'ss_leg']);
+  const nk = (r: any): string => `${String(r?.fighter ?? '').toLowerCase()}|${String(r?.event ?? '').toLowerCase()}`;
+  const pick = (archive: any[]) => {
+    const cand = archive.filter((r) => {
+      const line = Number(r?.line), result = Number(r?.result);
+      return Number.isFinite(line) && Number.isFinite(result) && result === line && r?.dismissed !== true;
+    });
+    const proven = cand.filter((r) => COUNT_PROPS.has(String(r.propType ?? '').toLowerCase())
+      && !Number.isInteger(Number(r.result)));
+    const provenPairs = new Set(proven.map(nk));
+    const inferred = cand.filter((r) => !proven.includes(r) && provenPairs.has(nk(r)));
+    const ambiguous = cand.filter((r) => !proven.includes(r) && !inferred.includes(r));
+    return { proven, inferred, ambiguous };
+  };
+
+  if (!write) {
+    const cur = await storageGet<Record<string, any>>(['prop_archive_v1']);
+    const rows: any[] = Array.isArray(cur['prop_archive_v1']) ? cur['prop_archive_v1'] : [];
+    const { proven, inferred, ambiguous } = pick(rows);
+    console.log(`[dismiss-backfill] DRY RUN over ${rows.length} rows — writes nothing`);
+    console.table([...proven, ...inferred].map((r) => ({ tier: proven.includes(r) ? 'PROVEN' : 'INFERRED',
+      fighter: r.fighter, propType: r.propType, result: Number(r.result), platform: r.platform ?? '',
+      event: String(r.event ?? '').slice(0, 30) })));
+    console.log(`  would flag ${proven.length + inferred.length} (${proven.length} proven + ${inferred.length} inferred) · leaving ${ambiguous.length} ambiguous`);
+    console.log('  run window.backfillDismissedFlag(false) to write.');
+    return;
+  }
+
+  let flagged = 0, left = 0, before = 0;
+  const report: Array<Record<string, unknown>> = [];
+  await PropArchiveService.mutate(async (archive: any[]) => {
+    before = archive.length;
+    const { proven, inferred, ambiguous } = pick(archive);
+    left = ambiguous.length;
+    for (const r of [...proven, ...inferred]) {
+      report.push({ tier: proven.includes(r) ? 'PROVEN' : 'INFERRED', fighter: r.fighter,
+        propType: r.propType, result: Number(r.result), event: String(r.event ?? '').slice(0, 30) });
+      r.dismissed = true;
+      flagged++;
+    }
+    return archive;
+  });
+
+  console.table(report);
+  console.log(`[dismiss-backfill] flagged ${flagged} · left ${left} ambiguous · ${before} rows`);
+  // Read back. The snippet version "succeeded" and changed nothing.
+  const check = await storageGet<Record<string, any>>(['prop_archive_v1']);
+  const back: any[] = Array.isArray(check['prop_archive_v1']) ? check['prop_archive_v1'] : [];
+  const now = back.filter((r) => r?.dismissed === true).length;
+  if (now < flagged) console.error(`[dismiss-backfill] WRITE DID NOT PERSIST — ${now} rows carry the flag, expected >= ${flagged}.`);
+  else console.log(`[dismiss-backfill] VERIFIED — ${now} rows carry dismissed. ${back.length} rows total.`);
+}
+(window as unknown as { backfillDismissedFlag: typeof backfillDismissedFlag }).backfillDismissedFlag = backfillDismissedFlag;
+
 // ── MANUAL REFETCH (console) ───────────────────────────────────────────────
 // ⟳ Repair from Cache can only correct a row it can recompute, and it
 // recomputes from the LOCAL ufcstats cache. A fighter whose cache predates

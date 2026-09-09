@@ -1,4 +1,26 @@
 /*
+ * ⚠ SUPERSEDED — DO NOT RUN. Kept for the diagnosis it produced.
+ *
+ * The write half of this snippet CANNOT WORK. It writes prop_archive_v1 raw,
+ * and the settle that runs on page load read-modify-writes the same key under
+ * PropArchiveService's lock, so a console write landing mid-settle is silently
+ * overwritten: set() reports no error, chrome.runtime.lastError is null, and
+ * the change is simply not there. Proven here — it read back 0 of 28 rows
+ * flagged. Exactly the failure that swallowed the alias relabel and the orphan
+ * clear before it.
+ *
+ * REPLACED BY window.backfillDismissedFlag() in analyzer.ts, which goes through
+ * PropArchiveService.mutate() and takes the lock:
+ *
+ *     window.backfillDismissedFlag()        // dry run
+ *     window.backfillDismissedFlag(false)   // write
+ *
+ * The classification logic below is what moved into that function unchanged.
+ * The dry-run half was and remains sound — it is what established the
+ * 21 proven / 7 inferred / 13 ambiguous split.
+ */
+
+/*
  * Backfills the `dismissed` flag onto rows the ✕ DISMISS button synthesised
  * BEFORE the flag existed (analyzer.ts now stamps it at write time).
  *
