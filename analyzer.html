@@ -34194,6 +34194,167 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   color: var(--text3); padding: 10px 0 2px; letter-spacing: 0.02em;
 }
 
+
+/* GLOW-UP 366 - TEN LEVELS, both ledgers. EVOLUTIONARY: nothing is restructured.
+   No grid track counts change; .plg-leg stays 9 and .plp-leg stays 4, because a
+   dense fixed grid must be seen before it is trusted and 365 spent three staged
+   passes earning that. Every level either surfaces a value the code already
+   computed and threw away, or resolves an ambiguity a reader could not resolve.
+
+   NO NEW COLOUR LANE. Every chip below borrows an EXISTING one:
+   green/red stays direction and outcome, amber stays the warning family, and
+   anything carrying neither is neutral --text3. A chip that invents a lane says
+   something the palette does not mean.
+
+   THIS BLOCK IS INSIDE THE STYLESHEET. 363 shipped ten levels past the closing
+   html tag and none of them parsed; 365 stage 1 wrote the closing style tag as a
+   literal inside a comment and killed every rule after it. Both were invisible
+   to a clean build, because CSS is not compiled - only served. The guard in
+   scripts/guard-invariants.js now checks both, and it was verified by
+   reintroducing each bug and watching it fail. */
+
+/* L8 - ONE CHIP RHYTHM.
+   Header chips accreted one GLOW-UP at a time and each picked its own padding,
+   size and weight, so the row read as a pile rather than a line. One base, then
+   only what genuinely differs. */
+.plg-ev-date, .plg-ev-clv, .plg-ev-settled {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  line-height: 1.55;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* L1 - WHEN was this card. Deliberately the quietest chip in the row: it is
+   orientation, not a finding, and it sits next to counts that ARE findings. */
+.plg-ev-date {
+  color: var(--text3);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  font-weight: 600;
+}
+
+/* L7 - how much of the card has graded. Neutral while partial, because a card
+   half-settled is a fact and not a verdict. Fully-graded goes quiet rather than
+   loud - it needs no attention. Nothing-settled borrows the amber warning lane,
+   the same lane 364 used for the all-pending state, so the two agree. */
+.plg-ev-settled { color: var(--text2); background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+.plg-ev-settled.none { color: var(--warn, #e0a33e); background: rgba(224,163,62,0.08); border-color: rgba(224,163,62,0.25); }
+.plg-ev-settled.all { color: var(--text3); background: rgba(255,255,255,0.02); border-color: rgba(255,255,255,0.05); opacity: 0.8; }
+
+/* L4 - CLV roll-up. Direction lane, because beating the close IS a good/bad
+   outcome and the per-leg chips already use exactly this pairing. */
+.plg-ev-clv.good { color: #6ee7a8; background: rgba(38,208,124,0.08); border: 1px solid rgba(38,208,124,0.28); }
+.plg-ev-clv.bad  { color: #ff8fa3; background: rgba(255,91,120,0.08); border: 1px solid rgba(255,91,120,0.28); }
+
+/* L2 - the multiplier. Rides INSIDE the money chip rather than beside it: it is
+   a property of that money, not a sibling fact, and a separate chip would imply
+   otherwise. Monospaced so 2.70x and 8.00x align down a column of slips. */
+.plp-mult {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  font-style: normal;
+  color: var(--text3);
+  margin-left: 4px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(255,255,255,0.05);
+}
+.plp-money:hover .plp-mult { color: var(--text2); }
+
+/* L6 INVERTED after seeing it live. Marking every rider tagged ~190 of 198
+   rows: legs are what parlays are built FROM, so nearly all of them ride in
+   one, and a mark firing on 95% of rows is furniture. Same defect as .bp-recal
+   firing 8/8, which GLOW-UP 305 gated for exactly this reason.
+
+   What is RARE is what is worth marking. A leg with no stake AND in no slip is
+   the one that may be an entry never recorded. Amber - the warning family -
+   because that is what it is, and still restrained so it does not shout down a
+   settled row beside it. */
+.plc-money.untracked {
+  opacity: 0.85;
+  color: var(--warn, #e0a33e);
+  background: rgba(224,163,62,0.10);
+  box-shadow: inset 0 0 0 1px rgba(224,163,62,0.30);
+}
+.plg-leg:hover .plc-money.untracked { opacity: 1; }
+
+/* .plc-rider is now UNUSED. Kept, with its reasoning, so a future pass finds
+   why the tag was removed rather than rediscovering it by shipping it again. */
+/* L6 (superseded) - "in slip" is not an empty state.
+   A blank money cell meant either "rides in a parlay" or "untracked", and both
+   rendered identically. This says the money is accounted for elsewhere, so it
+   must NOT look like the clickable add affordance beside it - no button
+   styling, no hover lift, no pointer. */
+.plc-rider {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text3);
+  opacity: 0.5;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(255,255,255,0.03);
+  cursor: help;
+  white-space: nowrap;
+}
+.plg-leg:hover .plc-rider { opacity: 0.85; }
+
+/* L3 - entry lead time, on the slip head. Quiet: it qualifies the price rather
+   than being the price. */
+.plp-lead, .plg-lead {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 600;
+  font-style: normal;
+  color: var(--text3);
+  opacity: 0.62;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.plp-parlay:hover .plp-lead, .plg-leg:hover .plg-lead { opacity: 1; }
+
+/* L9 - the money affordance went hover-only in 364, which fixed 198 rows of
+   dollar signs and made the feature undiscoverable cold. A one-time hint on the
+   section header costs nothing and is dismissible by simply knowing it. */
+.lgr-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--text3);
+  opacity: 0.55;
+  letter-spacing: 0.03em;
+  margin-left: auto;
+  padding-right: 2px;
+  white-space: nowrap;
+}
+@media (max-width: 1180px) { .lgr-hint { display: none; } }
+
+/* L10 - the keyboard path was never audited. Every interactive chip in both
+   ledgers is a real button, so it is already reachable; nothing said where you
+   were. Focus-visible only, so a mouse user never sees a ring. */
+.plc-money:focus-visible,
+.plp-money:focus-visible,
+.plp-void:focus-visible,
+.plp-remove:focus-visible,
+.plg-ev-head:focus-visible,
+.lgr-seg:focus-visible {
+  outline: 2px solid var(--accent, #6ee7a8);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+/* Staggered row entrances are decoration. Anyone who has asked the OS to stop
+   moving things has asked for a reason, and a 198-row ledger is the worst place
+   to ignore it. */
+@media (prefers-reduced-motion: reduce) {
+  .plg-leg, .plp-parlay, .plg-event { animation: none !important; transition: none !important; }
+}
+
 </style>
 </head>
 <body>
