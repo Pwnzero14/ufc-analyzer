@@ -46,10 +46,21 @@
     }
   }
 
-  // Roster per event = fighters whose result is REAL (finite and not dismissed).
+  // Roster per event = fighters whose result is REAL.
+  //
+  // v1 DEFINED THIS AS "finite result and not dismissed" AND FOUND NOTHING.
+  // A ghost that ✕ DISMISS gave a result to, and that we had NOT flagged, was
+  // counted into the roster it was being tested against — the row vouched for
+  // itself. The only rows that surfaced were the 28 already flagged, because
+  // flagging them is what removed them from the roster. Self-referential.
+  //
+  // A genuinely settled row has result !== line. Every synthetic push has
+  // result === line by construction, so that single condition excludes all of
+  // them from the roster whether or not they carry the flag.
   const roster = new Map(), rosterFull = new Map();
   for (const r of rows) {
     if (!Number.isFinite(Number(r?.result)) || r?.dismissed === true) continue;
+    if (Number(r.result) === Number(r.line)) continue;   // synthetic — cannot vouch
     const e = ne(r.event); if (!e) continue;
     if (!roster.has(e)) { roster.set(e, new Set()); rosterFull.set(e, new Set()); }
     roster.get(e).add(surname(r.fighter));
