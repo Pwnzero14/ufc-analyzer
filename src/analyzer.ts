@@ -28090,7 +28090,12 @@ async function clearOrphanResults(targets: Array<[string, string]>): Promise<voi
 // settle that runs on page load. mutate() takes the lock.
 //
 //   window.backfillDismissedFlag()       // dry run, writes nothing
-//   window.backfillDismissedFlag(false)  // write
+//   window.backfillDismissedFlag(true)   // WRITE
+//
+// The argument is `write`, so TRUE writes. Naming it after the action rather
+// than after a DRY flag is deliberate: the superseded snippet used `DRY`, where
+// FALSE meant write, and carrying that inverted model over sent a (false) call
+// straight back into a dry run that read like a failure.
 //
 // TWO TIERS, because telling synthetic from real is the whole difficulty —
 // DISMISS stamps `result = line`, and a GENUINE push is also result === line.
@@ -28129,7 +28134,7 @@ async function backfillDismissedFlag(write = false): Promise<void> {
       fighter: r.fighter, propType: r.propType, result: Number(r.result), platform: r.platform ?? '',
       event: String(r.event ?? '').slice(0, 30) })));
     console.log(`  would flag ${proven.length + inferred.length} (${proven.length} proven + ${inferred.length} inferred) · leaving ${ambiguous.length} ambiguous`);
-    console.log('  run window.backfillDismissedFlag(false) to write.');
+    console.log('%c  NOTHING WAS WRITTEN. Run window.backfillDismissedFlag(true) to write.', 'color:#d29922;font-weight:bold');
     return;
   }
 
