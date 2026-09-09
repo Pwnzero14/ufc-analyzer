@@ -17052,6 +17052,16 @@ async function renderArchivePanel(container) {
             // GLOW-UP 345: one mark per SLIP here (the placed ledger marks per leg), so a
             // collapsed parlay event still shows how many cashed and where they fell.
             const slipOutcomes = [];
+            // DECLARED BEFORE THE SLIP MAP THAT READS IT. This shipped below the map in
+            // GLOW-UP 366 and threw `Cannot access 'pEvMs' before initialization` — a
+            // const is not hoisted, the map runs immediately, and tsc cannot see it
+            // because the reference sits inside a callback. That killed the whole
+            // render, board included. Third TDZ of the day; the other two were caught
+            // by checking line numbers against every caller, which is the only thing
+            // that finds them.
+            const pEvMs = ledgerEvDate(e.evKey);
+            const pDateChip = pEvMs === null ? ''
+                : `<span class="plg-ev-date" title="Card date, from the archive rows for this event. The ledger sorts by recency of PLACEMENT, which is a different thing.">${fmtEvDate(pEvMs)}</span>`;
             const cards = e.list.map((p, pi) => {
                 count++;
                 const cardI = Math.min(pi, 20);
@@ -17214,9 +17224,6 @@ async function renderArchivePanel(container) {
             const recChip = evSettledSlips
                 ? `<span class="plg-ev-record ${evCashed * 3 >= evSettledSlips ? 'good' : 'bad'}" title="${evCashed} of ${evSettledSlips} settled slips cashed on this card">CASHED ${evCashed}/${evSettledSlips}</span>`
                 : `<span class="plg-ev-record">all pending</span>`;
-            const pEvMs = ledgerEvDate(e.evKey);
-            const pDateChip = pEvMs === null ? ''
-                : `<span class="plg-ev-date" title="Card date, from the archive rows for this event. The ledger sorts by recency of PLACEMENT, which is a different thing.">${fmtEvDate(pEvMs)}</span>`;
             if (evStaked > 0)
                 moneyByEvent.set(e.evKey, { staked: evStaked, net: evNet,
                     settledWagers: evNetSlips, projected: evProjected, skipped: evSkipped });
