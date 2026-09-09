@@ -23,7 +23,7 @@
  */
 (async () => {
   'use strict';
-  const DRY = true;                       // <<< set to false to write
+  const DRY = false;                      // <<< WRITE MODE. Set back to true to re-run the dry run.
   const KEY = 'prop_archive_v1';
   const COUNT_PROPS = new Set(['ss', 'ss_r1', 'td', 'kd', 'ss_body', 'ss_leg']);
 
