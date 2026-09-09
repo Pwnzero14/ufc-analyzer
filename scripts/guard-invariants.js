@@ -90,6 +90,29 @@ if (!/"unlimitedStorage"/.test(read('manifest.json'))) {
   }
 }
 
+// 6 - one storage precision for FP (2026-09-09). Settle stored Fantasy at 1dp
+// while Repair from Cache and the archive writer stored the raw scorer value,
+// so the two rewrote each other forever (repair moved 104.9 -> 104.857 because
+// 0.043 clears its 0.005 tolerance; settle's shadow corrector moved it back
+// because it compared with an exact !==). Three separate producers had to be
+// found before it stopped. Every FP value entering the archive goes through
+// archiveFP(); this checks the three that write one.
+{
+  const az = read('src/analyzer.ts');
+  const bg = read('src/background.ts');
+  const need = [
+    [az, /const\s+fantasy\s*=\s*archiveFP\(/,      'src/analyzer.ts (archivePerformanceForRosterFighter, fighter FP)'],
+    [az, /const\s+oppFantasy\s*=\s*archiveFP\(/,   'src/analyzer.ts (archivePerformanceForRosterFighter, opponent FP)'],
+    [az, /\[\['fantasy'\],\s*archiveFP\(/,          'src/analyzer.ts (healArchiveFromCache targets)'],
+    [bg, /return\s+archiveFP\(fp\);/,               'src/background.ts (computeFP / computeFP_PP)'],
+  ];
+  for (const [src, re, where] of need) {
+    if (!re.test(src)) {
+      failures.push(where + '\n    -> FP written to the archive without archiveFP(). Settle, repair and the\n       archive writer must share ONE precision or they rewrite each other\n       forever and report the churn as real corrections.');
+    }
+  }
+}
+
 if (failures.length) {
   console.error('\nX ' + failures.length + ' invariant violation(s) - each of these was a real bug once.\n');
   failures.forEach((f) => console.error('  ' + f + '\n'));

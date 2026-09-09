@@ -27761,8 +27761,12 @@ async function archivePerformanceForRosterFighter(name, ufcData, opts) {
         const opponent = normalizeName(fight.opponent) || fight.opponent || 'Unknown Opponent';
         const won = fight.result === 'win';
         if (fight.sigStr != null || fight.totStr != null || fight.kd != null || fight.td != null || fight.ctrlSecs != null) {
-            const fantasy = calcFPForPlatform('pick6', fight.sigStr, fight.totStr, fight.ctrlSecs, fight.timeSecs, fight.kd, fight.td, fight.rev, fight.sub, won, fight.method, fight.round);
-            const fantasyPP = calcFPForPlatform('prizepicks', fight.sigStr, fight.totStr, fight.ctrlSecs, fight.timeSecs, fight.kd, fight.td, fight.rev, fight.sub, won, fight.method, fight.round);
+            // archiveFP: this is a WRITE INTO THE ARCHIVE, so it takes the storage
+            // contract. Writing the raw scorer value here is what left 2227 rows at
+            // full precision for Repair from Cache to "correct" to 1dp — not a loop,
+            // but permanent churn, since every fetch re-seeded it.
+            const fantasy = archiveFP(calcFPForPlatform('pick6', fight.sigStr, fight.totStr, fight.ctrlSecs, fight.timeSecs, fight.kd, fight.td, fight.rev, fight.sub, won, fight.method, fight.round));
+            const fantasyPP = archiveFP(calcFPForPlatform('prizepicks', fight.sigStr, fight.totStr, fight.ctrlSecs, fight.timeSecs, fight.kd, fight.td, fight.rev, fight.sub, won, fight.method, fight.round));
             records.push({ fighter: fighterNorm, opponent, event: eventName, date: dateIso, propType: 'Fantasy', result: fantasy });
             records.push({ fighter: fighterNorm, opponent, event: eventName, date: dateIso, propType: 'Fantasy_PP', result: fantasyPP });
             if (fight.sigStr != null)
@@ -27788,8 +27792,8 @@ async function archivePerformanceForRosterFighter(name, ufcData, opts) {
         const oppName = normalizeName(oppStats?.oppName || opponent) || String(oppStats?.oppName || opponent || 'Unknown Opponent');
         if (oppStats && (oppStats.sigStr != null || oppStats.td != null || oppStats.kd != null || oppStats.ctrlSecs != null)) {
             const oppWon = fight.result === 'loss';
-            const oppFantasy = calcFPForPlatform('pick6', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round);
-            const oppFantasyPP = calcFPForPlatform('prizepicks', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round);
+            const oppFantasy = archiveFP(calcFPForPlatform('pick6', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round));
+            const oppFantasyPP = archiveFP(calcFPForPlatform('prizepicks', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round));
             records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Fantasy', result: oppFantasy });
             records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Fantasy_PP', result: oppFantasyPP });
             if (oppStats.sigStr != null)
