@@ -35677,6 +35677,210 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="bankroll"] .lgr-seg { transition: none !important; }
 }
 
+
+/* ══ GLOW-UP 372 · CORRECTIONS AND THE LAST SURFACES ═══════════════════════
+   Two of these are FIXES for things the previous five passes made worse, which
+   is the honest cost of five stacked stylesheets. Compounding opacity is the
+   specific hazard: 364 dimmed a thing for a good reason, 368 restyled the same
+   element, and the product of two reductions is not what either intended. */
+
+
+/* ── L1 · FIX · THE PENDING CARD'S COLUMN LABELS WENT TOO FAR ──────────────
+   364 dimmed ENTRY -> CLOSE / ACTUAL / RESULT on an all-pending card so the
+   empty columns stop reading as broken. Correct. But 368 then gave the header
+   row its own recessed treatment, and the two reductions MULTIPLIED - on the
+   Noche card those labels are now almost unreadable, which is a different
+   failure from the one 364 fixed. A reader should still be able to see what
+   the empty columns WILL hold. Floor it. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending .plg-colhead,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.all-pending .plg-colhead,
+.best-picks-section[data-section-id="bankroll"] .plg-event.all-pending .plg-colhead { opacity: 1; }
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending .plg-colhead .plc-clv,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.all-pending .plg-colhead .plc-clv,
+.best-picks-section[data-section-id="bankroll"] .plg-event.all-pending .plg-colhead .plc-clv,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending .plg-colhead .plc-actual,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.all-pending .plg-colhead .plc-actual,
+.best-picks-section[data-section-id="bankroll"] .plg-event.all-pending .plg-colhead .plc-actual,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending .plg-colhead .plc-status,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.all-pending .plg-colhead .plc-status,
+.best-picks-section[data-section-id="bankroll"] .plg-event.all-pending .plg-colhead .plc-status {
+  opacity: 0.55;
+  color: var(--text2, #99a8c8);
+}
+
+
+/* ── L2 · FIX · THE HINT SITS WITH THE CONTROLS ────────────────────────────
+   Removing its auto margin put it next to the search box, which is better than
+   stranded but still reads as a caption on the input rather than a note about
+   the table. Push it to the right edge as part of the control cluster, where a
+   note about behaviour belongs. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-hint,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-hint,
+.best-picks-section[data-section-id="bankroll"] .lgr-hint {
+  margin-left: auto;
+  margin-right: 8px;
+  order: 98;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn,
+.best-picks-section[data-section-id="bankroll"] .lgr-allbtn { margin-left: 0; order: 99; }
+
+
+/* ── L3 · PARLAY LEGS GET THEIR OWN RHYTHM ─────────────────────────────────
+   A six-leg slip is six lines with a hairline beside them. The placed ledger
+   got banding and a hover edge in 367; the slip legs never did, so the denser
+   of the two lists is the one with less help. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg,
+.best-picks-section[data-section-id="bankroll"] .plp-leg {
+  position: relative;
+  border-radius: 2px;
+  transition: background 0.12s ease;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover,
+.best-picks-section[data-section-id="bankroll"] .plp-leg:hover { background: rgba(var(--lg-accent),0.06); }
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg:nth-child(even),
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:nth-child(even),
+.best-picks-section[data-section-id="bankroll"] .plp-leg:nth-child(even) { background: rgba(255,255,255,0.012); }
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg:nth-child(even):hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:nth-child(even):hover,
+.best-picks-section[data-section-id="bankroll"] .plp-leg:nth-child(even):hover { background: rgba(var(--lg-accent),0.06); }
+
+
+/* ── L4 · THE LEG STATUS GLYPH IS THE VERDICT ──────────────────────────────
+   The check and cross carrying each leg's result were plain characters at body
+   weight, so a 6-leg slip's shape had to be read one glyph at a time. Seat and
+   colour them and the pattern resolves at a glance. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini,
+.best-picks-section[data-section-id="bankroll"] .plp-mini {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 13px; height: 13px; border-radius: 2px;
+  font-weight: 800; font-size: 9px;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini.hit,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.hit,
+.best-picks-section[data-section-id="bankroll"] .plp-mini.hit {
+  color: rgba(var(--lg-pos),1);
+  background: rgba(var(--lg-pos),0.12);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-pos),0.30);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini.miss,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.miss,
+.best-picks-section[data-section-id="bankroll"] .plp-mini.miss {
+  color: rgba(var(--lg-neg),1);
+  background: rgba(var(--lg-neg),0.12);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-neg),0.30);
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini.pending,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.pending,
+.best-picks-section[data-section-id="bankroll"] .plp-mini.pending {
+  color: var(--text3, #5c6d92);
+  background: rgba(255,255,255,0.03);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.09);
+}
+
+
+/* ── L5 · THE BANKROLL EMPTY STATE IS A WAITING INSTRUMENT ─────────────────
+   It is the only section that is empty by design right now, and it will be the
+   most-read one the moment Noche settles. Give it the frame it will have when
+   full, so the transition is a fill rather than a redraw. */
+.best-picks-section[data-section-id="bankroll"] > .section-body {
+  min-height: 96px;
+}
+
+.best-picks-section[data-section-id="bankroll"] .inline-empty-msg {
+  border-left: 2px solid rgba(var(--lg-warn),0.45);
+  text-align: left;
+  max-width: 780px;
+  margin: 8px auto;
+}
+
+
+/* ── L6 · THE SLIP HEAD'S RIGHT CLUSTER READS AS ONE GROUP ─────────────────
+   Status, money, multiplier, void, remove - five controls with nothing binding
+   them. A hairline before the group does the same job it does on the event
+   header, so both levels of the hierarchy use one idiom. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-head .plg-status,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head .plg-status,
+.best-picks-section[data-section-id="bankroll"] .plp-head .plg-status {
+  position: relative; padding-left: 10px;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plp-head .plg-status::before,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head .plg-status::before,
+.best-picks-section[data-section-id="bankroll"] .plp-head .plg-status::before {
+  content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 1px; height: 12px;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,0.20), transparent);
+}
+
+
+/* ── L7 · VERTICAL RHYTHM ──────────────────────────────────────────────────
+   Five passes each nudged padding without anyone owning the overall rhythm.
+   Set it once here: rows breathe consistently, and the gap between the roll-up
+   block and the toolbar stops being the largest unexplained space on the page. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead),
+.best-picks-section[data-section-id="bankroll"] .plg-leg:not(.plg-colhead) { padding-top: 2px; padding-bottom: 2px; }
+
+.best-picks-section[data-section-id="placed-ledger"] .lgr-toolbar,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-toolbar,
+.best-picks-section[data-section-id="bankroll"] .lgr-toolbar { margin-top: 6px; padding-bottom: 6px; }
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-brk,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-brk,
+.best-picks-section[data-section-id="bankroll"] .plg-brk { margin-bottom: 4px; }
+
+
+/* ── L8 · THE OPEN CARD'S HEADER OWNS ITS CARD ─────────────────────────────
+   371 lit the open card's frame. Its header should agree - right now the
+   header gradient is identical whether the card is open or closed, so the
+   frame says one thing and the header says another. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head,
+.best-picks-section[data-section-id="bankroll"] .plg-event:not(.ev-collapsed) > .plg-ev-head {
+  background: linear-gradient(90deg, rgba(var(--lg-accent),0.16) 0%, rgba(var(--lg-accent),0.05) 32%, transparent 100%);
+  border-radius: 4px 4px 0 0;
+}
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head::before,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head::before,
+.best-picks-section[data-section-id="bankroll"] .plg-event:not(.ev-collapsed) > .plg-ev-head::before { opacity: 1; }
+
+
+/* ── L9 · SELECTION READS AS INTENT ────────────────────────────────────────
+   Dragging across a ledger to copy a fighter's name got the browser default,
+   which is a blue block that hides the text under it. */
+.best-picks-section[data-section-id="placed-ledger"] ::selection,
+.best-picks-section[data-section-id="parlay-ledger"] ::selection,
+.best-picks-section[data-section-id="bankroll"] ::selection {
+  background: rgba(var(--lg-accent),0.30);
+  color: var(--text, #f4f7ff);
+}
+
+
+/* ── L10 · THE FINAL STAND-DOWN ────────────────────────────────────────────
+   Every transition introduced across 367-372, revoked together. Written last
+   so it wins on order regardless of what any earlier pass declared. */
+@media (prefers-reduced-motion: reduce) {
+.best-picks-section[data-section-id="placed-ledger"] *,
+.best-picks-section[data-section-id="parlay-ledger"] *,
+.best-picks-section[data-section-id="bankroll"] * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 </style>
 </head>
 <body>
