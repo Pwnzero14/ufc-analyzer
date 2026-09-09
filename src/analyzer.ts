@@ -8798,6 +8798,7 @@ async function renderLearningDiagnosticsWidget(): Promise<void> {
         const line = Number(row.line);
         const result = Number(row.result);
         if (!Number.isFinite(line) || !Number.isFinite(result) || result === line) continue;
+        if (isDismissedRow(row)) continue;   // synthesised, not observed
         total += 1;
         if (result > line) hits += 1;
       }
@@ -8880,6 +8881,7 @@ async function renderLearningDiagnosticsWidget(): Promise<void> {
       const line = Number(row.line);
       const result = Number(row.result);
       if (!Number.isFinite(line) || !Number.isFinite(result) || result === line) continue;
+      if (isDismissedRow(row)) continue;   // synthesised, not observed
       const platform = String(row.platform || 'unknown').toLowerCase();
       const propType = String(row.propType || 'Unknown');
       const key = `${platform}|${propType}`;
@@ -16516,6 +16518,39 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // event), live-joined against the archive: ✓ HIT / ✗ MISS with the actual
   // number once the prop settles, ○ PENDING until then. Read-only join —
   // persistence of outcomes is level 3's job.
+  // ── ONE MONEY DECISION FOR ONE WAGER ───────────────────────────────────────
+  // The parlay row, the straight-bet row and the bankroll curve all need the
+  // same three answers: what was risked, what came back, and is that a RECORDED
+  // figure or a projection. This was written inline twice before the curve
+  // needed it a third time, and a fact classified in several places eventually
+  // is classified several ways — the failure this file keeps recording
+  // (pickDistinctFactors, memoryTagsForFighter, VINTAGE_MIN_DELTA, resolveRow,
+  // and the four grading sites that disagreed about result === line).
+  //
+  // RULES, unchanged from the two call sites this replaces:
+  //  · a RECORDED `returned` always wins.
+  //  · with no `returned`, a settled wager projects from `payout`, assuming
+  //    ALL-OR-NOTHING. That is exactly the assumption partial pick'em payouts
+  //    break, so `actual` is false and every caller must mark it (≈).
+  //  · a CASHED wager with no `returned` AND no `payout` is UNKNOWABLE. It is
+  //    skipped, never counted as a zero return — that would invent a total loss
+  //    on a winner.
+  //  · nothing settled, or no stake, yields nulls. "Not tracked" and "$0" are
+  //    different claims.
+  type WagerMoney = { stake: number | null; pl: number | null; returned: number | null; actual: boolean; countable: boolean };
+  const wagerMoney = (w: { stake?: number; payout?: number; returned?: number },
+                      st: { settled: boolean; lost: boolean }): WagerMoney => {
+    const stake = Number.isFinite(Number(w?.stake)) ? Number(w.stake) : null;
+    const payout = Number.isFinite(Number(w?.payout)) ? Number(w.payout) : null;
+    const rec = Number.isFinite(Number(w?.returned)) ? Number(w.returned) : null;
+    const ret = rec != null ? rec : (st.settled ? (st.lost ? 0 : payout) : null);
+    const pl = stake == null ? null
+      : rec != null ? rec - stake
+      : (st.settled ? (st.lost ? -stake : (payout != null ? payout - stake : null)) : null);
+    return { stake, pl, returned: ret, actual: rec != null,
+             countable: stake != null && st.settled && ret != null };
+  };
+
   type PlacedLedgerRec = { name: string; pretty: string; dir: string; source: string; statLabel: string; line: number | null; book: string | null; bookLabel: string; opponent: string | null; placedAt: number; outcome?: 'hit' | 'miss'; actual?: number | null; resolvedAt?: number; stake?: number; payout?: number; returned?: number };
   type PlacedOutcomeUpdate = { evKey: string; legKey: string; outcome: 'hit' | 'miss'; actual: number | null };
   // Placed source key → archive PropType candidates. FP is book-aware:
@@ -16628,7 +16663,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const hit = dir === 'over' ? actual > Number(line) : actual < Number(line);
     return { outcome: hit ? 'hit' : 'miss', actual };
   };
-  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[] } => {
+  // `moneyByEvent` is RETURNED rather than recomputed by the bankroll section:
+  // every figure in it depends on a leg's settled outcome, which this render has
+  // already resolved against the archive. Recomputing would mean a second
+  // classifier, and two classifiers of the same fact eventually disagree.
+  type EvMoney = { staked: number; net: number; settledWagers: number; projected: number; skipped: number };
+  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney> } => {
+    const moneyByEvent = new Map<string, EvMoney>();
     const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
     const placedAll: Record<string, Record<string, PlacedLedgerRec>> =
       placedRaw && typeof placedRaw === 'object' && !Array.isArray(placedRaw)
@@ -16912,7 +16953,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         + row('BY STAT', statCells, hint('prop type'), verdict) };
     })();
     if (!events.length) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [] };
+      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent };
     }
     // GLOW-UP 344: newest event open, the rest collapsed — first render only.
     applyLedgerCollapseDefaults('placed', events.map(e => e.evKey));
@@ -16972,7 +17013,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         : '';
       // GLOW-UP 360 — per-card straight-bet totals. Parlay stakes live in the
       // parlay ledger; counting them here too would double-count the same money.
-      let evLegStaked = 0, evLegNet = 0;
+      let evLegStaked = 0, evLegNet = 0, evLegSettled = 0, evLegProj = 0, evLegSkipped = 0;
       const sortedLegs = [...e.legs].sort((a, b) => {
         const ka = fightKeyOf(a.rec), kb = fightKeyOf(b.rec);
         if (ka !== kb) return ka < kb ? -1 : 1;
@@ -17084,14 +17125,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // overflows into an implicit row (bug 347). The chip is only rendered
         // when a stake exists — most legs are parlay riders with no stake of
         // their own, and a row of empty ＄ affordances would bury the real ones.
-        const lStake = Number.isFinite(Number(r.stake)) ? Number(r.stake) : null;
-        const lPayout = Number.isFinite(Number(r.payout)) ? Number(r.payout) : null;
+        const lm = wagerMoney(r, { settled: l.outcome !== 'pending', lost: l.outcome === 'miss' });
+        const lStake = lm.stake, lPayout = Number.isFinite(Number(r.payout)) ? Number(r.payout) : null;
         const lReturned = Number.isFinite(Number(r.returned)) ? Number(r.returned) : null;
-        const lPL = lStake == null ? null
-          : lReturned != null ? lReturned - lStake
-          : (l.outcome !== 'pending' ? (l.outcome === 'miss' ? -lStake : (lPayout != null ? lPayout - lStake : null)) : null);
-        const lActual = lReturned != null;
-        if (lStake != null) { evLegStaked += lStake; if (lPL != null) { evLegNet += lPL; } }
+        const lPL = lm.pl, lActual = lm.actual;
+        if (lStake != null) {
+          evLegStaked += lStake;
+          if (lPL != null) { evLegNet += lPL; evLegSettled++; if (!lActual) evLegProj++; }
+          else if (l.outcome !== 'pending') evLegSkipped++;   // settled, return unknowable
+        }
         const escM = (x: string): string => String(x).replace(/"/g, '&quot;');
         const legMoney = lStake == null
           ? `<button class="plc-money empty" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="No stake on this leg. Leave it blank if the leg rides inside a parlay — the parlay carries the money. Click to record a stake if you bet this one straight.">＄</button>`
@@ -17125,6 +17167,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const collapsed = _ledgerCollapsedEvents.has(ledgerEvKey('placed', e.evKey));
       const strip = ledgerOutcomeStrip(sortedLegs.map(l => l.outcome === 'hit' ? 'hit' : l.outcome === 'miss' ? 'miss' : 'pending'));
       const pendN = e.legs.length - evSettled;
+      if (evLegStaked > 0) moneyByEvent.set(e.evKey, { staked: evLegStaked, net: evLegNet,
+        settledWagers: evLegSettled, projected: evLegProj, skipped: evLegSkipped });
       const evLegMoney = evLegStaked > 0
         ? `<span class="plg-ev-money${evLegNet !== 0 ? (evLegNet >= 0 ? ' pos' : ' neg') : ''}" title="$${fmtMoney(evLegStaked)} staked on STRAIGHT bets on this card — legs you backed on their own. Parlay stakes are counted in the Parlay Ledger instead, so the same money is never counted twice.${evLegNet !== 0 ? ` Settled straight bets are ${evLegNet >= 0 ? 'up' : 'down'} $${fmtMoney(Math.abs(evLegNet))}.` : ''}">$${fmtMoney(evLegStaked)}${evLegNet !== 0 ? ` · ${evLegNet >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(evLegNet))}` : ''}</span>`
         : '';
@@ -17144,7 +17188,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         <div class="plg-ev-body"><div class="plg-ev-inner">${colHead}${rows}</div></div>
       </div>`;
     }).join('');
-    return { html: selection.html + breakdown.html + ledgerShell('placed', html), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates };
+    return { html: selection.html + breakdown.html + ledgerShell('placed', html), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent };
   })();
 
   // GLOW-UP 174: write freshly settled outcomes back onto the placed records
@@ -17204,14 +17248,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // from whether they made money: 21% at 8x is a profit and 21% at 2.7x is a
   // rout. The ledger only ever answered the first. `money` carries the second.
   type LedgerMoney = { staked: number; returned: number; slips: number; skipped: number; projected: number; byBook: Map<string, { staked: number; returned: number; slips: number }> };
-  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; money: LedgerMoney } => {
+  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; money: LedgerMoney; moneyByEvent: Map<string, EvMoney> } => {
+    const moneyByEvent = new Map<string, EvMoney>();
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
     const evs = Object.entries(all)
       .map(([evKey, list]) => ({ evKey, list: Array.isArray(list) ? list : [] }))
       .filter(e => e.list.length);
     if (!evs.length) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() } };
+      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent };
     }
     evs.sort((a, b) => Math.max(0, ...b.list.map(p => p.placedAt || 0)) - Math.max(0, ...a.list.map(p => p.placedAt || 0)));
     // GLOW-UP 350: same collapse contract as the placed ledger, keyed separately
@@ -17221,7 +17266,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const money: LedgerMoney = { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() };
     const html = evs.map(e => {
       const evDk = eventDedupeKey(e.evKey);
-      let evStaked = 0, evNet = 0, evNetSlips = 0, evProjected = 0;
+      let evStaked = 0, evNet = 0, evNetSlips = 0, evProjected = 0, evSkipped = 0;
       // ── GLOW-UP 305/306 · slips are not independent, and the ledger said nothing
       // Two facts live ACROSS slips, so no per-slip renderer could ever surface
       // them, and this ledger only ever rendered one slip at a time:
@@ -17317,23 +17362,19 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // payout is the TOTAL RETURN the book advertises, so a cash is
         // (payout - stake) and a bust is (-stake). Nothing is shown as profit
         // until the slip actually settles; a pending slip shows the wager only.
-        const pStake = Number.isFinite(Number(p.stake)) ? Number(p.stake) : null;
-        const pPayout = Number.isFinite(Number(p.payout)) ? Number(p.payout) : null;
-        // A RECORDED return always wins. The fallback is a PROJECTION that assumes
-        // all-or-nothing, which is exactly the assumption partial pick'em payouts
-        // break, so it is marked with ≈ and never silently presented as fact.
+        // wagerMoney() holds the rules — see its comment. Identical behaviour to
+        // the inline version this replaces.
+        const pm = wagerMoney(p, { settled: !anyPending, lost: anyMiss });
+        const pStake = pm.stake, pPayout = Number.isFinite(Number(p.payout)) ? Number(p.payout) : null;
         const pReturned = Number.isFinite(Number(p.returned)) ? Number(p.returned) : null;
-        const pPL = pStake == null ? null
-          : pReturned != null ? pReturned - pStake
-          : (!anyPending ? (anyMiss ? -pStake : (pPayout != null ? pPayout - pStake : null)) : null);
-        const plActual = pReturned != null;
+        const pPL = pm.pl, plActual = pm.actual;
         if (pStake != null && !isVoid) { evStaked += pStake; if (pPL != null) { evNet += pPL; evNetSlips++; if (!plActual) evProjected++; } }
         // Ledger-wide money. A settled slip with a stake but NO way to know what
         // came back — cashed, no `returned`, no `payout` — is SKIPPED, not counted
         // at zero return. Counting it would invent a total loss on a winner.
         if (pStake != null && !anyPending && !isVoid) {
-          const ret = pReturned != null ? pReturned : (anyMiss ? 0 : (pPayout != null ? pPayout : null));
-          if (ret == null) { money.skipped++; }
+          const ret = pm.returned;
+          if (ret == null) { money.skipped++; evSkipped++; }
           else {
             money.staked += pStake; money.returned += ret; money.slips++;
             if (pReturned == null) money.projected++;
@@ -17380,6 +17421,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const recChip = evSettledSlips
         ? `<span class="plg-ev-record ${evCashed * 3 >= evSettledSlips ? 'good' : 'bad'}" title="${evCashed} of ${evSettledSlips} settled slips cashed on this card">CASHED ${evCashed}/${evSettledSlips}</span>`
         : `<span class="plg-ev-record">all pending</span>`;
+      if (evStaked > 0) moneyByEvent.set(e.evKey, { staked: evStaked, net: evNet,
+        settledWagers: evNetSlips, projected: evProjected, skipped: evSkipped });
       const evMoney = evStaked > 0
         ? `<span class="plg-ev-money${evNetSlips ? (evNet >= 0 ? ' pos' : ' neg') : ''}" title="$${fmtMoney(evStaked)} staked across the slips on this card that carry a stake.${evNetSlips ? ` ${evNetSlips} of them have settled, for a ${evNet >= 0 ? 'profit' : 'loss'} of $${fmtMoney(Math.abs(evNet))}.${evProjected ? ` ${evProjected} of those ${evProjected === 1 ? 'is a PROJECTION' : 'are PROJECTIONS'} from the TO WIN figure rather than a recorded return, so this assumes all-or-nothing and will be wrong for any slip that paid on a partial hit — record the actual return on those chips.` : ' All figures are recorded actuals.'} Slips with no TO WIN recorded are counted at stake only when they bust and skipped when they cash, so this understates a win rather than inventing one.` : ' None have settled yet.'}">$${fmtMoney(evStaked)}${evNetSlips ? ` · ${evNet >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(evNet))}` : ''}</span>`
         : '';
@@ -17423,8 +17466,130 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           ${caveats ? `<span class="plm-warn" title="${caveats}">⚠</span>` : ''}
         </div>`
       : '';
-    return { html: ledgerShell('parlay', moneyStrip + html), count, cashed, settled: settledSlips, money };
+    return { html: ledgerShell('parlay', moneyStrip + html), count, cashed, settled: settledSlips, money, moneyByEvent };
   })();
+  // BANKROLL - what the money actually did.
+  //
+  // Both ledgers answered "did it hit". Neither answered "am I up". 21% at 8x is
+  // a profit and 21% at 2.7x is a rout, and the only place that distinction
+  // existed was one strip inside the parlay ledger, per event, never cumulative.
+  //
+  // Reads the per-event money BOTH ledgers already computed rather than
+  // recomputing it - every figure depends on a leg's settled outcome, which
+  // those renders resolved against the archive. A second classifier of the same
+  // fact eventually disagrees with the first.
+  //
+  // NO DOUBLE COUNTING: a leg riding inside a parlay carries no stake of its own
+  // by design, so straight-bet stakes and parlay stakes are disjoint. That
+  // invariant is what makes adding the two series legitimate.
+  //
+  // ORDERED BY EVENT DATE from the archive rows for that event, falling back to
+  // 0. A bankroll curve is only meaningful in time order, and both ledgers sort
+  // by recency of PLACEMENT, which is a different thing.
+  const bankrollData = ((): { html: string; summary: string } => {
+    const evDate = new Map<string, number>();
+    for (const r of allRows) {
+      const k = String(r?.event ?? '').trim().toLowerCase();
+      if (!k) continue;
+      const t = Date.parse(String(r?.date ?? ''));
+      if (!Number.isFinite(t)) continue;
+      const cur = evDate.get(k);
+      if (cur === undefined || t < cur) evDate.set(k, t);
+    }
+    type Pt = { evKey: string; at: number; straight: EvMoney | null; parlay: EvMoney | null };
+    const keys = new Set([...placedLedgerData.moneyByEvent.keys(), ...parlayLedgerData.moneyByEvent.keys()]);
+    const pts: Pt[] = [...keys].map((k) => ({
+      evKey: k,
+      at: evDate.get(k) ?? 0,
+      straight: placedLedgerData.moneyByEvent.get(k) ?? null,
+      parlay: parlayLedgerData.moneyByEvent.get(k) ?? null,
+    })).filter((p) => (p.straight?.settledWagers || 0) + (p.parlay?.settledWagers || 0) > 0)
+      .sort((a, b) => a.at - b.at);
+
+    // ONE event is enough for the TILES; only the CURVE needs two points. Gating
+    // the whole section on two meant it stayed empty until a SECOND card settled
+    // after the money features went in - weeks of showing nothing while the data
+    // to answer "am I up" already existed.
+    if (!pts.length) {
+      return {
+        html: '<div class="inline-empty-msg" style="font-size:10px">No settled money yet. This fills in once a card settles carrying a recorded stake \u2014 stakes entered from Noche onward, so earlier events are absent by design rather than missing.</div>',
+        summary: '<span style="font-size:10px;color:var(--text-muted)">awaiting a settled card</span>',
+      };
+    }
+
+    let cum = 0, staked = 0, proj = 0, skipped = 0, wagers = 0;
+    const series = pts.map((p) => {
+      const net = (p.straight?.net || 0) + (p.parlay?.net || 0);
+      cum += net;
+      staked += (p.straight?.staked || 0) + (p.parlay?.staked || 0);
+      proj += (p.straight?.projected || 0) + (p.parlay?.projected || 0);
+      skipped += (p.straight?.skipped || 0) + (p.parlay?.skipped || 0);
+      wagers += (p.straight?.settledWagers || 0) + (p.parlay?.settledWagers || 0);
+      return { ...p, net, cum };
+    });
+
+    const W = 640, H = 132, PADL = 8, PADR = 8, PADT = 12, PADB = 16;
+    const lo = Math.min(0, ...series.map((s) => s.cum));
+    const hi = Math.max(0, ...series.map((s) => s.cum));
+    const span = (hi - lo) || 1;
+    const xAt = (n: number) => PADL + (n / Math.max(1, series.length - 1)) * (W - PADL - PADR);
+    const yAt = (v: number) => PADT + (1 - (v - lo) / span) * (H - PADT - PADB);
+    const line = series.map((s, n) => (n ? 'L' : 'M') + xAt(n).toFixed(1) + ',' + yAt(s.cum).toFixed(1)).join(' ');
+    const area = line + ' L' + xAt(series.length - 1).toFixed(1) + ',' + yAt(0).toFixed(1) + ' L' + xAt(0).toFixed(1) + ',' + yAt(0).toFixed(1) + ' Z';
+    const up = cum >= 0;
+
+    const dots = series.map((s, n) => {
+      const t = new Date(s.at || 0);
+      const when = s.at ? t.toISOString().slice(0, 10) : 'date unknown';
+      // Lands inside an SVG <title>, so & and < must not open an entity or a tag.
+      const evName = String(s.evKey).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      return '<circle cx="' + xAt(n).toFixed(1) + '" cy="' + yAt(s.cum).toFixed(1) + '" r="2.6" fill="'
+        + (s.net >= 0 ? '#6ee7a8' : '#ff8fa3') + '" stroke="#0d1117" stroke-width="1"><title>' + evName + '\n'
+        + when + '\nthis card: ' + (s.net >= 0 ? '+' : '\u2212') + '$' + fmtMoney(Math.abs(s.net))
+        + '\nrunning total: ' + (s.cum >= 0 ? '+' : '\u2212') + '$' + fmtMoney(Math.abs(s.cum)) + '</title></circle>';
+    }).join('');
+
+    const roi = staked > 0 ? (cum / staked) * 100 : null;
+    const tile = (lbl: string, val: string, cls: string, title: string) =>
+      '<div class="bkr-tile" title="' + title + '"><span class="bkr-tl">' + lbl + '</span><span class="bkr-tv ' + cls + '">' + val + '</span></div>';
+
+    // The caveats are NOT decoration. A projected figure assumes all-or-nothing,
+    // which is the assumption partial pick'em payouts break, so the curve is a
+    // FLOOR wherever one is used. An unknowable return is excluded outright
+    // rather than counted as zero, because counting it invents a total loss on a
+    // winner. Saying so is the difference between a measurement and a claim.
+    const caveat = (proj || skipped)
+      ? '<div class="bkr-caveat" title="A settled wager with no recorded return is PROJECTED from its TO WIN figure, which assumes all-or-nothing. Any book paying a partial makes the real figure higher, so the curve is a FLOOR on those. A cashed wager with no TO WIN either is excluded entirely rather than counted as a zero return, because that would invent a total loss on a winner.">'
+        + (proj ? '<b>' + proj + '</b> projected' : '') + (proj && skipped ? ' \u00b7 ' : '')
+        + (skipped ? '<b>' + skipped + '</b> unknowable, excluded' : '') + '</div>'
+      : '<div class="bkr-caveat ok">every figure is a recorded actual</div>';
+
+    const summary = '<span style="font-size:10px;color:var(--text-muted)">' + series.length + ' events \u00b7 <b style="color:'
+      + (up ? '#6ee7a8' : '#ff8fa3') + '">' + (up ? '+' : '\u2212') + '$' + fmtMoney(Math.abs(cum)) + '</b>'
+      + (roi != null ? ' \u00b7 ' + (roi >= 0 ? '+' : '\u2212') + Math.abs(roi).toFixed(1) + '% ROI' : '') + '</span>';
+
+    const html = '<div class="bkr-wrap"><div class="bkr-tiles">'
+      + tile('NET', (up ? '+' : '\u2212') + '$' + fmtMoney(Math.abs(cum)), up ? 'pos' : 'neg',
+          'Profit and loss across ' + wagers + ' settled wagers on ' + series.length + ' events. Straight bets and parlays combined \u2014 a leg riding inside a parlay carries no stake of its own, so the same dollar is never counted twice.')
+      + tile('STAKED', '$' + fmtMoney(staked), '',
+          'Total risked on those settled wagers. Excludes anything still pending and anything marked VOID.')
+      + tile('ROI', roi != null ? (roi >= 0 ? '+' : '\u2212') + Math.abs(roi).toFixed(1) + '%' : '\u2014',
+          roi != null && roi >= 0 ? 'pos' : 'neg',
+          'Net divided by staked. Return on TURNOVER, not on bankroll \u2014 it says what each dollar through the window returned, not what fraction of your roll you risked.')
+      + tile('WAGERS', String(wagers), '',
+          wagers + ' settled wagers carrying a stake. Legs inside parlays are not counted \u2014 the parlay is the wager.')
+      + '</div>'
+      + (series.length < 2
+        ? '<div class="bkr-single">One settled card so far \u2014 the curve needs a second to have a shape. The figures above are complete.</div>'
+        : '<svg class="bkr-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Cumulative profit and loss by event">'
+      + '<line x1="' + PADL + '" y1="' + yAt(0).toFixed(1) + '" x2="' + (W - PADR) + '" y2="' + yAt(0).toFixed(1) + '" class="bkr-zero"/>'
+      + '<path d="' + area + '" fill="' + (up ? 'rgba(38,208,124,0.10)' : 'rgba(255,91,120,0.10)') + '"/>'
+      + '<path d="' + line + '" fill="none" stroke="' + (up ? '#6ee7a8' : '#ff8fa3') + '" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
+      + dots + '</svg>') + caveat + '</div>';
+
+    return { html, summary };
+  })();
+
   const parlayLedgerSummary = parlayLedgerData.count
     ? `<span style="font-size:10px;color:var(--text-muted)">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>`
     : `<span style="font-size:10px;color:var(--text-muted)">no placed parlays yet</span>`;
@@ -17769,6 +17934,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     for (const r of rows) {
       const line = Number(r.line), result = Number(r.result);
       if (!Number.isFinite(line) || !Number.isFinite(result)) continue;
+      // Was counted as a MISS (result > median is false when they are equal).
+      // Worst here of the four sites: this is per-FIGHTER, so someone with three
+      // archived fights and one dismissed carried a third of a synthetic record.
+      if (isDismissedRow(r)) continue;
       const fighter = normalizeName(r.fighter) || String(r.fighter);
       const date = String(r.date || "").slice(0, 10);
       if (!fighter || !date) continue;
@@ -18747,6 +18916,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     ${cSec('entry-clv', '', '', 'Board CLV (model line → close)', `<span style="font-size:10px;color:var(--text-muted)" title="Measured from the line the BOARD held when each lean was snapshotted, not from the line you entered at — those differ on 62% of placed legs. Your own entry-vs-close is on each row of the Placed Ledger below.">avg Δ from the board's line · positive = the board's number beat the close · <b>not your entries</b></span>`, entryClvHtml, 'margin-bottom:12px')}
     ${cSec('placed-ledger', '', '', 'My Placed Ledger', placedLedgerSummary, placedLedgerData.html, 'margin-bottom:12px')}
     ${cSec('parlay-ledger', '', '', 'My Parlay Ledger', parlayLedgerSummary, parlayLedgerData.html, 'margin-bottom:12px')}
+    ${cSec('bankroll', '', '', 'Bankroll', bankrollData.summary, bankrollData.html, 'margin-bottom:12px')}
     <div class="best-picks-grid">
       ${cSec('fp-hitrate', 'over', 'takes', 'Fantasy Line Hit Rate (Current Roster)', `${fantasyHits}/${fantasyTotal} · ${fantasyHitRate}%`, topFantasyHtml)}
     </div>
@@ -18803,6 +18973,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       for (const r of archive) {
         if (Number.isFinite(Number(r.line)) && Number(r.line) > 0 && !Number.isFinite(Number(r.result))) {
           r.result = Number(r.line); // mark as push
+          r.dismissed = true;            // ...and SAY it was synthesised, so no
+                                         // grading path mistakes it for a
+                                         // measurement. See isDismissedRow.
           dismissed++;
         }
       }
@@ -19354,6 +19527,9 @@ async function initPlatformBiasCache(): Promise<void> {
     const resolved = allRows.filter(r =>
       Number.isFinite(Number(r.line)) && Number.isFinite(Number(r.result)) &&
       Number.isFinite(Date.parse(r.date)) && Date.parse(r.date) >= londonTs && !!r.platform
+      // Dismissed rows were counted as misses contributing 0 edge. This cache
+      // feeds leanBestBook, so that reached the MODEL, not just a panel.
+      && !isDismissedRow(r)
     );
     const map = new Map<string, { platform: string; propType: string; hits: number; total: number; edgeSum: number }>();
     // Same dedupe as the panel — this cache feeds leanBestBook, so a doubled sample here
@@ -27694,6 +27870,25 @@ async function healLastCompletedCard(): Promise<void> {
 // resolveVsArchive then grades placed CTRL legs against it — an OVER reads as a hit
 // and an UNDER as a miss whatever actually happened. Rounded to 2dp to match the
 // settle path exactly so the two can't differ by a rounding either.
+// ── DISMISSED ROWS ─────────────────────────────────────────────────────────
+// ✕ DISMISS synthesises `result = line` on rows that can never settle, so the
+// pending counter can reach zero. Those rows are NOT measurements and must
+// never be graded.
+//
+// ONE predicate, because the four grading sites already disagreed about the
+// closely-related `result === line` case: the over-rate panel and the pattern
+// map skip it as a push, while the per-fighter hit rate and the platform-bias
+// cache count it as a MISS. A row classified in several places eventually is
+// classified several ways — the lesson this codebase keeps relearning.
+//
+// SCOPE: this excludes DISMISSED rows only. A genuine push (a real result that
+// landed exactly on the line) is left handled exactly as each site handles it
+// today, because changing that would silently move every platform-bias number
+// and every fighter hit rate — a model change nobody asked for. The
+// inconsistency is real and is noted here rather than fixed by stealth.
+const isDismissedRow = (r: { dismissed?: unknown } | null | undefined): boolean =>
+  r?.dismissed === true;
+
 const ctrlMinsOf = (secs: number | null | undefined): number =>
   Math.round((Number(secs) / 60) * 100) / 100;
 
@@ -28048,6 +28243,124 @@ async function clearOrphanResults(targets: Array<[string, string]>): Promise<voi
   else console.log(`[clear-orphans] VERIFIED clean. ${back.length} rows.`);
 }
 (window as unknown as { clearOrphanResults: typeof clearOrphanResults }).clearOrphanResults = clearOrphanResults;
+
+// ── BACKFILL THE `dismissed` FLAG ──────────────────────────────────────────
+// Stamps `dismissed` on rows the ✕ DISMISS button synthesised BEFORE the flag
+// existed. analyzer.ts stamps it at write time now; this is for the history.
+//
+// IN CODE FOR THE SAME REASON AS clearOrphanResults ABOVE, and proven the same
+// way: the snippet version reported no error and read back 0 of 28 rows
+// flagged. A raw console write to prop_archive_v1 loses the lock race with the
+// settle that runs on page load. mutate() takes the lock.
+//
+//   window.backfillDismissedFlag()       // dry run, writes nothing
+//   window.backfillDismissedFlag(true)   // WRITE
+//
+// The argument is `write`, so TRUE writes. Naming it after the action rather
+// than after a DRY flag is deliberate: the superseded snippet used `DRY`, where
+// FALSE meant write, and carrying that inverted model over sent a (false) call
+// straight back into a dry run that read like a failure.
+//
+// TWO TIERS, because telling synthetic from real is the whole difficulty —
+// DISMISS stamps `result = line`, and a GENUINE push is also result === line.
+//   PROVEN   a COUNT prop (SS/TD/KD) holding a FRACTIONAL result. Not
+//            observable; strikes are counted in whole numbers.
+//   INFERRED shares fighter+event with a PROVEN row. Sound because DISMISS
+//            stamps every unresolved row in ONE pass and settle matches a
+//            fighter+event by NAME — so if that fighter's SS never matched,
+//            no propType matched, and every row they hold for that event was
+//            unresolved at the same moment.
+// Anything else matching result === line is left ALONE. Wrongly flagging a real
+// push silently drops a true measurement out of every hit rate, which is worse
+// than leaving one unflagged.
+async function backfillDismissedFlag(write = false): Promise<void> {
+  const COUNT_PROPS = new Set(['ss', 'ss_r1', 'td', 'kd', 'ss_body', 'ss_leg']);
+  const nk = (r: any): string => `${String(r?.fighter ?? '').toLowerCase()}|${String(r?.event ?? '').toLowerCase()}`;
+  const pick = (archive: any[]) => {
+    const cand = archive.filter((r) => {
+      const line = Number(r?.line), result = Number(r?.result);
+      return Number.isFinite(line) && Number.isFinite(result) && result === line && r?.dismissed !== true;
+    });
+    const proven = cand.filter((r) => COUNT_PROPS.has(String(r.propType ?? '').toLowerCase())
+      && !Number.isInteger(Number(r.result)));
+    const provenPairs = new Set(proven.map(nk));
+    const inferred = cand.filter((r) => !proven.includes(r) && provenPairs.has(nk(r)));
+
+    // TIER 3 — OFF-ROSTER. result === line on a fighter who is not on that
+    // event's SETTLED roster. A fighter who was not on the card cannot have a
+    // genuine result, so the equality cannot be a real push.
+    //
+    // The roster is built from rows with result !== line, NOT merely from rows
+    // that have a result. A synthetic row carries one, so counting those would
+    // let a ghost vouch for ITSELF onto the roster it is being tested against —
+    // which is exactly what made the first survey find nothing.
+    //
+    // This is what reaches the Underdog cross-promotion rows (Rousey, Ngannou,
+    // Perry, Despaigne on a UFC card) and the name-order swap
+    // ("Parnasse Salahdine"). FLAGGING, NOT DELETING, is deliberate: line data
+    // is irreplaceable, the flag already stops the row polluting every grading
+    // path, and it is reversible. Whether the underlying scrape should have
+    // produced the row at all is a separate, scraper-side question.
+    const sur = (v: unknown): string => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[^A-Za-z ]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().split(' ').filter(Boolean).pop() || '';
+    const evk = (r: any): string => String(r?.event ?? '').trim().toLowerCase();
+    const settledRoster = new Map<string, Set<string>>();
+    for (const r of archive) {
+      if (!Number.isFinite(Number(r?.result)) || r?.dismissed === true) continue;
+      if (Number(r.result) === Number(r.line)) continue;      // synthetic — cannot vouch
+      const e = evk(r); if (!e) continue;
+      if (!settledRoster.has(e)) settledRoster.set(e, new Set());
+      settledRoster.get(e)!.add(sur(r.fighter));
+    }
+    const offRoster = cand.filter((r) => {
+      if (proven.includes(r) || inferred.includes(r)) return false;
+      const rs = settledRoster.get(evk(r));
+      return !!rs && rs.size >= 2 && !rs.has(sur(r.fighter));   // roster must be known
+    });
+
+    const ambiguous = cand.filter((r) => !proven.includes(r) && !inferred.includes(r) && !offRoster.includes(r));
+    return { proven, inferred, offRoster, ambiguous };
+  };
+
+  if (!write) {
+    const cur = await storageGet<Record<string, any>>(['prop_archive_v1']);
+    const rows: any[] = Array.isArray(cur['prop_archive_v1']) ? cur['prop_archive_v1'] : [];
+    const { proven, inferred, offRoster, ambiguous } = pick(rows);
+    console.log(`[dismiss-backfill] DRY RUN over ${rows.length} rows — writes nothing`);
+    console.table([...proven, ...inferred, ...offRoster].map((r) => ({
+      tier: proven.includes(r) ? 'PROVEN' : inferred.includes(r) ? 'INFERRED' : 'OFF-ROSTER',
+      fighter: r.fighter, propType: r.propType, result: Number(r.result), platform: r.platform ?? '',
+      event: String(r.event ?? '').slice(0, 30) })));
+    console.log(`  would flag ${proven.length + inferred.length + offRoster.length} (${proven.length} proven + ${inferred.length} inferred + ${offRoster.length} off-roster) · leaving ${ambiguous.length} ambiguous`);
+    console.log('%c  NOTHING WAS WRITTEN. Run window.backfillDismissedFlag(true) to write.', 'color:#d29922;font-weight:bold');
+    return;
+  }
+
+  let flagged = 0, left = 0, before = 0;
+  const report: Array<Record<string, unknown>> = [];
+  await PropArchiveService.mutate(async (archive: any[]) => {
+    before = archive.length;
+    const { proven, inferred, offRoster, ambiguous } = pick(archive);
+    left = ambiguous.length;
+    for (const r of [...proven, ...inferred, ...offRoster]) {
+      report.push({ tier: proven.includes(r) ? 'PROVEN' : inferred.includes(r) ? 'INFERRED' : 'OFF-ROSTER', fighter: r.fighter,
+        propType: r.propType, result: Number(r.result), event: String(r.event ?? '').slice(0, 30) });
+      r.dismissed = true;
+      flagged++;
+    }
+    return archive;
+  });
+
+  console.table(report);
+  console.log(`[dismiss-backfill] flagged ${flagged} · left ${left} ambiguous · ${before} rows`);
+  // Read back. The snippet version "succeeded" and changed nothing.
+  const check = await storageGet<Record<string, any>>(['prop_archive_v1']);
+  const back: any[] = Array.isArray(check['prop_archive_v1']) ? check['prop_archive_v1'] : [];
+  const now = back.filter((r) => r?.dismissed === true).length;
+  if (now < flagged) console.error(`[dismiss-backfill] WRITE DID NOT PERSIST — ${now} rows carry the flag, expected >= ${flagged}.`);
+  else console.log(`[dismiss-backfill] VERIFIED — ${now} rows carry dismissed. ${back.length} rows total.`);
+}
+(window as unknown as { backfillDismissedFlag: typeof backfillDismissedFlag }).backfillDismissedFlag = backfillDismissedFlag;
 
 // ── MANUAL REFETCH (console) ───────────────────────────────────────────────
 // ⟳ Repair from Cache can only correct a row it can recompute, and it
