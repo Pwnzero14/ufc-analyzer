@@ -16868,10 +16868,19 @@ async function renderArchivePanel(container) {
                 // should say so, rather than looking like a gap in the record.
                 const isRider = (parlayRiderKeys.get(String(e.evKey).trim().toLowerCase())
                     || new Set()).has(String(r.name || '').toLowerCase() + '|' + String(r.dir || '').toLowerCase() + '|' + r.line + '|' + r.source);
+                // INVERTED after seeing it live. Marking every rider tagged ~190 of 198
+                // rows, because legs are what parlays are built FROM — so the tag fired
+                // on nearly everything and became furniture. Same defect as .bp-recal
+                // firing 8/8, which GLOW-UP 305 gated for this exact reason: a mark that
+                // is always on carries no information.
+                //
+                // The RARE case is the signal. A leg with no stake AND in no slip is the
+                // one that might be an entry you forgot to record; a rider is the normal,
+                // correct blank and needs no announcement.
                 const legMoney = lStake == null
                     ? (isRider
-                        ? `<span class="plc-rider" title="This leg rides inside a parlay on this card, so it carries no stake of its own — the parlay holds the money. That is why this is blank, and it is why the same dollar is never counted twice between the two ledgers.">in slip</span>`
-                        : `<button class="plc-money empty" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="No stake on this leg, and it is not in any parlay on this card — so it is untracked rather than accounted for elsewhere. Click to record what you risked.">＄</button>`)
+                        ? `<button class="plc-money empty" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="No stake of its own — this leg rides inside a parlay on this card and the parlay holds the money. That is the normal case and why the same dollar is never counted twice between the two ledgers. Click only if you also backed this leg straight.">＄</button>`
+                        : `<button class="plc-money empty untracked" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
                     : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
                 const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
                 return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
