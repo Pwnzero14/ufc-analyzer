@@ -34517,6 +34517,175 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   .plp-money, .plc-money, .plp-void, .plp-remove { transition: none !important; }
 }
 
+
+/* GLOW-UP 368 - VISUAL PASS TWO. CSS ONLY, same as 367.
+   367 was too timid. I weighted density risk so heavily that the result was
+   barely perceptible, which is a real failure: a pass nobody can see is a pass
+   that did not happen. This one commits.
+
+   The bet is still the same though - EVERY level below works on structure and
+   framing, not on the data cells. Nothing changes a number's colour, weight or
+   position. A dense table survives bold chrome; it does not survive bold
+   content styling.
+
+   NO GRID TRACK CHANGES. NO TYPESCRIPT. NO backdrop-filter, NO transform
+   entrances - both documented failures in this file. */
+
+/* ── L1 · THE COLUMN HEADER BECOMES A HEADER ───────────────────────────────
+   FIGHTER / SIDE / LINE / STAT ... was dim text floating above the rows, so a
+   long card lost its column labels the moment you scrolled. Now it is a seated
+   bar: recessed ground, a rule beneath it, and letterforms that read as labels
+   rather than data. */
+.plg-leg.plg-colhead {
+  background: linear-gradient(180deg, rgba(86,195,255,0.055), rgba(86,195,255,0.012));
+  border-bottom: 1px solid rgba(86,195,255,0.20);
+  box-shadow: inset 0 -1px 0 rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.03);
+  border-radius: 3px 3px 0 0;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  color: var(--text2, #99a8c8);
+  padding-top: 3px; padding-bottom: 3px;
+}
+.plg-leg.plg-colhead::before { display: none; }   /* no hover rail on a header */
+
+/* ── L2 · THE LEDGER IS AN INSTRUMENT, NOT A DIV ───────────────────────────
+   Corner brackets on the two ledger panels. This is the strongest single HUD
+   cue available and it costs nothing structurally: two pseudo-elements pinned
+   to the section, drawn in the chrome accent, never touching content. */
+.best-picks-section[data-section-id="placed-ledger"],
+.best-picks-section[data-section-id="parlay-ledger"],
+.best-picks-section[data-section-id="bankroll"] {
+  position: relative;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.05),
+    inset 0 0 0 1px rgba(86,195,255,0.09),
+    0 2px 14px -6px rgba(0,0,0,0.7);
+}
+.best-picks-section[data-section-id="placed-ledger"]::before,
+.best-picks-section[data-section-id="parlay-ledger"]::before,
+.best-picks-section[data-section-id="bankroll"]::before {
+  content: '';
+  position: absolute; left: -1px; top: -1px; width: 16px; height: 16px;
+  border-left: 2px solid rgba(86,195,255,0.55);
+  border-top: 2px solid rgba(86,195,255,0.55);
+  border-radius: 6px 0 0 0;
+  pointer-events: none;
+}
+.best-picks-section[data-section-id="placed-ledger"]::after,
+.best-picks-section[data-section-id="parlay-ledger"]::after,
+.best-picks-section[data-section-id="bankroll"]::after {
+  content: '';
+  position: absolute; right: -1px; bottom: -1px; width: 16px; height: 16px;
+  border-right: 2px solid rgba(86,195,255,0.35);
+  border-bottom: 2px solid rgba(86,195,255,0.35);
+  border-radius: 0 0 6px 0;
+  pointer-events: none;
+}
+
+/* ── L3 · EVENT CARDS SEPARATE ─────────────────────────────────────────────
+   Seven events ran together as one continuous sheet, so "where does this card
+   end" was answered only by the header. Real gaps plus an edge give each card
+   a boundary. */
+.plg-event {
+  margin-bottom: 14px;
+  border: 1px solid rgba(255,255,255,0.055);
+  background: linear-gradient(180deg, rgba(255,255,255,0.014), transparent 120px);
+}
+.plg-event:last-child { margin-bottom: 4px; }
+.plg-event.ev-collapsed { background: none; }
+
+/* ── L4 · THE ACTIVE FILTER IS LIT ─────────────────────────────────────────
+   ALL / HITS / MISSES / PENDING marked the active segment with a slightly
+   different grey. Now it is the only lit control in the row, which is what
+   "active" should look like on a panel. */
+.lgr-seg.on {
+  background: linear-gradient(180deg, rgba(86,195,255,0.20), rgba(86,195,255,0.07));
+  color: var(--text, #f4f7ff);
+  box-shadow:
+    inset 0 0 0 1px rgba(86,195,255,0.45),
+    0 0 12px -4px rgba(86,195,255,0.7);
+  text-shadow: 0 0 8px rgba(86,195,255,0.5);
+}
+.lgr-toolbar {
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.022), transparent);
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,0.045);
+}
+
+/* ── L5 · THE EVENT NAME LEADS ─────────────────────────────────────────────
+   It sat at the same weight as the eight chips beside it. It is the title of
+   the card; give it the presence of one. */
+.plg-ev-name {
+  font-weight: 800;
+  letter-spacing: 0.075em;
+  color: var(--text, #f4f7ff);
+  text-shadow: 0 0 12px rgba(86,195,255,0.18);
+}
+.plg-ev-head:hover .plg-ev-name { text-shadow: 0 0 16px rgba(86,195,255,0.4); }
+
+/* ── L6 · THE CHIP CLUSTER GETS A SPINE ────────────────────────────────────
+   Count, date, settled, CLV, fights, strip, YOU, BOARD - eight chips reading
+   as one undifferentiated run. A hairline before the right-hand group splits
+   "what this card is" from "how it went". */
+.plg-ev-head .plg-ev-strip,
+.plg-ev-head .ledger-strip { position: relative; padding-left: 10px; }
+.plg-ev-head .plg-ev-strip::before,
+.plg-ev-head .ledger-strip::before {
+  content: '';
+  position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 1px; height: 13px;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,0.22), transparent);
+}
+
+/* ── L7 · A PENDING ROW SHOWS ITS EMPTY TRACKS ─────────────────────────────
+   On an unsettled card the last three cells are blank, so the table appears to
+   stop halfway and the eye has nothing to follow to the right edge. Faint
+   dashes hold the columns open - the row reads as WAITING rather than ending. */
+.plg-event.all-pending .plg-leg:not(.plg-colhead) .plc-clv::after,
+.plg-event.all-pending .plg-leg:not(.plg-colhead) .plc-actual::after,
+.plg-event.all-pending .plg-leg:not(.plg-colhead) .plc-status::after {
+  content: '·····';
+  color: rgba(255,255,255,0.10);
+  letter-spacing: 0.22em;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+}
+
+/* ── L8 · SLIP HEADS READ AS MODULE BARS ───────────────────────────────────
+   Same treatment as the event header, one level quieter, so a slip is clearly
+   a child of the card rather than a sibling. */
+.plp-head {
+  background: linear-gradient(90deg, rgba(255,255,255,0.030), rgba(255,255,255,0.008) 45%, transparent);
+  border-radius: 3px;
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,0.05);
+  padding-top: 2px; padding-bottom: 2px;
+}
+.plp-parlay:hover .plp-head { background: linear-gradient(90deg, rgba(86,195,255,0.09), rgba(86,195,255,0.02) 50%, transparent); }
+
+/* ── L9 · THE LEG COUNT IS A BADGE ─────────────────────────────────────────
+   `4-LEG` was plain text carrying the single most-scanned fact on a slip. */
+.plp-title {
+  background: rgba(86,195,255,0.10);
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,0.28);
+  border-radius: 3px;
+  padding: 1px 5px;
+  color: var(--text, #f4f7ff);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* ── L10 · HOVER COMMITS ───────────────────────────────────────────────────
+   367's hover was a 2px rail and a 5% tint - too quiet to find your place on a
+   198-row table. Wider lit edge, brighter ground, and the name comes up to full
+   white. Still no transform, so no compositor raster to get stuck. */
+.plg-leg:hover { background: rgba(86,195,255,0.075); }
+.plg-leg:hover::before { opacity: 1; width: 3px; box-shadow: 0 0 10px -1px var(--accent, #56c3ff); }
+
+@media (prefers-reduced-motion: reduce) {
+  .plg-ev-name, .plg-leg, .plp-head, .lgr-seg { transition: none !important; }
+}
+
 </style>
 </head>
 <body>
