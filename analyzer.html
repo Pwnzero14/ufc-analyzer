@@ -34267,7 +34267,26 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 }
 .plp-money:hover .plp-mult { color: var(--text2); }
 
-/* L6 - "in slip" is not an empty state.
+/* L6 INVERTED after seeing it live. Marking every rider tagged ~190 of 198
+   rows: legs are what parlays are built FROM, so nearly all of them ride in
+   one, and a mark firing on 95% of rows is furniture. Same defect as .bp-recal
+   firing 8/8, which GLOW-UP 305 gated for exactly this reason.
+
+   What is RARE is what is worth marking. A leg with no stake AND in no slip is
+   the one that may be an entry never recorded. Amber - the warning family -
+   because that is what it is, and still restrained so it does not shout down a
+   settled row beside it. */
+.plc-money.untracked {
+  opacity: 0.85;
+  color: var(--warn, #e0a33e);
+  background: rgba(224,163,62,0.10);
+  box-shadow: inset 0 0 0 1px rgba(224,163,62,0.30);
+}
+.plg-leg:hover .plc-money.untracked { opacity: 1; }
+
+/* .plc-rider is now UNUSED. Kept, with its reasoning, so a future pass finds
+   why the tag was removed rather than rediscovering it by shipping it again. */
+/* L6 (superseded) - "in slip" is not an empty state.
    A blank money cell meant either "rides in a parlay" or "untracked", and both
    rendered identically. This says the money is accounted for elsewhere, so it
    must NOT look like the clickable add affordance beside it - no button
