@@ -34355,6 +34355,168 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   .plg-leg, .plp-parlay, .plg-event { animation: none !important; transition: none !important; }
 }
 
+
+/* GLOW-UP 367 - VISUAL PASS, BOTH LEDGERS. Ten levels, CSS ONLY.
+   No TypeScript, deliberately: 366 shipped a TDZ that killed the whole render
+   and tsc could not see it. A pure stylesheet change cannot do that, and it
+   reverts with one command.
+
+   NO GRID TRACK COUNTS CHANGE. .plg-leg stays 9 and .plp-leg stays 4.
+   NO NEW COLOUR LANE for meaning: green/red stay direction and outcome, amber
+   stays the warning family. Blue and cyan appear ONLY as chrome - frames,
+   rails, glows - never on a value, because the moment a hue lands on a number
+   the reader will try to decode it.
+
+   TWO THINGS THIS FILE ALREADY LEARNED THE HARD WAY, BOTH AVOIDED HERE:
+   - NO backdrop-filter. 39 invisible ones were deleted in the 2026-08 audit and
+     a chip overlapping wrapped text produced the fogged-row bug.
+   - NO transform: scale() entrances. Same bug - a stuck compositor raster that
+     stays blurry until hover.
+   Everything below is background, border, inset shadow and opacity, which the
+   compositor handles cheaply across 198 rows. */
+
+/* ── L1 · THE EVENT HEADER IS A HUD BAR, NOT A TABLE ROW ────────────────────
+   It carried eight chips on a flat strip and read as another row of data. A
+   panel needs a frame to be a panel: a lit leading rail, a gradient that falls
+   away to the right, and a hairline under it that stops short of both ends. */
+.plg-ev-head {
+  position: relative;
+  background:
+    linear-gradient(90deg,
+      rgba(86,195,255,0.07) 0%,
+      rgba(86,195,255,0.02) 22%,
+      rgba(255,255,255,0.012) 55%,
+      transparent 100%);
+  border-radius: 4px;
+  transition: background 0.18s ease;
+}
+.plg-ev-head::before {
+  content: '';
+  position: absolute; left: 0; top: 4px; bottom: 4px;
+  width: 2px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent, #56c3ff), rgba(86,195,255,0.15));
+  opacity: 0.55;
+  transition: opacity 0.18s ease;
+}
+.plg-ev-head:hover { background: linear-gradient(90deg, rgba(86,195,255,0.12) 0%, rgba(86,195,255,0.03) 30%, transparent 100%); }
+.plg-ev-head:hover::before { opacity: 1; }
+/* Hairline that stops short of the ends, so the header reads as a machined
+   edge rather than a full-width rule. */
+.plg-ev-head::after {
+  content: '';
+  position: absolute; left: 10px; right: 10px; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(86,195,255,0.22) 12%, rgba(255,255,255,0.06) 60%, transparent);
+}
+
+/* ── L2 · DEPTH INSTEAD OF FLATNESS ────────────────────────────────────────
+   Every card was a 1px border on the same plane as the page. One inset
+   highlight along the top edge and a soft drop reads as a surface sitting
+   ABOVE the background - the cheapest possible depth cue and it costs no
+   layout. */
+.plg-event, .plp-parlay {
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.045),
+    0 1px 2px rgba(0,0,0,0.35);
+}
+
+/* ── L3 · ROW RHYTHM AND A TRAVELLING EDGE ─────────────────────────────────
+   198 near-identical rows. A band every other row gives the eye a ruler, and a
+   lit leading edge marks where you are without tinting the whole row (which is
+   what buries a result chip). */
+.plg-leg:nth-child(even of :not(.plg-colhead)) { background: rgba(255,255,255,0.014); }
+.plg-leg { position: relative; transition: background 0.13s ease; }
+.plg-leg::before {
+  content: '';
+  position: absolute; left: 0; top: 1px; bottom: 1px; width: 2px;
+  background: linear-gradient(180deg, transparent, var(--accent, #56c3ff), transparent);
+  opacity: 0; transition: opacity 0.13s ease;
+}
+.plg-leg:hover::before { opacity: 0.7; }
+.plg-leg:hover { background: rgba(86,195,255,0.05); }
+
+/* ── L4 · OUTCOME CHIPS GAIN AN INNER LIGHT ────────────────────────────────
+   HIT / MISS / CASH / BUST were flat fills. An inset glow makes the chip look
+   lit from within rather than painted on, which is the single strongest
+   "futuristic" cue available that does not cost contrast. Colours unchanged -
+   only the rendering of them. */
+.plg-status.hit, .plg-status.miss {
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,0.05),
+    inset 0 6px 10px -6px currentColor;
+  text-shadow: 0 0 8px currentColor;
+}
+.plg-status.hit  { text-shadow: 0 0 9px rgba(32,223,143,0.45); }
+.plg-status.miss { text-shadow: 0 0 9px rgba(255,91,120,0.40); }
+
+/* ── L5 · TYPE CONTRAST ────────────────────────────────────────────────────
+   The fighter name and the numbers were near-identical in weight, so nothing
+   led. The name is the subject; tighten it and let it sit brighter. The
+   monospaced data stays exactly as wide as it was - a table's alignment is
+   worth more than its styling. */
+.plc-name { letter-spacing: -0.006em; }
+.plg-leg:hover .plc-name { color: var(--text, #f4f7ff); }
+
+/* ── L6 · A SLIP IS A MODULE ───────────────────────────────────────────────
+   Parlay cards had a left tint for outcome. Make it a rail with a falloff, so
+   a column of slips reads as a stack of instruments. */
+.plp-parlay { position: relative; }
+.plp-parlay::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  border-radius: 2px 0 0 2px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.16), transparent 85%);
+  opacity: 0.5;
+}
+.plp-parlay[data-outcome="hit"]::before  { background: linear-gradient(180deg, var(--green, #20df8f), rgba(32,223,143,0.06) 90%); opacity: 0.75; }
+.plp-parlay[data-outcome="miss"]::before { background: linear-gradient(180deg, var(--red, #ff5b78), rgba(255,91,120,0.06) 90%); opacity: 0.6; }
+.plp-parlay[data-outcome="void"]::before { background: linear-gradient(180deg, var(--text3, #5c6d92), transparent 85%); opacity: 0.4; }
+.plp-head { position: relative; }
+
+/* ── L7 · SECTION TITLE AS A READOUT ───────────────────────────────────────
+   Wider tracking and a soft emission make the two ledger titles read as panel
+   labels. Restrained on purpose - a title that glows harder than the data it
+   labels is decoration competing with information. */
+.best-picks-section[data-section-id="placed-ledger"] .best-picks-title,
+.best-picks-section[data-section-id="parlay-ledger"] .best-picks-title,
+.best-picks-section[data-section-id="bankroll"] .best-picks-title {
+  letter-spacing: 0.10em;
+  text-shadow: 0 0 14px rgba(86,195,255,0.20);
+}
+
+/* ── L8 · THE OUTCOME STRIP READS AS A SIGNAL TRACE ────────────────────────
+   It is already a per-leg bar chart; rounded caps and a faint bloom make it a
+   trace rather than a row of tally marks. */
+.plg-ev-strip i, .ledger-strip i {
+  border-radius: 1px;
+  box-shadow: 0 0 4px -1px currentColor;
+}
+
+/* ── L9 · MOTION, AND ONLY WHERE IT MEANS SOMETHING ────────────────────────
+   Transitions on hover state only. Nothing animates on load: a 198-row ledger
+   that plays an entrance is a 198-row ledger you cannot read for 400ms. */
+.plg-ev-caret { transition: transform 0.18s ease, opacity 0.18s ease; }
+.plg-event:not(.ev-collapsed) > .plg-ev-head .plg-ev-caret { opacity: 0.85; }
+.plp-money, .plc-money, .plp-void, .plp-remove { transition: background 0.13s ease, color 0.13s ease, box-shadow 0.13s ease; }
+
+/* ── L10 · A FAINT MACHINE GRID ────────────────────────────────────────────
+   The one texture cue, at an opacity that is felt rather than seen: 2% white on
+   a 4px repeat behind the ledger body only. Anything stronger and it competes
+   with 198 rows of small monospaced text, which is the exact failure mode of
+   every "futuristic" table.
+   Attached to the ledger BODY, never to a row, so it never scrolls against the
+   text sitting on it. */
+.best-picks-section[data-section-id="placed-ledger"] .section-body,
+.best-picks-section[data-section-id="parlay-ledger"] .section-body {
+  background-image: repeating-linear-gradient(
+    0deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plg-ev-head, .plg-leg, .plg-ev-caret,
+  .plp-money, .plc-money, .plp-void, .plp-remove { transition: none !important; }
+}
+
 </style>
 </head>
 <body>
