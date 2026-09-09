@@ -3,7 +3,7 @@ import { PropArchiveService, PropLinePredictorService, normalizePropType } from 
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
-import { calcFPForPlatform, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
+import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
@@ -27377,8 +27377,12 @@ async function healArchiveFromCache() {
                 // CTRL is archived under BOTH 'ctrl' (settled, carries the line) and
                 // 'Control' (backfill) — see [[project_ctrl_archive_dual_proptype]].
                 const targets = [
-                    [['fantasy'], calcFPForPlatform('pick6', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round)],
-                    [['fantasy_pp'], calcFPForPlatform('prizepicks', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round)],
+                    // archiveFP, NOT the raw scorer value. Settle stores FP at 1dp; this pass
+                    // stored full precision, so the two rewrote each other forever — repair
+                    // moved 104.9 -> 104.86 (0.04 clears its 0.005 tolerance) and settle's
+                    // shadow-row corrector moved it straight back. Same storage contract now.
+                    [['fantasy'], archiveFP(calcFPForPlatform('pick6', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round))],
+                    [['fantasy_pp'], archiveFP(calcFPForPlatform('prizepicks', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round))],
                     [['ss'], f.sigStr ?? null],
                     [['td'], f.td ?? null],
                     [['ctrl', 'control'], f.ctrlSecs != null ? ctrlMinsOf(f.ctrlSecs) : null],

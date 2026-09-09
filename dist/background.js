@@ -1,7 +1,7 @@
 import { StorageService, PropArchiveService, } from './services/index.js';
 import { CONFIG, NAME_ALIASES, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
-import { calcFPForPlatform } from './analyzer/fantasy-scoring.js';
+import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
 const store = { pick6: null, underdog: null, betr: null, prizepicks: null, draftkings_sportsbook: null };
 const BEST_FIGHT_ODDS_URL = 'https://www.bestfightodds.com/';
@@ -659,7 +659,7 @@ function computeFP(stats) {
     // finish settled 25 points light, and its finish test (`includes('ko')`) and the
     // shared one (`/DEC/i`) disagreed on which methods count.
     let fp = calcFPForPlatform('pick6', stats.sigStrikes, stats.totalStrikes, stats.ctrlSecs, stats.timeSecs, stats.kd, stats.td, stats.rev, null, stats.won, stats.method, stats.round);
-    return Math.round(fp * 10) / 10;
+    return archiveFP(fp);
 }
 // PrizePicks-specific FP: only sig strikes, no non-sig/control/reversal,
 // submission attempts score 4pts each, lower win bonuses, no quick-finish bonus.
@@ -668,9 +668,7 @@ function computeFP_PP(stats) {
     // test. PrizePicks has no quick-finish bonus, which calcFPForPlatform already
     // knows, so the platform key is the only difference between the two calls.
     let fp = calcFPForPlatform('prizepicks', stats.sigStrikes, null, null, null, stats.kd, stats.td, null, stats.sub, stats.won, stats.method, stats.round);
-    if (false) {
-    }
-    return Math.round(fp * 10) / 10;
+    return archiveFP(fp);
 }
 async function fetchFightDetails(url) {
     try {
@@ -1366,8 +1364,13 @@ async function _fetchAndSettleFromUFCStats(opts) {
                         // what produced the mis-grades. Narrow on purpose: an exact-key match
                         // was already handled above, and a same-value twin is left untouched so
                         // the counter only reports real corrections.
+                        // Compared with a TOLERANCE, not !==. An exact comparison counted a
+                        // pure rounding difference as a correction, which is how this branch
+                        // came to report 38 "shadow rows corrected" that were only float
+                        // noise fighting Repair from Cache. The tolerance matches the one
+                        // healArchiveFromCache uses, so the two agree on what "same" means.
                         const d = resolvedDupe.get(_dupeResKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || ''), String(row.date || '')));
-                        if (d !== undefined && Number(row.result) !== d) {
+                        if (d !== undefined && Math.abs(Number(row.result) - d) > 0.005) {
                             console.log(`[UFC Settle] shadow row corrected: ${row.fighter} ${row.propType} @ "${row.event}" ${row.result} -> ${d}`);
                             row.result = d;
                             _shadowFixed++;

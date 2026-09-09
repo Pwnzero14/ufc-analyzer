@@ -17,6 +17,7 @@ import {
   scoringFor,
   winBonusForPlatform,
   calcFPForPlatform,
+  archiveFP,
   calcFP,
   getFightFantasyValueForPlatform,
   isFinish,
@@ -27775,8 +27776,12 @@ async function healArchiveFromCache(): Promise<{ fighters: number; rowsChanged: 
       // CTRL is archived under BOTH 'ctrl' (settled, carries the line) and
       // 'Control' (backfill) — see [[project_ctrl_archive_dual_proptype]].
       const targets: Array<[string[], number | null]> = [
-        [['fantasy'],    calcFPForPlatform('pick6', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round)],
-        [['fantasy_pp'], calcFPForPlatform('prizepicks', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round)],
+        // archiveFP, NOT the raw scorer value. Settle stores FP at 1dp; this pass
+        // stored full precision, so the two rewrote each other forever — repair
+        // moved 104.9 -> 104.86 (0.04 clears its 0.005 tolerance) and settle's
+        // shadow-row corrector moved it straight back. Same storage contract now.
+        [['fantasy'],    archiveFP(calcFPForPlatform('pick6', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round))],
+        [['fantasy_pp'], archiveFP(calcFPForPlatform('prizepicks', f.sigStr, f.totStr, f.ctrlSecs, f.timeSecs, f.kd, f.td, f.rev, f.sub, won, f.method, f.round))],
         [['ss'],         f.sigStr ?? null],
         [['td'],         f.td ?? null],
         [['ctrl', 'control'], f.ctrlSecs != null ? ctrlMinsOf(f.ctrlSecs) : null],
