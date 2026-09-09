@@ -32,20 +32,38 @@
   console.log('%c[dismiss-backfill]', 'font-weight:bold;font-size:13px',
     DRY ? 'DRY RUN — writes nothing' : 'WRITE MODE', `${rows.length} rows`);
 
-  const proven = [], ambiguous = [];
+  const cand = [];
   for (const r of rows) {
     const line = Number(r?.line), result = Number(r?.result);
     if (!Number.isFinite(line) || !Number.isFinite(result) || result !== line) continue;
     if (r.dismissed === true) continue;                    // already flagged
-    const pt = String(r.propType ?? '').toLowerCase();
-    if (COUNT_PROPS.has(pt) && !Number.isInteger(result)) proven.push(r);
-    else ambiguous.push(r);
+    cand.push(r);
   }
+
+  // TIER 1 — PROVEN. A count prop cannot hold a fractional measurement.
+  const proven = cand.filter((r) => COUNT_PROPS.has(String(r.propType ?? '').toLowerCase())
+    && !Number.isInteger(Number(r.result)));
+
+  // TIER 2 — INFERRED, and the inference is sound rather than convenient.
+  // DISMISS stamps EVERY unresolved row in one pass, and settle matches a
+  // fighter+event by NAME: if a fighter's SS failed to match for an event, no
+  // propType matched, so every row that fighter has for that event was
+  // unresolved at the same moment and was stamped in the same click. So a row
+  // sharing fighter+event with a TIER 1 row was dismissed too.
+  const nk = (r) => `${String(r.fighter ?? '').toLowerCase()}|${String(r.event ?? '').toLowerCase()}`;
+  const provenPairs = new Set(proven.map(nk));
+  const inferred = cand.filter((r) => !proven.includes(r) && provenPairs.has(nk(r)));
+
+  const ambiguous = cand.filter((r) => !proven.includes(r) && !inferred.includes(r));
 
   console.log(`  result === line and unflagged: ${proven.length + ambiguous.length}`);
   console.log(`%c  PROVEN synthetic (fractional count prop): ${proven.length}`, 'color:#d29922;font-weight:bold');
   console.table(proven.map((r) => ({ fighter: r.fighter, propType: r.propType, result: Number(r.result),
     platform: r.platform ?? null, event: String(r.event ?? '').slice(0, 30), date: String(r.date ?? '').slice(0, 10) })));
+
+  console.log(`%c  INFERRED synthetic (shares fighter+event with a proven row): ${inferred.length}`, 'color:#d29922;font-weight:bold');
+  console.table(inferred.map((r) => ({ fighter: r.fighter, propType: r.propType, result: Number(r.result),
+    platform: r.platform ?? null, event: String(r.event ?? '').slice(0, 30) })));
 
   console.log(`%c  AMBIGUOUS — left alone: ${ambiguous.length}`, 'color:#8b949e');
   if (ambiguous.length) {
@@ -58,8 +76,9 @@
       result: Number(r.result), line: Number(r.line), event: String(r.event ?? '').slice(0, 30) })));
   }
 
-  if (!proven.length) { console.log('  nothing to flag.'); return; }
-  if (DRY) { console.log('%c  DRY RUN — set DRY = false to write these.', 'color:#58a6ff;font-weight:bold'); return; }
+  const toFlag = [...proven, ...inferred];
+  if (!toFlag.length) { console.log('  nothing to flag.'); return; }
+  if (DRY) { console.log('%c  DRY RUN — set DRY = false to write tier 1 + tier 2.', 'color:#58a6ff;font-weight:bold'); return; }
 
   const mark = all['last_ledger_backup_v1'];
   const ageH = mark && mark.at ? (Date.now() - mark.at) / 3600000 : Infinity;
@@ -69,14 +88,14 @@
     return;
   }
 
-  for (const r of proven) r.dismissed = true;
+  for (const r of toFlag) r.dismissed = true;
   const err = await new Promise((res) => chrome.storage.local.set({ [KEY]: rows }, () => res(chrome.runtime.lastError || null)));
   if (err) { console.error('%c  WRITE REJECTED:', 'color:#f85149;font-weight:bold', err.message || err); return; }
 
   const chk = await new Promise((r) => chrome.storage.local.get([KEY], r));
   const after = (Array.isArray(chk[KEY]) ? chk[KEY] : []).filter((r) => r?.dismissed === true).length;
-  console.log(`  read-back: ${after} rows now carry dismissed (expected >= ${proven.length})`);
-  console.log(after >= proven.length
+  console.log(`  read-back: ${after} rows now carry dismissed (expected >= ${toFlag.length})`);
+  console.log(after >= toFlag.length
     ? '%c  VERIFIED.' : '%c  WRITE DID NOT PERSIST as expected.',
-    after >= proven.length ? 'color:#3fb950;font-weight:bold' : 'color:#f85149;font-weight:bold');
+    after >= toFlag.length ? 'color:#3fb950;font-weight:bold' : 'color:#f85149;font-weight:bold');
 })();
