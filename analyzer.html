@@ -34187,6 +34187,13 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   .bkr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* One settled card: say so instead of drawing an axis through a single dot.
+   A one-point "trend" is the same lie as a 100%-hit-rate chip on n=1. */
+.bkr-single {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  color: var(--text3); padding: 10px 0 2px; letter-spacing: 0.02em;
+}
+
 </style>
 </head>
 <body>

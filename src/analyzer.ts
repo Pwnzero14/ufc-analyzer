@@ -17506,8 +17506,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     })).filter((p) => (p.straight?.settledWagers || 0) + (p.parlay?.settledWagers || 0) > 0)
       .sort((a, b) => a.at - b.at);
 
-    if (pts.length < 2) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">Not enough settled money yet. A curve needs at least two events carrying a recorded stake and a settled result. ' + (pts.length === 1 ? 'One event qualifies so far.' : 'None qualify yet.') + '</div>', summary: '' };
+    // ONE event is enough for the TILES; only the CURVE needs two points. Gating
+    // the whole section on two meant it stayed empty until a SECOND card settled
+    // after the money features went in - weeks of showing nothing while the data
+    // to answer "am I up" already existed.
+    if (!pts.length) {
+      return {
+        html: '<div class="inline-empty-msg" style="font-size:10px">No settled money yet. This fills in once a card settles carrying a recorded stake \u2014 stakes entered from Noche onward, so earlier events are absent by design rather than missing.</div>',
+        summary: '<span style="font-size:10px;color:var(--text-muted)">awaiting a settled card</span>',
+      };
     }
 
     let cum = 0, staked = 0, proj = 0, skipped = 0, wagers = 0;
@@ -17571,11 +17578,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           'Net divided by staked. Return on TURNOVER, not on bankroll \u2014 it says what each dollar through the window returned, not what fraction of your roll you risked.')
       + tile('WAGERS', String(wagers), '',
           wagers + ' settled wagers carrying a stake. Legs inside parlays are not counted \u2014 the parlay is the wager.')
-      + '</div><svg class="bkr-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Cumulative profit and loss by event">'
+      + '</div>'
+      + (series.length < 2
+        ? '<div class="bkr-single">One settled card so far \u2014 the curve needs a second to have a shape. The figures above are complete.</div>'
+        : '<svg class="bkr-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Cumulative profit and loss by event">'
       + '<line x1="' + PADL + '" y1="' + yAt(0).toFixed(1) + '" x2="' + (W - PADR) + '" y2="' + yAt(0).toFixed(1) + '" class="bkr-zero"/>'
       + '<path d="' + area + '" fill="' + (up ? 'rgba(38,208,124,0.10)' : 'rgba(255,91,120,0.10)') + '"/>'
       + '<path d="' + line + '" fill="none" stroke="' + (up ? '#6ee7a8' : '#ff8fa3') + '" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
-      + dots + '</svg>' + caveat + '</div>';
+      + dots + '</svg>') + caveat + '</div>';
 
     return { html, summary };
   })();
