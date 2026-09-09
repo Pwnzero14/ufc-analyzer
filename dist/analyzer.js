@@ -16360,6 +16360,32 @@ async function renderArchivePanel(container) {
     // Keyed the same way the parlay ledger keys its own legs. Conservative on
     // purpose: only an EXACT fighter+dir+line+stat match marks a rider, because a
     // wrong mark here would claim money is tracked when it is not.
+    // Which events are you actually TRACKING MONEY on? Stakes began at Noche, so
+    // on every earlier card nothing was recorded BY DESIGN. Marking a leg there as
+    // "untracked" claims a record is missing when there was never one to miss —
+    // the same absent-by-design-vs-missing distinction the Bankroll empty state
+    // makes, which I failed to carry over here until a probe showed all 26 marks
+    // landing on pre-Noche cards.
+    //
+    // An event counts as tracked once ANY stake exists on it, leg or slip. So the
+    // mark fires on a card you are recording and stays silent on one you never
+    // were — which is exactly when "you may have forgotten this one" is true.
+    const moneyTrackedEvents = (() => {
+        const out = new Set();
+        const pRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
+        const pAll = pRaw && typeof pRaw === 'object' && !Array.isArray(pRaw) ? pRaw : {};
+        for (const [evKey, legs] of Object.entries(pAll)) {
+            if (Object.values(legs || {}).some((v) => Number.isFinite(Number(v?.stake))))
+                out.add(String(evKey).trim().toLowerCase());
+        }
+        const sRaw = result[STORAGE_PARLAY_PLACED_KEY];
+        const sAll = sRaw && typeof sRaw === 'object' && !Array.isArray(sRaw) ? sRaw : {};
+        for (const [evKey, list] of Object.entries(sAll)) {
+            if (Array.isArray(list) && list.some((p) => Number.isFinite(Number(p?.stake))))
+                out.add(String(evKey).trim().toLowerCase());
+        }
+        return out;
+    })();
     const parlayRiderKeys = (() => {
         const out = new Map();
         const raw = result[STORAGE_PARLAY_PLACED_KEY];
@@ -16880,7 +16906,7 @@ async function renderArchivePanel(container) {
                 const legMoney = lStake == null
                     ? (isRider
                         ? `<button class="plc-money empty" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="No stake of its own — this leg rides inside a parlay on this card and the parlay holds the money. That is the normal case and why the same dollar is never counted twice between the two ledgers. Click only if you also backed this leg straight.">＄</button>`
-                        : `<button class="plc-money empty untracked" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
+                        : `<button class="plc-money empty${moneyTrackedEvents.has(String(e.evKey).trim().toLowerCase()) ? ' untracked' : ''}" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
                     : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
                 const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
                 return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
