@@ -36,7 +36,7 @@
   'use strict';
   const WANT = ['silva', 'gantt', 'martinez'];
   const all = await new Promise((r) => chrome.storage.local.get(null, r));
-  const norm = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+  const norm = (v) => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '')
     .replace(/[^A-Za-z ]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
   const hit = (v) => { const t = norm(v).split(' '); return WANT.some((w) => t.includes(w)); };
   const L = [];
