@@ -2872,15 +2872,144 @@ function parseBetrGraphQLFighters(data) {
     }
     return Object.values(out).filter((f) => f.line_fp != null || f.line_ss != null || f.line_td != null || f.line_ft != null);
 }
+/**
+ * Betr's GraphQL API began answering 401 on 2026-09-10. It authenticates with an
+ * `Authorization` header carrying a RAW JWT — no `Bearer ` prefix — plus
+ * `Channel: WEB`. Confirmed against the real request the page makes.
+ *
+ * `credentials: 'include'` does NOT work here and was tested first: the session
+ * is a bearer token held by the page, not a cookie the worker can send. Both
+ * present as an identical 401 from outside, which is why that was measured
+ * rather than assumed (snippets/2026-09-10_betr_auth_probe.js).
+ *
+ * RULES THIS FUNCTION KEEPS, because it handles a credential for a funded
+ * betting account:
+ *  · the token is NEVER written to chrome.storage, and never returned to any
+ *    caller that persists it. It lives in a local for the duration of one fetch.
+ *  · it is NEVER logged. Only its expiry and whether one was found are logged.
+ *  · it is re-read on EVERY fetch rather than cached, so an expired or rotated
+ *    token self-heals on the next run instead of pinning a dead session.
+ *
+ * Scans for a JWT-SHAPED value rather than a known key name. Betr can rename
+ * their storage key without warning and a hardcoded name would fail silently —
+ * which is exactly the class of bug this whole investigation started as.
+ */
+async function readBetrAuthToken() {
+    let tabs = [];
+    try {
+        tabs = await chrome.tabs.query({ url: 'https://picks.betr.app/*' });
+    }
+    catch (e) {
+        return { token: null, reason: `tab query failed: ${String(e)}` };
+    }
+    const tab = tabs.find((t) => typeof t.id === 'number');
+    if (!tab?.id) {
+        return { token: null, reason: 'no picks.betr.app tab is open — the token lives in that page' };
+    }
+    let injected = [];
+    try {
+        injected = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            // ISOLATED (the default) still sees the page's localStorage, because
+            // storage is per-ORIGIN and not per-world. No need for MAIN, which would
+            // expose the page's JS to us and us to it for no benefit.
+            func: () => {
+                const JWT = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+                const found = [];
+                const consider = (v, depth) => {
+                    if (found.length > 8 || depth > 4)
+                        return;
+                    if (typeof v === 'string') {
+                        if (JWT.test(v)) {
+                            found.push(v);
+                            return;
+                        }
+                        if (v.startsWith('{') || v.startsWith('[')) {
+                            try {
+                                consider(JSON.parse(v), depth + 1);
+                            }
+                            catch { /* not JSON */ }
+                        }
+                        return;
+                    }
+                    if (v && typeof v === 'object') {
+                        for (const inner of Object.values(v))
+                            consider(inner, depth + 1);
+                    }
+                };
+                for (const store of [localStorage, sessionStorage]) {
+                    for (let i = 0; i < store.length; i++) {
+                        const k = store.key(i);
+                        if (!k)
+                            continue;
+                        consider(store.getItem(k), 0);
+                    }
+                }
+                if (!found.length)
+                    return null;
+                // Prefer the token with the LATEST expiry: an app can hold both an
+                // access and a refresh token, and the short-lived one is the API's.
+                // Ties and unparseable payloads fall back to first-found.
+                let best = found[0], bestExp = -1;
+                for (const t of found) {
+                    try {
+                        const payload = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+                        const exp = Number(payload?.exp);
+                        if (Number.isFinite(exp) && exp > bestExp) {
+                            best = t;
+                            bestExp = exp;
+                        }
+                    }
+                    catch { /* opaque payload — keep first-found */ }
+                }
+                return best;
+            },
+        });
+    }
+    catch (e) {
+        return { token: null, reason: `injection failed: ${String(e)}` };
+    }
+    const token = injected?.[0]?.result ?? null;
+    if (!token)
+        return { token: null, reason: 'no JWT found in that tab — are you logged in to Betr?' };
+    // Expiry is checked HERE so an expired session produces an actionable message
+    // instead of another anonymous 401 — the failure mode that started this.
+    try {
+        const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        const exp = Number(payload?.exp);
+        if (Number.isFinite(exp) && exp * 1000 < Date.now()) {
+            return { token: null, reason: `token expired ${new Date(exp * 1000).toISOString()} — reload picks.betr.app` };
+        }
+        if (Number.isFinite(exp)) {
+            const mins = Math.round((exp * 1000 - Date.now()) / 60000);
+            return { token, reason: `valid, expires in ~${mins}m` };
+        }
+    }
+    catch { /* opaque payload — use it and let the API decide */ }
+    return { token, reason: 'valid (opaque payload)' };
+}
 async function fetchBetrFromBackground() {
     let mergedFighters = store.betr?.fighters || [];
     let fresh = [];
     let partial = false;
+    // Read fresh every pass — see readBetrAuthToken. Never cached, never stored.
+    const auth = await readBetrAuthToken();
+    if (!auth.token) {
+        console.warn(`[UFC Auto-Scrape] betr: NOT AUTHENTICATED — ${auth.reason}`);
+        console.warn('[UFC Auto-Scrape] betr: open picks.betr.app in a tab and re-run AUTO-FETCH. '
+            + 'The manual store (lines_betr_manual_v1) stays the fallback until then.');
+        return getUnderdogStatCoverage(mergedFighters);
+    }
+    console.log(`[UFC Auto-Scrape] betr: auth token found — ${auth.reason}`);
     try {
         const res = await fetch(BETR_GRAPHQL_ENDPOINT, {
             method: 'POST',
             headers: {
                 'content-type': 'application/json',
+                // RAW JWT, no 'Bearer ' prefix — that is what the page sends, verified
+                // against the live request. Prefixing it produces another 401.
+                Authorization: auth.token,
+                Channel: 'WEB',
                 Origin: 'https://picks.betr.app',
                 Referer: 'https://picks.betr.app/',
             },
@@ -2889,7 +3018,16 @@ async function fetchBetrFromBackground() {
         });
         const body = await res.json();
         if (!body?.data) {
-            console.warn('[UFC Auto-Scrape] betr: no data —', body?.errors?.[0]?.message || res.status);
+            // 401 here means the token was present but rejected: rotated, revoked, or
+            // scoped to something else. Say so, because the bare status is what made
+            // this take a full session to diagnose the first time.
+            if (res.status === 401) {
+                console.warn('[UFC Auto-Scrape] betr: 401 WITH a token — it was rejected. '
+                    + 'Log out and back in on picks.betr.app, then re-run AUTO-FETCH.');
+            }
+            else {
+                console.warn('[UFC Auto-Scrape] betr: no data —', body?.errors?.[0]?.message || res.status);
+            }
             return getUnderdogStatCoverage(mergedFighters);
         }
         if (body.errors?.length) {

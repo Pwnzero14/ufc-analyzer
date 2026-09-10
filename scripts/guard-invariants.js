@@ -113,6 +113,27 @@ if (!/"unlimitedStorage"/.test(read('manifest.json'))) {
   }
 }
 
+// 7 - the Betr auth token must never be persisted or logged (2026-09-10).
+// Betr's API began requiring a raw JWT, read from the user's logged-in page. It
+// authenticates a FUNDED betting account, so it lives in a local for one fetch
+// and nowhere else: not chrome.storage, not a log line, not a cached module
+// variable. Only its expiry is ever printed.
+{
+  const bg = read('src/background.ts');
+  const uses = bg.split('\n').filter((l) => /auth\.token/.test(l));
+  for (const line of uses) {
+    if (/console\.|storage|setLines|JSON\.stringify|localStorage/i.test(line)) {
+      failures.push('src/background.ts\n    -> the Betr auth token appears on a line that logs or stores:\n       '
+        + line.trim().slice(0, 110)
+        + '\n       It is a live credential for a funded account. Header use only.');
+    }
+  }
+  if (!/never written to chrome\.storage/i.test(bg)) {
+    failures.push('src/background.ts (readBetrAuthToken)\n    -> the comment stating the token is never persisted has gone.\n'
+      + '       That contract is the only thing keeping a credential out of storage; keep it stated.');
+  }
+}
+
 if (failures.length) {
   console.error('\nX ' + failures.length + ' invariant violation(s) - each of these was a real bug once.\n');
   failures.forEach((f) => console.error('  ' + f + '\n'));
