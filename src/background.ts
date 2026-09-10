@@ -2859,15 +2859,60 @@ async function readBetrAuthToken(): Promise<{ token: string | null; reason: stri
   } catch (e) {
     return { token: null, reason: `tab query failed: ${String(e)}` };
   }
-  const tab = tabs.find((t) => typeof t.id === 'number');
+  let tab = tabs.find((t) => typeof t.id === 'number');
+
+  // OPEN OUR OWN TAB IF THERE IS NONE. The first cut required the user to keep
+  // picks.betr.app open, which is unworkable: AUTO-FETCH itself opens and closes
+  // tabs for Pick6 and DraftKings, so the user's Betr tab can be gone by the
+  // time this runs — which is exactly what happened on the first live test.
+  //
+  // Opened in the BACKGROUND (active:false) so it never steals focus mid-scrape,
+  // and closed in a finally so it cannot leak a tab on any error path. Same
+  // pattern the other platforms already use.
+  let openedTabId: number | null = null;
   if (!tab?.id) {
-    return { token: null, reason: 'no picks.betr.app tab is open — the token lives in that page' };
+    try {
+      const created = await chrome.tabs.create({ url: 'https://picks.betr.app/picks/home/UFC', active: false });
+      if (typeof created.id !== 'number') {
+        return { token: null, reason: 'could not open a picks.betr.app tab' };
+      }
+      openedTabId = created.id;
+      tab = created;
+      // The token is written by the app's own bootstrap, so the page has to get
+      // far enough to run it. Poll for the tab to finish loading rather than
+      // sleeping a fixed amount, which is either too short or wasted time.
+      const deadline = Date.now() + 12000;
+      for (;;) {
+        if (Date.now() > deadline) break;
+        await new Promise((r) => setTimeout(r, 400));
+        try {
+          const t = await chrome.tabs.get(openedTabId);
+          if (t.status === 'complete') break;
+        } catch { break; }
+      }
+      // Even at 'complete' the auth bootstrap can land a beat later.
+      await new Promise((r) => setTimeout(r, 800));
+    } catch (e) {
+      return { token: null, reason: `could not open a picks.betr.app tab: ${String(e)}` };
+    }
   }
 
+  try {
+    return await readBetrTokenFromTab(tab.id!);
+  } finally {
+    if (openedTabId !== null) {
+      try { await chrome.tabs.remove(openedTabId); } catch { /* already gone */ }
+    }
+  }
+}
+
+/** The injection half, split out so the tab-lifecycle wrapper above can use a
+ *  finally and still return the result. */
+async function readBetrTokenFromTab(tabId: number): Promise<{ token: string | null; reason: string }> {
   let injected: chrome.scripting.InjectionResult<string | null>[] = [];
   try {
     injected = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
+      target: { tabId },
       // ISOLATED (the default) still sees the page's localStorage, because
       // storage is per-ORIGIN and not per-world. No need for MAIN, which would
       // expose the page's JS to us and us to it for no benefit.
