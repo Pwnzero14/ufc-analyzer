@@ -12640,6 +12640,127 @@ function buildRankedParlayLeg(
   };
 }
 
+// ── GLOW-UP 374 L1 · P(CASH) FOR A PLACED SLIP ──────────────────────────────
+// The parlay ledger showed "$25 -> $150 6.00x" and nothing about whether that
+// was a 40% shot or a 4% shot. Parlay Lab already prices the full joint
+// distribution for any leg set (analyzeSlipLegs -> byHits, same-fight
+// correlation included) and nothing outside the Lab ever called it.
+//
+// THESE ARE `function` DECLARATIONS, NOT CONSTS, ON PURPOSE. GLOW-UP 366 shipped
+// a const arrow below the callback that read it, tsc could not see the TDZ,
+// and the whole board went to skeletons. A function declaration is hoisted;
+// this class of bug cannot happen to it.
+//
+// SAME INPUTS AS THE LAB. The per-leg probability comes from the same LeanResult
+// the pool reads (f.lean for FP, f.lean_ss for SS, ...), through the same
+// recalibration and the same [0.35, 0.85] clamp, and the joint distribution is
+// the same independentHitCounts / correlatedHitCounts. So a slip rebuilt in
+// Parlay Lab from these legs prices at the same number the ledger shows. A
+// second classifier of one fact drifts; this is deliberately not one.
+//
+// WHAT IT DOES NOT DO, stated here because the tooltip states it too:
+//  · It prices at the CURRENT board line. A held leg at a different line (a
+//    boosted entry, or the line moved) is shown with both numbers, not
+//    re-priced — there is no calibrated per-line distribution to shift along.
+//  · A leg whose fighter is off the board, or whose stat the model has no read
+//    on, makes the whole slip UNPRICEABLE and nothing renders. 50% would be a
+//    number invented to fill a box.
+//  · Only the CURRENT card is priced. Leans belong to the fighters on the board
+//    today; a fighter who also fought on an earlier card would otherwise have
+//    that card's slip priced off this week's read.
+function placedLegOdds(l: PlacedParlayLeg): { p: number; f: AnalyzerFighter; leg: ParlayLeg; atLine: number | null; agree: boolean } | null {
+  const stat = String(l.stat) as LeanSource;
+  if (!(['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd'] as string[]).includes(stat)) return null;
+  const f = _fighterByNorm?.get((normalizeName(l.fighter) || l.fighter).toLowerCase());
+  if (!f) return null;
+  const lean = stat === 'fp' ? f.lean
+    : stat === 'ss' ? f.lean_ss
+    : stat === 'ss_r1' ? f.lean_ss_r1
+    : stat === 'td' ? f.lean_td
+    : stat === 'ft' ? f.lean_ft
+    : stat === 'ctrl' ? f.lean_ctrl
+    : f.lean_kd;
+  if (!lean || (lean.lean !== 'over' && lean.lean !== 'under')) return null;
+  // Identical to analyzeSlipLegs: recalibrated when a bucket exists, clamped.
+  const recal = getRecalibratedConfidence(lean.conf, stat);
+  const pSide = Math.min(0.85, Math.max(0.35, (recal ?? lean.conf) / 100));
+  const dir: 'over' | 'under' = String(l.dir).toLowerCase() === 'over' ? 'over' : 'under';
+  const agree = dir === lean.lean;
+  // The lean's confidence is P(the model's side). Holding the other side is
+  // the complement — the model's belief about YOUR leg, not a penalty.
+  const p = agree ? pSide : 1 - pSide;
+  const atLine = getSourceActiveLine(f, stat);
+  const leg: ParlayLeg = {
+    fighter: f.name, opponent: f.opponent || '?', stat, direction: dir,
+    line: l.line ?? atLine ?? 0, confidence: lean.conf, tier: '', platform: '',
+  };
+  return { p, f, leg, atLine, agree };
+}
+
+type SlipOdds = {
+  p: number;
+  legs: Array<{ p: number; atLine: number | null; heldLine: number | null; agree: boolean }>;
+  corr: boolean;
+};
+
+function slipCashOdds(legs: PlacedParlayLeg[]): SlipOdds | null {
+  const nn = legs.length;
+  if (nn < 2) return null;
+  const rows = legs.map(placedLegOdds);
+  if (rows.some((r) => !r)) return null;
+  const rs = rows as Array<NonNullable<(typeof rows)[number]>>;
+  const probs = rs.map((r) => r.p);
+  const rr: number[][] = Array.from({ length: nn }, () => new Array<number>(nn).fill(0));
+  for (let i = 0; i < nn; i++) for (let j = i + 1; j < nn; j++) {
+    const alert = calcPairCorrelation(rs[i].leg, rs[i].f, rs[j].leg, rs[j].f);
+    if (!alert) continue;
+    const r = Math.max(-0.85, Math.min(0.85, alert.impact * 4));
+    rr[i][j] = rr[j][i] = r;
+  }
+  const corr = rr.some((row) => row.some((v) => Math.abs(v) > 0.01));
+  const byHits = corr ? correlatedHitCounts(probs, rr) : independentHitCounts(probs);
+  return {
+    p: byHits[nn] || 0,
+    legs: rs.map((r, i) => ({ p: r.p, atLine: r.atLine, heldLine: legs[i].line ?? null, agree: r.agree })),
+    corr,
+  };
+}
+
+// The card-level view. EXPECTED cashes is the plain sum of per-slip P — exact
+// by linearity of expectation no matter how the slips overlap, so it carries
+// the per-slip correlation for free. The BAND is not: slips sharing a leg move
+// together (fifteen slips, five of them on Gantt), so a binomial over the slip
+// probabilities would understate the spread badly. It is simulated over the
+// UNIQUE LEGS instead, each drawn once per pass and every slip graded off the
+// same draw. Same-fight correlation between legs is not priced at this level;
+// the per-slip number carries it, this one is a spread, and the tooltip says so.
+function eventCashBand(
+  slips: Array<{ odds: SlipOdds; legKeys: string[]; stake: number | null; payout: number | null }>,
+  legP: Map<string, number>,
+): { expect: number; lo: number; hi: number; ev: number | null; priced: number; unpriced: number } {
+  const expect = slips.reduce((n, s) => n + s.odds.p, 0);
+  const keys = [...legP.keys()];
+  const idx = new Map(keys.map((k, i) => [k, i]));
+  const slipIdx = slips.map((s) => s.legKeys.map((k) => idx.get(k)).filter((v): v is number => v !== undefined));
+  const N = 3000;
+  const counts = new Array<number>(N);
+  const hit = new Array<boolean>(keys.length);
+  for (let t = 0; t < N; t++) {
+    for (let i = 0; i < keys.length; i++) hit[i] = Math.random() < (legP.get(keys[i]) ?? 0);
+    let c = 0;
+    for (const si of slipIdx) { if (si.every((i) => hit[i])) c++; }
+    counts[t] = c;
+  }
+  counts.sort((a, b) => a - b);
+  const q = (f: number): number => counts[Math.min(N - 1, Math.max(0, Math.floor(f * N)))];
+  let ev = 0, priced = 0, unpriced = 0;
+  for (const s of slips) {
+    if (s.stake != null && s.payout != null && s.stake > 0) { ev += s.odds.p * s.payout - s.stake; priced++; }
+    else unpriced++;
+  }
+  return { expect, lo: q(0.10), hi: q(0.90), ev: priced ? ev : null, priced, unpriced };
+}
+
 function suggestParlays(
   fighters: AnalyzerFighter[],
   maxLegs: number = 3,
@@ -17439,6 +17560,12 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const pEvMs = ledgerEvDate(e.evKey);
       const pDateChip = pEvMs === null ? ''
         : `<span class="plg-ev-date" title="Card date, from the archive rows for this event. The ledger sorts by recency of PLACEMENT, which is a different thing.">${fmtEvDate(pEvMs)}</span>`;
+      // GLOW-UP 374 L1 — priced pending slips on the LIVE card, for the head's
+      // expected-cash band. Filled inside the map below; read after it. Declared
+      // here for the same reason pEvMs is.
+      const evIsLive = e.evKey === bestPicksEventKey();
+      const evOdds: Array<{ odds: SlipOdds; legKeys: string[]; stake: number | null; payout: number | null }> = [];
+      const evLegP = new Map<string, number>();
       const cards = e.list.map((p, pi) => {
         count++;
         const cardI = Math.min(pi, 20);
@@ -17547,6 +17674,29 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const leadChip = leadTxt
           ? `<i class="plp-lead" title="Placed ${leadTxt === 'same day' ? 'on the day of the card' : leadTxt.replace('d early', ' days before the card')}. Entry timing is what CLV is really measuring — beating the close is usually a consequence of being early, not a separate skill.">${leadTxt}</i>`
           : '';
+        // GLOW-UP 374 L1 — P(cash). Pending slips on the live card only; see
+        // slipCashOdds for what is and is not priced. The chip's fill WIDTH is the
+        // probability and its colour is neutral ink: probability is none of the
+        // ledger's colour lanes (direction, outcome, warning, provenance), and a
+        // hue on a number invites the reader to decode it.
+        const odds = (evIsLive && anyPending && !isVoid) ? slipCashOdds(p.legs || []) : null;
+        if (odds) {
+          const keys = (p.legs || []).map(legKeyOf);
+          evOdds.push({ odds, legKeys: keys, stake: pStake, payout: pPayout });
+          keys.forEach((k, i) => { if (!evLegP.has(k)) evLegP.set(k, odds.legs[i].p); });
+        }
+        const oddsChip = ((): string => {
+          if (!odds) return '';
+          const pct = Math.round(odds.p * 100);
+          const perLeg = odds.legs.map((lg, i) => {
+            const l = (p.legs || [])[i];
+            const lineNote = (lg.atLine != null && lg.heldLine != null && lg.atLine !== lg.heldLine)
+              ? ` — priced at today's ${lg.atLine}, you hold ${lg.heldLine}`
+              : '';
+            return `${prettyName(l?.fighter || '')} ${l?.dir} ${l?.statLabel} ${Math.round(lg.p * 100)}%${lg.agree ? '' : ' (model leans the other way)'}${lineNote}`;
+          }).join('\n');
+          return `<i class="plp-odds" style="--p:${pct}" title="${esc(`Model's chance every leg hits: ${pct}%.\n\n${perLeg}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${pct}%</i>`;
+        })();
         const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${anyPending ? '' : '1'}" title="${pStake == null
           ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
           : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add' : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${multChip}${plTag}</button>`;
@@ -17572,7 +17722,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // surface every parlay you have exposure to them in, not just slips where
         // they happen to be the first leg.
         const slipSearchKey = ledgerSearchKey(p.legs.map(x => `${x.fighter} ${x.opponent || ''}`).join(' '));
-        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${p.legs[0]?.bookLabel ? `<span class="plp-book ${(() => { const k = String(p.legs[0]?.book || '').toLowerCase(); return k === 'pick6' ? 'bk-p6' : k === 'underdog' ? 'bk-ud' : k === 'prizepicks' ? 'bk-pp' : k === 'betr' ? 'bk-betr' : k.startsWith('draftkings') || k === 'dk' ? 'bk-dk' : ''; })()}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${statusChip}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
+        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${p.legs[0]?.bookLabel ? `<span class="plp-book ${(() => { const k = String(p.legs[0]?.book || '').toLowerCase(); return k === 'pick6' ? 'bk-p6' : k === 'underdog' ? 'bk-ud' : k === 'prizepicks' ? 'bk-pp' : k === 'betr' ? 'bk-betr' : k.startsWith('draftkings') || k === 'dk' ? 'bk-dk' : ''; })()}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -17585,13 +17735,25 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const evMoney = evStaked > 0
         ? `<span class="plg-ev-money${evNetSlips ? (evNet >= 0 ? ' pos' : ' neg') : ''}" title="$${fmtMoney(evStaked)} staked across the slips on this card that carry a stake.${evNetSlips ? ` ${evNetSlips} of them have settled, for a ${evNet >= 0 ? 'profit' : 'loss'} of $${fmtMoney(Math.abs(evNet))}.${evProjected ? ` ${evProjected} of those ${evProjected === 1 ? 'is a PROJECTION' : 'are PROJECTIONS'} from the TO WIN figure rather than a recorded return, so this assumes all-or-nothing and will be wrong for any slip that paid on a partial hit — record the actual return on those chips.` : ' All figures are recorded actuals.'} Slips with no TO WIN recorded are counted at stake only when they bust and skipped when they cash, so this understates a win rather than inventing one.` : ' None have settled yet.'}">$${fmtMoney(evStaked)}${evNetSlips ? ` · ${evNet >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(evNet))}` : ''}</span>`
         : '';
+      // GLOW-UP 374 L1 — the card as a whole. "15 slips, all pending" says nothing
+      // about whether 2 cashing would be a bad night or a great one. This does:
+      // expected cashes, a 10–90% band from simulating the shared legs, and the
+      // expected P&L over the slips that carry both a stake and a TO WIN. A cold
+      // streak sits inside the band; a broken model sits below it.
+      const expectChip = ((): string => {
+        if (!evOdds.length) return '';
+        const b = eventCashBand(evOdds, evLegP);
+        const evTxt = b.ev == null ? '' : ` · <b class="${b.ev >= 0 ? 'pos' : 'neg'}">EV ${b.ev >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(b.ev))}</b>`;
+        const title = `Of the ${evOdds.length} pending slip${evOdds.length === 1 ? '' : 's'} the model can price on this card, it expects ${b.expect.toFixed(1)} to cash. 80% of simulated outcomes land between ${b.lo} and ${b.hi} — that band is wide on purpose: your slips share legs, so they cash and bust together, and a plain binomial would understate it.${b.ev == null ? '' : ` Expected P&L ${b.ev >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(b.ev))} over the ${b.priced} slip${b.priced === 1 ? '' : 's'} with both a stake and a TO WIN recorded${b.unpriced ? ` (${b.unpriced} without, excluded)` : ''}.`} Read it after the card: a result inside the band is variance; a result below it is the model being wrong, and that is the difference this chip exists to show.`;
+        return `<span class="plg-ev-expect" title="${title.replace(/"/g, '&quot;')}">≈${b.expect.toFixed(1)} CASH <i>${b.lo}–${b.hi}</i>${evTxt}</span>`;
+      })();
       return `<div class="plg-event${collapsed ? ' ev-collapsed' : ''}" data-ledger="parlay" data-evkey="${e.evKey.replace(/"/g, '&quot;')}">
         <button type="button" class="plg-ev-head" aria-expanded="${collapsed ? 'false' : 'true'}">
           <span class="plg-ev-caret" aria-hidden="true">▾</span>
           <span class="plg-ev-name">${e.evKey}</span>
           <span class="plg-ev-legs" title="${e.list.length} slips placed on this card">${e.list.length}</span>
           ${pDateChip}
-          ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${recChip}
+          ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${expectChip}${recChip}
         </button>
         <div class="plg-ev-body"><div class="plg-ev-inner">${cards}</div></div>
       </div>`;
