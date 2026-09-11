@@ -36135,6 +36135,75 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-expect b.pos { color: rgb(var(--lg-pos)); }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-expect b.neg { color: rgb(var(--lg-neg)); }
 
+
+/* ── GLOW-UP 374 · L2 — THE EXPOSURE RAIL ─────────────────────────────────
+   Inside the expanded event, above the slips. Same fill-is-the-number idiom
+   as .plp-odds so the two read as one language: there, width = probability;
+   here, width = share of the card's pending stake. Neutral ink again -
+   concentration is a risk STATEMENT (372 L11), not a verdict, and a hue
+   would turn "45% of your money is on Gantt" into "Gantt is bad". */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-exposure {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 8px 2px;
+  padding: 5px 8px;
+  border-radius: var(--lg-r, 4px);
+  background: var(--lg-well);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--text3, #6c7a99);
+  margin-right: 4px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo {
+  --p: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  padding: 2px 8px 2px 7px;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: help;
+  color: var(--text2, #99a8c8);
+  background-image: linear-gradient(90deg,
+    rgba(var(--lg-ink),0.13) 0,
+    rgba(var(--lg-ink),0.13) calc(var(--p) * 1%),
+    rgba(var(--lg-ink),0.03) calc(var(--p) * 1%),
+    rgba(var(--lg-ink),0.03) 100%);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.10);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo b {
+  font-weight: 700;
+  color: rgba(var(--lg-ink),0.88);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo em {
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--lg-ink));
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo i {
+  font-style: normal;
+  font-size: 8px;
+  color: var(--text3, #6c7a99);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo i::before { content: '×'; opacity: 0.7; }
+/* the largest exposure is the one that matters; give it the edge, not a colour */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo:first-of-type {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.22);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo:hover {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.30);
+}
+
 </style>
 </head>
 <body>

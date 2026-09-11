@@ -17280,6 +17280,13 @@ async function renderArchivePanel(container) {
             const evIsLive = e.evKey === bestPicksEventKey();
             const evOdds = [];
             const evLegP = new Map();
+            // GLOW-UP 374 L2 — dollars riding on each FIGHTER. Fifteen slips, five on
+            // Gantt: if his props miss, how much of the card's money goes with him?
+            // Neither ledger said. Summed over PENDING slips with a recorded stake,
+            // one count per fighter per slip (a slip holding his FP and his SS is
+            // still one stake). Filled in the map, rendered after it.
+            const evExposure = new Map();
+            let evPendingStake = 0;
             const cards = e.list.map((p, pi) => {
                 count++;
                 const cardI = Math.min(pi, 20);
@@ -17421,6 +17428,20 @@ async function renderArchivePanel(container) {
                     keys.forEach((k, i) => { if (!evLegP.has(k))
                         evLegP.set(k, odds.legs[i].p); });
                 }
+                if (anyPending && !isVoid && pStake != null && pStake > 0) {
+                    evPendingStake += pStake;
+                    const seen = new Set();
+                    for (const l of (p.legs || [])) {
+                        const k = (normalizeName(l.fighter) || l.fighter).toLowerCase();
+                        if (seen.has(k))
+                            continue;
+                        seen.add(k);
+                        const cur = evExposure.get(k) || { name: l.fighter, dollars: 0, slips: 0 };
+                        cur.dollars += pStake;
+                        cur.slips++;
+                        evExposure.set(k, cur);
+                    }
+                }
                 const oddsChip = (() => {
                     if (!odds)
                         return '';
@@ -17483,6 +17504,24 @@ async function renderArchivePanel(container) {
             const evMoney = evStaked > 0
                 ? `<span class="plg-ev-money${evNetSlips ? (evNet >= 0 ? ' pos' : ' neg') : ''}" title="$${fmtMoney(evStaked)} staked across the slips on this card that carry a stake.${evNetSlips ? ` ${evNetSlips} of them have settled, for a ${evNet >= 0 ? 'profit' : 'loss'} of $${fmtMoney(Math.abs(evNet))}.${evProjected ? ` ${evProjected} of those ${evProjected === 1 ? 'is a PROJECTION' : 'are PROJECTIONS'} from the TO WIN figure rather than a recorded return, so this assumes all-or-nothing and will be wrong for any slip that paid on a partial hit — record the actual return on those chips.` : ' All figures are recorded actuals.'} Slips with no TO WIN recorded are counted at stake only when they bust and skipped when they cash, so this understates a win rather than inventing one.` : ' None have settled yet.'}">$${fmtMoney(evStaked)}${evNetSlips ? ` · ${evNet >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(evNet))}` : ''}</span>`
                 : '';
+            // GLOW-UP 374 L2 — the exposure rail. Top five fighters by dollars riding
+            // on them, each chip's fill = that fighter's share of the card's pending
+            // stake. Sits INSIDE the expanded event, above the slips, not on the head:
+            // the head is already seven chips wide and truncates the event name at
+            // half-width, and this is context for the slips you are about to read.
+            // Only renders when something is at risk — a settled card has no
+            // exposure, and an empty rail would be furniture.
+            const exposureRail = (() => {
+                if (!evPendingStake || !evExposure.size)
+                    return '';
+                const top = [...evExposure.values()].sort((a, b) => b.dollars - a.dollars).slice(0, 5);
+                const chips = top.map((x) => {
+                    const share = Math.round((x.dollars / evPendingStake) * 100);
+                    const nm = prettyName(x.name);
+                    return `<span class="plp-expo" style="--p:${share}" data-name="${ledgerSearchKey(x.name)}" title="$${fmtMoney(x.dollars)} of the $${fmtMoney(evPendingStake)} pending on this card rides on ${nm} — ${share}%, across ${x.slips} slip${x.slips === 1 ? '' : 's'}. If ${nm.split(' ').slice(-1)[0]}'s props miss, that money is gone regardless of every other result. Concentration, not a prediction: nothing here says whether the props are good."><b>${nm}</b><em>$${fmtMoney(x.dollars)}</em><i>${x.slips}</i></span>`;
+                }).join('');
+                return `<div class="plp-exposure" title="Dollars at risk per fighter across the pending slips that carry a stake. One slip counts once per fighter even if it holds two of their props. Fill width is the fighter's share of the card's pending stake."><span class="plp-expo-label">EXPOSURE</span>${chips}</div>`;
+            })();
             // GLOW-UP 374 L1 — the card as a whole. "15 slips, all pending" says nothing
             // about whether 2 cashing would be a bad night or a great one. This does:
             // expected cashes, a 10–90% band from simulating the shared legs, and the
@@ -17505,7 +17544,7 @@ async function renderArchivePanel(container) {
           ${pDateChip}
           ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${expectChip}${recChip}
         </button>
-        <div class="plg-ev-body"><div class="plg-ev-inner">${cards}</div></div>
+        <div class="plg-ev-body"><div class="plg-ev-inner">${exposureRail}${cards}</div></div>
       </div>`;
         }).join('');
         // ── GLOW-UP 361 · the money strip ───────────────────────────────────────
