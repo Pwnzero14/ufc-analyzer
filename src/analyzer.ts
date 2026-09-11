@@ -12668,7 +12668,7 @@ function buildRankedParlayLeg(
 //  · Only the CURRENT card is priced. Leans belong to the fighters on the board
 //    today; a fighter who also fought on an earlier card would otherwise have
 //    that card's slip priced off this week's read.
-type LegOdds = { p: number; f: AnalyzerFighter; leg: ParlayLeg; atLine: number | null; agree: boolean };
+type LegOdds = { p: number; f: AnalyzerFighter; leg: ParlayLeg; atLine: number | null; agree: boolean; assumed: boolean };
 // A leg the model cannot price comes back with the REASON, not a bare null.
 // The first cut returned null and 10 of 17 live slips rendered nothing, with
 // no way to tell an off-board fighter from a stat the model simply has no
@@ -12687,30 +12687,45 @@ function placedLegOdds(l: PlacedParlayLeg): LegOdds | { why: string } {
     : stat === 'ft' ? f.lean_ft
     : stat === 'ctrl' ? f.lean_ctrl
     : f.lean_kd;
-  if (!lean) return { why: `${who}: model has no read` };
-  if (lean.lean !== 'over' && lean.lean !== 'under') return { why: `${who}: no lean (${lean.lean}, conf ${Math.round(lean.conf || 0)})` };
+  if (!lean || lean.lean === 'none') return { why: `${who}: model has no read` };
+  const dir: 'over' | 'under' = String(l.dir).toLowerCase() === 'over' ? 'over' : 'under';
+  const atLine = getSourceActiveLine(f, stat);
+  // PUSH is not "no read". Measured live on Noche: 11 of the 18 blocking legs
+  // were pushes at conf 45–58 — the model priced the prop, and its projection
+  // sits on the line. That is a stated belief that the leg is a coin flip, and
+  // reporting it as 50% is reporting the model. It is FLAGGED (`assumed`) so
+  // the chip can print a tilde and name the leg, the same way the Bankroll
+  // prints its projection count rather than hiding it. `none` stays unpriced:
+  // that lean was never computed, and 50% there would be invented.
+  if (lean.lean === 'push') {
+    const leg: ParlayLeg = {
+      fighter: f.name, opponent: f.opponent || '?', stat, direction: dir,
+      line: l.line ?? atLine ?? 0, confidence: 50, tier: '', platform: '',
+    };
+    return { p: 0.5, f, leg, atLine, agree: true, assumed: true };
+  }
   // Identical to analyzeSlipLegs: recalibrated when a bucket exists, clamped.
   const recal = getRecalibratedConfidence(lean.conf, stat);
   const pSide = Math.min(0.85, Math.max(0.35, (recal ?? lean.conf) / 100));
-  const dir: 'over' | 'under' = String(l.dir).toLowerCase() === 'over' ? 'over' : 'under';
   const agree = dir === lean.lean;
   // The lean's confidence is P(the model's side). Holding the other side is
   // the complement — the model's belief about YOUR leg, not a penalty.
   const p = agree ? pSide : 1 - pSide;
-  const atLine = getSourceActiveLine(f, stat);
   const leg: ParlayLeg = {
     fighter: f.name, opponent: f.opponent || '?', stat, direction: dir,
     line: l.line ?? atLine ?? 0, confidence: lean.conf, tier: '', platform: '',
   };
-  return { p, f, leg, atLine, agree };
+  return { p, f, leg, atLine, agree, assumed: false };
 }
 
 type SlipOdds = {
   /** null when the slip could not be priced — `blocked` says why, per leg. */
   p: number | null;
-  legs: Array<{ p: number; atLine: number | null; heldLine: number | null; agree: boolean }>;
+  legs: Array<{ p: number; atLine: number | null; heldLine: number | null; agree: boolean; assumed: boolean }>;
   corr: boolean;
   blocked: string[];
+  /** legs priced at 50% because the model's read is a push — disclosed, never silent */
+  assumed: number;
 };
 
 function slipCashOdds(legs: PlacedParlayLeg[]): SlipOdds | null {
@@ -12718,7 +12733,7 @@ function slipCashOdds(legs: PlacedParlayLeg[]): SlipOdds | null {
   if (nn < 2) return null;
   const rows = legs.map(placedLegOdds);
   const blocked = rows.flatMap((r) => ('why' in r ? [r.why] : []));
-  if (blocked.length) return { p: null, legs: [], corr: false, blocked };
+  if (blocked.length) return { p: null, legs: [], corr: false, blocked, assumed: 0 };
   const rs = rows as LegOdds[];
   const probs = rs.map((r) => r.p);
   const rr: number[][] = Array.from({ length: nn }, () => new Array<number>(nn).fill(0));
@@ -12732,9 +12747,10 @@ function slipCashOdds(legs: PlacedParlayLeg[]): SlipOdds | null {
   const byHits = corr ? correlatedHitCounts(probs, rr) : independentHitCounts(probs);
   return {
     p: byHits[nn] || 0,
-    legs: rs.map((r, i) => ({ p: r.p, atLine: r.atLine, heldLine: legs[i].line ?? null, agree: r.agree })),
+    legs: rs.map((r, i) => ({ p: r.p, atLine: r.atLine, heldLine: legs[i].line ?? null, agree: r.agree, assumed: r.assumed })),
     corr,
     blocked: [],
+    assumed: rs.filter((r) => r.assumed).length,
   };
 }
 
@@ -17703,7 +17719,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             // Unpriced, and it says why. A slip the model cannot price is a
             // different state from one it prices at 4%, and rendering nothing
             // made the two indistinguishable.
-            return `<i class="plp-odds unpriced" title="${esc(`Not priced. The model needs a read on every leg and does not have one here:\n\n${odds.blocked.join('\n')}\n\nA leg with no lean is one the model sees as close to a coin flip or has no data for; it is left out rather than assumed at 50%. This slip is also left out of the card's expected-cash figure.`)}">—</i>`;
+            return `<i class="plp-odds unpriced" title="${esc(`Not priced. The model needs a read on every leg and does not have one here:\n\n${odds.blocked.join('\n')}\n\nThese are legs the model never computed a lean for (a push WOULD be priced, at 50%, with a tilde). Left out rather than guessed at, and this slip is also left out of the card's expected-cash figure.`)}">—</i>`;
           }
           const pct = Math.round(odds.p * 100);
           const perLeg = odds.legs.map((lg, i) => {
@@ -17711,9 +17727,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             const lineNote = (lg.atLine != null && lg.heldLine != null && lg.atLine !== lg.heldLine)
               ? ` — priced at today's ${lg.atLine}, you hold ${lg.heldLine}`
               : '';
-            return `${prettyName(l?.fighter || '')} ${l?.dir} ${l?.statLabel} ${Math.round(lg.p * 100)}%${lg.agree ? '' : ' (model leans the other way)'}${lineNote}`;
+            const readNote = lg.assumed ? ' (PUSH — the model\'s projection sits on the line, so this leg is taken at 50%)' : lg.agree ? '' : ' (model leans the other way)';
+            return `${prettyName(l?.fighter || '')} ${l?.dir} ${l?.statLabel} ${Math.round(lg.p * 100)}%${readNote}${lineNote}`;
           }).join('\n');
-          return `<i class="plp-odds" style="--p:${pct}" title="${esc(`Model's chance every leg hits: ${pct}%.\n\n${perLeg}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${pct}%</i>`;
+          const assumedNote = odds.assumed
+            ? `\n\n~ ${odds.assumed} leg${odds.assumed === 1 ? ' is' : 's are'} priced at 50%: the model's read on ${odds.assumed === 1 ? 'it' : 'them'} is a push. That is its stated belief, not a gap — but it is an assumption and the tilde marks it.`
+            : '';
+          return `<i class="plp-odds${odds.assumed ? ' assumed' : ''}" style="--p:${pct}" title="${esc(`Model's chance every leg hits: ${pct}%.\n\n${perLeg}${assumedNote}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${odds.assumed ? '~' : ''}${pct}%</i>`;
         })();
         const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${anyPending ? '' : '1'}" title="${pStake == null
           ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
@@ -17761,8 +17781,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const expectChip = ((): string => {
         if (!evOdds.length) return '';
         const b = eventCashBand(evOdds, evLegP);
+        const assumedSlips = evOdds.filter((o) => o.odds.assumed > 0).length;
         const evTxt = b.ev == null ? '' : ` · <b class="${b.ev >= 0 ? 'pos' : 'neg'}">EV ${b.ev >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(b.ev))}</b>`;
-        const title = `Of the ${evOdds.length} pending slip${evOdds.length === 1 ? '' : 's'} the model can price on this card, it expects ${b.expect.toFixed(1)} to cash. 80% of simulated outcomes land between ${b.lo} and ${b.hi} — that band is wide on purpose: your slips share legs, so they cash and bust together, and a plain binomial would understate it.${b.ev == null ? '' : ` Expected P&L ${b.ev >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(b.ev))} over the ${b.priced} slip${b.priced === 1 ? '' : 's'} with both a stake and a TO WIN recorded${b.unpriced ? ` (${b.unpriced} without, excluded)` : ''}.`} Read it after the card: a result inside the band is variance; a result below it is the model being wrong, and that is the difference this chip exists to show.`;
+        const title = `Of the ${evOdds.length} pending slip${evOdds.length === 1 ? '' : 's'} the model can price on this card, it expects ${b.expect.toFixed(1)} to cash. 80% of simulated outcomes land between ${b.lo} and ${b.hi} — that band is wide on purpose: your slips share legs, so they cash and bust together, and a plain binomial would understate it.${b.ev == null ? '' : ` Expected P&L ${b.ev >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(b.ev))} over the ${b.priced} slip${b.priced === 1 ? '' : 's'} with both a stake and a TO WIN recorded${b.unpriced ? ` (${b.unpriced} without, excluded)` : ''}.`}${assumedSlips ? ` ${assumedSlips} of the priced slip${assumedSlips === 1 ? ' carries' : 's carry'} a leg taken at 50% because the model's read on it is a push (marked ~ on the slip).` : ''} Read it after the card: a result inside the band is variance; a result below it is the model being wrong, and that is the difference this chip exists to show.`;
         return `<span class="plg-ev-expect" title="${title.replace(/"/g, '&quot;')}">≈${b.expect.toFixed(1)} CASH <i>${b.lo}–${b.hi}</i>${evTxt}</span>`;
       })();
       return `<div class="plg-event${collapsed ? ' ev-collapsed' : ''}" data-ledger="parlay" data-evkey="${e.evKey.replace(/"/g, '&quot;')}">

@@ -36078,6 +36078,12 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   color: rgb(var(--lg-ink));
   box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.22);
 }
+/* Assumed: one or more legs at 50% on a push. The tilde in the text carries
+   it; the chip itself stays identical so a ~33% and a 33% sit at the same
+   visual weight — the assumption is disclosed, not shouted. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds.assumed {
+  font-style: italic;
+}
 /* Unpriced: same seat, no fill, dimmer — a state, not a value. The tooltip
    carries the reason, which is the only thing this chip is for. */
 .best-picks-section[data-section-id="parlay-ledger"] .plp-odds.unpriced {
