@@ -36196,13 +36196,35 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   color: var(--text3, #6c7a99);
 }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-expo i::before { content: '×'; opacity: 0.7; }
-/* the largest exposure is the one that matters; give it the edge, not a colour */
-.best-picks-section[data-section-id="parlay-ledger"] .plp-expo:first-of-type {
+/* the largest exposure is the one that matters; give it the edge, not a colour.
+   ADJACENT to the label, not :first-of-type: the label is itself a span, so
+   :first-of-type on .plp-expo matched NOTHING and this rule shipped dead in
+   L2. Sibling combinators count position; :first-of-type counts tag. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-label + .plp-expo {
   box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.22);
 }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-expo:hover {
   box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.30);
 }
+/* L5 — the book group. A hairline divider, then the same chips; the book
+   name takes the book's own identity token (--book-*, the same variables
+   .plp-book uses, so a book is one colour everywhere), and the dollars
+   stay ink. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 0 4px;
+  background: rgba(var(--lg-ink),0.14);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book b {
+  letter-spacing: 0.06em;
+  font-size: 8.5px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-p6 b { color: var(--book-p6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-ud b { color: var(--book-ud); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-pp b { color: var(--book-pp); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-betr b { color: var(--book-betr); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-dk b { color: var(--book-dk); }
 
 
 /* ── GLOW-UP 374 · L3 — CROSS-HIGHLIGHT ───────────────────────────────────

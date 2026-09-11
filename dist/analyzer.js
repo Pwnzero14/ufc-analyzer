@@ -17349,6 +17349,9 @@ async function renderArchivePanel(container) {
             // still one stake). Filled in the map, rendered after it.
             const evExposure = new Map();
             let evPendingStake = 0;
+            // GLOW-UP 374 L5 — the same money by BOOK. "$733" is one number; "$385 of
+            // it is on Pick6" is a decision about where the bankroll is sitting.
+            const evBookStake = new Map();
             // GLOW-UP 374 L4 — the live state of the card. A slip with one leg missed
             // and three pending is DEAD, not "1/4 settled"; a slip with two landed
             // clean and two pending is ALIVE and needs two. Counted here so the head
@@ -17529,6 +17532,11 @@ async function renderArchivePanel(container) {
                 }
                 if (anyPending && !isVoid && pStake != null && pStake > 0) {
                     evPendingStake += pStake;
+                    const bk = String(p.legs[0]?.book || '').toLowerCase() || 'unbooked';
+                    const cur = evBookStake.get(bk) || { key: bk, label: String(p.legs[0]?.bookLabel || 'No book'), dollars: 0, slips: 0 };
+                    cur.dollars += pStake;
+                    cur.slips++;
+                    evBookStake.set(bk, cur);
                     const seen = new Set();
                     for (const l of (p.legs || [])) {
                         const k = (normalizeName(l.fighter) || l.fighter).toLowerCase();
@@ -17628,7 +17636,16 @@ async function renderArchivePanel(container) {
                     const nm = prettyName(x.name);
                     return `<span class="plp-expo" style="--p:${share}" data-who="${ledgerSearchKey(x.name)}" title="$${fmtMoney(x.dollars)} of the $${fmtMoney(evPendingStake)} pending on this card rides on ${nm} — ${share}%, across ${x.slips} slip${x.slips === 1 ? '' : 's'}. If ${nm.split(' ').slice(-1)[0]}'s props miss, that money is gone regardless of every other result. Concentration, not a prediction: nothing here says whether the props are good."><b>${nm}</b><em>$${fmtMoney(x.dollars)}</em><i>${x.slips}</i></span>`;
                 }).join('');
-                return `<div class="plp-exposure" title="Dollars at risk per fighter across the pending slips that carry a stake. One slip counts once per fighter even if it holds two of their props. Fill width is the fighter's share of the card's pending stake."><span class="plp-expo-label">EXPOSURE</span>${chips}</div>`;
+                // L5 — by book, after a divider. Abbreviations are the slate tray's own
+                // (BP_SLATE_BOOK_ABBR) so a book is spelled the same everywhere.
+                const books = [...evBookStake.values()].sort((a, b) => b.dollars - a.dollars);
+                const bookChips = books.map((x) => {
+                    const share = Math.round((x.dollars / evPendingStake) * 100);
+                    const abbr = BP_SLATE_BOOK_ABBR[x.key] || x.label;
+                    const cls = x.key === 'pick6' ? 'bk-p6' : x.key === 'underdog' ? 'bk-ud' : x.key === 'prizepicks' ? 'bk-pp' : x.key === 'betr' ? 'bk-betr' : x.key.startsWith('draftkings') || x.key === 'dk' ? 'bk-dk' : '';
+                    return `<span class="plp-expo plp-expo-book ${cls}" style="--p:${share}" title="$${fmtMoney(x.dollars)} of the $${fmtMoney(evPendingStake)} pending on this card is on ${x.label} — ${share}%, ${x.slips} slip${x.slips === 1 ? '' : 's'}."><b>${abbr}</b><em>$${fmtMoney(x.dollars)}</em><i>${x.slips}</i></span>`;
+                }).join('');
+                return `<div class="plp-exposure" title="Dollars at risk across the pending slips that carry a stake — by fighter, then by book. A slip counts once per fighter even if it holds two of their props. Fill width is the share of the card's pending stake."><span class="plp-expo-label">EXPOSURE</span>${chips}${bookChips ? `<span class="plp-expo-sep" aria-hidden="true"></span>${bookChips}` : ''}</div>`;
             })();
             // GLOW-UP 374 L1 — the card as a whole. "15 slips, all pending" says nothing
             // about whether 2 cashing would be a bad night or a great one. This does:
