@@ -14098,6 +14098,66 @@ const _archiveCollapsedSections = new Set();
 // Session-scoped Set, deliberately NOT persisted — same shape and lifetime as
 // _archiveCollapsedSections above, which is the house pattern for view state.
 const _ledgerCollapsedEvents = new Set();
+// ── GLOW-UP 374 L3 · CROSS-HIGHLIGHT ─────────────────────────────────────────
+// Hover a fighter's name anywhere in either ledger (or an EXPOSURE chip) and
+// every leg carrying that fighter lights up across every slip, in BOTH
+// ledgers; the slips and rows that do not carry them recede, in the ledger
+// being hovered only. L2 says "49% of the card is on McMillen" as a number;
+// this shows it as a shape.
+//
+// ONE delegated pair on document, bound once. The ledgers re-render on every
+// archive-panel refresh, so a per-element listener would be re-bound each
+// time; delegation survives re-renders for free and cannot stack.
+// Display-only: class toggles, no state, nothing persisted.
+let _ledgerHoverBound = false;
+function wireLedgerHover() {
+    if (_ledgerHoverBound)
+        return;
+    _ledgerHoverBound = true;
+    const SECTIONS = '.best-picks-section[data-section-id="parlay-ledger"], .best-picks-section[data-section-id="placed-ledger"]';
+    const up = (el, sel) => (el ? el.closest(sel) : null);
+    const clear = () => {
+        document.querySelectorAll('.who-lit, .who-dim').forEach((el) => el.classList.remove('who-lit', 'who-dim'));
+    };
+    document.addEventListener('mouseover', (ev) => {
+        const src = up(ev.target, '[data-who]');
+        if (!src)
+            return;
+        const key = src.dataset.who || '';
+        if (!key)
+            return;
+        clear();
+        const home = up(src, SECTIONS);
+        document.querySelectorAll(SECTIONS).forEach((sec) => {
+            // Light every carrier of this fighter, in both ledgers.
+            sec.querySelectorAll('[data-who]').forEach((el) => {
+                if (el.dataset.who !== key)
+                    return;
+                const row = up(el, '.plp-leg, .plg-leg, .plp-expo') || el;
+                row.classList.add('who-lit');
+                const card = up(row, '.plp-parlay');
+                if (card)
+                    card.classList.add('who-lit');
+            });
+            // Recede the rest, but only where the pointer is - dimming the OTHER
+            // ledger too would empty the page for a hover.
+            if (sec !== home)
+                return;
+            sec.querySelectorAll('.plp-parlay:not(.who-lit)').forEach((card) => card.classList.add('who-dim'));
+            sec.querySelectorAll('.plg-leg:not(.plg-colhead):not(.who-lit)').forEach((row) => row.classList.add('who-dim'));
+        });
+    });
+    document.addEventListener('mouseout', (ev) => {
+        const src = up(ev.target, '[data-who]');
+        if (!src)
+            return;
+        // Leaving for a descendant of the same element is not leaving.
+        const to = ev.relatedTarget;
+        if (to && src.contains(to))
+            return;
+        clear();
+    });
+}
 // Set once per ledger per session: the default (everything but the newest event
 // collapsed) is applied on FIRST render only, so a re-render never re-collapses
 // what the user has since opened.
@@ -17087,7 +17147,7 @@ async function renderArchivePanel(container) {
                     : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
                 const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
                 return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
-          <span class="plc-name">${r.pretty}${legMoney}</span>
+          <span class="plc-name" data-who="${ledgerSearchKey(r.name)}">${r.pretty}${legMoney}</span>
           <span class="plc-bet"><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span><i class="bps-stat st-${r.source}">${r.statLabel}</i></span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
@@ -17340,7 +17400,7 @@ async function renderArchivePanel(container) {
                     // 363 with nothing able to truncate it.
                     // dir/line/stat share .plc-bet with the placed ledger: one class
                     // decides how a bet renders in both, so the two cannot drift.
-                    return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span><i class="bps-stat st-${x.l.stat}">${x.l.statLabel}</i></span>${sharedTag}</span>`;
+                    return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span><i class="bps-stat st-${x.l.stat}">${x.l.statLabel}</i></span>${sharedTag}</span>`;
                 }).join('');
                 // Plain-text summary for the confirm dialog — the user should see exactly
                 // which slip they are about to drop, not just "this parlay".
@@ -17518,7 +17578,7 @@ async function renderArchivePanel(container) {
                 const chips = top.map((x) => {
                     const share = Math.round((x.dollars / evPendingStake) * 100);
                     const nm = prettyName(x.name);
-                    return `<span class="plp-expo" style="--p:${share}" data-name="${ledgerSearchKey(x.name)}" title="$${fmtMoney(x.dollars)} of the $${fmtMoney(evPendingStake)} pending on this card rides on ${nm} — ${share}%, across ${x.slips} slip${x.slips === 1 ? '' : 's'}. If ${nm.split(' ').slice(-1)[0]}'s props miss, that money is gone regardless of every other result. Concentration, not a prediction: nothing here says whether the props are good."><b>${nm}</b><em>$${fmtMoney(x.dollars)}</em><i>${x.slips}</i></span>`;
+                    return `<span class="plp-expo" style="--p:${share}" data-who="${ledgerSearchKey(x.name)}" title="$${fmtMoney(x.dollars)} of the $${fmtMoney(evPendingStake)} pending on this card rides on ${nm} — ${share}%, across ${x.slips} slip${x.slips === 1 ? '' : 's'}. If ${nm.split(' ').slice(-1)[0]}'s props miss, that money is gone regardless of every other result. Concentration, not a prediction: nothing here says whether the props are good."><b>${nm}</b><em>$${fmtMoney(x.dollars)}</em><i>${x.slips}</i></span>`;
                 }).join('');
                 return `<div class="plp-exposure" title="Dollars at risk per fighter across the pending slips that carry a stake. One slip counts once per fighter even if it holds two of their props. Fill width is the fighter's share of the card's pending stake."><span class="plp-expo-label">EXPOSURE</span>${chips}</div>`;
             })();
@@ -19157,6 +19217,7 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
                 void renderArchivePanel(container);
         });
     });
+    wireLedgerHover();
     container.querySelectorAll('.plp-remove').forEach(btn => {
         btn.addEventListener('click', async (ev) => {
             ev.stopPropagation();

@@ -36204,6 +36204,47 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.30);
 }
 
+
+/* ── GLOW-UP 374 · L3 — CROSS-HIGHLIGHT ───────────────────────────────────
+   .who-lit  = carries the hovered fighter.  .who-dim = does not (hovered
+   ledger only). Chrome accent for the lit state because a highlight IS
+   framing - it says "look here", not "this is good" - and that is the one
+   place the blue is allowed near a row. Fill via box-shadow, not background:
+   the L6 banding rule sets background-color at (0,6,0) and would win, and a
+   ::before on .plg-leg is a twelfth grid child (bug 347). Opacity only for
+   the recede - no transform, no filter - and reduced-motion drops the fade. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo {
+  transition: opacity 120ms ease, box-shadow 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-leg,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-leg,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-expo { transition: none; }
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.who-dim,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.who-dim {
+  opacity: 0.32;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg.who-lit,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.who-lit {
+  box-shadow: inset 2px 0 0 rgba(var(--lg-accent),0.85), inset 0 0 0 999px rgba(var(--lg-accent),0.07);
+  border-radius: 3px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg.who-lit .plp-who,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.who-lit .plc-name {
+  color: rgb(var(--lg-ink));
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.who-lit {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent),0.28);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo.who-lit {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent),0.65);
+}
+
 </style>
 </head>
 <body>
