@@ -36035,6 +36035,280 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   background-color: rgba(255,255,255,0.014);
 }
 
+
+/* ══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 374 · L1 — P(CASH) ON THE PARLAY LEDGER
+   Scoped to the parlay ledger only; nothing else renders these classes.
+
+   THE FILL IS THE NUMBER. .plp-odds carries --p (0–100) and paints that share
+   of its own width in neutral ink. The percentage is also printed, so the bar
+   is a second reading of one value rather than a second signal — the chip
+   rule from 305 (two signals on one chip must not disagree) is satisfied by
+   only having one.
+
+   NO HUE. Probability is none of the ledger's four colour lanes: it is not a
+   direction, not an outcome, not a warning, not provenance. Painting it green
+   or red would make 40% read as "bad" when 40% at 6x is the best bet on the
+   card. Ink at two alphas, nothing else.
+
+   The EV figure inside .plg-ev-expect IS coloured, because expected P&L is
+   money with a sign — the same lane .plg-ev-money already uses.
+   ══════════════════════════════════════════════════════════════════════════ */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds {
+  --p: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  color: var(--text2, #99a8c8);
+  padding: 1px 8px 1px 7px;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: help;
+  /* the fill: --p percent of the width at one alpha, the remainder at another */
+  background-image: linear-gradient(90deg,
+    rgba(var(--lg-ink),0.15) 0,
+    rgba(var(--lg-ink),0.15) calc(var(--p) * 1%),
+    rgba(var(--lg-ink),0.035) calc(var(--p) * 1%),
+    rgba(var(--lg-ink),0.035) 100%);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.11);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:hover .plp-odds {
+  color: rgb(var(--lg-ink));
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.22);
+}
+/* Assumed: one or more legs at 50% on a push. The tilde in the text carries
+   it; the chip itself stays identical so a ~33% and a 33% sit at the same
+   visual weight — the assumption is disclosed, not shouted. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds.assumed {
+  font-style: italic;
+}
+/* Unpriced: same seat, no fill, dimmer — a state, not a value. The tooltip
+   carries the reason, which is the only thing this chip is for. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds.unpriced {
+  --p: 0;
+  color: var(--text3, #6c7a99);
+  opacity: 0.55;
+  padding: 1px 7px;
+  background-image: none;
+  background-color: rgba(var(--lg-ink),0.025);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.07);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:hover .plp-odds.unpriced {
+  opacity: 0.9;
+  color: var(--text2, #99a8c8);
+}
+
+/* The card-level band. Same seat and rhythm as .plg-ev-money so the head reads
+   as one row of facts, not a row of facts plus a new thing.
+
+   SELECTOR INCLUDES .plg-ev-head ON PURPOSE. 372 paints the `all pending`
+   state with `.plg-ev-head [title*="pending"]` - a match on TOOLTIP PROSE, at
+   specificity (0,4,0). This chip's tooltip says "pending slips", so it matched
+   and came up amber-warning. A (0,3,0) rule loses to that in any order; this
+   one is (0,4,0) and later, so it wins. The real lesson: a selector on the
+   words inside a title attribute is a trap for every future chip whose
+   tooltip uses that word. Do not add another one. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-expect {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text2, #99a8c8);
+  padding: 2px 8px;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: help;
+  background: rgba(var(--lg-ink),0.04);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.11);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-expect i {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text3, #6c7a99);
+  margin-left: 2px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-expect b {
+  font-weight: 700;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-expect b.pos { color: rgb(var(--lg-pos)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-expect b.neg { color: rgb(var(--lg-neg)); }
+
+
+/* ── GLOW-UP 374 · L2 — THE EXPOSURE RAIL ─────────────────────────────────
+   Inside the expanded event, above the slips. Same fill-is-the-number idiom
+   as .plp-odds so the two read as one language: there, width = probability;
+   here, width = share of the card's pending stake. Neutral ink again -
+   concentration is a risk STATEMENT (372 L11), not a verdict, and a hue
+   would turn "45% of your money is on Gantt" into "Gantt is bad". */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-exposure {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 8px 2px;
+  padding: 5px 8px;
+  border-radius: var(--lg-r, 4px);
+  background: var(--lg-well);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--text3, #6c7a99);
+  margin-right: 4px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo {
+  --p: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  padding: 2px 8px 2px 7px;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: help;
+  color: var(--text2, #99a8c8);
+  background-image: linear-gradient(90deg,
+    rgba(var(--lg-ink),0.13) 0,
+    rgba(var(--lg-ink),0.13) calc(var(--p) * 1%),
+    rgba(var(--lg-ink),0.03) calc(var(--p) * 1%),
+    rgba(var(--lg-ink),0.03) 100%);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.10);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo b {
+  font-weight: 700;
+  color: rgba(var(--lg-ink),0.88);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo em {
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--lg-ink));
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo i {
+  font-style: normal;
+  font-size: 8px;
+  color: var(--text3, #6c7a99);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo i::before { content: '×'; opacity: 0.7; }
+/* the largest exposure is the one that matters; give it the edge, not a colour.
+   ADJACENT to the label, not :first-of-type: the label is itself a span, so
+   :first-of-type on .plp-expo matched NOTHING and this rule shipped dead in
+   L2. Sibling combinators count position; :first-of-type counts tag. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-label + .plp-expo {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.22);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo:hover {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.30);
+}
+/* L5 — the book group. A hairline divider, then the same chips; the book
+   name takes the book's own identity token (--book-*, the same variables
+   .plp-book uses, so a book is one colour everywhere), and the dollars
+   stay ink. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 0 4px;
+  background: rgba(var(--lg-ink),0.14);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book b {
+  letter-spacing: 0.06em;
+  font-size: 8.5px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-p6 b { color: var(--book-p6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-ud b { color: var(--book-ud); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-pp b { color: var(--book-pp); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-betr b { color: var(--book-betr); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-dk b { color: var(--book-dk); }
+
+
+/* ── GLOW-UP 374 · L3 — CROSS-HIGHLIGHT ───────────────────────────────────
+   .who-lit  = carries the hovered fighter.  .who-dim = does not (hovered
+   ledger only). Chrome accent for the lit state because a highlight IS
+   framing - it says "look here", not "this is good" - and that is the one
+   place the blue is allowed near a row. Fill via box-shadow, not background:
+   the L6 banding rule sets background-color at (0,6,0) and would win, and a
+   ::before on .plg-leg is a twelfth grid child (bug 347). Opacity only for
+   the recede - no transform, no filter - and reduced-motion drops the fade. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo {
+  transition: opacity 120ms ease, box-shadow 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-leg,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-leg,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-expo { transition: none; }
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.who-dim,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.who-dim {
+  opacity: 0.32;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg.who-lit,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.who-lit {
+  box-shadow: inset 2px 0 0 rgba(var(--lg-accent),0.85), inset 0 0 0 999px rgba(var(--lg-accent),0.07);
+  border-radius: 3px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg.who-lit .plp-who,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.who-lit .plc-name {
+  color: rgb(var(--lg-ink));
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.who-lit {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent),0.28);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo.who-lit {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent),0.65);
+}
+
+
+/* ── GLOW-UP 374 · L4 — ALIVE / DEAD / CASHED ─────────────────────────────
+   DEAD inherits .miss (outcome lane, red) and ALIVE inherits .pending, so no
+   new colour meaning: a dead slip IS a miss that has not finished settling,
+   and an alive one IS pending. What changes is the WORD, and a little weight
+   on ALIVE because it is the state you are actually watching. The
+   conditional P(cash) chip gets a leading mark so 60% on a 2-legs-left slip
+   is not mistaken for 60% on the whole thing. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.alive {
+  color: rgba(var(--lg-ink),0.92);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.22);
+  background: rgba(var(--lg-ink),0.05);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.dead {
+  letter-spacing: 0.06em;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds.cond::before {
+  content: '→';
+  margin-right: 3px;
+  opacity: 0.7;
+}
+/* the head's live tally: four words, each in its lane, one seat */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live {
+  display: inline-flex;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: help;
+  color: var(--text2, #99a8c8);
+  background: rgba(var(--lg-ink),0.04);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.11);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b { font-weight: 700; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.hit { color: rgb(var(--lg-pos)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.miss { color: rgb(var(--lg-neg)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.alive { color: rgb(var(--lg-ink)); }
+
 </style>
 </head>
 <body>
