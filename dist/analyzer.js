@@ -11978,15 +11978,26 @@ function independentHitCounts(probs) {
 // Correlation-aware P(exactly k hits) via a Gaussian copula, Monte-Carlo'd: draw
 // correlated normals, threshold each leg at its marginal, count hits. Same-fight legs
 // (ρ ≠ 0) rise/fall together; cross-fight legs (ρ = 0) stay independent.
-function correlatedHitCounts(probs, rho, iters = 8000) {
+function correlatedHitCounts(probs, rho, iters = 8000, rand) {
     const n = probs.length;
     const thresh = probs.map(p => invNormalCDF(1 - Math.min(0.999, Math.max(0.001, p))));
     const L = choleskyCorr(rho);
     const counts = new Array(n + 1).fill(0);
+    // GLOW-UP 374: an optional generator. Unseeded callers (Parlay Lab) get
+    // exactly what they always got. The ledger passes a seeded one so a slip's
+    // P(cash) is the same number on every render - a figure in a RECORD that
+    // changes when nothing changed reads as a bug, and it did (EV -$8.63 in one
+    // render, -$3.62 in the next). Local Box-Muller on purpose: randn()'s
+    // shared spare-normal cache would leak state between calls.
+    const draw = rand
+        ? () => { let u = 0, v = 0; while (u === 0)
+            u = rand(); while (v === 0)
+            v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+        : randn;
     for (let it = 0; it < iters; it++) {
         const zr = new Array(n);
         for (let i = 0; i < n; i++)
-            zr[i] = randn();
+            zr[i] = draw();
         let k = 0;
         for (let i = 0; i < n; i++) {
             let zi = 0;
@@ -12300,6 +12311,50 @@ function buildRankedParlayLeg(f, lean, stat) {
             : (best.book ?? getSourceActivePlatformKey(f, stat) ?? null),
     };
 }
+// ── GLOW-UP 374 L1 · P(CASH) FOR A PLACED SLIP ──────────────────────────────
+// The parlay ledger showed "$25 -> $150 6.00x" and nothing about whether that
+// was a 40% shot or a 4% shot. Parlay Lab already prices the full joint
+// distribution for any leg set (analyzeSlipLegs -> byHits, same-fight
+// correlation included) and nothing outside the Lab ever called it.
+//
+// THESE ARE `function` DECLARATIONS, NOT CONSTS, ON PURPOSE. GLOW-UP 366 shipped
+// a const arrow below the callback that read it, tsc could not see the TDZ,
+// and the whole board went to skeletons. A function declaration is hoisted;
+// this class of bug cannot happen to it.
+//
+// SAME INPUTS AS THE LAB. The per-leg probability comes from the same LeanResult
+// the pool reads (f.lean for FP, f.lean_ss for SS, ...), through the same
+// recalibration and the same [0.35, 0.85] clamp, and the joint distribution is
+// the same independentHitCounts / correlatedHitCounts. So a slip rebuilt in
+// Parlay Lab from these legs prices at the same number the ledger shows. A
+// second classifier of one fact drifts; this is deliberately not one.
+//
+// WHAT IT DOES NOT DO, stated here because the tooltip states it too:
+//  · It prices at the CURRENT board line. A held leg at a different line (a
+//    boosted entry, or the line moved) is shown with both numbers, not
+//    re-priced — there is no calibrated per-line distribution to shift along.
+//  · A leg whose fighter is off the board, or whose stat the model has no read
+//    on, makes the whole slip UNPRICEABLE and nothing renders. 50% would be a
+//    number invented to fill a box.
+//  · Only the CURRENT card is priced. Leans belong to the fighters on the board
+//    today; a fighter who also fought on an earlier card would otherwise have
+//    that card's slip priced off this week's read.
+/** mulberry32 — small, fast, good enough for a display estimate. Seeded from
+ *  a string so the same inputs always draw the same sequence. */
+function seededRand(seed) {
+    let h = 1779033703 ^ seed.length;
+    for (let i = 0; i < seed.length; i++) {
+        h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+        h = (h << 13) | (h >>> 19);
+    }
+    let a = h >>> 0;
+    return () => {
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
 // A leg the model cannot price comes back with the REASON, not a bare null.
 // The first cut returned null and 10 of 17 live slips rendered nothing, with
 // no way to tell an off-board fighter from a stat the model simply has no
@@ -12371,7 +12426,9 @@ function slipCashOdds(legs) {
             rr[i][j] = rr[j][i] = r;
         }
     const corr = rr.some((row) => row.some((v) => Math.abs(v) > 0.01));
-    const byHits = corr ? correlatedHitCounts(probs, rr) : independentHitCounts(probs);
+    // Seeded from the legs themselves: same legs, same number, every render.
+    const seed = legs.map((l) => `${String(l.fighter).toLowerCase()}|${l.stat}|${String(l.dir).toLowerCase()}|${l.line ?? ''}`).sort().join(',');
+    const byHits = corr ? correlatedHitCounts(probs, rr, 8000, seededRand(seed)) : independentHitCounts(probs);
     return {
         p: byHits[nn] || 0,
         legs: rs.map((r, i) => ({ p: r.p, atLine: r.atLine, heldLine: legs[i].line ?? null, agree: r.agree, assumed: r.assumed })),
@@ -12388,7 +12445,8 @@ function slipCashOdds(legs) {
 // UNIQUE LEGS instead, each drawn once per pass and every slip graded off the
 // same draw. Same-fight correlation between legs is not priced at this level;
 // the per-slip number carries it, this one is a spread, and the tooltip says so.
-function eventCashBand(slips, legP) {
+function eventCashBand(slips, legP, seed) {
+    const rand = seededRand(seed);
     const expect = slips.reduce((n, s) => n + (s.odds.p ?? 0), 0);
     const keys = [...legP.keys()];
     const idx = new Map(keys.map((k, i) => [k, i]));
@@ -12398,7 +12456,7 @@ function eventCashBand(slips, legP) {
     const hit = new Array(keys.length);
     for (let t = 0; t < N; t++) {
         for (let i = 0; i < keys.length; i++)
-            hit[i] = Math.random() < (legP.get(keys[i]) ?? 0);
+            hit[i] = rand() < (legP.get(keys[i]) ?? 0);
         let c = 0;
         for (const si of slipIdx) {
             if (si.every((i) => hit[i]))
@@ -17433,7 +17491,7 @@ async function renderArchivePanel(container) {
             const expectChip = (() => {
                 if (!evOdds.length)
                     return '';
-                const b = eventCashBand(evOdds, evLegP);
+                const b = eventCashBand(evOdds, evLegP, `${e.evKey}|${[...evLegP.keys()].sort().join(',')}`);
                 const assumedSlips = evOdds.filter((o) => o.odds.assumed > 0).length;
                 const evTxt = b.ev == null ? '' : ` · <b class="${b.ev >= 0 ? 'pos' : 'neg'}">EV ${b.ev >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(b.ev))}</b>`;
                 const title = `Of the ${evOdds.length} pending slip${evOdds.length === 1 ? '' : 's'} the model can price on this card, it expects ${b.expect.toFixed(1)} to cash. 80% of simulated outcomes land between ${b.lo} and ${b.hi} — that band is wide on purpose: your slips share legs, so they cash and bust together, and a plain binomial would understate it.${b.ev == null ? '' : ` Expected P&L ${b.ev >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(b.ev))} over the ${b.priced} slip${b.priced === 1 ? '' : 's'} with both a stake and a TO WIN recorded${b.unpriced ? ` (${b.unpriced} without, excluded)` : ''}.`}${assumedSlips ? ` ${assumedSlips} of the priced slip${assumedSlips === 1 ? ' carries' : 's carry'} a leg taken at 50% because the model's read on it is a push (marked ~ on the slip).` : ''} Read it after the card: a result inside the band is variance; a result below it is the model being wrong, and that is the difference this chip exists to show.`;
