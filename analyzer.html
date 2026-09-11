@@ -36078,6 +36078,21 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   color: rgb(var(--lg-ink));
   box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.22);
 }
+/* Unpriced: same seat, no fill, dimmer — a state, not a value. The tooltip
+   carries the reason, which is the only thing this chip is for. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds.unpriced {
+  --p: 0;
+  color: var(--text3, #6c7a99);
+  opacity: 0.55;
+  padding: 1px 7px;
+  background-image: none;
+  background-color: rgba(var(--lg-ink),0.025);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.07);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:hover .plp-odds.unpriced {
+  opacity: 0.9;
+  color: var(--text2, #99a8c8);
+}
 
 /* The card-level band. Same seat and rhythm as .plg-ev-money so the head reads
    as one row of facts, not a row of facts plus a new thing. */

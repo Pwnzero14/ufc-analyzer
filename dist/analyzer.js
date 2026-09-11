@@ -12300,41 +12300,19 @@ function buildRankedParlayLeg(f, lean, stat) {
             : (best.book ?? getSourceActivePlatformKey(f, stat) ?? null),
     };
 }
-// ── GLOW-UP 374 L1 · P(CASH) FOR A PLACED SLIP ──────────────────────────────
-// The parlay ledger showed "$25 -> $150 6.00x" and nothing about whether that
-// was a 40% shot or a 4% shot. Parlay Lab already prices the full joint
-// distribution for any leg set (analyzeSlipLegs -> byHits, same-fight
-// correlation included) and nothing outside the Lab ever called it.
-//
-// THESE ARE `function` DECLARATIONS, NOT CONSTS, ON PURPOSE. GLOW-UP 366 shipped
-// a const arrow below the callback that read it, tsc could not see the TDZ,
-// and the whole board went to skeletons. A function declaration is hoisted;
-// this class of bug cannot happen to it.
-//
-// SAME INPUTS AS THE LAB. The per-leg probability comes from the same LeanResult
-// the pool reads (f.lean for FP, f.lean_ss for SS, ...), through the same
-// recalibration and the same [0.35, 0.85] clamp, and the joint distribution is
-// the same independentHitCounts / correlatedHitCounts. So a slip rebuilt in
-// Parlay Lab from these legs prices at the same number the ledger shows. A
-// second classifier of one fact drifts; this is deliberately not one.
-//
-// WHAT IT DOES NOT DO, stated here because the tooltip states it too:
-//  · It prices at the CURRENT board line. A held leg at a different line (a
-//    boosted entry, or the line moved) is shown with both numbers, not
-//    re-priced — there is no calibrated per-line distribution to shift along.
-//  · A leg whose fighter is off the board, or whose stat the model has no read
-//    on, makes the whole slip UNPRICEABLE and nothing renders. 50% would be a
-//    number invented to fill a box.
-//  · Only the CURRENT card is priced. Leans belong to the fighters on the board
-//    today; a fighter who also fought on an earlier card would otherwise have
-//    that card's slip priced off this week's read.
+// A leg the model cannot price comes back with the REASON, not a bare null.
+// The first cut returned null and 10 of 17 live slips rendered nothing, with
+// no way to tell an off-board fighter from a stat the model simply has no
+// lean on. The reason is what the user needs to read, and what I needed to
+// diagnose it — so it is carried, and the chip prints it.
 function placedLegOdds(l) {
     const stat = String(l.stat);
+    const who = `${prettyName(l.fighter)} ${String(l.statLabel || stat).toUpperCase()}`;
     if (!['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd'].includes(stat))
-        return null;
+        return { why: `${who}: stat not modelled` };
     const f = _fighterByNorm?.get((normalizeName(l.fighter) || l.fighter).toLowerCase());
     if (!f)
-        return null;
+        return { why: `${who}: fighter not on the board` };
     const lean = stat === 'fp' ? f.lean
         : stat === 'ss' ? f.lean_ss
             : stat === 'ss_r1' ? f.lean_ss_r1
@@ -12342,8 +12320,10 @@ function placedLegOdds(l) {
                     : stat === 'ft' ? f.lean_ft
                         : stat === 'ctrl' ? f.lean_ctrl
                             : f.lean_kd;
-    if (!lean || (lean.lean !== 'over' && lean.lean !== 'under'))
-        return null;
+    if (!lean)
+        return { why: `${who}: model has no read` };
+    if (lean.lean !== 'over' && lean.lean !== 'under')
+        return { why: `${who}: no lean (${lean.lean}, conf ${Math.round(lean.conf || 0)})` };
     // Identical to analyzeSlipLegs: recalibrated when a bucket exists, clamped.
     const recal = getRecalibratedConfidence(lean.conf, stat);
     const pSide = Math.min(0.85, Math.max(0.35, (recal ?? lean.conf) / 100));
@@ -12364,8 +12344,9 @@ function slipCashOdds(legs) {
     if (nn < 2)
         return null;
     const rows = legs.map(placedLegOdds);
-    if (rows.some((r) => !r))
-        return null;
+    const blocked = rows.flatMap((r) => ('why' in r ? [r.why] : []));
+    if (blocked.length)
+        return { p: null, legs: [], corr: false, blocked };
     const rs = rows;
     const probs = rs.map((r) => r.p);
     const rr = Array.from({ length: nn }, () => new Array(nn).fill(0));
@@ -12383,6 +12364,7 @@ function slipCashOdds(legs) {
         p: byHits[nn] || 0,
         legs: rs.map((r, i) => ({ p: r.p, atLine: r.atLine, heldLine: legs[i].line ?? null, agree: r.agree })),
         corr,
+        blocked: [],
     };
 }
 // The card-level view. EXPECTED cashes is the plain sum of per-slip P — exact
@@ -12394,7 +12376,7 @@ function slipCashOdds(legs) {
 // same draw. Same-fight correlation between legs is not priced at this level;
 // the per-slip number carries it, this one is a spread, and the tooltip says so.
 function eventCashBand(slips, legP) {
-    const expect = slips.reduce((n, s) => n + s.odds.p, 0);
+    const expect = slips.reduce((n, s) => n + (s.odds.p ?? 0), 0);
     const keys = [...legP.keys()];
     const idx = new Map(keys.map((k, i) => [k, i]));
     const slipIdx = slips.map((s) => s.legKeys.map((k) => idx.get(k)).filter((v) => v !== undefined));
@@ -12416,7 +12398,7 @@ function eventCashBand(slips, legP) {
     let ev = 0, priced = 0, unpriced = 0;
     for (const s of slips) {
         if (s.stake != null && s.payout != null && s.stake > 0) {
-            ev += s.odds.p * s.payout - s.stake;
+            ev += (s.odds.p ?? 0) * s.payout - s.stake;
             priced++;
         }
         else
@@ -17362,7 +17344,7 @@ async function renderArchivePanel(container) {
                 // ledger's colour lanes (direction, outcome, warning, provenance), and a
                 // hue on a number invites the reader to decode it.
                 const odds = (evIsLive && anyPending && !isVoid) ? slipCashOdds(p.legs || []) : null;
-                if (odds) {
+                if (odds && odds.p != null) {
                     const keys = (p.legs || []).map(legKeyOf);
                     evOdds.push({ odds, legKeys: keys, stake: pStake, payout: pPayout });
                     keys.forEach((k, i) => { if (!evLegP.has(k))
@@ -17371,6 +17353,12 @@ async function renderArchivePanel(container) {
                 const oddsChip = (() => {
                     if (!odds)
                         return '';
+                    if (odds.p == null) {
+                        // Unpriced, and it says why. A slip the model cannot price is a
+                        // different state from one it prices at 4%, and rendering nothing
+                        // made the two indistinguishable.
+                        return `<i class="plp-odds unpriced" title="${esc(`Not priced. The model needs a read on every leg and does not have one here:\n\n${odds.blocked.join('\n')}\n\nA leg with no lean is one the model sees as close to a coin flip or has no data for; it is left out rather than assumed at 50%. This slip is also left out of the card's expected-cash figure.`)}">—</i>`;
+                    }
                     const pct = Math.round(odds.p * 100);
                     const perLeg = odds.legs.map((lg, i) => {
                         const l = (p.legs || [])[i];

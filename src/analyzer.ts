@@ -12668,11 +12668,18 @@ function buildRankedParlayLeg(
 //  · Only the CURRENT card is priced. Leans belong to the fighters on the board
 //    today; a fighter who also fought on an earlier card would otherwise have
 //    that card's slip priced off this week's read.
-function placedLegOdds(l: PlacedParlayLeg): { p: number; f: AnalyzerFighter; leg: ParlayLeg; atLine: number | null; agree: boolean } | null {
+type LegOdds = { p: number; f: AnalyzerFighter; leg: ParlayLeg; atLine: number | null; agree: boolean };
+// A leg the model cannot price comes back with the REASON, not a bare null.
+// The first cut returned null and 10 of 17 live slips rendered nothing, with
+// no way to tell an off-board fighter from a stat the model simply has no
+// lean on. The reason is what the user needs to read, and what I needed to
+// diagnose it — so it is carried, and the chip prints it.
+function placedLegOdds(l: PlacedParlayLeg): LegOdds | { why: string } {
   const stat = String(l.stat) as LeanSource;
-  if (!(['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd'] as string[]).includes(stat)) return null;
+  const who = `${prettyName(l.fighter)} ${String(l.statLabel || stat).toUpperCase()}`;
+  if (!(['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd'] as string[]).includes(stat)) return { why: `${who}: stat not modelled` };
   const f = _fighterByNorm?.get((normalizeName(l.fighter) || l.fighter).toLowerCase());
-  if (!f) return null;
+  if (!f) return { why: `${who}: fighter not on the board` };
   const lean = stat === 'fp' ? f.lean
     : stat === 'ss' ? f.lean_ss
     : stat === 'ss_r1' ? f.lean_ss_r1
@@ -12680,7 +12687,8 @@ function placedLegOdds(l: PlacedParlayLeg): { p: number; f: AnalyzerFighter; leg
     : stat === 'ft' ? f.lean_ft
     : stat === 'ctrl' ? f.lean_ctrl
     : f.lean_kd;
-  if (!lean || (lean.lean !== 'over' && lean.lean !== 'under')) return null;
+  if (!lean) return { why: `${who}: model has no read` };
+  if (lean.lean !== 'over' && lean.lean !== 'under') return { why: `${who}: no lean (${lean.lean}, conf ${Math.round(lean.conf || 0)})` };
   // Identical to analyzeSlipLegs: recalibrated when a bucket exists, clamped.
   const recal = getRecalibratedConfidence(lean.conf, stat);
   const pSide = Math.min(0.85, Math.max(0.35, (recal ?? lean.conf) / 100));
@@ -12698,17 +12706,20 @@ function placedLegOdds(l: PlacedParlayLeg): { p: number; f: AnalyzerFighter; leg
 }
 
 type SlipOdds = {
-  p: number;
+  /** null when the slip could not be priced — `blocked` says why, per leg. */
+  p: number | null;
   legs: Array<{ p: number; atLine: number | null; heldLine: number | null; agree: boolean }>;
   corr: boolean;
+  blocked: string[];
 };
 
 function slipCashOdds(legs: PlacedParlayLeg[]): SlipOdds | null {
   const nn = legs.length;
   if (nn < 2) return null;
   const rows = legs.map(placedLegOdds);
-  if (rows.some((r) => !r)) return null;
-  const rs = rows as Array<NonNullable<(typeof rows)[number]>>;
+  const blocked = rows.flatMap((r) => ('why' in r ? [r.why] : []));
+  if (blocked.length) return { p: null, legs: [], corr: false, blocked };
+  const rs = rows as LegOdds[];
   const probs = rs.map((r) => r.p);
   const rr: number[][] = Array.from({ length: nn }, () => new Array<number>(nn).fill(0));
   for (let i = 0; i < nn; i++) for (let j = i + 1; j < nn; j++) {
@@ -12723,6 +12734,7 @@ function slipCashOdds(legs: PlacedParlayLeg[]): SlipOdds | null {
     p: byHits[nn] || 0,
     legs: rs.map((r, i) => ({ p: r.p, atLine: r.atLine, heldLine: legs[i].line ?? null, agree: r.agree })),
     corr,
+    blocked: [],
   };
 }
 
@@ -12738,7 +12750,7 @@ function eventCashBand(
   slips: Array<{ odds: SlipOdds; legKeys: string[]; stake: number | null; payout: number | null }>,
   legP: Map<string, number>,
 ): { expect: number; lo: number; hi: number; ev: number | null; priced: number; unpriced: number } {
-  const expect = slips.reduce((n, s) => n + s.odds.p, 0);
+  const expect = slips.reduce((n, s) => n + (s.odds.p ?? 0), 0);
   const keys = [...legP.keys()];
   const idx = new Map(keys.map((k, i) => [k, i]));
   const slipIdx = slips.map((s) => s.legKeys.map((k) => idx.get(k)).filter((v): v is number => v !== undefined));
@@ -12755,7 +12767,7 @@ function eventCashBand(
   const q = (f: number): number => counts[Math.min(N - 1, Math.max(0, Math.floor(f * N)))];
   let ev = 0, priced = 0, unpriced = 0;
   for (const s of slips) {
-    if (s.stake != null && s.payout != null && s.stake > 0) { ev += s.odds.p * s.payout - s.stake; priced++; }
+    if (s.stake != null && s.payout != null && s.stake > 0) { ev += (s.odds.p ?? 0) * s.payout - s.stake; priced++; }
     else unpriced++;
   }
   return { expect, lo: q(0.10), hi: q(0.90), ev: priced ? ev : null, priced, unpriced };
@@ -17680,13 +17692,19 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // ledger's colour lanes (direction, outcome, warning, provenance), and a
         // hue on a number invites the reader to decode it.
         const odds = (evIsLive && anyPending && !isVoid) ? slipCashOdds(p.legs || []) : null;
-        if (odds) {
+        if (odds && odds.p != null) {
           const keys = (p.legs || []).map(legKeyOf);
           evOdds.push({ odds, legKeys: keys, stake: pStake, payout: pPayout });
           keys.forEach((k, i) => { if (!evLegP.has(k)) evLegP.set(k, odds.legs[i].p); });
         }
         const oddsChip = ((): string => {
           if (!odds) return '';
+          if (odds.p == null) {
+            // Unpriced, and it says why. A slip the model cannot price is a
+            // different state from one it prices at 4%, and rendering nothing
+            // made the two indistinguishable.
+            return `<i class="plp-odds unpriced" title="${esc(`Not priced. The model needs a read on every leg and does not have one here:\n\n${odds.blocked.join('\n')}\n\nA leg with no lean is one the model sees as close to a coin flip or has no data for; it is left out rather than assumed at 50%. This slip is also left out of the card's expected-cash figure.`)}">—</i>`;
+          }
           const pct = Math.round(odds.p * 100);
           const perLeg = odds.legs.map((lg, i) => {
             const l = (p.legs || [])[i];
