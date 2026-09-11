@@ -12703,6 +12703,30 @@ function currentPredictionEvent(): PredictionEvent | null {
   return best;
 }
 
+/** The stat cell with the projection tucked inside it — ONE renderer for both
+ *  ledgers, because .plc-bet is one class for both since 365 and the two must
+ *  not drift. Rendered INSIDE the existing cell, not as a new grid child: every
+ *  row here is a fixed grid at its child limit, and a new child is bug 347.
+ *  `live` gates it to the current card — the projection belongs to the fighters
+ *  on the board today, and a fighter who also fought last month would otherwise
+ *  have that card's leg annotated with this week's number. */
+function statCellHtml(stat: string, statLabel: string, fighter: string, book: string | null | undefined, heldLine: number | null | undefined, dir: string, live: boolean): string {
+  const proj = live ? projectionForLeg(fighter, stat, book) : null;
+  if (proj == null) return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
+  const shown = Number.isInteger(proj) ? String(proj) : proj.toFixed(1);
+  // Which side of the user's line the model sits on, for the TOOLTIP only. The
+  // cell prints the number and nothing else: colour would decide the reading
+  // for the user, and a chip carrying two signals must not let them disagree.
+  const side = (typeof heldLine === 'number')
+    ? (proj > heldLine ? 'above' : proj < heldLine ? 'below' : 'on')
+    : null;
+  const agree = side && side !== 'on' ? ((String(dir).toLowerCase() === 'over') === (side === 'above')) : null;
+  const tip = `Model projection for ${prettyName(fighter)} ${statLabel}: ${shown}`
+    + (side ? ` — ${side} the ${heldLine} you hold${agree === null ? '' : agree ? ', on your side of it' : ', against your side'}.` : '.')
+    + ' From the Prop Line Predictor for this card; the same number the Predictions panel shows. Only SS, TD, R1 SS and shared-scoring FP carry one.';
+  return `<i class="bps-stat st-${stat} has-proj" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${shown}</small></i>`;
+}
+
 function projectionForLeg(fighter: string, stat: string, book: string | null | undefined): number | null {
   const st = String(stat || '').toLowerCase();
   if (st === 'fp' && String(book || '').toLowerCase() === 'prizepicks') return null;
@@ -17527,7 +17551,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
         return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}">${r.pretty}${legMoney}</span>
-          <span class="plc-bet"><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span><i class="bps-stat st-${r.source}">${r.statLabel}</i></span>
+          <span class="plc-bet"><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
           <span class="plc-tag">${groupTag}</span>
@@ -17806,7 +17830,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // 363 with nothing able to truncate it.
           // dir/line/stat share .plc-bet with the placed ledger: one class
           // decides how a bet renders in both, so the two cannot drift.
-          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span><i class="bps-stat st-${x.l.stat}">${x.l.statLabel}</i></span>${sharedTag}</span>`;
+          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive)}</span>${sharedTag}</span>`;
         }).join('');
         // Plain-text summary for the confirm dialog — the user should see exactly
         // which slip they are about to drop, not just "this parlay".

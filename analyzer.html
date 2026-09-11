@@ -36309,6 +36309,40 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.miss { color: rgb(var(--lg-neg)); }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.alive { color: rgb(var(--lg-ink)); }
 
+
+/* ── GLOW-UP 374 · L6 — THE MODEL'S NUMBER INSIDE THE STAT CELL ───────────
+   `FP` becomes `FP 96`. Inside the existing .bps-stat, so no row gains a
+   child and no track changes (Stage 1). Neutral ink, smaller and lighter
+   than the label: the user's LINE is the fact, the projection is context.
+   No hue and no glyph - whether 96 is above or below the 91.5 you hold is
+   a reading the user makes, not one the chip makes for them; the tooltip
+   states it in words. Scoped to both ledgers only: .bps-stat also lives on
+   the fighter board. */
+.best-picks-section[data-section-id="placed-ledger"] .bps-stat.has-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-stat.has-proj {
+  white-space: nowrap;
+  cursor: help;
+}
+.best-picks-section[data-section-id="placed-ledger"] .bps-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-proj {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0;
+  margin-left: 4px;
+  padding: 0 3px;
+  border-radius: 2px;
+  color: var(--text3, #6c7a99);
+  background: rgba(var(--lg-ink),0.05);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.09);
+  font-variant-numeric: tabular-nums;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:hover .bps-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .bps-proj {
+  color: var(--text2, #99a8c8);
+}
+
 </style>
 </head>
 <body>
