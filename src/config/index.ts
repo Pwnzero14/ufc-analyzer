@@ -236,6 +236,13 @@ export const NAME_ALIASES: Record<string, string> = {
   // ungradeable-leg shape from [[project_leg_ungradeable_pulled_line]].
   // Same person beyond doubt: same bout, opponent Rafa Garcia, line 69.5.
   'Rong Rongzhu':     'Rongzhu',
+  // 2026-09-11: Underdog AND PrizePicks list him as the two-word "Rong Zhu".
+  // Without this, his UD/PP rows never join the card, AND Rafa Garcia's UD/PP
+  // rows are dropped by the stale-opponent guard because their opponent string
+  // "Rong Zhu" shares no token with the card's "Rongzhu". Both fighters of one
+  // fight missing the same books is the signature of an OPPONENT-side name
+  // miss, not a scrape failure. Probe: snippets/2026-09-11_rongzhu_garcia_books_probe.js
+  'Rong Zhu':         'Rongzhu',
   'Xiong Jing Nan':   'Xiong Jingnan',
   // Reverse-order variants: platforms sometimes list Chinese fighters in
   // Western order (given-family) while UFCStats uses Chinese order (family-given).
