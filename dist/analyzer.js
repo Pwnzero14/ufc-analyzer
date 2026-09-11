@@ -12408,7 +12408,9 @@ function placedLegOdds(l) {
 }
 function slipCashOdds(legs) {
     const nn = legs.length;
-    if (nn < 2)
+    // One leg is allowed: L4 prices an ALIVE slip on its REMAINING legs, and
+    // "one leg to go" is the most common live state there is.
+    if (nn < 1)
         return null;
     const rows = legs.map(placedLegOdds);
     const blocked = rows.flatMap((r) => ('why' in r ? [r.why] : []));
@@ -17347,6 +17349,11 @@ async function renderArchivePanel(container) {
             // still one stake). Filled in the map, rendered after it.
             const evExposure = new Map();
             let evPendingStake = 0;
+            // GLOW-UP 374 L4 — the live state of the card. A slip with one leg missed
+            // and three pending is DEAD, not "1/4 settled"; a slip with two landed
+            // clean and two pending is ALIVE and needs two. Counted here so the head
+            // can say "4 cashed · 6 dead · 5 alive" while fights are still going.
+            const evLive = { cashed: 0, dead: 0, alive: 0, open: 0 };
             const cards = e.list.map((p, pi) => {
                 count++;
                 const cardI = Math.min(pi, 20);
@@ -17371,18 +17378,45 @@ async function renderArchivePanel(container) {
                     }
                     slipOutcomes.push(anyPending ? 'pending' : anyMiss ? 'miss' : 'hit');
                 }
+                // L4 — the live states. `remaining` is what still has to land.
+                const remaining = legs.filter(x => x.outcome === 'pending');
+                const remainingNames = remaining.map(x => prettyName(x.l.fighter)).join(', ');
+                if (!isVoid) {
+                    if (!anyPending) {
+                        if (!anyMiss)
+                            evLive.cashed++;
+                        else
+                            evLive.dead++;
+                    }
+                    else if (anyMiss)
+                        evLive.dead++;
+                    else if (settledN > 0)
+                        evLive.alive++;
+                    else
+                        evLive.open++;
+                }
                 const statusChip = isVoid
                     ? `<span class="plg-status void" title="Voided by the book${p.voidReason ? ` — ${String(p.voidReason).replace(/"/g, '&quot;')}` : ''}. Kept in the ledger because you did place it, but excluded from the cash record, the money totals and the concentration analysis: a bet that never ran has no outcome. Click ⊘ again to un-void.">⊘ VOID</span>`
-                    : anyPending
-                        ? `<span class="plg-status pending" title="${legs.length - settledN} leg(s) not settled yet">○ ${settledN}/${legs.length} SETTLED</span>`
-                        : anyMiss
-                            // GLOW-UP 307: a slip one leg from cashing and a slip that missed
-                            // everything both read "✗ BUST" in the same weight. The near miss is the
-                            // more informative outcome of the two — it says the read was right and the
-                            // slip was too long — so it now says so and is toned back from the full
-                            // bust rather than shouting equally.
-                            ? `<span class="plg-status miss${legs.length - hitN === 1 ? ' near' : ''}" title="${legs.length - hitN} leg(s) missed — the full slip busts (in-app partial pick'em payouts may still apply).${legs.length - hitN === 1 ? ` ONE leg away: ${hitN} of ${legs.length} landed. The read was right and the slip was one leg too long — worth checking whether that leg was the one you were least sure of.` : ''}">✗ BUST ${hitN}/${legs.length}${legs.length - hitN === 1 ? ' <i>1 away</i>' : ''}</span>`
-                            : `<span class="plg-status hit" title="All ${legs.length} legs hit — slip cashes">✓ CASH ${hitN}/${legs.length}</span>`;
+                    : anyPending && anyMiss
+                        // DEAD: a leg already missed, so the slip cannot cash no matter how
+                        // the rest land. It used to read "1/4 SETTLED" in the same grey as a
+                        // slip still in play — the one state on fight night that matters most
+                        // was the one the chip did not name.
+                        ? `<span class="plg-status miss dead" title="${legs.length - hitN - remaining.length} leg(s) already missed with ${remaining.length} still to settle — the slip is dead regardless of ${remainingNames}. Money is not finalised until every leg resolves, because a partial pick'em payout can still apply.">✗ DEAD · ${settledN}/${legs.length}</span>`
+                        : anyPending && settledN > 0
+                            // ALIVE: everything that has landed, landed clean. Says how many are
+                            // left and, in the tooltip, who.
+                            ? `<span class="plg-status pending alive" title="${settledN} of ${legs.length} landed clean. Still needs: ${remainingNames}.">○ ALIVE · needs ${remaining.length}</span>`
+                            : anyPending
+                                ? `<span class="plg-status pending" title="${legs.length - settledN} leg(s) not settled yet">○ ${settledN}/${legs.length} SETTLED</span>`
+                                : anyMiss
+                                    // GLOW-UP 307: a slip one leg from cashing and a slip that missed
+                                    // everything both read "✗ BUST" in the same weight. The near miss is the
+                                    // more informative outcome of the two — it says the read was right and the
+                                    // slip was too long — so it now says so and is toned back from the full
+                                    // bust rather than shouting equally.
+                                    ? `<span class="plg-status miss${legs.length - hitN === 1 ? ' near' : ''}" title="${legs.length - hitN} leg(s) missed — the full slip busts (in-app partial pick'em payouts may still apply).${legs.length - hitN === 1 ? ` ONE leg away: ${hitN} of ${legs.length} landed. The read was right and the slip was one leg too long — worth checking whether that leg was the one you were least sure of.` : ''}">✗ BUST ${hitN}/${legs.length}${legs.length - hitN === 1 ? ' <i>1 away</i>' : ''}</span>`
+                                    : `<span class="plg-status hit" title="All ${legs.length} legs hit — slip cashes">✓ CASH ${hitN}/${legs.length}</span>`;
                 const legRows = legs.map(x => {
                     const st = x.outcome === 'hit' ? '<span class="plp-mini hit">✓</span>' : x.outcome === 'miss' ? '<span class="plp-mini miss">✗</span>' : '<span class="plp-mini pending">○</span>';
                     // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
@@ -17481,9 +17515,14 @@ async function renderArchivePanel(container) {
                 // probability and its colour is neutral ink: probability is none of the
                 // ledger's colour lanes (direction, outcome, warning, provenance), and a
                 // hue on a number invites the reader to decode it.
-                const odds = (evIsLive && anyPending && !isVoid) ? slipCashOdds(p.legs || []) : null;
+                // L4 — a DEAD slip is 0 and the status says so; an ALIVE slip is priced
+                // on what is LEFT, conditional on what already landed.
+                const conditional = anyPending && !anyMiss && settledN > 0;
+                const odds = (evIsLive && anyPending && !anyMiss && !isVoid)
+                    ? slipCashOdds(conditional ? remaining.map(x => x.l) : (p.legs || []))
+                    : null;
                 if (odds && odds.p != null) {
-                    const keys = (p.legs || []).map(legKeyOf);
+                    const keys = (conditional ? remaining.map(x => x.l) : (p.legs || [])).map(legKeyOf);
                     evOdds.push({ odds, legKeys: keys, stake: pStake, payout: pPayout });
                     keys.forEach((k, i) => { if (!evLegP.has(k))
                         evLegP.set(k, odds.legs[i].p); });
@@ -17512,8 +17551,9 @@ async function renderArchivePanel(container) {
                         return `<i class="plp-odds unpriced" title="${esc(`Not priced. The model needs a read on every leg and does not have one here:\n\n${odds.blocked.join('\n')}\n\nThese are legs the model never computed a lean for (a push WOULD be priced, at 50%, with a tilde). Left out rather than guessed at, and this slip is also left out of the card's expected-cash figure.`)}">—</i>`;
                     }
                     const pct = Math.round(odds.p * 100);
+                    const pricedLegs = conditional ? remaining.map(x => x.l) : (p.legs || []);
                     const perLeg = odds.legs.map((lg, i) => {
-                        const l = (p.legs || [])[i];
+                        const l = pricedLegs[i];
                         const lineNote = (lg.atLine != null && lg.heldLine != null && lg.atLine !== lg.heldLine)
                             ? ` — priced at today's ${lg.atLine}, you hold ${lg.heldLine}`
                             : '';
@@ -17523,7 +17563,8 @@ async function renderArchivePanel(container) {
                     const assumedNote = odds.assumed
                         ? `\n\n~ ${odds.assumed} leg${odds.assumed === 1 ? ' is' : 's are'} priced at 50%: the model's read on ${odds.assumed === 1 ? 'it' : 'them'} is a push. That is its stated belief, not a gap — but it is an assumption and the tilde marks it.`
                         : '';
-                    return `<i class="plp-odds${odds.assumed ? ' assumed' : ''}" style="--p:${pct}" title="${esc(`Model's chance every leg hits: ${pct}%.\n\n${perLeg}${assumedNote}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${odds.assumed ? '~' : ''}${pct}%</i>`;
+                    const condNote = conditional ? ` — CONDITIONAL: ${settledN} leg${settledN === 1 ? ' has' : 's have'} already landed, so this is the chance the remaining ${remaining.length} do` : '';
+                    return `<i class="plp-odds${odds.assumed ? ' assumed' : ''}${conditional ? ' cond' : ''}" style="--p:${pct}" title="${esc(`Model's chance every ${conditional ? 'remaining ' : ''}leg hits: ${pct}%${condNote}.\n\n${perLeg}${assumedNote}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${odds.assumed ? '~' : ''}${pct}%</i>`;
                 })();
                 const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${anyPending ? '' : '1'}" title="${pStake == null
                     ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
@@ -17554,6 +17595,13 @@ async function renderArchivePanel(container) {
             }).join('');
             const evCashed = slipOutcomes.filter(o => o === 'hit').length;
             const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
+            // L4 — while the card is MID-SETTLE (some slips resolved or dead, some
+            // still open or alive) the head names the four states. Before the first
+            // fight and after the last one this is furniture, so it does not render.
+            const midSettle = (evLive.cashed + evLive.dead) > 0 && (evLive.alive + evLive.open) > 0;
+            const liveChip = midSettle
+                ? `<span class="plg-ev-live" title="Fight night, in progress. CASHED: every leg landed. DEAD: at least one leg missed, so the slip cannot cash whatever else happens. ALIVE: some legs landed clean, the rest still to come. OPEN: nothing settled yet."><b class="hit">${evLive.cashed} cashed</b><b class="miss">${evLive.dead} dead</b><b class="alive">${evLive.alive} alive</b>${evLive.open ? `<b>${evLive.open} open</b>` : ''}</span>`
+                : '';
             const collapsed = _ledgerCollapsedEvents.has(ledgerEvKey('parlay', e.evKey));
             const recChip = evSettledSlips
                 ? `<span class="plg-ev-record ${evCashed * 3 >= evSettledSlips ? 'good' : 'bad'}" title="${evCashed} of ${evSettledSlips} settled slips cashed on this card">CASHED ${evCashed}/${evSettledSlips}</span>`
@@ -17602,7 +17650,7 @@ async function renderArchivePanel(container) {
           <span class="plg-ev-name">${e.evKey}</span>
           <span class="plg-ev-legs" title="${e.list.length} slips placed on this card">${e.list.length}</span>
           ${pDateChip}
-          ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${expectChip}${recChip}
+          ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${expectChip}${liveChip}${recChip}
         </button>
         <div class="plg-ev-body"><div class="plg-ev-inner">${exposureRail}${cards}</div></div>
       </div>`;

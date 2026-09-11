@@ -36245,6 +36245,48 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   box-shadow: inset 0 0 0 1px rgba(var(--lg-accent),0.65);
 }
 
+
+/* ── GLOW-UP 374 · L4 — ALIVE / DEAD / CASHED ─────────────────────────────
+   DEAD inherits .miss (outcome lane, red) and ALIVE inherits .pending, so no
+   new colour meaning: a dead slip IS a miss that has not finished settling,
+   and an alive one IS pending. What changes is the WORD, and a little weight
+   on ALIVE because it is the state you are actually watching. The
+   conditional P(cash) chip gets a leading mark so 60% on a 2-legs-left slip
+   is not mistaken for 60% on the whole thing. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.alive {
+  color: rgba(var(--lg-ink),0.92);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.22);
+  background: rgba(var(--lg-ink),0.05);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.dead {
+  letter-spacing: 0.06em;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds.cond::before {
+  content: '→';
+  margin-right: 3px;
+  opacity: 0.7;
+}
+/* the head's live tally: four words, each in its lane, one seat */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live {
+  display: inline-flex;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: help;
+  color: var(--text2, #99a8c8);
+  background: rgba(var(--lg-ink),0.04);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.11);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b { font-weight: 700; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.hit { color: rgb(var(--lg-pos)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.miss { color: rgb(var(--lg-neg)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.alive { color: rgb(var(--lg-ink)); }
+
 </style>
 </head>
 <body>
