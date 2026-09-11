@@ -12339,6 +12339,52 @@ function buildRankedParlayLeg(f, lean, stat) {
 //  · Only the CURRENT card is priced. Leans belong to the fighters on the board
 //    today; a fighter who also fought on an earlier card would otherwise have
 //    that card's slip priced off this week's read.
+// ── GLOW-UP 374 L6 · THE MODEL'S PROJECTION FOR A LEG ───────────────────────
+// Reads the current card's PredictionEvent and returns the predictor's own
+// number for one fighter + stat, or null. Null is the honest answer more often
+// than not: only SS / TD / FP / R1 SS carry a StatPrediction (FT, CTRL and KD
+// have no model projection), and a PrizePicks FP leg is skipped on purpose
+// because PP scores fantasy points by a different rulebook — a number on the
+// wrong scale beside the user's line would be worse than no number.
+function currentPredictionEvent() {
+    const preds = _cachedPredictions || [];
+    if (!preds.length)
+        return null;
+    const cur = (upcomingEventName || '').trim().toLowerCase();
+    const byName = cur ? preds.find((e) => !e.settled && String(e.event || '').trim().toLowerCase() === cur) : undefined;
+    if (byName)
+        return byName;
+    // Same fallback the auto-correct uses: the unsettled set whose fighters
+    // overlap the loaded card. Threshold min(n,4), as there.
+    if (!upcomingCardPairs.length)
+        return null;
+    const cardNames = new Set(upcomingCardPairs.flatMap((p) => [p.f1.toLowerCase(), p.f2.toLowerCase()]));
+    let best = null, bestN = 0;
+    for (const e of preds) {
+        if (e.settled)
+            continue;
+        const n = e.predictions.filter((p) => cardNames.has(p.fighter.toLowerCase()) || cardNames.has((normalizeName(p.fighter) || '').toLowerCase())).length;
+        if (n >= Math.min(e.predictions.length, 4) && n > bestN) {
+            best = e;
+            bestN = n;
+        }
+    }
+    return best;
+}
+function projectionForLeg(fighter, stat, book) {
+    const st = String(stat || '').toLowerCase();
+    if (st === 'fp' && String(book || '').toLowerCase() === 'prizepicks')
+        return null;
+    const ev = currentPredictionEvent();
+    if (!ev)
+        return null;
+    const pred = ev.predictions.find((p) => areSameFighter(p.fighter, fighter));
+    if (!pred)
+        return null;
+    const sp = st === 'fp' ? pred.fantasy : st === 'ss' ? pred.ss : st === 'td' ? pred.td : st === 'ss_r1' ? pred.ss_r1 : undefined;
+    const v = sp?.line;
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
 /** mulberry32 — small, fast, good enough for a display estimate. Seeded from
  *  a string so the same inputs always draw the same sequence. */
 function seededRand(seed) {
@@ -16359,10 +16405,19 @@ async function renderArchivePanel(container) {
         })
             .catch(() => { });
     }
-    const [result, linesPayload] = await Promise.all([
+    // GLOW-UP 374 L6 Stage 0 — predictions are loaded HERE, with the other stores,
+    // not only at the Predictions section ~2,700 lines below. Both ledgers are
+    // built between those two points and read _cachedPredictions, so without
+    // this they saw the PREVIOUS render's set: null on a cold open, stale after
+    // an Auto-Fetch — the view-scoped hydration bug, invisible to tsc and to the
+    // second render. The later load stays (it also drives the auto-correct and
+    // the market shift); a second read of storage is cheap.
+    const [result, linesPayload, predsEarly] = await Promise.all([
         storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY]),
         storageGet(STORAGE_LINE_KEYS),
+        PropLinePredictorService.getPredictions().catch(() => []),
     ]);
+    _cachedPredictions = predsEarly;
     const allRowsRaw = result[STORAGE_PROP_ARCHIVE_KEY];
     const allRows = Array.isArray(allRowsRaw) ? allRowsRaw : [];
     const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
