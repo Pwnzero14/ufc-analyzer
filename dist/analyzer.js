@@ -15660,7 +15660,9 @@ function renderPredictionsHtml(archiveRows, cSec) {
         // The gap that counts as a gap. Shared by the book chip's colour and by the
         // split flag below, so a chip that reads "book agrees" can never also be
         // flagged as disagreeing.
-        const gapThreshold = (src) => (src === 'td' ? 0.5 : 2);
+        // R1 SS lines sit around 15-25, so a 2-point gap there is what a 5-point gap
+        // is on full-fight SS; 1 point is the honest threshold at that scale.
+        const gapThreshold = (src) => (src === 'td' ? 0.5 : src === 'ss_r1' ? 1 : 2);
         // ── MODEL v30 — a posted fantasy line is not a fair line ────────────────
         // Measured over 354 settled Pick6 FP props, recomputed from raw UFCStats with
         // the current scorer: the posted line runs about eleven points ABOVE the
@@ -15915,7 +15917,7 @@ function renderPredictionsHtml(archiveRows, cSec) {
                 const bookSide = d > 0 ? 'over' : 'under';
                 if (bookSide === lean)
                     return '';
-                const tip = `Split read. The arrow says ${lean.toUpperCase()} because ${pred} is ${lean === 'over' ? 'above' : 'below'} ${prettyName(p.fighter)}'s own ${src.toUpperCase()} norm. But the posted line is ${book}, so against the BOOK this projection sits ${d > 0 ? 'over' : 'under'} by ${Math.abs(d).toFixed(1)}. The line is the side you can bet; the arrow is context about the fighter.`;
+                const tip = `Split read. The arrow says ${lean.toUpperCase()} because ${pred} is ${lean === 'over' ? 'above' : 'below'} ${prettyName(p.fighter)}'s own ${src === 'ss_r1' ? 'R1 SS' : src.toUpperCase()} norm. But the posted line is ${book}, so against the BOOK this projection sits ${d > 0 ? 'over' : 'under'} by ${Math.abs(d).toFixed(1)}. The line is the side you can bet; the arrow is context about the fighter.`;
                 return `<i class="pcell-split" title="${tip.replace(/"/g, '&quot;')}">⇅</i>`;
             };
             // MODEL v31: the cap changed the number on this row, so the row says so.
@@ -15943,7 +15945,7 @@ function renderPredictionsHtml(archiveRows, cSec) {
             return `<div class="pred-row pr-${p.fantasy.lean}" data-jump="${p.fighter}" data-fightkey="${fightKey.replace(/"/g, '&quot;')}" title="Open fighter card">
         <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}</div></div></div>
         ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line), '', splitMark('ss', p.ss.line, p.ss.lean))}
-        ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', '', '', '') : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
+        ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line), '', splitMark('ss_r1', r1.line, r1.lean)) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
         ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line), '', splitMark('td', p.td.line, p.td.lean))}
         ${statCell('FP', String(p.fantasy.line), fpColor, fpArrow, ' pcell-fp' + (p.fantasy.anchoredFrom != null ? ' is-anchored' : ''), bookCell(p.fighter, 'fp', p.fantasy.line), thinCls, splitMark('fp', p.fantasy.line, p.fantasy.lean) + anchorMark(p.fantasy))}
         <div class="pconf pconf-${confTier}${confCapped ? ' is-capped' : ''}" title="${confTip.replace(/"/g, '&quot;')}"><span class="pcell-lab">CONF</span><span class="pconf-gauge">${confCells}</span><span class="pconf-n">${confWidth}<b>%</b></span></div>
