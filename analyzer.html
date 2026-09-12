@@ -32283,6 +32283,30 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   margin-left: 3px; font-size: 8px; vertical-align: 1px;
   text-shadow: 0 0 6px rgba(255,180,84,0.85);
 }
+/* ── PREDICTIONS E1 · HELD — the cells you have a leg on ──────────────────
+   Stacks under the book strip (the cell is a flex column). The label is
+   chrome; the side glyphs take the direction lane; the line is ink. The cell
+   itself gets a hairline ring so a held prop reads across the row before the
+   chip is read. No verdict colour: whether the model is with you or against
+   you is in the tooltip, in words. */
+.pcell-held {
+  display: inline-flex; align-items: baseline; gap: 3px;
+  margin-top: 2px; padding: 1px 5px; border-radius: 3px;
+  font-family: 'JetBrains Mono', monospace; font-size: 8px; font-weight: 700;
+  letter-spacing: 0.03em; white-space: nowrap; cursor: help;
+  color: rgba(244,247,255,0.88);
+  background: rgba(86,195,255,0.07);
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,0.28);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.pcell-held b { font-weight: 800; font-size: 7px; letter-spacing: 0.12em; color: rgba(86,195,255,0.9); margin-right: 2px; }
+.pcell-held i { font-style: normal; font-size: 7px; margin-right: 1px; }
+.pcell-held i.ov { color: var(--green, #6ee7a8); }
+.pcell-held i.un { color: var(--red, #ff8fa3); }
+.pcell-held s { text-decoration: none; opacity: 0.45; margin: 0 1px; }
+.pcell:has(.pcell-held) { border-color: rgba(86,195,255,0.30); }
+.pred-row:hover .pcell:has(.pcell-held) { border-color: rgba(86,195,255,0.48); }
+
 .pcell.has-split { border-color: rgba(255,180,84,0.32); }
 
 /* MODEL v30: an FP chip whose gap is measured against the FAIR line rather than

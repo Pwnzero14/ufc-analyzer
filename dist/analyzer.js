@@ -15907,6 +15907,37 @@ function renderPredictionsHtml(archiveRows, cSec) {
             // scan reads "under" on a prop where the model is well over the line.
             // Nothing about the model changes here. The cell just stops presenting one
             // comparison in a way that will be read as the other.
+            // ── PREDICTIONS E1 (2026-09-11) · WHICH CELLS YOU HAVE ALREADY BET ─────
+            // bestPicksPlaced holds the current card's placed legs (parlay riders
+            // included) and this panel never read it. A cell you hold a leg on now
+            // says so, with YOUR line beside the model's number: the panel stops
+            // being "what the model thinks" and becomes "what the model thinks about
+            // my positions" — the same join L6 made from the ledger side. Multiple
+            // legs on one prop (Silva FP at 91.5 Betr AND 96.5 Pick6) list as one
+            // chip, deduped by side+line; books go to the tooltip.
+            const heldChip = (src) => {
+                const legs = [...bestPicksPlaced.values()].filter(r => String(r.source || '').toLowerCase() === src && areSameFighter(String(r.name || ''), p.fighter));
+                if (!legs.length)
+                    return '';
+                const sideOf = (r) => String(r.dir || '').toLowerCase() === 'over' ? 'over' : 'under';
+                const parts = [...new Set(legs.map(r => `${sideOf(r)}|${r.line ?? '—'}`))].map(k => {
+                    const [side, line] = k.split('|');
+                    return `<i class="${side === 'over' ? 'ov' : 'un'}">${side === 'over' ? '▲' : '▼'}</i>${line}`;
+                });
+                const detail = legs.map(r => `${String(r.dir || '').toUpperCase()} ${r.line ?? '—'} @ ${r.bookLabel || r.book || 'no book'}`).join(', ');
+                // Which side of YOUR line the model sits on, for the tooltip only — the
+                // chip prints your position, not a verdict.
+                const pred = src === 'fp' ? p.fantasy.line : src === 'ss' ? p.ss.line : src === 'td' ? p.td.line : (p.ss_r1?.line ?? NaN);
+                const rel = legs.map(r => {
+                    const ln = Number(r.line);
+                    if (!Number.isFinite(ln) || !Number.isFinite(pred))
+                        return '';
+                    const above = pred > ln;
+                    const withYou = (sideOf(r) === 'over') === above;
+                    return `${String(r.dir || '').toUpperCase()} ${ln}: model ${pred} is ${pred === ln ? 'on the line' : above ? 'above' : 'below'} it${pred === ln ? '' : withYou ? ' — with you' : ' — against you'}`;
+                }).filter(Boolean).join('; ');
+                return `<span class="pcell-held" title="${(`You hold ${legs.length} leg${legs.length === 1 ? '' : 's'} on this prop: ${detail}. ${rel}. From My Placed Ledger for this card.`).replace(/"/g, '&quot;')}"><b>HELD</b>${parts.join('<s>·</s>')}</span>`;
+            };
             const splitMark = (src, pred, lean) => {
                 const book = bookLineOf(p.fighter, src);
                 if (book == null || !Number.isFinite(Number(pred)))
@@ -15944,10 +15975,10 @@ function renderPredictionsHtml(archiveRows, cSec) {
             const fightKey = [p.fighter.toLowerCase(), (p.opponent || '').toLowerCase()].sort().join('|');
             return `<div class="pred-row pr-${p.fantasy.lean}" data-jump="${p.fighter}" data-fightkey="${fightKey.replace(/"/g, '&quot;')}" title="Open fighter card">
         <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}</div></div></div>
-        ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line), '', splitMark('ss', p.ss.line, p.ss.lean))}
-        ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line), '', splitMark('ss_r1', r1.line, r1.lean)) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
-        ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line), '', splitMark('td', p.td.line, p.td.lean))}
-        ${statCell('FP', String(p.fantasy.line), fpColor, fpArrow, ' pcell-fp' + (p.fantasy.anchoredFrom != null ? ' is-anchored' : ''), bookCell(p.fighter, 'fp', p.fantasy.line), thinCls, splitMark('fp', p.fantasy.line, p.fantasy.lean) + anchorMark(p.fantasy))}
+        ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line) + heldChip('ss'), '', splitMark('ss', p.ss.line, p.ss.lean))}
+        ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line) + heldChip('ss_r1'), '', splitMark('ss_r1', r1.line, r1.lean)) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
+        ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line) + heldChip('td'), '', splitMark('td', p.td.line, p.td.lean))}
+        ${statCell('FP', String(p.fantasy.line), fpColor, fpArrow, ' pcell-fp' + (p.fantasy.anchoredFrom != null ? ' is-anchored' : ''), bookCell(p.fighter, 'fp', p.fantasy.line) + heldChip('fp'), thinCls, splitMark('fp', p.fantasy.line, p.fantasy.lean) + anchorMark(p.fantasy))}
         <div class="pconf pconf-${confTier}${confCapped ? ' is-capped' : ''}" title="${confTip.replace(/"/g, '&quot;')}"><span class="pcell-lab">CONF</span><span class="pconf-gauge">${confCells}</span><span class="pconf-n">${confWidth}<b>%</b></span></div>
         <div class="prail">${reasons}</div>
       </div>`;
