@@ -16052,12 +16052,16 @@ placedLegs = []) {
         // the number that says how much to trust the column you are reading. Against
         // the previous cycle in the tooltip, so a drift is visible without opening
         // the Learning panel. R1 SS is not in the summary yet; it is not invented.
+        // Own locals: latestLearn / prevLearn are declared further down this function
+        // and a const is not hoisted - tsc flagged the TDZ on the first cut.
+        const lastCycle = log.length > 0 ? log[log.length - 1] : null;
+        const prevCycle = log.length > 1 ? log[log.length - 2] : null;
         let errChip = '';
-        if (latestLearn?.summary) {
-            const sm = latestLearn.summary, pv = prevLearn?.summary;
+        if (lastCycle?.summary) {
+            const sm = lastCycle.summary, pv = prevCycle?.summary;
             const f1 = (v) => Number.isFinite(v) ? v.toFixed(1) : '—';
             const trend = (cur, prev) => prev == null || !Number.isFinite(prev) ? '' : ` (${cur <= prev ? '▼' : '▲'} from ${f1(prev)})`;
-            const tip = `Mean absolute miss on ${latestLearn.event}, the last card the model was scored on: `
+            const tip = `Mean absolute miss on ${lastCycle.event}, the last card the model was scored on: `
                 + `SS ±${f1(sm.avgAbsDeltaSS)}${trend(sm.avgAbsDeltaSS, pv?.avgAbsDeltaSS)}, `
                 + `TD ±${f1(sm.avgAbsDeltaTD)}${trend(sm.avgAbsDeltaTD, pv?.avgAbsDeltaTD)}, `
                 + `FP ±${f1(sm.avgAbsDeltaFP)}${trend(sm.avgAbsDeltaFP, pv?.avgAbsDeltaFP)}. `
