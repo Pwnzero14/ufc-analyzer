@@ -15967,6 +15967,12 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
 function renderPredictionsHtml(
   archiveRows: PropArchiveRecord[],
   cSec: (id: string, extra: string, hdr: string, title: string, count: string, body: string, style?: string) => string,
+  // E1: the current card's placed legs, PASSED IN by the archive panel from
+  // the store it already loads. The first cut read the module-level
+  // bestPicksPlaced map, which is hydrated inside renderBestPicks - a
+  // different VIEW - so opening ARCHIVE straight after a reload rendered zero
+  // HELD chips. A cache another view owns is not a source; the store is.
+  placedLegs: BestPicksPlacedRecord[] = [],
 ): string {
   const preds = _cachedPredictions ?? [];
   const log = _cachedLearningLog ?? [];
@@ -16270,7 +16276,7 @@ function renderPredictionsHtml(
       // legs on one prop (Silva FP at 91.5 Betr AND 96.5 Pick6) list as one
       // chip, deduped by side+line; books go to the tooltip.
       const heldChip = (src: PredBookSrc): string => {
-        const legs = [...bestPicksPlaced.values()].filter(r =>
+        const legs = placedLegs.filter(r =>
           String(r.source || '').toLowerCase() === src && areSameFighter(String(r.name || ''), p.fighter));
         if (!legs.length) return '';
         const sideOf = (r: BestPicksPlacedRecord): 'over' | 'under' => String(r.dir || '').toLowerCase() === 'over' ? 'over' : 'under';
@@ -19507,7 +19513,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     }
   }
   _cachedLearningLog = await PropLinePredictorService.getLearningLog();
-  const predictionsHtml = renderPredictionsHtml(allRows, cSec);
+  // E1: this card's placed legs, from the store loaded above - not the
+  // Best Picks view's cache, which may not be hydrated yet.
+  const placedForCard = ((): BestPicksPlacedRecord[] => {
+    const raw = result[STORAGE_BEST_PICKS_PLACED_KEY];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+    const evMap = (raw as Record<string, unknown>)[bestPicksEventKey()];
+    return evMap && typeof evMap === 'object' ? Object.values(evMap as Record<string, BestPicksPlacedRecord>).filter(v => v && typeof v === 'object') : [];
+  })();
+  const predictionsHtml = renderPredictionsHtml(allRows, cSec, placedForCard);
 
   const calibBody = calibCurveHtml
     ? calibCurveHtml
