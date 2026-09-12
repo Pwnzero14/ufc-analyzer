@@ -1,3 +1,5 @@
+> **DONE 2026-09-11 — L6 shipped in the same session (b7f3142 → f7177b9). Kept for the trap notes; nothing below is open.** The one trap this plan did NOT predict: the `≤1180px` media variant of `.plp-leg` / `.plc-bet` carried the old widths and was the live rule with DevTools docked — always list every `@media` variant of a grid before moving one.
+
 # RESUME — GLOW-UP 374 L6: the model's projection on every leg
 
 **Last session:** 2026-09-11 (Friday, Noche UFC props day). Branch `feature/sleek-theme-v1`

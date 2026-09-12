@@ -34097,7 +34097,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .plg-leg {
   grid-template-columns:
     minmax(130px, 170px)  /* fighter  — was 300, ink 150 */
-    150px                 /* BET      */
+    182px                 /* BET      — 150 + 32 for the L6 projection (Stage 2) */
     minmax(0, 140px)      /* opponent — was 240, ink 122 */
     92px                  /* book     */
     46px                  /* N legs   */
@@ -34107,7 +34107,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
     minmax(0, 1fr);       /* margin   */
 }
 @media (max-width: 1500px) {
-  .plg-leg { grid-template-columns: minmax(120px,170px) 146px minmax(0,140px) 88px 108px 74px 64px minmax(0,1fr); }
+  .plg-leg { grid-template-columns: minmax(120px,170px) 178px minmax(0,140px) 88px 108px 74px 64px minmax(0,1fr); }
 }
 /* <=1180 keeps fighter fractional and drops opponent entirely, so neither
    ceiling applies there. Left as 319 had it. */
@@ -34136,13 +34136,23 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    narrow), so every column lands on the same x it did before. This stage is
    meant to be invisible: 6 grid items become 4, nothing moves. */
 .plp-leg {
-  grid-template-columns: 14px minmax(0, 300px) 154px 28px;
+  grid-template-columns: 14px minmax(0, 300px) 186px 28px;
 }
-.plp-leg .plc-bet { grid-template-columns: 46px 52px 44px; gap: 6px; }
+/* GLOW-UP 374 L6 Stage 2 — the stat sub-track grows 44 -> 76 to seat the
+   projection ("R1 SS 17.5" did not fit 44: 9 cells overflowed, measured), and
+   the row's bet track grows 154 -> 186 with it so the shared-leg tag column
+   still lands on one x for every row. The placed ledger's BET track moves
+   150 -> 182 (178 at the 1500px breakpoint) for the same reason: 7 tokens
+   overflowed there. Widths were derived from the probe, not eyeballed. */
+.plp-leg .plc-bet { grid-template-columns: 46px 52px 76px; gap: 6px; }
 .plp-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 @media (max-width: 1180px) {
-  .plp-leg { grid-template-columns: 14px minmax(0, 1fr) 138px 26px; gap: 4px; }
-  .plp-leg .plc-bet { grid-template-columns: 42px 48px 40px; gap: 4px; }
+  /* L6 Stage 2b — the narrow variant was missed in Stage 2 and the probe
+     caught it: with DevTools docked the viewport is ~1000px, this rule is
+     live, and "R1 SS 17.5" measured 54px against a 40px stat track. 40 -> 60,
+     row track 138 -> 158 with it. */
+  .plp-leg { grid-template-columns: 14px minmax(0, 1fr) 158px 26px; gap: 4px; }
+  .plp-leg .plc-bet { grid-template-columns: 42px 48px 60px; gap: 4px; }
 }
 
 
@@ -36308,6 +36318,40 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.hit { color: rgb(var(--lg-pos)); }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.miss { color: rgb(var(--lg-neg)); }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head .plg-ev-live b.alive { color: rgb(var(--lg-ink)); }
+
+
+/* ── GLOW-UP 374 · L6 — THE MODEL'S NUMBER INSIDE THE STAT CELL ───────────
+   `FP` becomes `FP 96`. Inside the existing .bps-stat, so no row gains a
+   child and no track changes (Stage 1). Neutral ink, smaller and lighter
+   than the label: the user's LINE is the fact, the projection is context.
+   No hue and no glyph - whether 96 is above or below the 91.5 you hold is
+   a reading the user makes, not one the chip makes for them; the tooltip
+   states it in words. Scoped to both ledgers only: .bps-stat also lives on
+   the fighter board. */
+.best-picks-section[data-section-id="placed-ledger"] .bps-stat.has-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-stat.has-proj {
+  white-space: nowrap;
+  cursor: help;
+}
+.best-picks-section[data-section-id="placed-ledger"] .bps-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-proj {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0;
+  margin-left: 4px;
+  padding: 0 3px;
+  border-radius: 2px;
+  color: var(--text3, #6c7a99);
+  background: rgba(var(--lg-ink),0.05);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.09);
+  font-variant-numeric: tabular-nums;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:hover .bps-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .bps-proj {
+  color: var(--text2, #99a8c8);
+}
 
 </style>
 </head>

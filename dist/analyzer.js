@@ -12339,6 +12339,76 @@ function buildRankedParlayLeg(f, lean, stat) {
 //  · Only the CURRENT card is priced. Leans belong to the fighters on the board
 //    today; a fighter who also fought on an earlier card would otherwise have
 //    that card's slip priced off this week's read.
+// ── GLOW-UP 374 L6 · THE MODEL'S PROJECTION FOR A LEG ───────────────────────
+// Reads the current card's PredictionEvent and returns the predictor's own
+// number for one fighter + stat, or null. Null is the honest answer more often
+// than not: only SS / TD / FP / R1 SS carry a StatPrediction (FT, CTRL and KD
+// have no model projection), and a PrizePicks FP leg is skipped on purpose
+// because PP scores fantasy points by a different rulebook — a number on the
+// wrong scale beside the user's line would be worse than no number.
+function currentPredictionEvent() {
+    const preds = _cachedPredictions || [];
+    if (!preds.length)
+        return null;
+    const cur = (upcomingEventName || '').trim().toLowerCase();
+    const byName = cur ? preds.find((e) => !e.settled && String(e.event || '').trim().toLowerCase() === cur) : undefined;
+    if (byName)
+        return byName;
+    // Same fallback the auto-correct uses: the unsettled set whose fighters
+    // overlap the loaded card. Threshold min(n,4), as there.
+    if (!upcomingCardPairs.length)
+        return null;
+    const cardNames = new Set(upcomingCardPairs.flatMap((p) => [p.f1.toLowerCase(), p.f2.toLowerCase()]));
+    let best = null, bestN = 0;
+    for (const e of preds) {
+        if (e.settled)
+            continue;
+        const n = e.predictions.filter((p) => cardNames.has(p.fighter.toLowerCase()) || cardNames.has((normalizeName(p.fighter) || '').toLowerCase())).length;
+        if (n >= Math.min(e.predictions.length, 4) && n > bestN) {
+            best = e;
+            bestN = n;
+        }
+    }
+    return best;
+}
+/** The stat cell with the projection tucked inside it — ONE renderer for both
+ *  ledgers, because .plc-bet is one class for both since 365 and the two must
+ *  not drift. Rendered INSIDE the existing cell, not as a new grid child: every
+ *  row here is a fixed grid at its child limit, and a new child is bug 347.
+ *  `live` gates it to the current card — the projection belongs to the fighters
+ *  on the board today, and a fighter who also fought last month would otherwise
+ *  have that card's leg annotated with this week's number. */
+function statCellHtml(stat, statLabel, fighter, book, heldLine, dir, live) {
+    const proj = live ? projectionForLeg(fighter, stat, book) : null;
+    if (proj == null)
+        return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
+    const shown = Number.isInteger(proj) ? String(proj) : proj.toFixed(1);
+    // Which side of the user's line the model sits on, for the TOOLTIP only. The
+    // cell prints the number and nothing else: colour would decide the reading
+    // for the user, and a chip carrying two signals must not let them disagree.
+    const side = (typeof heldLine === 'number')
+        ? (proj > heldLine ? 'above' : proj < heldLine ? 'below' : 'on')
+        : null;
+    const agree = side && side !== 'on' ? ((String(dir).toLowerCase() === 'over') === (side === 'above')) : null;
+    const tip = `Model projection for ${prettyName(fighter)} ${statLabel}: ${shown}`
+        + (side ? ` — ${side} the ${heldLine} you hold${agree === null ? '' : agree ? ', on your side of it' : ', against your side'}.` : '.')
+        + ' From the Prop Line Predictor for this card; the same number the Predictions panel shows. Only SS, TD, R1 SS and shared-scoring FP carry one.';
+    return `<i class="bps-stat st-${stat} has-proj" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${shown}</small></i>`;
+}
+function projectionForLeg(fighter, stat, book) {
+    const st = String(stat || '').toLowerCase();
+    if (st === 'fp' && String(book || '').toLowerCase() === 'prizepicks')
+        return null;
+    const ev = currentPredictionEvent();
+    if (!ev)
+        return null;
+    const pred = ev.predictions.find((p) => areSameFighter(p.fighter, fighter));
+    if (!pred)
+        return null;
+    const sp = st === 'fp' ? pred.fantasy : st === 'ss' ? pred.ss : st === 'td' ? pred.td : st === 'ss_r1' ? pred.ss_r1 : undefined;
+    const v = sp?.line;
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
 /** mulberry32 — small, fast, good enough for a display estimate. Seeded from
  *  a string so the same inputs always draw the same sequence. */
 function seededRand(seed) {
@@ -16359,10 +16429,19 @@ async function renderArchivePanel(container) {
         })
             .catch(() => { });
     }
-    const [result, linesPayload] = await Promise.all([
+    // GLOW-UP 374 L6 Stage 0 — predictions are loaded HERE, with the other stores,
+    // not only at the Predictions section ~2,700 lines below. Both ledgers are
+    // built between those two points and read _cachedPredictions, so without
+    // this they saw the PREVIOUS render's set: null on a cold open, stale after
+    // an Auto-Fetch — the view-scoped hydration bug, invisible to tsc and to the
+    // second render. The later load stays (it also drives the auto-correct and
+    // the market shift); a second read of storage is cheap.
+    const [result, linesPayload, predsEarly] = await Promise.all([
         storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY]),
         storageGet(STORAGE_LINE_KEYS),
+        PropLinePredictorService.getPredictions().catch(() => []),
     ]);
+    _cachedPredictions = predsEarly;
     const allRowsRaw = result[STORAGE_PROP_ARCHIVE_KEY];
     const allRows = Array.isArray(allRowsRaw) ? allRowsRaw : [];
     const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
@@ -17150,7 +17229,7 @@ async function renderArchivePanel(container) {
                 const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
                 return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}">${r.pretty}${legMoney}</span>
-          <span class="plc-bet"><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span><i class="bps-stat st-${r.source}">${r.statLabel}</i></span>
+          <span class="plc-bet"><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
           <span class="plc-tag">${groupTag}</span>
@@ -17437,7 +17516,7 @@ async function renderArchivePanel(container) {
                     // 363 with nothing able to truncate it.
                     // dir/line/stat share .plc-bet with the placed ledger: one class
                     // decides how a bet renders in both, so the two cannot drift.
-                    return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span><i class="bps-stat st-${x.l.stat}">${x.l.statLabel}</i></span>${sharedTag}</span>`;
+                    return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive)}</span>${sharedTag}</span>`;
                 }).join('');
                 // Plain-text summary for the confirm dialog — the user should see exactly
                 // which slip they are about to drop, not just "this parlay".
