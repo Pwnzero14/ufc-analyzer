@@ -16058,15 +16058,32 @@ placedLegs = []) {
         const prevCycle = log.length > 1 ? log[log.length - 2] : null;
         let errChip = '';
         if (lastCycle?.summary) {
-            const sm = lastCycle.summary, pv = prevCycle?.summary;
-            const f1 = (v) => Number.isFinite(v) ? v.toFixed(1) : '—';
-            const trend = (cur, prev) => prev == null || !Number.isFinite(prev) ? '' : ` (${cur <= prev ? '▼' : '▲'} from ${f1(prev)})`;
-            const tip = `Mean absolute miss on ${lastCycle.event}, the last card the model was scored on: `
-                + `SS ±${f1(sm.avgAbsDeltaSS)}${trend(sm.avgAbsDeltaSS, pv?.avgAbsDeltaSS)}, `
-                + `TD ±${f1(sm.avgAbsDeltaTD)}${trend(sm.avgAbsDeltaTD, pv?.avgAbsDeltaTD)}, `
-                + `FP ±${f1(sm.avgAbsDeltaFP)}${trend(sm.avgAbsDeltaFP, pv?.avgAbsDeltaFP)}. `
-                + `Read each column against its own figure: a 6-point SS gap on a ±${f1(sm.avgAbsDeltaSS)} model is inside the noise; a 2-takedown TD gap on ±${f1(sm.avgAbsDeltaTD)} is not. Full history in the Learning panel.`;
-            errChip = `<span class="pred-err" title="${tip.replace(/"/g, '&quot;')}">LAST CARD <b>SS ±${f1(sm.avgAbsDeltaSS)}</b><b>TD ±${f1(sm.avgAbsDeltaTD)}</b><b>FP ±${f1(sm.avgAbsDeltaFP)}</b></span>`;
+            const meanAbs = (cyc, pick) => {
+                if (!cyc)
+                    return null;
+                const vals = cyc.predictions.map(pick).filter((v) => typeof v === 'number' && Number.isFinite(v));
+                return vals.length ? vals.reduce((a, b) => a + Math.abs(b), 0) / vals.length : null;
+            };
+            const vsLine = (cyc, st) => meanAbs(cyc, r => r.effectiveDelta?.[st]);
+            const vsResult = (cyc, st) => meanAbs(cyc, r => r.delta?.[st]);
+            const lineBased = ['ss', 'td', 'fp'].some(st => vsLine(lastCycle, st) != null);
+            const cur = (st) => (lineBased ? vsLine(lastCycle, st) : vsResult(lastCycle, st));
+            const prv = (st) => (lineBased ? vsLine(prevCycle, st) : vsResult(prevCycle, st));
+            const f1 = (v) => v != null && Number.isFinite(v) ? v.toFixed(1) : '—';
+            const trend = (c, p) => {
+                if (c == null || p == null)
+                    return '';
+                const a = Number(c.toFixed(1)), b = Number(p.toFixed(1));
+                return ` (${a === b ? '= ' : a < b ? '▼ from ' : '▲ from '}${f1(p)})`;
+            };
+            const parts = ['ss', 'td', 'fp'].map(st => `${st.toUpperCase()} ±${f1(cur(st))}${trend(cur(st), prv(st))}`).join(', ');
+            const raw = ['ss', 'td', 'fp'].map(st => `${st.toUpperCase()} ±${f1(vsResult(lastCycle, st))}`).join(', ');
+            const tip = `Mean absolute miss on ${lastCycle.event}, the last card the model was scored on, measured against the POSTED LINE (the same thing every column here is compared to): ${parts}. `
+                + (lineBased
+                    ? `Against the fighters' actual results it was ${raw} - that figure is dominated by fight length (a first-round finish makes the SS miss the whole projection) and is not the one to read the columns by. `
+                    : `This cycle predates vs-line scoring, so these are misses against actual results and run high on any card with early finishes. `)
+                + `Read each column against its own figure: a gap smaller than it is inside the noise. Full history in the Learning panel.`;
+            errChip = `<span class="pred-err" title="${tip.replace(/"/g, '&quot;')}">LAST CARD${lineBased ? '' : ' <i>vs result</i>'} <b>SS ±${f1(cur('ss'))}</b><b>TD ±${f1(cur('td'))}</b><b>FP ±${f1(cur('fp'))}</b></span>`;
         }
         // The key dot carries the LANE'S OWN CLASS, so it inherits the same `color`
         // declaration the chips do. A legend swatch cannot drift from the chip it
