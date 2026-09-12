@@ -32324,6 +32324,20 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .pcell-conf-hi  { color: var(--green, #6ee7a8); box-shadow: inset 0 0 0 1px rgba(38,208,124,0.28); }
 .pcell-conf-mid { color: var(--amber, #ffb454); box-shadow: inset 0 0 0 1px rgba(255,180,84,0.28); }
 .pcell-conf-lo  { color: var(--red, #ff8fa3);   box-shadow: inset 0 0 0 1px rgba(255,91,120,0.28); }
+
+/* ── PREDICTIONS E3 · last card's mean miss per stat, on the header ───────
+   Sits beside BOARD in the same rhythm. Neutral: an error figure is a fact
+   about the model, not a verdict on any row. */
+.pred-err {
+  display: inline-flex; align-items: baseline; gap: 7px;
+  margin-left: 8px; padding: 2px 8px; border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700;
+  letter-spacing: 0.06em; white-space: nowrap; cursor: help;
+  color: var(--text3, #6c7a99);
+  background: rgba(255,255,255,0.03);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.10);
+}
+.pred-err b { font-weight: 700; letter-spacing: 0.02em; color: var(--text2, #99a8c8); font-variant-numeric: tabular-nums; }
 .pred-row:hover .pcell:has(.pcell-held) { border-color: rgba(86,195,255,0.48); }
 
 .pcell.has-split { border-color: rgba(255,180,84,0.32); }

@@ -16045,6 +16045,25 @@ placedLegs = []) {
             boardChip = `<span class="pred-board-skew${skewed ? ' is-skewed' : ''}" title="${tip.replace(/"/g, '&quot;')}">`
                 + `${skewed ? '⚠ ' : ''}BOARD ${med > 0 ? '+' : ''}${med.toFixed(1)} <i>${above}/${fairGaps.length} above fair</i></span>`;
         }
+        // ── PREDICTIONS E3 (2026-09-11) · HOW WRONG THE MODEL WAS LAST CARD ──────
+        // Every learning cycle stores the mean absolute miss per stat, and the header
+        // never said it. "BOARD +17.1" tells you how far the model sits from the
+        // market; this tells you how far it sat from the RESULT last time, which is
+        // the number that says how much to trust the column you are reading. Against
+        // the previous cycle in the tooltip, so a drift is visible without opening
+        // the Learning panel. R1 SS is not in the summary yet; it is not invented.
+        let errChip = '';
+        if (latestLearn?.summary) {
+            const sm = latestLearn.summary, pv = prevLearn?.summary;
+            const f1 = (v) => Number.isFinite(v) ? v.toFixed(1) : '—';
+            const trend = (cur, prev) => prev == null || !Number.isFinite(prev) ? '' : ` (${cur <= prev ? '▼' : '▲'} from ${f1(prev)})`;
+            const tip = `Mean absolute miss on ${latestLearn.event}, the last card the model was scored on: `
+                + `SS ±${f1(sm.avgAbsDeltaSS)}${trend(sm.avgAbsDeltaSS, pv?.avgAbsDeltaSS)}, `
+                + `TD ±${f1(sm.avgAbsDeltaTD)}${trend(sm.avgAbsDeltaTD, pv?.avgAbsDeltaTD)}, `
+                + `FP ±${f1(sm.avgAbsDeltaFP)}${trend(sm.avgAbsDeltaFP, pv?.avgAbsDeltaFP)}. `
+                + `Read each column against its own figure: a 6-point SS gap on a ±${f1(sm.avgAbsDeltaSS)} model is inside the noise; a 2-takedown TD gap on ±${f1(sm.avgAbsDeltaTD)} is not. Full history in the Learning panel.`;
+            errChip = `<span class="pred-err" title="${tip.replace(/"/g, '&quot;')}">LAST CARD <b>SS ±${f1(sm.avgAbsDeltaSS)}</b><b>TD ±${f1(sm.avgAbsDeltaTD)}</b><b>FP ±${f1(sm.avgAbsDeltaFP)}</b></span>`;
+        }
         // The key dot carries the LANE'S OWN CLASS, so it inherits the same `color`
         // declaration the chips do. A legend swatch cannot drift from the chip it
         // describes when there is only one place the colour is written down.
@@ -16056,7 +16075,7 @@ placedLegs = []) {
         predBody = `<div class="pred-bar">
       <button id="predictorGenerateBtn" class="btn btn-sm pred-gen">⚡ Generate Predictions</button>
       <span class="pred-age">Generated ${agoLabel}${latest.settled ? ' · settled' : ''}</span>
-      ${modelChip}${boardChip}
+      ${modelChip}${boardChip}${errChip}
       <span class="pred-sortbar">
         <span class="pred-sortlab">SORT</span>
         ${sortBtn('card', 'CARD', 'Fight order, main event down — the order the night runs in')}
