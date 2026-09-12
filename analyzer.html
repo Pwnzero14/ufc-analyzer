@@ -34147,8 +34147,12 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .plp-leg .plc-bet { grid-template-columns: 46px 52px 76px; gap: 6px; }
 .plp-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 @media (max-width: 1180px) {
-  .plp-leg { grid-template-columns: 14px minmax(0, 1fr) 138px 26px; gap: 4px; }
-  .plp-leg .plc-bet { grid-template-columns: 42px 48px 40px; gap: 4px; }
+  /* L6 Stage 2b — the narrow variant was missed in Stage 2 and the probe
+     caught it: with DevTools docked the viewport is ~1000px, this rule is
+     live, and "R1 SS 17.5" measured 54px against a 40px stat track. 40 -> 60,
+     row track 138 -> 158 with it. */
+  .plp-leg { grid-template-columns: 14px minmax(0, 1fr) 158px 26px; gap: 4px; }
+  .plp-leg .plc-bet { grid-template-columns: 42px 48px 60px; gap: 4px; }
 }
 
 
