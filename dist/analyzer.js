@@ -15903,12 +15903,14 @@ placedLegs = []) {
                     return '';
                 hits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
                 const last = hits[0];
-                const f1 = (v) => Number.isFinite(v) ? (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1)) : '—';
-                const line = (st, h) => `${st.toUpperCase()} said ${f1(h.r.predicted[st])} did ${f1(h.r.actual[st])} (${h.r.delta[st] > 0 ? '+' : ''}${f1(h.r.delta[st])})`;
+                // SS and FP are whole-number stats; TD keeps a decimal. "44→9.0" beside
+                // "88→113" read as two different scales on the first render.
+                const fmt = (v, st) => Number.isFinite(v) ? (st === 'td' ? v.toFixed(1) : v.toFixed(0)) : '—';
+                const line = (st, h) => `${st.toUpperCase()} said ${fmt(h.r.predicted[st], st)} did ${fmt(h.r.actual[st], st)} (${h.r.delta[st] > 0 ? '+' : ''}${fmt(h.r.delta[st], st)})`;
                 const tip = `Model track record for ${prettyName(p.fighter)}, ${hits.length} scored card${hits.length === 1 ? '' : 's'}. `
                     + hits.slice(0, 3).map(h => `${h.ev} (${String(h.date).slice(0, 10)}): ${line('ss', h)}, ${line('td', h)}, ${line('fp', h)}`).join(' · ')
                     + '. Raw outcome deltas (projection minus actual), so a finish inflates the SS miss; read the direction more than the size.';
-                return `<span class="pred-factor pf-hist pf-track" title="${tip.replace(/"/g, '&quot;')}">LAST <b>SS ${f1(last.r.predicted.ss)}→${f1(last.r.actual.ss)}</b><b>FP ${f1(last.r.predicted.fp)}→${f1(last.r.actual.fp)}</b>${hits.length > 1 ? `<i>×${hits.length}</i>` : ''}</span>`;
+                return `<span class="pred-factor pf-hist pf-track" title="${tip.replace(/"/g, '&quot;')}">LAST <b>SS ${fmt(last.r.predicted.ss, 'ss')}→${fmt(last.r.actual.ss, 'ss')}</b><b>FP ${fmt(last.r.predicted.fp, 'fp')}→${fmt(last.r.actual.fp, 'fp')}</b>${hits.length > 1 ? `<i>×${hits.length}</i>` : ''}</span>`;
             })();
             if (trackChip)
                 lanesSeen.add('pf-hist');
