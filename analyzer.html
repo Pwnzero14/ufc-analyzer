@@ -34097,7 +34097,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .plg-leg {
   grid-template-columns:
     minmax(130px, 170px)  /* fighter  — was 300, ink 150 */
-    150px                 /* BET      */
+    182px                 /* BET      — 150 + 32 for the L6 projection (Stage 2) */
     minmax(0, 140px)      /* opponent — was 240, ink 122 */
     92px                  /* book     */
     46px                  /* N legs   */
@@ -34107,7 +34107,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
     minmax(0, 1fr);       /* margin   */
 }
 @media (max-width: 1500px) {
-  .plg-leg { grid-template-columns: minmax(120px,170px) 146px minmax(0,140px) 88px 108px 74px 64px minmax(0,1fr); }
+  .plg-leg { grid-template-columns: minmax(120px,170px) 178px minmax(0,140px) 88px 108px 74px 64px minmax(0,1fr); }
 }
 /* <=1180 keeps fighter fractional and drops opponent entirely, so neither
    ceiling applies there. Left as 319 had it. */
@@ -34136,9 +34136,15 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    narrow), so every column lands on the same x it did before. This stage is
    meant to be invisible: 6 grid items become 4, nothing moves. */
 .plp-leg {
-  grid-template-columns: 14px minmax(0, 300px) 154px 28px;
+  grid-template-columns: 14px minmax(0, 300px) 186px 28px;
 }
-.plp-leg .plc-bet { grid-template-columns: 46px 52px 44px; gap: 6px; }
+/* GLOW-UP 374 L6 Stage 2 — the stat sub-track grows 44 -> 76 to seat the
+   projection ("R1 SS 17.5" did not fit 44: 9 cells overflowed, measured), and
+   the row's bet track grows 154 -> 186 with it so the shared-leg tag column
+   still lands on one x for every row. The placed ledger's BET track moves
+   150 -> 182 (178 at the 1500px breakpoint) for the same reason: 7 tokens
+   overflowed there. Widths were derived from the probe, not eyeballed. */
+.plp-leg .plc-bet { grid-template-columns: 46px 52px 76px; gap: 6px; }
 .plp-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 @media (max-width: 1180px) {
   .plp-leg { grid-template-columns: 14px minmax(0, 1fr) 138px 26px; gap: 4px; }
