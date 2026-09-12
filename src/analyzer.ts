@@ -16321,8 +16321,20 @@ function renderPredictionsHtml(
           + ` So the size of a disagreement is not evidence for it. The direction here still stands; only the magnitude was market-anchored.`;
         return `<i class="pcell-anchor" title="${tip.replace(/"/g, '&quot;')}">⚓</i>`;
       };
-      const statCell = (lab: string, val: string, color: string, arrow: string, extra: string, book: string, valCls = '', mark = '') =>
-        `<div class="pcell${extra}${mark ? ' has-split' : ''}"><span class="pcell-lab">${lab}${mark}</span>`
+      // ── PREDICTIONS E2 (2026-09-11) · PER-STAT CONFIDENCE ───────────────────
+      // Every StatPrediction carries its own confidence and only FP's was ever
+      // rendered (the CONF column). SS, R1 SS and TD projections at 45% and at
+      // 80% looked identical. A small figure in the cell label now, tiered the
+      // same way the CONF column already is, so the two agree by construction.
+      // FP's cell skips it: the CONF column IS FP's confidence.
+      const confTag = (conf: number | null | undefined, stat: string): string => {
+        if (conf == null || !Number.isFinite(Number(conf))) return '';
+        const c = Math.round(Number(conf));
+        const tier = c >= 65 ? 'hi' : c >= 45 ? 'mid' : 'lo';
+        return `<small class="pcell-conf pcell-conf-${tier}" title="Model confidence in its ${stat} read for this fighter: ${c}%. Same scale and tiers as the CONF column, which shows the FP figure.">${c}</small>`;
+      };
+      const statCell = (lab: string, val: string, color: string, arrow: string, extra: string, book: string, valCls = '', mark = '', conf = '') =>
+        `<div class="pcell${extra}${mark ? ' has-split' : ''}"><span class="pcell-lab">${lab}${conf}${mark}</span>`
         + `<span class="pcell-val${valCls}" style="color:${color}">${val}<i>${arrow}</i></span>${book}</div>`;
       // GLOW-UP 264: both halves of a fight are on this board, and every sort
       // except CARD scatters them. Under EVIDENCE, Hernandez sits at row 6 and
@@ -16334,9 +16346,9 @@ function renderPredictionsHtml(
       const fightKey = [p.fighter.toLowerCase(), (p.opponent || '').toLowerCase()].sort().join('|');
       return `<div class="pred-row pr-${p.fantasy.lean}" data-jump="${p.fighter}" data-fightkey="${fightKey.replace(/"/g, '&quot;')}" title="Open fighter card">
         <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}</div></div></div>
-        ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line) + heldChip('ss'), '', splitMark('ss', p.ss.line, p.ss.lean))}
-        ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line) + heldChip('ss_r1'), '', splitMark('ss_r1', r1.line, r1.lean)) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
-        ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line) + heldChip('td'), '', splitMark('td', p.td.line, p.td.lean))}
+        ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line) + heldChip('ss'), '', splitMark('ss', p.ss.line, p.ss.lean), confTag(p.ss.confidence, 'SS'))}
+        ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line) + heldChip('ss_r1'), '', splitMark('ss_r1', r1.line, r1.lean), confTag(r1.confidence, 'R1 SS')) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
+        ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line) + heldChip('td'), '', splitMark('td', p.td.line, p.td.lean), confTag(p.td.confidence, 'TD'))}
         ${statCell('FP', String(p.fantasy.line), fpColor, fpArrow, ' pcell-fp' + (p.fantasy.anchoredFrom != null ? ' is-anchored' : ''), bookCell(p.fighter, 'fp', p.fantasy.line) + heldChip('fp'), thinCls, splitMark('fp', p.fantasy.line, p.fantasy.lean) + anchorMark(p.fantasy))}
         <div class="pconf pconf-${confTier}${confCapped ? ' is-capped' : ''}" title="${confTip.replace(/"/g, '&quot;')}"><span class="pcell-lab">CONF</span><span class="pconf-gauge">${confCells}</span><span class="pconf-n">${confWidth}<b>%</b></span></div>
         <div class="prail">${reasons}</div>
