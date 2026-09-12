@@ -32339,6 +32339,13 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 }
 .pred-err i { font-style: normal; font-weight: 600; opacity: 0.7; letter-spacing: 0.02em; }
 .pred-err b { font-weight: 700; letter-spacing: 0.02em; color: var(--text2, #99a8c8); font-variant-numeric: tabular-nums; }
+
+/* ── PREDICTIONS E4 · the fighter's own track record, in the HISTORY lane ──
+   Inherits pf-hist's colour so the legend needs no new entry; the two
+   said→did pairs are the only extra structure. */
+.pred-factor.pf-track { display: inline-flex; align-items: baseline; gap: 6px; }
+.pred-factor.pf-track b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pred-factor.pf-track i { font-style: normal; opacity: 0.6; font-size: 8px; }
 .pred-row:hover .pcell:has(.pcell-held) { border-color: rgba(86,195,255,0.48); }
 
 .pcell.has-split { border-color: rgba(255,180,84,0.32); }

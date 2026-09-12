@@ -16236,8 +16236,36 @@ function renderPredictionsHtml(
       // count: their colour is not visible either.
       if (shrinkChip) lanesSeen.add(SHRINK_LANE.cls);
       for (const { cls } of shown) if (cls) lanesSeen.add(cls.trim());
+      // ── PREDICTIONS E4 (2026-09-11) · THE FIGHTER'S OWN TRACK RECORD ─────────
+      // Learning results hold what the model said and what the fighter did, per
+      // stat, for every card scored. For a fighter who was on a previous card
+      // that is the most direct evidence there is about this row, and it was
+      // never joined. One chip in the HISTORY lane (it IS history): the most
+      // recent scored card, SS and FP as said→did, the rest in the tooltip. Only
+      // renders when a match exists - most fighters on a card have none, and an
+      // empty chip on every row would be furniture.
+      const trackChip = ((): string => {
+        const hits: Array<{ ev: string; date: string; r: LearningPredictionResult }> = [];
+        for (const cyc of log) {
+          for (const r of cyc.predictions) {
+            if (areSameFighter(r.fighter, p.fighter)) hits.push({ ev: cyc.event, date: cyc.date, r });
+          }
+        }
+        if (!hits.length) return '';
+        hits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        const last = hits[0];
+        const f1 = (v: number): string => Number.isFinite(v) ? (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1)) : '—';
+        const line = (st: 'ss' | 'td' | 'fp', h: typeof last): string =>
+          `${st.toUpperCase()} said ${f1(h.r.predicted[st])} did ${f1(h.r.actual[st])} (${h.r.delta[st] > 0 ? '+' : ''}${f1(h.r.delta[st])})`;
+        const tip = `Model track record for ${prettyName(p.fighter)}, ${hits.length} scored card${hits.length === 1 ? '' : 's'}. `
+          + hits.slice(0, 3).map(h => `${h.ev} (${String(h.date).slice(0, 10)}): ${line('ss', h)}, ${line('td', h)}, ${line('fp', h)}`).join(' · ')
+          + '. Raw outcome deltas (projection minus actual), so a finish inflates the SS miss; read the direction more than the size.';
+        return `<span class="pred-factor pf-hist pf-track" title="${tip.replace(/"/g, '&quot;')}">LAST <b>SS ${f1(last.r.predicted.ss)}→${f1(last.r.actual.ss)}</b><b>FP ${f1(last.r.predicted.fp)}→${f1(last.r.actual.fp)}</b>${hits.length > 1 ? `<i>×${hits.length}</i>` : ''}</span>`;
+      })();
+      if (trackChip) lanesSeen.add('pf-hist');
       const reasons = shrinkChip
         + shown.map(({ r, cls }) => `<span class="pred-factor${cls}" title="${r.replace(/"/g, '&quot;')}">${compressFactor(r)}</span>`).join('')
+        + trackChip
         + moreChip;
       // Confidence as a ten-cell gauge in the same language as the evidence meter,
       // so the two instruments on a row read as one system. Same six grid children
