@@ -15928,7 +15928,10 @@ placedLegs = []) {
                 const sideOf = (r) => String(r.dir || '').toLowerCase() === 'over' ? 'over' : 'under';
                 const parts = [...new Set(legs.map(r => `${sideOf(r)}|${r.line ?? '—'}`))].map(k => {
                     const [side, line] = k.split('|');
-                    return `<i class="${side === 'over' ? 'ov' : 'un'}">${side === 'over' ? '▲' : '▼'}</i>${line}`;
+                    // Each side+line is one unbreakable unit, so the chip can WRAP between
+                    // legs rather than clip: the first cut ellipsised "▲91.5 · ▲96.5 · ▲66.55"
+                    // to "▲91.5 · ▲" on 10 cells, which hid the two lines it existed to show.
+                    return `<em><i class="${side === 'over' ? 'ov' : 'un'}">${side === 'over' ? '▲' : '▼'}</i>${line}</em>`;
                 });
                 const detail = legs.map(r => `${String(r.dir || '').toUpperCase()} ${r.line ?? '—'} @ ${r.bookLabel || r.book || 'no book'}`).join(', ');
                 // Which side of YOUR line the model sits on, for the tooltip only — the
@@ -15942,7 +15945,7 @@ placedLegs = []) {
                     const withYou = (sideOf(r) === 'over') === above;
                     return `${String(r.dir || '').toUpperCase()} ${ln}: model ${pred} is ${pred === ln ? 'on the line' : above ? 'above' : 'below'} it${pred === ln ? '' : withYou ? ' — with you' : ' — against you'}`;
                 }).filter(Boolean).join('; ');
-                return `<span class="pcell-held" title="${(`You hold ${legs.length} leg${legs.length === 1 ? '' : 's'} on this prop: ${detail}. ${rel}. From My Placed Ledger for this card.`).replace(/"/g, '&quot;')}"><b>HELD</b>${parts.join('<s>·</s>')}</span>`;
+                return `<span class="pcell-held" title="${(`You hold ${legs.length} leg${legs.length === 1 ? '' : 's'} on this prop: ${detail}. ${rel}. From My Placed Ledger for this card.`).replace(/"/g, '&quot;')}"><b>HELD</b>${parts.join('')}</span>`;
             };
             const splitMark = (src, pred, lean) => {
                 const book = bookLineOf(p.fighter, src);
