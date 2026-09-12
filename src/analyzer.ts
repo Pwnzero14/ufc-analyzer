@@ -3,7 +3,7 @@ import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatTy
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
-import type { PropArchiveRecord, PropPrediction, PredictionEvent, LearningResult, WeightClass, StatPrediction, BacktestCell, PredictorLineBacktest, BookCalibration } from './types/index.js';
+import type { PropArchiveRecord, PropPrediction, PredictionEvent, LearningResult, LearningPredictionResult, WeightClass, StatPrediction, BacktestCell, PredictorLineBacktest, BookCalibration } from './types/index.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import type { WeightMissSignal, ManualWeightMissMap } from './analyzer/weight-miss.js';
 import {
@@ -15967,6 +15967,12 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
 function renderPredictionsHtml(
   archiveRows: PropArchiveRecord[],
   cSec: (id: string, extra: string, hdr: string, title: string, count: string, body: string, style?: string) => string,
+  // E1: the current card's placed legs, PASSED IN by the archive panel from
+  // the store it already loads. The first cut read the module-level
+  // bestPicksPlaced map, which is hydrated inside renderBestPicks - a
+  // different VIEW - so opening ARCHIVE straight after a reload rendered zero
+  // HELD chips. A cache another view owns is not a source; the store is.
+  placedLegs: BestPicksPlacedRecord[] = [],
 ): string {
   const preds = _cachedPredictions ?? [];
   const log = _cachedLearningLog ?? [];
@@ -16230,8 +16236,38 @@ function renderPredictionsHtml(
       // count: their colour is not visible either.
       if (shrinkChip) lanesSeen.add(SHRINK_LANE.cls);
       for (const { cls } of shown) if (cls) lanesSeen.add(cls.trim());
+      // ── PREDICTIONS E4 (2026-09-11) · THE FIGHTER'S OWN TRACK RECORD ─────────
+      // Learning results hold what the model said and what the fighter did, per
+      // stat, for every card scored. For a fighter who was on a previous card
+      // that is the most direct evidence there is about this row, and it was
+      // never joined. One chip in the HISTORY lane (it IS history): the most
+      // recent scored card, SS and FP as said→did, the rest in the tooltip. Only
+      // renders when a match exists - most fighters on a card have none, and an
+      // empty chip on every row would be furniture.
+      const trackChip = ((): string => {
+        const hits: Array<{ ev: string; date: string; r: LearningPredictionResult }> = [];
+        for (const cyc of log) {
+          for (const r of cyc.predictions) {
+            if (areSameFighter(r.fighter, p.fighter)) hits.push({ ev: cyc.event, date: cyc.date, r });
+          }
+        }
+        if (!hits.length) return '';
+        hits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        const last = hits[0];
+        // SS and FP are whole-number stats; TD keeps a decimal. "44→9.0" beside
+        // "88→113" read as two different scales on the first render.
+        const fmt = (v: number, st: 'ss' | 'td' | 'fp'): string => Number.isFinite(v) ? (st === 'td' ? v.toFixed(1) : v.toFixed(0)) : '—';
+        const line = (st: 'ss' | 'td' | 'fp', h: typeof last): string =>
+          `${st.toUpperCase()} said ${fmt(h.r.predicted[st], st)} did ${fmt(h.r.actual[st], st)} (${h.r.delta[st] > 0 ? '+' : ''}${fmt(h.r.delta[st], st)})`;
+        const tip = `Model track record for ${prettyName(p.fighter)}, ${hits.length} scored card${hits.length === 1 ? '' : 's'}. `
+          + hits.slice(0, 3).map(h => `${h.ev} (${String(h.date).slice(0, 10)}): ${line('ss', h)}, ${line('td', h)}, ${line('fp', h)}`).join(' · ')
+          + '. Raw outcome deltas (projection minus actual), so a finish inflates the SS miss; read the direction more than the size.';
+        return `<span class="pred-factor pf-hist pf-track" title="${tip.replace(/"/g, '&quot;')}">LAST <b>SS ${fmt(last.r.predicted.ss, 'ss')}→${fmt(last.r.actual.ss, 'ss')}</b><b>FP ${fmt(last.r.predicted.fp, 'fp')}→${fmt(last.r.actual.fp, 'fp')}</b>${hits.length > 1 ? `<i>×${hits.length}</i>` : ''}</span>`;
+      })();
+      if (trackChip) lanesSeen.add('pf-hist');
       const reasons = shrinkChip
         + shown.map(({ r, cls }) => `<span class="pred-factor${cls}" title="${r.replace(/"/g, '&quot;')}">${compressFactor(r)}</span>`).join('')
+        + trackChip
         + moreChip;
       // Confidence as a ten-cell gauge in the same language as the evidence meter,
       // so the two instruments on a row read as one system. Same six grid children
@@ -16261,6 +16297,39 @@ function renderPredictionsHtml(
       // scan reads "under" on a prop where the model is well over the line.
       // Nothing about the model changes here. The cell just stops presenting one
       // comparison in a way that will be read as the other.
+      // ── PREDICTIONS E1 (2026-09-11) · WHICH CELLS YOU HAVE ALREADY BET ─────
+      // bestPicksPlaced holds the current card's placed legs (parlay riders
+      // included) and this panel never read it. A cell you hold a leg on now
+      // says so, with YOUR line beside the model's number: the panel stops
+      // being "what the model thinks" and becomes "what the model thinks about
+      // my positions" — the same join L6 made from the ledger side. Multiple
+      // legs on one prop (Silva FP at 91.5 Betr AND 96.5 Pick6) list as one
+      // chip, deduped by side+line; books go to the tooltip.
+      const heldChip = (src: PredBookSrc): string => {
+        const legs = placedLegs.filter(r =>
+          String(r.source || '').toLowerCase() === src && areSameFighter(String(r.name || ''), p.fighter));
+        if (!legs.length) return '';
+        const sideOf = (r: BestPicksPlacedRecord): 'over' | 'under' => String(r.dir || '').toLowerCase() === 'over' ? 'over' : 'under';
+        const parts = [...new Set(legs.map(r => `${sideOf(r)}|${r.line ?? '—'}`))].map(k => {
+          const [side, line] = k.split('|');
+          // Each side+line is one unbreakable unit, so the chip can WRAP between
+          // legs rather than clip: the first cut ellipsised "▲91.5 · ▲96.5 · ▲66.55"
+          // to "▲91.5 · ▲" on 10 cells, which hid the two lines it existed to show.
+          return `<em><i class="${side === 'over' ? 'ov' : 'un'}">${side === 'over' ? '▲' : '▼'}</i>${line}</em>`;
+        });
+        const detail = legs.map(r => `${String(r.dir || '').toUpperCase()} ${r.line ?? '—'} @ ${r.bookLabel || r.book || 'no book'}`).join(', ');
+        // Which side of YOUR line the model sits on, for the tooltip only — the
+        // chip prints your position, not a verdict.
+        const pred = src === 'fp' ? p.fantasy.line : src === 'ss' ? p.ss.line : src === 'td' ? p.td.line : (p.ss_r1?.line ?? NaN);
+        const rel = legs.map(r => {
+          const ln = Number(r.line);
+          if (!Number.isFinite(ln) || !Number.isFinite(pred)) return '';
+          const above = pred > ln;
+          const withYou = (sideOf(r) === 'over') === above;
+          return `${String(r.dir || '').toUpperCase()} ${ln}: model ${pred} is ${pred === ln ? 'on the line' : above ? 'above' : 'below'} it${pred === ln ? '' : withYou ? ' — with you' : ' — against you'}`;
+        }).filter(Boolean).join('; ');
+        return `<span class="pcell-held" title="${(`You hold ${legs.length} leg${legs.length === 1 ? '' : 's'} on this prop: ${detail}. ${rel}. From My Placed Ledger for this card.`).replace(/"/g, '&quot;')}"><b>HELD</b>${parts.join('')}</span>`;
+      };
       const splitMark = (src: PredBookSrc, pred: number, lean: string): string => {
         const book = bookLineOf(p.fighter, src);
         if (book == null || !Number.isFinite(Number(pred))) return '';
@@ -16282,8 +16351,20 @@ function renderPredictionsHtml(
           + ` So the size of a disagreement is not evidence for it. The direction here still stands; only the magnitude was market-anchored.`;
         return `<i class="pcell-anchor" title="${tip.replace(/"/g, '&quot;')}">⚓</i>`;
       };
-      const statCell = (lab: string, val: string, color: string, arrow: string, extra: string, book: string, valCls = '', mark = '') =>
-        `<div class="pcell${extra}${mark ? ' has-split' : ''}"><span class="pcell-lab">${lab}${mark}</span>`
+      // ── PREDICTIONS E2 (2026-09-11) · PER-STAT CONFIDENCE ───────────────────
+      // Every StatPrediction carries its own confidence and only FP's was ever
+      // rendered (the CONF column). SS, R1 SS and TD projections at 45% and at
+      // 80% looked identical. A small figure in the cell label now, tiered the
+      // same way the CONF column already is, so the two agree by construction.
+      // FP's cell skips it: the CONF column IS FP's confidence.
+      const confTag = (conf: number | null | undefined, stat: string): string => {
+        if (conf == null || !Number.isFinite(Number(conf))) return '';
+        const c = Math.round(Number(conf));
+        const tier = c >= 65 ? 'hi' : c >= 45 ? 'mid' : 'lo';
+        return `<small class="pcell-conf pcell-conf-${tier}" title="Model confidence in its ${stat} read for this fighter: ${c}%. Same scale and tiers as the CONF column, which shows the FP figure.">${c}</small>`;
+      };
+      const statCell = (lab: string, val: string, color: string, arrow: string, extra: string, book: string, valCls = '', mark = '', conf = '') =>
+        `<div class="pcell${extra}${mark ? ' has-split' : ''}"><span class="pcell-lab">${lab}${conf}${mark}</span>`
         + `<span class="pcell-val${valCls}" style="color:${color}">${val}<i>${arrow}</i></span>${book}</div>`;
       // GLOW-UP 264: both halves of a fight are on this board, and every sort
       // except CARD scatters them. Under EVIDENCE, Hernandez sits at row 6 and
@@ -16295,10 +16376,10 @@ function renderPredictionsHtml(
       const fightKey = [p.fighter.toLowerCase(), (p.opponent || '').toLowerCase()].sort().join('|');
       return `<div class="pred-row pr-${p.fantasy.lean}" data-jump="${p.fighter}" data-fightkey="${fightKey.replace(/"/g, '&quot;')}" title="Open fighter card">
         <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}</div></div></div>
-        ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line), '', splitMark('ss', p.ss.line, p.ss.lean))}
-        ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line), '', splitMark('ss_r1', r1.line, r1.lean)) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
-        ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line), '', splitMark('td', p.td.line, p.td.lean))}
-        ${statCell('FP', String(p.fantasy.line), fpColor, fpArrow, ' pcell-fp' + (p.fantasy.anchoredFrom != null ? ' is-anchored' : ''), bookCell(p.fighter, 'fp', p.fantasy.line), thinCls, splitMark('fp', p.fantasy.line, p.fantasy.lean) + anchorMark(p.fantasy))}
+        ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line) + heldChip('ss'), '', splitMark('ss', p.ss.line, p.ss.lean), confTag(p.ss.confidence, 'SS'))}
+        ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line) + heldChip('ss_r1'), '', splitMark('ss_r1', r1.line, r1.lean), confTag(r1.confidence, 'R1 SS')) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
+        ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line) + heldChip('td'), '', splitMark('td', p.td.line, p.td.lean), confTag(p.td.confidence, 'TD'))}
+        ${statCell('FP', String(p.fantasy.line), fpColor, fpArrow, ' pcell-fp' + (p.fantasy.anchoredFrom != null ? ' is-anchored' : ''), bookCell(p.fighter, 'fp', p.fantasy.line) + heldChip('fp'), thinCls, splitMark('fp', p.fantasy.line, p.fantasy.lean) + anchorMark(p.fantasy))}
         <div class="pconf pconf-${confTier}${confCapped ? ' is-capped' : ''}" title="${confTip.replace(/"/g, '&quot;')}"><span class="pcell-lab">CONF</span><span class="pconf-gauge">${confCells}</span><span class="pconf-n">${confWidth}<b>%</b></span></div>
         <div class="prail">${reasons}</div>
       </div>`;
@@ -16344,6 +16425,55 @@ function renderPredictionsHtml(
         + `${skewed ? '⚠ ' : ''}BOARD ${med > 0 ? '+' : ''}${med.toFixed(1)} <i>${above}/${fairGaps.length} above fair</i></span>`;
     }
 
+    // ── PREDICTIONS E3 (2026-09-11) · HOW WRONG THE MODEL WAS LAST CARD ──────
+    // Every learning cycle stores the mean absolute miss per stat, and the header
+    // never said it. "BOARD +17.1" tells you how far the model sits from the
+    // market; this tells you how far it sat from the RESULT last time, which is
+    // the number that says how much to trust the column you are reading. Against
+    // the previous cycle in the tooltip, so a drift is visible without opening
+    // the Learning panel. R1 SS is not in the summary yet; it is not invented.
+    // Own locals: latestLearn / prevLearn are declared further down this function
+    // and a const is not hoisted - tsc flagged the TDZ on the first cut.
+    const lastCycle = log.length > 0 ? log[log.length - 1] : null;
+    const prevCycle = log.length > 1 ? log[log.length - 2] : null;
+    let errChip = '';
+    if (lastCycle?.summary) {
+      // TWO misses exist and they answer different questions. `delta` is
+      // projection minus the fighter's ACTUAL number - for SS that is dominated
+      // by fight length (a first-round finish makes the miss the whole
+      // projection), and the first cut printed it: SS ±28.0, which reads as a
+      // broken model. `effectiveDelta` is projection minus the POSTED LINE -
+      // the learning signal since v40, and the one every column on this panel
+      // is compared against. The chip shows vs-line; the tooltip keeps vs-result
+      // so neither is hidden. Older cycles without effectiveDelta fall back to
+      // raw and say so.
+      type Stat3 = 'ss' | 'td' | 'fp';
+      const meanAbs = (cyc: LearningResult | null, pick: (r: LearningPredictionResult) => number | undefined): number | null => {
+        if (!cyc) return null;
+        const vals = cyc.predictions.map(pick).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+        return vals.length ? vals.reduce((a, b) => a + Math.abs(b), 0) / vals.length : null;
+      };
+      const vsLine = (cyc: LearningResult | null, st: Stat3) => meanAbs(cyc, r => r.effectiveDelta?.[st]);
+      const vsResult = (cyc: LearningResult | null, st: Stat3) => meanAbs(cyc, r => r.delta?.[st]);
+      const lineBased = (['ss', 'td', 'fp'] as Stat3[]).some(st => vsLine(lastCycle, st) != null);
+      const cur = (st: Stat3) => (lineBased ? vsLine(lastCycle, st) : vsResult(lastCycle, st));
+      const prv = (st: Stat3) => (lineBased ? vsLine(prevCycle, st) : vsResult(prevCycle, st));
+      const f1 = (v: number | null): string => v != null && Number.isFinite(v) ? v.toFixed(1) : '—';
+      const trend = (c: number | null, p: number | null): string => {
+        if (c == null || p == null) return '';
+        const a = Number(c.toFixed(1)), b = Number(p.toFixed(1));
+        return ` (${a === b ? '= ' : a < b ? '▼ from ' : '▲ from '}${f1(p)})`;
+      };
+      const parts = (['ss', 'td', 'fp'] as Stat3[]).map(st => `${st.toUpperCase()} ±${f1(cur(st))}${trend(cur(st), prv(st))}`).join(', ');
+      const raw = (['ss', 'td', 'fp'] as Stat3[]).map(st => `${st.toUpperCase()} ±${f1(vsResult(lastCycle, st))}`).join(', ');
+      const tip = `Mean absolute miss on ${lastCycle.event}, the last card the model was scored on, measured against the POSTED LINE (the same thing every column here is compared to): ${parts}. `
+        + (lineBased
+          ? `Against the fighters' actual results it was ${raw} - that figure is dominated by fight length (a first-round finish makes the SS miss the whole projection) and is not the one to read the columns by. `
+          : `This cycle predates vs-line scoring, so these are misses against actual results and run high on any card with early finishes. `)
+        + `Read each column against its own figure: a gap smaller than it is inside the noise. Full history in the Learning panel.`;
+      errChip = `<span class="pred-err" title="${tip.replace(/"/g, '&quot;')}">LAST CARD${lineBased ? '' : ' <i>vs result</i>'} <b>SS ±${f1(cur('ss'))}</b><b>TD ±${f1(cur('td'))}</b><b>FP ±${f1(cur('fp'))}</b></span>`;
+    }
+
     // The key dot carries the LANE'S OWN CLASS, so it inherits the same `color`
     // declaration the chips do. A legend swatch cannot drift from the chip it
     // describes when there is only one place the colour is written down.
@@ -16357,7 +16487,7 @@ function renderPredictionsHtml(
     predBody = `<div class="pred-bar">
       <button id="predictorGenerateBtn" class="btn btn-sm pred-gen">⚡ Generate Predictions</button>
       <span class="pred-age">Generated ${agoLabel}${latest.settled ? ' · settled' : ''}</span>
-      ${modelChip}${boardChip}
+      ${modelChip}${boardChip}${errChip}
       <span class="pred-sortbar">
         <span class="pred-sortlab">SORT</span>
         ${sortBtn('card', 'CARD', 'Fight order, main event down — the order the night runs in')}
@@ -19477,7 +19607,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     }
   }
   _cachedLearningLog = await PropLinePredictorService.getLearningLog();
-  const predictionsHtml = renderPredictionsHtml(allRows, cSec);
+  // E1: this card's placed legs, from the store loaded above - not the
+  // Best Picks view's cache, which may not be hydrated yet.
+  const placedForCard = ((): BestPicksPlacedRecord[] => {
+    const raw = result[STORAGE_BEST_PICKS_PLACED_KEY];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+    const evMap = (raw as Record<string, unknown>)[bestPicksEventKey()];
+    return evMap && typeof evMap === 'object' ? Object.values(evMap as Record<string, BestPicksPlacedRecord>).filter(v => v && typeof v === 'object') : [];
+  })();
+  const predictionsHtml = renderPredictionsHtml(allRows, cSec, placedForCard);
 
   const calibBody = calibCurveHtml
     ? calibCurveHtml

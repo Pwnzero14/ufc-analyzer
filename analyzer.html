@@ -32283,6 +32283,71 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   margin-left: 3px; font-size: 8px; vertical-align: 1px;
   text-shadow: 0 0 6px rgba(255,180,84,0.85);
 }
+/* ── PREDICTIONS E1 · HELD — the cells you have a leg on ──────────────────
+   Stacks under the book strip (the cell is a flex column). The label is
+   chrome; the side glyphs take the direction lane; the line is ink. The cell
+   itself gets a hairline ring so a held prop reads across the row before the
+   chip is read. No verdict colour: whether the model is with you or against
+   you is in the tooltip, in words. */
+.pcell-held {
+  display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: baseline;
+  column-gap: 5px; row-gap: 1px;
+  margin-top: 2px; padding: 1px 5px; border-radius: 3px;
+  font-family: 'JetBrains Mono', monospace; font-size: 8px; font-weight: 700;
+  letter-spacing: 0.03em; cursor: help;
+  color: rgba(244,247,255,0.88);
+  background: rgba(86,195,255,0.07);
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,0.28);
+  max-width: 100%;
+  /* WRAPS, never clips: an ellipsis here hid the very lines the chip is for. */
+}
+.pcell-held em { font-style: normal; white-space: nowrap; }
+.pcell-held b { font-weight: 800; font-size: 7px; letter-spacing: 0.12em; color: rgba(86,195,255,0.9); margin-right: 2px; }
+.pcell-held i { font-style: normal; font-size: 7px; margin-right: 1px; }
+.pcell-held i.ov { color: var(--green, #6ee7a8); }
+.pcell-held i.un { color: var(--red, #ff8fa3); }
+.pcell:has(.pcell-held) { border-color: rgba(86,195,255,0.30); }
+
+/* ── PREDICTIONS E2 · per-stat confidence, in the cell label ─────────────
+   Same tiers as the CONF column (>=65 / >=45 / below) so a reader carries
+   one scale across the row. Small and after the label: the projection is
+   the fact, this is how much to trust it. */
+.pcell-conf {
+  display: inline-block; margin-left: 4px; padding: 0 3px; border-radius: 2px;
+  font-family: 'JetBrains Mono', monospace; font-size: 7px; font-weight: 700;
+  letter-spacing: 0.02em; vertical-align: 1px; cursor: help;
+  color: var(--text3, #6c7a99);
+  background: rgba(255,255,255,0.04);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+  font-variant-numeric: tabular-nums;
+}
+.pcell-conf-hi  { color: var(--green, #6ee7a8); box-shadow: inset 0 0 0 1px rgba(38,208,124,0.28); }
+.pcell-conf-mid { color: var(--amber, #ffb454); box-shadow: inset 0 0 0 1px rgba(255,180,84,0.28); }
+.pcell-conf-lo  { color: var(--red, #ff8fa3);   box-shadow: inset 0 0 0 1px rgba(255,91,120,0.28); }
+
+/* ── PREDICTIONS E3 · last card's mean miss per stat, on the header ───────
+   Sits beside BOARD in the same rhythm. Neutral: an error figure is a fact
+   about the model, not a verdict on any row. */
+.pred-err {
+  display: inline-flex; align-items: baseline; gap: 7px;
+  margin-left: 8px; padding: 2px 8px; border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700;
+  letter-spacing: 0.06em; white-space: nowrap; cursor: help;
+  color: var(--text3, #6c7a99);
+  background: rgba(255,255,255,0.03);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.10);
+}
+.pred-err i { font-style: normal; font-weight: 600; opacity: 0.7; letter-spacing: 0.02em; }
+.pred-err b { font-weight: 700; letter-spacing: 0.02em; color: var(--text2, #99a8c8); font-variant-numeric: tabular-nums; }
+
+/* ── PREDICTIONS E4 · the fighter's own track record, in the HISTORY lane ──
+   Inherits pf-hist's colour so the legend needs no new entry; the two
+   said→did pairs are the only extra structure. */
+.pred-factor.pf-track { display: inline-flex; align-items: baseline; gap: 6px; }
+.pred-factor.pf-track b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pred-factor.pf-track i { font-style: normal; opacity: 0.6; font-size: 8px; }
+.pred-row:hover .pcell:has(.pcell-held) { border-color: rgba(86,195,255,0.48); }
+
 .pcell.has-split { border-color: rgba(255,180,84,0.32); }
 
 /* MODEL v30: an FP chip whose gap is measured against the FAIR line rather than
