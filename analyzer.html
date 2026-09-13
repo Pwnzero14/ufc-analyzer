@@ -32885,7 +32885,14 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .plg-leg > * { min-width: 0; }
 .plc-name {
   font-weight: 600; color: var(--text1, #e8eefc);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* Flex so the NAME ellipsizes but the money chip (.plc-money) always renders
+     in full — it used to sit inside this cell's overflow:hidden and get its
+     trailing digits clipped ($100 -> $10). Name clips (recoverable, title),
+     money never does. */
+  display: flex; align-items: baseline; min-width: 0;
+}
+.plc-name > .plc-nm {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto;
 }
 .plg-leg .bps-line { text-align: right; }
 .plg-leg .bps-vs   { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
