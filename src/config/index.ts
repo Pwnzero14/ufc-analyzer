@@ -732,7 +732,9 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 // v45: FP thin-history shrinkage in the LEAN engine (the predictor already
 // shrinks separately — see [[project_fp_predictor_regression_to_mean]]).
 // v46: that shrinkage extended to PrizePicks, against its own measured mean.
-export const MODEL_VERSION = 46;
+// v47: moneyline shades EVERY fighter's FP line (pair-normalised, K=25 with history,
+//      50 at debut) — see PropLinePredictorService.applyMoneylineShade.
+export const MODEL_VERSION = 47;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */

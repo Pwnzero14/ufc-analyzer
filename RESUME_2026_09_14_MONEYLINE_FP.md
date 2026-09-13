@@ -1,7 +1,40 @@
 # RESUME — Moneyline in the Fantasy line prediction for EVERY fighter
 
 **Branch:** `feature/sleek-theme-v1` (synced with `master` and both origins as of 2026-09-13).
-**Model:** `MODEL_VERSION = 46` in `src/config/index.ts:735`.
+**Model:** `MODEL_VERSION = 47` in `src/config/index.ts` (was 46 when this doc was written).
+
+---
+
+## STATUS 2026-09-13 evening — SHIPPED as MODEL v47
+
+`PropLinePredictorService.applyMoneylineShade` now shades EVERY fighter's FP by
+`K × (p − 0.5)`, p = win probability normalised over the pair (vig cancels, the two
+sides are exact opposites, midpoint preserved). K = 25 with ≥3 fights of history,
+ramping to 50 at debut; cap ±15; floor 5. Runs after the book prior and BEFORE the FP
+market anchor, so the ±15 anchor still bounds the finished line once lines post. The
+debut split keeps SS / R1 SS only. `PropPrediction.moneyline` and the learning-log row
+now carry the price so future cycles can be scored by role directly.
+
+**Measured, not assumed** (`node dev/fp_moneyline_residual.js`, backup 2026-09-13):
+predicted − posted FP, last 10 cycles, by the board's role tag —
+heavy fav −16.5 · fav −4.3 · pick'em −1.5 · dog −5.5 · heavy dog +2.6 (n=196).
+The +16 debut gap was there on fighters WITH history; the record did not encode it.
+Replay sweep: K=0 MAE 16.67 / fav-dog gap −8.4 → K=25-30 MAE ≈15.75 / gap ≈ 0 →
+K=50 MAE 16.06 / gap +10.5. n≥3 rows alone: MAE 15.84 → 14.75. No double-count.
+
+**Correction to the earlier probe reading:** only the last 2 cycles carry
+`marketTarget` (line-targeted rows). The "FP bias +0.1, n≈411" figure mixed those with
+older rows whose `effectiveDelta` is result-based — it was never a vs-line number.
+Against the ARCHIVED posted line (the dev script's join) the all-cycles FP bias is
+≈ −8, dominated by pre-v30 cycles; per-cycle it has been near 0 since Nurmagomedov.
+
+**Next:** regenerate the 331 board (needs the real extension — the shade reads
+`fight_odds_moneyline`), eyeball a heavy-favourite row for the `ML +x.x` chip in the
+correction lane, then after 331 settles run the v47 addendum at the bottom of
+`snippets/2026-09-13_predictor_bias_probe.js` — fav bias well below dog bias means
+K=25 is too weak, the reverse too strong.
+
+---
 
 ---
 

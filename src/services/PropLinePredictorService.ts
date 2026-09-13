@@ -561,13 +561,19 @@ export class PropLinePredictorService {
    * prior — this separates two debutants without moving the level of the fight — and
    * ONLY when the fighter has no history, since a fighter with a record already encodes
    * their level and would be double-counted.
+   *
+   * MODEL v47: that double-count assumption was MEASURED and it held for SS but not for
+   * FP — FP now goes through applyMoneylineShade for every fighter, and this split only
+   * carries SS and R1 SS.
    */
   // TD is deliberately ABSENT. Its measured favourite-underdog gap is 0.2, which is
   // SMALLER than the 0.5 grid TD lines are posted on — a ±0.1 nudge on a prop that only
   // takes 0.5 / 1.5 / 2.5 cannot express itself, and the floor at 0.5 then breaks the
   // midpoint symmetry the other three keep (replayed: fav 0.6 / dog 0.5, midpoint 0.6
   // against a 0.5 base). A gap under the grid resolution is not a signal you can post.
-  static readonly DEBUT_ML_GAP: Record<string, number> = { ss: 13.4, ss_r1: 4.7, fp: 16.0 };
+  // MODEL v47: FP is no longer here either — every fighter's FP takes the price via
+  // applyMoneylineShade below, debutants included, so the debut split is SS / R1 SS only.
+  static readonly DEBUT_ML_GAP: Record<string, number> = { ss: 13.4, ss_r1: 4.7 };
 
   static applyDebutMoneylineSplit(
     pred: PropPrediction,
@@ -594,8 +600,84 @@ export class PropLinePredictorService {
     return {
       ...pred,
       ss: bump(pred.ss, 'ss', 1)!,
-      fantasy: bump(pred.fantasy, 'fp', 5)!,
       ss_r1: bump(pred.ss_r1, 'ss_r1', 1),
+    };
+  }
+
+  /**
+   * MODEL v47 — the moneyline shades EVERY fighter's FP line, not just debutants.
+   *
+   * FP is finish-weighted: the win bonus (30-90 by round) dominates the line, and a
+   * book prices that bonus at the fighter's win probability — which is the moneyline.
+   * A fighter's own FP history averages the bonuses they collected in PAST fights, so
+   * it carries their past win rate, not THIS fight's price. The gap showed up cleanly
+   * when the stored predictions were scored against the archived posted line by the
+   * role tag the board recorded at the time (dev/fp_moneyline_residual.js, backup of
+   * 2026-09-13, last 10 cycles, n=196): predicted − posted ran
+   *     heavy favourite −16.5   favourite −4.3   pick'em −1.5   underdog −5.5   heavy underdog +2.6
+   * i.e. the model sat ~19 FP too LOW on heavy favourites relative to heavy underdogs,
+   * and the effect scaled with the price. That is the v43 debut gap (+16) showing up
+   * on fighters WITH history — the record does not encode it after all.
+   *
+   * Shape: `K × (p − 0.5)`, where p is the fighter's win probability NORMALISED OVER
+   * THE PAIR (own implied / (own + opponent implied)), so the vig cancels and the two
+   * sides' shades are exact opposites — the pair's midpoint stays where the model put
+   * it, the same midpoint-preserving rule the debut split keeps. A −110/−110 fight
+   * shades nobody; a −350/+300 fight moves each side ~±6.
+   *
+   * K was fitted on the same replay, not assumed: sweeping K over the rows
+   *     K=0  MAE 16.67  fav/dog gap −8.4  |  K=20 15.81 / −0.8  |  K=30 15.73 / +2.9  |  K=50 16.06 / +10.5
+   * MAE bottoms out around 25-30 and the favourite/underdog residual gap crosses zero
+   * near 25, so 25 is the history strength. It is HALF of the ~50 the scoring table
+   * implies (E[win bonus] ≈ 50 × p) — the missing half is what a record already carries
+   * (good fighters post higher lines), which is exactly the double-count the old
+   * `hasHistory` gate feared. Fighters with fewer than 3 fights have less of it (below
+   * three fights their own FP average is worse than the league mean — see the FP
+   * shrinkage note), so K ramps from 50 at no history down to 25 at three: a debutant
+   * at typical odds lands near the ±8 the flat debut split used to give.
+   * Checked separately on the n≥3 rows the gate used to protect: MAE 15.84 → 14.75.
+   */
+  static readonly FP_ML_SHADE_K_HISTORY = 25;
+  static readonly FP_ML_SHADE_K_DEBUT = 50;
+  static readonly FP_ML_SHADE_CAP = 15;
+
+  static impliedWinProb(ml: number): number {
+    return ml < 0 ? Math.abs(ml) / (Math.abs(ml) + 100) : 100 / (ml + 100);
+  }
+
+  static applyMoneylineShade(
+    pred: PropPrediction,
+    moneyline: number | null | undefined,
+    opponentMoneyline: number | null | undefined,
+    historyCount: number,
+  ): PropPrediction {
+    const ml = Number(moneyline);
+    const sp = pred.fantasy;
+    if (!Number.isFinite(ml) || ml === 0 || !sp || !Number.isFinite(sp.line)) return pred;
+    const own = this.impliedWinProb(ml);
+    const oppMl = Number(opponentMoneyline);
+    const opp = Number.isFinite(oppMl) && oppMl !== 0 ? this.impliedWinProb(oppMl) : null;
+    // Pair-normalised win probability. With no opponent price the vigged own number
+    // stands in — a small upward drift on both sides, better than dropping the signal.
+    const p = opp != null ? own / (own + opp) : own;
+    const n = Math.max(0, Math.floor(historyCount));
+    const ramp = Math.max(0, Math.min(1, (3 - n) / 3)); // 1 at no history → 0 at three fights
+    const k = this.FP_ML_SHADE_K_HISTORY + (this.FP_ML_SHADE_K_DEBUT - this.FP_ML_SHADE_K_HISTORY) * ramp;
+    const shade = Math.max(-this.FP_ML_SHADE_CAP, Math.min(this.FP_ML_SHADE_CAP, k * (p - 0.5)));
+    const before = sp.line;
+    const after = round1(Math.max(5, before + shade));
+    if (after === before) return { ...pred, moneyline: ml };
+    const role = ml < 0 ? 'favourite' : 'underdog';
+    const fmtMl = (v: number): string => `${v > 0 ? '+' : ''}${v}`;
+    const weight = n === 0 ? 'no history, full weight' : n < 3 ? `${n} fight${n === 1 ? '' : 's'} of history, partial weight` : 'history carries about half of this already, so half weight';
+    const reason = `Moneyline shade ${shade >= 0 ? '+' : ''}${shade.toFixed(1)}: ${role} at ${fmtMl(ml)}` +
+      `${opp != null ? ` vs ${fmtMl(oppMl)}` : ''} → ${(p * 100).toFixed(0)}% to win (pair-normalised). ` +
+      `Books price the win bonus at that probability; ${weight} (K=${k.toFixed(0)} × (p − 0.5)). ` +
+      `Opposite shade on the opponent keeps the pair's midpoint → ${before.toFixed(1)}→${after.toFixed(1)}`;
+    return {
+      ...pred,
+      moneyline: ml,
+      fantasy: { ...sp, line: after, reasons: [...sp.reasons, reason] },
     };
   }
 
@@ -1694,7 +1776,7 @@ export class PropLinePredictorService {
         fp: tFP.target - predicted.fp,
       };
 
-      results.push({ fighter: pred.fighter, weightClass: pred.weightClass, predicted, actual, delta, effectiveDelta, marketTarget, targetKind });
+      results.push({ fighter: pred.fighter, weightClass: pred.weightClass, predicted, actual, delta, effectiveDelta, marketTarget, targetKind, moneyline: pred.moneyline ?? null });
 
       // Update fighter trend with sample-count-adaptive learning rate.
       // α = clamp(1 / (n+2), 0.10, 0.50) where n is pre-update sampleCount.

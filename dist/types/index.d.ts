@@ -325,6 +325,10 @@ export interface PropPrediction {
     fantasy: StatPrediction;
     /** MODEL v42. Optional: predictions generated before v42 have no R1 SS. */
     ss_r1?: StatPrediction;
+    /** MODEL v47 — the American moneyline the FP shade read at generation time. Stored
+     *  so the learning cycle can score the prediction BY PRICE ROLE later, when the odds
+     *  map has already flipped to the next card. Absent before v47. */
+    moneyline?: number | null;
 }
 export interface PredictionEvent {
     event: string;
@@ -408,6 +412,9 @@ export interface LearningPredictionResult {
         td: string;
         fp: string;
     };
+    /** MODEL v47 — moneyline carried from the prediction, so favourite/underdog residual
+     *  can be measured straight off the log instead of joined from snapshot tags. */
+    moneyline?: number | null;
 }
 /** One cell of the posted-line backtest. */
 export interface BacktestCell {

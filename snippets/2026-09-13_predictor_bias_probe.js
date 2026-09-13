@@ -49,3 +49,22 @@
   }
   console.log(L.join('\n'));
 })();
+
+/*
+ * MODEL v47 addendum — FP residual by moneyline role. Log rows written by v47+ carry
+ * `moneyline`; older rows do not (join them via snapshot tags with
+ * dev/fp_moneyline_residual.js instead). Paste after the block above.
+ */
+(async () => {
+  'use strict';
+  const all = await new Promise((r) => chrome.storage.local.get(['prop_predictor_learning_log_v1'], r));
+  const log = Array.isArray(all['prop_predictor_learning_log_v1']) ? all['prop_predictor_learning_log_v1'] : [];
+  const rows = log.flatMap((c) => (c.predictions || [])).filter((r) => typeof r.moneyline === 'number' && r.marketTarget && typeof r.marketTarget.fp === 'number' && typeof r.predicted?.fp === 'number');
+  const role = (ml) => (ml <= -250 ? 'heavy fav' : ml < 0 ? 'fav' : ml >= 250 ? 'heavy dog' : 'dog');
+  const by = {};
+  for (const r of rows) (by[role(r.moneyline)] = by[role(r.moneyline)] || []).push(r.predicted.fp - r.marketTarget.fp);
+  const L = [`=== FP residual (predicted - posted) by moneyline role, v47+ rows only (n=${rows.length}) ===`];
+  for (const k of ['heavy fav', 'fav', 'dog', 'heavy dog']) { const xs = by[k] || []; const m = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN; L.push(`  ${k.padEnd(10)} bias ${m >= 0 ? '+' : ''}${m.toFixed(2)}  (n=${xs.length})`); }
+  L.push('  A favourite bias well below the underdog bias = the K=25 shade is too weak; the reverse = too strong.');
+  console.log(L.join('\n'));
+})();
