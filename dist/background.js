@@ -1292,12 +1292,9 @@ async function _fetchAndSettleFromUFCStats(opts) {
                 // there), and the write loop will rename the persisted rows to match.
                 const canonicalEvent = (matchedEntry.name && matchedEntry.name.trim()) ? matchedEntry.name.trim() : archiveEvent;
                 const settleEvent = canonicalEvent;
-                if (_normEvent(canonicalEvent) !== _normEvent(archiveEvent)) {
+                const doCanon = _normEvent(canonicalEvent) !== _normEvent(archiveEvent);
+                if (doCanon) {
                     eventCanonical.set(_normEvent(archiveEvent), canonicalEvent);
-                    for (const row of archive) {
-                        if (_normEvent(String(row.event || '')) === _normEvent(archiveEvent))
-                            row.event = canonicalEvent;
-                    }
                     console.log(`[UFC Settle] Canonicalising "${archiveEvent}" -> "${canonicalEvent}"`);
                 }
                 // Build last-name → UFCStats result lookup for the matched card
@@ -1318,6 +1315,15 @@ async function _fetchAndSettleFromUFCStats(opts) {
                 // look them up in the card results by last name, then settle.
                 const archiveFighters = [...new Set(unresolved.filter(r => r.event === archiveEvent).map(r => r.fighter))];
                 console.log(`[UFC Settle] Fallback: ${archiveFighters.length} fighters stored under "${archiveEvent}"`);
+                // Rename AFTER the fighter count (unresolved references these row objects, so
+                // renaming first made the count read 0). Now applyResult(settleEvent) matches
+                // the renamed rows and keys resolvedKeys under the canonical name.
+                if (doCanon) {
+                    for (const row of archive) {
+                        if (_normEvent(String(row.event || '')) === _normEvent(archiveEvent))
+                            row.event = canonicalEvent;
+                    }
+                }
                 for (const archiveName of archiveFighters) {
                     const last = archiveName.trim().split(/\s+/).pop()?.toLowerCase();
                     const f = last ? cardLastNameMap.get(last) : undefined;
