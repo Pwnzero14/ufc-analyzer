@@ -906,6 +906,18 @@ async function _fetchAndSettleFromUFCStats(opts) {
         // card) that can never settle — purge it in the final write so it stops re-haunting the count.
         const _surname = (s) => _baseNorm(String(s || '')).split(' ').filter(Boolean).pop() || '';
         const eventRosterSurnames = new Map(); // normEvent -> surnames present on the card
+        // GLOW-UP 2026-09-13 — SETTLE CANONICALISES A MIS-DERIVED CARD NAME.
+        // The scraper archived Noche's props under a PRELIM's headline ("UFC Fight
+        // Night: Brandon Moreno vs Joseph Morales") while the placed ledger and
+        // UFCStats both call it "Noche UFC: Silva vs. Delgado". Settle already
+        // matches the two by roster, so it is the one place that KNOWS they are the
+        // same card — and it was writing results back under the wrong name, leaving
+        // the ledger unable to grade. This maps normalised-scrape-name -> canonical
+        // UFCStats name; the fallback fills it, applyResult writes under the canonical
+        // name, and the write loop renames the persisted rows. Every settle re-heals
+        // it, so the startup re-archive churn that reverts a one-off manual rename
+        // cannot win.
+        const eventCanonical = new Map(); // normScrapeName -> canonical event name
         // Bulk apply: set result on matching archive records in-memory (no per-call read-modify-write).
         // Returns number of records updated.
         /**
@@ -1110,7 +1122,7 @@ async function _fetchAndSettleFromUFCStats(opts) {
                 await new Promise(r => setTimeout(r, 250));
             }
             console.log(`[UFC Settle] Parsed ${allFightResults.length} fighter results from ${fightUrls.length} fights`);
-            matchedEventCache.push({ date: match.date, results: allFightResults });
+            matchedEventCache.push({ date: match.date, name: match.name, results: allFightResults });
             // Record this event's actual roster (by surname) so foreign unresolved rows can be purged.
             {
                 const surnames = new Set();
@@ -1254,7 +1266,7 @@ async function _fetchAndSettleFromUFCStats(opts) {
                                     results.push(...await fetchFightDetails(fightUrl));
                                     await new Promise(r => setTimeout(r, 250));
                                 }
-                                entry = { date: ev.date, results };
+                                entry = { date: ev.date, name: ev.name, results };
                                 fetchedEventCache.set(cacheKey, entry);
                                 console.log(`[UFC Settle] Fallback fetched event "${ev.name}" (${results.length} fighters)`);
                             }
@@ -1274,6 +1286,20 @@ async function _fetchAndSettleFromUFCStats(opts) {
                     continue;
                 }
                 console.log(`[UFC Settle] Fallback matched "${archiveEvent}" via fighter surname lookup`);
+                // Canonicalise: settle has authoritatively matched this scrape name to a real
+                // UFCStats event. Record the mapping, rename the in-memory archive rows now so
+                // applyResult writes under the canonical name (and its resolvedKeys are keyed
+                // there), and the write loop will rename the persisted rows to match.
+                const canonicalEvent = (matchedEntry.name && matchedEntry.name.trim()) ? matchedEntry.name.trim() : archiveEvent;
+                const settleEvent = canonicalEvent;
+                if (_normEvent(canonicalEvent) !== _normEvent(archiveEvent)) {
+                    eventCanonical.set(_normEvent(archiveEvent), canonicalEvent);
+                    for (const row of archive) {
+                        if (_normEvent(String(row.event || '')) === _normEvent(archiveEvent))
+                            row.event = canonicalEvent;
+                    }
+                    console.log(`[UFC Settle] Canonicalising "${archiveEvent}" -> "${canonicalEvent}"`);
+                }
                 // Build last-name → UFCStats result lookup for the matched card
                 const cardLastNameMap = new Map();
                 const fbSurnames = new Set();
@@ -1287,7 +1313,7 @@ async function _fetchAndSettleFromUFCStats(opts) {
                         fbSurnames.add(s);
                 }
                 if (fbSurnames.size)
-                    eventRosterSurnames.set(_normEvent(archiveEvent), fbSurnames);
+                    eventRosterSurnames.set(_normEvent(settleEvent), fbSurnames);
                 // Iterate fighters actually stored in the archive under this sub-event,
                 // look them up in the card results by last name, then settle.
                 const archiveFighters = [...new Set(unresolved.filter(r => r.event === archiveEvent).map(r => r.fighter))];
@@ -1303,18 +1329,18 @@ async function _fetchAndSettleFromUFCStats(opts) {
                     const fp = computeFP({ sigStrikes: f.ss, totalStrikes: f.totalStr, td: f.td, kd: f.kd, rev: f.rev, ctrlSecs: f.ctrlSecs, timeSecs: Math.round(f.fightTimeMins * 60), won: f.won, method: f.method, round: f.round });
                     const fpPP = computeFP_PP({ sigStrikes: f.ss, td: f.td, kd: f.kd, sub: f.sub, won: f.won, method: f.method, round: f.round });
                     const ctrlMins = Math.round((f.ctrlSecs / 60) * 100) / 100;
-                    const n = applyResult([archiveName], archiveEvent, 'SS', f.ss)
-                        + applyResult([archiveName], archiveEvent, 'SS_R1', f.ssR1)
-                        + applyResult([archiveName], archiveEvent, 'ss_body', f.ssBody)
-                        + applyResult([archiveName], archiveEvent, 'ss_leg', f.ssLeg)
-                        + applyResult([archiveName], archiveEvent, 'TD', f.td)
-                        + applyResult([archiveName], archiveEvent, 'KD', f.kd)
-                        + applyResult([archiveName], archiveEvent, 'Fantasy', fp)
-                        + applyResult([archiveName], archiveEvent, 'Fantasy_PP', fpPP)
-                        + applyResult([archiveName], archiveEvent, 'FightTime', f.fightTimeMins)
-                        + applyResult([archiveName], archiveEvent, 'ctrl', ctrlMins);
+                    const n = applyResult([archiveName], settleEvent, 'SS', f.ss)
+                        + applyResult([archiveName], settleEvent, 'SS_R1', f.ssR1)
+                        + applyResult([archiveName], settleEvent, 'ss_body', f.ssBody)
+                        + applyResult([archiveName], settleEvent, 'ss_leg', f.ssLeg)
+                        + applyResult([archiveName], settleEvent, 'TD', f.td)
+                        + applyResult([archiveName], settleEvent, 'KD', f.kd)
+                        + applyResult([archiveName], settleEvent, 'Fantasy', fp)
+                        + applyResult([archiveName], settleEvent, 'Fantasy_PP', fpPP)
+                        + applyResult([archiveName], settleEvent, 'FightTime', f.fightTimeMins)
+                        + applyResult([archiveName], settleEvent, 'ctrl', ctrlMins);
                     if (n > 0) {
-                        console.log(`[UFC Settle] Fallback settled ${archiveName} (→${f.name}) under "${archiveEvent}"`);
+                        console.log(`[UFC Settle] Fallback settled ${archiveName} (→${f.name}) under "${settleEvent}"`);
                         settled++;
                     }
                 }
@@ -1334,6 +1360,13 @@ async function _fetchAndSettleFromUFCStats(opts) {
             await PropArchiveService.mutate((freshArchive) => {
                 const kept = [];
                 for (const row of freshArchive) {
+                    // Canonicalise the persisted event name first, so the resolvedKeys re-apply
+                    // (keyed on the canonical name) matches and the row lands under the real card.
+                    if (eventCanonical.size) {
+                        const canon = eventCanonical.get(_normEvent(String(row.event || '')));
+                        if (canon && String(row.event) !== canon)
+                            row.event = canon;
+                    }
                     const lineOk = Number.isFinite(Number(row.line)) && Number(row.line) > 0;
                     const hasResult = Number.isFinite(Number(row.result));
                     // Purge foreign ghosts: an unresolved row under an event we just graded, whose fighter
