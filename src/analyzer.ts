@@ -15728,7 +15728,9 @@ const FACTOR_LANES: Array<{ cls: string; label: string; test: RegExp }> = [
   // and the legend is derived from lanes actually drawn — so reusing pf-cal adds
   // no legend entry. It matched NOTHING before (^Book prior does not cover it),
   // so the chip drew with no lane class at all.
-  { cls: 'pf-cal',      label: 'correction', test: /^FP cal|^Book (prior|calibration)|^Trend|^Debut split/i },
+  // MODEL v47: the every-fighter moneyline shade is the same kind of post-hoc
+  // level correction as the debut split it grew out of, so it shares the lane.
+  { cls: 'pf-cal',      label: 'correction', test: /^FP cal|^Book (prior|calibration)|^Trend|^Debut split|^Moneyline shade/i },
   // Legacy: pre-v29 boards only.
   { cls: 'pf-duration', label: 'duration',   test: /^Duration adj/ },
   // Anchored so it cannot swallow `Opp adj: x1.09 (... Finish synergy ...)`, an
@@ -15758,6 +15760,8 @@ const SHRINK_LANE = { cls: 'pred-factor-shrink', label: 'shrink' };
 // number printed twice on the same row.
 const FACTOR_SHORT: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/^Debut split ([+-][\d.]+)/,                  m => `DEBUT ${m[1]}`],
+  // MODEL v47. Signed shade only; the price and weighting stay on the title.
+  [/^Moneyline shade ([+-][\d.]+)/,              m => `ML ${m[1]}`],
   [/^No history/i,                              () => 'NO HISTORY'],
   [/^Clamped to historic range:\s*(.+)$/i,      m => `CLAMP ${m[1]!.replace('-', '–')}`],
   // MODEL v31. The chip carries what the MODEL said; the FP cell beside it already
@@ -15875,6 +15879,17 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     let p2 = PropLinePredictorService.predictFighter(
       pair.f2, pair.f1, f2DB, f1DB, rounds, weights, f2Trend, pair.weightClass, f2Book, marketFt(pair.f2), mktMin(pair.f2),
     );
+    // ── MODEL v47 — FP takes the price for EVERY fighter, opposite shades per side ──
+    // Pair-normalised, so the fight's midpoint is untouched; strength ramps down from
+    // debut to three fights of history. See applyMoneylineShade for the measurement.
+    // Runs BEFORE the market anchor on purpose: before lines drop it carries in full
+    // (the anchor is inert with nothing posted), and once they do the anchor's ±15
+    // still bounds the finished line against the book — the shade can never push a
+    // row further from the posted number than the cap allows.
+    const ml1 = resolveMoneylineFromMap(pair.f1);
+    const ml2 = resolveMoneylineFromMap(pair.f2);
+    p1 = PropLinePredictorService.applyMoneylineShade(p1, ml1, ml2, f1DB?.history?.length ?? 0);
+    p2 = PropLinePredictorService.applyMoneylineShade(p2, ml2, ml1, f2DB?.history?.length ?? 0);
     // MODEL v31: pull the fantasy number toward the fair line before it is stored.
     // Done HERE rather than inside the predictor because this is where the posted
     // lines live, and done BEFORE the save so that Best Picks, EV and the parlay
@@ -15914,9 +15929,9 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
 
     // ── MODEL v43 · SUGGESTION 4 — debut-vs-debut fights were perfect mirrors ─────
     // Applied LAST so it separates the final numbers rather than being washed out by
-    // the anchor above. Only fires when the fighter has no history at all.
-    p1 = PropLinePredictorService.applyDebutMoneylineSplit(p1, resolveMoneylineFromMap(pair.f1), !!(f1DB?.history?.length));
-    p2 = PropLinePredictorService.applyDebutMoneylineSplit(p2, resolveMoneylineFromMap(pair.f2), !!(f2DB?.history?.length));
+    // the anchor above. Only fires when the fighter has no history at all (SS / R1 SS).
+    p1 = PropLinePredictorService.applyDebutMoneylineSplit(p1, ml1, !!(f1DB?.history?.length));
+    p2 = PropLinePredictorService.applyDebutMoneylineSplit(p2, ml2, !!(f2DB?.history?.length));
 
     predictions.push(p1, p2);
   }

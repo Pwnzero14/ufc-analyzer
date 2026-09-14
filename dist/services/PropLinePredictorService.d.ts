@@ -137,9 +137,51 @@ export declare class PropLinePredictorService {
      * prior — this separates two debutants without moving the level of the fight — and
      * ONLY when the fighter has no history, since a fighter with a record already encodes
      * their level and would be double-counted.
+     *
+     * MODEL v47: that double-count assumption was MEASURED and it held for SS but not for
+     * FP — FP now goes through applyMoneylineShade for every fighter, and this split only
+     * carries SS and R1 SS.
      */
     static readonly DEBUT_ML_GAP: Record<string, number>;
     static applyDebutMoneylineSplit(pred: PropPrediction, moneyline: number | null | undefined, hasHistory: boolean): PropPrediction;
+    /**
+     * MODEL v47 — the moneyline shades EVERY fighter's FP line, not just debutants.
+     *
+     * FP is finish-weighted: the win bonus (30-90 by round) dominates the line, and a
+     * book prices that bonus at the fighter's win probability — which is the moneyline.
+     * A fighter's own FP history averages the bonuses they collected in PAST fights, so
+     * it carries their past win rate, not THIS fight's price. The gap showed up cleanly
+     * when the stored predictions were scored against the archived posted line by the
+     * role tag the board recorded at the time (dev/fp_moneyline_residual.js, backup of
+     * 2026-09-13, last 10 cycles, n=196): predicted − posted ran
+     *     heavy favourite −16.5   favourite −4.3   pick'em −1.5   underdog −5.5   heavy underdog +2.6
+     * i.e. the model sat ~19 FP too LOW on heavy favourites relative to heavy underdogs,
+     * and the effect scaled with the price. That is the v43 debut gap (+16) showing up
+     * on fighters WITH history — the record does not encode it after all.
+     *
+     * Shape: `K × (p − 0.5)`, where p is the fighter's win probability NORMALISED OVER
+     * THE PAIR (own implied / (own + opponent implied)), so the vig cancels and the two
+     * sides' shades are exact opposites — the pair's midpoint stays where the model put
+     * it, the same midpoint-preserving rule the debut split keeps. A −110/−110 fight
+     * shades nobody; a −350/+300 fight moves each side ~±6.
+     *
+     * K was fitted on the same replay, not assumed: sweeping K over the rows
+     *     K=0  MAE 16.67  fav/dog gap −8.4  |  K=20 15.81 / −0.8  |  K=30 15.73 / +2.9  |  K=50 16.06 / +10.5
+     * MAE bottoms out around 25-30 and the favourite/underdog residual gap crosses zero
+     * near 25, so 25 is the history strength. It is HALF of the ~50 the scoring table
+     * implies (E[win bonus] ≈ 50 × p) — the missing half is what a record already carries
+     * (good fighters post higher lines), which is exactly the double-count the old
+     * `hasHistory` gate feared. Fighters with fewer than 3 fights have less of it (below
+     * three fights their own FP average is worse than the league mean — see the FP
+     * shrinkage note), so K ramps from 50 at no history down to 25 at three: a debutant
+     * at typical odds lands near the ±8 the flat debut split used to give.
+     * Checked separately on the n≥3 rows the gate used to protect: MAE 15.84 → 14.75.
+     */
+    static readonly FP_ML_SHADE_K_HISTORY = 25;
+    static readonly FP_ML_SHADE_K_DEBUT = 50;
+    static readonly FP_ML_SHADE_CAP = 15;
+    static impliedWinProb(ml: number): number;
+    static applyMoneylineShade(pred: PropPrediction, moneyline: number | null | undefined, opponentMoneyline: number | null | undefined, historyCount: number): PropPrediction;
     static computeBookPriorFP(archive: PropArchiveRecord[], fighter: string): {
         median: number;
         sampleCount: number;
