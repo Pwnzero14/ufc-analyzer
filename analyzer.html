@@ -36425,6 +36425,260 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   color: var(--text2, #99a8c8);
 }
 
+/* ═══ GLOW-UP 375 · TEN LEVELS, BOTH LEDGERS (2026-09-13) ════════════════════
+   Every rule scoped to a ledger section id: the class names below are shared
+   with the fighter board and Best Picks. No new colour meaning, no grid track
+   changes, no ::before on a grid container (bug 347), no backdrop-filter.
+   This block sits INSIDE the document's stylesheet — 363 shipped as a no-op
+   by landing past the end of the document. (No literal tag names in this
+   comment: the build guard counts them, and it is right to.) */
+
+/* L1 — a count on each filter segment. Dim, mono, after the label; the
+   label stays the thing you read, the number is what you weigh. Zero is
+   dimmer still: a "PENDING 0" is a statement that the card is fully
+   graded, not an invitation to click. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg-n,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg-n {
+  font-family: 'JetBrains Mono', monospace;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 8px;
+  margin-left: 5px;
+  color: var(--text3, #6c7a99);
+  font-variant-numeric: tabular-nums;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg.on .lgr-seg-n,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg.on .lgr-seg-n { color: inherit; opacity: 0.8; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg-n.zero,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg-n.zero { opacity: 0.45; }
+
+/* L2 — BY SIDE reuses .plg-bd-cell wholesale; only the tone class is new,
+   and it paints nothing: direction hue belongs to the ▲/▼ glyph on the row,
+   not to a record. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.sd-over,
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.sd-under { letter-spacing: 0.06em; }
+
+/* L3 — the margin, inside .plg-actual, after the value. Smaller and lighter
+   than the actual so the column of actuals still scans; signed by side so
+   the reader never has to remember which way UNDER goes. Green/red here IS
+   outcome — the same lane the ✓/✗ chip beside it already paints — so it
+   adds no meaning the row did not have, only a magnitude. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-margin {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  font-weight: 600;
+  margin-left: 5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text3, #6c7a99);
+  cursor: help;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-margin.pos { color: rgba(var(--lg-pos), 0.75); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-margin.neg { color: rgba(var(--lg-neg), 0.75); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:hover .plg-margin.pos { color: rgb(var(--lg-pos)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:hover .plg-margin.neg { color: rgb(var(--lg-neg)); }
+
+/* L4 — the one-away tally on the parlay event head. Warning family, not
+   outcome: a near miss is a caution about slip LENGTH, and the ✗ chips on
+   the slips already carry the outcome. Same shell as .plg-ev-record. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-near {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: var(--lg-r, 3px);
+  color: rgba(var(--lg-warn), 0.92);
+  background: rgba(var(--lg-warn), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.28);
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* L5 — BUSTED BY rail. Reuses the exposure rail's shell and chip so the two
+   rails are one vocabulary; a settled card gets this one, a pending card
+   gets exposure, never both. The bet label sits in `em` (ink, like the
+   dollars did) and the dollars move to a trailing `u` so the chip's reading
+   order is name · bet · slips · money. Outcome red on the rail's edge only —
+   the chips themselves stay ink, because the reader is comparing counts. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killers {
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06), inset 3px 0 0 rgba(var(--lg-neg), 0.55);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer em {
+  font-weight: 700;
+  font-size: 8.5px;
+  letter-spacing: 0.02em;
+  color: rgba(var(--lg-ink), 0.78);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer u {
+  text-decoration: none;
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--text3, #6c7a99);
+  font-variant-numeric: tabular-nums;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer:hover u { color: var(--text2, #99a8c8); }
+
+/* L6 — the actual inside a settled parlay leg's stat cell. Same seat and
+   size as the L6/374 projection so the column keeps one rhythm; a hair
+   firmer, because this is a fact and the projection was a forecast. No
+   outcome hue on the number — the ✓/✗ disc at the row's head already
+   carries it, and the tooltip says by how much. */
+.best-picks-section[data-section-id="parlay-ledger"] .bps-stat.has-actual {
+  white-space: nowrap;
+  cursor: help;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .bps-actual {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0;
+  margin-left: 4px;
+  padding: 0 3px;
+  border-radius: 2px;
+  color: var(--text2, #99a8c8);
+  background: rgba(var(--lg-ink),0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.12);
+  font-variant-numeric: tabular-nums;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .bps-actual { color: rgb(var(--lg-ink)); }
+
+/* L7 — the trend spark in each ledger's section summary. Ink, two weights:
+   the bar is the shape, the tooltip is the number. Sits inline after the
+   summary text; the section header is a flex row so it takes no new line. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-spark,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-spark {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  margin-left: 10px;
+  vertical-align: middle;
+  cursor: help;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-spark b,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-spark b {
+  --h: 50;
+  display: block;
+  width: 4px;
+  height: calc(var(--h) * 0.12px);
+  border-radius: 1px 1px 0 0;
+  background: rgba(var(--lg-ink), 0.32);
+  transition: background 0.12s ease;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-spark b:last-child,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-spark b:last-child { background: rgba(var(--lg-ink), 0.62); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr-spark b:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-spark b:hover { background: rgb(var(--lg-ink)); }
+
+/* L8 — a breakdown cell that is also a filter. Pointer, not help — it acts.
+   The active cell takes the gold ring the result segments already use, so
+   "this is filtering the table" is one signal in one place. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell[data-facet] { cursor: pointer; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell[data-facet]:hover {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.22);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell[data-facet].on {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--gold, #e0a33e) 70%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold, #e0a33e) 45%, transparent), inset 0 0 0 1px rgba(224,163,62,0.25);
+  opacity: 1;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell[data-facet]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--gold, #e0a33e) 70%, transparent);
+  outline-offset: 1px;
+}
+
+/* L9 — the jump rail: one wrapping row of event names above the toolbar.
+   Chrome, not data, so it takes the accent family like the other controls;
+   the active one (last jumped to) holds the gold ring. scroll-margin-top
+   keeps the opened head clear of the two sticky bars (54 + 88). */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 6px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid rgba(var(--lg-accent), 0.18);
+  background: rgba(var(--lg-accent), 0.04);
+  color: var(--text2, #99a8c8);
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn i {
+  font-style: normal;
+  font-weight: 600;
+  margin-left: 5px;
+  color: var(--text3, #6c7a99);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn:hover {
+  border-color: rgba(var(--lg-accent), 0.42);
+  color: var(--text, #f4f7ff);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn.on,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn.on {
+  border-color: color-mix(in srgb, var(--gold, #e0a33e) 70%, transparent);
+  color: var(--text, #f4f7ff);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event { scroll-margin-top: 150px; }
+
+/* L10 — hedges. Warning family throughout: a hedge is neither a direction
+   nor an outcome, it is a caution about what the record can tell you. The
+   row's bet token takes a dashed ring (class on the row, no new child), the
+   word sits in .plc-tag when the fight count is not already there, and the
+   head carries the count so a collapsed card still says it. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.is-hedge .plc-bet {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(var(--lg-warn), 0.38);
+  cursor: help;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.hedge-middle .plc-bet { box-shadow: 0 0 0 1px rgba(var(--lg-pos), 0.30); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.hedge-reverse .plc-bet { box-shadow: 0 0 0 1px rgba(var(--lg-neg), 0.34); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-hedge {
+  font-family: 'JetBrains Mono', monospace;
+  font-style: normal;
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 1px 4px;
+  border-radius: 2px;
+  color: rgba(var(--lg-warn), 0.92);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.32);
+  cursor: help;
+  white-space: nowrap;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-hedge.middle { color: rgba(var(--lg-pos), 0.9); box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.3); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-hedge.reverse { color: rgba(var(--lg-neg), 0.9); box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.34); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-hedge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: var(--lg-r, 3px);
+  color: rgba(var(--lg-warn), 0.92);
+  background: rgba(var(--lg-warn), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.28);
+  white-space: nowrap;
+  cursor: help;
+}
+
 </style>
 </head>
 <body>

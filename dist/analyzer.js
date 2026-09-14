@@ -12378,7 +12378,22 @@ function currentPredictionEvent() {
  *  `live` gates it to the current card — the projection belongs to the fighters
  *  on the board today, and a fighter who also fought last month would otherwise
  *  have that card's leg annotated with this week's number. */
-function statCellHtml(stat, statLabel, fighter, book, heldLine, dir, live) {
+function statCellHtml(stat, statLabel, fighter, book, heldLine, dir, live, actual) {
+    // GLOW-UP 375 L6 — on a SETTLED leg the slot the projection would take
+    // (live card only, so it is empty here by construction) carries the ACTUAL
+    // instead. The placed ledger has had the actual since 317; a parlay leg
+    // said ✓ or ✗ and nothing else, so "which leg killed it, and by how much"
+    // meant a trip to the other ledger. Same cell, same size, no new child.
+    if (typeof actual === 'number' && Number.isFinite(actual)) {
+        const unit = String(stat).toLowerCase() === 'ft' ? 'm' : '';
+        const a = Math.round(actual * 10) / 10;
+        const held = typeof heldLine === 'number' && Number.isFinite(heldLine) ? heldLine : null;
+        const margin = held == null ? null : Math.round(((String(dir).toUpperCase() === 'OVER' ? 1 : -1) * (a - held)) * 10) / 10;
+        const tip = `Actual ${statLabel} for ${prettyName(fighter)}: ${a}${unit}`
+            + (margin == null ? '.' : ` against your ${String(dir).toUpperCase()} ${held}${unit} — ${margin >= 0 ? 'covered' : 'short'} by ${Math.abs(margin)}${unit}.`)
+            + ' From the settled archive row this leg was graded on.';
+        return `<i class="bps-stat st-${stat} has-actual" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-actual">${a}${unit}</small></i>`;
+    }
     const proj = live ? projectionForLeg(fighter, stat, book) : null;
     if (proj == null)
         return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
@@ -14267,7 +14282,10 @@ function applyLedgerCollapseDefaults(ledgerId, order) {
  * it means a re-render cannot leave rows hidden — the attribute is re-emitted
  * with the markup rather than being applied to nodes afterwards.
  */
-function ledgerShell(ledgerId, body) {
+// GLOW-UP 375 L1 — the segments say what they filter, not how much. `counts`
+// puts the number on each one, so "MISSES" reads "MISSES 113" and the reader
+// knows the size of what they are about to open before clicking.
+function ledgerShell(ledgerId, body, counts, jump) {
     const opts = ledgerId === 'placed'
         ? [['all', 'ALL'], ['hit', 'HITS'], ['miss', 'MISSES'], ['pending', 'PENDING']]
         : [['all', 'ALL'], ['hit', 'CASHED'], ['miss', 'BUST'], ['pending', 'PENDING']];
@@ -14277,7 +14295,13 @@ function ledgerShell(ledgerId, body) {
     // already know it was there. A line of text is the cheapest possible fix and
     // costs no row space.
     const hint = `<span class="lgr-hint" title="Stake and payout are recorded per ${ledgerId === 'placed' ? 'straight bet' : 'slip'}. The control only appears on the row you are pointing at, so the ledger is not carrying a money chip on every row.">hover a row to record money</span>`;
-    const seg = opts.map(([v, lbl]) => `<button type="button" class="lgr-seg${v === 'all' ? ' on' : ''}" data-lgr-filter="${v}" aria-pressed="${v === 'all'}" title="${v === 'all' ? `Show every ${unit.slice(0, -1)}` : `Show only ${unit} that ${v === 'pending' ? 'have not settled' : v === 'hit' ? (ledgerId === 'placed' ? 'hit' : 'cashed') : (ledgerId === 'placed' ? 'missed' : 'busted')}`}. Filtering opens every event — a collapsed card cannot hide a match.">${lbl}</button>`).join('');
+    const segN = (v) => {
+        if (!counts)
+            return '';
+        const n = v === 'all' ? counts.hit + counts.miss + counts.pending : v === 'hit' ? counts.hit : v === 'miss' ? counts.miss : counts.pending;
+        return `<i class="lgr-seg-n${n === 0 ? ' zero' : ''}">${n}</i>`;
+    };
+    const seg = opts.map(([v, lbl]) => `<button type="button" class="lgr-seg${v === 'all' ? ' on' : ''}" data-lgr-filter="${v}" aria-pressed="${v === 'all'}" title="${v === 'all' ? `Show every ${unit.slice(0, -1)}` : `Show only ${unit} that ${v === 'pending' ? 'have not settled' : v === 'hit' ? (ledgerId === 'placed' ? 'hit' : 'cashed') : (ledgerId === 'placed' ? 'missed' : 'busted')}`}. Filtering opens every event — a collapsed card cannot hide a match.">${lbl}${segN(v)}</button>`).join('');
     // ── GLOW-UP 359 · find a fighter without expanding five cards ───────────────
     // 144 legs over five events, most of them collapsed: locating one fighter meant
     // opening every card and scanning. Built the same way as 351's result filter —
@@ -14287,8 +14311,17 @@ function ledgerShell(ledgerId, body) {
     // The empty-state line is shared with the result filter and reworded by the
     // handler, so a search that matches nothing says so rather than rendering a
     // toolbar over blank space — the failure 351 already fixed once.
+    // GLOW-UP 375 L9 — the jump rail. Thirteen collapsed events is a list you
+    // scroll; a rail of their names is a list you point at. Click opens the
+    // event and scrolls it under the sticky chrome (scroll-margin-top in CSS).
+    // Short names: the "UFC Fight Night:" prefix is furniture on a rail.
+    const jumpRail = jump && jump.length >= 3
+        ? `<div class="lgr-jump" role="navigation" aria-label="Jump to event">${jump.map(j => `<button type="button" class="lgr-jump-btn" data-lgr-jump="${j.key.replace(/"/g, '&quot;')}" title="${j.key.replace(/"/g, '&quot;')} — ${j.n} ${unit}. Opens the card and scrolls to it.">${j.label}<i>${j.n}</i></button>`).join('')}</div>`
+        : '';
     return `<div class="lgr" data-lgr="${ledgerId}" data-filter="all">
     <style class="lgr-searchcss"></style>
+    <style class="lgr-facetcss"></style>
+    ${jumpRail}
     <div class="lgr-toolbar">
       <span class="lgr-seg-wrap" role="group" aria-label="Filter ${unit} by result">${seg}</span>
       <label class="lgr-search-wrap" title="Filter by fighter. Matches either corner, so typing one name shows both sides of that fight. Combines with the result filter above, and opens collapsed cards so a match cannot hide.">
@@ -14312,6 +14345,39 @@ function ledgerShell(ledgerId, body) {
 // range in source is invisible in every editor and does not survive a tool that
 // re-encodes the file. This codebase has already lost a day to encoding damage.
 const LEDGER_COMBINING = new RegExp('[\\u0300-\\u036f]', 'g');
+// GLOW-UP 375 L7 — one bar per event, oldest left, height = rate. Ink only:
+// thirteen green-or-red bars is a traffic light, and the reader wants the SHAPE
+// (is it drifting) not thirteen verdicts. The exact record is on each bar.
+function ledgerSpark(points, unit) {
+    const pts = points.filter(p => p.den > 0).sort((a, b) => a.at - b.at);
+    if (pts.length < 2)
+        return '';
+    const bars = pts.map(p => {
+        const rate = p.num / p.den;
+        const when = p.at ? new Date(p.at).toISOString().slice(0, 10) : 'date unknown';
+        return `<b style="--h:${Math.max(6, Math.round(rate * 100))}" title="${String(p.label).replace(/"/g, '&quot;')} · ${when}: ${p.num}/${p.den} ${unit} (${Math.round(rate * 100)}%)"></b>`;
+    }).join('');
+    return `<i class="lgr-spark" title="${pts.length} events, oldest on the left. Bar height is the rate for that card; hover a bar for the record.">${bars}</i>`;
+}
+// GLOW-UP 375 L8 — the alphabet an attribute selector can carry safely. Row
+// attributes and the rewritten rule both go through this, so they cannot
+// disagree (same reason ledgerSearchKey is shared).
+function ledgerFacetKey(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+}
+// GLOW-UP 375 L9 — a rail-sized event name. "UFC Fight Night: Hooker vs.
+// Parnasse" → "Hooker vs. Parnasse"; "UFC 331: Van vs. Pantoja 2" → "331 · Van
+// vs. Pantoja 2". The prefix is what every card shares, so it carries nothing.
+function ledgerJumpLabel(evKey) {
+    // The ledger key is the LOWERCASED event name, so the rail re-cases it for
+    // display: initial caps on every word, "vs." left alone.
+    const cased = (x) => x.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bVs\./g, 'vs.');
+    const s = String(evKey || '').trim();
+    const m = s.match(/^UFC\s+(\d+)\s*:\s*(.+)$/i);
+    if (m)
+        return `${m[1]} · ${cased(m[2])}`;
+    return cased(s.replace(/^UFC\s+Fight\s+Night\s*:\s*/i, '').replace(/^UFC\s+on\s+\w+\s*:\s*/i, '').replace(/^Noche\s+UFC\s*:\s*/i, 'Noche · '));
+}
 function ledgerSearchKey(s) {
     return String(s || '')
         .normalize('NFD')
@@ -17095,7 +17161,7 @@ async function renderArchivePanel(container) {
                         continue;
                     let e = m.get(k);
                     if (!e) {
-                        e = { label: labelOf(l), hits: 0, settled: 0 };
+                        e = { key: k, label: labelOf(l), hits: 0, settled: 0 };
                         m.set(k, e);
                     }
                     e.settled++;
@@ -17130,7 +17196,12 @@ async function renderArchivePanel(container) {
                     : separated
                         ? `${rate >= overall ? 'above' : 'below'} your overall ${Math.round(overall * 100)}% by ${sigmas.toFixed(1)} standard errors — far enough out to mean something`
                         : `your overall rate is ${Math.round(overall * 100)}%, and this sits ${sigmas.toFixed(1)} SE from it — inside the noise, so it is not evidence this ${tone.startsWith('bk-') ? 'book' : 'stat'} is better or worse`;
-                return `<span class="plg-bd-cell ${cls} ${tone}" title="${e.label}: ${e.hits} of ${e.settled} settled legs hit (${Math.round(rate * 100)}%) — ${why}">${e.label} <b>${e.hits}/${e.settled}</b> <i>${Math.round(rate * 100)}%</i></span>`;
+                // GLOW-UP 375 L8 — the cell is also the filter for what it counts.
+                // data-facet / data-facet-v are read by the ledger's click handler,
+                // which rewrites ONE stylesheet rule (the search's mechanism) rather
+                // than looping rows.
+                const facet = tone.startsWith('bk-') ? 'book' : tone.startsWith('sd-') ? 'side' : 'stat';
+                return `<span class="plg-bd-cell ${cls} ${tone}" role="button" tabindex="0" data-facet="${facet}" data-facet-v="${ledgerFacetKey(e.key)}" title="${e.label}: ${e.hits} of ${e.settled} settled legs hit (${Math.round(rate * 100)}%) — ${why}. Click to show only these legs; click again to clear.">${e.label} <b>${e.hits}/${e.settled}</b> <i>${Math.round(rate * 100)}%</i></span>`;
             };
             const bookTone2 = (bk) => {
                 const k = bk.toLowerCase();
@@ -17139,10 +17210,16 @@ async function renderArchivePanel(container) {
             };
             const books = tally(l => String(l.rec.book || '').toLowerCase(), l => String(l.rec.bookLabel || l.rec.book || '').toUpperCase());
             const stats = tally(l => String(l.rec.source || '').toLowerCase(), l => String(l.rec.statLabel || l.rec.source || '').toUpperCase());
+            // GLOW-UP 375 L2 — the third cut you can act on. Book and stat were here;
+            // SIDE was not, and on this ledger OVERs outnumber UNDERs roughly two to
+            // one, so "am I better at fading than backing" was unanswerable. Same
+            // cell, same 1.5 SE bar, same sample floor.
+            const sides = tally(l => String(l.rec.dir || '').toLowerCase(), l => String(l.rec.dir || '').toUpperCase());
             if (!books.length && !stats.length)
                 return { html: '' };
             const bookCells = books.map(([k, e]) => cell(e, bookTone2(k))).join('');
             const statCells = stats.map(([k, e]) => cell(e, `st-${k}`)).join('');
+            const sideCells = sides.map(([k, e]) => cell(e, `sd-${k}`)).join('');
             // Rendered AFTER both, because `anySignificant` is only known by then.
             const verdict = anySignificant
                 ? ''
@@ -17152,14 +17229,19 @@ async function renderArchivePanel(container) {
                 ? `<div class="plg-breakdown"><span class="plg-sel-label" title="${tip}">${label}</span>${cells}${tail}</div>`
                 : '';
             return { html: row('BY BOOK', bookCells, hint('the book you placed them on'))
-                    + row('BY STAT', statCells, hint('prop type'), verdict) };
+                    + row('BY STAT', statCells, hint('prop type'), verdict)
+                    + row('BY SIDE', sideCells, hint('the side you took — OVER or UNDER')) };
         })();
         if (!events.length) {
-            return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent };
+            return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent, perEvent: [], hedges: 0 };
         }
         // GLOW-UP 344: newest event open, the rest collapsed — first render only.
         applyLedgerCollapseDefaults('placed', events.map(e => e.evKey));
         let boardSettledTotal = 0, boardHitsTotal = 0;
+        // L7 / L10 — filled inside the map, read after it. Declared here, before
+        // the map that writes them (the 366 TDZ rule).
+        const perEvent = [];
+        let hedgesTotal = 0;
         const html = events.map(e => {
             const evSettled = e.legs.filter(l => l.outcome !== 'pending').length;
             const evHits = e.legs.filter(l => l.outcome === 'hit').length;
@@ -17226,6 +17308,33 @@ async function renderArchivePanel(container) {
                 return String(a.rec.name).localeCompare(String(b.rec.name));
             });
             let lastFight = '';
+            const hedgeByLeg = new Map();
+            const hedgeList = [];
+            {
+                const bySide = new Map();
+                for (const l of e.legs) {
+                    const r = l.rec;
+                    if (!Number.isFinite(Number(r.line)))
+                        continue;
+                    const pp = String(r.source).toLowerCase() === 'fp' && String(r.book || '').toLowerCase() === 'prizepicks' ? '|pp' : '';
+                    const k = `${String(r.name || '').toLowerCase()}|${String(r.source || '').toLowerCase()}${pp}`;
+                    const cur = bySide.get(k) || { over: [], under: [] };
+                    (r.dir === 'OVER' ? cur.over : cur.under).push(l);
+                    bySide.set(k, cur);
+                }
+                for (const [, s] of bySide) {
+                    if (!s.over.length || !s.under.length)
+                        continue;
+                    for (const o of s.over)
+                        for (const u of s.under) {
+                            const ov = Number(o.rec.line), un = Number(u.rec.line);
+                            const kind = ov < un ? 'middle' : ov > un ? 'reverse' : 'hedge';
+                            hedgeByLeg.set(o.legKey, { kind, over: ov, under: un, partner: u.legKey });
+                            hedgeByLeg.set(u.legKey, { kind, over: ov, under: un, partner: o.legKey });
+                            hedgeList.push(`${o.rec.pretty} ${String(o.rec.statLabel).toUpperCase()} O ${ov} / U ${un} (${kind})`);
+                        }
+                }
+            }
             // GLOW-UP 316: the design system defines --book-* and --stat-* hues and the
             // rest of the app uses them; both ledgers rendered every book and every stat
             // in the same grey. These map the stored keys onto the existing tokens — no
@@ -17279,11 +17388,23 @@ async function renderArchivePanel(container) {
                         ? ` title="STORED VERDICT NO LONGER REPRODUCES. Frozen as ${String(l.outcome).toUpperCase()} at the ${l.actual}${unit} shown, but the archive now reads ${Math.round(l.drift.freshActual * 10) / 10}${unit}, which grades ${l.drift.freshOutcome.toUpperCase()} against your line of ${r.line}. The frozen verdict is what counts in the totals. WHICH NUMBER IS RIGHT IS NOT SETTLED — the archive won on the SS cases checked against UFCStats and LOST on the FP ones, so this row needs a look rather than an automatic correction."`
                         : ` title="The archive disagrees with this settled value: shown ${l.actual}${unit}, archive ${Math.round(l.drift.freshActual * 10) / 10}${unit} (${l.drift.storedActual != null && l.drift.freshActual > l.drift.storedActual ? '+' : ''}${l.drift.storedActual != null ? Math.round((l.drift.freshActual - l.drift.storedActual) * 10) / 10 : '?'}). Your ${r.dir} grades ${String(l.outcome).toUpperCase()} on either number, so the verdict is unaffected. NEITHER side is automatically trusted: recomputing from UFCStats components put the archive RIGHT on the SS drifts and WRONG on the FP ones, and 81 archive Fantasy rows disagree with computed FP for reasons not yet understood."`)
                     : '';
+                // GLOW-UP 375 L3 — BY HOW MUCH. "109 · HIT" against a 70.5 line and
+                // "72.2 · MISS" against 70.99 read with the same weight, and the second
+                // is the one worth learning from: a miss by 1.2 says the read was right
+                // and the number was wrong, a miss by 40 says the read was wrong.
+                // Signed by SIDE, so positive always means "covered by" — an UNDER at
+                // 81.5 that lands 29.1 covered by 52.4. Rides inside .plg-actual
+                // (no new grid child, bug 347) in the 78px track's measured slack.
+                const marginV = (l.actual != null && Number.isFinite(Number(r.line)))
+                    ? Math.round(((r.dir === 'OVER' ? 1 : -1) * (l.actual - Number(r.line))) * 10) / 10
+                    : null;
+                const marginHtml = marginV == null ? ''
+                    : `<small class="plg-margin ${marginV >= 0 ? 'pos' : 'neg'}" title="${marginV >= 0 ? 'Covered' : 'Short'} by ${Math.abs(marginV)}${unit}: actual ${Math.round(l.actual * 10) / 10}${unit} against your ${r.dir} ${r.line}${unit}.${Math.abs(marginV) <= 2 ? ' Inside two points either way — the read was right and the number was the whole difference.' : ''}">${marginV >= 0 ? '+' : '−'}${Math.abs(marginV)}</small>`;
                 const actualHtml = l.actual != null
                     // GLOW-UP 363 L4 — the word "actual" was repeated on all 198 rows while
                     // the column header already says ACTUAL. Removing it is not decoration:
                     // it lets the number sit in a tabular column that can be scanned down.
-                    ? `<span class="plg-actual${driftCls}"${driftTitle}><b>${Math.round(l.actual * 10) / 10}</b>${unit}</span>`
+                    ? `<span class="plg-actual${driftCls}"${driftTitle}><b>${Math.round(l.actual * 10) / 10}</b>${unit}${marginHtml}</span>`
                     : '';
                 // ── GLOW-UP 311 · YOUR entry against the close, on the row ─────────────
                 // The CLV panel above this reads ai_lean_snapshots — the BOARD's lines. On
@@ -17314,6 +17435,21 @@ async function renderArchivePanel(container) {
                 // are three legs deep on announces itself once instead of tagging every row.
                 const groupTag = isGroupHead && nFight > 1
                     ? `<i class="plg-fight-n" title="You hold ${nFight} legs on this one fight. They share a duration and a pace, so they are not independent — an early finish, or a slow round, moves all ${nFight} together.">${nFight} legs</i>`
+                    : '';
+                // L10 — the hedge mark. The WORD goes in .plc-tag only when the fight
+                // count is not already there (46px track; both would overflow it), the
+                // class goes on the row either way so the bet token can carry the mark
+                // and the tooltip. Never a new grid child.
+                const hm = hedgeByLeg.get(l.legKey);
+                const hedgeTip = hm
+                    ? (hm.kind === 'middle'
+                        ? `MIDDLE: you hold OVER ${hm.over} and UNDER ${hm.under} on this prop. Both hit if the actual lands between ${hm.over} and ${hm.under}; outside that window exactly one does. A middle is a real position — the window is ${Math.round((hm.under - hm.over) * 100) / 100} wide.`
+                        : hm.kind === 'reverse'
+                            ? `REVERSE MIDDLE: you hold OVER ${hm.over} and UNDER ${hm.under} — the OVER line is ABOVE the UNDER line, so both MISS if the actual lands between ${hm.under} and ${hm.over}, and at most one can hit. Usually two books' lines taken at different times; worth knowing that this pair can only break even or lose.`
+                            : `HEDGE: you hold OVER and UNDER at the same line (${hm.over}). Exactly one of the two hits (a push aside), so this pair adds one hit and one miss to the record by construction and says nothing about the read.`)
+                    : '';
+                const hedgeTag = hm && !groupTag
+                    ? `<i class="plg-hedge ${hm.kind}" title="${hedgeTip}">${hm.kind === 'middle' ? 'MIDDLE' : hm.kind === 'reverse' ? 'REVERSE' : 'HEDGE'}</i>`
                     : '';
                 // ── GLOW-UP 317 · the row becomes columns ────────────────────────────
                 // Every field used to live inside one .plg-leg-main that flowed as a
@@ -17369,12 +17505,12 @@ async function renderArchivePanel(container) {
                         : `<button class="plc-money empty${moneyTrackedEvents.has(String(e.evKey).trim().toLowerCase()) ? ' untracked' : ''}" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
                     : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
                 const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
-                return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
+                return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}</span>
-          <span class="plc-bet"><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}</span>
+          <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
-          <span class="plc-tag">${groupTag}</span>
+          <span class="plc-tag">${groupTag}${hedgeTag}</span>
           <span class="plc-clv">${clvHtml}</span>
           <span class="plc-actual">${actualHtml}</span>
           <span class="plc-status">${status}</span>
@@ -17425,6 +17561,15 @@ async function renderArchivePanel(container) {
             const pendChip = pendN
                 ? `<span class="plg-ev-record pend" title="${pendN} of ${e.legs.length} legs have no settled archive result yet">○ ${pendN}</span>`
                 : '';
+            // L10 — on the head, so a collapsed card still says it. Warning family:
+            // a hedge is neither an outcome nor a direction, it is a caution about
+            // what the record below can and cannot tell you.
+            const hedgePairs = Math.round(hedgeByLeg.size / 2);
+            hedgesTotal += hedgePairs;
+            const hedgeChip = hedgePairs
+                ? `<span class="plg-ev-hedge" title="${hedgePairs} prop${hedgePairs === 1 ? '' : 's'} on this card held on BOTH sides:\n${hedgeList.join('\n')}\n\nA hedged pair contributes about one hit and one miss whatever happens, so YOU ${evHits}/${evSettled} carries ${hedgePairs * 2} legs that say nothing about the reads. MIDDLE can win both, REVERSE can lose both, HEDGE splits.">⇅ ${hedgePairs} HEDGED</span>`
+                : '';
+            perEvent.push({ label: e.evKey, at: ledgerEvDate(e.evKey) ?? 0, num: evHits, den: evSettled });
             // GLOW-UP 364 L4 — an event with nothing settled renders three empty
             // columns (ENTRY→CLOSE / ACTUAL / RESULT) and reads as broken rather than
             // as waiting. The class lets it say so.
@@ -17434,12 +17579,13 @@ async function renderArchivePanel(container) {
           <span class="plg-ev-name">${e.evKey}</span>
           <span class="plg-ev-legs" title="${e.legs.length} placed legs on this card">${e.legs.length}</span>
           ${dateChip}${settledChip}${clvChip}
-          ${concChip}${strip}${evLegMoney}${evSummary}${pendChip}
+          ${concChip}${strip}${evLegMoney}${evSummary}${pendChip}${hedgeChip}
         </button>
         <div class="plg-ev-body"><div class="plg-ev-inner">${colHead}${rows}</div></div>
       </div>`;
         }).join('');
-        return { html: selection.html + breakdown.html + ledgerShell('placed', html), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent };
+        const jump = events.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.legs.length }));
+        return { html: selection.html + breakdown.html + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal };
     })();
     // GLOW-UP 174: write freshly settled outcomes back onto the placed records
     // — read-modify-write of the full store, fire-and-forget (a failed write
@@ -17489,7 +17635,10 @@ async function renderArchivePanel(container) {
         const why = placedLedgerData.boardSettled
             ? ` YOU counts every leg you placed; BOARD counts the board's closing top-16 per event (at most 8 OVERs and 8 UNDERs, one pick per fight), so the denominators are not like-for-like and the two percentages are not a head-to-head. The SELECTION row below IS a fair comparison — TAKEN and SKIPPED are both drawn from that same shortlist.`
             : '';
-        return `<span style="font-size:10px;color:var(--text-muted)" title="${placedLedgerData.total} placed leg${placedLedgerData.total === 1 ? '' : 's'} across every event you have bet.${why}">${placedLedgerData.total} leg${placedLedgerData.total === 1 ? '' : 's'} · ${you}${board}</span>`;
+        const hedged = placedLedgerData.hedges
+            ? ` · <span title="${placedLedgerData.hedges} prop${placedLedgerData.hedges === 1 ? '' : 's'} held on both sides across the ledger. Each pair adds about one hit and one miss by construction, so the hit rate above is diluted by ${placedLedgerData.hedges * 2} legs that say nothing about the reads. Marked ⇅ on the event heads and on the rows.">${placedLedgerData.hedges} hedged</span>`
+            : '';
+        return `<span style="font-size:10px;color:var(--text-muted)" title="${placedLedgerData.total} placed leg${placedLedgerData.total === 1 ? '' : 's'} across every event you have bet.${why}">${placedLedgerData.total} leg${placedLedgerData.total === 1 ? '' : 's'} · ${you}${board}${hedged}</span>${ledgerSpark(placedLedgerData.perEvent, 'hit')}`;
     })();
     const parlayLedgerData = (() => {
         const moneyByEvent = new Map();
@@ -17499,13 +17648,19 @@ async function renderArchivePanel(container) {
             .map(([evKey, list]) => ({ evKey, list: Array.isArray(list) ? list : [] }))
             .filter(e => e.list.length);
         if (!evs.length) {
-            return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent };
+            return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, near: 0, perEvent: [], money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent };
         }
         evs.sort((a, b) => Math.max(0, ...b.list.map(p => p.placedAt || 0)) - Math.max(0, ...a.list.map(p => p.placedAt || 0)));
         // GLOW-UP 350: same collapse contract as the placed ledger, keyed separately
         // so opening an event in one ledger does not open it in the other.
         applyLedgerCollapseDefaults('parlay', evs.map(e => e.evKey));
-        let count = 0, cashed = 0, settledSlips = 0;
+        let count = 0, cashed = 0, settledSlips = 0, voidSlips = 0;
+        // GLOW-UP 375 L4 — busts that were ONE leg from cashing. 307 marks the slip;
+        // nothing counted them. Twenty one-away busts out of forty is a different
+        // ledger from twenty busts that missed three legs each: the first says the
+        // slips are one leg too long, the second says the reads are wrong.
+        let nearMiss = 0;
+        const perEvent = []; // L7, filled in the map
         const money = { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() };
         const html = evs.map(e => {
             const evDk = eventDedupeKey(e.evKey);
@@ -17578,13 +17733,21 @@ async function renderArchivePanel(container) {
             // clean and two pending is ALIVE and needs two. Counted here so the head
             // can say "4 cashed · 6 dead · 5 alive" while fights are still going.
             const evLive = { cashed: 0, dead: 0, alive: 0, open: 0 };
+            let evNear = 0, evBust = 0;
+            // GLOW-UP 375 L5 — WHICH LEG did the busting. Every busted slip names its
+            // misses with a ✗, but a leg that sits in five slips and misses takes all
+            // five down, and that fact lives across slips where no per-slip renderer
+            // can see it — the same shape as 305's containment. Tallied here, rendered
+            // on the rail after the map. `sole` counts slips where it was the ONLY
+            // miss: those are the slips it killed outright, not merely shared in.
+            const evKillers = new Map();
             const cards = e.list.map((p, pi) => {
                 count++;
                 const cardI = Math.min(pi, 20);
                 const legs = (p.legs || []).map(l => {
                     const dir = l.dir === 'OVER' ? 'over' : 'under';
                     const res = resolveVsArchive(evDk, l.fighter, propTypesFor(l.stat, l.book), l.line, dir);
-                    return { l, outcome: res.outcome };
+                    return { l, outcome: res.outcome, actual: res.actual };
                 });
                 const settledN = legs.filter(x => x.outcome !== 'pending').length;
                 const hitN = legs.filter(x => x.outcome === 'hit').length;
@@ -17602,6 +17765,8 @@ async function renderArchivePanel(container) {
                     }
                     slipOutcomes.push(anyPending ? 'pending' : anyMiss ? 'miss' : 'hit');
                 }
+                else
+                    voidSlips++;
                 // L4 — the live states. `remaining` is what still has to land.
                 const remaining = legs.filter(x => x.outcome === 'pending');
                 const remainingNames = remaining.map(x => prettyName(x.l.fighter)).join(', ');
@@ -17618,6 +17783,27 @@ async function renderArchivePanel(container) {
                         evLive.alive++;
                     else
                         evLive.open++;
+                }
+                if (!isVoid && !anyPending && anyMiss) {
+                    evBust++;
+                    const missed = legs.filter(x => x.outcome === 'miss');
+                    if (missed.length === 1) {
+                        evNear++;
+                        nearMiss++;
+                    }
+                    const stakeV = Number(p.stake);
+                    for (const x of missed) {
+                        const k = legKeyOf(x.l);
+                        const cur = evKillers.get(k) || { fighter: String(x.l.fighter || ''), label: `${x.l.dir === 'OVER' ? 'O' : 'U'} ${x.l.line ?? '—'} ${x.l.statLabel || x.l.stat}`, busted: 0, sole: 0, dollars: 0, dollarsKnown: true };
+                        cur.busted++;
+                        if (missed.length === 1)
+                            cur.sole++;
+                        if (Number.isFinite(stakeV) && stakeV > 0)
+                            cur.dollars += stakeV;
+                        else
+                            cur.dollarsKnown = false;
+                        evKillers.set(k, cur);
+                    }
                 }
                 const statusChip = isVoid
                     ? `<span class="plg-status void" title="Voided by the book${p.voidReason ? ` — ${String(p.voidReason).replace(/"/g, '&quot;')}` : ''}. Kept in the ledger because you did place it, but excluded from the cash record, the money totals and the concentration analysis: a bet that never ran has no outcome. Click ⊘ again to un-void.">⊘ VOID</span>`
@@ -17658,7 +17844,7 @@ async function renderArchivePanel(container) {
                     // 363 with nothing able to truncate it.
                     // dir/line/stat share .plc-bet with the placed ledger: one class
                     // decides how a bet renders in both, so the two cannot drift.
-                    return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive)}</span>${sharedTag}</span>`;
+                    return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
                 }).join('');
                 // Plain-text summary for the confirm dialog — the user should see exactly
                 // which slip they are about to drop, not just "this parlay".
@@ -17824,6 +18010,7 @@ async function renderArchivePanel(container) {
             }).join('');
             const evCashed = slipOutcomes.filter(o => o === 'hit').length;
             const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
+            perEvent.push({ label: e.evKey, at: pEvMs ?? 0, num: evCashed, den: evSettledSlips });
             // L4 — while the card is MID-SETTLE (some slips resolved or dead, some
             // still open or alive) the head names the four states. Before the first
             // fight and after the last one this is furniture, so it does not render.
@@ -17835,6 +18022,11 @@ async function renderArchivePanel(container) {
             const recChip = evSettledSlips
                 ? `<span class="plg-ev-record ${evCashed * 3 >= evSettledSlips ? 'good' : 'bad'}" title="${evCashed} of ${evSettledSlips} settled slips cashed on this card">CASHED ${evCashed}/${evSettledSlips}</span>`
                 : `<span class="plg-ev-record">all pending</span>`;
+            // L4 — on the head, beside the cash record it qualifies. Rendered only
+            // when at least one bust was a near miss; "0 one-away" is not a finding.
+            const nearChip = evNear
+                ? `<span class="plg-ev-near" title="${evNear} of the ${evBust} busted slip${evBust === 1 ? '' : 's'} on this card missed by exactly ONE leg. A one-away bust says the read was mostly right and the slip was one leg too long; a bust that missed three legs says the reads were wrong. ${evNear === evBust ? 'Every bust here was a near miss.' : `${evBust - evNear} missed by more.`}">1 AWAY ${evNear}/${evBust}</span>`
+                : '';
             if (evStaked > 0)
                 moneyByEvent.set(e.evKey, { staked: evStaked, net: evNet,
                     settledWagers: evNetSlips, projected: evProjected, skipped: evSkipped });
@@ -17868,6 +18060,25 @@ async function renderArchivePanel(container) {
                 }).join('');
                 return `<div class="plp-exposure" title="Dollars at risk across the pending slips that carry a stake — by fighter, then by book. A slip counts once per fighter even if it holds two of their props. Fill width is the share of the card's pending stake."><span class="plp-expo-label">EXPOSURE</span>${chips}${bookChips ? `<span class="plp-expo-sep" aria-hidden="true"></span>${bookChips}` : ''}</div>`;
             })();
+            // GLOW-UP 375 L5 — the BUSTED BY rail. The settled-card counterpart of the
+            // exposure rail (which only renders while money is pending, so the two
+            // never share a card). Top three killers by slips killed outright, then by
+            // slips shared in. Fill width is the share of the card's busts the leg was
+            // in. Dollars are the stakes of the slips it sat in — "$150 across 4 slips"
+            // is what that one miss cost, and it is a fact, not a projection; when any
+            // of those slips has no stake recorded the figure is marked partial.
+            const killersRail = (() => {
+                if (!evBust || !evKillers.size)
+                    return '';
+                const top = [...evKillers.values()].sort((a, b) => (b.sole - a.sole) || (b.busted - a.busted)).slice(0, 3);
+                const chips = top.map((k) => {
+                    const share = Math.round((k.busted / evBust) * 100);
+                    const nm = prettyName(k.fighter);
+                    const dollars = k.dollars > 0 ? `$${fmtMoney(k.dollars)}${k.dollarsKnown ? '' : '+'}` : '';
+                    return `<span class="plp-expo plp-killer" style="--p:${share}" data-who="${ledgerSearchKey(k.fighter)}" title="${nm} ${k.label} missed and sat in ${k.busted} of the ${evBust} busted slip${evBust === 1 ? '' : 's'} on this card (${share}%). In ${k.sole} of those it was the ONLY miss — the slip cashes if this one leg lands.${k.dollars > 0 ? ` Those ${k.busted} slips carried $${fmtMoney(k.dollars)} in recorded stakes${k.dollarsKnown ? '' : ', plus slips with no stake recorded'}.` : ''} A leg that kills slips outright is the one to weigh next time it is on the board."><b>${nm}</b><em>${k.label}</em><i>${k.busted}${k.sole ? ` · ${k.sole} sole` : ''}</i>${dollars ? `<u>${dollars}</u>` : ''}</span>`;
+                }).join('');
+                return `<div class="plp-exposure plp-killers" title="The legs whose misses busted the most slips on this card. ×n is slips busted with this leg in them; 'sole' is how many of those it busted single-handedly."><span class="plp-expo-label">BUSTED BY</span>${chips}</div>`;
+            })();
             // GLOW-UP 374 L1 — the card as a whole. "15 slips, all pending" says nothing
             // about whether 2 cashing would be a bad night or a great one. This does:
             // expected cashes, a 10–90% band from simulating the shared legs, and the
@@ -17888,9 +18099,9 @@ async function renderArchivePanel(container) {
           <span class="plg-ev-name">${e.evKey}</span>
           <span class="plg-ev-legs" title="${e.list.length} slips placed on this card">${e.list.length}</span>
           ${pDateChip}
-          ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${expectChip}${liveChip}${recChip}
+          ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${expectChip}${liveChip}${recChip}${nearChip}
         </button>
-        <div class="plg-ev-body"><div class="plg-ev-inner">${exposureRail}${cards}</div></div>
+        <div class="plg-ev-body"><div class="plg-ev-inner">${exposureRail}${killersRail}${cards}</div></div>
       </div>`;
         }).join('');
         // ── GLOW-UP 361 · the money strip ───────────────────────────────────────
@@ -17923,7 +18134,7 @@ async function renderArchivePanel(container) {
           ${caveats ? `<span class="plm-warn" title="${caveats}">⚠</span>` : ''}
         </div>`
             : '';
-        return { html: ledgerShell('parlay', moneyStrip + html), count, cashed, settled: settledSlips, money, moneyByEvent };
+        return { html: ledgerShell('parlay', moneyStrip + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent };
     })();
     // BANKROLL - what the money actually did.
     //
@@ -18034,7 +18245,7 @@ async function renderArchivePanel(container) {
         return { html, summary };
     })();
     const parlayLedgerSummary = parlayLedgerData.count
-        ? `<span style="font-size:10px;color:var(--text-muted)">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>`
+        ? `<span style="font-size:10px;color:var(--text-muted)" title="${parlayLedgerData.near ? `${parlayLedgerData.near} of the ${parlayLedgerData.settled - parlayLedgerData.cashed} busted slips missed by exactly one leg.` : ''}">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.near ? ` · ${parlayLedgerData.near} one-away` : ''}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>${ledgerSpark(parlayLedgerData.perEvent, 'cashed')}`
         : `<span style="font-size:10px;color:var(--text-muted)">no placed parlays yet</span>`;
     // ── Per-event breakdown ────────────────────────────────────────────────
     // key = dedup key, value includes display name, date, and counts
@@ -19869,8 +20080,69 @@ Save anyway?`))
                     b.classList.toggle('on', on);
                     b.setAttribute('aria-pressed', String(on));
                 });
+                return;
+            }
+            // GLOW-UP 375 L9 — jump rail: open the event and bring it under the
+            // sticky chrome. scroll-margin-top on .plg-event does the offset.
+            const jumpBtn = t.closest('.lgr-jump-btn');
+            if (jumpBtn) {
+                const want = jumpBtn.dataset.lgrJump || '';
+                const evs = Array.from(lgr.querySelectorAll('.plg-event'));
+                const ev = evs.find(x => (x.dataset.evkey || '') === want);
+                if (ev) {
+                    if (ev.classList.contains('ev-collapsed')) {
+                        setEvent(ev, false);
+                        syncAllBtn();
+                    }
+                    ev.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                    lgr.querySelectorAll('.lgr-jump-btn').forEach(b => b.classList.toggle('on', b === jumpBtn));
+                }
             }
         });
+        // ── GLOW-UP 375 L8 · BY BOOK / BY STAT / BY SIDE cells are filters ────────
+        // The strips are siblings of .lgr (rendered before the shell), so the
+        // listener sits on their shared parent. One facet at a time; clicking the
+        // active one clears. Mechanism is the search's: ONE rule rewritten into a
+        // dedicated <style>, so the result filter, the search and the facet all
+        // compose by stacking display:none rather than by any of them knowing
+        // about the others.
+        const facetStyle = lgr.querySelector('.lgr-facetcss');
+        const facetHost = lgr.parentElement;
+        if (facetStyle && facetHost && lgr.dataset.lgr === 'placed') {
+            const cells = Array.from(facetHost.querySelectorAll('.plg-bd-cell[data-facet]'));
+            const applyFacet = (facet, v) => {
+                const on = !!(facet && v);
+                cells.forEach(c => c.classList.toggle('on', on && c.dataset.facet === facet && c.dataset.facetV === v));
+                if (!on) {
+                    facetStyle.textContent = '';
+                    delete lgr.dataset.facet;
+                    return;
+                }
+                lgr.dataset.facet = `${facet}:${v}`;
+                const S = `.lgr[data-lgr="placed"][data-facet]`;
+                const A = `[data-${facet}="${v}"]`;
+                facetStyle.textContent = [
+                    `${S} .plg-leg:not(.plg-colhead):not(${A}){display:none}`,
+                    `${S} .plg-event:not(:has(.plg-leg${A})){display:none}`,
+                    `${S}:not(:has(.plg-leg${A})) .lgr-empty{display:block}`,
+                ].join('\n');
+            };
+            const onCell = (c) => {
+                const facet = c.dataset.facet || '', v = c.dataset.facetV || '';
+                const active = c.classList.contains('on');
+                applyFacet(active ? '' : facet, active ? '' : v);
+            };
+            cells.forEach(c => {
+                c.addEventListener('click', () => onCell(c));
+                c.addEventListener('keydown', (ev) => {
+                    const k = ev.key;
+                    if (k === 'Enter' || k === ' ') {
+                        ev.preventDefault();
+                        onCell(c);
+                    }
+                });
+            });
+        }
         // ── GLOW-UP 359 · the search, as ONE rewritten stylesheet rule ─────────────
         // Not a loop over rows. The query is reduced through the SAME ledgerSearchKey
         // the row attributes were built with, then dropped into an attribute selector.
