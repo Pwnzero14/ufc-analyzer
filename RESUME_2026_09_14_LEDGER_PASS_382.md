@@ -3,7 +3,18 @@
 **Branch:** `feature/sleek-theme-v1`, synced with `master` and origin. Last commit `da280dd`
 (GLOW-UP 381) + memory. **Model:** `MODEL_VERSION = 47`. **Fight week:** UFC 331 — Sat 09-19.
 
-## FIRST TASK
+## STATUS 2026-09-14 afternoon: GLOW-UP 382 SHIPPED (d062d33, master 55e8e0d)
+Verified in the harness by numbers only (253 rows / 80 slips, 0 multi-row grids,
+0 overflow, every head chip 18px at 2000px). Awaiting the user's screenshots:
+**Archive > Placed** (an open card head + a row with a money chip) and
+**Archive > Parlays** (a busted slip + its BUSTED BY rail). L7 (probability
+meter) only shows on pending slips -> first live look is fight week. The ten
+levels are listed in `memory/project_ui_evolution_roadmap.md` (382 entry).
+Ledgers are saturated (80 levels since 375) - the next visual ask should name
+a surface, not another sweep. Everything below is the ORIGINAL brief, kept
+for the contract and the do-not-repeat list.
+
+## FIRST TASK (done)
 > Another 10-level UI pass on the **Placed Ledger** and **Parlay Ledger** (Archive tab →
 > Placed / Parlays). CSS only, like 376–381. Number it **GLOW-UP 382**.
 
