@@ -14593,7 +14593,7 @@ function applyLedgerCollapseDefaults(ledgerId: string, order: string[]): void {
 // GLOW-UP 375 L1 — the segments say what they filter, not how much. `counts`
 // puts the number on each one, so "MISSES" reads "MISSES 113" and the reader
 // knows the size of what they are about to open before clicking.
-function ledgerShell(ledgerId: 'placed' | 'parlay', body: string, counts?: { hit: number; miss: number; pending: number }): string {
+function ledgerShell(ledgerId: 'placed' | 'parlay', body: string, counts?: { hit: number; miss: number; pending: number }, jump?: Array<{ key: string; label: string; n: number }>): string {
   const opts = ledgerId === 'placed'
     ? [['all', 'ALL'], ['hit', 'HITS'], ['miss', 'MISSES'], ['pending', 'PENDING']]
     : [['all', 'ALL'], ['hit', 'CASHED'], ['miss', 'BUST'], ['pending', 'PENDING']];
@@ -14619,8 +14619,18 @@ function ledgerShell(ledgerId: 'placed' | 'parlay', body: string, counts?: { hit
   // The empty-state line is shared with the result filter and reworded by the
   // handler, so a search that matches nothing says so rather than rendering a
   // toolbar over blank space — the failure 351 already fixed once.
+  // GLOW-UP 375 L9 — the jump rail. Thirteen collapsed events is a list you
+  // scroll; a rail of their names is a list you point at. Click opens the
+  // event and scrolls it under the sticky chrome (scroll-margin-top in CSS).
+  // Short names: the "UFC Fight Night:" prefix is furniture on a rail.
+  const jumpRail = jump && jump.length >= 3
+    ? `<div class="lgr-jump" role="navigation" aria-label="Jump to event">${jump.map(j =>
+        `<button type="button" class="lgr-jump-btn" data-lgr-jump="${j.key.replace(/"/g, '&quot;')}" title="${j.key.replace(/"/g, '&quot;')} — ${j.n} ${unit}. Opens the card and scrolls to it.">${j.label}<i>${j.n}</i></button>`).join('')}</div>`
+    : '';
   return `<div class="lgr" data-lgr="${ledgerId}" data-filter="all">
     <style class="lgr-searchcss"></style>
+    <style class="lgr-facetcss"></style>
+    ${jumpRail}
     <div class="lgr-toolbar">
       <span class="lgr-seg-wrap" role="group" aria-label="Filter ${unit} by result">${seg}</span>
       <label class="lgr-search-wrap" title="Filter by fighter. Matches either corner, so typing one name shows both sides of that fight. Combines with the result filter above, and opens collapsed cards so a match cannot hide.">
@@ -14646,6 +14656,34 @@ function ledgerShell(ledgerId: 'placed' | 'parlay', body: string, counts?: { hit
 // re-encodes the file. This codebase has already lost a day to encoding damage.
 const LEDGER_COMBINING = new RegExp('[\\u0300-\\u036f]', 'g');
 
+// GLOW-UP 375 L7 — one bar per event, oldest left, height = rate. Ink only:
+// thirteen green-or-red bars is a traffic light, and the reader wants the SHAPE
+// (is it drifting) not thirteen verdicts. The exact record is on each bar.
+function ledgerSpark(points: Array<{ label: string; at: number; num: number; den: number }>, unit: string): string {
+  const pts = points.filter(p => p.den > 0).sort((a, b) => a.at - b.at);
+  if (pts.length < 2) return '';
+  const bars = pts.map(p => {
+    const rate = p.num / p.den;
+    const when = p.at ? new Date(p.at).toISOString().slice(0, 10) : 'date unknown';
+    return `<b style="--h:${Math.max(6, Math.round(rate * 100))}" title="${String(p.label).replace(/"/g, '&quot;')} · ${when}: ${p.num}/${p.den} ${unit} (${Math.round(rate * 100)}%)"></b>`;
+  }).join('');
+  return `<i class="lgr-spark" title="${pts.length} events, oldest on the left. Bar height is the rate for that card; hover a bar for the record.">${bars}</i>`;
+}
+// GLOW-UP 375 L8 — the alphabet an attribute selector can carry safely. Row
+// attributes and the rewritten rule both go through this, so they cannot
+// disagree (same reason ledgerSearchKey is shared).
+function ledgerFacetKey(s: string): string {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+}
+// GLOW-UP 375 L9 — a rail-sized event name. "UFC Fight Night: Hooker vs.
+// Parnasse" → "Hooker vs. Parnasse"; "UFC 331: Van vs. Pantoja 2" → "331 · Van
+// vs. Pantoja 2". The prefix is what every card shares, so it carries nothing.
+function ledgerJumpLabel(evKey: string): string {
+  const s = String(evKey || '').trim();
+  const m = s.match(/^UFC\s+(\d+)\s*:\s*(.+)$/i);
+  if (m) return `${m[1]} · ${m[2]}`;
+  return s.replace(/^UFC\s+Fight\s+Night\s*:\s*/i, '').replace(/^UFC\s+on\s+\w+\s*:\s*/i, '').replace(/^Noche\s+UFC\s*:\s*/i, 'Noche · ');
+}
 function ledgerSearchKey(s: string): string {
   return String(s || '')
     .normalize('NFD')
@@ -17235,7 +17273,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return out;
   })();
 
-  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney> } => {
+  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; hedges: number } => {
     const moneyByEvent = new Map<string, EvMoney>();
     const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
     const placedAll: Record<string, Record<string, PlacedLedgerRec>> =
@@ -17455,13 +17493,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const breakdown = ((): { html: string } => {
       const SAMPLE_FLOOR = 10;
       const tally = (keyOf: (l: LedgerLeg) => string, labelOf: (l: LedgerLeg) => string) => {
-        const m = new Map<string, { label: string; hits: number; settled: number }>();
+        const m = new Map<string, { key: string; label: string; hits: number; settled: number }>();
         for (const l of flat) {
           if (l.outcome === 'pending') continue;
           const k = keyOf(l);
           if (!k) continue;
           let e = m.get(k);
-          if (!e) { e = { label: labelOf(l), hits: 0, settled: 0 }; m.set(k, e); }
+          if (!e) { e = { key: k, label: labelOf(l), hits: 0, settled: 0 }; m.set(k, e); }
           e.settled++;
           if (l.outcome === 'hit') e.hits++;
         }
@@ -17479,7 +17517,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // The RECORDS still show — those are facts, and "no split has separated
       // yet" is itself worth knowing.
       let anySignificant = false;
-      const cell = (e: { label: string; hits: number; settled: number }, tone: string) => {
+      const cell = (e: { key: string; label: string; hits: number; settled: number }, tone: string) => {
         const rate = e.hits / e.settled;
         const thin = e.settled < SAMPLE_FLOOR;
         const se = Math.sqrt((overall * (1 - overall)) / e.settled);
@@ -17492,7 +17530,12 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           : separated
             ? `${rate >= overall ? 'above' : 'below'} your overall ${Math.round(overall * 100)}% by ${sigmas.toFixed(1)} standard errors — far enough out to mean something`
             : `your overall rate is ${Math.round(overall * 100)}%, and this sits ${sigmas.toFixed(1)} SE from it — inside the noise, so it is not evidence this ${tone.startsWith('bk-') ? 'book' : 'stat'} is better or worse`;
-        return `<span class="plg-bd-cell ${cls} ${tone}" title="${e.label}: ${e.hits} of ${e.settled} settled legs hit (${Math.round(rate * 100)}%) — ${why}">${e.label} <b>${e.hits}/${e.settled}</b> <i>${Math.round(rate * 100)}%</i></span>`;
+        // GLOW-UP 375 L8 — the cell is also the filter for what it counts.
+        // data-facet / data-facet-v are read by the ledger's click handler,
+        // which rewrites ONE stylesheet rule (the search's mechanism) rather
+        // than looping rows.
+        const facet = tone.startsWith('bk-') ? 'book' : tone.startsWith('sd-') ? 'side' : 'stat';
+        return `<span class="plg-bd-cell ${cls} ${tone}" role="button" tabindex="0" data-facet="${facet}" data-facet-v="${ledgerFacetKey(e.key)}" title="${e.label}: ${e.hits} of ${e.settled} settled legs hit (${Math.round(rate * 100)}%) — ${why}. Click to show only these legs; click again to clear.">${e.label} <b>${e.hits}/${e.settled}</b> <i>${Math.round(rate * 100)}%</i></span>`;
       };
       const bookTone2 = (bk: string): string => {
         const k = bk.toLowerCase();
@@ -17528,11 +17571,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         + row('BY SIDE', sideCells, hint('the side you took — OVER or UNDER')) };
     })();
     if (!events.length) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent };
+      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent, perEvent: [], hedges: 0 };
     }
     // GLOW-UP 344: newest event open, the rest collapsed — first render only.
     applyLedgerCollapseDefaults('placed', events.map(e => e.evKey));
     let boardSettledTotal = 0, boardHitsTotal = 0;
+    // L7 / L10 — filled inside the map, read after it. Declared here, before
+    // the map that writes them (the 366 TDZ rule).
+    const perEvent: Array<{ label: string; at: number; num: number; den: number }> = [];
+    let hedgesTotal = 0;
     const html = events.map(e => {
       const evSettled = e.legs.filter(l => l.outcome !== 'pending').length;
       const evHits = e.legs.filter(l => l.outcome === 'hit').length;
@@ -17596,6 +17643,42 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         return String(a.rec.name).localeCompare(String(b.rec.name));
       });
       let lastFight = '';
+      // ── GLOW-UP 375 L10 · HEDGES, stated ────────────────────────────────────
+      // Both sides of the same prop on the same fighter: Moreno OVER 71.5 FP on
+      // Pick6 and UNDER 70.99 FP on Underdog. The ledger rendered them as two
+      // independent legs and counted both in the hit rate, where a pair like
+      // this contributes ~1 hit and ~1 miss by construction and dilutes it.
+      // Three shapes, and they are not the same bet:
+      //   MIDDLE   OVER line < UNDER line — both HIT if the actual lands between.
+      //   HEDGE    equal lines            — exactly one hits (a push aside).
+      //   REVERSE  OVER line > UNDER line — both MISS if the actual lands between.
+      // PrizePicks FP is a different scoring rulebook, so it never pairs with
+      // another book's FP: those are two different quantities, not two sides.
+      type HedgeMark = { kind: 'middle' | 'hedge' | 'reverse'; over: number; under: number; partner: string };
+      const hedgeByLeg = new Map<string, HedgeMark>();
+      const hedgeList: string[] = [];
+      {
+        const bySide = new Map<string, { over: LedgerLeg[]; under: LedgerLeg[] }>();
+        for (const l of e.legs) {
+          const r = l.rec;
+          if (!Number.isFinite(Number(r.line))) continue;
+          const pp = String(r.source).toLowerCase() === 'fp' && String(r.book || '').toLowerCase() === 'prizepicks' ? '|pp' : '';
+          const k = `${String(r.name || '').toLowerCase()}|${String(r.source || '').toLowerCase()}${pp}`;
+          const cur = bySide.get(k) || { over: [], under: [] };
+          (r.dir === 'OVER' ? cur.over : cur.under).push(l);
+          bySide.set(k, cur);
+        }
+        for (const [, s] of bySide) {
+          if (!s.over.length || !s.under.length) continue;
+          for (const o of s.over) for (const u of s.under) {
+            const ov = Number(o.rec.line), un = Number(u.rec.line);
+            const kind: HedgeMark['kind'] = ov < un ? 'middle' : ov > un ? 'reverse' : 'hedge';
+            hedgeByLeg.set(o.legKey, { kind, over: ov, under: un, partner: u.legKey });
+            hedgeByLeg.set(u.legKey, { kind, over: ov, under: un, partner: o.legKey });
+            hedgeList.push(`${o.rec.pretty} ${String(o.rec.statLabel).toUpperCase()} O ${ov} / U ${un} (${kind})`);
+          }
+        }
+      }
       // GLOW-UP 316: the design system defines --book-* and --stat-* hues and the
       // rest of the app uses them; both ledgers rendered every book and every stat
       // in the same grey. These map the stored keys onto the existing tokens — no
@@ -17695,6 +17778,21 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const groupTag = isGroupHead && nFight > 1
           ? `<i class="plg-fight-n" title="You hold ${nFight} legs on this one fight. They share a duration and a pace, so they are not independent — an early finish, or a slow round, moves all ${nFight} together.">${nFight} legs</i>`
           : '';
+        // L10 — the hedge mark. The WORD goes in .plc-tag only when the fight
+        // count is not already there (46px track; both would overflow it), the
+        // class goes on the row either way so the bet token can carry the mark
+        // and the tooltip. Never a new grid child.
+        const hm = hedgeByLeg.get(l.legKey);
+        const hedgeTip = hm
+          ? (hm.kind === 'middle'
+              ? `MIDDLE: you hold OVER ${hm.over} and UNDER ${hm.under} on this prop. Both hit if the actual lands between ${hm.over} and ${hm.under}; outside that window exactly one does. A middle is a real position — the window is ${Math.round((hm.under - hm.over) * 100) / 100} wide.`
+              : hm.kind === 'reverse'
+              ? `REVERSE MIDDLE: you hold OVER ${hm.over} and UNDER ${hm.under} — the OVER line is ABOVE the UNDER line, so both MISS if the actual lands between ${hm.under} and ${hm.over}, and at most one can hit. Usually two books' lines taken at different times; worth knowing that this pair can only break even or lose.`
+              : `HEDGE: you hold OVER and UNDER at the same line (${hm.over}). Exactly one of the two hits (a push aside), so this pair adds one hit and one miss to the record by construction and says nothing about the read.`)
+          : '';
+        const hedgeTag = hm && !groupTag
+          ? `<i class="plg-hedge ${hm.kind}" title="${hedgeTip}">${hm.kind === 'middle' ? 'MIDDLE' : hm.kind === 'reverse' ? 'REVERSE' : 'HEDGE'}</i>`
+          : '';
         // ── GLOW-UP 317 · the row becomes columns ────────────────────────────
         // Every field used to live inside one .plg-leg-main that flowed as a
         // sentence, so the line under a long name sat further right than the line
@@ -17743,12 +17841,12 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             : `<button class="plc-money empty${moneyTrackedEvents.has(String(e.evKey).trim().toLowerCase()) ? ' untracked' : ''}" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
           : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned!)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
-        return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" style="--plg-i:${Math.min(rowI, 28)}">
+        return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}</span>
-          <span class="plc-bet"><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}</span>
+          <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
-          <span class="plc-tag">${groupTag}</span>
+          <span class="plc-tag">${groupTag}${hedgeTag}</span>
           <span class="plc-clv">${clvHtml}</span>
           <span class="plc-actual">${actualHtml}</span>
           <span class="plc-status">${status}</span>
@@ -17798,6 +17896,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const pendChip = pendN
         ? `<span class="plg-ev-record pend" title="${pendN} of ${e.legs.length} legs have no settled archive result yet">○ ${pendN}</span>`
         : '';
+      // L10 — on the head, so a collapsed card still says it. Warning family:
+      // a hedge is neither an outcome nor a direction, it is a caution about
+      // what the record below can and cannot tell you.
+      const hedgePairs = Math.round(hedgeByLeg.size / 2);
+      hedgesTotal += hedgePairs;
+      const hedgeChip = hedgePairs
+        ? `<span class="plg-ev-hedge" title="${hedgePairs} prop${hedgePairs === 1 ? '' : 's'} on this card held on BOTH sides:\n${hedgeList.join('\n')}\n\nA hedged pair contributes about one hit and one miss whatever happens, so YOU ${evHits}/${evSettled} carries ${hedgePairs * 2} legs that say nothing about the reads. MIDDLE can win both, REVERSE can lose both, HEDGE splits.">⇅ ${hedgePairs} HEDGED</span>`
+        : '';
+      perEvent.push({ label: e.evKey, at: ledgerEvDate(e.evKey) ?? 0, num: evHits, den: evSettled });
       // GLOW-UP 364 L4 — an event with nothing settled renders three empty
       // columns (ENTRY→CLOSE / ACTUAL / RESULT) and reads as broken rather than
       // as waiting. The class lets it say so.
@@ -17807,12 +17914,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           <span class="plg-ev-name">${e.evKey}</span>
           <span class="plg-ev-legs" title="${e.legs.length} placed legs on this card">${e.legs.length}</span>
           ${dateChip}${settledChip}${clvChip}
-          ${concChip}${strip}${evLegMoney}${evSummary}${pendChip}
+          ${concChip}${strip}${evLegMoney}${evSummary}${pendChip}${hedgeChip}
         </button>
         <div class="plg-ev-body"><div class="plg-ev-inner">${colHead}${rows}</div></div>
       </div>`;
     }).join('');
-    return { html: selection.html + breakdown.html + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent };
+    const jump = events.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.legs.length }));
+    return { html: selection.html + breakdown.html + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal };
   })();
 
   // GLOW-UP 174: write freshly settled outcomes back onto the placed records
@@ -17860,7 +17968,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const why = placedLedgerData.boardSettled
       ? ` YOU counts every leg you placed; BOARD counts the board's closing top-16 per event (at most 8 OVERs and 8 UNDERs, one pick per fight), so the denominators are not like-for-like and the two percentages are not a head-to-head. The SELECTION row below IS a fair comparison — TAKEN and SKIPPED are both drawn from that same shortlist.`
       : '';
-    return `<span style="font-size:10px;color:var(--text-muted)" title="${placedLedgerData.total} placed leg${placedLedgerData.total === 1 ? '' : 's'} across every event you have bet.${why}">${placedLedgerData.total} leg${placedLedgerData.total === 1 ? '' : 's'} · ${you}${board}</span>`;
+    const hedged = placedLedgerData.hedges
+      ? ` · <span title="${placedLedgerData.hedges} prop${placedLedgerData.hedges === 1 ? '' : 's'} held on both sides across the ledger. Each pair adds about one hit and one miss by construction, so the hit rate above is diluted by ${placedLedgerData.hedges * 2} legs that say nothing about the reads. Marked ⇅ on the event heads and on the rows.">${placedLedgerData.hedges} hedged</span>`
+      : '';
+    return `<span style="font-size:10px;color:var(--text-muted)" title="${placedLedgerData.total} placed leg${placedLedgerData.total === 1 ? '' : 's'} across every event you have bet.${why}">${placedLedgerData.total} leg${placedLedgerData.total === 1 ? '' : 's'} · ${you}${board}${hedged}</span>${ledgerSpark(placedLedgerData.perEvent, 'hit')}`;
   })();
 
   // ── GLOW-UP 181: Parlay Ledger ─────────────────────────────────────────
@@ -17872,7 +17983,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // from whether they made money: 21% at 8x is a profit and 21% at 2.7x is a
   // rout. The ledger only ever answered the first. `money` carries the second.
   type LedgerMoney = { staked: number; returned: number; slips: number; skipped: number; projected: number; byBook: Map<string, { staked: number; returned: number; slips: number }> };
-  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; near: number; money: LedgerMoney; moneyByEvent: Map<string, EvMoney> } => {
+  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; near: number; money: LedgerMoney; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }> } => {
     const moneyByEvent = new Map<string, EvMoney>();
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
@@ -17880,7 +17991,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       .map(([evKey, list]) => ({ evKey, list: Array.isArray(list) ? list : [] }))
       .filter(e => e.list.length);
     if (!evs.length) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, near: 0, money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent };
+      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, near: 0, perEvent: [], money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent };
     }
     evs.sort((a, b) => Math.max(0, ...b.list.map(p => p.placedAt || 0)) - Math.max(0, ...a.list.map(p => p.placedAt || 0)));
     // GLOW-UP 350: same collapse contract as the placed ledger, keyed separately
@@ -17892,6 +18003,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // ledger from twenty busts that missed three legs each: the first says the
     // slips are one leg too long, the second says the reads are wrong.
     let nearMiss = 0;
+    const perEvent: Array<{ label: string; at: number; num: number; den: number }> = [];   // L7, filled in the map
     const money: LedgerMoney = { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() };
     const html = evs.map(e => {
       const evDk = eventDedupeKey(e.evKey);
@@ -18195,6 +18307,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
+      perEvent.push({ label: e.evKey, at: pEvMs ?? 0, num: evCashed, den: evSettledSlips });
       // L4 — while the card is MID-SETTLE (some slips resolved or dead, some
       // still open or alive) the head names the four states. Before the first
       // fight and after the last one this is furniture, so it does not render.
@@ -18314,7 +18427,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           ${caveats ? `<span class="plm-warn" title="${caveats}">⚠</span>` : ''}
         </div>`
       : '';
-    return { html: ledgerShell('parlay', moneyStrip + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent };
+    return { html: ledgerShell('parlay', moneyStrip + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent };
   })();
   // BANKROLL - what the money actually did.
   //
@@ -18439,7 +18552,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   })();
 
   const parlayLedgerSummary = parlayLedgerData.count
-    ? `<span style="font-size:10px;color:var(--text-muted)" title="${parlayLedgerData.near ? `${parlayLedgerData.near} of the ${parlayLedgerData.settled - parlayLedgerData.cashed} busted slips missed by exactly one leg.` : ''}">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.near ? ` · ${parlayLedgerData.near} one-away` : ''}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>`
+    ? `<span style="font-size:10px;color:var(--text-muted)" title="${parlayLedgerData.near ? `${parlayLedgerData.near} of the ${parlayLedgerData.settled - parlayLedgerData.cashed} busted slips missed by exactly one leg.` : ''}">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.near ? ` · ${parlayLedgerData.near} one-away` : ''}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>${ledgerSpark(parlayLedgerData.perEvent, 'cashed')}`
     : `<span style="font-size:10px;color:var(--text-muted)">no placed parlays yet</span>`;
 
   // ── Per-event breakdown ────────────────────────────────────────────────
@@ -20250,8 +20363,60 @@ Save anyway?`)) return;
           b.classList.toggle('on', on);
           b.setAttribute('aria-pressed', String(on));
         });
+        return;
+      }
+      // GLOW-UP 375 L9 — jump rail: open the event and bring it under the
+      // sticky chrome. scroll-margin-top on .plg-event does the offset.
+      const jumpBtn = t.closest<HTMLElement>('.lgr-jump-btn');
+      if (jumpBtn) {
+        const want = jumpBtn.dataset.lgrJump || '';
+        const evs = Array.from(lgr.querySelectorAll<HTMLElement>('.plg-event'));
+        const ev = evs.find(x => (x.dataset.evkey || '') === want);
+        if (ev) {
+          if (ev.classList.contains('ev-collapsed')) { setEvent(ev, false); syncAllBtn(); }
+          ev.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          lgr.querySelectorAll<HTMLElement>('.lgr-jump-btn').forEach(b => b.classList.toggle('on', b === jumpBtn));
+        }
       }
     });
+
+    // ── GLOW-UP 375 L8 · BY BOOK / BY STAT / BY SIDE cells are filters ────────
+    // The strips are siblings of .lgr (rendered before the shell), so the
+    // listener sits on their shared parent. One facet at a time; clicking the
+    // active one clears. Mechanism is the search's: ONE rule rewritten into a
+    // dedicated <style>, so the result filter, the search and the facet all
+    // compose by stacking display:none rather than by any of them knowing
+    // about the others.
+    const facetStyle = lgr.querySelector<HTMLStyleElement>('.lgr-facetcss');
+    const facetHost = lgr.parentElement;
+    if (facetStyle && facetHost && lgr.dataset.lgr === 'placed') {
+      const cells = Array.from(facetHost.querySelectorAll<HTMLElement>('.plg-bd-cell[data-facet]'));
+      const applyFacet = (facet: string, v: string): void => {
+        const on = !!(facet && v);
+        cells.forEach(c => c.classList.toggle('on', on && c.dataset.facet === facet && c.dataset.facetV === v));
+        if (!on) { facetStyle.textContent = ''; delete lgr.dataset.facet; return; }
+        lgr.dataset.facet = `${facet}:${v}`;
+        const S = `.lgr[data-lgr="placed"][data-facet]`;
+        const A = `[data-${facet}="${v}"]`;
+        facetStyle.textContent = [
+          `${S} .plg-leg:not(.plg-colhead):not(${A}){display:none}`,
+          `${S} .plg-event:not(:has(.plg-leg${A})){display:none}`,
+          `${S}:not(:has(.plg-leg${A})) .lgr-empty{display:block}`,
+        ].join('\n');
+      };
+      const onCell = (c: HTMLElement): void => {
+        const facet = c.dataset.facet || '', v = c.dataset.facetV || '';
+        const active = c.classList.contains('on');
+        applyFacet(active ? '' : facet, active ? '' : v);
+      };
+      cells.forEach(c => {
+        c.addEventListener('click', () => onCell(c));
+        c.addEventListener('keydown', (ev) => {
+          const k = (ev as KeyboardEvent).key;
+          if (k === 'Enter' || k === ' ') { ev.preventDefault(); onCell(c); }
+        });
+      });
+    }
 
     // ── GLOW-UP 359 · the search, as ONE rewritten stylesheet rule ─────────────
     // Not a loop over rows. The query is reduced through the SAME ledgerSearchKey
