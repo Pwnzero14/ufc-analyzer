@@ -36679,6 +36679,297 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   cursor: help;
 }
 
+
+/* ═══ GLOW-UP 376 · 2030 (2026-09-14) ═══════════════════════════════════════
+   The user's brief: it is 2026, make the ledgers look like 2030. CSS only,
+   like 367-373, so it needs no rebuild and reverts with one command. Same
+   contract as every pass before it: every rule scoped to the two ledger
+   sections, no new colour MEANING (accent is chrome, green/red are outcome,
+   amber is caution), no grid track changes, no pseudo-element on a grid
+   container (bug 347), no backdrop-filter, no scale entrances. 367 was too
+   timid to see; this one is meant to be seen - so the flourish goes on the
+   FRAMES, HEADS, RAILS and CONTROLS, and the 253 rows of data underneath get
+   a whisper and nothing more. 373 L10's reduced-motion stand-down carries
+   important, so every animation below is silenced there for free.
+   Pseudo-elements taken here: .plg-event::after, .plg-ev-inner::before,
+   .lgr-toolbar::before/::after. All were free (audited). */
+
+/* ── L1 · HOLOGRAPHIC FRAME ON THE OPEN CARD ───────────────────────────────
+   A one-pixel gradient border - accent at the top-left, outcome-green at the
+   bottom-right - drifting slowly. Drawn as a masked overlay so it is a border
+   and nothing else: the interior stays untouched and the pointer passes
+   through. Only the OPEN card carries it; 371 established that the open card
+   outranks the closed ones, and this is that rank made luminous. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) { border-radius: 5px; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed)::after,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(120deg,
+    rgba(var(--lg-accent), 0.95) 0%,
+    rgba(var(--lg-accent), 0.22) 28%,
+    rgba(var(--lg-ink), 0.06) 50%,
+    rgba(var(--lg-pos), 0.20) 72%,
+    rgba(var(--lg-pos), 0.85) 100%);
+  background-size: 220% 220%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: lg376-holo 11s ease-in-out infinite alternate;
+}
+@keyframes lg376-holo {
+  from { background-position: 0% 0%; }
+  to   { background-position: 100% 100%; }
+}
+
+/* ── L2 · THE SCAN ─────────────────────────────────────────────────────────
+   Opening a card runs one luminous band down its rows, once, and gone. It
+   plays only when the card OPENS (the rule starts matching, the animation
+   starts) - never on load, never on a collapsed card, never twice. The band
+   is a background on an absolute overlay, so no row is touched and nothing
+   reflows. Reduced-motion silences it (373 L10). */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner { position: relative; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-inner::before,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background-image: linear-gradient(180deg,
+    transparent 0%,
+    rgba(var(--lg-accent), 0.00) 44%,
+    rgba(var(--lg-accent), 0.10) 49.4%,
+    rgba(var(--lg-accent), 0.55) 50%,
+    rgba(var(--lg-accent), 0.05) 50.6%,
+    transparent 56%);
+  background-size: 100% 240%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: lg376-scan 1.15s cubic-bezier(0.25, 0.7, 0.3, 1) 1 forwards;
+}
+@keyframes lg376-scan {
+  0%   { background-position: 0 -70%;  opacity: 0.9; }
+  80%  { opacity: 0.8; }
+  100% { background-position: 0 170%;  opacity: 0; }
+}
+
+/* ── L3 · READOUTS EMIT ────────────────────────────────────────────────────
+   The whisper on the data: the LINE you took and the ACTUAL that answered it
+   carry a faint emission, the way a lit segment display sits a hair proud of
+   its panel. No colour, no weight, no position - a text-shadow only. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead) .bps-line,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead) .bps-line,
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg .bps-line,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-line { text-shadow: 0 0 7px rgba(var(--lg-ink), 0.22); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-actual b,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-actual b { text-shadow: 0 0 9px rgba(var(--lg-ink), 0.28); }
+
+/* ── L4 · THE OUTCOME STRIP IS AN LED BAR ──────────────────────────────────
+   Every tick lights. AUDIT NOTE: 367 L8 and 371 L4 styled .plg-ev-strip and
+   .ledger-strip - neither class exists; the strip renders as .lstrip, so both
+   passes were dead on this element and it has never been touched. */
+.best-picks-section[data-section-id="placed-ledger"] .lstrip,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip {
+  padding: 3px 8px;
+  gap: 2px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.38);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(var(--lg-ink), 0.06);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-t,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-t { width: 3px; height: 11px; border-radius: 1.5px; }
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-t.hit,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-t.hit  { box-shadow: 0 0 5px rgba(var(--lg-pos), 0.75); }
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-t.miss,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-t.miss { box-shadow: 0 0 5px rgba(var(--lg-neg), 0.65); }
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-more,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-more { text-shadow: 0 0 6px rgba(var(--lg-ink), 0.3); }
+
+/* ── L5 · STATUS LIGHTS BLOOM ──────────────────────────────────────────────
+   HIT / MISS / CASH / BUST / DEAD / ALIVE and the YOU / BOARD / CASHED records
+   get an outer bloom in the colour they already carry. Same lane, more light.
+   The chips stay the size they were; the glow is outside the box. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.hit,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.hit,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-record.good,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-record.good { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.40), 0 0 12px -4px rgba(var(--lg-pos), 0.95); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.miss,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.miss,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-record.bad,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-record.bad  { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.38), 0 0 12px -4px rgba(var(--lg-neg), 0.85); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.miss.near,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.miss.near { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.42), 0 0 12px -4px rgba(var(--lg-warn), 0.85); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.pending.alive,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.pending.alive { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.42), 0 0 12px -4px rgba(var(--lg-accent), 0.9); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.void,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.void { box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.16); }
+
+/* ── L6 · HUD TOOLBAR ──────────────────────────────────────────────────────
+   The control strip becomes an instrument bar: glass gradient, a lit top
+   hairline, and corner ticks at the two far corners. The segments and the
+   search sit inside it unchanged. The jump rail gets a sweep underline on
+   hover - chrome, not data, so the accent is allowed to move. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-toolbar,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-toolbar {
+  position: relative;
+  padding: 7px 12px 9px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(var(--lg-accent), 0.075), rgba(var(--lg-accent), 0.018) 60%, transparent);
+  box-shadow: inset 0 1px 0 rgba(var(--lg-ink), 0.10), inset 0 0 0 1px rgba(var(--lg-accent), 0.14);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-toolbar::before,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-toolbar::before,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-toolbar::after,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-toolbar::after {
+  content: '';
+  position: absolute;
+  width: 9px; height: 9px;
+  pointer-events: none;
+  border-color: rgba(var(--lg-accent), 0.85);
+  border-style: solid;
+  border-width: 0;
+  filter: drop-shadow(0 0 3px rgba(var(--lg-accent), 0.7));
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-toolbar::before,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-toolbar::before { left: -1px; top: -1px; border-left-width: 1px; border-top-width: 1px; border-top-left-radius: 3px; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr-toolbar::after,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-toolbar::after  { right: -1px; bottom: -1px; border-right-width: 1px; border-bottom-width: 1px; border-bottom-right-radius: 3px; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn {
+  background-image: linear-gradient(90deg, rgb(var(--lg-accent)), rgba(var(--lg-pos), 0.9));
+  background-size: 0% 1px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  transition: background-size 0.22s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn:hover,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn.on,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn.on { background-size: 100% 1px; }
+
+/* ── L7 · ROW SCAN ON HOVER ────────────────────────────────────────────────
+   Pointing at a row lights it from the left and the light falls off across
+   the row - a scanner, not a highlight. Background image only: 374 L3's
+   cross-highlight owns box-shadow on these rows and must keep it. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead):hover,
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover {
+  background-image: linear-gradient(90deg, rgba(var(--lg-accent), 0.11), rgba(var(--lg-accent), 0.035) 38%, transparent 72%);
+}
+
+/* ── L8 · MONEY IS A TICKET ────────────────────────────────────────────────
+   The slip's stake→payout token gets a gradient edge, outcome-green into
+   accent, over a dark face: a printed ticket sitting on the panel. It IS a
+   button (it edits the stake), so a stronger affordance is honest here.
+   The placed row's chip is left as 369 L13 had it - it sits inside the name
+   cell and a border there is what 1ed7f9f had to fix. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money:not(.empty) {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(rgba(5, 12, 24, 0.96), rgba(5, 12, 24, 0.96)) padding-box,
+    linear-gradient(120deg, rgba(var(--lg-pos), 0.80), rgba(var(--lg-accent), 0.65)) border-box;
+  box-shadow: 0 0 12px -5px rgba(var(--lg-pos), 0.85);
+  font-variant-numeric: tabular-nums;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money:not(.empty):hover {
+  box-shadow: 0 0 16px -4px rgba(var(--lg-pos), 1);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money .plp-mult { text-shadow: 0 0 6px rgba(var(--lg-ink), 0.35); }
+
+/* ── L9 · RAILS AND SPARKS ARE ALIVE ───────────────────────────────────────
+   The exposure / BUSTED BY chips get a bright leading edge at the fill
+   boundary - the level, not just the fill - and the section sparks become
+   lit bars with the newest one glowing. Fill semantics unchanged. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo {
+  background-image: linear-gradient(90deg,
+    rgba(var(--lg-ink), 0.15) 0,
+    rgba(var(--lg-ink), 0.15) calc(var(--p) * 1% - 1px),
+    rgba(var(--lg-accent), 0.95) calc(var(--p) * 1% - 1px),
+    rgba(var(--lg-accent), 0.95) calc(var(--p) * 1%),
+    rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%),
+    rgba(var(--lg-ink), 0.03) 100%);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer {
+  background-image: linear-gradient(90deg,
+    rgba(var(--lg-neg), 0.14) 0,
+    rgba(var(--lg-neg), 0.14) calc(var(--p) * 1% - 1px),
+    rgba(var(--lg-neg), 0.95) calc(var(--p) * 1% - 1px),
+    rgba(var(--lg-neg), 0.95) calc(var(--p) * 1%),
+    rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%),
+    rgba(var(--lg-ink), 0.03) 100%);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plp-exposure,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-exposure {
+  background-image: radial-gradient(rgba(var(--lg-ink), 0.06) 0.6px, transparent 0.7px);
+  background-size: 10px 10px;
+  background-color: var(--lg-well);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-spark b,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-spark b {
+  background: linear-gradient(180deg, rgba(var(--lg-accent), 0.85), rgba(var(--lg-accent), 0.22));
+  border-radius: 1px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-spark b:last-child,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-spark b:last-child {
+  background: linear-gradient(180deg, rgb(var(--lg-accent)), rgba(var(--lg-accent), 0.45));
+  box-shadow: 0 0 6px rgba(var(--lg-accent), 0.8);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-spark,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-spark {
+  padding: 0 4px 1px;
+  border-bottom: 1px solid rgba(var(--lg-accent), 0.35);
+}
+
+/* ── L10 · AMBIENT DEPTH AND THE TYPE OF THE PANEL ─────────────────────────
+   The body's ground becomes a dot matrix under a cold radial wash from the
+   top (over 369 L12's vignette, which stays as the middle layer). Labels -
+   SELECTION, BY BOOK, EXPOSURE, BUSTED BY, MONEY - and the two section titles
+   become gradient-lit: accent into ink, the way a panel's silkscreen reads
+   under its own light. Labels only; never a value. */
+.best-picks-section[data-section-id="placed-ledger"] > .section-body,
+.best-picks-section[data-section-id="parlay-ledger"] > .section-body {
+  background-image:
+    radial-gradient(ellipse 70% 220px at 50% 0%, rgba(var(--lg-accent), 0.085), transparent 70%),
+    linear-gradient(180deg, rgba(0,0,0,0.30), transparent 90px),
+    radial-gradient(rgba(var(--lg-ink), 0.055) 0.6px, transparent 0.7px);
+  background-size: auto, auto, 14px 14px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-sel-label,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-sel-label,
+.best-picks-section[data-section-id="placed-ledger"] .plp-expo-label,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-label,
+.best-picks-section[data-section-id="placed-ledger"] .plm-lead,
+.best-picks-section[data-section-id="parlay-ledger"] .plm-lead {
+  background: linear-gradient(90deg, rgb(var(--lg-accent)), rgba(var(--lg-ink), 0.72));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: 0.16em;
+}
+.best-picks-section[data-section-id="placed-ledger"] .best-picks-title,
+.best-picks-section[data-section-id="parlay-ledger"] .best-picks-title {
+  background: linear-gradient(90deg, rgb(var(--lg-ink)) 0%, rgba(var(--lg-accent), 0.95) 60%, rgba(var(--lg-pos), 0.8) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  letter-spacing: 0.12em;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-name,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-name { letter-spacing: 0.06em; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head .plg-ev-name,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head .plg-ev-name { text-shadow: 0 0 10px rgba(var(--lg-accent), 0.35); }
+
 </style>
 </head>
 <body>
