@@ -37566,6 +37566,166 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   color: rgb(var(--lg-accent));
 }
 
+/* ═══ GLOW-UP 380 · STATES AND MODES (2026-09-14) ══════════════════════════
+   Fifth visual pass. 376-379 dressed what is always on screen; this one
+   dresses what the panel looks like WHILE something is happening - a
+   pending leg, a live slip, a search, a filter, an empty result, a voided
+   slip, a hovered row. Same contract (CSS only, scoped, no new colour
+   meaning, no track changes, no pseudo-element on a grid container, no
+   backdrop-filter, no scale; 373 L10 silences motion).
+   Pseudo-element taken here: .plg-ev-name::before. */
+
+/* ── L1 · LIVE STATES BREATHE ──────────────────────────────────────────────
+   A pending leg and an ALIVE slip are the only things on the panel still in
+   play. Their chips get a slow pulse, so on fight night the eye finds what
+   is still moving without reading. Nothing settled ever moves. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.pending,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.pending { animation: lg380-breathe 2.6s ease-in-out infinite; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.pending.alive,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.pending.alive { animation: lg380-breathe-alive 2.2s ease-in-out infinite; }
+@keyframes lg380-breathe {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.12); }
+  50%      { box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.30), 0 0 10px -4px rgba(var(--lg-ink), 0.5); }
+}
+@keyframes lg380-breathe-alive {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.42), 0 0 12px -4px rgba(var(--lg-accent), 0.9); }
+  50%      { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.75), 0 0 18px -3px rgba(var(--lg-accent), 1); }
+}
+
+/* ── L2 · THE SLIP IS A CIRCUIT ────────────────────────────────────────────
+   A hairline runs vertically through the status discs of a slip, so the
+   legs read as nodes on one line - which is what a parlay is: one circuit
+   that any open node breaks. Drawn on .plp-legs (a flex column, not a
+   grid) at the disc's centre. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-legs {
+  background-image: linear-gradient(180deg, rgba(var(--lg-ink), 0.14), rgba(var(--lg-ink), 0.14));
+  background-size: 1px calc(100% - 10px);
+  background-position: 7px 5px;
+  background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="hit"] .plp-legs { background-image: linear-gradient(180deg, rgba(var(--lg-pos), 0.45), rgba(var(--lg-pos), 0.45)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="miss"] .plp-legs { background-image: linear-gradient(180deg, rgba(var(--lg-neg), 0.30), rgba(var(--lg-neg), 0.30)); }
+
+/* ── L3 · A VOIDED SLIP IS STRUCK ──────────────────────────────────────────
+   370 dimmed and desaturated it. It also gets a dashed frame and a struck
+   title, so "the book killed this" reads before the tooltip does. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.is-void { outline: 1px dashed rgba(var(--lg-ink), 0.28); outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.is-void .plp-title { text-decoration: line-through; text-decoration-color: rgba(var(--lg-ink), 0.6); }
+
+/* ── L4 · ONE AWAY IS ITS OWN LIGHT ────────────────────────────────────────
+   Inside a BUST chip, "1 away" becomes an amber sub-badge: the near miss is
+   the informative outcome (307), and it should be findable down a column of
+   busts without reading each one. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.miss.near i {
+  font-style: normal;
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: 2px;
+  color: rgba(var(--lg-warn), 0.95);
+  background: rgba(var(--lg-warn), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.40);
+}
+
+/* ── L5 · SEARCH MODE IS VISIBLE ───────────────────────────────────────────
+   While a query is live, every row still on screen is a match - so each
+   takes a lit left bar, and the ledger's scanner (377 L7) runs in accent
+   at full strength. Background-image on the row, not box-shadow (the spine
+   and 374 L3 own that); the hover scan already uses the same channel and
+   simply wins while pointed at. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-searching] .plg-leg:not(.plg-colhead),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-searching] .plg-leg:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-searching] .plp-parlay,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-searching] .plp-parlay {
+  background-image: linear-gradient(90deg, rgba(var(--lg-accent), 0.9), rgba(var(--lg-accent), 0.9));
+  background-size: 2px 100%;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-searching]::before,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-searching]::before { opacity: 1; background-size: 60% 100%; animation-duration: 3s; }
+
+/* ── L6 · FILTER MODE TAKES ITS LANE ───────────────────────────────────────
+   HITS turns the ledger's scanner and the switch bank green, MISSES rose,
+   PENDING amber - the mode is on the frame, not only on the pressed key.
+   Same lanes the rows already use; no new meaning. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="hit"]::before,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="hit"]::before     { background-image: linear-gradient(90deg, transparent, rgba(var(--lg-pos), 0.95), transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="miss"]::before,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="miss"]::before    { background-image: linear-gradient(90deg, transparent, rgba(var(--lg-neg), 0.95), transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="pending"]::before,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="pending"]::before { background-image: linear-gradient(90deg, transparent, rgba(var(--lg-warn), 0.95), transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="hit"] .lgr-seg-wrap,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="hit"] .lgr-seg-wrap     { box-shadow: inset 0 1px 2px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(var(--lg-pos), 0.30), 0 0 12px -5px rgba(var(--lg-pos), 0.8); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="miss"] .lgr-seg-wrap,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="miss"] .lgr-seg-wrap    { box-shadow: inset 0 1px 2px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(var(--lg-neg), 0.30), 0 0 12px -5px rgba(var(--lg-neg), 0.8); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="pending"] .lgr-seg-wrap,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="pending"] .lgr-seg-wrap { box-shadow: inset 0 1px 2px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(var(--lg-warn), 0.30), 0 0 12px -5px rgba(var(--lg-warn), 0.8); }
+
+/* ── L7 · THE EVENT NAME CARRIES A MARK; HEAD CHIPS ANSWER THE POINTER ──────
+   A small accent diamond before every event name - the panel's own glyph
+   for "a card" - and every chip on the head that carries a tooltip brightens
+   under the pointer, so the help that is there is discoverable. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-name::before,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-name::before {
+  content: '';
+  display: inline-block;
+  width: 6px; height: 6px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  transform: rotate(45deg);
+  background: rgba(var(--lg-accent), 0.9);
+  box-shadow: 0 0 8px rgba(var(--lg-accent), 0.8);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed .plg-ev-name::before,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed .plg-ev-name::before { background: rgba(var(--lg-accent), 0.45); box-shadow: none; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > [title],
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > [title] { transition: filter 0.12s ease, color 0.12s ease; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > [title]:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > [title]:hover { filter: brightness(1.25); color: rgb(var(--lg-ink)); }
+
+/* ── L8 · NOTHING MATCHES IS A PANEL, NOT A SENTENCE ───────────────────────
+   The empty state was ten-pixel grey text in the void. It becomes a dashed
+   frame with the message set as a readout, so a filter that finds nothing
+   is an answer the panel gives rather than a blank. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-empty,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-empty {
+  margin: 6px 0 2px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px dashed rgba(var(--lg-accent), 0.28);
+  background: linear-gradient(90deg, rgba(var(--lg-accent), 0.05), transparent 60%);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--text2, #99a8c8);
+}
+
+/* ── L9 · NUMERALS ARE INSTRUMENT NUMERALS ─────────────────────────────────
+   Tabular figures and slashed zeros on every number the panel prints -
+   the line, the actual, the money - so a column of prices is a column and
+   0 never reads as O. A no-op where the font lacks the feature. */
+.best-picks-section[data-section-id="placed-ledger"] .bps-line,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-line,
+.best-picks-section[data-section-id="placed-ledger"] .plg-actual,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-actual,
+.best-picks-section[data-section-id="placed-ledger"] .plp-money,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money,
+.best-picks-section[data-section-id="placed-ledger"] .plc-money,
+.best-picks-section[data-section-id="parlay-ledger"] .plc-money,
+.best-picks-section[data-section-id="placed-ledger"] .plm-cell,
+.best-picks-section[data-section-id="parlay-ledger"] .plm-cell,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-money,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-money { font-variant-numeric: tabular-nums slashed-zero; }
+
+/* ── L10 · THE HOVERED ROW'S VERDICT COMES FORWARD ─────────────────────────
+   Pointing at a row brings its result chip to full light and its actual to
+   full ink - the two facts a row exists to state, answered together. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .plg-status.hit  { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.7), 0 0 16px -3px rgba(var(--lg-pos), 1); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .plg-status.miss { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.7), 0 0 16px -3px rgba(var(--lg-neg), 1); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .plg-actual b { color: rgb(var(--lg-ink)); text-shadow: 0 0 10px rgba(var(--lg-ink), 0.45); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .plp-mini.hit  { box-shadow: 0 0 0 2px rgba(var(--lg-pos), 0.3), 0 0 14px 0 rgba(var(--lg-pos), 0.9); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .plp-mini.miss { box-shadow: 0 0 0 2px rgba(var(--lg-neg), 0.3), 0 0 14px 0 rgba(var(--lg-neg), 0.9); }
+
 </style>
 </head>
 <body>
