@@ -12710,7 +12710,22 @@ function currentPredictionEvent(): PredictionEvent | null {
  *  `live` gates it to the current card — the projection belongs to the fighters
  *  on the board today, and a fighter who also fought last month would otherwise
  *  have that card's leg annotated with this week's number. */
-function statCellHtml(stat: string, statLabel: string, fighter: string, book: string | null | undefined, heldLine: number | null | undefined, dir: string, live: boolean): string {
+function statCellHtml(stat: string, statLabel: string, fighter: string, book: string | null | undefined, heldLine: number | null | undefined, dir: string, live: boolean, actual?: number | null): string {
+  // GLOW-UP 375 L6 — on a SETTLED leg the slot the projection would take
+  // (live card only, so it is empty here by construction) carries the ACTUAL
+  // instead. The placed ledger has had the actual since 317; a parlay leg
+  // said ✓ or ✗ and nothing else, so "which leg killed it, and by how much"
+  // meant a trip to the other ledger. Same cell, same size, no new child.
+  if (typeof actual === 'number' && Number.isFinite(actual)) {
+    const unit = String(stat).toLowerCase() === 'ft' ? 'm' : '';
+    const a = Math.round(actual * 10) / 10;
+    const held = typeof heldLine === 'number' && Number.isFinite(heldLine) ? heldLine : null;
+    const margin = held == null ? null : Math.round(((String(dir).toUpperCase() === 'OVER' ? 1 : -1) * (a - held)) * 10) / 10;
+    const tip = `Actual ${statLabel} for ${prettyName(fighter)}: ${a}${unit}`
+      + (margin == null ? '.' : ` against your ${String(dir).toUpperCase()} ${held}${unit} — ${margin >= 0 ? 'covered' : 'short'} by ${Math.abs(margin)}${unit}.`)
+      + ' From the settled archive row this leg was graded on.';
+    return `<i class="bps-stat st-${stat} has-actual" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-actual">${a}${unit}</small></i>`;
+  }
   const proj = live ? projectionForLeg(fighter, stat, book) : null;
   if (proj == null) return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
   const shown = Number.isInteger(proj) ? String(proj) : proj.toFixed(1);
@@ -17857,7 +17872,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // from whether they made money: 21% at 8x is a profit and 21% at 2.7x is a
   // rout. The ledger only ever answered the first. `money` carries the second.
   type LedgerMoney = { staked: number; returned: number; slips: number; skipped: number; projected: number; byBook: Map<string, { staked: number; returned: number; slips: number }> };
-  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; money: LedgerMoney; moneyByEvent: Map<string, EvMoney> } => {
+  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; near: number; money: LedgerMoney; moneyByEvent: Map<string, EvMoney> } => {
     const moneyByEvent = new Map<string, EvMoney>();
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
@@ -17865,13 +17880,18 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       .map(([evKey, list]) => ({ evKey, list: Array.isArray(list) ? list : [] }))
       .filter(e => e.list.length);
     if (!evs.length) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent };
+      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, near: 0, money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent };
     }
     evs.sort((a, b) => Math.max(0, ...b.list.map(p => p.placedAt || 0)) - Math.max(0, ...a.list.map(p => p.placedAt || 0)));
     // GLOW-UP 350: same collapse contract as the placed ledger, keyed separately
     // so opening an event in one ledger does not open it in the other.
     applyLedgerCollapseDefaults('parlay', evs.map(e => e.evKey));
     let count = 0, cashed = 0, settledSlips = 0, voidSlips = 0;
+    // GLOW-UP 375 L4 — busts that were ONE leg from cashing. 307 marks the slip;
+    // nothing counted them. Twenty one-away busts out of forty is a different
+    // ledger from twenty busts that missed three legs each: the first says the
+    // slips are one leg too long, the second says the reads are wrong.
+    let nearMiss = 0;
     const money: LedgerMoney = { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() };
     const html = evs.map(e => {
       const evDk = eventDedupeKey(e.evKey);
@@ -17941,13 +17961,21 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // clean and two pending is ALIVE and needs two. Counted here so the head
       // can say "4 cashed · 6 dead · 5 alive" while fights are still going.
       const evLive = { cashed: 0, dead: 0, alive: 0, open: 0 };
+      let evNear = 0, evBust = 0;
+      // GLOW-UP 375 L5 — WHICH LEG did the busting. Every busted slip names its
+      // misses with a ✗, but a leg that sits in five slips and misses takes all
+      // five down, and that fact lives across slips where no per-slip renderer
+      // can see it — the same shape as 305's containment. Tallied here, rendered
+      // on the rail after the map. `sole` counts slips where it was the ONLY
+      // miss: those are the slips it killed outright, not merely shared in.
+      const evKillers = new Map<string, { fighter: string; label: string; busted: number; sole: number; dollars: number; dollarsKnown: boolean }>();
       const cards = e.list.map((p, pi) => {
         count++;
         const cardI = Math.min(pi, 20);
         const legs = (p.legs || []).map(l => {
           const dir = l.dir === 'OVER' ? 'over' as const : 'under' as const;
           const res = resolveVsArchive(evDk, l.fighter, propTypesFor(l.stat, l.book), l.line, dir);
-          return { l, outcome: res.outcome };
+          return { l, outcome: res.outcome, actual: res.actual };
         });
         const settledN = legs.filter(x => x.outcome !== 'pending').length;
         const hitN = legs.filter(x => x.outcome === 'hit').length;
@@ -17969,6 +17997,20 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           else if (anyMiss) evLive.dead++;
           else if (settledN > 0) evLive.alive++;
           else evLive.open++;
+        }
+        if (!isVoid && !anyPending && anyMiss) {
+          evBust++;
+          const missed = legs.filter(x => x.outcome === 'miss');
+          if (missed.length === 1) { evNear++; nearMiss++; }
+          const stakeV = Number(p.stake);
+          for (const x of missed) {
+            const k = legKeyOf(x.l);
+            const cur = evKillers.get(k) || { fighter: String(x.l.fighter || ''), label: `${x.l.dir === 'OVER' ? 'O' : 'U'} ${x.l.line ?? '—'} ${x.l.statLabel || x.l.stat}`, busted: 0, sole: 0, dollars: 0, dollarsKnown: true };
+            cur.busted++;
+            if (missed.length === 1) cur.sole++;
+            if (Number.isFinite(stakeV) && stakeV > 0) cur.dollars += stakeV; else cur.dollarsKnown = false;
+            evKillers.set(k, cur);
+          }
         }
         const statusChip = isVoid
           ? `<span class="plg-status void" title="Voided by the book${p.voidReason ? ` — ${String(p.voidReason).replace(/"/g, '&quot;')}` : ''}. Kept in the ledger because you did place it, but excluded from the cash record, the money totals and the concentration analysis: a bet that never ran has no outcome. Click ⊘ again to un-void.">⊘ VOID</span>`
@@ -18009,7 +18051,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // 363 with nothing able to truncate it.
           // dir/line/stat share .plc-bet with the placed ledger: one class
           // decides how a bet renders in both, so the two cannot drift.
-          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive)}</span>${sharedTag}</span>`;
+          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
         }).join('');
         // Plain-text summary for the confirm dialog — the user should see exactly
         // which slip they are about to drop, not just "this parlay".
@@ -18164,6 +18206,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const recChip = evSettledSlips
         ? `<span class="plg-ev-record ${evCashed * 3 >= evSettledSlips ? 'good' : 'bad'}" title="${evCashed} of ${evSettledSlips} settled slips cashed on this card">CASHED ${evCashed}/${evSettledSlips}</span>`
         : `<span class="plg-ev-record">all pending</span>`;
+      // L4 — on the head, beside the cash record it qualifies. Rendered only
+      // when at least one bust was a near miss; "0 one-away" is not a finding.
+      const nearChip = evNear
+        ? `<span class="plg-ev-near" title="${evNear} of the ${evBust} busted slip${evBust === 1 ? '' : 's'} on this card missed by exactly ONE leg. A one-away bust says the read was mostly right and the slip was one leg too long; a bust that missed three legs says the reads were wrong. ${evNear === evBust ? 'Every bust here was a near miss.' : `${evBust - evNear} missed by more.`}">1 AWAY ${evNear}/${evBust}</span>`
+        : '';
       if (evStaked > 0) moneyByEvent.set(e.evKey, { staked: evStaked, net: evNet,
         settledWagers: evNetSlips, projected: evProjected, skipped: evSkipped });
       const evMoney = evStaked > 0
@@ -18195,6 +18242,24 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         }).join('');
         return `<div class="plp-exposure" title="Dollars at risk across the pending slips that carry a stake — by fighter, then by book. A slip counts once per fighter even if it holds two of their props. Fill width is the share of the card's pending stake."><span class="plp-expo-label">EXPOSURE</span>${chips}${bookChips ? `<span class="plp-expo-sep" aria-hidden="true"></span>${bookChips}` : ''}</div>`;
       })();
+      // GLOW-UP 375 L5 — the BUSTED BY rail. The settled-card counterpart of the
+      // exposure rail (which only renders while money is pending, so the two
+      // never share a card). Top three killers by slips killed outright, then by
+      // slips shared in. Fill width is the share of the card's busts the leg was
+      // in. Dollars are the stakes of the slips it sat in — "$150 across 4 slips"
+      // is what that one miss cost, and it is a fact, not a projection; when any
+      // of those slips has no stake recorded the figure is marked partial.
+      const killersRail = ((): string => {
+        if (!evBust || !evKillers.size) return '';
+        const top = [...evKillers.values()].sort((a, b) => (b.sole - a.sole) || (b.busted - a.busted)).slice(0, 3);
+        const chips = top.map((k) => {
+          const share = Math.round((k.busted / evBust) * 100);
+          const nm = prettyName(k.fighter);
+          const dollars = k.dollars > 0 ? `$${fmtMoney(k.dollars)}${k.dollarsKnown ? '' : '+'}` : '';
+          return `<span class="plp-expo plp-killer" style="--p:${share}" data-who="${ledgerSearchKey(k.fighter)}" title="${nm} ${k.label} missed and sat in ${k.busted} of the ${evBust} busted slip${evBust === 1 ? '' : 's'} on this card (${share}%). In ${k.sole} of those it was the ONLY miss — the slip cashes if this one leg lands.${k.dollars > 0 ? ` Those ${k.busted} slips carried $${fmtMoney(k.dollars)} in recorded stakes${k.dollarsKnown ? '' : ', plus slips with no stake recorded'}.` : ''} A leg that kills slips outright is the one to weigh next time it is on the board."><b>${nm}</b><em>${k.label}</em><i>${k.busted}${k.sole ? ` · ${k.sole} sole` : ''}</i>${dollars ? `<u>${dollars}</u>` : ''}</span>`;
+        }).join('');
+        return `<div class="plp-exposure plp-killers" title="The legs whose misses busted the most slips on this card. ×n is slips busted with this leg in them; 'sole' is how many of those it busted single-handedly."><span class="plp-expo-label">BUSTED BY</span>${chips}</div>`;
+      })();
       // GLOW-UP 374 L1 — the card as a whole. "15 slips, all pending" says nothing
       // about whether 2 cashing would be a bad night or a great one. This does:
       // expected cashes, a 10–90% band from simulating the shared legs, and the
@@ -18214,9 +18279,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           <span class="plg-ev-name">${e.evKey}</span>
           <span class="plg-ev-legs" title="${e.list.length} slips placed on this card">${e.list.length}</span>
           ${pDateChip}
-          ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${expectChip}${liveChip}${recChip}
+          ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${expectChip}${liveChip}${recChip}${nearChip}
         </button>
-        <div class="plg-ev-body"><div class="plg-ev-inner">${exposureRail}${cards}</div></div>
+        <div class="plg-ev-body"><div class="plg-ev-inner">${exposureRail}${killersRail}${cards}</div></div>
       </div>`;
     }).join('');
     // ── GLOW-UP 361 · the money strip ───────────────────────────────────────
@@ -18249,7 +18314,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           ${caveats ? `<span class="plm-warn" title="${caveats}">⚠</span>` : ''}
         </div>`
       : '';
-    return { html: ledgerShell('parlay', moneyStrip + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }), count, cashed, settled: settledSlips, money, moneyByEvent };
+    return { html: ledgerShell('parlay', moneyStrip + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent };
   })();
   // BANKROLL - what the money actually did.
   //
@@ -18374,7 +18439,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   })();
 
   const parlayLedgerSummary = parlayLedgerData.count
-    ? `<span style="font-size:10px;color:var(--text-muted)">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>`
+    ? `<span style="font-size:10px;color:var(--text-muted)" title="${parlayLedgerData.near ? `${parlayLedgerData.near} of the ${parlayLedgerData.settled - parlayLedgerData.cashed} busted slips missed by exactly one leg.` : ''}">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.near ? ` · ${parlayLedgerData.near} one-away` : ''}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>`
     : `<span style="font-size:10px;color:var(--text-muted)">no placed parlays yet</span>`;
 
   // ── Per-event breakdown ────────────────────────────────────────────────

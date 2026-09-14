@@ -36476,6 +36476,72 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg:hover .plg-margin.pos { color: rgb(var(--lg-pos)); }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg:hover .plg-margin.neg { color: rgb(var(--lg-neg)); }
 
+/* L4 — the one-away tally on the parlay event head. Warning family, not
+   outcome: a near miss is a caution about slip LENGTH, and the ✗ chips on
+   the slips already carry the outcome. Same shell as .plg-ev-record. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-near {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: var(--lg-r, 3px);
+  color: rgba(var(--lg-warn), 0.92);
+  background: rgba(var(--lg-warn), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.28);
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* L5 — BUSTED BY rail. Reuses the exposure rail's shell and chip so the two
+   rails are one vocabulary; a settled card gets this one, a pending card
+   gets exposure, never both. The bet label sits in `em` (ink, like the
+   dollars did) and the dollars move to a trailing `u` so the chip's reading
+   order is name · bet · slips · money. Outcome red on the rail's edge only —
+   the chips themselves stay ink, because the reader is comparing counts. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killers {
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06), inset 3px 0 0 rgba(var(--lg-neg), 0.55);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer em {
+  font-weight: 700;
+  font-size: 8.5px;
+  letter-spacing: 0.02em;
+  color: rgba(var(--lg-ink), 0.78);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer u {
+  text-decoration: none;
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--text3, #6c7a99);
+  font-variant-numeric: tabular-nums;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer:hover u { color: var(--text2, #99a8c8); }
+
+/* L6 — the actual inside a settled parlay leg's stat cell. Same seat and
+   size as the L6/374 projection so the column keeps one rhythm; a hair
+   firmer, because this is a fact and the projection was a forecast. No
+   outcome hue on the number — the ✓/✗ disc at the row's head already
+   carries it, and the tooltip says by how much. */
+.best-picks-section[data-section-id="parlay-ledger"] .bps-stat.has-actual {
+  white-space: nowrap;
+  cursor: help;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .bps-actual {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0;
+  margin-left: 4px;
+  padding: 0 3px;
+  border-radius: 2px;
+  color: var(--text2, #99a8c8);
+  background: rgba(var(--lg-ink),0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink),0.12);
+  font-variant-numeric: tabular-nums;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .bps-actual { color: rgb(var(--lg-ink)); }
+
 </style>
 </head>
 <body>
