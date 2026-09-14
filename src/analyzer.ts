@@ -14681,7 +14681,7 @@ function ledgerFacetKey(s: string): string {
 function ledgerJumpLabel(evKey: string): string {
   // The ledger key is the LOWERCASED event name, so the rail re-cases it for
   // display: initial caps on every word, "vs." left alone.
-  const cased = (x: string): string => x.replace(/[a-z]/g, (c) => c.toUpperCase()).replace(/Vs\./g, 'vs.');
+  const cased = (x: string): string => x.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bVs\./g, 'vs.');
   const s = String(evKey || '').trim();
   const m = s.match(/^UFC\s+(\d+)\s*:\s*(.+)$/i);
   if (m) return `${m[1]} · ${cased(m[2])}`;
