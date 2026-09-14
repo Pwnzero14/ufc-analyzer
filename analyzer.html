@@ -36429,8 +36429,9 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    Every rule scoped to a ledger section id: the class names below are shared
    with the fighter board and Best Picks. No new colour meaning, no grid track
    changes, no ::before on a grid container (bug 347), no backdrop-filter.
-   This block sits INSIDE the document's <style> — 363 shipped as a no-op by
-   landing past </html>. */
+   This block sits INSIDE the document's stylesheet — 363 shipped as a no-op
+   by landing past the end of the document. (No literal tag names in this
+   comment: the build guard counts them, and it is right to.) */
 
 /* L1 — a count on each filter segment. Dim, mono, after the label; the
    label stays the thing you read, the number is what you weigh. Zero is
