@@ -37176,6 +37176,192 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   text-shadow: 0 0 10px rgba(var(--lg-accent), 0.4);
 }
 
+/* ═══ GLOW-UP 378 · ASTONISHING, UNIQUE (2026-09-14) ═══════════════════════
+   Third visual pass in a day. Same contract as 376/377 (CSS only, scoped,
+   no new colour meaning, no track changes, no pseudo-element on a grid
+   container, no backdrop-filter, no scale; 373 L10 silences motion). This
+   one goes for the things no other ledger has: an aurora under the panel,
+   a spectrum rule under the title, lit initials on every name, hexagonal
+   stat badges, an oscilloscope behind the outcome strip.
+   Pseudo-elements taken here: .lstrip::after. */
+
+/* ── L1 · AURORA UNDER THE PANEL ───────────────────────────────────────────
+   Three soft colour fields - accent, outcome-green, warn - drifting very
+   slowly behind the ledger body, at an alpha that is felt rather than read.
+   Over 376 L10's dot matrix and 369's vignette, which stay as the upper
+   layers. A 48-second loop: it never draws the eye, it only stops the panel
+   from being flat black. */
+.best-picks-section[data-section-id="placed-ledger"] > .section-body,
+.best-picks-section[data-section-id="parlay-ledger"] > .section-body {
+  background-image:
+    radial-gradient(ellipse 70% 220px at 50% 0%, rgba(var(--lg-accent), 0.085), transparent 70%),
+    linear-gradient(180deg, rgba(0,0,0,0.30), transparent 90px),
+    radial-gradient(rgba(var(--lg-ink), 0.055) 0.6px, transparent 0.7px),
+    radial-gradient(600px 420px at 15% 30%, rgba(var(--lg-accent), 0.075), transparent 70%),
+    radial-gradient(520px 380px at 85% 65%, rgba(var(--lg-pos), 0.055), transparent 70%),
+    radial-gradient(480px 360px at 55% 95%, rgba(var(--lg-warn), 0.04), transparent 70%);
+  background-size: auto, auto, 14px 14px, 200% 200%, 200% 200%, 200% 200%;
+  background-position: 0 0, 0 0, 0 0, 0% 0%, 100% 100%, 50% 100%;
+  animation: lg378-aurora 48s ease-in-out infinite alternate;
+}
+@keyframes lg378-aurora {
+  from { background-position: 0 0, 0 0, 0 0, 0% 0%, 100% 100%, 50% 100%; }
+  to   { background-position: 0 0, 0 0, 0 0, 100% 40%, 0% 30%, 20% 60%; }
+}
+
+/* ── L2 · A SPECTRUM RULE UNDER THE TITLE ──────────────────────────────────
+   The section header's bottom edge becomes a thin iridescent line - accent
+   into green into amber into rose - the four lanes the panel speaks in,
+   laid out once as a key. border-image, so the header's own background is
+   untouched. */
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header {
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg,
+    rgba(var(--lg-accent), 0.9) 0%,
+    rgba(var(--lg-pos), 0.8) 35%,
+    rgba(var(--lg-warn), 0.7) 65%,
+    rgba(var(--lg-neg), 0.6) 90%,
+    transparent 100%) 1;
+}
+
+/* ── L3 · LIT INITIALS ─────────────────────────────────────────────────────
+   The first letter of every fighter's name takes the accent and a hair more
+   size. It changes no meaning and moves nothing; it gives 253 rows a rhythm
+   the eye can ride down. */
+.best-picks-section[data-section-id="placed-ledger"] .plc-nm::first-letter,
+.best-picks-section[data-section-id="parlay-ledger"] .plc-nm::first-letter,
+.best-picks-section[data-section-id="placed-ledger"] .plp-who::first-letter,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-who::first-letter {
+  color: rgb(var(--lg-accent));
+  font-size: 1.12em;
+  text-shadow: 0 0 8px rgba(var(--lg-accent), 0.45);
+}
+
+/* ── L4 · STAT BADGES ARE HEXAGONS ─────────────────────────────────────────
+   FP / SS / TD / R1 SS already carry their own stat hue (316). They become
+   hex plates in that hue: a clipped fill at low alpha under the label and,
+   where present, the projection or actual. Padding inside the measured slack
+   of the 76/80px stat sub-track. Column header keeps the plain word. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead) .bps-stat,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead) .bps-stat,
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg .bps-stat,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-stat {
+  padding: 1px 6px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+  opacity: 0.95;
+}
+
+/* ── L5 · COLLAPSED ROWS ARE CARTRIDGES ────────────────────────────────────
+   The count becomes a round module, the date a cut-corner plate, the name
+   takes a leading accent tick via letter-spacing and weight. A stack of
+   collapsed cards now reads as a rack of labelled units. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed .plg-ev-legs,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed .plg-ev-legs {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  color: rgba(var(--lg-ink), 0.85);
+  background: rgba(var(--lg-accent), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.35), 0 0 8px -3px rgba(var(--lg-accent), 0.8);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed .plg-ev-date,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed .plg-ev-date {
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  background: rgba(var(--lg-accent), 0.08);
+  box-shadow: none;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed .plg-ev-name,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed .plg-ev-name {
+  letter-spacing: 0.08em;
+  font-weight: 800;
+}
+
+/* ── L6 · THE STRIP IS AN OSCILLOSCOPE ─────────────────────────────────────
+   Behind the LED ticks: a centre line and a faint 6px grid, so the strip
+   reads as a trace on an instrument. On hovering the event head a light
+   band crosses the trace once. */
+.best-picks-section[data-section-id="placed-ledger"] .lstrip,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip {
+  position: relative;
+  overflow: hidden;
+  background-image:
+    linear-gradient(180deg, transparent calc(50% - 0.5px), rgba(var(--lg-ink), 0.10) calc(50% - 0.5px), rgba(var(--lg-ink), 0.10) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    repeating-linear-gradient(90deg, rgba(var(--lg-ink), 0.05) 0 1px, transparent 1px 6px);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lstrip::after,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  left: -40%;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(var(--lg-ink), 0.22), transparent);
+  opacity: 0;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head:hover .lstrip::after,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head:hover .lstrip::after {
+  animation: lg378-trace 0.9s ease-out 1 forwards;
+}
+@keyframes lg378-trace {
+  0%   { left: -40%; opacity: 1; }
+  100% { left: 100%; opacity: 0; }
+}
+
+/* ── L7 · THE SLIP HEAD RIDES A RAIL ───────────────────────────────────────
+   A lit segment along the bottom of each slip head, fading right: the head
+   is a rail the legs hang from. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head {
+  background-image: linear-gradient(90deg, rgba(var(--lg-accent), 0.40), rgba(var(--lg-accent), 0.06) 45%, transparent 70%);
+  background-size: 100% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  padding-bottom: 3px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="hit"] .plp-head {
+  background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.55), rgba(var(--lg-pos), 0.08) 45%, transparent 70%);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="miss"] .plp-head {
+  background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.45), rgba(var(--lg-neg), 0.06) 45%, transparent 70%);
+}
+
+/* ── L8 · SPOTLIGHT ON A COLLAPSED HEAD ────────────────────────────────────
+   Pointing at a collapsed card throws a soft light from its left onto the
+   name - with 377 L10's lift, the row about to open is unmistakable. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed > .plg-ev-head:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed > .plg-ev-head:hover {
+  background-image: radial-gradient(420px 70px at 12% 50%, rgba(var(--lg-accent), 0.16), transparent 70%);
+}
+
+/* ── L9 · SHARED-LEG TAGS ORBIT ────────────────────────────────────────────
+   ×2 / ×3 - the same leg riding several slips - becomes a small amber orbit
+   badge with a bloom. It is the one warning on a leg row; let it look like
+   one. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-shared {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(var(--lg-warn), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.45), 0 0 8px -2px rgba(var(--lg-warn), 0.8);
+}
+
+/* ── L10 · FOCUS THAT BELONGS TO THE PANEL ─────────────────────────────────
+   Jumping to a ledger from the sub-nav focuses the section, and the page's
+   global gold focus ring drew a hard box around the whole panel. Keep focus
+   visible - it is an accessibility requirement - but draw it in the panel's
+   own accent, inside the frame, as a lit edge. */
+.best-picks-section[data-section-id="placed-ledger"]:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"]:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.55), 0 0 22px -8px rgba(var(--lg-accent), 0.8);
+}
+
 </style>
 </head>
 <body>
