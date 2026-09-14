@@ -36890,23 +36890,30 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    The exposure / BUSTED BY chips get a bright leading edge at the fill
    boundary - the level, not just the fill - and the section sparks become
    lit bars with the newest one glowing. Fill semantics unchanged. */
+/* CORRECTED after the first live look: the level was a full-height 1px line
+   at the fill boundary, and at 16% it cut straight through the fighter's
+   name ("Jean|Silva"). The level is now a 2px METER along the chip's bottom
+   edge - same fact, drawn where no text is - over 374's fill. */
 .best-picks-section[data-section-id="parlay-ledger"] .plp-expo {
-  background-image: linear-gradient(90deg,
-    rgba(var(--lg-ink), 0.15) 0,
-    rgba(var(--lg-ink), 0.15) calc(var(--p) * 1% - 1px),
-    rgba(var(--lg-accent), 0.95) calc(var(--p) * 1% - 1px),
-    rgba(var(--lg-accent), 0.95) calc(var(--p) * 1%),
-    rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%),
-    rgba(var(--lg-ink), 0.03) 100%);
+  background-image:
+    linear-gradient(90deg, rgba(var(--lg-accent), 0.95), rgba(var(--lg-accent), 0.55)),
+    linear-gradient(90deg,
+      rgba(var(--lg-ink), 0.13) 0,
+      rgba(var(--lg-ink), 0.13) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.03) 100%);
+  background-size: calc(var(--p) * 1%) 2px, 100% 100%;
+  background-position: 0 100%, 0 0;
+  background-repeat: no-repeat;
 }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-killer {
-  background-image: linear-gradient(90deg,
-    rgba(var(--lg-neg), 0.14) 0,
-    rgba(var(--lg-neg), 0.14) calc(var(--p) * 1% - 1px),
-    rgba(var(--lg-neg), 0.95) calc(var(--p) * 1% - 1px),
-    rgba(var(--lg-neg), 0.95) calc(var(--p) * 1%),
-    rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%),
-    rgba(var(--lg-ink), 0.03) 100%);
+  background-image:
+    linear-gradient(90deg, rgba(var(--lg-neg), 0.95), rgba(var(--lg-neg), 0.5)),
+    linear-gradient(90deg,
+      rgba(var(--lg-neg), 0.13) 0,
+      rgba(var(--lg-neg), 0.13) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.03) 100%);
 }
 .best-picks-section[data-section-id="placed-ledger"] .plp-exposure,
 .best-picks-section[data-section-id="parlay-ledger"] .plp-exposure {
