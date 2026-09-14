@@ -37369,6 +37369,203 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.55), 0 0 22px -8px rgba(var(--lg-accent), 0.8);
 }
 
+/* ═══ GLOW-UP 379 · THE CONTROLS AND READOUTS (2026-09-14) ═════════════════
+   Fourth visual pass. 376 took frames, 377 surfaces, 378 the unique
+   flourishes; what has never been touched is the INSTRUMENT PANEL - the
+   search, the switch bank, the breakdown strips, the column scale, the
+   small controls on a slip. Same contract: CSS only, scoped, no colour
+   meaning added, no track changes, no pseudo-element on a grid container,
+   no backdrop-filter, no scale. Pseudo-element taken here: .plp-lead::before. */
+
+/* ── L1 · THE SEARCH IS A HUD INPUT ────────────────────────────────────────
+   A glass well with a lit rim that brightens on focus, the glass lens icon
+   coming up to accent as you type. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search-wrap,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search-wrap {
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.30), rgba(0,0,0,0.16));
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.18), inset 0 1px 2px rgba(0,0,0,0.5);
+  transition: box-shadow 0.15s ease;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search-wrap:focus-within,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search-wrap:focus-within {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.60), 0 0 12px -4px rgba(var(--lg-accent), 0.8);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search-wrap:focus-within .lgr-search-ico,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search-wrap:focus-within .lgr-search-ico {
+  color: rgb(var(--lg-accent));
+  text-shadow: 0 0 8px rgba(var(--lg-accent), 0.7);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search { caret-color: rgb(var(--lg-accent)); }
+
+/* ── L2 · THE RESULT SEGMENTS ARE A SWITCH BANK ────────────────────────────
+   A recessed well, each segment a key; the pressed one lit from within and
+   its count coming up to full. Gold stays the app's "active" language. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg-wrap,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg-wrap {
+  background: linear-gradient(180deg, rgba(0,0,0,0.32), rgba(0,0,0,0.18));
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(var(--lg-ink), 0.06);
+  border-color: transparent;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg.on,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg.on {
+  box-shadow: inset 0 0 0 1px rgba(224,163,62,0.35), inset 0 -2px 0 rgba(224,163,62,0.55), 0 0 10px -4px rgba(224,163,62,0.8);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg.on .lgr-seg-n,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg.on .lgr-seg-n { color: rgb(var(--lg-ink)); opacity: 1; }
+
+/* ── L3 · COLLAPSE ALL IS A KEY-CAP; THE HINT RECEDES ──────────────────────*/
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn {
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(var(--lg-accent), 0.10), rgba(var(--lg-accent), 0.03));
+  box-shadow: inset 0 1px 0 rgba(var(--lg-ink), 0.10), inset 0 -2px 0 rgba(0,0,0,0.35), inset 0 0 0 1px rgba(var(--lg-accent), 0.20);
+  transition: box-shadow 0.12s ease, color 0.12s ease;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn:hover {
+  color: rgb(var(--lg-ink));
+  box-shadow: inset 0 1px 0 rgba(var(--lg-ink), 0.14), inset 0 -2px 0 rgba(0,0,0,0.35), inset 0 0 0 1px rgba(var(--lg-accent), 0.45), 0 0 10px -4px rgba(var(--lg-accent), 0.8);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-hint,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-hint { opacity: 0.7; letter-spacing: 0.04em; }
+
+/* ── L4 · THE BREAKDOWN STRIPS ARE RACK ROWS ───────────────────────────────
+   SELECTION / BY BOOK / BY STAT / BY SIDE were four flat rows. Each becomes
+   a rack row with a recessed ground and a hairline rail; every cell takes a
+   bottom edge in the identity it already carries - the book's own token, the
+   stat's own token - so the two strips read as keys rather than pills. No
+   new meaning: those hues are what the row badges already use. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-selection,
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown {
+  background: linear-gradient(90deg, rgba(var(--lg-accent), 0.05), rgba(0,0,0,0.10) 40%, rgba(0,0,0,0.10));
+  border-color: rgba(var(--lg-accent), 0.12);
+  box-shadow: inset 0 1px 0 rgba(var(--lg-ink), 0.05), inset 3px 0 0 rgba(var(--lg-accent), 0.35);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.bk-p6   { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--book-p6) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.bk-ud   { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--book-ud) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.bk-pp   { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--book-pp) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.bk-betr { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--book-betr) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.bk-dk   { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--book-dk) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.st-fp   { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--stat-fp) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.st-ss,
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.st-ss_r1 { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--stat-ss) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.st-td   { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--stat-td) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.st-ft   { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--stat-ft) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.st-ctrl { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--stat-ctrl) 60%, transparent); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.sd-over  { box-shadow: inset 0 -2px 0 rgba(var(--lg-pos), 0.55); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.sd-under { box-shadow: inset 0 -2px 0 rgba(var(--lg-neg), 0.55); }
+/* 375 L8's active facet ring must still win over the identity edge. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell[data-facet].on {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold, #e0a33e) 45%, transparent), inset 0 0 0 1px rgba(224,163,62,0.25), inset 0 -2px 0 rgba(224,163,62,0.7);
+}
+
+/* ── L5 · THE COLUMN HEADER IS A SCALE ─────────────────────────────────────
+   Wider tracking, a hairline rule fading right, the FIGHTER label carrying a
+   small accent tick. Still a header, now an instrument's scale. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-colhead {
+  letter-spacing: 0.14em;
+  background-image: linear-gradient(90deg, rgba(var(--lg-accent), 0.45), rgba(var(--lg-ink), 0.08) 55%, transparent);
+  background-size: 100% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  padding-bottom: 3px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-colhead .plc-name {
+  padding-left: 9px;
+  background-image: linear-gradient(90deg, rgb(var(--lg-accent)), rgb(var(--lg-accent)));
+  background-size: 3px 60%;
+  background-position: 0 50%;
+  background-repeat: no-repeat;
+}
+
+/* ── L6 · N LEGS IS A CLUSTER BADGE ────────────────────────────────────────
+   The concentration tag (309) was flat grey text. It becomes an amber
+   cluster pill with a leading link mark - the same caution family as the
+   ⇅ hedge chip beside it, because both say "these are not independent". */
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n {
+  font-style: normal;
+  padding: 1px 4px;
+  border-radius: 999px;
+  color: rgba(var(--lg-warn), 0.95);
+  background: rgba(var(--lg-warn), 0.08);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.35), 0 0 8px -3px rgba(var(--lg-warn), 0.8);
+  white-space: nowrap;
+}
+/* No leading dot: the tag lives in a 46px track and "10 legs" already
+   filled it. The bloom carries the caution instead. */
+
+/* ── L7 · VOID AND REMOVE ARE LIT DISCS ────────────────────────────────────
+   The two slip controls become round keys that light in their own meaning
+   on hover - amber for void (the book killed it), rose for remove (a
+   mistake). They keep receding until the slip is pointed at (368). */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-void,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-remove {
+  width: 20px; height: 20px;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.10);
+  transition: box-shadow 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-void:hover { box-shadow: inset 0 0 0 1px rgba(227,179,65,0.6), 0 0 10px -3px rgba(227,179,65,0.9); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-remove:hover {
+  color: rgb(var(--lg-neg));
+  background: rgba(var(--lg-neg), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.55), 0 0 10px -3px rgba(var(--lg-neg), 0.9);
+}
+
+/* ── L8 · ENTRY TIMING CARRIES A TICK ──────────────────────────────────────
+   "same day" / "1d early" get a small ink dot and tabular figures, so the
+   timing reads as a stamp rather than a stray word after the book. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-lead {
+  font-style: normal;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text3, #6c7a99);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-lead::before {
+  content: '';
+  display: inline-block;
+  width: 4px; height: 4px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: rgba(var(--lg-ink), 0.45);
+}
+
+/* ── L9 · SLIPS ANSWER THE POINTER ─────────────────────────────────────────
+   Pointing at a slip brightens its frame. Outline, not box-shadow: 374 L3's
+   cross-highlight owns box-shadow on .plp-parlay and must keep it. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay { transition: outline-color 0.15s ease, filter 0.15s ease; outline: 1px solid transparent; outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:hover { outline-color: rgba(var(--lg-accent), 0.35); filter: brightness(1.05); }
+
+/* ── L10 · THE SECTION READOUT AND CARET ───────────────────────────────────
+   The header's summary becomes a lit readout pill on a dark ground, and the
+   caret a small round key, so the top edge of each ledger is an instrument
+   fascia and not a title with text after it. */
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header .best-picks-count,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header .best-picks-count {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.30);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.22), 0 0 10px -5px rgba(var(--lg-accent), 0.7);
+}
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header .section-chevron,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header .section-chevron {
+  width: 18px; height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--lg-accent), 0.08);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.30);
+  color: rgb(var(--lg-accent));
+}
+
 </style>
 </head>
 <body>
