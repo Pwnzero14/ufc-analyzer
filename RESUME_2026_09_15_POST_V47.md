@@ -7,6 +7,21 @@
 
 ---
 
+## LATE ADDITION — GLOW-UP 375 shipped (10 levels, both ledgers)
+
+Commits `2581d20` → `3935ec3`, master `557402b`. Harness-verified by DOM probe
+(zero grid overflow, facet + jump behave). **First look on the real board is
+still pending** — reload the extension, open Archive → Placed / Parlays, and
+screenshot: L3 margins beside ACTUAL, L10 HEDGE/MIDDLE/REVERSE tags and ⇅ head
+chips, L5 BUSTED BY rail on Noche, L9 jump rail above each toolbar, L7 spark in
+the section headers, L8 click a BY BOOK cell. If anything overflows, the probe
+to rerun is in this session's transcript (checks `.plc-actual`, `.plc-tag`,
+`.plp-leg .plc-bet` scrollWidth and gridTemplateRows).
+
+Build trap learned tonight: `npm run build` runs clean+guard BEFORE tsc — a
+guard failure leaves NO dist and `git add -A` commits the deletion. Always
+`ls dist/analyzer.js` after a build.
+
 ## What happened 2026-09-13 (evening)
 
 1. **MODEL v47 shipped and verified live.** `PropLinePredictorService.applyMoneylineShade`
