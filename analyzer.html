@@ -37726,6 +37726,162 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .plp-mini.hit  { box-shadow: 0 0 0 2px rgba(var(--lg-pos), 0.3), 0 0 14px 0 rgba(var(--lg-pos), 0.9); }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .plp-mini.miss { box-shadow: 0 0 0 2px rgba(var(--lg-neg), 0.3), 0 0 14px 0 rgba(var(--lg-neg), 0.9); }
 
+/* ═══ GLOW-UP 381 · MICRO-HIERARCHY (2026-09-14) ═══════════════════════════
+   Sixth visual pass. The surfaces, tokens, controls and modes are done;
+   what is left is the small order INSIDE a row and a head - what comes
+   forward when you point, which chip is the head of its family, where a
+   pair begins. Same contract as 376-380. Pseudo-elements taken here:
+   .plg-alpha::before, .plp-contain::first-letter. */
+
+/* ── L1 · A POINTED ROW REVEALS ITS CONTEXT ────────────────────────────────
+   The opponent sits dim on purpose (371 L5); pointing at the row brings it
+   to full, and the CLV delta beside it lights. Read the row, get the fight. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .bps-vs,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead):hover .bps-vs { opacity: 1; color: var(--text, #f4f7ff); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .plg-clv b { text-shadow: 0 0 8px currentColor; }
+
+/* ── L2 · SLIP LEGS BAND ───────────────────────────────────────────────────
+   371's leg banding was 1.2% - felt, barely. A six-leg slip needs the rows
+   to alternate visibly. Background-image, so a shared leg's amber tint and
+   380's search bar keep their own channels. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:nth-child(even) {
+  background-image: linear-gradient(90deg, rgba(var(--lg-ink), 0.035), rgba(var(--lg-ink), 0.012) 60%, transparent);
+}
+
+/* ── L3 · THE OPEN CARD'S HEAD CHIPS JOIN THE FAMILY ───────────────────────
+   378 L5 made the collapsed row's count a round module and its date a
+   cut-corner plate. The open card kept the flat versions, so the same fact
+   changed shape when a card opened. Now one shape, open or closed. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-legs,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-legs {
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  opacity: 1;
+  color: rgb(var(--lg-ink));
+  background: rgba(var(--lg-accent), 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.45), 0 0 10px -3px rgba(var(--lg-accent), 0.9);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-date,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-date {
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  background: rgba(var(--lg-accent), 0.10);
+  border-color: transparent;
+  color: var(--text2, #99a8c8);
+}
+
+/* ── L4 · THE FIRST ROW OF A FIGHT LEADS IT ────────────────────────────────
+   309 grouped rows by fight and lit a spine. Inside the group every name
+   had the same weight, so the group read as a stack, not a heading with
+   members. The group head's name takes full ink; the members sit a step
+   back. Nothing moves. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.in-group:not(.group-head) .plc-nm { color: rgba(var(--lg-ink), 0.86); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head .plc-nm { color: rgb(var(--lg-ink)); letter-spacing: 0.01em; }
+
+/* ── L5 · FOCUS RINGS BELONG TO THE PANEL ──────────────────────────────────
+   378 L10 redrew the SECTION's focus in accent. Its controls still took the
+   page's gold ring when tabbed to. One family: accent, inside the panel. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg:focus-visible,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn:focus-visible,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn:focus-visible,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head:focus-visible,
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell[data-facet]:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-bd-cell[data-facet]:focus-visible,
+.best-picks-section[data-section-id="placed-ledger"] .plp-void:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-void:focus-visible,
+.best-picks-section[data-section-id="placed-ledger"] .plp-remove:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-remove:focus-visible,
+.best-picks-section[data-section-id="placed-ledger"] .plp-money:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money:focus-visible,
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:focus-visible,
+.best-picks-section[data-section-id="parlay-ledger"] .plc-money:focus-visible {
+  outline: 2px solid rgba(var(--lg-accent), 0.75);
+  outline-offset: 1px;
+  box-shadow: 0 0 12px -3px rgba(var(--lg-accent), 0.9);
+}
+
+/* ── L6 · THE GLYPH LEADS THE CHIP ─────────────────────────────────────────
+   ⊂ INSIDE and ⊃ HOLDS are read by their glyph; it takes the accent while
+   the word keeps the chip's tone (::first-letter needs a block box). ALPHA
+   gains an α mark so the selection readout has a signature. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-contain { display: inline-block; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-contain::first-letter { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-alpha::before {
+  content: 'α';
+  margin-right: 5px;
+  font-weight: 800;
+  color: rgb(var(--lg-accent));
+  text-shadow: 0 0 6px rgba(var(--lg-accent), 0.6);
+}
+
+/* ── L7 · JUMP COUNTS ARE MODULES ──────────────────────────────────────────
+   The count after each event name on the rail becomes the same round
+   module the collapsed row carries, so the rail and the stack share a
+   vocabulary. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn i {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 16px; height: 14px; padding: 0 4px;
+  margin-left: 6px;
+  border-radius: 999px;
+  font-size: 7.5px;
+  color: rgba(var(--lg-ink), 0.8);
+  background: rgba(var(--lg-accent), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.30);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn.on i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn.on i { background: rgba(var(--lg-accent), 0.22); color: rgb(var(--lg-ink)); }
+
+/* ── L8 · THE OVERFLOW COUNT AND THE CAVEAT ARE MARKS ──────────────────────
+   "+33" after a capped strip becomes a small ink pill; the money strip's
+   ⚠ becomes an amber disc. Both were bare characters doing a chip's job. */
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-more,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-more {
+  padding: 0 4px;
+  border-radius: 999px;
+  color: rgba(var(--lg-ink), 0.75);
+  background: rgba(var(--lg-ink), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.12);
+  text-shadow: none;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plm-warn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px;
+  border-radius: 999px;
+  font-size: 10px;
+  background: rgba(var(--lg-warn), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.45), 0 0 8px -3px rgba(var(--lg-warn), 0.8);
+}
+
+/* ── L9 · A HEDGED PAIR SHARES AN EDGE ─────────────────────────────────────
+   375 L10 ringed each row's bet token and put the word on one of them. The
+   two rows also get a shared amber bar down their left edge, so the pair is
+   read as one unit before either tag is. Same channel as the hover scan and
+   the search bar (background-image); whichever is active wins, which is the
+   right priority. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.is-hedge {
+  background-image: linear-gradient(90deg, rgba(var(--lg-warn), 0.85), rgba(var(--lg-warn), 0.85));
+  background-size: 2px 100%;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.is-hedge.hedge-middle  { background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.7), rgba(var(--lg-pos), 0.7)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.is-hedge.hedge-reverse { background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.75), rgba(var(--lg-neg), 0.75)); }
+
+/* ── L10 · THE ROW'S KEYS LIGHT WITH IT ────────────────────────────────────
+   Book key, stat plate and cluster tag come to full light on the pointed
+   row - the three identity marks answering together with the verdict (380
+   L10). */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .plg-book { box-shadow: inset 0 0 0 1px currentColor, inset 0 5px 9px -6px currentColor, 0 0 14px -2px currentColor; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .bps-stat { opacity: 1; filter: brightness(1.2); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .plg-fight-n { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.7), 0 0 12px -2px rgba(var(--lg-warn), 1); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .plp-book,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .bps-stat { opacity: 1; filter: brightness(1.2); }
+
 </style>
 </head>
 <body>
