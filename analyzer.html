@@ -36977,6 +36977,204 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head .plg-ev-name,
 .best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head .plg-ev-name { text-shadow: 0 0 10px rgba(var(--lg-accent), 0.35); }
 
+/* ═══ GLOW-UP 377 · FROM THE FUTURE (2026-09-14) ═══════════════════════════
+   Second visual pass after 376, same contract: CSS only, scoped to the two
+   ledger sections, no new colour meaning, no track changes, no pseudo-element
+   on a grid container, no backdrop-filter, no scale. 376 took frames, heads
+   and controls; this one takes the SURFACES and the TOKENS - the slip card,
+   the status disc, the direction chip, the bet token, the book key, the
+   money strip - the things the eye lands on inside a card. Reduced-motion
+   still silenced by 373 L10. Pseudo-element taken here: .lgr::before. */
+
+/* ── L1 · SLIP CARDS ARE GLASS ─────────────────────────────────────────────
+   A light along the top edge and an outcome wash in the top-right corner:
+   cashed slips warm green, busted ones cool rose, pending ones accent. Same
+   colour lane as the status chip beside it - the wash says nothing the chip
+   does not, it only says it across the whole surface. Background-image only,
+   so 368's depth and 374's who-lit shadow stay. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay {
+  background-image:
+    linear-gradient(180deg, rgba(var(--lg-ink), 0.05), transparent 42%),
+    radial-gradient(70% 120% at 100% 0%, rgba(var(--lg-ink), 0.03), transparent 60%);
+  border-radius: 8px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="hit"] {
+  background-image:
+    linear-gradient(180deg, rgba(var(--lg-ink), 0.05), transparent 42%),
+    radial-gradient(70% 120% at 100% 0%, rgba(var(--lg-pos), 0.11), transparent 60%);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="miss"] {
+  background-image:
+    linear-gradient(180deg, rgba(var(--lg-ink), 0.05), transparent 42%),
+    radial-gradient(70% 120% at 100% 0%, rgba(var(--lg-neg), 0.075), transparent 60%);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="pending"] {
+  background-image:
+    linear-gradient(180deg, rgba(var(--lg-ink), 0.05), transparent 42%),
+    radial-gradient(70% 120% at 100% 0%, rgba(var(--lg-accent), 0.10), transparent 60%);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-title {
+  background: linear-gradient(90deg, rgb(var(--lg-ink)), rgba(var(--lg-accent), 0.9));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+
+/* ── L2 · STATUS DISCS GET A HALO ──────────────────────────────────────────
+   373 made the leg's ✓/✗ a disc so it would not read as a checkbox. It stays
+   a disc; it gains a ring and a bloom, so a slip's shape - three green, one
+   red - reads from across the room. */
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini.hit,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.hit { box-shadow: 0 0 0 2px rgba(var(--lg-pos), 0.16), 0 0 10px -1px rgba(var(--lg-pos), 0.85); }
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini.miss,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.miss { box-shadow: 0 0 0 2px rgba(var(--lg-neg), 0.16), 0 0 10px -1px rgba(var(--lg-neg), 0.8); }
+.best-picks-section[data-section-id="placed-ledger"] .plp-mini.pending,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.pending { box-shadow: 0 0 0 2px rgba(var(--lg-ink), 0.06); }
+
+/* ── L3 · DIRECTION IS A VECTOR ────────────────────────────────────────────
+   OVER and UNDER were an arrow and a word. They become a slanted chip: a
+   parallelogram that leans up-and-right for OVER and down-and-right for
+   UNDER, tinted in the direction lane it already owns. Two pixels of
+   padding inside a 44px sub-track (40 narrow) - measured, it fits. The
+   column header keeps the plain word. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead) .bps-dir.ov,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead) .bps-dir.ov,
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg .bps-dir.ov,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-dir.ov {
+  padding: 0 3px 0 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(var(--lg-pos), 0.20), rgba(var(--lg-pos), 0.05));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead) .bps-dir.un,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead) .bps-dir.un,
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg .bps-dir.un,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-dir.un {
+  padding: 0 3px 0 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(var(--lg-neg), 0.20), rgba(var(--lg-neg), 0.05));
+  clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 100%, 0 100%);
+}
+
+/* ── L4 · THE BET TOKEN SITS IN A WELL ─────────────────────────────────────
+   SIDE · LINE · STAT is one instrument (365). A recessed ground under the
+   three makes it read as one. Background only: 375 L10's hedge ring owns
+   box-shadow on this element and must keep it. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead) .plc-bet,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-leg:not(.plg-colhead) .plc-bet,
+.best-picks-section[data-section-id="placed-ledger"] .plp-leg .plc-bet,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .plc-bet {
+  background: linear-gradient(90deg, rgba(0,0,0,0.30), rgba(0,0,0,0.08));
+  border-radius: 3px;
+}
+
+/* ── L5 · BOOK KEYS LIGHT UP ───────────────────────────────────────────────
+   369 gave each book an inner light in its own hue. Add the outer bloom, so
+   the key is lit rather than painted. currentColor, one rule. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-book,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-book,
+.best-picks-section[data-section-id="placed-ledger"] .plp-book,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-book {
+  box-shadow: inset 0 0 0 1px currentColor, inset 0 5px 9px -6px currentColor, 0 0 9px -3px currentColor;
+}
+
+/* ── L6 · THE MONEY STRIP IS A DASHBOARD ───────────────────────────────────
+   Each figure becomes a tile on a cool glass bar; the net result emits.
+   Colour meaning unchanged - green is still profit, red still loss. */
+.best-picks-section[data-section-id="parlay-ledger"] .plm-strip {
+  background: linear-gradient(180deg, rgba(var(--lg-accent), 0.065), rgba(var(--lg-accent), 0.015));
+  border-color: rgba(var(--lg-accent), 0.18);
+  box-shadow: inset 0 1px 0 rgba(var(--lg-ink), 0.08);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plm-cell,
+.best-picks-section[data-section-id="parlay-ledger"] .plm-book {
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(0,0,0,0.26);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.07);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plm-net.pos { text-shadow: 0 0 10px rgba(var(--lg-pos), 0.65); box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.30); }
+.best-picks-section[data-section-id="parlay-ledger"] .plm-net.neg { text-shadow: 0 0 10px rgba(var(--lg-neg), 0.6);  box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.30); }
+
+/* ── L7 · A SCANNER RUNS THE TOP OF EACH LEDGER ────────────────────────────
+   One pixel of light travelling left to right along the top edge of the
+   ledger shell, on a seven-second loop. Chrome, not data; silenced under
+   reduced motion. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr { position: relative; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr::before,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 1px;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, transparent, rgba(var(--lg-accent), 0.9), transparent);
+  background-size: 26% 100%;
+  background-repeat: no-repeat;
+  opacity: 0.75;
+  animation: lg377-sweep 7s linear infinite;
+}
+@keyframes lg377-sweep {
+  from { background-position: -30% 0; }
+  to   { background-position: 130% 0; }
+}
+
+/* ── L8 · THE JUMP RAIL IS A TAB STRIP ─────────────────────────────────────
+   A hairline under the rail, the buttons standing on it as tabs, the active
+   one lit and joined to the line. 376's hover sweep underline stays. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump {
+  padding: 2px 0 0;
+  border-bottom: 1px solid rgba(var(--lg-accent), 0.16);
+  margin-bottom: 8px;
+  gap: 2px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn {
+  border-color: transparent;
+  background-color: transparent;
+  border-radius: 4px 4px 0 0;
+  padding: 3px 9px 4px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn:hover { background-color: rgba(var(--lg-accent), 0.06); border-color: transparent; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn.on,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn.on {
+  background-color: rgba(var(--lg-accent), 0.10);
+  border-color: rgba(var(--lg-accent), 0.25) rgba(var(--lg-accent), 0.25) transparent;
+  color: rgb(var(--lg-ink));
+}
+
+/* ── L9 · FIGHT GROUPS ARE BLOCKS ──────────────────────────────────────────
+   309 sorted the placed rows by fight and lit a spine; the boundary between
+   two fights was still just the next row. A hairline along the top of each
+   group head, kept in the spine's box-shadow so the spine survives. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head {
+  box-shadow: inset 2px 0 0 rgba(var(--lg-warn), 0.45), inset 0 1px 0 rgba(var(--lg-ink), 0.09);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:hover {
+  box-shadow: inset 2px 0 0 rgba(var(--lg-warn), 0.7), inset 0 1px 0 rgba(var(--lg-ink), 0.14);
+}
+
+/* ── L10 · COLLAPSED CARDS ANSWER THE POINTER ──────────────────────────────
+   The resting state is a stack of collapsed rows (371). Pointing at one
+   lights its left edge and lifts it, so the row about to open says so
+   before the click. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed { transition: box-shadow 0.15s ease, border-color 0.15s ease; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed:hover {
+  border-color: rgba(var(--lg-accent), 0.30);
+  box-shadow: inset 3px 0 0 rgba(var(--lg-accent), 0.75), 0 8px 22px -14px rgba(var(--lg-accent), 0.7);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed:hover .plg-ev-name,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed:hover .plg-ev-name {
+  color: rgb(var(--lg-ink));
+  text-shadow: 0 0 10px rgba(var(--lg-accent), 0.4);
+}
+
 </style>
 </head>
 <body>
