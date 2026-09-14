@@ -14575,7 +14575,10 @@ function applyLedgerCollapseDefaults(ledgerId: string, order: string[]): void {
  * it means a re-render cannot leave rows hidden — the attribute is re-emitted
  * with the markup rather than being applied to nodes afterwards.
  */
-function ledgerShell(ledgerId: 'placed' | 'parlay', body: string): string {
+// GLOW-UP 375 L1 — the segments say what they filter, not how much. `counts`
+// puts the number on each one, so "MISSES" reads "MISSES 113" and the reader
+// knows the size of what they are about to open before clicking.
+function ledgerShell(ledgerId: 'placed' | 'parlay', body: string, counts?: { hit: number; miss: number; pending: number }): string {
   const opts = ledgerId === 'placed'
     ? [['all', 'ALL'], ['hit', 'HITS'], ['miss', 'MISSES'], ['pending', 'PENDING']]
     : [['all', 'ALL'], ['hit', 'CASHED'], ['miss', 'BUST'], ['pending', 'PENDING']];
@@ -14585,8 +14588,13 @@ function ledgerShell(ledgerId: 'placed' | 'parlay', body: string): string {
   // already know it was there. A line of text is the cheapest possible fix and
   // costs no row space.
   const hint = `<span class="lgr-hint" title="Stake and payout are recorded per ${ledgerId === 'placed' ? 'straight bet' : 'slip'}. The control only appears on the row you are pointing at, so the ledger is not carrying a money chip on every row.">hover a row to record money</span>`;
+  const segN = (v: string): string => {
+    if (!counts) return '';
+    const n = v === 'all' ? counts.hit + counts.miss + counts.pending : v === 'hit' ? counts.hit : v === 'miss' ? counts.miss : counts.pending;
+    return `<i class="lgr-seg-n${n === 0 ? ' zero' : ''}">${n}</i>`;
+  };
   const seg = opts.map(([v, lbl]) =>
-    `<button type="button" class="lgr-seg${v === 'all' ? ' on' : ''}" data-lgr-filter="${v}" aria-pressed="${v === 'all'}" title="${v === 'all' ? `Show every ${unit.slice(0, -1)}` : `Show only ${unit} that ${v === 'pending' ? 'have not settled' : v === 'hit' ? (ledgerId === 'placed' ? 'hit' : 'cashed') : (ledgerId === 'placed' ? 'missed' : 'busted')}`}. Filtering opens every event — a collapsed card cannot hide a match.">${lbl}</button>`).join('');
+    `<button type="button" class="lgr-seg${v === 'all' ? ' on' : ''}" data-lgr-filter="${v}" aria-pressed="${v === 'all'}" title="${v === 'all' ? `Show every ${unit.slice(0, -1)}` : `Show only ${unit} that ${v === 'pending' ? 'have not settled' : v === 'hit' ? (ledgerId === 'placed' ? 'hit' : 'cashed') : (ledgerId === 'placed' ? 'missed' : 'busted')}`}. Filtering opens every event — a collapsed card cannot hide a match.">${lbl}${segN(v)}</button>`).join('');
   // ── GLOW-UP 359 · find a fighter without expanding five cards ───────────────
   // 144 legs over five events, most of them collapsed: locating one fighter meant
   // opening every card and scanning. Built the same way as 351's result filter —
@@ -17480,9 +17488,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
                           l => String(l.rec.bookLabel || l.rec.book || '').toUpperCase());
       const stats = tally(l => String(l.rec.source || '').toLowerCase(),
                           l => String(l.rec.statLabel || l.rec.source || '').toUpperCase());
+      // GLOW-UP 375 L2 — the third cut you can act on. Book and stat were here;
+      // SIDE was not, and on this ledger OVERs outnumber UNDERs roughly two to
+      // one, so "am I better at fading than backing" was unanswerable. Same
+      // cell, same 1.5 SE bar, same sample floor.
+      const sides = tally(l => String(l.rec.dir || '').toLowerCase(),
+                          l => String(l.rec.dir || '').toUpperCase());
       if (!books.length && !stats.length) return { html: '' };
       const bookCells = books.map(([k, e]) => cell(e, bookTone2(k))).join('');
       const statCells = stats.map(([k, e]) => cell(e, `st-${k}`)).join('');
+      const sideCells = sides.map(([k, e]) => cell(e, `sd-${k}`)).join('');
       // Rendered AFTER both, because `anySignificant` is only known by then.
       const verdict = anySignificant
         ? ''
@@ -17494,7 +17509,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         : '';
       return { html:
         row('BY BOOK', bookCells, hint('the book you placed them on'))
-        + row('BY STAT', statCells, hint('prop type'), verdict) };
+        + row('BY STAT', statCells, hint('prop type'), verdict)
+        + row('BY SIDE', sideCells, hint('the side you took — OVER or UNDER')) };
     })();
     if (!events.length) {
       return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent };
@@ -17618,11 +17634,23 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
               ? ` title="STORED VERDICT NO LONGER REPRODUCES. Frozen as ${String(l.outcome).toUpperCase()} at the ${l.actual}${unit} shown, but the archive now reads ${Math.round(l.drift.freshActual * 10) / 10}${unit}, which grades ${l.drift.freshOutcome.toUpperCase()} against your line of ${r.line}. The frozen verdict is what counts in the totals. WHICH NUMBER IS RIGHT IS NOT SETTLED — the archive won on the SS cases checked against UFCStats and LOST on the FP ones, so this row needs a look rather than an automatic correction."`
               : ` title="The archive disagrees with this settled value: shown ${l.actual}${unit}, archive ${Math.round(l.drift.freshActual * 10) / 10}${unit} (${l.drift.storedActual != null && l.drift.freshActual > l.drift.storedActual ? '+' : ''}${l.drift.storedActual != null ? Math.round((l.drift.freshActual - l.drift.storedActual) * 10) / 10 : '?'}). Your ${r.dir} grades ${String(l.outcome).toUpperCase()} on either number, so the verdict is unaffected. NEITHER side is automatically trusted: recomputing from UFCStats components put the archive RIGHT on the SS drifts and WRONG on the FP ones, and 81 archive Fantasy rows disagree with computed FP for reasons not yet understood."`)
           : '';
+        // GLOW-UP 375 L3 — BY HOW MUCH. "109 · HIT" against a 70.5 line and
+        // "72.2 · MISS" against 70.99 read with the same weight, and the second
+        // is the one worth learning from: a miss by 1.2 says the read was right
+        // and the number was wrong, a miss by 40 says the read was wrong.
+        // Signed by SIDE, so positive always means "covered by" — an UNDER at
+        // 81.5 that lands 29.1 covered by 52.4. Rides inside .plg-actual
+        // (no new grid child, bug 347) in the 78px track's measured slack.
+        const marginV = (l.actual != null && Number.isFinite(Number(r.line)))
+          ? Math.round(((r.dir === 'OVER' ? 1 : -1) * (l.actual - Number(r.line))) * 10) / 10
+          : null;
+        const marginHtml = marginV == null ? ''
+          : `<small class="plg-margin ${marginV >= 0 ? 'pos' : 'neg'}" title="${marginV >= 0 ? 'Covered' : 'Short'} by ${Math.abs(marginV)}${unit}: actual ${Math.round(l.actual! * 10) / 10}${unit} against your ${r.dir} ${r.line}${unit}.${Math.abs(marginV) <= 2 ? ' Inside two points either way — the read was right and the number was the whole difference.' : ''}">${marginV >= 0 ? '+' : '−'}${Math.abs(marginV)}</small>`;
         const actualHtml = l.actual != null
           // GLOW-UP 363 L4 — the word "actual" was repeated on all 198 rows while
           // the column header already says ACTUAL. Removing it is not decoration:
           // it lets the number sit in a tabular column that can be scanned down.
-          ? `<span class="plg-actual${driftCls}"${driftTitle}><b>${Math.round(l.actual * 10) / 10}</b>${unit}</span>`
+          ? `<span class="plg-actual${driftCls}"${driftTitle}><b>${Math.round(l.actual * 10) / 10}</b>${unit}${marginHtml}</span>`
           : '';
         // ── GLOW-UP 311 · YOUR entry against the close, on the row ─────────────
         // The CLV panel above this reads ai_lean_snapshots — the BOARD's lines. On
@@ -17769,7 +17797,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         <div class="plg-ev-body"><div class="plg-ev-inner">${colHead}${rows}</div></div>
       </div>`;
     }).join('');
-    return { html: selection.html + breakdown.html + ledgerShell('placed', html), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent };
+    return { html: selection.html + breakdown.html + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent };
   })();
 
   // GLOW-UP 174: write freshly settled outcomes back onto the placed records
@@ -17843,7 +17871,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // GLOW-UP 350: same collapse contract as the placed ledger, keyed separately
     // so opening an event in one ledger does not open it in the other.
     applyLedgerCollapseDefaults('parlay', evs.map(e => e.evKey));
-    let count = 0, cashed = 0, settledSlips = 0;
+    let count = 0, cashed = 0, settledSlips = 0, voidSlips = 0;
     const money: LedgerMoney = { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() };
     const html = evs.map(e => {
       const evDk = eventDedupeKey(e.evKey);
@@ -17932,7 +17960,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         if (!isVoid) {
           if (!anyPending) { settledSlips++; if (!anyMiss) cashed++; }
           slipOutcomes.push(anyPending ? 'pending' : anyMiss ? 'miss' : 'hit');
-        }
+        } else voidSlips++;
         // L4 — the live states. `remaining` is what still has to land.
         const remaining = legs.filter(x => x.outcome === 'pending');
         const remainingNames = remaining.map(x => prettyName(x.l.fighter)).join(', ');
@@ -18221,7 +18249,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           ${caveats ? `<span class="plm-warn" title="${caveats}">⚠</span>` : ''}
         </div>`
       : '';
-    return { html: ledgerShell('parlay', moneyStrip + html), count, cashed, settled: settledSlips, money, moneyByEvent };
+    return { html: ledgerShell('parlay', moneyStrip + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }), count, cashed, settled: settledSlips, money, moneyByEvent };
   })();
   // BANKROLL - what the money actually did.
   //

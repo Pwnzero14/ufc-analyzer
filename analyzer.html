@@ -36425,6 +36425,57 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   color: var(--text2, #99a8c8);
 }
 
+/* ═══ GLOW-UP 375 · TEN LEVELS, BOTH LEDGERS (2026-09-13) ════════════════════
+   Every rule scoped to a ledger section id: the class names below are shared
+   with the fighter board and Best Picks. No new colour meaning, no grid track
+   changes, no ::before on a grid container (bug 347), no backdrop-filter.
+   This block sits INSIDE the document's <style> — 363 shipped as a no-op by
+   landing past </html>. */
+
+/* L1 — a count on each filter segment. Dim, mono, after the label; the
+   label stays the thing you read, the number is what you weigh. Zero is
+   dimmer still: a "PENDING 0" is a statement that the card is fully
+   graded, not an invitation to click. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg-n,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg-n {
+  font-family: 'JetBrains Mono', monospace;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 8px;
+  margin-left: 5px;
+  color: var(--text3, #6c7a99);
+  font-variant-numeric: tabular-nums;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg.on .lgr-seg-n,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg.on .lgr-seg-n { color: inherit; opacity: 0.8; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg-n.zero,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg-n.zero { opacity: 0.45; }
+
+/* L2 — BY SIDE reuses .plg-bd-cell wholesale; only the tone class is new,
+   and it paints nothing: direction hue belongs to the ▲/▼ glyph on the row,
+   not to a record. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.sd-over,
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.sd-under { letter-spacing: 0.06em; }
+
+/* L3 — the margin, inside .plg-actual, after the value. Smaller and lighter
+   than the actual so the column of actuals still scans; signed by side so
+   the reader never has to remember which way UNDER goes. Green/red here IS
+   outcome — the same lane the ✓/✗ chip beside it already paints — so it
+   adds no meaning the row did not have, only a magnitude. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-margin {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  font-weight: 600;
+  margin-left: 5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text3, #6c7a99);
+  cursor: help;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-margin.pos { color: rgba(var(--lg-pos), 0.75); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-margin.neg { color: rgba(var(--lg-neg), 0.75); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:hover .plg-margin.pos { color: rgb(var(--lg-pos)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:hover .plg-margin.neg { color: rgb(var(--lg-neg)); }
+
 </style>
 </head>
 <body>
