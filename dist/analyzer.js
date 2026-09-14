@@ -20052,6 +20052,10 @@ Save anyway?`))
                 }, { once: true });
             }
         };
+        const expandAll = () => {
+            lgr.querySelectorAll('.plg-event.ev-collapsed').forEach(ev => setEvent(ev, false));
+            syncAllBtn();
+        };
         lgr.addEventListener('click', (e) => {
             const t = e.target;
             const head = t.closest('.plg-ev-head');
@@ -20080,6 +20084,13 @@ Save anyway?`))
                     b.classList.toggle('on', on);
                     b.setAttribute('aria-pressed', String(on));
                 });
+                // A filter used to force every card open with a CSS !important override
+                // (351), which also made the collapse control DEAD for as long as a filter
+                // was active - the caret dimmed and clicks did nothing, which read as a
+                // broken button. Now the filter opens the cards ONCE, here, and the user
+                // can collapse any of them again afterwards. Same for the search below.
+                if (lgr.dataset.filter !== 'all')
+                    expandAll();
                 return;
             }
             // GLOW-UP 375 L9 — jump rail: open the event and bring it under the
@@ -20151,14 +20162,21 @@ Save anyway?`))
         const style = lgr.querySelector('.lgr-searchcss');
         const searchBox = lgr.querySelector('.lgr-search');
         if (style && searchBox) {
+            let lastQ = '';
             const applySearch = () => {
                 const q = ledgerSearchKey(searchBox.value);
                 if (!q) {
                     style.textContent = '';
                     delete lgr.dataset.searching;
+                    lastQ = '';
                     return;
                 }
                 lgr.dataset.searching = '1';
+                // Open the cards when a search STARTS, not on every keystroke - a card
+                // the user collapsed while refining the query stays collapsed.
+                if (!lastQ)
+                    expandAll();
+                lastQ = q;
                 const id = lgr.dataset.lgr === 'parlay' ? 'parlay' : 'placed';
                 const S = `.lgr[data-lgr="${id}"][data-searching]`;
                 // Rows that do not match, and then whole events left with no match. The
