@@ -14679,10 +14679,13 @@ function ledgerFacetKey(s: string): string {
 // Parnasse" → "Hooker vs. Parnasse"; "UFC 331: Van vs. Pantoja 2" → "331 · Van
 // vs. Pantoja 2". The prefix is what every card shares, so it carries nothing.
 function ledgerJumpLabel(evKey: string): string {
+  // The ledger key is the LOWERCASED event name, so the rail re-cases it for
+  // display: initial caps on every word, "vs." left alone.
+  const cased = (x: string): string => x.replace(/[a-z]/g, (c) => c.toUpperCase()).replace(/Vs\./g, 'vs.');
   const s = String(evKey || '').trim();
   const m = s.match(/^UFC\s+(\d+)\s*:\s*(.+)$/i);
-  if (m) return `${m[1]} · ${m[2]}`;
-  return s.replace(/^UFC\s+Fight\s+Night\s*:\s*/i, '').replace(/^UFC\s+on\s+\w+\s*:\s*/i, '').replace(/^Noche\s+UFC\s*:\s*/i, 'Noche · ');
+  if (m) return `${m[1]} · ${cased(m[2])}`;
+  return cased(s.replace(/^UFC\s+Fight\s+Night\s*:\s*/i, '').replace(/^UFC\s+on\s+\w+\s*:\s*/i, '').replace(/^Noche\s+UFC\s*:\s*/i, 'Noche · '));
 }
 function ledgerSearchKey(s: string): string {
   return String(s || '')
