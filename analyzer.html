@@ -37882,6 +37882,279 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .plp-book,
 .best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .bps-stat { opacity: 1; filter: brightness(1.2); }
 
+/* ═══ GLOW-UP 382 · THE INSTRUMENTS (2026-09-14) ══════════════════════════
+   Seventh visual pass. 376-381 dressed the surfaces, tokens, controls,
+   modes and the small order inside a row. What is left are the READINGS -
+   the chips that carry a measured number (CLV, exposure, probability,
+   concentration, the outcome strip) - and a few states that still wore the
+   same face as their neighbours. Every level here makes a value read as a
+   value: a lane in its direction, a level on an edge, a shape for an
+   outcome. Same contract as 376-381: CSS only, section-scoped, no grid
+   track changes, markers on edges, background-image on rows and outline on
+   cards. No new pseudo-elements taken. */
+
+/* ── L1 · CLV HAS A LANE ───────────────────────────────────────────────────
+   `97.5→106.5 ▲9.0` is a movement, and 370 L1 gave it a gauge. The gauge
+   now carries a 2px lane along its bottom edge that runs the way the market
+   moved: rising to the right when it came toward you, falling away to the
+   left when it went against. Same direction colour the arrow already
+   carries; the pointed row (381 L1) brings the lane to full. The well was a
+   shorthand background, so this is the first image layer on the chip. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv.pos {
+  background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.22), rgba(var(--lg-pos), 0.95));
+  background-size: 100% 2px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv.neg {
+  background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.95), rgba(var(--lg-neg), 0.22));
+  background-size: 100% 2px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .plg-clv.pos { background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.5), rgb(var(--lg-pos))); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover .plg-clv.neg { background-image: linear-gradient(90deg, rgb(var(--lg-neg)), rgba(var(--lg-neg), 0.5)); }
+
+/* ── L2 · A STRAIGHT BET'S MONEY READS ITS OWN RESULT ──────────────────────
+   The stake chip on a placed row wore 369's green outline whether the bet
+   was up, down or still open. It lives in the NAME cell (1ed7f9f), so the
+   chip cannot grow - glow only. Settled up: green ring and bloom. Settled
+   down: rose, and the fill goes with it. Open: accent, the chrome colour,
+   because an open stake is not a result yet. A PROJECTED return (≈, no
+   actual recorded) sits inside a dashed outline - uncertainty is drawn
+   dashed here, the same as 380 L3's void. */
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty):has(.plp-pl.pos) {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.5), 0 0 12px -3px rgba(var(--lg-pos), 0.9);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty):has(.plp-pl.neg) {
+  background: rgba(var(--lg-neg), 0.08);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.5), 0 0 12px -3px rgba(var(--lg-neg), 0.85);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty):not(:has(.plp-pl)) {
+  background: rgba(var(--lg-accent), 0.08);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.45), 0 0 10px -3px rgba(var(--lg-accent), 0.8);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty):has(.plp-pl.est) {
+  outline: 1px dashed rgba(var(--lg-ink), 0.35);
+  outline-offset: 1px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty):has(.plp-pl.pos):hover { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.8), 0 0 16px -3px rgb(var(--lg-pos)); }
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty):has(.plp-pl.neg):hover { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.8), 0 0 16px -3px rgb(var(--lg-neg)); }
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty):not(:has(.plp-pl)):hover { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.8), 0 0 16px -3px rgb(var(--lg-accent)); }
+
+/* ── L3 · THE RAIL CHIPS ARE METERS ────────────────────────────────────────
+   376 L9 put the exposure level on a 2px bottom edge. A level with no
+   track is a mark, not a meter: the chip now carries a faint full-width
+   track under the fill, the fill brightens TOWARD its end so the level is
+   the brightest point, and the meter thickens to 3px on hover. BUSTED BY
+   chips take the same meter in rose. The ×n count becomes the round module
+   the rest of the ledger uses for counts (378 L5, 381 L7). */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo {
+  background-image:
+    linear-gradient(90deg, rgba(var(--lg-accent), 0.35), rgb(var(--lg-accent))),
+    linear-gradient(90deg, rgba(var(--lg-ink), 0.10), rgba(var(--lg-ink), 0.10)),
+    linear-gradient(90deg,
+      rgba(var(--lg-ink), 0.13) 0,
+      rgba(var(--lg-ink), 0.13) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.03) 100%);
+  background-size: calc(var(--p) * 1%) 2px, 100% 2px, 100% 100%;
+  background-position: 0 100%, 0 100%, 0 0;
+  background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo:hover {
+  background-size: calc(var(--p) * 1%) 3px, 100% 3px, 100% 100%;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer {
+  background-image:
+    linear-gradient(90deg, rgba(var(--lg-neg), 0.35), rgb(var(--lg-neg))),
+    linear-gradient(90deg, rgba(var(--lg-ink), 0.10), rgba(var(--lg-ink), 0.10)),
+    linear-gradient(90deg,
+      rgba(var(--lg-neg), 0.13) 0,
+      rgba(var(--lg-neg), 0.13) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.03) 100%);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo i {
+  display: inline-flex; align-items: center; justify-content: center;
+  align-self: center;
+  min-width: 16px; height: 14px; padding: 0 4px;
+  border-radius: 999px;
+  color: rgba(var(--lg-ink), 0.8);
+  background: rgba(var(--lg-ink), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.14);
+}
+
+/* ── L4 · THE HEAD CHIPS SHARE ONE HEIGHT ──────────────────────────────────
+   Measured at 2000px: the count module, date plate, settled and CLV chips
+   sit at 18px; the strip at 17; money, 1 AWAY and HEDGED at 15; YOU/BOARD
+   at 14; the concentration chip at 13. Five heights on one row. Every chip
+   that is a single text node becomes an 18px flex box, centred; the strip
+   gets the same minimum; the date, settled and CLV plates take a 14px line
+   so their 1+1 padding and 1+1 border land on 18 exactly instead of 18.7.
+   The chips with child tokens (fight-night live
+   counts, the CASH band) are left alone - inline-flex drops the spaces
+   between their children. Nothing changes width. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-money,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-money,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-record,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-record,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-near,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-near,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-hedge,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-hedge,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-conc,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-conc {
+  display: inline-flex; align-items: center;
+  min-height: 18px;
+  box-sizing: border-box;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .lstrip,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .lstrip { min-height: 18px; box-sizing: border-box; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-date,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-date,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-settled,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-clv { line-height: 14px; box-sizing: border-box; min-height: 18px; }
+
+/* ── L5 · THE STRIP ENCODES BY SHAPE ───────────────────────────────────────
+   One tick per leg, green or red, all 11px - colour was the ONLY channel,
+   and the resume's colour-blind pass named it. The ticks now stand on the
+   strip's floor: a hit is the full 11px, a miss is a 6px stub, an unsettled
+   leg is a 3px dot. Read in greyscale it is still a bar code of the card.
+   The +n overflow pill stays centred. 378's grid behind the strip and the
+   hover sweep are untouched. */
+.best-picks-section[data-section-id="placed-ledger"] .lstrip,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip { align-items: flex-end; }
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-t.hit,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-t.hit  { height: 11px; }
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-t.miss,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-t.miss { height: 6px; }
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-t:not(.hit):not(.miss),
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-t:not(.hit):not(.miss) { height: 3px; border-radius: 50%; opacity: 0.5; }
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-more,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-more { align-self: center; }
+
+/* ── L6 · YOU AND BOARD ARE ONE COMPARISON ─────────────────────────────────
+   The two records sat as two chips with the row's gap between them, so the
+   comparison was something you did, not something you saw. They now share
+   an edge: the YOU chip squares its right corners, the BOARD chip squares
+   its left, closes the gap and drops its own left border. One instrument
+   with two dials. Parlay heads have no board chip and are untouched. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-record:not(.board):has(+ .plg-ev-record.board) {
+  border-top-right-radius: 0; border-bottom-right-radius: 0;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-record:not(.board) + .plg-ev-record.board {
+  margin-left: -9px;
+  border-top-left-radius: 0; border-bottom-left-radius: 0;
+  border-left-color: transparent;
+}
+
+/* ── L7 · PROBABILITY GETS THE SAME METER ──────────────────────────────────
+   The slip's cash probability (374) is a fill behind the text, ink only by
+   doctrine. It now has the level the exposure chips have - a 2px ink meter
+   on the bottom edge, brightest at the level. An ASSUMED probability (a
+   push leg taken at 50%) draws its meter dashed: the number is partly a
+   guess, and this ledger draws guesses dashed. Unpriced chips stay flat.
+   Pending-only surface: verified by injection in the harness, live on the
+   next fight week. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds:not(.unpriced) {
+  background-image:
+    linear-gradient(90deg, rgba(var(--lg-ink), 0.4), rgba(var(--lg-ink), 0.95)),
+    linear-gradient(90deg,
+      rgba(var(--lg-ink), 0.15) 0,
+      rgba(var(--lg-ink), 0.15) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.035) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.035) 100%);
+  background-size: calc(var(--p) * 1%) 2px, 100% 100%;
+  background-position: 0 100%, 0 0;
+  background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds.assumed:not(.unpriced) {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(var(--lg-ink), 0.9) 0 3px, transparent 3px 5px),
+    linear-gradient(90deg,
+      rgba(var(--lg-ink), 0.15) 0,
+      rgba(var(--lg-ink), 0.15) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.035) calc(var(--p) * 1%),
+      rgba(var(--lg-ink), 0.035) 100%);
+}
+
+/* ── L8 · CONCENTRATION WEARS CAUTION TAPE ─────────────────────────────────
+   `18 FIGHTS · MAX 10` in amber said "hot" the way every other amber chip
+   does. A card with ten legs on one fight is a different kind of warning
+   from a hedge or a near miss: it is structural. The hot chip carries a
+   2px hazard stripe along its bottom edge - amber, the caution lane, drawn
+   as tape. Cold chips stay plain. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-conc.hot,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-conc.hot {
+  background-image: repeating-linear-gradient(-45deg, rgba(var(--lg-warn), 0.85) 0 3px, transparent 3px 6px);
+  background-size: 100% 2px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+}
+
+/* ── L9 · ON A BUSTED SLIP THE MISS READS FIRST ────────────────────────────
+   A busted six-leg slip lists five hits and one miss at equal weight, and
+   the eye has to find the ✗. Every leg that did not miss now steps back
+   to .6 on a busted card; the miss keeps full ink. Pointing at the card
+   restores every leg, so nothing is hidden - only ranked. Opacity on the
+   leg, which is a grid CONTAINER: no pseudo-element, no track change. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="miss"] .plp-leg:not(:has(.plp-mini.miss)) {
+  opacity: 0.6;
+  transition: opacity 0.13s ease;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="miss"]:hover .plp-leg:not(:has(.plp-mini.miss)) { opacity: 1; }
+
+/* ── L10 · THE LEDGERS PRINT ───────────────────────────────────────────────
+   The page's print block hides particles and buttons and stops there. A
+   ledger printed today comes out with a toolbar, a jump rail, hover-only
+   money affordances, and every collapsed card as a single line. On paper:
+   chrome gone, every card open, no motion, no holo frame or scanner, and
+   a card never splits across a page. The result filter is respected - a
+   hidden event stays hidden - because it is what the reader chose to see. */
+@media print {
+  .best-picks-section[data-section-id="placed-ledger"] .lgr-toolbar,
+  .best-picks-section[data-section-id="parlay-ledger"] .lgr-toolbar,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr-jump,
+  .best-picks-section[data-section-id="parlay-ledger"] .lgr-jump,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr-hint,
+  .best-picks-section[data-section-id="parlay-ledger"] .lgr-hint,
+  .best-picks-section[data-section-id="placed-ledger"] .plc-money.empty,
+  .best-picks-section[data-section-id="parlay-ledger"] .plc-money.empty,
+  .best-picks-section[data-section-id="placed-ledger"] .plp-money.empty,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-money.empty,
+  .best-picks-section[data-section-id="placed-ledger"] .plp-remove,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-remove,
+  .best-picks-section[data-section-id="placed-ledger"] .plp-void,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-void,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-ev-caret,
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-caret,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-event::after,
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-event::after,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner::before,
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner::before,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr::before,
+  .best-picks-section[data-section-id="parlay-ledger"] .lgr::before,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr-toolbar::before,
+  .best-picks-section[data-section-id="parlay-ledger"] .lgr-toolbar::before,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr-toolbar::after,
+  .best-picks-section[data-section-id="parlay-ledger"] .lgr-toolbar::after,
+  .best-picks-section[data-section-id="placed-ledger"] .lstrip::after,
+  .best-picks-section[data-section-id="parlay-ledger"] .lstrip::after { display: none !important; }
+  .best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed .plg-ev-body,
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed .plg-ev-body { max-height: none !important; }
+  .best-picks-section[data-section-id="placed-ledger"] .plg-ev-body,
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-body { overflow: visible !important; }
+  .best-picks-section[data-section-id="placed-ledger"] .plg-event,
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-event,
+  .best-picks-section[data-section-id="placed-ledger"] .plp-parlay,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-leg,
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-leg { break-inside: avoid; }
+  .best-picks-section[data-section-id="placed-ledger"] *,
+  .best-picks-section[data-section-id="parlay-ledger"] * { animation: none !important; transition: none !important; }
+}
+
 </style>
 </head>
 <body>
