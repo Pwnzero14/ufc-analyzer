@@ -33332,8 +33332,9 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    by hand it carries an INLINE max-height, and an inline style outranks any
    selector. Without it, filtering to MISSES would still hide the misses inside an
    event the user had collapsed earlier in the session. */
-.lgr:not([data-filter="all"]) .plg-event.ev-collapsed .plg-ev-body { max-height: none !important; }
-.lgr:not([data-filter="all"]) .plg-event.ev-collapsed .plg-ev-caret { opacity: .35; }
+/* RETIRED 2026-09-14: the override made the collapse control dead for as long
+   as a filter was active - the user read it as a broken button. The filter now
+   opens every card ONCE from the click handler, and collapse works again. */
 
 /* ── 359 · the fighter search ────────────────────────────────────────────────
    Same override, same reason: a search that leaves the match inside a collapsed
@@ -33341,8 +33342,8 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    event outranks any selector without !important. The rule that does the actual
    matching is injected into .lgr-searchcss by the handler — it cannot live here
    because the query is arbitrary text. */
-.lgr[data-searching] .plg-event.ev-collapsed .plg-ev-body { max-height: none !important; }
-.lgr[data-searching] .plg-event.ev-collapsed .plg-ev-caret { opacity: .35; }
+/* RETIRED 2026-09-14, same reason: the search opens the cards once when it
+   starts (handler), and collapse stays live while it is active. */
 .lgr-search-wrap {
   display: inline-flex;
   align-items: center;
