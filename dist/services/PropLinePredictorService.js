@@ -497,7 +497,7 @@ export class PropLinePredictorService {
         const reason = `Moneyline shade ${shade >= 0 ? '+' : ''}${shade.toFixed(1)}: ${role} at ${fmtMl(ml)}` +
             `${opp != null ? ` vs ${fmtMl(oppMl)}` : ''} → ${(p * 100).toFixed(0)}% to win (pair-normalised). ` +
             `Books price the win bonus at that probability; ${weight} (K=${k.toFixed(0)} × (p − 0.5)). ` +
-            `Opposite shade on the opponent keeps the pair's midpoint → ${before.toFixed(1)}→${after.toFixed(1)}`;
+            `Opponent gets the opposite-signed shade → ${before.toFixed(1)}→${after.toFixed(1)}`;
         return {
             ...pred,
             moneyline: ml,
@@ -1696,9 +1696,14 @@ PropLinePredictorService.DEBUT_ML_GAP = { ss: 13.4, ss_r1: 4.7 };
  *
  * Shape: `K × (p − 0.5)`, where p is the fighter's win probability NORMALISED OVER
  * THE PAIR (own implied / (own + opponent implied)), so the vig cancels and the two
- * sides' shades are exact opposites — the pair's midpoint stays where the model put
- * it, the same midpoint-preserving rule the debut split keeps. A −110/−110 fight
- * shades nobody; a −350/+300 fight moves each side ~±6.
+ * sides' shades are equal and opposite whenever both fighters carry the same K — the
+ * pair's midpoint stays where the model put it, the same midpoint-preserving rule the
+ * debut split keeps. A −110/−110 fight shades nobody; a −350/+300 fight moves each
+ * side ~±6. The midpoint DOES drift when the two K differ (a debutant against a
+ * veteran) or when the cap bites one side only — seen live on Steveson/Sharaf at
+ * −1650/+950, +15.0 (capped, K=42) against −13.6 (K=33). That is deliberate: the
+ * thin-history side's line rests on the league prior, which carries none of the
+ * price, so it needs more of it than the veteran's record-based line does.
  *
  * K was fitted on the same replay, not assumed: sweeping K over the rows
  *     K=0  MAE 16.67  fav/dog gap −8.4  |  K=20 15.81 / −0.8  |  K=30 15.73 / +2.9  |  K=50 16.06 / +10.5
