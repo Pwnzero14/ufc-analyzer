@@ -38631,6 +38631,170 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   box-shadow: inset 0 1px 0 rgba(var(--lg-ink), 0.14), inset 0 -2px 0 rgba(0,0,0,0.35), inset 0 0 0 1px rgba(var(--lg-accent), 0.55), 0 0 12px -3px rgba(var(--lg-accent), 0.8);
 }
 
+/* ═══ GLOW-UP 386 · THE FRAME ANSWERS (2026-09-15) ════════════════════════
+   Eleventh visual pass. The last ten passes dressed what is IN the panel;
+   this one is about the frame around it answering what you do inside -
+   the scanner in facet and search mode, the section header that still
+   spoke gold, the breakdown cells that light for the row you point at,
+   the card's floor. Same contract as 376-385. Pseudo-elements taken here:
+   .plg-bd-cell::before, .plp-money::first-letter, .plc-money::first-letter. */
+
+/* ── L1 · FACET AND SEARCH MODES TAKE THE ACCENT LANE ──────────────────────
+   380 L6 put a result filter on the frame (green / rose / amber scanner).
+   A facet (BY BOOK / STAT / SIDE click) and a search filter the same rows
+   and left the frame blank. The scanner is accent already (377 L7) and
+   fades to nothing at both ends; in facet or search mode it runs edge to
+   edge at full weight - the same lane, lit end to end, because a mode is
+   on. Accent, not an outcome colour, because neither is an outcome. A
+   result filter still wins when both are on. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="all"][data-facet]::before,
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="all"][data-searching]::before,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="all"][data-searching]::before {
+  background-image: linear-gradient(90deg, rgba(var(--lg-accent), 0.55), rgb(var(--lg-accent)), rgba(var(--lg-accent), 0.55));
+}
+
+/* ── L2 · THE CARD HAS A FLOOR ─────────────────────────────────────────────
+   384 L4 gave the open card a lid where head meets body. The body ended on
+   nothing - the last row, then the next card's head. A hairline floor in
+   the same accent closes the card. Box-shadow on the inner block, which
+   was free (measured: none); no pseudo-element. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-inner,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-inner {
+  box-shadow: inset 0 -1px 0 rgba(var(--lg-accent), 0.22);
+  padding-bottom: 2px;
+}
+
+/* ── L3 · MONEY LEADS WITH ITS SIGN ────────────────────────────────────────
+   Every money control starts with a dollar sign. It takes the accent via
+   ::first-letter (the ticket and the row chip are buttons laid out as flex
+   items - block containers), so the eye finds money by its glyph the way
+   it finds a card by its diamond. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money:not(.empty)::first-letter,
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:not(.empty)::first-letter {
+  color: rgb(var(--lg-accent));
+  text-shadow: 0 0 6px rgba(var(--lg-accent), 0.55);
+}
+
+/* ── L4 · THE HEAD'S CLV CHIP HAS THE LANE ─────────────────────────────────
+   382 L1 gave the row's CLV gauge a 2px lane in its direction. The head's
+   `CLV 31/37` is the same measurement summed and wore only a tone. It takes
+   the same lane - rising right when the card beat the close, falling left
+   when it did not. Background-image on a shorthand-painted chip. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-clv.good {
+  background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.22), rgba(var(--lg-pos), 0.95));
+  background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-clv.bad {
+  background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.95), rgba(var(--lg-neg), 0.22));
+  background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat;
+}
+
+/* ── L5 · THE SECTION HEADER BELONGS TO THE PANEL ──────────────────────────
+   The page's section headers carry a gold tick, a gold hover glow on it,
+   a gold chevron on hover and a gold ring on the count. Inside the ledgers
+   everything else is accent (378 L10 already moved the focus ring). The
+   header follows: accent tick, accent glow, the round key fills accent on
+   hover, the readout pill's ring brightens in accent. */
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header::before,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header::before {
+  background: linear-gradient(180deg, rgb(var(--lg-accent)), rgba(var(--lg-accent), 0.45));
+  box-shadow: 0 0 8px rgba(var(--lg-accent), 0.45);
+}
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header:hover::before,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header:hover::before { box-shadow: 0 0 14px rgba(var(--lg-accent), 0.7); }
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header:hover,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header:hover { background: rgba(var(--lg-accent), 0.04); }
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header:hover .section-chevron,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header:hover .section-chevron {
+  color: rgb(var(--lg-ink));
+  background: rgba(var(--lg-accent), 0.30);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6), 0 0 10px -3px rgba(var(--lg-accent), 0.9);
+}
+.best-picks-section[data-section-id="placed-ledger"] > .best-picks-header:hover .best-picks-count,
+.best-picks-section[data-section-id="parlay-ledger"] > .best-picks-header:hover .best-picks-count {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.45), 0 0 12px -4px rgba(var(--lg-accent), 0.8);
+}
+
+/* ── L6 · BY SIDE WEARS THE DIRECTION GLYPH ────────────────────────────────
+   Every OVER / UNDER on a row leads with ▲ / ▼. The BY SIDE cells said
+   OVER and UNDER in letters only. They lead with the same glyph in the
+   direction colour, so the strip and the rows share one mark. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.sd-over::before  { content: '▲'; margin-right: 4px; color: rgb(var(--lg-pos)); font-size: 7px; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.sd-under::before { content: '▼'; margin-right: 4px; color: rgb(var(--lg-neg)); font-size: 7px; }
+
+/* ── L7 · POINT AT A ROW, ITS CELLS LIGHT ──────────────────────────────────
+   383 L6 lit a column's header for the cell you point at. The breakdown
+   strips above the ledger are the other axis: every row belongs to one
+   BY BOOK cell, one BY STAT cell and one BY SIDE cell. Pointing at a row
+   lights those three - the row's population, three strips up. One rule
+   per key, matched on the same facet key the rows and cells already share
+   (375 L8). A cell that is the active facet keeps its own ring. */
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-book="pick6"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="book"][data-facet-v="pick6"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-book="underdog"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="book"][data-facet-v="underdog"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-book="prizepicks"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="book"][data-facet-v="prizepicks"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-book="betr"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="book"][data-facet-v="betr"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-book="draftkings_sportsbook"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="book"][data-facet-v="draftkings_sportsbook"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-stat="fp"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="stat"][data-facet-v="fp"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-stat="ss"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="stat"][data-facet-v="ss"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-stat="ss_r1"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="stat"][data-facet-v="ss_r1"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-stat="td"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="stat"][data-facet-v="td"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-stat="ctrl"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="stat"][data-facet-v="ctrl"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-stat="kd"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="stat"][data-facet-v="kd"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-stat="ft"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="stat"][data-facet-v="ft"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-side="over"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="side"][data-facet-v="over"]:not(.on),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-leg[data-side="under"]:not(.plg-colhead):hover) .plg-bd-cell[data-facet="side"][data-facet-v="under"]:not(.on) {
+  color: rgb(var(--lg-ink));
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6), 0 0 12px -3px rgba(var(--lg-accent), 0.9);
+}
+
+/* ── L8 · A PENDING SLIP'S CIRCUIT IS DASHED ───────────────────────────────
+   385 L3 dashed the pending slip's rail; the circuit line through its discs
+   (380 L2) was still solid ink. Same grammar: an open circuit is drawn
+   dashed. Size and position are 380's. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="pending"] .plp-legs {
+  background-image: repeating-linear-gradient(180deg, rgba(var(--lg-ink), 0.32) 0 3px, transparent 3px 6px);
+}
+
+/* ── L9 · THE RAIL ANSWERS THE POINTER ─────────────────────────────────────
+   A jump tab under the pointer took a 6% wash. Its count module now lights
+   in accent and the label comes to ink, matching the key it becomes when
+   pressed (377 L8, 381 L7). */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn:hover { color: rgb(var(--lg-ink)); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn:hover i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn:hover i {
+  color: rgb(var(--lg-ink));
+  background: rgba(var(--lg-accent), 0.26);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.55);
+}
+
+/* ── L10 · FORCED COLOURS KEEP EVERY FRAME ─────────────────────────────────
+   Under Windows High Contrast (forced-colors) backgrounds and box-shadows
+   are dropped, and most of these ledgers' chips are drawn with box-shadow
+   rings and tinted fills - they would vanish into the text. Every chip,
+   plate, disc and key gets a real 1px border in the system text colour,
+   the outcome chips keep their ✓ / ✗ glyphs, and the direction chips their
+   ▲ / ▼. Nothing changes outside that mode. */
+@media (forced-colors: active) {
+  .best-picks-section[data-section-id="placed-ledger"] .plg-status,       .best-picks-section[data-section-id="parlay-ledger"] .plg-status,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-book,         .best-picks-section[data-section-id="parlay-ledger"] .plp-book,
+  .best-picks-section[data-section-id="placed-ledger"] .bps-stat,         .best-picks-section[data-section-id="parlay-ledger"] .bps-stat,
+  .best-picks-section[data-section-id="placed-ledger"] .bps-dir,          .best-picks-section[data-section-id="parlay-ledger"] .bps-dir,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-clv,          .best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > span,
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > span,
+  .best-picks-section[data-section-id="placed-ledger"] .plc-money,        .best-picks-section[data-section-id="parlay-ledger"] .plp-money,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell,      .best-picks-section[data-section-id="placed-ledger"] .plg-sel-cohort,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-expo,         .best-picks-section[data-section-id="parlay-ledger"] .plm-cell,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-mini,         .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr-seg,          .best-picks-section[data-section-id="parlay-ledger"] .lgr-seg,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn,       .best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn,     .best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-event,        .best-picks-section[data-section-id="parlay-ledger"] .plg-event { border: 1px solid CanvasText; }
+  .best-picks-section[data-section-id="placed-ledger"] .lstrip-t,         .best-picks-section[data-section-id="parlay-ledger"] .lstrip-t { forced-color-adjust: none; }
+}
+
 </style>
 </head>
 <body>
