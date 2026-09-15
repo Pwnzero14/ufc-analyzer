@@ -38499,6 +38499,138 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   vertical-align: middle;
 }
 
+/* ═══ GLOW-UP 385 · LOOSE ENDS (2026-09-15) ═══════════════════════════════
+   Tenth visual pass. 384 gave waiting one grammar; a second look at the
+   live board found four places that still wore a solid frame on a value
+   not yet a value, plus the last un-dressed readouts (the confidence
+   line, the money strip cells, the breakdown percentages, the lens, the
+   COLLAPSE ALL key). Same contract as 376-384. Pseudo-elements taken
+   here: .lgr-allbtn::first-letter. */
+
+/* ── L1 · A PROJECTED TICKET IS DASHED - ONCE THAT MEANS SOMETHING ─────────
+   382 L2 gave a placed row's money chip a dashed outline when its return
+   is projected (≈). The slip ticket carries the same ≈ and kept a solid
+   frame. But today 22 of 22 settled slips are projected - no actual return
+   has ever been recorded - and a mark on every ticket is furniture (the
+   rider-tag lesson). So the dashed frame waits: it appears only once the
+   ledger holds at least one ticket with a RECORDED return, at which point
+   projected-vs-recorded is a difference worth marking. Outline, so the
+   gradient border (376 L8) is untouched. Verified by injection. */
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plp-money .plp-pl:not(.est)) .plp-money:not(.empty):has(.plp-pl.est) {
+  outline: 1px dashed rgba(var(--lg-ink), 0.35);
+  outline-offset: 2px;
+}
+
+/* ── L2 · WAITING, PART TWO ────────────────────────────────────────────────
+   Three more solid frames on not-yet values: the pending status chip on a
+   slip head (its breathe is on box-shadow, the frame is a border - no
+   clash), a THIN breakdown cell (too few legs to separate), and the head's
+   money chip while the stake is still at risk (no sign yet). */
+.best-picks-section[data-section-id="placed-ledger"] .plg-status.pending,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status.pending { border-style: dashed; border-color: rgba(var(--lg-ink), 0.22); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.thin { border-style: dashed; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-money:not(.pos):not(.neg),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-money:not(.pos):not(.neg) { border-style: dashed; border-color: rgba(var(--lg-ink), 0.22); }
+
+/* ── L3 · A PENDING SLIP'S RAIL IS DASHED ──────────────────────────────────
+   378 L7 gave each slip a rail down its left edge in the outcome colour.
+   A pending slip had the plain ink rail - solid, like a settled one. It is
+   now a dashed ink line, the same grammar as everything else still open.
+   The pseudo-element is 378's; only its background changes for this state. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="pending"]::before {
+  background: repeating-linear-gradient(180deg, rgba(var(--lg-ink), 0.35) 0 4px, transparent 4px 8px);
+  opacity: 0.7;
+}
+
+/* ── L4 · BOOK EXPOSURE METERS WEAR THE BOOK ───────────────────────────────
+   The rail's book chips (P6 $40 ×1) name the book in its colour and draw
+   their meter in accent. Identity goes on the edge everywhere else (379 L4,
+   383 L3); the meter takes the book token, the track and share fill stay. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-p6   { background-image: linear-gradient(90deg, color-mix(in srgb, var(--book-p6) 45%, transparent), var(--book-p6)), linear-gradient(90deg, rgba(var(--lg-ink), 0.10), rgba(var(--lg-ink), 0.10)), linear-gradient(90deg, rgba(var(--lg-ink), 0.13) 0, rgba(var(--lg-ink), 0.13) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) 100%); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-ud   { background-image: linear-gradient(90deg, color-mix(in srgb, var(--book-ud) 45%, transparent), var(--book-ud)), linear-gradient(90deg, rgba(var(--lg-ink), 0.10), rgba(var(--lg-ink), 0.10)), linear-gradient(90deg, rgba(var(--lg-ink), 0.13) 0, rgba(var(--lg-ink), 0.13) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) 100%); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-pp   { background-image: linear-gradient(90deg, color-mix(in srgb, var(--book-pp) 45%, transparent), var(--book-pp)), linear-gradient(90deg, rgba(var(--lg-ink), 0.10), rgba(var(--lg-ink), 0.10)), linear-gradient(90deg, rgba(var(--lg-ink), 0.13) 0, rgba(var(--lg-ink), 0.13) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) 100%); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-betr { background-image: linear-gradient(90deg, color-mix(in srgb, var(--book-betr) 45%, transparent), var(--book-betr)), linear-gradient(90deg, rgba(var(--lg-ink), 0.10), rgba(var(--lg-ink), 0.10)), linear-gradient(90deg, rgba(var(--lg-ink), 0.13) 0, rgba(var(--lg-ink), 0.13) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) 100%); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-book.bk-dk   { background-image: linear-gradient(90deg, color-mix(in srgb, var(--book-dk) 45%, transparent), var(--book-dk)), linear-gradient(90deg, rgba(var(--lg-ink), 0.10), rgba(var(--lg-ink), 0.10)), linear-gradient(90deg, rgba(var(--lg-ink), 0.13) 0, rgba(var(--lg-ink), 0.13) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) calc(var(--p) * 1%), rgba(var(--lg-ink), 0.03) 100%); }
+
+/* ── L5 · THE PENDING COUNT LIGHTS WHEN THERE IS ONE ───────────────────────
+   PENDING 9 on the filter bank is the fight-week signal - most of the year
+   it reads 0 and 375 L1 dims it. When it is not zero it is the number the
+   whole week is about: an accent module, full ink. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg[data-lgr-filter="pending"] .lgr-seg-n:not(.zero),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg[data-lgr-filter="pending"] .lgr-seg-n:not(.zero) {
+  color: rgb(var(--lg-ink));
+  opacity: 1;
+  background: rgba(var(--lg-accent), 0.26);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.55), 0 0 8px -3px rgba(var(--lg-accent), 0.9);
+}
+
+/* ── L6 · THE LENS LIGHTS WHILE YOU SEARCH ─────────────────────────────────
+   The ⌕ sits at .65 accent. It comes to full with a glow while the field
+   has focus, and stays lit for as long as a query is in it - so a filtered
+   ledger shows why it is filtered even after you click away. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search-wrap:focus-within .lgr-search-ico,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search-wrap:focus-within .lgr-search-ico,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search-wrap:has(.lgr-search:not(:placeholder-shown)) .lgr-search-ico,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search-wrap:has(.lgr-search:not(:placeholder-shown)) .lgr-search-ico {
+  opacity: 1;
+  text-shadow: 0 0 8px rgba(var(--lg-accent), 0.8);
+}
+
+/* ── L7 · THE CONFIDENCE LINE IS A READOUT ─────────────────────────────────
+   `conf taken 66% · skipped 60%` was the last bare text on the selection
+   strip. It takes the strip's well and ring, tabular, one step dimmer than
+   the cohorts it explains. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-sel-conf {
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: rgba(4, 10, 20, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.07);
+  font-variant-numeric: tabular-nums;
+  color: var(--text3, #6c7a99);
+}
+
+/* ── L8 · THE BREAKDOWN PERCENTAGE IS A MODULE ─────────────────────────────
+   `48%` after each BY BOOK / BY STAT / BY SIDE record is the number the
+   cell exists for, and it sat as trailing text. It becomes a small pill
+   ringed in its own tone (green / rose when separated from your overall
+   rate, ink when inside the noise) - the tone colours are 358's, only the
+   shape is new. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell i {
+  display: inline-block;
+  padding: 0 4px;
+  margin-left: 2px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+/* ── L9 · THE MONEY STRIP CELLS ARE READOUTS ───────────────────────────────
+   `22 settled · $919.35 risked` and `vs 19% cash rate` flank the ROI chip
+   as loose text. They take the strip's dark well, tabular, so the strip
+   reads as one row of instruments with the ROI chip lit in the middle. */
+.best-picks-section[data-section-id="parlay-ledger"] .plm-cell {
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.26);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.07);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── L10 · COLLAPSE ALL KNOWS ITS STATE ────────────────────────────────────
+   The handler swaps the label to ⊞ EXPAND ALL once every card is folded,
+   but the key looked the same. With no card open the key lights in accent
+   - it is the way back in - and in both states the ⊟ / ⊞ glyph leads in
+   accent (381 L6's move; the key is a flex item, so ::first-letter applies). */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn::first-letter,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn::first-letter { color: rgb(var(--lg-accent)); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr:not(:has(.plg-event:not(.ev-collapsed))) .lgr-allbtn,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:not(:has(.plg-event:not(.ev-collapsed))) .lgr-allbtn {
+  color: rgb(var(--lg-ink));
+  background: linear-gradient(180deg, rgba(var(--lg-accent), 0.28), rgba(var(--lg-accent), 0.12));
+  box-shadow: inset 0 1px 0 rgba(var(--lg-ink), 0.14), inset 0 -2px 0 rgba(0,0,0,0.35), inset 0 0 0 1px rgba(var(--lg-accent), 0.55), 0 0 12px -3px rgba(var(--lg-accent), 0.8);
+}
+
 </style>
 </head>
 <body>
