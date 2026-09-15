@@ -38335,6 +38335,170 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   text-shadow: 0 0 6px rgba(var(--lg-accent), 0.55);
 }
 
+/* ═══ GLOW-UP 384 · THE WAITING AND THE LID (2026-09-15) ══════════════════
+   Ninth visual pass. With 331 legs and slips on the board for the first
+   time, the ledgers are showing their WAITING faces - unpriced odds, a thin
+   alpha, all-pending records, hollow discs, projections - and none of
+   those speak one language. This pass gives waiting one grammar (dashed),
+   gives the open card a lid, and finishes the readouts the last passes
+   walked past. Same contract as 376-383. Pseudo-elements taken here:
+   .plg-ev-settled.all::before, .lgr-hint::before. */
+
+/* ── L1 · WAITING DRAWS DASHED ─────────────────────────────────────────────
+   380 L3 drew a void slip dashed; 382 L2 drew a projected return dashed.
+   Everything else that is "not yet" - the unpriced odds chip, the thin
+   ALPHA, the all-pending record, the pending count, the hollow leg disc -
+   wore a solid ring like a settled fact. One grammar: a value that is not
+   yet a value sits in a dashed frame. Solid rings stay for readings. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds.unpriced {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed rgba(var(--lg-ink), 0.28);
+  outline-offset: -1px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-alpha.thin {
+  border-style: dashed;
+  border-color: rgba(var(--lg-ink), 0.30);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-record:not(.good):not(.bad):not(.board):not(.pend),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-record:not(.good):not(.bad):not(.board):not(.pend),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-record.pend,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-record.pend {
+  border-style: dashed;
+  border-color: rgba(var(--lg-ink), 0.26);
+  background: transparent;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-mini.pending {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed rgba(var(--lg-ink), 0.30);
+  outline-offset: -1px;
+  border-radius: 999px;
+}
+
+/* ── L2 · CARDS FADE AS THEY FOLD ──────────────────────────────────────────
+   The accordion animates max-height (344); the rows inside snapped to
+   invisible the instant the fold completed. The inner block now fades with
+   the fold, so a closing card dims as it shortens and an opening one comes
+   up as it grows. 353 removed the per-row cascade on open for good reason;
+   this is one opacity on one box. Silenced with the rest under
+   reduced-motion. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner { transition: opacity 0.2s ease; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed .plg-ev-inner,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed .plg-ev-inner { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner,
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner { transition: none !important; }
+}
+
+/* ── L3 · THE MULTIPLIER IS A MODULE ───────────────────────────────────────
+   `8.00x` inside the money ticket was a flat tinted box beside the money.
+   It joins the round-module family (count, ×n, jump counts): a pill on a
+   ring, tabular so 8.00x and 19.6x sit the same width apart from the
+   arrow. The hover already brightens it. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money .plp-mult {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(var(--lg-ink), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.14);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── L4 · THE OPEN CARD HAS A LID ──────────────────────────────────────────
+   An open card's head sat on a hairline of white at 5% - the same seam a
+   row has. A collapsed head drops its border (344), so the open one is the
+   only place a head meets a body; that seam is the lid, and it takes the
+   accent at a quiet weight. Border colour only - the head's background
+   image and box-shadow are untouched. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head {
+  border-bottom: 1px solid rgba(var(--lg-accent), 0.32);
+}
+
+/* ── L5 · THE RAIL KNOWS THE NEWEST CARD ───────────────────────────────────
+   383 L7 lit the newest card's date plate. The jump rail's first tab is the
+   same card and wore the same face as the other six. Its label takes the
+   ink and its count module the accent - the rail and the stack agree on
+   which card is current. Active-tab state (377 L8) still wins on top. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn:first-child,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn:first-child { color: rgb(var(--lg-ink)); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn:first-child i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn:first-child i {
+  color: rgb(var(--lg-ink));
+  background: rgba(var(--lg-accent), 0.26);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.55), 0 0 8px -3px rgba(var(--lg-accent), 0.9);
+}
+
+/* ── L6 · THE LARGEST EXPOSURE LEADS ───────────────────────────────────────
+   374 gave the first chip after the label (the biggest share) a stronger
+   ring. It now also carries its meter at 3px permanently - the level the
+   whole rail is sorted by - and an accent ring in place of ink. BUSTED BY
+   keeps the rose lane for its leader. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-label + .plp-expo {
+  background-size: calc(var(--p) * 1%) 3px, 100% 3px, 100% 100%;
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.45);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo-label + .plp-killer {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.45);
+}
+
+/* ── L7 · PROJECTIONS ARE ESTIMATES ────────────────────────────────────────
+   On a pending row the stat plate carries the live projection (`SS 28.5`)
+   in the seat the actual will take. It looked like a small fact. A
+   projection is an estimate: it goes italic with a dotted baseline, the
+   same dashed grammar as L1, and comes to full ink on the pointed row.
+   Verified by injection - the backup has no pending rows. */
+.best-picks-section[data-section-id="placed-ledger"] .bps-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-proj {
+  font-style: italic;
+  background-image: repeating-linear-gradient(90deg, rgba(var(--lg-ink), 0.45) 0 2px, transparent 2px 4px);
+  background-size: 100% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:hover .bps-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:hover .bps-proj { color: rgb(var(--lg-ink)); }
+
+/* ── L8 · THE DOLLARS A KILLER COST ARE A LOSS ─────────────────────────────
+   `$125` at the end of a BUSTED BY chip is the recorded stake that leg
+   sank. It sat in the dimmest ink on the rail. Money with a sign takes the
+   sign's lane: rose, tabular, full on hover. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer u { color: rgba(var(--lg-neg), 0.8); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer:hover u { color: rgb(var(--lg-neg)); }
+
+/* ── L9 · A FULLY GRADED PLATE CARRIES A TICK ──────────────────────────────
+   `65/65` and `0/9` were the same plate in two tones. A card with nothing
+   left to grade now leads its plate with a small ink tick, so "done" is
+   read before the fraction is. Ink, not green - graded is not an outcome. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-settled.all::before {
+  content: '✓';
+  display: inline-block;
+  line-height: 14px;
+  vertical-align: top;
+  margin-right: 4px;
+  font-size: 8px;
+  color: rgba(var(--lg-ink), 0.6);
+}
+
+/* ── L10 · THE MONEY HINT IS A KEY ─────────────────────────────────────────
+   "hover a row to record money" is the one line of instruction on the
+   toolbar (364 L9). It leads with the control it names: a ＄ key-cap in
+   the 379 L3 style, so the hint and the affordance share a shape. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-hint::before,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-hint::before {
+  content: '＄';
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 14px;
+  margin-right: 6px;
+  border-radius: 3px;
+  font-size: 9px; font-weight: 800;
+  color: rgba(var(--lg-ink), 0.8);
+  background: rgba(var(--lg-ink), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.16), inset 0 -2px 0 rgba(0,0,0,0.35);
+  vertical-align: middle;
+}
+
 </style>
 </head>
 <body>
