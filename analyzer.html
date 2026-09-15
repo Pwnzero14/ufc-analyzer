@@ -38155,6 +38155,186 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   .best-picks-section[data-section-id="parlay-ledger"] * { animation: none !important; transition: none !important; }
 }
 
+/* ═══ GLOW-UP 383 · THE SECOND GLANCE (2026-09-15) ════════════════════════
+   Eighth visual pass. 382 made the measured chips read as instruments; this
+   one is about what the eye finds on the second look - the fight-night head
+   that has never been dressed, the chips that share a family but not a
+   mark, the column you are pointing at, the newest card in the stack, the
+   number that leads its chip. Same contract as 376-382: CSS only,
+   section-scoped, no grid track changes, markers on edges, background-image
+   on rows, box-shadow free on the open head (measured: none). New
+   pseudo-elements taken here: .plg-status::first-letter,
+   .plp-title::first-letter, .plp-expo b::first-letter. */
+
+/* ── L1 · THE FIGHT-NIGHT HEAD ─────────────────────────────────────────────
+   Three chips only exist while a card is being graded and none of them has
+   had a pass: the live count (cashed / dead / alive / open), the CASH band,
+   and a settled plate that is neither 0/n nor n/n. 382 L4 left the first
+   two alone because inline-flex drops the spaces between their tokens; the
+   fix is to make the tokens the design. The live chip becomes a segmented
+   readout - each state its own cell in its own lane, hairlines between -
+   the band inside the CASH chip becomes a pill, both land on 18px, and a
+   part-graded plate takes an accent ring: this card is live. Verified by
+   injecting the real markup; first live look is fight night. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-live {
+  gap: 0; padding: 0;
+  min-height: 18px; box-sizing: border-box;
+  align-items: stretch;
+  overflow: hidden;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-live b {
+  display: inline-flex; align-items: center;
+  padding: 0 7px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-live b + b { box-shadow: inset 1px 0 0 rgba(var(--lg-ink), 0.14); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-live b.hit   { background: rgba(var(--lg-pos), 0.10); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-live b.miss  { background: rgba(var(--lg-neg), 0.10); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-live b.alive { background: rgba(var(--lg-ink), 0.07); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-expect {
+  display: inline-flex; align-items: center;
+  column-gap: 0.35em;
+  min-height: 18px; box-sizing: border-box;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-expect i {
+  margin-left: 0;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(var(--lg-ink), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.14);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-settled:not(.all):not(.none) {
+  color: rgb(var(--lg-ink));
+  border-color: transparent;
+  background: rgba(var(--lg-accent), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.55), 0 0 10px -3px rgba(var(--lg-accent), 0.9);
+}
+
+/* ── L2 · THE CAUTION FAMILY SHARES A LEFT EDGE ────────────────────────────
+   HEDGED, 1 AWAY and a 0/n settled plate are all amber, and 382 L8 gave the
+   hot concentration chip its tape. The rest of the family gets one mark in
+   common: a 2px amber bar down the left edge, the same edge 381 L9 gave a
+   hedged pair of rows. Background-image; every one of these chips paints
+   its ground with the shorthand, so this is their first image layer. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-hedge,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-near,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-settled.none {
+  background-image: linear-gradient(90deg, rgba(var(--lg-warn), 0.9), rgba(var(--lg-warn), 0.9));
+  background-size: 2px 100%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+}
+
+/* ── L3 · THE MONEY STRIP KNOWS ITS BOOKS ──────────────────────────────────
+   Five book tiles in the money strip, all the same ink, the book named only
+   in text. Every other book mark on these ledgers carries the book's own
+   token (--book-*); the tiles now do too, as a 2px bottom edge - identity
+   on the edge, the sign colour stays on the number. The tile has no book
+   class; its tooltip names the book, and that is a stable string. */
+.best-picks-section[data-section-id="parlay-ledger"] .plm-book {
+  background-size: 100% 2px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plm-book[title*=" on PrizePicks "]    { background-image: linear-gradient(var(--book-pp), var(--book-pp)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plm-book[title*=" on Pick6 "]         { background-image: linear-gradient(var(--book-p6), var(--book-p6)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plm-book[title*=" on Underdog "]      { background-image: linear-gradient(var(--book-ud), var(--book-ud)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plm-book[title*=" on Betr "]          { background-image: linear-gradient(var(--book-betr), var(--book-betr)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plm-book[title*=" on DK Sportsbook "],
+.best-picks-section[data-section-id="parlay-ledger"] .plm-book[title*=" on DraftKings "]    { background-image: linear-gradient(var(--book-dk), var(--book-dk)); }
+
+/* ── L4 · TAKEN AND SKIPPED ARE ONE COMPARISON ─────────────────────────────
+   The selection strip's two cohorts sat as two wells with a gap, the same
+   defect 382 L6 fixed on YOU / BOARD. They join: taken squares its right
+   corners, skipped its left and closes the gap. The rings meet as a single
+   seam, which is the divider. Padding so the figures breathe inside the
+   well. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-sel-cohort { padding: 1px 7px; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-sel-cohort:has(+ .plg-sel-cohort) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-sel-cohort + .plg-sel-cohort { margin-left: -10px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+
+/* ── L5 · THE SLIP LEG'S ACTUAL TAKES THE VERDICT ──────────────────────────
+   375 L6 put the actual inside the stat plate of a settled parlay leg -
+   `TD 5` - in ink. The disc beside it says hit or miss; the number that
+   decided it can say so too. Green on a hit, rose on a miss, ink on a
+   pending leg. The pointed row lights it (was ink-on-hover; now the lane's
+   own colour comes forward). */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:has(.plp-mini.hit) .bps-actual  { color: rgb(var(--lg-pos)); box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.35); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:has(.plp-mini.miss) .bps-actual { color: rgb(var(--lg-neg)); box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.35); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:has(.plp-mini.hit):hover .bps-actual,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:has(.plp-mini.miss):hover .bps-actual { text-shadow: 0 0 6px currentColor; }
+
+/* ── L6 · THE COLUMN RULER ─────────────────────────────────────────────────
+   Nine columns, one header per card, up to 65 rows below it. Pointing at a
+   cell names its column: the matching label in that card's header takes
+   the accent. One :has() per column on the card body; nothing on the row. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .plc-name:hover)      .plg-colhead .plc-name,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .plc-bet:hover)       .plg-colhead .plc-bet,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .bps-vs:hover)        .plg-colhead .bps-vs,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .plc-book-cell:hover) .plg-colhead .plc-book-cell,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .plc-clv:hover)       .plg-colhead .plc-clv,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .plc-actual:hover)    .plg-colhead .plc-actual,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .plc-status:hover)    .plg-colhead .plc-status {
+  color: rgb(var(--lg-accent));
+  text-shadow: 0 0 8px rgba(var(--lg-accent), 0.7);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .plc-bet:hover) .plg-colhead .plc-bet > * { color: rgb(var(--lg-accent)); }
+
+/* ── L7 · THE NEWEST CARD LEADS THE STACK ──────────────────────────────────
+   Cards are newest-first, but nothing said which one is the latest - on
+   fight week it is the live one. The first card's date plate is lit in
+   accent and its diamond blooms wider, open or collapsed (the name was
+   already full ink on every card - measured, so no rule). Selected as the
+   event with no event before it, so it needs no class and survives a
+   filter that hides the top card (the next visible one is not promoted -
+   the plate is a fact about the date, not the position). */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.plg-event ~ .plg-event) > .plg-ev-head .plg-ev-date,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.plg-event ~ .plg-event) > .plg-ev-head .plg-ev-date {
+  color: rgb(var(--lg-ink));
+  background: rgba(var(--lg-accent), 0.26);
+  box-shadow: 0 0 10px -3px rgba(var(--lg-accent), 0.9);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.plg-event ~ .plg-event) > .plg-ev-head .plg-ev-name::before,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.plg-event ~ .plg-event) > .plg-ev-head .plg-ev-name::before {
+  box-shadow: 0 0 12px 1px rgba(var(--lg-accent), 0.9);
+}
+
+/* ── L8 · THE RAIL NAMES ARE NAMES ─────────────────────────────────────────
+   378 L3 lit the initial of every fighter name on a row. The names on the
+   EXPOSURE / BUSTED BY rail chips were the one place a fighter's name had no
+   initial - the chip is inline-flex, so its name is a block box and
+   ::first-letter applies. The stat label beside it takes tabular figures so
+   `O 91.5 FP` lines up across chips. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo b::first-letter {
+  color: rgb(var(--lg-accent));
+  text-shadow: 0 0 6px rgba(var(--lg-accent), 0.55);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer em { font-variant-numeric: tabular-nums; }
+
+/* ── L9 · LEAD TIME READS BY WEIGHT ────────────────────────────────────────
+   `same day` and `3d early` sat at the same .62 ink. Entry timing is what
+   CLV measures (the tooltip says so) - an early entry is the fact worth
+   seeing. Early lead chips come to full weight; same-day sits back, in
+   italic, as the default it is. Ink only: earliness is not an outcome. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-lead[title*="days before"] { opacity: 1; color: var(--text2, #99a8c8); font-weight: 700; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-lead[title*="day of the card"] { font-style: italic; }
+
+/* ── L10 · THE GLYPH LEADS THE CHIP, PART TWO ──────────────────────────────
+   381 L6 gave ⊂ / ⊃ the accent via ::first-letter. The same move on the two
+   chips read most often: the ✓ / ✗ of HIT / MISS / CASH / BUST goes to
+   full ink with a soft glow (the word keeps the lane colour), and the leg
+   count's number
+   in `5-LEG` takes the accent while `-LEG` keeps the label tone. Both are
+   block boxes (flex items), measured. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-status::first-letter,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-status::first-letter {
+  color: rgb(var(--lg-ink));
+  text-shadow: 0 0 6px rgba(var(--lg-ink), 0.6);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-title::first-letter {
+  color: rgb(var(--lg-accent));
+  text-shadow: 0 0 6px rgba(var(--lg-accent), 0.55);
+}
+
 </style>
 </head>
 <body>
