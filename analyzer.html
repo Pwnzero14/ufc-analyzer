@@ -39458,6 +39458,201 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="placed-ledger"] .lgr:has(.lgr-hint:hover) .plc-money.empty,
 .best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.lgr-hint:hover) .plp-money.empty { opacity: 0.85; }
 
+/* ═══ GLOW-UP 390 · THE PANEL ANSWERS EVERYONE (2026-09-16) ════════════════
+   Fifteenth visual pass. The pointer map reaches the last controls and
+   the keyboard, the fight-night head gets its pointers before Saturday,
+   and the panel honours two more user preferences (more contrast, less
+   transparency) the way it already honours reduced motion, print and
+   forced colours. Same contract as 376-389. No new pseudo-elements. */
+
+/* ── L1 · FOCUS LIGHTS CONTEXT ─────────────────────────────────────────────
+   Tabbing onto a money ticket, a void or remove key outlines the slip it
+   belongs to; onto a row's money chip, the row; onto a card head, its rail
+   tab lights (389 L2 wired hover only). The keyboard user always sees what
+   the focused control acts on. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-money:focus-visible, .plp-void:focus-visible, .plp-remove:focus-visible),
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plc-money:focus-visible) {
+  outline: 1px solid rgba(var(--lg-accent), 0.7);
+  outline-offset: -1px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(1 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(1),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(1 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(1),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(2 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(2),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(2 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(2),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(3 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(3),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(3 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(3),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(4 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(4),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(4 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(4),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(5 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(5),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(5 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(5),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(6 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(6),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(6 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(6),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(7 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(7),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(7 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(7),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(8 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(8),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(8 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(8),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(9 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(9),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(9 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(9),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(10 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(10),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(10 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(10),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(11 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(11),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(11 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(11),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(12 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(12),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(12 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(12),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(13 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(13),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(13 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(13),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(14 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(14),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(14 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(14),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(15 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(15),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(15 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(15),
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(16 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(16),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(16 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(16) { color: rgb(var(--lg-ink)); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(1 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(1) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(1 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(1) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(2 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(2) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(2 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(2) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(3 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(3) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(3 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(3) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(4 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(4) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(4 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(4) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(5 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(5) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(5 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(5) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(6 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(6) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(6 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(6) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(7 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(7) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(7 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(7) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(8 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(8) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(8 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(8) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(9 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(9) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(9 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(9) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(10 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(10) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(10 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(10) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(11 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(11) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(11 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(11) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(12 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(12) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(12 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(12) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(13 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(13) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(13 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(13) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(14 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(14) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(14 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(14) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(15 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(15) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(15 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(15) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(16 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(16) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(16 of .plg-event) > .plg-ev-head:focus-visible) .lgr-jump-btn:nth-child(16) i {
+  color: rgb(var(--lg-ink));
+  background: rgba(var(--lg-accent), 0.26);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.55);
+}
+
+/* ── L2 · THE FIGHT-NIGHT HEAD POINTS AT ITS SLIPS ─────────────────────────
+   383 L1 dressed the live chip (cashed / dead / alive / open) and the
+   part-graded plate; neither pointed anywhere. Each live segment now
+   outlines the slips in that state - cashed green, dead rose, alive (some
+   legs landed, rest open) and open in accent - and a part-graded plate
+   outlines the rows already settled. Verified by injection; first live
+   look Saturday. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-live > b.hit:hover)  .plp-parlay[data-outcome="hit"]  { outline: 1px solid rgba(var(--lg-pos), 0.75); outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-live > b.miss:hover) .plp-parlay[data-outcome="miss"] { outline: 1px solid rgba(var(--lg-neg), 0.75); outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-live > b.alive:hover) .plp-parlay[data-outcome="pending"]:has(.plp-mini.hit),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-live > b:not(.hit):not(.miss):not(.alive):hover) .plp-parlay[data-outcome="pending"]:not(:has(.plp-mini.hit)) {
+  outline: 1px solid rgba(var(--lg-accent), 0.75); outline-offset: -1px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-settled:not(.all):not(.none):hover) .plg-leg:not(.plg-colhead):not([data-outcome="pending"]) {
+  outline: 1px solid rgba(var(--lg-accent), 0.6); outline-offset: -1px;
+}
+
+/* ── L3 · THE CAVEAT POINTS AT ITS TICKETS ─────────────────────────────────
+   The money strip's ⚠ says some returns are PROJECTED. Pointing at it
+   outlines every ticket that is - amber, the caution lane - so the caveat
+   shows its scope instead of describing it. */
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plm-warn:hover) .plp-money:not(.empty):has(.plp-pl.est) {
+  outline: 1px solid rgba(var(--lg-warn), 0.8);
+  outline-offset: 2px;
+}
+
+/* ── L4 · COLLAPSE ALL POINTS AT WHAT IT FOLDS ─────────────────────────────
+   Under the pointer or focus, every card head on the ledger outlines - the
+   set the key is about to fold (or unfold). */
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.lgr-allbtn:is(:hover, :focus-visible)) .plg-event > .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.lgr-allbtn:is(:hover, :focus-visible)) .plg-event > .plg-ev-head {
+  outline: 1px solid rgba(var(--lg-accent), 0.5);
+  outline-offset: -1px;
+}
+
+/* ── L5 · LID AND FLOOR ANSWER THE POINTER ─────────────────────────────────
+   384 L4 gave the open card a lid and 386 L2 a floor, both at a quiet
+   accent. Pointing at the head brings the lid up; pointing anywhere in the
+   body brings the floor up - the card you are in is framed a step harder
+   than its neighbours. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head:hover { border-bottom-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-inner:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-inner:hover { box-shadow: inset 0 -1px 0 rgba(var(--lg-accent), 0.5); }
+
+/* ── L6 · THE HEADER POINTS AT ITS PANEL ───────────────────────────────────
+   Pointing at MY PLACED LEDGER / MY PARLAY LEDGER (the fold control for
+   the whole section) draws an accent inset around the panel it folds.
+   Box-shadow on the section body, which paints only background images. */
+.best-picks-section[data-section-id="placed-ledger"]:has(> .best-picks-header:hover) > .section-body,
+.best-picks-section[data-section-id="parlay-ledger"]:has(> .best-picks-header:hover) > .section-body {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.35);
+}
+
+/* ── L7 · MORE CONTRAST WHEN ASKED ─────────────────────────────────────────
+   Under prefers-contrast: more, the panel's quiet rings and outlines
+   (.14 - .6 alpha throughout) come up to near-solid, the dim opponent /
+   member / total text comes to full, and the .22 filter-faded ticks sit at
+   .5 so a faded tick is still a tick. Nothing changes otherwise. */
+@media (prefers-contrast: more) {
+  .best-picks-section[data-section-id="placed-ledger"] .plg-leg, .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay, .best-picks-section[data-section-id="parlay-ledger"] .plp-leg,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-ev-head, .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head { outline-color: rgb(var(--lg-accent)) !important; }
+  .best-picks-section[data-section-id="placed-ledger"] .bps-vs, .best-picks-section[data-section-id="placed-ledger"] .plg-leg.in-group:not(.group-head) .plc-nm,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-ev-legs, .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-legs,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn i, .best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn i,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-lead, .best-picks-section[data-section-id="placed-ledger"] .plg-status.pending, .best-picks-section[data-section-id="parlay-ledger"] .plg-status.pending { opacity: 1 !important; color: var(--text, #f4f7ff); }
+  .best-picks-section[data-section-id="placed-ledger"] .lstrip-t, .best-picks-section[data-section-id="parlay-ledger"] .lstrip-t { opacity: 1 !important; }
+  .best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="hit"]  .lstrip-t:not(.hit),
+  .best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="hit"]  .lstrip-t:not(.hit),
+  .best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="miss"] .lstrip-t:not(.miss),
+  .best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="miss"] .lstrip-t:not(.miss) { opacity: 0.5 !important; }
+}
+
+/* ── L8 · LESS TRANSPARENCY WHEN ASKED ─────────────────────────────────────
+   Under prefers-reduced-transparency: reduce, the glass surfaces - slip
+   cards (377 L1), the head, the wells, the money strip cells, the tickets
+   - become solid panel colour. Layout and lanes are untouched. */
+@media (prefers-reduced-transparency: reduce) {
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay, .best-picks-section[data-section-id="placed-ledger"] .plg-ev-head, .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head,
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-exposure, .best-picks-section[data-section-id="parlay-ledger"] .plm-cell, .best-picks-section[data-section-id="placed-ledger"] .plg-sel-cohort,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-sel-conf, .best-picks-section[data-section-id="parlay-ledger"] .plp-money:not(.empty), .best-picks-section[data-section-id="placed-ledger"] .plg-clv,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell, .best-picks-section[data-section-id="placed-ledger"] .lstrip, .best-picks-section[data-section-id="parlay-ledger"] .lstrip {
+    background-image: none !important;
+    background-color: rgb(8, 14, 26) !important;
+  }
+  .best-picks-section[data-section-id="placed-ledger"] > .section-body, .best-picks-section[data-section-id="parlay-ledger"] > .section-body { background-image: none !important; background-color: rgb(6, 11, 20) !important; }
+}
+
+/* ── L9 · THE SLIP'S COUNT POINTS AT ITS LEGS ──────────────────────────────
+   `5-LEG` is the slip's own count module; pointing at it outlines the five
+   legs, the way the card's count module outlines its rows (389 L4). */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-head > .plp-title:hover) .plp-leg {
+  outline: 1px solid rgba(var(--lg-accent), 0.6);
+  outline-offset: -1px;
+}
+
+/* ── L10 · THE RAIL LABELS POINT AT THEIR SUMS ─────────────────────────────
+   EXPOSURE sums the pending slips that carry a stake; BUSTED BY sums the
+   busted ones. Pointing at either label rings every chip on its rail and
+   outlines the slips it was summed from - amber for the exposure (money at
+   risk), rose for the busts. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-exposure:has(.plp-expo-label:hover) .plp-expo { box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.3); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-exposure:not(.plp-killers) > .plp-expo-label:hover) .plp-parlay[data-outcome="pending"]:has(.plp-money:not(.empty)) {
+  outline: 1px solid rgba(var(--lg-warn), 0.7); outline-offset: -1px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-killers > .plp-expo-label:hover) .plp-parlay[data-outcome="miss"] {
+  outline: 1px solid rgba(var(--lg-neg), 0.7); outline-offset: -1px;
+}
+
 </style>
 </head>
 <body>
