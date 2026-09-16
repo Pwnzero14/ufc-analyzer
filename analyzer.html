@@ -39936,6 +39936,188 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   border-top-left-radius: 0; border-bottom-left-radius: 0;
 }
 
+/* ═══ GLOW-UP 393 · THE LEDGER COUNTS ITSELF (2026-09-16) ══════════════════
+   Eighteenth visual pass. A ledger is a numbered thing. Nothing on these
+   two was numbered, and every tally on screen was JavaScript's. CSS
+   counters now number the rows, the slips and the cards, and tally each
+   card and each ledger - and because a filter, a facet and a search hide
+   rows with display:none, the counters RECOUNT under them, which no JS
+   number on the panel does (389 L6 dimmed the totals for exactly that
+   reason). One mechanism throughout: counter-increment is a single
+   property, so each counter is incremented on a DIFFERENT child cell of
+   the row (name → row, status → outcome, tag → fight, book → staked, clv
+   → hedged) rather than on the row itself, where the last matching rule
+   would win and the others would be lost. Same contract as 376-392.
+   Pseudo-elements taken here: .plc-gap::after, .plp-head::after,
+   .plg-ev-inner::after, .plg-ev-name::after; 392's .lgr::after gains
+   content. */
+
+.best-picks-section[data-section-id="placed-ledger"] .lgr { counter-reset: lrow lhit lmiss lpend card; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr { counter-reset: lslip lcashed lbust lopen card; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner { counter-reset: row hit miss pend fight staked hedged; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner { counter-reset: slip cashed bust open; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead) > .plc-name            { counter-increment: row lrow; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="hit"] > .plc-status        { counter-increment: hit lhit; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"] > .plc-status       { counter-increment: miss lmiss; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="pending"] > .plc-status    { counter-increment: pend lpend; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head > .plc-tag,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):not(.in-group) > .plc-tag { counter-increment: fight; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plc-money:not(.empty)) > .plc-book-cell { counter-increment: staked; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.is-hedge > .plc-clv                      { counter-increment: hedged; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay > .plp-head                           { counter-increment: slip lslip; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="hit"] > .plp-legs       { counter-increment: cashed lcashed; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="miss"] > .plp-legs      { counter-increment: bust lbust; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="pending"] > .plp-legs   { counter-increment: open lopen; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event > .plg-ev-head, .best-picks-section[data-section-id="parlay-ledger"] .plg-event > .plg-ev-head { counter-increment: card; }
+
+/* ── L1 · ROWS ARE NUMBERED ────────────────────────────────────────────────
+   Each card numbers its rows 01.. in the gap cell at the row's right edge,
+   beside 391 L9's verdict tick, in dim mono; every fifth number is a major
+   tick and sits a step brighter; the pointed row's number goes to accent.
+   The number IS the head strip's tick index (387 L1/L10). The header
+   carries a # over the column. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg > .plc-gap { text-align: right; padding-right: 7px; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead) > .plc-gap::after {
+  content: counter(row, decimal-leading-zero);
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: rgba(var(--lg-ink), 0.28);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:nth-child(5n of .plg-leg:not(.plg-colhead)) > .plc-gap::after { color: rgba(var(--lg-ink), 0.5); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover > .plc-gap::after { color: rgb(var(--lg-accent)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-colhead > .plc-gap::after { content: '#'; font-family: 'JetBrains Mono', monospace; font-size: 7.5px; color: rgba(var(--lg-ink), 0.35); }
+
+/* ── L2 · SLIPS ARE NUMBERED ───────────────────────────────────────────────
+   Each card numbers its slips 01.. after the ⊘ ✕ keys on the slip head -
+   the parlay head strip's tick index. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head::after {
+  content: counter(slip, decimal-leading-zero);
+  margin-left: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: rgba(var(--lg-ink), 0.28);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:hover .plp-head::after { color: rgb(var(--lg-accent)); }
+
+/* ── L3 · THE CARD SIGNS OFF WITH ITS TALLY ────────────────────────────────
+   A footer line under the last row, counted by the stylesheet from the
+   rows actually shown. Under HITS it reads "42 LEGS · … · 42 HIT · 0 MISS"
+   while the head's JS count still says 65 (389 L6 dims it) - a self-check
+   on YOU n/m and CASHED n/m that costs no script. L5 and L10 append the
+   fight, staked and hedged counts to the placed line. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner::after,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner::after {
+  display: block;
+  width: max-content;
+  margin-left: auto;
+  padding: 5px 8px 3px;
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.10em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--lg-ink), 0.38);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner::after {
+  content: counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN';
+}
+
+/* ── L4 · ROWS PAST THE STRIP SAY SO ───────────────────────────────────────
+   The head strip shows 32 ticks and a +n pill. Rows 33 and beyond have no
+   tick to point at; their right-margin verdict tick (391 L9) is drawn
+   dashed, so a row that is off the strip says so in the strip's language. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="hit"]:nth-child(n+33 of .plg-leg:not(.plg-colhead))  > .plc-gap { background: repeating-linear-gradient(180deg, rgba(var(--lg-pos), 0.7) 0 3px, transparent 3px 6px) right / 2px 100% no-repeat; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"]:nth-child(n+33 of .plg-leg:not(.plg-colhead)) > .plc-gap { background: repeating-linear-gradient(180deg, rgba(var(--lg-neg), 0.7) 0 3px, transparent 3px 6px) right / 2px 100% no-repeat; }
+
+/* ── L5 · FIGHTS ARE COUNTED ───────────────────────────────────────────────
+   A fight is a group head (309) or a row in no group; counting both on
+   the tag cell gives the card's fight count - the same number the head's
+   `9 FIGHTS · MAX 2` chip states from JS, now stated again by the sheet. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner::after {
+  content: counter(row) ' LEGS · ' counter(fight) ' FIGHTS · ' counter(hit) ' HIT · ' counter(miss) ' MISS · ' counter(pend) ' OPEN';
+}
+
+/* ── L6 · THE FOOT COUNTS THE LEDGER ───────────────────────────────────────
+   392 L4's closing hairline now carries the ledger's own tally - every
+   card's rows summed by the stylesheet. Under a filter, a facet or a
+   search it recounts to what is shown: "140 LEGS · 140 HIT · 0 MISS" under
+   HITS; the match count under a search. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr::after,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr::after {
+  height: auto;
+  width: max-content;
+  margin: 12px auto 4px;
+  padding: 0 10px;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  color: rgba(var(--lg-ink), 0.42);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr::after { content: counter(lrow) ' LEGS · ' counter(lhit) ' HIT · ' counter(lmiss) ' MISS · ' counter(lpend) ' OPEN'; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr::after { content: counter(lslip) ' SLIPS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN'; }
+
+/* ── L7 · THE FOOT SITS ON A PLATE ─────────────────────────────────────────
+   The tally is a pill on the panel's well colour with an accent ring, and
+   the hairline (392 L4) runs behind it on the ledger, drawn on .lgr's own
+   background so it passes behind the words rather than through them.
+   .lgr paints only the scanner pseudo-element, so this is its first
+   background layer. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr::after,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr::after {
+  background: rgba(4, 10, 20, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.22);
+  border-radius: 999px;
+  position: relative;
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr {
+  background-image: linear-gradient(90deg, transparent, rgba(var(--lg-accent), 0.4), transparent);
+  background-size: calc(100% - 16px) 1px;
+  background-position: 8px calc(100% - 12px);
+  background-repeat: no-repeat;
+}
+
+/* ── L8 · THE SLIP HEAD'S LID ANSWERS ──────────────────────────────────────
+   The slip head sits on a 5% hairline (368). Under the pointer it takes the
+   accent, the way a card's lid does (390 L5). */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:hover .plp-head { box-shadow: inset 0 -1px 0 rgba(var(--lg-accent), 0.5); }
+
+/* ── L9 · CARDS ARE NUMBERED ───────────────────────────────────────────────
+   A dim index after the event name - the card's position in the stack,
+   which is also its tab's position on the rail (389 L2). Counted across
+   the ledger on the head. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-name::after,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-name::after {
+  content: counter(card, decimal-leading-zero);
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--lg-ink), 0.3);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head:hover .plg-ev-name::after,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head:hover .plg-ev-name::after { color: rgb(var(--lg-accent)); }
+
+/* ── L10 · STRAIGHT BETS AND HEDGED LEGS ARE COUNTED ───────────────────────
+   Two more facts the card's sign-off states from its rows: how many carry
+   a stake of their own (counted on the book cell) and how many sit in a
+   hedge (counted on the CLV cell). */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner::after {
+  content: counter(row) ' LEGS · ' counter(fight) ' FIGHTS · ' counter(hit) ' HIT · ' counter(miss) ' MISS · ' counter(pend) ' OPEN · ' counter(staked) ' STAKED · ' counter(hedged) ' HEDGED';
+}
+
 </style>
 </head>
 <body>
