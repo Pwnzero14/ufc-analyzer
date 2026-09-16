@@ -39653,6 +39653,127 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   outline: 1px solid rgba(var(--lg-neg), 0.7); outline-offset: -1px;
 }
 
+/* ═══ GLOW-UP 391 · THE QUIET ONES (2026-09-16) ═══════════════════════════
+   Sixteenth visual pass. After four passes of pointers, ten small things
+   that were still wrong at rest: verdicts that only colour could read, a
+   hint that never retires, a straggler leg with no face, a voided slip's
+   money at full weight, totals that only half stepped back, and the
+   panel's text furniture (selection, placeholder) still the page's. Same
+   contract as 376-390. Pseudo-elements taken here:
+   .plg-ev-record::before, .plg-ev-clv::before, .plg-bd-cell i::before. */
+
+/* ── L1 · VERDICT CHIPS CARRY A GLYPH ──────────────────────────────────────
+   382 L5 gave the strip a shape cue; the good / bad chips on the head
+   (YOU n/m, CASHED n/m, CLV n/m) and the breakdown percentages were still
+   colour-only. Each now leads with ▲ (above the reference) or ▼ (below) -
+   the direction glyphs every row already uses, so in greyscale the chip
+   still says which way it went. The CLV plate's glyph is pinned to the
+   14px line (384 L9's lesson) so the plate stays 18px. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-record.good::before,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-record.good::before,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-clv.good::before  { content: '▲'; margin-right: 4px; font-size: 7px; display: inline-block; line-height: 14px; vertical-align: top; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-record.bad::before,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-record.bad::before,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-clv.bad::before   { content: '▼'; margin-right: 4px; font-size: 7px; display: inline-block; line-height: 14px; vertical-align: top; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.good i::before { content: '▲ '; font-size: 7px; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.bad  i::before { content: '▼ '; font-size: 7px; }
+
+/* ── L2 · TOTALS STEP BACK, PART TWO ───────────────────────────────────────
+   389 L6 dimmed the head count and the rail counts under a filter. The
+   switch bank's own counts are totals too - ALL 266 / HITS 140 do not
+   change under a facet or a search - and the money strip sums every
+   settled slip whatever the filter. Both recede in the same modes. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr:is([data-facet], [data-searching]) .lgr-seg-n,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:is([data-facet], [data-searching]) .lgr-seg-n { opacity: 0.4; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:is([data-filter]:not([data-filter="all"]), [data-searching]) .plm-strip { opacity: 0.55; }
+
+/* ── L3 · POINT AT ANY ROW OF A FIGHT, THE FIGHT OUTLINES ──────────────────
+   388 L2 outlined a fight from its head row. From a member row the head
+   is a PRECEDING sibling, which :has(~) can reach: the head whose hovered
+   member is not past a later head is the nearest one; it and its members
+   outline, and everything past the next head is switched off again. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:has(~ .plg-leg.in-group:not(.group-head):hover):not(:has(~ .plg-leg.group-head ~ .plg-leg.in-group:not(.group-head):hover)),
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:has(~ .plg-leg.in-group:not(.group-head):hover):not(:has(~ .plg-leg.group-head ~ .plg-leg.in-group:not(.group-head):hover)) ~ .plg-leg.in-group:not(.group-head) {
+  outline: 1px solid rgba(var(--lg-accent), 0.6);
+  outline-offset: -1px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:has(~ .plg-leg.in-group:not(.group-head):hover):not(:has(~ .plg-leg.group-head ~ .plg-leg.in-group:not(.group-head):hover)) ~ .plg-leg.group-head ~ .plg-leg { outline: none; }
+
+/* ── L4 · THE HINT RETIRES WHEN NOTHING IS LEFT TO RECORD ──────────────────
+   "hover a row to record money" is only true while some row has no stake.
+   Once every row and slip on a ledger carries one, the hint has nothing
+   to hint and hides. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr:not(:has(.plc-money.empty)) .lgr-hint,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:not(:has(.plp-money.empty)) .lgr-hint { display: none; }
+
+/* ── L5 · THE PANEL'S TEXT FURNITURE ───────────────────────────────────────
+   Selecting text inside a ledger took the page's default highlight; the
+   search placeholder was the page's grey. Both take the panel's accent. */
+.best-picks-section[data-section-id="placed-ledger"] ::selection, .best-picks-section[data-section-id="parlay-ledger"] ::selection { background: rgba(var(--lg-accent), 0.35); color: rgb(var(--lg-ink)); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search::placeholder, .best-picks-section[data-section-id="parlay-ledger"] .lgr-search::placeholder { color: rgba(var(--lg-accent), 0.5); }
+
+/* ── L6 · TOUCH HONOURED ───────────────────────────────────────────────────
+   On a device with no hover, a tap leaves :hover stuck on the last row and
+   the pointer map (386-390) would leave outlines behind. Under hover: none
+   the map's row / card / head outlines are off (focus rings are kept);
+   under a coarse pointer the 3px strip ticks and the leg discs grow to a
+   tappable size. Nothing changes on a mouse. */
+@media (hover: none) {
+  .best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(:focus-visible), .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:not(:focus-visible),
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-leg, .best-picks-section[data-section-id="placed-ledger"] .plg-ev-head:not(:focus-visible), .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head:not(:focus-visible) { outline: none !important; }
+}
+@media (pointer: coarse) {
+  .best-picks-section[data-section-id="placed-ledger"] .lstrip-t, .best-picks-section[data-section-id="parlay-ledger"] .lstrip-t { width: 6px; }
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-mini { min-width: 18px; min-height: 18px; }
+}
+
+/* ── L7 · A STRAGGLER LEG HAS A FACE ───────────────────────────────────────
+   A pending row on a card that has otherwise settled (Rongzhu's R1 SS on
+   Noche: the split was never posted) showed three blank cells and no
+   status - it read as a rendering gap. It takes the dashed placeholders a
+   pending card's rows have (387 L5) and an amber left bar: this leg did
+   not grade, and that is worth a caution mark. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.all-pending) .plg-leg[data-outcome="pending"] .plc-clv::after,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.all-pending) .plg-leg[data-outcome="pending"] .plc-actual::after,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.all-pending) .plg-leg[data-outcome="pending"] .plc-status::after {
+  content: '';
+  display: inline-block;
+  width: 22px; height: 0;
+  border-top: 1px dashed rgba(var(--lg-warn), 0.35);
+  vertical-align: middle;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.all-pending) .plg-leg[data-outcome="pending"]:not(.is-hedge) {
+  background-image: linear-gradient(90deg, rgba(var(--lg-warn), 0.85), rgba(var(--lg-warn), 0.85));
+  background-size: 2px 100%; background-position: 0 0; background-repeat: no-repeat;
+}
+
+/* ── L8 · A VOIDED SLIP'S MONEY AND LEGS STEP BACK ─────────────────────────
+   380 L3 dashed a void slip's frame and struck its title; its ticket and
+   legs stayed at full weight, so the money still read as live. The ticket
+   is struck and halved, the legs fall to .55. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.is-void .plp-money:not(.empty) { opacity: 0.5; text-decoration: line-through; text-decoration-color: rgba(var(--lg-ink), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.is-void .plp-leg { opacity: 0.55; }
+
+/* ── L9 · THE RIGHT MARGIN CARRIES THE VERDICT ─────────────────────────────
+   The row's ninth cell is an empty gap. It takes a 2px tick on the row's
+   right edge in the outcome lane - green, rose, nothing while pending -
+   so a card can be read down its right margin the way the head strip is
+   read across. A grid child painting its whole (narrow) track is the
+   intent here. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="hit"]  > .plc-gap { background: linear-gradient(90deg, transparent calc(100% - 2px), rgba(var(--lg-pos), 0.7) calc(100% - 2px)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"] > .plc-gap { background: linear-gradient(90deg, transparent calc(100% - 2px), rgba(var(--lg-neg), 0.7) calc(100% - 2px)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="hit"]:hover  > .plc-gap { background: linear-gradient(90deg, transparent calc(100% - 3px), rgb(var(--lg-pos)) calc(100% - 3px)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"]:hover > .plc-gap { background: linear-gradient(90deg, transparent calc(100% - 3px), rgb(var(--lg-neg)) calc(100% - 3px)); }
+
+/* ── L10 · POINT AT A HEDGED ROW, ITS KIND LIGHTS ──────────────────────────
+   A hedged row's partner is the other side of the same prop, usually the
+   next row but not always. Pointing at either row outlines every row of
+   that hedge kind on the card in the kind's lane - amber, green for a
+   middle, rose for a reverse - so the pair (or pairs) is read as one. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg.is-hedge:not(.hedge-middle):not(.hedge-reverse):hover) .plg-leg.is-hedge:not(.hedge-middle):not(.hedge-reverse) { outline: 1px solid rgba(var(--lg-warn), 0.75); outline-offset: -1px; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg.hedge-middle:hover)  .plg-leg.hedge-middle  { outline: 1px solid rgba(var(--lg-pos), 0.7);  outline-offset: -1px; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg.hedge-reverse:hover) .plg-leg.hedge-reverse { outline: 1px solid rgba(var(--lg-neg), 0.75); outline-offset: -1px; }
+
 </style>
 </head>
 <body>
