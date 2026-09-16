@@ -39097,14 +39097,15 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 /* ── L2 · POINT AT A FIGHT'S FIRST ROW, THE FIGHT OUTLINES ─────────────────
    309 grouped a fight's legs under a spine; 381 L4 made the first row lead.
    Pointing at that lead row outlines the whole group: every following
-   member lights, and everything past the NEXT group head is switched off
-   again - two sibling rules, no ids. */
+   member lights; members past the NEXT group head are excluded inside the
+   selector (:not(head:hover ~ head ~ *)) rather than switched off by a
+   second rule - a blanket outline:none there was killing every OTHER
+   outline level on the rows below (caught in 392). No ids. */
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:hover,
-.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:hover ~ .plg-leg.in-group:not(.group-head) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:hover ~ .plg-leg.in-group:not(.group-head):not(.plg-leg.group-head:hover ~ .plg-leg.group-head ~ *) {
   outline: 1px solid rgba(var(--lg-accent), 0.6);
   outline-offset: -1px;
 }
-.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:hover ~ .plg-leg.group-head ~ .plg-leg { outline: none; }
 
 /* ── L3 · THE STRIP FOLLOWS THE FILTER ─────────────────────────────────────
    Under HITS the rows that missed are hidden, but every head strip still
@@ -39691,13 +39692,13 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    388 L2 outlined a fight from its head row. From a member row the head
    is a PRECEDING sibling, which :has(~) can reach: the head whose hovered
    member is not past a later head is the nearest one; it and its members
-   outline, and everything past the next head is switched off again. */
+   outline, with members past the next head excluded inside the selector
+   (no blanket outline:none - see 388 L2's note). */
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:has(~ .plg-leg.in-group:not(.group-head):hover):not(:has(~ .plg-leg.group-head ~ .plg-leg.in-group:not(.group-head):hover)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:has(~ .plg-leg.in-group:not(.group-head):hover):not(:has(~ .plg-leg.group-head ~ .plg-leg.in-group:not(.group-head):hover)) ~ .plg-leg.in-group:not(.group-head) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:has(~ .plg-leg.in-group:not(.group-head):hover):not(:has(~ .plg-leg.group-head ~ .plg-leg.in-group:not(.group-head):hover)) ~ .plg-leg.in-group:not(.group-head):not(.plg-leg.group-head:has(~ .plg-leg.in-group:not(.group-head):hover):not(:has(~ .plg-leg.group-head ~ .plg-leg.in-group:not(.group-head):hover)) ~ .plg-leg.group-head ~ *) {
   outline: 1px solid rgba(var(--lg-accent), 0.6);
   outline-offset: -1px;
 }
-.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:has(~ .plg-leg.in-group:not(.group-head):hover):not(:has(~ .plg-leg.group-head ~ .plg-leg.in-group:not(.group-head):hover)) ~ .plg-leg.group-head ~ .plg-leg { outline: none; }
 
 /* ── L4 · THE HINT RETIRES WHEN NOTHING IS LEFT TO RECORD ──────────────────
    "hover a row to record money" is only true while some row has no stake.
@@ -39773,6 +39774,167 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg.is-hedge:not(.hedge-middle):not(.hedge-reverse):hover) .plg-leg.is-hedge:not(.hedge-middle):not(.hedge-reverse) { outline: 1px solid rgba(var(--lg-warn), 0.75); outline-offset: -1px; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg.hedge-middle:hover)  .plg-leg.hedge-middle  { outline: 1px solid rgba(var(--lg-pos), 0.7);  outline-offset: -1px; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg.hedge-reverse:hover) .plg-leg.hedge-reverse { outline: 1px solid rgba(var(--lg-neg), 0.75); outline-offset: -1px; }
+
+/* ═══ GLOW-UP 392 · THE FINISH (2026-09-16) ═══════════════════════════════
+   Seventeenth visual pass. The pointer map snaps; the money on a cashed
+   slip weighs the same as on a bust; a folded stack has no rhythm and the
+   ledger no foot; the search's clear key is invisible; a row's own tokens
+   do not point at their peers. Ten finishing moves. Same contract as
+   376-391. Pseudo-elements taken here: .lgr::after,
+   .plg-ev-record.board::before (a state of 391's), the search input's
+   -webkit-search-cancel-button. */
+
+/* ── L1 · THE MAP FADES IN ─────────────────────────────────────────────────
+   Every pointer level since 386 outlines rows, legs and heads, and each
+   outline snapped on and off. Slip cards already faded (379 L9 gave them
+   a transparent base outline with a transition); rows, legs and heads now
+   have the same base, so the whole map eases in over 120ms. Reduced
+   motion silences the rows and heads through 373 L10; the legs get their
+   own guard. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead),
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event > .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event > .plg-ev-head {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  transition: background-color 0.13s ease, outline-color 0.12s ease, border-bottom-color 0.12s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .best-picks-section[data-section-id="parlay-ledger"] .plp-leg { transition: none !important; }
+}
+
+/* ── L2 · THE MONEY'S WEIGHT FOLLOWS THE RESULT ────────────────────────────
+   `≈+$170` on a cashed ticket and `≈−$11.35` on a bust sat at the same
+   size. The profit on a cash leads: a size up with a bloom in its lane;
+   the loss on a bust steps back a quarter. The same on a placed row's
+   money chip. Sign colours are 369's; only the weight moves. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="hit"] .plp-pl.pos,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="hit"] .plc-money .plp-pl.pos { font-size: 10px; text-shadow: 0 0 8px rgba(var(--lg-pos), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="miss"] .plp-pl.neg,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"] .plc-money .plp-pl.neg { opacity: 0.75; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="miss"]:hover .plp-pl.neg,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"]:hover .plc-money .plp-pl.neg { opacity: 1; }
+
+/* ── L3 · THE FOLDED STACK BANDS ───────────────────────────────────────────
+   371 gave rows a band every other row. Seven collapsed cartridges in a
+   stack had none: every second collapsed head takes a faint ink wash, so
+   the stack reads as a list with a ruler. Open heads keep their gradient;
+   378 L8's hover spotlight still wins under the pointer. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-collapsed:nth-child(even of .plg-event) > .plg-ev-head:not(:hover),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-collapsed:nth-child(even of .plg-event) > .plg-ev-head:not(:hover) {
+  background-image: linear-gradient(90deg, rgba(var(--lg-ink), 0.035), rgba(var(--lg-ink), 0.012) 60%, transparent);
+}
+
+/* ── L4 · THE LEDGER HAS A FOOT ────────────────────────────────────────────
+   377 L7 ran a scanner along the top of the ledger. The bottom ended on
+   the last card's margin. A closing hairline in the same accent, faded at
+   both ends, mirrors the scanner: the ledger is a framed instrument, top
+   and bottom. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr::after,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr::after {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 10px 8px 2px;
+  background: linear-gradient(90deg, transparent, rgba(var(--lg-accent), 0.4), transparent);
+}
+
+/* ── L5 · THE SEARCH'S CLEAR KEY BELONGS TO THE PANEL ──────────────────────
+   The search input is type=search; its native clear control was
+   appearance: none with no replacement, so a typed query had no visible
+   way out but backspace. It is drawn back as a small accent ✕ (two
+   diagonal gradients), lit on hover. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search::-webkit-search-cancel-button,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none;
+  width: 10px; height: 10px;
+  margin-left: 4px;
+  cursor: pointer;
+  opacity: 0.7;
+  background:
+    linear-gradient(45deg,  transparent 42%, rgb(var(--lg-accent)) 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, rgb(var(--lg-accent)) 42% 58%, transparent 58%);
+}
+.best-picks-section[data-section-id="placed-ledger"] .lgr-search::-webkit-search-cancel-button:hover,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-search::-webkit-search-cancel-button:hover { opacity: 1; }
+
+/* ── L6 · THE REFERENCE LINE WEARS ITS MARK ────────────────────────────────
+   391 L1 gave YOU / CASHED a ▲ / ▼. The BOARD chip beside YOU is the
+   reference the arrow is measured against (173: violet, a reference not
+   a verdict). It leads with ≡, the glyph for a baseline, so the pair reads
+   "you, against this". */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-record.board::before { content: '≡'; margin-right: 4px; font-size: 8px; opacity: 0.8; }
+
+/* ── L7 · A FOLDED LEDGER'S READOUT LEADS ──────────────────────────────────
+   When the whole section is folded, the header's readout pill is the only
+   fact left on screen for that ledger. It comes to full ink with a
+   brighter ring, and the round key fills, so a folded ledger still states
+   its record and shows where to open it. */
+.best-picks-section[data-section-id="placed-ledger"].collapsed > .best-picks-header .best-picks-count,
+.best-picks-section[data-section-id="parlay-ledger"].collapsed > .best-picks-header .best-picks-count {
+  color: rgb(var(--lg-ink));
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.45), 0 0 12px -4px rgba(var(--lg-accent), 0.8);
+}
+.best-picks-section[data-section-id="placed-ledger"].collapsed > .best-picks-header .section-chevron,
+.best-picks-section[data-section-id="parlay-ledger"].collapsed > .best-picks-header .section-chevron {
+  background: rgba(var(--lg-accent), 0.24);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.55);
+}
+
+/* ── L8 · A ROW'S TOKENS POINT AT THEIR PEERS ──────────────────────────────
+   Pointing at a row's book key, stat plate or side chip outlines every
+   row on the card that shares it - the same book, the same stat, the same
+   side - without leaving the card for the breakdown strip. Keyed rules,
+   generated; the token's own row is included. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-book="pick6"] .plg-book:hover) .plg-leg[data-book="pick6"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-book="underdog"] .plg-book:hover) .plg-leg[data-book="underdog"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-book="prizepicks"] .plg-book:hover) .plg-leg[data-book="prizepicks"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-book="betr"] .plg-book:hover) .plg-leg[data-book="betr"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-book="draftkings_sportsbook"] .plg-book:hover) .plg-leg[data-book="draftkings_sportsbook"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-stat="fp"] .bps-stat:hover) .plg-leg[data-stat="fp"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-stat="ss"] .bps-stat:hover) .plg-leg[data-stat="ss"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-stat="ss_r1"] .bps-stat:hover) .plg-leg[data-stat="ss_r1"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-stat="td"] .bps-stat:hover) .plg-leg[data-stat="td"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-stat="ctrl"] .bps-stat:hover) .plg-leg[data-stat="ctrl"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-stat="kd"] .bps-stat:hover) .plg-leg[data-stat="kd"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-stat="ft"] .bps-stat:hover) .plg-leg[data-stat="ft"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-side="over"] .bps-dir:hover) .plg-leg[data-side="over"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg[data-side="under"] .bps-dir:hover) .plg-leg[data-side="under"]:not(.plg-colhead) {
+  outline: 1px solid rgba(var(--lg-accent), 0.55);
+  outline-offset: -1px;
+}
+
+/* ── L9 · A SLIP LEG'S TOKENS POINT AT THEIR PEERS ─────────────────────────
+   The same on the parlay ledger: pointing at a leg's stat plate or side
+   chip outlines every leg on the card's slips that shares it, so "how much
+   SS am I holding on this card" is a hover, not a count. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-leg .bps-stat.st-fp:hover) .plp-leg:has(.bps-stat.st-fp),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-leg .bps-stat.st-ss:hover) .plp-leg:has(.bps-stat.st-ss),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-leg .bps-stat.st-ss_r1:hover) .plp-leg:has(.bps-stat.st-ss_r1),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-leg .bps-stat.st-td:hover) .plp-leg:has(.bps-stat.st-td),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-leg .bps-stat.st-ctrl:hover) .plp-leg:has(.bps-stat.st-ctrl),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-leg .bps-stat.st-kd:hover) .plp-leg:has(.bps-stat.st-kd),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-leg .bps-stat.st-ft:hover) .plp-leg:has(.bps-stat.st-ft),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-leg .bps-dir.ov:hover) .plp-leg:has(.bps-dir.ov),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-leg .bps-dir.un:hover) .plp-leg:has(.bps-dir.un) {
+  outline: 1px solid rgba(var(--lg-accent), 0.55);
+  outline-offset: -1px;
+}
+
+/* ── L10 · ALL PENDING AND ITS COUNT ARE ONE CHIP ──────────────────────────
+   A pending card's head says `all pending` and then `○ 13` as two dashed
+   chips with the row's gap between them - the same fact twice. They join
+   the way YOU|BOARD did (382 L6): squared inner corners, the gap closed,
+   one dashed seam. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-record:not(.board):not(.good):not(.bad):not(.pend):has(+ .plg-ev-record.pend),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-record:not(.board):not(.good):not(.bad):not(.pend):has(+ .plg-ev-record.pend) {
+  border-top-right-radius: 0; border-bottom-right-radius: 0;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head > .plg-ev-record:not(.board):not(.good):not(.bad):not(.pend) + .plg-ev-record.pend,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-record:not(.board):not(.good):not(.bad):not(.pend) + .plg-ev-record.pend {
+  margin-left: -9px;
+  border-top-left-radius: 0; border-bottom-left-radius: 0;
+}
 
 </style>
 </head>
