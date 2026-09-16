@@ -39068,6 +39068,168 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   outline-offset: -1px;
 }
 
+/* ═══ GLOW-UP 388 · EVERYTHING POINTS AT SOMETHING (2026-09-16) ════════════
+   Thirteenth visual pass. 386 L7 and 387 L1/L9/L10 taught the panel to
+   answer a pointer with the rows it summarises. This pass finishes the
+   map: every summary on the panel - a column header, a fight's head row,
+   a breakdown cell, a book token, a verdict, a probability, the filter
+   itself - now lights what it counts. Same contract as 376-387. Outline
+   is the free channel on rows and cards; cells take a background. No new
+   pseudo-elements taken. */
+
+/* ── L1 · POINT AT A HEADER, THE COLUMN LIGHTS ─────────────────────────────
+   383 L6 lit the header for the cell you point at. The other way: point at
+   a column header and every cell in that column takes a faint accent wash
+   with a hairline, so a column of 65 actuals can be read as one thing.
+   Background on the cell - a grid child painting its whole track is what
+   a column highlight wants. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-colhead > .plc-name:hover) .plg-leg:not(.plg-colhead) > .plc-name,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-colhead > .plc-bet:hover) .plg-leg:not(.plg-colhead) > .plc-bet,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-colhead > .bps-vs:hover) .plg-leg:not(.plg-colhead) > .bps-vs,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-colhead > .plc-book-cell:hover) .plg-leg:not(.plg-colhead) > .plc-book-cell,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-colhead > .plc-clv:hover) .plg-leg:not(.plg-colhead) > .plc-clv,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-colhead > .plc-actual:hover) .plg-leg:not(.plg-colhead) > .plc-actual,
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-colhead > .plc-status:hover) .plg-leg:not(.plg-colhead) > .plc-status {
+  background-color: rgba(var(--lg-accent), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.14);
+}
+
+/* ── L2 · POINT AT A FIGHT'S FIRST ROW, THE FIGHT OUTLINES ─────────────────
+   309 grouped a fight's legs under a spine; 381 L4 made the first row lead.
+   Pointing at that lead row outlines the whole group: every following
+   member lights, and everything past the NEXT group head is switched off
+   again - two sibling rules, no ids. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:hover,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:hover ~ .plg-leg.in-group:not(.group-head) {
+  outline: 1px solid rgba(var(--lg-accent), 0.6);
+  outline-offset: -1px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head:hover ~ .plg-leg.group-head ~ .plg-leg { outline: none; }
+
+/* ── L3 · THE STRIP FOLLOWS THE FILTER ─────────────────────────────────────
+   Under HITS the rows that missed are hidden, but every head strip still
+   showed all of them. The strip now agrees with the filter: ticks that are
+   not the filtered outcome fall to 22%, pending ticks come to full when
+   PENDING is the filter. The strip is the card's shape; the filter is the
+   question; the two should say the same thing. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="hit"] .lstrip-t:not(.hit),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="hit"] .lstrip-t:not(.hit),
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="miss"] .lstrip-t:not(.miss),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="miss"] .lstrip-t:not(.miss),
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="pending"] .lstrip-t.hit,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="pending"] .lstrip-t.hit,
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="pending"] .lstrip-t.miss,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="pending"] .lstrip-t.miss { opacity: 0.22; box-shadow: none; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="pending"] .lstrip-t:not(.hit):not(.miss),
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="pending"] .lstrip-t:not(.hit):not(.miss) { opacity: 1; background: rgb(var(--lg-accent)); }
+
+/* ── L4 · THE CHOSEN FACET'S SIBLINGS STEP BACK ────────────────────────────
+   Clicking PICK6 rings that cell (375 L8) and filters the rows; the other
+   four book cells stayed at full weight beside it. While a facet is on,
+   the other cells of every strip fall to half, so the strip reads "PICK6"
+   rather than "five books, one ringed". */
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.on) .plg-bd-cell:not(.on) { opacity: 0.5; }
+
+/* ── L5 · A BOOK POINTS AT ITSELF EVERYWHERE ───────────────────────────────
+   A book appears three times on the parlay ledger: on a slip head, on the
+   money strip, on the exposure rail. Pointing at any one of them lights
+   the other two in the book's own token and outlines every slip placed
+   there. Five books, generated. */
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-pp:hover, .plm-book[title*=" on PrizePicks "]:hover, .plp-expo-book.bk-pp:hover) .plm-book[title*=" on PrizePicks "],
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-pp:hover, .plm-book[title*=" on PrizePicks "]:hover, .plp-expo-book.bk-pp:hover) .plp-expo-book.bk-pp { box-shadow: inset 0 0 0 1px var(--book-pp), 0 0 12px -3px var(--book-pp); color: var(--text, #f4f7ff); }
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-pp:hover, .plm-book[title*=" on PrizePicks "]:hover, .plp-expo-book.bk-pp:hover) .plp-parlay:has(.plp-book.bk-pp) { outline: 1px solid color-mix(in srgb, var(--book-pp) 70%, transparent); outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-p6:hover, .plm-book[title*=" on Pick6 "]:hover, .plp-expo-book.bk-p6:hover) .plm-book[title*=" on Pick6 "],
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-p6:hover, .plm-book[title*=" on Pick6 "]:hover, .plp-expo-book.bk-p6:hover) .plp-expo-book.bk-p6 { box-shadow: inset 0 0 0 1px var(--book-p6), 0 0 12px -3px var(--book-p6); color: var(--text, #f4f7ff); }
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-p6:hover, .plm-book[title*=" on Pick6 "]:hover, .plp-expo-book.bk-p6:hover) .plp-parlay:has(.plp-book.bk-p6) { outline: 1px solid color-mix(in srgb, var(--book-p6) 70%, transparent); outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-ud:hover, .plm-book[title*=" on Underdog "]:hover, .plp-expo-book.bk-ud:hover) .plm-book[title*=" on Underdog "],
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-ud:hover, .plm-book[title*=" on Underdog "]:hover, .plp-expo-book.bk-ud:hover) .plp-expo-book.bk-ud { box-shadow: inset 0 0 0 1px var(--book-ud), 0 0 12px -3px var(--book-ud); color: var(--text, #f4f7ff); }
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-ud:hover, .plm-book[title*=" on Underdog "]:hover, .plp-expo-book.bk-ud:hover) .plp-parlay:has(.plp-book.bk-ud) { outline: 1px solid color-mix(in srgb, var(--book-ud) 70%, transparent); outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-betr:hover, .plm-book[title*=" on Betr "]:hover, .plp-expo-book.bk-betr:hover) .plm-book[title*=" on Betr "],
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-betr:hover, .plm-book[title*=" on Betr "]:hover, .plp-expo-book.bk-betr:hover) .plp-expo-book.bk-betr { box-shadow: inset 0 0 0 1px var(--book-betr), 0 0 12px -3px var(--book-betr); color: var(--text, #f4f7ff); }
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-betr:hover, .plm-book[title*=" on Betr "]:hover, .plp-expo-book.bk-betr:hover) .plp-parlay:has(.plp-book.bk-betr) { outline: 1px solid color-mix(in srgb, var(--book-betr) 70%, transparent); outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-dk:hover, .plm-book[title*=" on DK Sportsbook "]:hover, .plp-expo-book.bk-dk:hover) .plm-book[title*=" on DK Sportsbook "],
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-dk:hover, .plm-book[title*=" on DK Sportsbook "]:hover, .plp-expo-book.bk-dk:hover) .plp-expo-book.bk-dk { box-shadow: inset 0 0 0 1px var(--book-dk), 0 0 12px -3px var(--book-dk); color: var(--text, #f4f7ff); }
+.best-picks-section[data-section-id="parlay-ledger"]:has(.plp-book.bk-dk:hover, .plm-book[title*=" on DK Sportsbook "]:hover, .plp-expo-book.bk-dk:hover) .plp-parlay:has(.plp-book.bk-dk) { outline: 1px solid color-mix(in srgb, var(--book-dk) 70%, transparent); outline-offset: -1px; }
+
+/* ── L6 · HEAD CHIPS POINT AT THEIR ROWS, PART TWO ─────────────────────────
+   387 L9 wired HEDGED, the hot concentration chip, CLV, the pending count
+   and money. The rest: YOU n/m outlines the hits (green - it is the hit
+   count), CASHED n/m the cashed slips, a cold FIGHTS chip the fight heads. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-record.good:hover) .plg-leg[data-outcome="hit"],
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-record.bad:hover)  .plg-leg[data-outcome="hit"],
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-record.good:hover) .plp-parlay[data-outcome="hit"],
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-record.bad:hover)  .plp-parlay[data-outcome="hit"] {
+  outline: 1px solid rgba(var(--lg-pos), 0.7);
+  outline-offset: -1px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc:not(.hot):hover) .plg-leg.group-head {
+  outline: 1px solid rgba(var(--lg-accent), 0.6);
+  outline-offset: -1px;
+}
+
+/* ── L7 · THE VERDICT POINTS AT THE LEG ────────────────────────────────────
+   Pointing at a slip's BUST chip outlines the leg (or legs) that missed;
+   at a CASH chip, every leg, in green; at a pending chip, the legs still
+   open, in accent. The verdict and its cause, joined. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-head > .plg-status.miss:hover) .plp-leg:has(.plp-mini.miss) {
+  outline: 1px solid rgba(var(--lg-neg), 0.75);
+  outline-offset: -1px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-head > .plg-status.hit:hover) .plp-leg {
+  outline: 1px solid rgba(var(--lg-pos), 0.6);
+  outline-offset: -1px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-head > .plg-status.pending:hover) .plp-leg:has(.plp-mini.pending) {
+  outline: 1px solid rgba(var(--lg-accent), 0.6);
+  outline-offset: -1px;
+}
+
+/* ── L8 · THE CASH CHIP'S EV CARRIES THE LANE ──────────────────────────────
+   `≈0.3 CASH 0–1 · EV +$71.56` is signed money on the head, and 387 L3
+   gave signed money a lane. The chip takes it from the EV's sign. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-expect:has(b.pos) {
+  background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.22), rgba(var(--lg-pos), 0.95));
+  background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-expect:has(b.neg) {
+  background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.95), rgba(var(--lg-neg), 0.22));
+  background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat;
+}
+
+/* ── L9 · THE PROBABILITY POINTS AT ITS INPUTS ─────────────────────────────
+   A slip's 32% is computed from the projections sitting in each leg's stat
+   plate. Pointing at the chip brings those projections to full ink with an
+   accent ring, so the number and what made it read together. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-odds:hover) .bps-proj {
+  color: rgb(var(--lg-ink));
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6);
+  background-image: none;
+  font-style: normal;
+}
+
+/* ── L10 · POINT AT A BREAKDOWN CELL, ITS ROWS LIGHT ───────────────────────
+   386 L7 lit the cells for the row you point at. The other way, before you
+   click: pointing at PICK6 in BY BOOK (or SS in BY STAT, or UNDER) outlines
+   every row that belongs to it, across every open card. Same facet keys,
+   generated. */
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="book"][data-facet-v="pick6"]:hover) .plg-leg[data-book="pick6"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="book"][data-facet-v="underdog"]:hover) .plg-leg[data-book="underdog"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="book"][data-facet-v="prizepicks"]:hover) .plg-leg[data-book="prizepicks"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="book"][data-facet-v="betr"]:hover) .plg-leg[data-book="betr"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="book"][data-facet-v="draftkings_sportsbook"]:hover) .plg-leg[data-book="draftkings_sportsbook"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="stat"][data-facet-v="fp"]:hover) .plg-leg[data-stat="fp"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="stat"][data-facet-v="ss"]:hover) .plg-leg[data-stat="ss"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="stat"][data-facet-v="ss_r1"]:hover) .plg-leg[data-stat="ss_r1"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="stat"][data-facet-v="td"]:hover) .plg-leg[data-stat="td"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="stat"][data-facet-v="ctrl"]:hover) .plg-leg[data-stat="ctrl"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="stat"][data-facet-v="kd"]:hover) .plg-leg[data-stat="kd"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="stat"][data-facet-v="ft"]:hover) .plg-leg[data-stat="ft"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="side"][data-facet-v="over"]:hover) .plg-leg[data-side="over"]:not(.plg-colhead),
+.best-picks-section[data-section-id="placed-ledger"]:has(.plg-bd-cell[data-facet="side"][data-facet-v="under"]:hover) .plg-leg[data-side="under"]:not(.plg-colhead) {
+  outline: 1px solid rgba(var(--lg-accent), 0.6);
+  outline-offset: -1px;
+}
+
 </style>
 </head>
 <body>
