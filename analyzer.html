@@ -40375,6 +40375,145 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="all"]:is([data-facet], [data-searching])::after,
 .best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="all"]:is([data-facet], [data-searching])::after { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6); color: rgb(var(--lg-ink)); }
 
+/* ═══ GLOW-UP 396 · THE MIX (2026-09-17) ══════════════════════════════════
+   Twenty-first visual pass. 393-394 taught each card to tally its
+   outcomes. A card is also a composition - which books, which stats,
+   which sides, how many legs across its slips - and that is what a
+   bettor reads on a pending card: what am I holding. A second sign-off
+   line, MIX, states it, counted by the stylesheet from the tokens
+   themselves (the book chip, the stat plate, the side chip), and it
+   recounts under a filter, a facet or a search like the first line.
+   Counters for the MIX are reset on .plg-ev-body, because the line is
+   drawn on the body (the inner block's own ::after is 393's tally) and a
+   counter reset on the inner block is out of scope for the body's
+   pseudo-element. Same contract as 376-395. Pseudo-elements taken here:
+   .plg-ev-body::after, .plp-title::after. */
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-body { counter-reset: bk_p6 bk_ud bk_pp bk_betr bk_dk st_fp st_ss st_ss_r1 st_td st_ctrl st_kd st_ft sd_ov sd_un; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-body { counter-reset: bk_p6 bk_ud bk_pp bk_betr bk_dk st_fp st_ss st_ss_r1 st_td st_ctrl st_kd st_ft sd_ov sd_un legs; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr { counter-reset: lslip lcashed lbust lopen card lpriced lshared learly llegs; }
+
+/* ── L1 · THE CARD COUNTS ITS BOOKS ────────────────────────────────────────
+   One counter per book, incremented on the row's book chip (never a
+   hidden cell), so the MIX line can say P6 25 · UD 18 · PP 9 · BETR 6 ·
+   DK 7 for the card - the per-card version of the BY BOOK strip. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-book.bk-p6 { counter-increment: bk_p6; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-book.bk-ud { counter-increment: bk_ud; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-book.bk-pp { counter-increment: bk_pp; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-book.bk-betr { counter-increment: bk_betr; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-book.bk-dk { counter-increment: bk_dk; }
+
+/* ── L2 · THE CARD COUNTS ITS STATS AND SIDES ──────────────────────────────
+   One counter per stat on the stat plate, one per side on the side chip.
+   The MIX line carries them after the books, sides with the row's own
+   ▲ / ▼ glyphs. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .bps-stat.st-fp { counter-increment: st_fp; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .bps-stat.st-ss { counter-increment: st_ss; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .bps-stat.st-ss_r1 { counter-increment: st_ss_r1; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .bps-stat.st-td { counter-increment: st_td; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .bps-stat.st-ctrl { counter-increment: st_ctrl; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .bps-stat.st-kd { counter-increment: st_kd; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .bps-stat.st-ft { counter-increment: st_ft; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .bps-dir.ov { counter-increment: sd_ov; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .bps-dir.un { counter-increment: sd_un; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-body::after,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-body::after {
+  content: 'MIX · ' 'P6 ' counter(bk_p6) ' · ''UD ' counter(bk_ud) ' · ''PP ' counter(bk_pp) ' · ''BETR ' counter(bk_betr) ' · ''DK ' counter(bk_dk) ' · ' 'FP ' counter(st_fp) ' · ''SS ' counter(st_ss) ' · ''R1SS ' counter(st_ss_r1) ' · ''TD ' counter(st_td) ' · ''CTRL ' counter(st_ctrl) ' · ''KD ' counter(st_kd) ' · ''FT ' counter(st_ft) ' · ▲ ' counter(sd_ov) ' · ▼ ' counter(sd_un);
+  display: block;
+  width: max-content;
+  margin-left: auto;
+  padding: 0 8px 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.10em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--lg-ink), 0.30);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed):hover .plg-ev-body::after,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed):hover .plg-ev-body::after { color: rgba(var(--lg-ink), 0.55); }
+
+/* ── L3 · THE PARLAY CARD COUNTS ITS BOOKS ─────────────────────────────────
+   Slips carry one book each on the head chip; the parlay card's MIX line
+   counts slips per book. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head > .plp-book.bk-p6 { counter-increment: bk_p6; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head > .plp-book.bk-ud { counter-increment: bk_ud; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head > .plp-book.bk-pp { counter-increment: bk_pp; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head > .plp-book.bk-betr { counter-increment: bk_betr; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head > .plp-book.bk-dk { counter-increment: bk_dk; }
+
+/* ── L4 · SLIPS ARE COUNTED IN LEGS ────────────────────────────────────────
+   Three slips is one number; seventeen legs across them is the exposure.
+   Every slip leg increments the card's leg counter (and the ledger's) on
+   its status disc (the name already carries 394's shared-leg counter, and
+   one element takes one counter-increment), the stat plate its stat, the
+   side chip its side, so the parlay
+   MIX reads: 17 LEGS · UD 2 · P6 1 · … · SS 12 · TD 5 · ▲ 11 · ▼ 6. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg > .plp-mini { counter-increment: legs llegs; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-stat.st-fp { counter-increment: st_fp; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-stat.st-ss { counter-increment: st_ss; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-stat.st-ss_r1 { counter-increment: st_ss_r1; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-stat.st-td { counter-increment: st_td; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-stat.st-ctrl { counter-increment: st_ctrl; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-stat.st-kd { counter-increment: st_kd; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-stat.st-ft { counter-increment: st_ft; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-dir.ov { counter-increment: sd_ov; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg .bps-dir.un { counter-increment: sd_un; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-body::after {
+  content: 'MIX · ' counter(legs) ' LEGS · ' 'P6 ' counter(bk_p6) ' · ''UD ' counter(bk_ud) ' · ''PP ' counter(bk_pp) ' · ''BETR ' counter(bk_betr) ' · ''DK ' counter(bk_dk) ' · ' 'FP ' counter(st_fp) ' · ''SS ' counter(st_ss) ' · ''R1SS ' counter(st_ss_r1) ' · ''TD ' counter(st_td) ' · ''CTRL ' counter(st_ctrl) ' · ''KD ' counter(st_kd) ' · ''FT ' counter(st_ft) ' · ▲ ' counter(sd_ov) ' · ▼ ' counter(sd_un);
+}
+
+/* ── L5 · THE FOOT COUNTS THE LEDGER'S LEGS ────────────────────────────────
+   The parlay foot gains the leg total across every slip on the ledger -
+   the number that says how much prop exposure eighty slips actually were. */
+.best-picks-section[data-section-id="parlay-ledger"] .lgr::after { content: counter(lslip) ' SLIPS · ' counter(llegs) ' LEGS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN · ' counter(lpriced) ' PRICED · ' counter(lshared) ' SHARED · ' counter(learly) ' EARLY'; }
+
+/* ── L6 · A CONTAINED SLIP POINTS AT ITS HOLDER ────────────────────────────
+   ⊂ INSIDE 4-LEG on a slip means a bigger slip on the same card holds
+   every one of its legs (⊃ HOLDS on that one). Pointing at either chip
+   outlines the other side of the pair on the card, in amber - the two
+   are one position twice. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-contain.inside:hover) .plp-parlay:has(.plp-contain.holds),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-contain.holds:hover)  .plp-parlay:has(.plp-contain.inside) {
+  outline: 1px solid rgba(var(--lg-warn), 0.75);
+  outline-offset: -1px;
+}
+
+/* ── L7 · POINT AT #, THE RULER LIGHTS ─────────────────────────────────────
+   388 L1 washes a column when its header is pointed at; the row-number
+   column's header (393 L1's #) now lights every number in the card. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-colhead > .plc-gap:hover) .plg-leg:not(.plg-colhead) > .plc-gap::after { color: rgb(var(--lg-accent)); }
+
+/* ── L8 · ONE-WAY SLIPS SAY SO ─────────────────────────────────────────────
+   A slip whose legs are all OVER is a pace bet - every leg wants the same
+   long fight - and all UNDER the opposite; both are more correlated than
+   a mixed slip (the duration-coupling rule). The n-LEG title takes a
+   trailing ▲ or ▼ in the direction colour when every leg points one way. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:not(:has(.plp-leg .bps-dir.un)) .plp-title::after { content: ' ▲'; color: rgb(var(--lg-pos)); -webkit-text-fill-color: rgb(var(--lg-pos)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:not(:has(.plp-leg .bps-dir.ov)) .plp-title::after { content: ' ▼'; color: rgb(var(--lg-neg)); -webkit-text-fill-color: rgb(var(--lg-neg)); }
+
+/* ── L9 · SIGN-OFFS ANSWER FOCUS ───────────────────────────────────────────
+   395 L9 brightened the tally under the pointer. Keyboard parity: a card
+   with focus inside it (its head, a money control, a void key) brightens
+   both its lines. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:focus-within .plg-ev-inner::after, .best-picks-section[data-section-id="parlay-ledger"] .plg-event:focus-within .plg-ev-inner::after { color: rgba(var(--lg-ink), 0.7); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:focus-within .plg-ev-body::after,  .best-picks-section[data-section-id="parlay-ledger"] .plg-event:focus-within .plg-ev-body::after  { color: rgba(var(--lg-ink), 0.55); }
+
+/* ── L10 · THE TWO LINES ARE ONE BLOCK ─────────────────────────────────────
+   TALLY above, MIX below, both right-aligned in the same measure; the
+   tally line takes a leading label so the pair reads as a two-line
+   sign-off, and the MIX line sits tight under it (no gap, a step dimmer,
+   set in the same tabular mono). Restated here so the two ::after rules
+   agree on padding. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner::after {
+  content: 'TALLY · ' counter(row) ' LEGS · ' counter(fight) ' FIGHTS · ' counter(hit) ' HIT · ' counter(miss) ' MISS · ' counter(pend) ' OPEN · ' counter(staked) ' STAKED · ' counter(hedged) ' HEDGED · CLV ' counter(clvbeat) '/' counter(clvn);
+  padding: 5px 8px 1px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner::after {
+  content: 'TALLY · ' counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN · ' counter(priced) ' PRICED · ' counter(sharedlegs) ' SHARED · ' counter(early) ' EARLY · ' counter(exposed) ' EXPOSED · ' counter(killers) ' KILLERS';
+  padding: 5px 8px 1px;
+}
+
 </style>
 </head>
 <body>
