@@ -39945,9 +39945,12 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    number on the panel does (389 L6 dimmed the totals for exactly that
    reason). One mechanism throughout: counter-increment is a single
    property, so each counter is incremented on a DIFFERENT child cell of
-   the row (name → row, status → outcome, tag → fight, book → staked, clv
-   → hedged) rather than on the row itself, where the last matching rule
-   would win and the others would be lost. Same contract as 376-392.
+   the row (name → row, status → outcome, actual → fight, book → staked,
+   clv → hedged) rather than on the row itself, where the last matching
+   rule would win and the others would be lost. Only cells that are never
+   hidden carry a counter: .plc-tag is display:none under 1500px and
+   .bps-vs under 1180px, and a hidden cell increments nothing (found in
+   394 when the harness pane shrank to 1280 and FIGHTS read 0). Same contract as 376-392.
    Pseudo-elements taken here: .plc-gap::after, .plp-head::after,
    .plg-ev-inner::after, .plg-ev-name::after; 392's .lgr::after gains
    content. */
@@ -39960,8 +39963,8 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="hit"] > .plc-status        { counter-increment: hit lhit; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"] > .plc-status       { counter-increment: miss lmiss; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="pending"] > .plc-status    { counter-increment: pend lpend; }
-.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head > .plc-tag,
-.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):not(.in-group) > .plc-tag { counter-increment: fight; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head > .plc-actual,
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):not(.in-group) > .plc-actual { counter-increment: fight; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plc-money:not(.empty)) > .plc-book-cell { counter-increment: staked; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg.is-hedge > .plc-clv                      { counter-increment: hedged; }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay > .plp-head                           { counter-increment: slip lslip; }
@@ -40037,7 +40040,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 
 /* ── L5 · FIGHTS ARE COUNTED ───────────────────────────────────────────────
    A fight is a group head (309) or a row in no group; counting both on
-   the tag cell gives the card's fight count - the same number the head's
+   the actual cell (never hidden) gives the card's fight count - the same number the head's
    `9 FIGHTS · MAX 2` chip states from JS, now stated again by the sheet. */
 .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner::after {
   content: counter(row) ' LEGS · ' counter(fight) ' FIGHTS · ' counter(hit) ' HIT · ' counter(miss) ' MISS · ' counter(pend) ' OPEN';
@@ -40117,6 +40120,125 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner::after {
   content: counter(row) ' LEGS · ' counter(fight) ' FIGHTS · ' counter(hit) ' HIT · ' counter(miss) ' MISS · ' counter(pend) ' OPEN · ' counter(staked) ' STAKED · ' counter(hedged) ' HEDGED';
 }
+
+/* ═══ GLOW-UP 394 · RISK HAS A SHAPE (2026-09-17) ═════════════════════════
+   Nineteenth visual pass. 393 taught the ledger to count itself. This one
+   lets it say where the risk sits - the deepest stacks, the longest
+   slips, the slips built from the same legs - in the caution lane's own
+   mark (382 L8's tape, 383 L2's bar), and extends the counted sign-offs
+   with the facts a bettor asks next: how many legs the CLV could measure
+   and how many beat it, how many slips the model priced, how many legs
+   are shared, how many fighters are exposed, how many entries were early.
+   Same contract as 376-393. No new pseudo-elements taken (the sign-offs
+   and foot are 393's; only their content grows). */
+
+/* ── L1 · THE DEEPEST STACKS WEAR THE TAPE ─────────────────────────────────
+   `2 legs` on a fight is a note; `7 legs` on one fight is the card's whole
+   risk on one result. The pill's tooltip states the count, so from four
+   legs up the pill takes the hazard tape the hot concentration chip wears
+   (382 L8); three legs takes a stronger ring. Same lane, same mark. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 3 "] { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.6); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 4 "],
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 5 "],
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 6 "],
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 7 "],
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 8 "],
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 9 "],
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 10 "],
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 11 "],
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n[title^="You hold 12 "] {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.7);
+  background-image: repeating-linear-gradient(-45deg, rgba(var(--lg-warn), 0.85) 0 3px, transparent 3px 6px);
+  background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat;
+}
+
+/* ── L2 · LONG SLIPS WEAR THE TAPE ─────────────────────────────────────────
+   A five-leg slip is one leg too long more often than not (375 L4's one-
+   away tally says so: 28 of 65 busts). From five legs the `n-LEG` title
+   takes the tape; from six, a fuller ring. The count is read from the
+   legs themselves (:has(:nth-child(5))), not the label. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-legs > .plp-leg:nth-child(5)) .plp-title {
+  background-image: repeating-linear-gradient(-45deg, rgba(var(--lg-warn), 0.85) 0 3px, transparent 3px 6px);
+  background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-legs > .plp-leg:nth-child(6)) .plp-title { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.7); }
+
+/* ── L3 · SLIPS BUILT FROM THE SAME LEGS SHARE AN EDGE ─────────────────────
+   Two slips carrying two or more of the same legs cash and bust together.
+   A slip with two shared legs (306's ×n badges) takes an amber bar down
+   its head's left edge - the same edge 381 L9 gave a hedged pair - so the
+   correlated slips are read as a set. Box-shadow on the head (its
+   background is a shorthand gradient); 393 L8's hover lid is restated so
+   the two coexist. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-leg.is-shared ~ .plp-leg.is-shared) .plp-head {
+  box-shadow: inset 2px 0 0 rgba(var(--lg-warn), 0.85), inset 0 -1px 0 rgba(255,255,255,0.05);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(.plp-leg.is-shared ~ .plp-leg.is-shared):hover .plp-head {
+  box-shadow: inset 2px 0 0 rgba(var(--lg-warn), 0.85), inset 0 -1px 0 rgba(var(--lg-accent), 0.5);
+}
+
+/* ── L4 · CLV IS COUNTED ───────────────────────────────────────────────────
+   The head's `CLV 31/37` is JS. The card's sign-off now states it from the
+   rows: legs that carry a gauge are counted on the gap cell (the opponent
+   cell is hidden under 1180px and a hidden cell counts nothing), gauges
+   that beat the close on the gauge itself. Under a filter both recount. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner { counter-reset: row hit miss pend fight staked hedged clvn clvbeat; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plg-clv) > .plc-gap { counter-increment: clvn; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv.pos { counter-increment: clvbeat; }
+
+/* ── L5 · PRICED SLIPS ARE COUNTED ─────────────────────────────────────────
+   The CASH band (≈0.3 CASH) is computed over the slips the model could
+   price. The parlay card's sign-off states how many that is, counted on
+   the probability chips themselves. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner { counter-reset: slip cashed bust open priced sharedlegs exposed killers early; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds:not(.unpriced) { counter-increment: priced; }
+
+/* ── L6 · SHARED LEGS AND EARLY ENTRIES ARE COUNTED ────────────────────────
+   Two more facts from the slips: legs that ride more than one slip (the
+   ×n badges), and slips placed a day or more before the card (the lead
+   chips whose tooltip says "days before"). */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg.is-shared > .plp-who { counter-increment: sharedlegs; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-lead[title*="days before"] { counter-increment: early; }
+
+/* ── L7 · EXPOSED FIGHTERS AND KILLERS ARE COUNTED ─────────────────────────
+   The rails are counted too: fighters on the EXPOSURE rail (pending
+   cards) and legs on the BUSTED BY rail (settled cards). */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-expo:not(.plp-expo-book):not(.plp-killer) { counter-increment: exposed; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer { counter-increment: killers; }
+
+/* ── L8 · THE SIGN-OFFS SAY MORE ───────────────────────────────────────────
+   393's card sign-offs restated with L4-L7's counts appended. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner::after {
+  content: counter(row) ' LEGS · ' counter(fight) ' FIGHTS · ' counter(hit) ' HIT · ' counter(miss) ' MISS · ' counter(pend) ' OPEN · ' counter(staked) ' STAKED · ' counter(hedged) ' HEDGED · CLV ' counter(clvbeat) '/' counter(clvn);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner::after {
+  content: counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN · ' counter(priced) ' PRICED · ' counter(sharedlegs) ' SHARED · ' counter(early) ' EARLY · ' counter(exposed) ' EXPOSED · ' counter(killers) ' KILLERS';
+}
+
+/* ── L9 · THE FOOT SAYS MORE ───────────────────────────────────────────────
+   The ledger-level foot gains the same facts summed across every card:
+   staked and hedged legs and the ledger's CLV on the placed side; priced,
+   shared and early on the parlay side. Ledger counters increment on the
+   same cells as the card counters, so both stay one property each. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr { counter-reset: lrow lhit lmiss lpend card lstaked lhedged lclvn lclvbeat; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr { counter-reset: lslip lcashed lbust lopen card lpriced lshared learly; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plc-money:not(.empty)) > .plc-book-cell { counter-increment: staked lstaked; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg.is-hedge > .plc-clv                      { counter-increment: hedged lhedged; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plg-clv) > .plc-gap                 { counter-increment: clvn lclvn; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-clv.pos                                      { counter-increment: clvbeat lclvbeat; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-odds:not(.unpriced)                          { counter-increment: priced lpriced; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg.is-shared > .plp-who                     { counter-increment: sharedlegs lshared; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-lead[title*="days before"]                   { counter-increment: early learly; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr::after { content: counter(lrow) ' LEGS · ' counter(lhit) ' HIT · ' counter(lmiss) ' MISS · ' counter(lpend) ' OPEN · ' counter(lstaked) ' STAKED · ' counter(lhedged) ' HEDGED · CLV ' counter(lclvbeat) '/' counter(lclvn); }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr::after { content: counter(lslip) ' SLIPS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN · ' counter(lpriced) ' PRICED · ' counter(lshared) ' SHARED · ' counter(learly) ' EARLY'; }
+
+/* ── L10 · EVERY TENTH ROW IS A RULE ───────────────────────────────────────
+   393 L1 brightened every fifth row number. A 65-row card also wants a
+   ruled line: every tenth row takes a hairline along its bottom edge, so
+   the eye can keep its place down a long card the way it does on ruled
+   paper. Border on the row (a grid container's border is fine; only
+   pseudo-elements are not). */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:nth-child(10n of .plg-leg:not(.plg-colhead)) { border-bottom: 1px solid rgba(var(--lg-ink), 0.12); }
 
 </style>
 </head>
