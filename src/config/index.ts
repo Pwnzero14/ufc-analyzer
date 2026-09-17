@@ -734,7 +734,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 // v46: that shrinkage extended to PrizePicks, against its own measured mean.
 // v47: moneyline shades EVERY fighter's FP line (pair-normalised, K=25 with history,
 //      50 at debut) — see PropLinePredictorService.applyMoneylineShade.
-export const MODEL_VERSION = 47;
+// v48: method-of-victory leans (KO / SUB) — Pick6 Knockouts / Submissions at 0.5,
+//      More-only, priced by a per-pick multiplier. calcMethodLean: own KO/SUB-win
+//      rate shrunk toward the league base (K=6), capped by the moneyline win prob,
+//      opponent susceptibility; a lean only when p clears the multiplier's fair line.
+export const MODEL_VERSION = 48;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */

@@ -53,6 +53,8 @@ function createPlaceholderAnalyzerFighter(name, opponent) {
         lean_ft: null,
         lean_ctrl: null,
         lean_kd: null,
+        lean_ko: null,
+        lean_sub: null,
         line_dk_ss: null,
         line_dk_ss_r1: null,
         line_dk_td: null,
@@ -2017,7 +2019,7 @@ async function loadBayesianPriors() {
 }
 function getHistoricalPriorForSource(source) {
     // ss_r1/kd have no measured Bayesian prior yet (too few archived samples) — fall back.
-    if (!source || source === 'ctrl' || source === 'ss_r1' || source === 'kd')
+    if (!source || source === 'ctrl' || source === 'ss_r1' || source === 'kd' || source === 'ko' || source === 'sub')
         return 0.55;
     return _bayesianPriors[source] ?? 0.55;
 }
@@ -2507,35 +2509,43 @@ function getSourceLineEntries(f, source) {
                     ? [
                         ['prizepicks', f.line_pp_kd],
                     ]
-                    : source === 'td'
+                    : source === 'ko'
                         ? [
-                            ['pick6', f.line_p6_td],
-                            ['underdog', f.line_ud_td],
-                            ['prizepicks', f.line_pp_td],
-                            ['betr', f.line_betr_td],
-                            ['draftkings_sportsbook', f.line_dk_td],
+                            ['pick6', f.line_p6_ko],
                         ]
-                        // CTRL had no branch of its own and fell into the FT fallback below, so
-                        // every consumer that asked for a fighter's control-time line — the active
-                        // line, the active platform, the platform label, the Best Picks clip for a
-                        // CTRL pick — was handed their FIGHT TIME line instead. Both are minutes,
-                        // so it read as plausible rather than broken.
-                        : source === 'ctrl'
+                        : source === 'sub'
                             ? [
-                                ['pick6', f.line_p6_ctrl],
-                                ['underdog', f.line_ud_ctrl],
-                                ['prizepicks', f.line_pp_ctrl],
-                                ['betr', f.line_betr_ctrl],
-                                ['draftkings_sportsbook', f.line_dk_ctrl],
+                                ['pick6', f.line_p6_sub],
                             ]
-                            // FT — and the fallback for any stat that somehow reaches here.
-                            : [
-                                ['pick6', f.line_p6_ft],
-                                ['underdog', f.line_ud_ft],
-                                ['prizepicks', f.line_pp_ft],
-                                ['betr', f.line_betr_ft],
-                                ['draftkings_sportsbook', f.line_dk_ft],
-                            ];
+                            : source === 'td'
+                                ? [
+                                    ['pick6', f.line_p6_td],
+                                    ['underdog', f.line_ud_td],
+                                    ['prizepicks', f.line_pp_td],
+                                    ['betr', f.line_betr_td],
+                                    ['draftkings_sportsbook', f.line_dk_td],
+                                ]
+                                // CTRL had no branch of its own and fell into the FT fallback below, so
+                                // every consumer that asked for a fighter's control-time line — the active
+                                // line, the active platform, the platform label, the Best Picks clip for a
+                                // CTRL pick — was handed their FIGHT TIME line instead. Both are minutes,
+                                // so it read as plausible rather than broken.
+                                : source === 'ctrl'
+                                    ? [
+                                        ['pick6', f.line_p6_ctrl],
+                                        ['underdog', f.line_ud_ctrl],
+                                        ['prizepicks', f.line_pp_ctrl],
+                                        ['betr', f.line_betr_ctrl],
+                                        ['draftkings_sportsbook', f.line_dk_ctrl],
+                                    ]
+                                    // FT — and the fallback for any stat that somehow reaches here.
+                                    : [
+                                        ['pick6', f.line_p6_ft],
+                                        ['underdog', f.line_ud_ft],
+                                        ['prizepicks', f.line_pp_ft],
+                                        ['betr', f.line_betr_ft],
+                                        ['draftkings_sportsbook', f.line_dk_ft],
+                                    ];
     return pairs
         .map(([platform, value]) => {
         if (value == null)
@@ -2659,6 +2669,11 @@ function sideOfferedOnBook(f, source, dir, book) {
         return dir === 'over' ? true : (f.ctrl_under_available ?? null) !== false;
     if (source === 'kd')
         return dir === 'over' ? true : (f.kd_under_available ?? null) === true;
+    // Method of victory (MODEL v48): Pick6 only, More-only unless a Less side was seen.
+    if (source === 'ko')
+        return book === 'pick6' && (dir === 'over' || (f.ko_under_available ?? null) === true);
+    if (source === 'sub')
+        return book === 'pick6' && (dir === 'over' || (f.sub_under_available ?? null) === true);
     return true; // ss_r1: pick-em both sides
 }
 function bookLineFor(f, source, book) {
@@ -5885,6 +5900,96 @@ function calcSSR1Lean(name, db, availableLines = [], oppDB, moneyline = null) {
 // corroborated by how often the OPPONENT has been knocked down. Only fighters whose
 // PP card offers BOTH More and Less (kd_under_available === true, i.e. a standard
 // projection, not a demon/goblin) are Best-Picks eligible — gated in isCandidateUsable.
+// ── MODEL v48 · METHOD OF VICTORY (Pick6 Knockouts / Submissions) ─────────────
+// A 0.5 KO or SUB prop is a yes/no on "wins by this method", More-only, and
+// Pick6 prices it with a per-pick multiplier instead of a moving line. So the
+// lean is NOT "which side" — only the OVER exists — it is "does the fighter's
+// chance of this exact outcome clear the multiplier's fair line".
+//   p(method)  = own wins-by-method / fights, shrunk toward the league base for a
+//                single fighter (KO/TKO ~15%, SUB ~9%) with K = 6, so a 2-fight
+//                sample cannot claim 100%;
+//   capped at  ~85% of the moneyline win probability (you cannot win by KO more
+//                often than you win);
+//   nudged by  the opponent's own losses by that method (durability / sub defence).
+// Fair line: a standard Pick6 pick sits near 55% at 1x, so a pick priced at
+// multiplier m is fair around 0.55 / m. OVER when p clears fair by 10% relative;
+// otherwise NONE (there is no under to lean to). conf reports p itself — the hit
+// probability — never inflated to look like a >50% read; the value is in the price.
+function calcMethodLean(kind, name, db, line, mult, oppDB, moneyline) {
+    if (line == null || !db || !db.loaded)
+        return null;
+    const hist = (db.history || []).filter(h => h.result === 'win' || h.result === 'loss');
+    if (hist.length < 3)
+        return null;
+    const re = kind === 'ko' ? /KO|TKO/i : /SUB/i;
+    const label = kind === 'ko' ? 'KO/TKO' : 'submission';
+    const wins = hist.filter(h => h.result === 'win');
+    const byMethod = wins.filter(h => re.test(String(h.method || ''))).length;
+    const base = kind === 'ko' ? 0.15 : 0.09;
+    const K = 6;
+    const rawRate = byMethod / hist.length;
+    let p = (byMethod + K * base) / (hist.length + K);
+    const reasons = [];
+    reasons.push({ icon: rawRate >= base * 1.5 ? 'pos' : rawRate <= base * 0.5 ? 'neg' : 'neu',
+        text: `Won by ${label} in ${byMethod} of ${hist.length} fights (${Math.round(rawRate * 100)}%) — shrunk to ${Math.round(p * 100)}% against a ${Math.round(base * 100)}% league base` });
+    // Opponent susceptibility: their losses by this method.
+    const oppHist = (oppDB?.history ?? []).filter(h => h.result === 'win' || h.result === 'loss');
+    if (oppHist.length >= 4) {
+        const oppLost = oppHist.filter(h => h.result === 'loss' && re.test(String(h.method || ''))).length;
+        const oppRate = oppLost / oppHist.length;
+        if (oppRate >= base * 1.6) {
+            p *= 1.25;
+            reasons.push({ icon: 'pos', text: `Opponent has lost by ${label} in ${oppLost} of ${oppHist.length} fights (${Math.round(oppRate * 100)}%) — susceptible` });
+        }
+        else if (oppLost === 0 && oppHist.length >= 8) {
+            p *= 0.8;
+            reasons.push({ icon: 'neg', text: `Opponent has never lost by ${label} in ${oppHist.length} fights` });
+        }
+    }
+    // You cannot win by this method more often than you win.
+    if (moneyline != null && Number.isFinite(moneyline)) {
+        const winP = moneylineToImpliedProb(moneyline);
+        const cap = winP * 0.85;
+        if (p > cap) {
+            reasons.push({ icon: 'neg', text: `Capped by the moneyline: ${Math.round(winP * 100)}% to win at all` });
+            p = cap;
+        }
+        else
+            reasons.push({ icon: 'neu', text: `Moneyline ${moneyline < 0 ? moneyline : '+' + moneyline} — ${Math.round(winP * 100)}% to win` });
+    }
+    p = Math.max(0.02, Math.min(0.6, p));
+    // Clamped at 60%: a reduced multiplier (< 1x) is a bad price, not a claim that
+    // the outcome is 90% likely, so the bar it has to clear stops at 60%.
+    const fair = mult != null && mult > 0 ? Math.min(0.6, 0.55 / mult) : null;
+    const edge = fair != null ? (p - fair) / fair : null;
+    if (fair != null) {
+        reasons.push({ icon: edge != null && edge >= 0.1 ? 'pos' : edge != null && edge <= -0.1 ? 'neg' : 'neu',
+            text: `Pick6 prices it at ${mult}x — fair around ${Math.round(fair * 100)}%; model ${Math.round(p * 100)}% (${edge != null && edge >= 0 ? '+' : ''}${edge != null ? Math.round(edge * 100) : 0}% vs fair)` });
+    }
+    else {
+        reasons.push({ icon: 'neu', text: 'No multiplier captured — the price of this prop is unknown' });
+    }
+    const conf = Math.round(p * 100);
+    const lean = edge != null && edge >= 0.10 ? 'over' : 'none';
+    const headline = reasons[0]?.text ?? '';
+    const verdict = lean === 'over'
+        ? `${label.toUpperCase()} OVER ${line} at ${mult}x — ${Math.round(p * 100)}% by ${label} vs ${Math.round((fair ?? 0) * 100)}% fair`
+        : fair != null
+            ? `${label.toUpperCase()} NO LEAN at ${mult}x — ${Math.round(p * 100)}% by ${label} does not clear ${Math.round(fair * 100)}% fair`
+            : `${label.toUpperCase()} — ${headline}`;
+    void name;
+    return {
+        lean,
+        conf,
+        confidenceGrade: getConfidenceGrade(conf),
+        score: parseFloat(((edge ?? 0) * 10).toFixed(2)),
+        reasons,
+        verdict,
+        avg: parseFloat(p.toFixed(3)),
+        line,
+        type: kind,
+    };
+}
 function calcKDLean(name, db, line_kd, oppDB) {
     if (line_kd == null || !db || !db.loaded)
         return null;
@@ -7197,6 +7302,10 @@ function _computeEffectiveLean(f) {
             return { ...f.lean_ss_r1, _source: 'ss_r1', _label: ' (R1 SS)' };
         if (f.lean_kd?.lean === fpDir && _pl('kd'))
             return { ...f.lean_kd, _source: 'kd', _label: ' (KD)' };
+        if (f.lean_ko?.lean === fpDir && _pl('ko'))
+            return { ...f.lean_ko, _source: 'ko', _label: ' (KO)' };
+        if (f.lean_sub?.lean === fpDir && _pl('sub'))
+            return { ...f.lean_sub, _source: 'sub', _label: ' (SUB)' };
         // MODEL v23 — nothing in this direction is takeable anywhere. The read is
         // kept (it is real: Neil Magny's FP UNDER is an 81% read on a fighter Pick6
         // simply will not let you fade) but it is FLAGGED, and a flagged lean must
@@ -7212,6 +7321,7 @@ function _computeEffectiveLean(f) {
     const statOrder = [
         [f.lean_ss, 'ss', ' (SS)'], [f.lean_td, 'td', ' (TD)'], [f.lean_ft, 'ft', ' (FT)'],
         [f.lean_ss_r1, 'ss_r1', ' (R1 SS)'], [f.lean_kd, 'kd', ' (KD)'],
+        [f.lean_ko, 'ko', ' (KO)'], [f.lean_sub, 'sub', ' (SUB)'],
     ];
     const live = statOrder.filter(([l]) => l?.lean && l.lean !== 'none' && l.lean !== 'push');
     for (const [l, src, label] of live) {
@@ -7900,7 +8010,7 @@ async function renderQAPanel() {
     // so an absent capability never renders as a missing line.
     const STAT_ORDER = [
         ['fp', 'FP'], ['ss', 'SS'], ['ss_r1', 'R1 SS'], ['td', 'TD'],
-        ['ft', 'FT'], ['ctrl', 'CTRL'], ['kd', 'KD'],
+        ['ft', 'FT'], ['ctrl', 'CTRL'], ['kd', 'KD'], ['ko', 'KO'], ['sub', 'SUB'],
     ];
     const PLAT_LABEL = { p6: 'P6', ud: 'UD', pp: 'PP', betr: 'BT', dk: 'DK' };
     // stat -> { plat -> covered count }, counting only books that captured at all.
@@ -8819,7 +8929,7 @@ function projOpposesLean(reason, side, displayedLine, projValue) {
 // — so its title was wrong whenever that wasn't FP. Mid-week, with no FP lines
 // posted yet, every card read "Lean Analysis (FP)" over an SS verdict.
 const EFFECTIVE_LEAN_STAT_LABEL = {
-    fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD',
+    fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB',
 };
 // ── STRUCTURED LEAN FACTORS ───────────────────────────────────────────────
 // Classifies a lean reason's prose into one scannable keyword. Hoisted out of
@@ -9038,6 +9148,17 @@ function renderBestPicks(container, renderSeq = 0) {
                     return platform === 'prizepicks' ? (f.line_pp_kd ?? null) : null;
                 return f.line_pp_kd ?? null;
             }
+            // Method of victory (MODEL v48): Pick6-only, same shape as KD.
+            if (source === 'ko') {
+                if (platform)
+                    return platform === 'pick6' ? (f.line_p6_ko ?? null) : null;
+                return f.line_p6_ko ?? null;
+            }
+            if (source === 'sub') {
+                if (platform)
+                    return platform === 'pick6' ? (f.line_p6_sub ?? null) : null;
+                return f.line_p6_sub ?? null;
+            }
             if (source === 'td') {
                 if (platform === 'pick6')
                     return f.line_p6_td ?? null;
@@ -9167,6 +9288,10 @@ function renderBestPicks(container, renderSeq = 0) {
             // variance — keep the bonus modest so KD picks must earn their slot on confidence.
             if (source === 'kd')
                 return 1.0;
+            // Method of victory (MODEL v48): the lean's conf is the hit probability of a
+            // long shot priced by a multiplier, not a >50% read. No head start.
+            if (source === 'ko' || source === 'sub')
+                return 0;
             // CTRL (MODEL v16): explicitly zero, not an accidental fall-through. Control
             // time is the newest source on the board and has no settled track record yet,
             // so it must out-CONFIDENCE an SS/TD candidate to take the slot rather than
@@ -9273,6 +9398,10 @@ function renderBestPicks(container, renderSeq = 0) {
             // per product rule, they're display-only.
             if (c._source === 'kd')
                 return f.kd_under_available === true;
+            // Method of victory (MODEL v48): Pick6 Knockouts / Submissions are More-only —
+            // the OVER is the only side that exists; an under can never reach the board.
+            if (c._source === 'ko' || c._source === 'sub')
+                return c.lean === 'over' && c._platform !== undefined ? c._platform === 'pick6' : c.lean === 'over';
             // CTRL is OVER-only (MODEL v16). Belt-and-braces with the collector above so a
             // CTRL under can never reach the board through any other path — the Less side
             // isn't reliably offered on any book, so it would be an unenterable pick.
@@ -9359,6 +9488,13 @@ function renderBestPicks(container, renderSeq = 0) {
             }
             if (f.lean_kd?.lean && f.lean_kd.lean !== 'none' && f.lean_kd.lean !== 'push' && lineForLeanSource(f, 'kd') != null) {
                 candidates.push({ ...f.lean_kd, _source: 'kd', _label: ' (KD line)' });
+            }
+            // Method of victory (MODEL v48) — OVER only, Pick6 only.
+            if (f.lean_ko?.lean === 'over' && lineForLeanSource(f, 'ko') != null) {
+                candidates.push({ ...f.lean_ko, _source: 'ko', _label: ' (KO line)', _platform: 'pick6' });
+            }
+            if (f.lean_sub?.lean === 'over' && lineForLeanSource(f, 'sub') != null) {
+                candidates.push({ ...f.lean_sub, _source: 'sub', _label: ' (SUB line)', _platform: 'pick6' });
             }
             // CTRL (MODEL v16): control time was a full lean source with its own panel data
             // and line cells, but was never collected as a Best Picks candidate at all — so
@@ -9606,7 +9742,7 @@ function renderBestPicks(container, renderSeq = 0) {
             const line = lineForLeanSource(f, el._source, el._platform);
             const samples = db?.history?.length || 0;
             const conf = getAdjustedBestPickConfidence(f);
-            const statLean = el._source === 'ss' || el._source === 'ss_r1' || el._source === 'td' || el._source === 'ft' || el._source === 'kd';
+            const statLean = el._source === 'ss' || el._source === 'ss_r1' || el._source === 'td' || el._source === 'ft' || el._source === 'kd' || el._source === 'ko' || el._source === 'sub';
             const highConfReq = statLean ? 78 : 72;
             const highSampleReq = statLean ? 8 : 7;
             const medConfReq = statLean ? 64 : 58;
@@ -10110,7 +10246,7 @@ function renderBestPicks(container, renderSeq = 0) {
         const linkedFightKeys = new Set([...overFightMap.keys()].filter(k => underFightMap.has(k)));
         // Stat-family chips are built from what's actually on the board (with
         // counts), so a card with no KD lines never shows a dead KD chip.
-        const BP_SRC_CHIP = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', kd: 'KD', ctrl: 'CTRL' };
+        const BP_SRC_CHIP = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', kd: 'KD', ctrl: 'CTRL', ko: 'KO', sub: 'SUB' };
         const bpSrcCounts = new Map();
         for (const m of overMetrics.values())
             bpSrcCounts.set(m.src, (bpSrcCounts.get(m.src) || 0) + 1);
@@ -11918,6 +12054,11 @@ function parlayUnrankableReason(f, stat, dir) {
     // Knockdowns are PrizePicks-only. A standard projection posts More AND Less;
     // demon/goblin cards are More-only on a non-standard payout, so NEITHER side is
     // an ordinary pick-em play — the board keeps those display-only.
+    // Method of victory (MODEL v48): Pick6 posts Knockouts / Submissions More-only —
+    // the UNDER does not exist as a pick.
+    if ((stat === 'ko' || stat === 'sub') && dir === 'under') {
+        return `Pick6 posts ${stat === 'ko' ? 'Knockouts' : 'Submissions'} More-only — there is no under side to take on this prop.`;
+    }
     if (stat === 'kd' && f.kd_under_available !== true) {
         return 'PrizePicks prices this knockdowns prop More-only (demon/goblin) — the non-standard payout means neither side is a normal pick-em play, so it stays off the ranked board.';
     }
@@ -12534,7 +12675,7 @@ function seededRand(seed) {
 function placedLegOdds(l) {
     const stat = String(l.stat);
     const who = `${prettyName(l.fighter)} ${String(l.statLabel || stat).toUpperCase()}`;
-    if (!['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd'].includes(stat))
+    if (!['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd', 'ko', 'sub'].includes(stat))
         return { why: `${who}: stat not modelled` };
     const f = _fighterByNorm?.get((normalizeName(l.fighter) || l.fighter).toLowerCase());
     if (!f)
@@ -12545,7 +12686,9 @@ function placedLegOdds(l) {
                 : stat === 'td' ? f.lean_td
                     : stat === 'ft' ? f.lean_ft
                         : stat === 'ctrl' ? f.lean_ctrl
-                            : f.lean_kd;
+                            : stat === 'ko' ? f.lean_ko
+                                : stat === 'sub' ? f.lean_sub
+                                    : f.lean_kd;
     if (!lean || lean.lean === 'none')
         return { why: `${who}: model has no read` };
     const dir = String(l.dir).toLowerCase() === 'over' ? 'over' : 'under';
@@ -12673,6 +12816,8 @@ function suggestParlays(fighters, maxLegs = 3, count = 3) {
         addLeg(f.lean_ft, 'ft');
         addLeg(f.lean_ctrl, 'ctrl');
         addLeg(f.lean_kd, 'kd');
+        addLeg(f.lean_ko, 'ko');
+        addLeg(f.lean_sub, 'sub');
     }
     // Sort by confidence descending
     available.sort((a, b) => b.leg.confidence - a.leg.confidence);
@@ -12792,6 +12937,8 @@ function renderParlayLab(container) {
         addLeg(f.lean_ft, 'ft');
         addLeg(f.lean_ctrl, 'ctrl');
         addLeg(f.lean_kd, 'kd');
+        addLeg(f.lean_ko, 'ko');
+        addLeg(f.lean_sub, 'sub');
     }
     availableLegs.sort((a, b) => b.leg.confidence - a.leg.confidence);
     // ── GLOW-UP 207 — OFF-BOARD POOL ─────────────────────────────────────────
@@ -12812,7 +12959,7 @@ function renderParlayLab(container) {
     // 100), so the complement is the model's own number for the opposite side. A
     // prop with no lean sits at 50 — a coin flip is the honest prior, and it lands
     // where it should once EV prices the vig in.
-    const PARLAY_ALL_STATS = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd'];
+    const PARLAY_ALL_STATS = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd', 'ko', 'sub'];
     const rankedKeys = new Set(availableLegs.map(a => parlayLegKeyOf(a.leg)));
     const offBoardLegs = [];
     for (const f of visibleFighters) {
@@ -12871,6 +13018,16 @@ function renderParlayLab(container) {
                         reason = marketBlock
                             ? `Model leans ${dir.toUpperCase()} ${leanConf}% here, but the ranked board can't carry this side.`
                             : `Model leans ${dir.toUpperCase()} ${leanConf}% here, but the ranked pool dropped this side — the active book doesn't post it for this fighter. Still yours to take.`;
+                    }
+                    else if ((stat === 'ko' || stat === 'sub') && lean && lean.conf > 0) {
+                        // Method of victory (MODEL v48): a lean of NONE here means "no edge at
+                        // this price", not "no read" — the lean's conf IS the model's chance of
+                        // the win-by-method, so the OVER carries it and the under its complement.
+                        const mult = stat === 'ko' ? f.p6_ko_mult : f.p6_sub_mult;
+                        conf = dir === 'over' ? Math.max(1, lean.conf) : Math.max(1, 100 - lean.conf);
+                        reason = dir === 'over'
+                            ? `Model: ${lean.conf}% to win by ${stat === 'ko' ? 'KO/TKO' : 'submission'}${mult != null ? ` — Pick6 prices it at ${mult}x, and that multiplier is NOT in the EV shown here (the payout table is per pick, not per multiplier)` : ''}. ${lean.verdict}`
+                            : `The under does not exist on this prop — ${lean.conf}% by ${stat === 'ko' ? 'KO/TKO' : 'submission'} leaves ${conf}% for everything else, but Pick6 posts Knockouts / Submissions More-only.`;
                     }
                     else {
                         conf = 50;
@@ -13174,7 +13331,7 @@ function renderParlayLab(container) {
     const displayOffLegs = applyPoolView(offBoardLegs);
     // Stat-family chips built from the pool (only families actually present).
     // Counts span both tiers because the chips filter both.
-    const PL_STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD' };
+    const PL_STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB' };
     const plStatCounts = new Map();
     for (const a of poolLegs)
         plStatCounts.set(a.leg.stat, (plStatCounts.get(a.leg.stat) || 0) + 1);
@@ -13375,7 +13532,7 @@ function renderParlayLab(container) {
     // GLOW-UP 178: slip-ready clip text for a parlay leg — same shape as the
     // Best Picks ⧉ payload so a leg copied here reads identically to one copied
     // from the board.
-    const PL_STAT_CLIP = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD' };
+    const PL_STAT_CLIP = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB' };
     const PL_BOOK_NAME = { pick6: 'Pick6', underdog: 'Underdog', prizepicks: 'PrizePicks', betr: 'Betr', draftkings_sportsbook: 'DK Sportsbook' };
     // ── GLOW-UP 228 L1 — off-board legs group by PROP; books become a rail ────
     // Making every book parlayable (GLOW-UP 227) took this tier from 194 rows to
@@ -14906,6 +15063,8 @@ function isPlausibleBaseline(stat, value) {
         return false; // CTRL lines are 0–25 min (theoretical max in a 5R fight)
     if (stat === 'kd' && value > 3)
         return false; // KD lines are 0.5–1.5 in practice
+    if ((stat === 'ko' || stat === 'sub') && value > 3)
+        return false; // method props are 0.5
     return true;
 }
 /**
@@ -14927,6 +15086,8 @@ const LINE_STAT_ACCESSORS = [
     ['p6', 'td', f => f.line_p6_td],
     ['p6', 'ft', f => f.line_p6_ft],
     ['p6', 'ctrl', f => f.line_p6_ctrl],
+    ['p6', 'ko', f => f.line_p6_ko],
+    ['p6', 'sub', f => f.line_p6_sub],
     ['ud', 'fp', f => f.line_ud],
     ['ud', 'ss', f => f.line_ud_ss],
     ['ud', 'ss_r1', f => f.line_ud_ss_r1],
@@ -14983,6 +15144,8 @@ function leanForStat(f, stat) {
         case 'ft': return f.lean_ft ?? null;
         case 'ctrl': return f.lean_ctrl ?? null;
         case 'kd': return f.lean_kd ?? null;
+        case 'ko': return f.lean_ko ?? null;
+        case 'sub': return f.lean_sub ?? null;
         default: return null;
     }
 }
@@ -16972,6 +17135,10 @@ async function renderArchivePanel(container) {
             return ['ctrl', 'Control'];
         if (source === 'kd')
             return ['KD'];
+        if (source === 'ko')
+            return ['KO'];
+        if (source === 'sub')
+            return ['SUB'];
         return [];
     };
     // ── PERF · the Archive's freeze was 246 million string compares ──────────
@@ -21403,6 +21570,8 @@ const LEAN_STAT_FIELDS = {
     ft: [['prizepicks', 'line_pp_ft'], ['draftkings_sportsbook', 'line_dk_ft'], ['underdog', 'line_ud_ft'], ['pick6', 'line_p6_ft'], ['betr', 'line_betr_ft']],
     ctrl: [['pick6', 'line_p6_ctrl'], ['underdog', 'line_ud_ctrl'], ['prizepicks', 'line_pp_ctrl'], ['betr', 'line_betr_ctrl'], ['draftkings_sportsbook', 'line_dk_ctrl']],
     kd: [['prizepicks', 'line_pp_kd']],
+    ko: [['pick6', 'line_p6_ko']],
+    sub: [['pick6', 'line_p6_sub']],
 };
 const LEAN_BOOK_LABEL = { pick6: 'Pick6', underdog: 'Underdog', prizepicks: 'PrizePicks', betr: 'Betr', draftkings_sportsbook: 'DK' };
 // The confidence a row actually DISPLAYS (raw model conf → CLV boost →
@@ -21447,6 +21616,10 @@ function statUnderBookOffered(f, source, book) {
     }
     if (source === 'kd')
         return (f.kd_under_available ?? null) === true; // PP demon/goblin = More-only
+    if (source === 'ko')
+        return (f.ko_under_available ?? null) === true; // Pick6 Knockouts = More-only
+    if (source === 'sub')
+        return (f.sub_under_available ?? null) === true; // Pick6 Submissions = More-only
     return true; // ft / ctrl / ss_r1: no per-book under gating modeled (matches Best Picks)
 }
 // GLOW-UP 195 L3 — per-book placement breakdown for a lean's direction: which books
@@ -21726,6 +21899,8 @@ function leanResultForSource(f, source) {
         case 'ft': return f.lean_ft ?? null;
         case 'ctrl': return f.lean_ctrl ?? null;
         case 'kd': return f.lean_kd ?? null;
+        case 'ko': return f.lean_ko ?? null;
+        case 'sub': return f.lean_sub ?? null;
         default: return f.lean ?? null;
     }
 }
@@ -26364,6 +26539,26 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     const r1Dir = leanDirOf(f.lean_ss_r1);
     const kdStandard = f.kd_under_available === true;
     const kdDir = f.lean_kd && (f.lean_kd.lean === 'over' || f.lean_kd.lean === 'under') ? f.lean_kd.lean : null;
+    // ── MODEL v48 — method-of-victory panels (Pick6 Knockouts / Submissions) ──
+    // Follow the LINE like every other prop panel: a posted 0.5 earns the panel
+    // and its placement control even when the model has no read. The multiplier is
+    // the price and is stated in the title; the picker can only queue the OVER.
+    const methodPanel = (kind) => {
+        const line = kind === 'ko' ? f.line_p6_ko : f.line_p6_sub;
+        const mlean = kind === 'ko' ? f.lean_ko : f.lean_sub;
+        if (line == null && !mlean)
+            return '';
+        const mult = kind === 'ko' ? f.p6_ko_mult : f.p6_sub_mult;
+        const dir = mlean && mlean.lean === 'over' ? 'over' : null;
+        const label = kind === 'ko' ? 'KO' : 'SUB';
+        const full = kind === 'ko' ? 'Knockouts' : 'Submissions';
+        return `<div class="detail-panel">
+          <div class="detail-panel-title">${label} ${mlean ? 'Lean' : 'Line'}${dir ? ` <span class="lean-verdict over" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">▲ OVER ${mlean?.conf ?? 0}%</span>` : ''} · P6: ${line ?? '—'}${mult != null ? ` <span class="mov-mult${mult >= 1 ? ' boost' : ''}" title="Pick6's per-pick multiplier — the price of this prop">${mult}x</span>` : ''}${buildBookPlacementControl(f, kind, dir)}</div>
+          <div class="ctrl-overonly-note" title="Pick6 posts ${full} More-only. The OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; there is no under side to take.">↑ More-only — the OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; the confidence shown is the model's chance of that exact outcome, read against the multiplier.</div>
+          ${mlean ? buildLeanFactorBlock(mlean.reasons, mlean.lean) : ''}
+          ${mlean ? `<div class="lean-verdict ${mlean.lean === 'over' ? 'over' : 'none'}">${mlean.verdict}</div>` : noReadNote(`${full.toLowerCase()} (needs 3+ fights of history)`)}
+        </div>`;
+    };
     const kdPanel = (f.lean_kd || f.line_pp_kd != null)
         ? `<div class="detail-panel">
           <div class="detail-panel-title">KD ${f.lean_kd ? 'Lean' : 'Lines'}${kdDir ? ` <span class="lean-verdict ${kdDir}" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">${kdDir === 'over' ? '▲ OVER' : '▼ UNDER'} ${f.lean_kd?.conf ?? 0}%</span>` : ''} · PP: ${f.line_pp_kd ?? '—'}${kdStandard && kdDir ? buildPlacementChip(f, 'kd', kdDir) : ''}${buildSidePicker(f, 'kd', kdDir)}</div>
@@ -26443,6 +26638,8 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
                 : ''}
         </div>` : '',
         kdPanel,
+        methodPanel('ko'),
+        methodPanel('sub'),
     ].filter(Boolean).join('');
     _pendingDetailBuilders.set(row, () => `<div class="detail-grid">
         <div class="detail-signal-bar">${leanPanelsHtml ? `<button class="detail-signal-toggle" type="button" data-signal-toggle title="Hide reference panels — show only the actionable leans">⚡ SIGNAL ONLY</button>` : ''}</div>
@@ -27815,7 +28012,9 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
         const leanFTA = calcFTLean(f.name, dbA, ftLineA, dbB, f.line_dk_ft ?? null, ftLinesA, moneylineA);
         const leanCTRLA = calcCTRLLean(f.name, dbA, ctrlLineA, dbB, f.line_dk_ctrl ?? null, ctrlLinesA, moneylineA, f.ctrl_under_available ?? null);
         const leanKDA = calcKDLean(f.name, dbA, f.line_pp_kd ?? null, dbB);
-        updateFighterLeans(f.name, leanSSA, leanTDA, leanFTA, leanCTRLA, leanSSR1A, leanKDA);
+        const leanKOA = calcMethodLean('ko', f.name, dbA, f.line_p6_ko ?? null, f.p6_ko_mult ?? null, dbB, moneylineA);
+        const leanSUBA = calcMethodLean('sub', f.name, dbA, f.line_p6_sub ?? null, f.p6_sub_mult ?? null, dbB, moneylineA);
+        updateFighterLeans(f.name, leanSSA, leanTDA, leanFTA, leanCTRLA, leanSSR1A, leanKDA, leanKOA, leanSUBA);
         if (opp) {
             const ssLineB = opp.line_p6_ss ?? opp.line_ud_ss ?? opp.line_pp_ss ?? opp.line_betr_ss ?? opp.line_dk_ss ?? null;
             const tdLineB = opp.line_p6_td ?? opp.line_ud_td ?? opp.line_pp_td ?? opp.line_betr_td ?? opp.line_dk_td ?? null;
@@ -27832,7 +28031,9 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
             const leanFTB = calcFTLean(opp.name, dbB, ftLineB, dbA, opp.line_dk_ft ?? null, ftLinesB, moneylineB);
             const leanCTRLB = calcCTRLLean(opp.name, dbB, ctrlLineB, dbA, opp.line_dk_ctrl ?? null, ctrlLinesB, moneylineB, opp.ctrl_under_available ?? null);
             const leanKDB = calcKDLean(opp.name, dbB, opp.line_pp_kd ?? null, dbA);
-            updateFighterLeans(opp.name, leanSSB, leanTDB, leanFTB, leanCTRLB, leanSSR1B, leanKDB);
+            const leanKOB = calcMethodLean('ko', opp.name, dbB, opp.line_p6_ko ?? null, opp.p6_ko_mult ?? null, dbA, moneylineB);
+            const leanSUBB = calcMethodLean('sub', opp.name, dbB, opp.line_p6_sub ?? null, opp.p6_sub_mult ?? null, dbA, moneylineB);
+            updateFighterLeans(opp.name, leanSSB, leanTDB, leanFTB, leanCTRLB, leanSSR1B, leanKDB, leanKOB, leanSUBB);
         }
         paired.add(f.name);
         if (opp)
@@ -27982,9 +28183,13 @@ function applyLean(f, db, lean) {
         allFighters[idx].lean = lean || createEmptyLean();
     }
 }
-function updateFighterLeans(name, lean_ss, lean_td, lean_ft, lean_ctrl = null, lean_ss_r1 = null, lean_kd = null) {
+function updateFighterLeans(name, lean_ss, lean_td, lean_ft, lean_ctrl = null, lean_ss_r1 = null, lean_kd = null, lean_ko = null, lean_sub = null) {
     const idx = allFighters.findIndex((x) => x.name === name);
     if (idx >= 0) {
+        if (lean_ko)
+            allFighters[idx].lean_ko = lean_ko;
+        if (lean_sub)
+            allFighters[idx].lean_sub = lean_sub;
         if (lean_ss)
             allFighters[idx].lean_ss = lean_ss;
         if (lean_ss_r1)
@@ -29250,7 +29455,7 @@ window.clearOrphanResults = clearOrphanResults;
 // push silently drops a true measurement out of every hit rate, which is worse
 // than leaving one unflagged.
 async function backfillDismissedFlag(write = false) {
-    const COUNT_PROPS = new Set(['ss', 'ss_r1', 'td', 'kd', 'ss_body', 'ss_leg']);
+    const COUNT_PROPS = new Set(['ss', 'ss_r1', 'td', 'kd', 'ss_body', 'ss_leg', 'ko', 'sub']);
     const nk = (r) => `${String(r?.fighter ?? '').toLowerCase()}|${String(r?.event ?? '').toLowerCase()}`;
     const pick = (archive) => {
         const cand = archive.filter((r) => {
@@ -29599,7 +29804,7 @@ const RLM_STATS = new Set(['fp', 'ss', 'td', 'ft']);
 // Sources: the placed-leg map and the placed-parlay list for the current event
 // (both hydrated here, signature-gated). Side availability goes through the
 // same functions Best Picks uses, so a middle shown here is one you can place.
-const POSITION_STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD' };
+const POSITION_STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB' };
 const POSITION_BOOK_SHORT = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BETR', draftkings_sportsbook: 'DK' };
 // A middle this wide is worth a second bet; narrower ones are listed, not lit.
 const MIDDLE_WIDE = { fp: 6, ss: 5, ss_r1: 2, td: 1, ft: 1.5, ctrl: 1, kd: 0.5 };
