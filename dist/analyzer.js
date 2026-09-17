@@ -16625,6 +16625,11 @@ placedLegs = []) {
 }
 async function renderArchivePanel(container) {
     container.innerHTML = loadingSkeleton('Loading prop archive…');
+    // PERF laps — window.__archivePerf after a render says where the skeleton time went.
+    const __laps = [];
+    let __tPrev = performance.now();
+    const __t0 = __tPrev;
+    const __lap = (label) => { const t = performance.now(); __laps.push([label, Math.round(t - __tPrev)]); __tPrev = t; };
     // Auto-settle once per session if there are past unresolved events
     if (!_archiveAutoSettleFired) {
         _archiveAutoSettleFired = true;
@@ -16650,9 +16655,11 @@ async function renderArchivePanel(container) {
         PropLinePredictorService.getPredictions().catch(() => []),
     ]);
     _cachedPredictions = predsEarly;
+    __lap('storage');
     const allRowsRaw = result[STORAGE_PROP_ARCHIVE_KEY];
     const allRows = Array.isArray(allRowsRaw) ? allRowsRaw : [];
     const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
+    __lap('rowsByEvent');
     // Lines staleness — find most recent capturedAt across all platform payloads
     const linesCapturedAt = Math.max(0, ...STORAGE_LINE_KEYS.map(k => {
         const val = linesPayload[k];
@@ -17615,6 +17622,7 @@ async function renderArchivePanel(container) {
     }
     // GLOW-UP 173: all-time roll-up in the section header — your settled hit
     // rate vs the board's, scoped to events where you actually placed legs.
+    __lap('placedLedger');
     // ── GLOW-UP 355 · the two figures were never like-for-like ────────────────
     // "YOU 76/144 · BOARD 38/80" reads as a head-to-head, and every reader takes
     // it as one. It is not: YOU is EVERY leg you placed (29–46 per event), BOARD
@@ -18154,6 +18162,7 @@ async function renderArchivePanel(container) {
     // ORDERED BY EVENT DATE from the archive rows for that event, falling back to
     // 0. A bankroll curve is only meaningful in time order, and both ledgers sort
     // by recency of PLACEMENT, which is a different thing.
+    __lap('parlayLedger');
     const bankrollData = (() => {
         const evDate = new Map();
         for (const r of allRows) {
@@ -18247,6 +18256,7 @@ async function renderArchivePanel(container) {
     const parlayLedgerSummary = parlayLedgerData.count
         ? `<span style="font-size:10px;color:var(--text-muted)" title="${parlayLedgerData.near ? `${parlayLedgerData.near} of the ${parlayLedgerData.settled - parlayLedgerData.cashed} busted slips missed by exactly one leg.` : ''}">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.near ? ` · ${parlayLedgerData.near} one-away` : ''}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>${ledgerSpark(parlayLedgerData.perEvent, 'cashed')}`
         : `<span style="font-size:10px;color:var(--text-muted)">no placed parlays yet</span>`;
+    __lap('bankroll');
     // ── Per-event breakdown ────────────────────────────────────────────────
     // key = dedup key, value includes display name, date, and counts
     const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -18296,6 +18306,7 @@ async function renderArchivePanel(container) {
     }
     // Note: eventDedupeKey already handles reversed-name duplicates (e.g. "Grasso vs Barber" ↔
     // "Barber vs Grasso") by sorting surnames — no extra date-proximity merge needed.
+    __lap('perEvent');
     // ── AI lean snapshot accuracy per event ───────────────────────────────
     const aiSnapshotPayload = await storageGet([STORAGE_AI_LEAN_SNAPSHOT_KEY]);
     const aiSnapshots = Array.isArray(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
@@ -18420,6 +18431,7 @@ async function renderArchivePanel(container) {
         Number.isFinite(Date.parse(r.date)) && Date.parse(r.date) >= londonTs &&
         pastEventKeys.has(eventDedupeKey(r.event || '')));
     const unresolvedCount = allRows.filter(r => Number.isFinite(Number(r.line)) && !Number.isFinite(Number(r.result))).length;
+    __lap('aiLeanPerEvent');
     const upcomingKey = eventDedupeKey(upcomingEventName || '');
     const pendingEventMap = new Map();
     for (const r of allRows) {
@@ -18710,6 +18722,7 @@ async function renderArchivePanel(container) {
         .map(b => ({ ...b, hitRate: Math.round((b.hits / b.total) * 100), avgEdge: Number((b.edgeSum / b.total).toFixed(1)) }))
         .sort((a, b) => Math.abs(b.avgEdge) - Math.abs(a.avgEdge) || b.total - a.total)
         .slice(0, 14);
+    __lap('hitRates');
     // ── HTML ───────────────────────────────────────────────────────────────
     const deleteBtn = (eventName) => `<button class="archive-delete-event-btn" data-event="${eventName.replace(/"/g, '&quot;')}" title="Delete all records for this event" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:13px;padding:0 4px;line-height:1">✕</button>`;
     const upcomingHtml = upcomingEvents
@@ -18990,6 +19003,7 @@ async function renderArchivePanel(container) {
         ${biasByStatHtml}
        </div>`
         : '';
+    __lap('htmlPanels');
     const calibBuckets = [
         { rangeLabel: '50–54%', midpoint: 52, hits: 0, total: 0 },
         { rangeLabel: '55–59%', midpoint: 57, hits: 0, total: 0 },
@@ -19192,6 +19206,7 @@ async function renderArchivePanel(container) {
         </div>`;
     }).join('')}
     </div>` : '';
+    __lap('calibration');
     // ── Backtesting Dashboard ────────────────────────────────────────────
     _cachedBacktestResults = computeBacktestFromHistory();
     const bt = _cachedBacktestResults;
@@ -19277,6 +19292,7 @@ async function renderArchivePanel(container) {
     </div>`;
         return `${gradeBadge}${statsRow}${sparkline}${bankrollChart}`;
     })() : null;
+    __lap('backtest');
     const gradingByPlatStat = new Map();
     const gradingByGrade = new Map();
     const gradingByPlatGrade = new Map();
@@ -19478,12 +19494,17 @@ async function renderArchivePanel(container) {
       <div class="section-body">${body}</div>
     </div>`;
     };
+    __lap('gradingDash');
     // ── Load prediction data for the Predictions section ──
-    _cachedPredictions = await PropLinePredictorService.getPredictions();
+    // PERF (2026-09-17): the predictions and the archive were BOTH read from storage
+    // a second time here — the archive is ~40k rows (a multi-MB structured clone on
+    // every ARCHIVE click) and it was already loaded above as allRows; the
+    // predictions were loaded above as predsEarly and nothing between the two
+    // reads writes them. Reuse both.
+    _cachedPredictions = predsEarly;
+    __lap('preds2');
     try {
-        const arcRaw = await new Promise(res => chrome.storage.local.get(['prop_archive_v1'], res));
-        const arc = Array.isArray(arcRaw.prop_archive_v1) ? arcRaw.prop_archive_v1 : [];
-        _marketFpShift = PropLinePredictorService.computeMarketFpShift(arc);
+        _marketFpShift = PropLinePredictorService.computeMarketFpShift(allRows);
     }
     catch {
         _marketFpShift = null;
@@ -19505,7 +19526,9 @@ async function renderArchivePanel(container) {
             }
         }
     }
+    __lap('marketShift+autocorrect');
     _cachedLearningLog = await PropLinePredictorService.getLearningLog();
+    __lap('learningLog');
     // E1: this card's placed legs, from the store loaded above - not the
     // Best Picks view's cache, which may not be hydrated yet.
     const placedForCard = (() => {
@@ -19538,6 +19561,7 @@ async function renderArchivePanel(container) {
         <div class="archive-empty-icon">🎯</div>
         <div class="archive-empty-text">Grading dashboard needs <b style="color:var(--text2)">AI lean snapshots</b> matched to settled archive results.<br>Snap your picks before an event and settle results after to populate this panel.</div>
       </div>`;
+    __lap('predictionsSection');
     container.innerHTML = `
     ${pendingBannerHtml}
     <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
@@ -19971,6 +19995,7 @@ Save anyway?`))
             }
         });
     });
+    __lap('innerHTML');
     // ── Collapsible section toggle ───────────────────────────────────────
     container.querySelectorAll('.best-picks-section[data-section-id]').forEach(section => {
         const header = section.querySelector('.best-picks-header');
@@ -20249,6 +20274,9 @@ Save anyway?`))
         // Small delay so the card fade-in animation starts first
         setTimeout(() => requestAnimationFrame(tick), 80);
     }
+    __lap('wiring');
+    window.__archivePerf = { total: Math.round(performance.now() - __t0), laps: __laps };
+    debugLog(`Archive render ${Math.round(performance.now() - __t0)}ms: ${__laps.map(l => l[0] + ' ' + l[1]).join(' · ')}`);
 }
 // ── Platform Line Bias Cache ─────────────────────────────────────────────────
 // Populated by initPlatformBiasCache (called at data load) and renderCalibrationPanel.
@@ -26713,7 +26741,27 @@ function renderH2HModal(a, b) {
 // ── DATA LOADING ──────────────────────────────────────────────────────────
 // NAME_ALIASES now lives in config/index.ts (shared with background.ts's settle
 // path). Add new aliases there, not here.
+// PERF (2026-09-17) — normalizeName is pure (NAME_ALIASES is static config) and
+// one ARCHIVE render called it ~1.1 MILLION times on ~40k distinct strings: every
+// section re-keys the same 38k archive rows, snapshots and placed legs by name.
+// Measured at ~650ms of a 1.8s render before the first pixel. Memoised on the raw
+// input string; the cache is bounded so a pathological stream of unique strings
+// cannot grow without limit.
+const _normNameCache = new Map();
+const NORM_NAME_CACHE_MAX = 60000;
 function normalizeName(name) {
+    if (typeof name !== 'string')
+        return normalizeNameRaw(name);
+    const hit = _normNameCache.get(name);
+    if (hit !== undefined)
+        return hit;
+    const v = normalizeNameRaw(name);
+    if (_normNameCache.size >= NORM_NAME_CACHE_MAX)
+        _normNameCache.clear();
+    _normNameCache.set(name, v);
+    return v;
+}
+function normalizeNameRaw(name) {
     if (!name || name === 'null' || name === 'undefined')
         return null;
     let n = name.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '').trim();

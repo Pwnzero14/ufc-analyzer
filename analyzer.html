@@ -41041,6 +41041,23 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    glance, without a hover. */
 .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(> .plp-head > .plg-status.near) .plp-leg:has(> .plp-mini.miss) > .plp-who { color: rgb(var(--lg-neg)); }
 
+/* ═══ PERF · THE ARCHIVE RENDERS WHAT IS ON SCREEN (2026-09-17) ═════════════
+   Clicking ARCHIVE builds sixteen sections (~13k nodes) and the browser then
+   styled and laid out ALL of them under this stylesheet before the first
+   pixel: measured 277ms in the harness, ~150ms of it the ledger rules alone.
+   content-visibility: auto lets the browser skip style, layout and paint for
+   the sections below the fold until they scroll near the viewport, so the
+   first frame pays only for what is visible. contain-intrinsic-size gives a
+   not-yet-rendered section a placeholder height (auto: the last rendered
+   size once it has one) so the scrollbar does not jump. The archive view is
+   the one with the data sub-nav. Counters, :has() maps and the sticky table
+   heads all live INSIDE a section, so containment changes none of them;
+   find-in-page and scrollIntoView render a skipped section on demand. */
+#cardContainer:has(> .data-subnav) > .best-picks-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 800px;
+}
+
 </style>
 </head>
 <body>
