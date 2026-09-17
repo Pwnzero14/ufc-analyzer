@@ -41185,6 +41185,12 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   font-variant-numeric: tabular-nums;
 }
 
+/* Pick6 crawl diagnostic line (2026-09-17) — a dev aid, muted mono, one line. */
+.p6-crawl-debug { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.04em; color: rgba(var(--lg-ink), 0.55); padding: 2px 14px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p6-crawl-debug b { color: rgba(var(--lg-ink), 0.9); font-weight: 600; }
+.p6-crawl-debug .bad { color: rgb(var(--lg-neg)); }
+.p6-crawl-debug .good { color: rgb(var(--lg-pos)); }
+
 </style>
 </head>
 <body>
@@ -41335,6 +41341,8 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
     <button id="manualEntryBtn" class="manual-entry-btn">✏️ BETR LINES</button>
   </div>
 </div>
+<!-- Pick6 crawl diagnostic (2026-09-17) — shown only while a recent crawl record exists -->
+<div id="p6CrawlDebug" class="p6-crawl-debug" style="display:none"></div>
 <!-- FILTER ROW 2: Sort buttons + view tabs -->
 <div class="filter-bar filter-bar-bottom">
   <div class="sort-trend-control">
