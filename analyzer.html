@@ -40244,6 +40244,137 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    pseudo-elements are not). */
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg:nth-child(10n of .plg-leg:not(.plg-colhead)) { border-bottom: 1px solid rgba(var(--lg-ink), 0.12); }
 
+/* ═══ GLOW-UP 395 · THE EVEN HAND (2026-09-17) ════════════════════════════
+   Twentieth visual pass. Rows that were three different heights, keys
+   that gave nothing back when pressed, a foot that did not say which
+   filter it was counting under, and four facts the tooltips knew but the
+   chips did not show (a leg shared by three slips, a killer that busted a
+   slip alone, a card whose every bust was one leg away, a newest card
+   still unsettled). Same contract as 376-394. No new pseudo-elements. */
+
+/* ── L1 · EVERY KEY PRESSES ────────────────────────────────────────────────
+   Card heads, the switch bank, COLLAPSE ALL, rail tabs, breakdown cells,
+   void / remove and the money controls are all buttons and none gave a
+   press. Under :active they brighten a step and their inset shadow
+   deepens - a key going down. No transform, no animation. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head:active,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head:active,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-seg:active,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg:active,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-allbtn:active,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-allbtn:active,
+.best-picks-section[data-section-id="placed-ledger"] .lgr-jump-btn:active,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-jump-btn:active,
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell[data-facet]:active,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-bd-cell[data-facet]:active,
+.best-picks-section[data-section-id="placed-ledger"] .plp-void:active,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-void:active,
+.best-picks-section[data-section-id="placed-ledger"] .plp-remove:active,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-remove:active,
+.best-picks-section[data-section-id="placed-ledger"] .plp-money:active,
+.best-picks-section[data-section-id="parlay-ledger"] .plp-money:active,
+.best-picks-section[data-section-id="placed-ledger"] .plc-money:active,
+.best-picks-section[data-section-id="parlay-ledger"] .plc-money:active {
+  filter: brightness(1.15);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(var(--lg-accent), 0.5);
+}
+
+/* ── L2 · THE WIDEST-SHARED LEGS GLOW HARDER ───────────────────────────────
+   ×2 is a note; ×3 and up is a leg the whole card leans on. The orbit
+   badge's tooltip states the count, so from three slips the badge takes a
+   fuller amber ring and bloom. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-shared[title*=" 3 of your slips"],
+.best-picks-section[data-section-id="parlay-ledger"] .plp-shared[title*=" 4 of your slips"],
+.best-picks-section[data-section-id="parlay-ledger"] .plp-shared[title*=" 5 of your slips"],
+.best-picks-section[data-section-id="parlay-ledger"] .plp-shared[title*=" 6 of your slips"] {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.8), 0 0 10px -2px rgba(var(--lg-warn), 1);
+  color: rgb(var(--lg-ink));
+  background: rgba(var(--lg-warn), 0.22);
+}
+
+/* ── L3 · SOLE KILLERS WEAR ROSE FULLER ────────────────────────────────────
+   A BUSTED BY chip whose tooltip says it was the ONLY miss on at least one
+   slip is the leg that cost a cash single-handedly. Its ring and its name
+   come to full rose; a chip that only ever missed alongside others stays
+   as it was. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer:not([title*="In 0 of those"]) {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.55);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer:not([title*="In 0 of those"]) b { color: rgb(var(--lg-neg)); }
+
+/* ── L4 · A CARD OF NEAR MISSES SAYS SO ────────────────────────────────────
+   `1 AWAY 13/19` in amber says some busts were one leg away. When the
+   tooltip says EVERY bust was, the chip goes to full amber ink with a
+   fuller ring - the reads were right and every slip was one leg long. */
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head > .plg-ev-near[title*="Every bust here was a near miss"] {
+  color: rgb(var(--lg-warn));
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.6), 0 0 10px -3px rgba(var(--lg-warn), 0.9);
+}
+
+/* ── L5 · THE RAIL'S NEWEST TAB IS DASHED WHILE ITS CARD IS OPEN ───────────
+   384 L5 lit the first tab as the newest card. While that card is all
+   pending (fight week), the tab's module takes the dashed frame every
+   other not-yet value wears (384 L1), so the rail says "unsettled" too. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event.all-pending:not(.plg-event ~ .plg-event)) .lgr-jump-btn:first-child i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:not(.plg-event ~ .plg-event) .plg-ev-record:not(.good):not(.bad):not(.board):not(.pend)) .lgr-jump-btn:first-child i {
+  box-shadow: none;
+  outline: 1px dashed rgba(var(--lg-accent), 0.7);
+  outline-offset: -1px;
+  background: transparent;
+}
+
+/* ── L6 · THE MARGIN TICKS TAKE THE STRIP'S SHAPES ─────────────────────────
+   391 L9's right-margin verdict tick was colour-only. It takes the head
+   strip's grammar (382 L5): a hit is the full row height, a miss is a
+   stub on the row's floor - readable in greyscale, and the margin now
+   mirrors the strip tick for tick. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"] > .plc-gap { background: linear-gradient(90deg, transparent calc(100% - 2px), rgba(var(--lg-neg), 0.7) calc(100% - 2px)) 0 100% / 100% 45% no-repeat; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"]:hover > .plc-gap { background: linear-gradient(90deg, transparent calc(100% - 3px), rgb(var(--lg-neg)) calc(100% - 3px)) 0 100% / 100% 45% no-repeat; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="miss"]:nth-child(n+33 of .plg-leg:not(.plg-colhead)) > .plc-gap { background: repeating-linear-gradient(180deg, rgba(var(--lg-neg), 0.7) 0 3px, transparent 3px 6px) right bottom / 2px 45% no-repeat; }
+
+/* ── L7 · EVERY ROW IS THE SAME HEIGHT ─────────────────────────────────────
+   Measured: rows sat at 22.8, 23.8 and 24.8px - the fight separator (a
+   1px top border on a group head) and 394 L10's tenth-row rule each add
+   their pixel to the box. With border-box sizing and a 25px minimum every
+   row is 25px, borders inside, so the row numbers, the strip ticks and
+   the margin ticks fall on one even ruler. The card grows ~1.5px a row. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead) { box-sizing: border-box; min-height: 25px; }
+
+/* ── L8 · A LIVE CARD'S LID BREATHES ───────────────────────────────────────
+   380 L1 made ALIVE chips breathe. On fight night the card that holds one
+   is the only card that is moving, and its lid (384 L4) breathes with it -
+   the head's bottom border swells from the resting accent to a full one
+   and back, slowly. Injected; first live look Saturday. Own reduced-
+   motion guard. */
+@keyframes lg395-lid { 0%, 100% { border-bottom-color: rgba(var(--lg-accent), 0.32); } 50% { border-bottom-color: rgba(var(--lg-accent), 0.85); } }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed):has(.plg-status.alive) > .plg-ev-head { animation: lg395-lid 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-status.alive) > .plg-ev-head { animation: none !important; }
+}
+
+/* ── L9 · SIGN-OFFS AND THE FOOT ANSWER THE POINTER ────────────────────────
+   The card's tally line brightens while the card is pointed at; the foot
+   pill brightens and rings while the ledger's readout pill (the section
+   header's JS summary) is pointed at - the two tallies of the same thing,
+   pointing at each other. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:hover .plg-ev-inner::after,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:hover .plg-ev-inner::after { color: rgba(var(--lg-ink), 0.7); }
+.best-picks-section[data-section-id="placed-ledger"]:has(> .best-picks-header .best-picks-count:hover) .lgr::after,
+.best-picks-section[data-section-id="parlay-ledger"]:has(> .best-picks-header .best-picks-count:hover) .lgr::after {
+  color: rgb(var(--lg-ink));
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6), 0 0 12px -3px rgba(var(--lg-accent), 0.9);
+}
+
+/* ── L10 · THE FOOT TAKES THE FILTER'S LANE ────────────────────────────────
+   Under HITS the foot counts hits, and it now says so the way the scanner
+   does (380 L6): its ring goes green under HITS, rose under MISSES, amber
+   under PENDING, and accent under a facet or a search. */
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="hit"]::after,     .best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="hit"]::after     { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.55); color: rgba(var(--lg-pos), 0.9); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="miss"]::after,    .best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="miss"]::after    { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.55); color: rgba(var(--lg-neg), 0.9); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="pending"]::after, .best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="pending"]::after { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.55); color: rgba(var(--lg-warn), 0.9); }
+.best-picks-section[data-section-id="placed-ledger"] .lgr[data-filter="all"]:is([data-facet], [data-searching])::after,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr[data-filter="all"]:is([data-facet], [data-searching])::after { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6); color: rgb(var(--lg-ink)); }
+
 </style>
 </head>
 <body>
