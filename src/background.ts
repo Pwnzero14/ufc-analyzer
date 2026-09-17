@@ -1765,6 +1765,13 @@ function mergeFighters(
       }
       if (fighter.line_ctrl != null) merged.line_ctrl = fighter.line_ctrl;
       if (fighter.ctrl_under_available != null) merged.ctrl_under_available = fighter.ctrl_under_available;
+      // Pick6 method of victory (2026-09-17): line + per-pick multiplier + Less flag.
+      if (fighter.line_ko  != null) merged.line_ko  = fighter.line_ko;
+      if (fighter.ko_mult  != null) merged.ko_mult  = fighter.ko_mult;
+      if (fighter.line_sub != null) merged.line_sub = fighter.line_sub;
+      if (fighter.sub_mult != null) merged.sub_mult = fighter.sub_mult;
+      if (fighter.ko_under_available  != null) merged.ko_under_available  = fighter.ko_under_available;
+      if (fighter.sub_under_available != null) merged.sub_under_available = fighter.sub_under_available;
       if (fighter.ss_under_available != null) merged.ss_under_available = fighter.ss_under_available;
       if (fighter.td_under_available != null) merged.td_under_available = fighter.td_under_available;
       if (fighter.fp_under_available != null) merged.fp_under_available = fighter.fp_under_available;
@@ -3292,7 +3299,9 @@ async function scrapePick6UrlsConcurrently(
       const quietSinceLastPayload = lastChangeAt > 0 && (Date.now() - lastChangeAt >= 6000);
       const ctrlGraceMet = ctrlSeen
         || (otherStatsDone && quietSinceLastPayload)
-        || elapsedMs >= 15000;
+        // 15s -> 20s on 2026-09-17: the Knockouts and Submissions passes (two
+        // more tab clicks) now run before the Time -> Control Time sequence.
+        || elapsedMs >= 20000;
 
       if (hasEnoughPick6StatCoverage(coverage, expectedFighters) && ctrlGraceMet) {
         console.log(`[UFC Auto-Scrape] pick6 concurrent coverage complete at T+${Date.now() - globalStart}ms: fighters=${coverage.total}, fp=${coverage.fpCount}, ss=${coverage.ssCount}, td=${coverage.tdCount}, ctrl=${coverage.ctrlCount}, all3=${coverage.allThreeCount}`);
