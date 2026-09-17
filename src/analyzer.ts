@@ -777,6 +777,29 @@ async function refreshBestPicksPlaced(): Promise<boolean> {
     return true;
   } catch { return false; }
 }
+// ── Parlay Lab · the card's placed slips, for the exposure preview ─────────────
+// The exposure rail on the Parlay Ledger (374 L2) tells you AFTER placing that one
+// fighter carries 72% of the card's money. This cache lets Parlay Lab say it
+// BEFORE: hydrated on every Parlay Lab render (the view-scoped hydration rule -
+// a cache another view owns is not a source), signature-gated so the re-render
+// it triggers cannot loop. Only the current event's slips are held.
+let _placedParlaysForEvent: PlacedParlay[] = [];
+let _placedParlaysSig = '';
+async function refreshPlacedParlaysForEvent(): Promise<boolean> {
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_PARLAY_PLACED_KEY]);
+    const raw = payload[STORAGE_PARLAY_PLACED_KEY];
+    const list = raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)[bestPicksEventKey()] : undefined;
+    const arr: PlacedParlay[] = Array.isArray(list) ? (list as PlacedParlay[]).filter(p => p && typeof p === 'object' && Array.isArray(p.legs)) : [];
+    const sig = arr.map(p => `${p.id}|${p.stake ?? ''}|${p.voidedAt ?? ''}`).join(',');
+    if (sig === _placedParlaysSig) return false;
+    _placedParlaysSig = sig;
+    _placedParlaysForEvent = arr;
+    return true;
+  } catch { return false; }
+}
+
 async function persistBestPicksPlaced(): Promise<void> {
   try {
     const payload = await storageGet<Record<string, unknown>>([STORAGE_BEST_PICKS_PLACED_KEY]);
@@ -12986,6 +13009,10 @@ function renderParlayLab(container: HTMLElement): void {
   void refreshBestPicksPlaced().then((changed) => {
     if (changed && currentView === 'parlaylab') renderParlayLab(container);
   });
+  // Same again for the card's placed SLIPS, which feed the exposure preview.
+  void refreshPlacedParlaysForEvent().then((changed) => {
+    if (changed && currentView === 'parlaylab') renderParlayLab(container);
+  });
   // YOU n/m chip for a leg's stat + direction — informational only (house
   // rule: never mutates model confidence); needs 2+ settled legs.
   const parlayYouTag = (stat: string, dir: string): string => {
@@ -13916,6 +13943,76 @@ function renderParlayLab(container: HTMLElement): void {
     ? `${stakeInputs}<button class="parlay-place-slip" data-parlay-place="1" title="Save this slip to your Parlay Ledger (Data view) for this event — records what you actually entered, graded against results after the event. Stake and TO WIN are saved with it when filled.">● PLACE PARLAY</button>`
     : '';
 
+  // ── EXPOSURE IF PLACED ────────────────────────────────────────────────────
+  // What this slip does to the card's concentration, stated BEFORE ● PLACE
+  // PARLAY. Same arithmetic as the ledger's exposure rail (374 L2): a fighter's
+  // exposure is the pending stake of every slip carrying them; the share is
+  // that against the card's pending stake; 40% is the concentration line the
+  // ledger draws (399 L4). Reads the stake input live, so the percentages move
+  // as you type. Renders nothing while the card has no placed slips yet - the
+  // first slip on a card cannot be concentrated against anything.
+  const exposurePreviewHtml = (): string => {
+    if (selectedPairs.length < 2) return '';
+    const placed = _placedParlaysForEvent.filter(p => !p.voidedAt);
+    if (!placed.length) return '';
+    const keyOf = (n: string): string => (normalizeName(n) || n).toLowerCase();
+    const stakeOf = (p: PlacedParlay): number => (Number.isFinite(Number(p.stake)) && Number(p.stake) > 0 ? Number(p.stake) : 0);
+    const pendingStake = placed.reduce((acc, p) => acc + stakeOf(p), 0);
+    const byFighter = new Map<string, { slips: number; dollars: number }>();
+    const legSig = (fighter: string, stat: string, dir: string): string => `${keyOf(fighter)}|${String(stat).toLowerCase()}|${String(dir).toLowerCase()}`;
+    const placedLegSigs = new Map<string, number>();
+    for (const p of placed) {
+      const stake = stakeOf(p);
+      const seen = new Set<string>();
+      for (const l of p.legs) {
+        const sig = legSig(l.fighter, l.stat, l.dir);
+        placedLegSigs.set(sig, (placedLegSigs.get(sig) || 0) + 1);
+        const k = keyOf(l.fighter);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const cur = byFighter.get(k) || { slips: 0, dollars: 0 };
+        cur.slips++; cur.dollars += stake;
+        byFighter.set(k, cur);
+      }
+    }
+    const stake = _parlayStake && _parlayStake > 0 ? _parlayStake : 0;
+    const newTotal = pendingStake + stake;
+    const seenNow = new Set<string>();
+    const chips: string[] = [];
+    let worst = 0;
+    for (const { leg: l } of selectedPairs) {
+      const k = keyOf(l.fighter);
+      if (seenNow.has(k)) continue;
+      seenNow.add(k);
+      const held = byFighter.get(k);
+      const same = placedLegSigs.get(legSig(l.fighter, l.stat, l.direction)) || 0;
+      if (!held && !same) continue;
+      const heldSlips = held ? held.slips : 0;
+      const heldDollars = held ? held.dollars : 0;
+      const slipsAfter = heldSlips + 1;
+      const dollarsAfter = heldDollars + stake;
+      const share = newTotal > 0 && stake > 0 ? Math.round((dollarsAfter / newTotal) * 100) : null;
+      if (share != null) worst = Math.max(worst, share);
+      const hot = share != null && share >= 40;
+      const statLabel = l.stat === 'ss_r1' ? 'R1 SS' : l.stat.toUpperCase();
+      const tip = `${prettyName(l.fighter)} is already in ${heldSlips} placed slip${heldSlips === 1 ? '' : 's'} on this card`
+        + (heldDollars ? ` ($${fmtMoney(heldDollars)} riding on them)` : '')
+        + `. Placing this makes it ${slipsAfter}`
+        + (share != null
+          ? `, and $${fmtMoney(dollarsAfter)} of the card\u2019s $${fmtMoney(newTotal)} pending \u2014 ${share}% \u2014 rides on this one fighter. If their props miss, that money goes together whatever else happens.`
+          : `. Enter a stake to see the share of the card\u2019s money.`)
+        + (same ? ` This EXACT prop (${String(l.direction).toUpperCase()} ${l.line} ${statLabel}) is already in ${same} of them \u2014 the slips are not independent; one miss kills all of them.` : '');
+      chips.push(`<span class="plx-chip${hot ? ' hot' : ''}${same ? ' same' : ''}" title="${tip.replace(/"/g, '&quot;')}"><b>${prettyName(l.fighter)}</b><i>\u00d7${heldSlips}\u2192\u00d7${slipsAfter}</i>${share != null ? `<em>${share}%</em>` : ''}${same ? `<u>same prop \u00d7${same}</u>` : ''}</span>`);
+    }
+    const fresh = seenNow.size - chips.length;
+    const head = `<span class="plx-lead" title="The card\u2019s placed slips so far, and what they become if this one is placed. Same numbers as the EXPOSURE rail on the Parlay Ledger, before the fact instead of after.">IF PLACED</span>`
+      + `<span class="plx-card">${placed.length} slip${placed.length === 1 ? '' : 's'}${pendingStake ? ` \u00b7 $${fmtMoney(pendingStake)}` : ''} \u2192 ${placed.length + 1}${newTotal && stake ? ` \u00b7 $${fmtMoney(newTotal)}` : ''}</span>`;
+    const body = chips.length
+      ? chips.join('')
+      : `<span class="plx-clear" title="None of these fighters is in a slip you have already placed on this card.">no overlap with placed slips${fresh ? ` \u00b7 ${fresh} new fighter${fresh === 1 ? '' : 's'}` : ''}</span>`;
+    return `<div class="plx${worst >= 40 ? ' hot' : ''}" data-plx="1">${head}${body}</div>`;
+  };
+
   // Slip intelligence: calibrated per-leg probabilities (same recalibration the
   // board's confidence chips use, clamped 35-85 so one hot leg can't print
   // silly numbers), their product as combined hit probability, the weakest leg,
@@ -14248,6 +14345,7 @@ function renderParlayLab(container: HTMLElement): void {
         <div class="parlay-builder">
           <div class="parlay-builder-title">YOUR PARLAY${selectedLegs.length ? ` <span class="parlay-count-pill">${selectedLegs.length}</span>` : ''}${copySlipBtn}${placeParlayBtn}</div>
           <div class="parlay-slip">${slipRows}</div>
+          ${exposurePreviewHtml()}
           ${slipSummaryHtml}
           ${healthHtml}
         </div>
@@ -14438,6 +14536,11 @@ function renderParlayLab(container: HTMLElement): void {
           // Clear only on a real save, so a duplicate rejection does not silently
           // discard numbers the user still needs for the retry.
           _parlayStake = null; _parlayPayout = null;
+          // The slip just placed is now part of the card's exposure: refresh the
+          // preview's source and redraw once the button's feedback has shown.
+          void refreshPlacedParlaysForEvent().then((changed) => {
+            if (changed && currentView === 'parlaylab') setTimeout(() => renderParlayLab(container), 1700);
+          });
         }
         setTimeout(() => { btn.textContent = original; btn.classList.remove('placed'); }, 1600);
       });
@@ -14450,6 +14553,14 @@ function renderParlayLab(container: HTMLElement): void {
       const v = parseFloat(inp.value);
       const val = Number.isFinite(v) && v > 0 ? v : null;
       if (isStake) _parlayStake = val; else _parlayPayout = val;
+      // The exposure preview's shares depend on the stake: redraw just that block
+      // (a full re-render would take the focus out of the input mid-entry).
+      if (isStake) {
+        const cur = container.querySelector<HTMLElement>('[data-plx]');
+        const next = exposurePreviewHtml();
+        if (cur) { if (next) cur.outerHTML = next; else cur.remove(); }
+        else if (next) container.querySelector('.parlay-slip')?.insertAdjacentHTML('afterend', next);
+      }
     });
     // Typing in the slip must not be read as a board keystroke (the page binds
     // single-key shortcuts), and Enter should not submit anything.
