@@ -41058,6 +41058,48 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   contain-intrinsic-size: auto 800px;
 }
 
+/* ═══ PARLAY LAB · EXPOSURE IF PLACED (2026-09-17) ══════════════════════════
+   The Parlay Ledger's exposure rail says, after the fact, that one fighter
+   carries most of the card's money. This strip says it in Parlay Lab before
+   the slip is placed: the card's placed slips and pending stake, and for each
+   fighter of the current slip who is already held, how many slips (and what
+   share of the money) they would carry if this one is placed. Same lexicon
+   as the ledger: amber = concentration, the 40% share takes the dashed
+   underline (399 L4), "same prop" = the ×n dependency the ledger marks. */
+.plx {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 6px 0 4px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--lg-well, rgba(4,10,20,0.55));
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.08);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--lg-ink), 0.7);
+}
+.plx.hot { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.45), inset 3px 0 0 rgba(var(--lg-warn), 0.85); }
+.plx-lead { font-size: 8px; font-weight: 700; letter-spacing: 0.12em; color: rgba(var(--lg-ink), 0.45); cursor: help; }
+.plx-card { color: rgba(var(--lg-ink), 0.85); }
+.plx-clear { color: rgba(var(--lg-ink), 0.45); font-style: italic; cursor: help; }
+.plx-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(var(--lg-ink), 0.05);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.14);
+  color: rgba(var(--lg-ink), 0.8);
+  cursor: help;
+}
+.plx-chip b { font-weight: 600; color: rgb(var(--lg-ink)); }
+.plx-chip i { font-style: normal; color: rgba(var(--lg-ink), 0.55); }
+.plx-chip em { font-style: normal; font-weight: 700; color: rgba(var(--lg-ink), 0.9); }
+.plx-chip u { text-decoration: none; font-size: 8px; letter-spacing: 0.06em; color: rgba(var(--lg-warn), 0.95); }
+.plx-chip.hot { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.55), 0 0 8px -3px rgba(var(--lg-warn), 0.8); }
+.plx-chip.hot b { text-decoration: underline dashed rgba(var(--lg-warn), 0.85); text-underline-offset: 2px; }
+.plx-chip.hot em { color: rgb(var(--lg-warn)); }
+
 </style>
 </head>
 <body>
