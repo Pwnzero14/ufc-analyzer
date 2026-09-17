@@ -5970,7 +5970,10 @@ function calcMethodLean(kind, name, db, line, mult, oppDB, moneyline) {
         reasons.push({ icon: 'neu', text: 'No multiplier captured — the price of this prop is unknown' });
     }
     const conf = Math.round(p * 100);
-    const lean = edge != null && edge >= 0.10 ? 'over' : 'none';
+    // A lean needs a real chance AND a real gap: at least 8% by this method and at
+    // least three points clear of fair. Without the floors an 18.4x submission
+    // prop leaned OVER at "3% vs 3% fair" (Ruffy, live 2026-09-17).
+    const lean = edge != null && edge >= 0.10 && p >= 0.08 && fair != null && p - fair >= 0.03 ? 'over' : 'none';
     const headline = reasons[0]?.text ?? '';
     const verdict = lean === 'over'
         ? `${label.toUpperCase()} OVER ${line} at ${mult}x — ${Math.round(p * 100)}% by ${label} vs ${Math.round((fair ?? 0) * 100)}% fair`
