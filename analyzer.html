@@ -40960,6 +40960,87 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   .best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending > .plg-ev-head .plg-ev-date, .best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(> .plg-ev-head > [class="plg-ev-record"]) > .plg-ev-head .plg-ev-date { outline-width: 2px; }
 }
 
+/* ═══ GLOW-UP 400 · SATURDAY (2026-09-17) ══════════════════════════════════
+   Twenty-fifth visual pass, five levels, all for the hours a card is being
+   graded. The ledgers have every count they need; what they lacked was a
+   few honest marks for the state between "waiting" and "settled": the
+   ticket that is still live or already dead, the record that is still
+   moving, the rail tab of the card that is grading, the shared leg whose
+   verdict landed on several slips at once, and the one leg that cost a
+   one-away slip. Same contract as 376-399: CSS only, no new pseudo-
+   elements, no new colour meaning (green/red = outcome, accent = chrome,
+   dashed = not yet). Verified by injection; first live look is fight
+   night. */
+
+/* ── L1 · THE TICKET KNOWS ─────────────────────────────────────────────────
+   $25 → $300 is a projection until the slip settles. While the slip is
+   ALIVE the ticket takes an accent ring - the payout is live; once the
+   slip is DEAD with legs still to play the ticket is struck at half ink,
+   the way a void ticket is (391 L8): the number is no longer coming. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(> .plp-head > .plg-status.alive) .plp-money:not(.empty) { outline: 1px solid rgba(var(--lg-accent), 0.85); outline-offset: 1px; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(> .plp-head > .plg-status.dead) .plp-money:not(.empty) { text-decoration: line-through; text-decoration-color: rgba(var(--lg-ink), 0.6); opacity: 0.5; }
+
+/* ── L2 · A PROVISIONAL RECORD IS DASHED ───────────────────────────────────
+   YOU 4/6 on a card with rows still open, CASHED 1/2 with slips still
+   open: the ratio is real and it is not final. The chip takes a dashed
+   accent outline while anything on its card is still pending, and drops
+   it the moment the card is fully graded. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.all-pending):has(.plg-leg[data-outcome="pending"]) > .plg-ev-head > .plg-ev-record:is(.good, .bad),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(> .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plp-parlay[data-outcome="pending"]) > .plg-ev-head > .plg-ev-record:is(.good, .bad) { outline: 1px dashed rgba(var(--lg-accent), 0.75); outline-offset: 1px; }
+
+/* ── L3 · THE RAIL SHOWS THE CARD THAT IS GRADING ──────────────────────────
+   395 L5 dashes the newest tab while its card is all pending. Once the
+   card starts grading the tab's count module takes the dashed accent
+   ring instead - from the rail, the one card whose numbers are moving.
+   Index pairs to 16, the rail and the stack share one order (375 L9). */
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(1 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(1) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(2 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(2) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(3 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(3) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(4 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(4) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(5 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(5) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(6 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(6) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(7 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(7) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(8 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(8) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(9 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(9) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(10 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(10) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(11 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(11) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(12 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(12) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(13 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(13) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(14 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(14) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(15 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(15) i,
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-event:nth-child(16 of .plg-event):not(.all-pending) .plg-leg[data-outcome="pending"]) .lgr-jump-btn:nth-child(16) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(1 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(1 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(1) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(2 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(2 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(2) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(3 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(3 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(3) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(4 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(4 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(4) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(5 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(5 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(5) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(6 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(6 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(6) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(7 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(7 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(7) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(8 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(8 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(8) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(9 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(9 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(9) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(10 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(10 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(10) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(11 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(11 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(11) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(12 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(12 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(12) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(13 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(13 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(13) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(14 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(14 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(14) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(15 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(15 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(15) i,
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-event:nth-child(16 of .plg-event) > .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plg-event:nth-child(16 of .plg-event) .plp-parlay[data-outcome="pending"]) .lgr-jump-btn:nth-child(16) i { outline: 1px dashed rgba(var(--lg-accent), 0.8); outline-offset: 1px; }
+
+/* ── L4 · THE ×n BADGE TAKES THE VERDICT ───────────────────────────────────
+   ×2 on a leg means two slips share it (378 L9, amber: a dependency).
+   Once the leg has graded the dependency has fired: a missed shared leg
+   killed n slips at once, a hit one banked n. The badge takes the
+   outcome colour; the ring follows. Pending badges stay amber. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:has(> .plp-mini.miss) > .plp-shared { color: rgb(var(--lg-neg)); box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.55), 0 0 8px -2px rgba(var(--lg-neg), 0.8); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-leg:has(> .plp-mini.hit)  > .plp-shared { color: rgb(var(--lg-pos)); box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.45), 0 0 8px -2px rgba(var(--lg-pos), 0.7); }
+
+/* ── L5 · THE ONE LEG THAT COST IT ─────────────────────────────────────────
+   A slip busted by exactly one leg (1 AWAY) has one name that is the
+   whole story. 382 L9 already dims the other legs; that name now reads
+   in the outcome red, so a one-away slip answers "which one" at a
+   glance, without a hover. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(> .plp-head > .plg-status.near) .plp-leg:has(> .plp-mini.miss) > .plp-who { color: rgb(var(--lg-neg)); }
+
 </style>
 </head>
 <body>
