@@ -427,7 +427,12 @@ function scrapePick6() {
       });
     }
 
-    const result = Object.values(fighters).filter((f) => f.line_fp || f.line_ss || f.line_td || f.line_ctrl);
+    // 2026-09-17: this allowlist was the whole reason the Knockouts / Submissions
+    // tabs captured nothing - the cards parsed fine (line_ko / line_sub set) and
+    // were dropped right here because the filter only knew four stats. Five fetch
+    // rounds of tab-strip and card-text diagnostics all pointed past the real
+    // fault. Any captured line keeps the fighter.
+    const result = Object.values(fighters).filter((f) => f.line_fp || f.line_ss || f.line_td || f.line_ctrl || f.line_ko != null || f.line_sub != null);
     log('pick6', `Found ${result.length} fighters`);
     return result;
   } catch (error) {
