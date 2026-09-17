@@ -15086,8 +15086,10 @@ const LINE_STAT_ACCESSORS = [
     ['p6', 'td', f => f.line_p6_td],
     ['p6', 'ft', f => f.line_p6_ft],
     ['p6', 'ctrl', f => f.line_p6_ctrl],
-    ['p6', 'ko', f => f.line_p6_ko],
-    ['p6', 'sub', f => f.line_p6_sub],
+    // Assumed 0.5s (no capture yet) are not lines the book posted to us: keep them
+    // out of coverage, baselines and the movers board.
+    ['p6', 'ko', f => f.p6_ko_assumed ? null : f.line_p6_ko],
+    ['p6', 'sub', f => f.p6_sub_assumed ? null : f.line_p6_sub],
     ['ud', 'fp', f => f.line_ud],
     ['ud', 'ss', f => f.line_ud_ss],
     ['ud', 'ss_r1', f => f.line_ud_ss_r1],
@@ -21984,7 +21986,7 @@ function buildSidePicker(f, source, leanDir, bookOverride) {
             : best.book
                 ? `${LEAN_BOOK_LABEL[best.book] || best.book} ${best.line}`
                 : 'no book posts this side — queue it anyway and enter it wherever you have it';
-        const tip = `${inSlate ? 'Remove from' : 'Add to'} My Slate: ${prettyName(f.name)} ${dir.toUpperCase()} ${pick.line ?? '—'} ${pick.statLabel} · ${where}${isLean ? ' · model leans THIS side' : ' · opposite the model lean'}`;
+        const tip = `${inSlate ? 'Remove from' : 'Add to'} My Slate: ${prettyName(f.name)} ${dir.toUpperCase()} ${pick.line ?? '—'} ${pick.statLabel} · ${where}${isLean ? ' · model leans THIS side' : leanDir ? ' · opposite the model lean' : ' · no model lean here'}`;
         return `<button class="side-pick-btn ${dir}${inSlate ? ' on' : ''}${isLean ? ' is-lean' : ''}${takesIt ? '' : ' noBook'}" data-slate-key="${key.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}">${dir === 'over' ? '▲' : '▼'}${inSlate ? '<i>✓</i>' : ''}</button>`;
     };
     return `<span class="side-pick" title="${bookOverride ? `Queue either side of this book's line — ${LEAN_BOOK_LABEL[bookOverride] || bookOverride} specifically` : "Queue either side of this prop — the model's lean is highlighted, but you can take the other side"}">${one('over')}${one('under')}</span>`;
@@ -25186,7 +25188,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         if (!showSource('p6'))
             return '';
         const line = kind === 'ko' ? f.line_p6_ko : f.line_p6_sub;
-        if (line == null)
+        if (line == null || (kind === 'ko' ? f.p6_ko_assumed : f.p6_sub_assumed))
             return '';
         const mult = kind === 'ko' ? f.p6_ko_mult : f.p6_sub_mult;
         const less = kind === 'ko' ? f.ko_under_available : f.sub_under_available;
@@ -26549,11 +26551,12 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         if (line == null && !mlean)
             return '';
         const mult = kind === 'ko' ? f.p6_ko_mult : f.p6_sub_mult;
+        const assumed = kind === 'ko' ? !!f.p6_ko_assumed : !!f.p6_sub_assumed;
         const dir = mlean && mlean.lean === 'over' ? 'over' : null;
         const label = kind === 'ko' ? 'KO' : 'SUB';
         const full = kind === 'ko' ? 'Knockouts' : 'Submissions';
         return `<div class="detail-panel">
-          <div class="detail-panel-title">${label} ${mlean ? 'Lean' : 'Line'}${dir ? ` <span class="lean-verdict over" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">▲ OVER ${mlean?.conf ?? 0}%</span>` : ''} · P6: ${line ?? '—'}${mult != null ? ` <span class="mov-mult${mult >= 1 ? ' boost' : ''}" title="Pick6's per-pick multiplier — the price of this prop">${mult}x</span>` : ''}${buildBookPlacementControl(f, kind, dir)}</div>
+          <div class="detail-panel-title">${label} ${mlean ? 'Lean' : 'Line'}${dir ? ` <span class="lean-verdict over" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">▲ OVER ${mlean?.conf ?? 0}%</span>` : ''} · P6: ${line ?? '—'}${mult != null ? ` <span class="mov-mult${mult >= 1 ? ' boost' : ''}" title="Pick6's per-pick multiplier — the price of this prop">${mult}x</span>` : assumed ? ` <span class="mov-mult" title="Pick6 posts every fighter at 0.5 on the ${full} tab; the multiplier was not captured on the last fetch, so the price is unknown here — check it on the card before entering.">0.5 assumed · price ?</span>` : ''}${buildBookPlacementControl(f, kind, dir)}</div>
           <div class="ctrl-overonly-note" title="Pick6 posts ${full} More-only. The OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; there is no under side to take.">↑ More-only — the OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; the confidence shown is the model's chance of that exact outcome, read against the multiplier.</div>
           ${mlean ? buildLeanFactorBlock(mlean.reasons, mlean.lean) : ''}
           ${mlean ? `<div class="lean-verdict ${mlean.lean === 'over' ? 'over' : 'none'}">${mlean.verdict}</div>` : noReadNote(`${full.toLowerCase()} (needs 3+ fights of history)`)}
@@ -27476,6 +27479,21 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
             map[n].line_p6_sub = f.line_sub;
             map[n].p6_sub_mult = f.sub_mult ?? null;
             map[n].sub_under_available = f.sub_under_available ?? null;
+        }
+        // MODEL v48 (2026-09-17): Pick6 posts EVERY fighter on its UFC board at 0.5 on
+        // both the Knockouts and Submissions tabs, More-only. When the crawl brought
+        // the fighter's other Pick6 lines but no method line (the capture is still
+        // being fixed), assume the 0.5 so the KO / SUB panels, the picker and the
+        // ledgers are usable now; the multiplier stays unknown until captured, and
+        // the panel says so. The flag keeps an assumed line out of the lines rail.
+        const onP6 = map[n].line_p6 != null || map[n].line_p6_ss != null || map[n].line_p6_td != null;
+        if (onP6 && map[n].line_p6_ko == null) {
+            map[n].line_p6_ko = 0.5;
+            map[n].p6_ko_assumed = true;
+        }
+        if (onP6 && map[n].line_p6_sub == null) {
+            map[n].line_p6_sub = 0.5;
+            map[n].p6_sub_assumed = true;
         }
         if (f.ss_over_odds != null)
             map[n].ss_over_odds = f.ss_over_odds;
@@ -31898,6 +31916,10 @@ function initAnalyzerCore() {
         const el = document.getElementById('p6CrawlDebug');
         if (!el)
             return;
+        if (!/p6diag/.test(location.hash)) {
+            el.style.display = 'none';
+            return;
+        }
         try {
             const raw = (await storageGet(['pick6_crawl_debug_v1'])).pick6_crawl_debug_v1;
             const recs = Array.isArray(raw) ? raw : raw ? [raw] : [];

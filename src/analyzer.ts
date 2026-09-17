@@ -118,7 +118,7 @@ interface EffectiveLean extends LeanResult {
 }
 interface UFCStatsData { name: string; fetchedAt: number; careerStats: CareerStats; fightHistory: UFCFightHistory[]; detailUrl: string }
 interface NameCandidate { char: string; first: string; last: string }
-interface AnalyzerFighter { name: string; line_p6?: number|null; line_p6_ss?: number|null; line_p6_td?: number|null; line_p6_ft?: number|null; line_p6_ctrl?: number|null; line_p6_ko?: number|null; p6_ko_mult?: number|null; ko_under_available?: boolean|null; line_p6_sub?: number|null; p6_sub_mult?: number|null; sub_under_available?: boolean|null; line_ud?: number|null; line_ud_ss?: number|null; line_ud_ss_r1?: number|null; line_ud_ss_body?: number|null; line_ud_ss_leg?: number|null; line_ud_td?: number|null; line_ud_ft?: number|null; line_ud_ctrl?: number|null; line_betr?: number|null; line_betr_ss?: number|null; line_betr_td?: number|null; line_betr_ft?: number|null; line_betr_ctrl?: number|null; line_pp?: number|null; line_pp_ss?: number|null; line_pp_ss_r1?: number|null; line_pp_ss_body?: number|null; line_pp_ss_leg?: number|null; line_pp_td?: number|null; line_pp_ft?: number|null; line_pp_ctrl?: number|null; line_pp_kd?: number|null; kd_under_available?: boolean|null; line_dk_ss?: number|null; line_dk_ss_r1?: number|null; line_dk_td?: number|null; line_dk_ft?: number|null; line_dk_ctrl?: number|null; ss_over_odds?: number|null; ss_under_odds?: number|null; ss_r1_over_odds?: number|null; ss_r1_under_odds?: number|null; td_over_odds?: number|null; td_under_odds?: number|null; ft_over_odds?: number|null; ft_under_odds?: number|null; ctrl_over_odds?: number|null; ctrl_under_odds?: number|null; ctrl_under_available?: boolean|null; ss_under_available?: boolean|null; td_under_available?: boolean|null; fp_under_available?: boolean|null; ud_ss_over_avail?: boolean|null; ud_ss_under_avail?: boolean|null; ud_td_over_avail?: boolean|null; ud_td_under_avail?: boolean|null; ud_ft_over_avail?: boolean|null; ud_ft_under_avail?: boolean|null; betr_fp_over_avail?: boolean|null; betr_fp_under_avail?: boolean|null; betr_ss_over_avail?: boolean|null; betr_ss_under_avail?: boolean|null; betr_td_over_avail?: boolean|null; betr_td_under_avail?: boolean|null; betr_ft_over_avail?: boolean|null; betr_ft_under_avail?: boolean|null; moneyline?: number|null; opponent?: string|null; db: FighterDB; lean: LeanResult; lean_ss?: LeanResult|null; lean_ss_r1?: LeanResult|null; lean_td?: LeanResult|null; lean_ft?: LeanResult|null; lean_ctrl?: LeanResult|null; lean_kd?: LeanResult|null; lean_ko?: LeanResult|null; lean_sub?: LeanResult|null }
+interface AnalyzerFighter { name: string; line_p6?: number|null; line_p6_ss?: number|null; line_p6_td?: number|null; line_p6_ft?: number|null; line_p6_ctrl?: number|null; line_p6_ko?: number|null; p6_ko_mult?: number|null; ko_under_available?: boolean|null; p6_ko_assumed?: boolean; line_p6_sub?: number|null; p6_sub_mult?: number|null; sub_under_available?: boolean|null; p6_sub_assumed?: boolean; line_ud?: number|null; line_ud_ss?: number|null; line_ud_ss_r1?: number|null; line_ud_ss_body?: number|null; line_ud_ss_leg?: number|null; line_ud_td?: number|null; line_ud_ft?: number|null; line_ud_ctrl?: number|null; line_betr?: number|null; line_betr_ss?: number|null; line_betr_td?: number|null; line_betr_ft?: number|null; line_betr_ctrl?: number|null; line_pp?: number|null; line_pp_ss?: number|null; line_pp_ss_r1?: number|null; line_pp_ss_body?: number|null; line_pp_ss_leg?: number|null; line_pp_td?: number|null; line_pp_ft?: number|null; line_pp_ctrl?: number|null; line_pp_kd?: number|null; kd_under_available?: boolean|null; line_dk_ss?: number|null; line_dk_ss_r1?: number|null; line_dk_td?: number|null; line_dk_ft?: number|null; line_dk_ctrl?: number|null; ss_over_odds?: number|null; ss_under_odds?: number|null; ss_r1_over_odds?: number|null; ss_r1_under_odds?: number|null; td_over_odds?: number|null; td_under_odds?: number|null; ft_over_odds?: number|null; ft_under_odds?: number|null; ctrl_over_odds?: number|null; ctrl_under_odds?: number|null; ctrl_under_available?: boolean|null; ss_under_available?: boolean|null; td_under_available?: boolean|null; fp_under_available?: boolean|null; ud_ss_over_avail?: boolean|null; ud_ss_under_avail?: boolean|null; ud_td_over_avail?: boolean|null; ud_td_under_avail?: boolean|null; ud_ft_over_avail?: boolean|null; ud_ft_under_avail?: boolean|null; betr_fp_over_avail?: boolean|null; betr_fp_under_avail?: boolean|null; betr_ss_over_avail?: boolean|null; betr_ss_under_avail?: boolean|null; betr_td_over_avail?: boolean|null; betr_td_under_avail?: boolean|null; betr_ft_over_avail?: boolean|null; betr_ft_under_avail?: boolean|null; moneyline?: number|null; opponent?: string|null; db: FighterDB; lean: LeanResult; lean_ss?: LeanResult|null; lean_ss_r1?: LeanResult|null; lean_td?: LeanResult|null; lean_ft?: LeanResult|null; lean_ctrl?: LeanResult|null; lean_kd?: LeanResult|null; lean_ko?: LeanResult|null; lean_sub?: LeanResult|null }
 
 function createEmptyLean(verdict = ''): LeanResult {
   return { lean: 'none', conf: 0, reasons: [], verdict };
@@ -15369,8 +15369,10 @@ const LINE_STAT_ACCESSORS: Array<[string, string, (f: AnalyzerFighter) => number
   ['p6',   'td',    f => f.line_p6_td],
   ['p6',   'ft',    f => f.line_p6_ft],
   ['p6',   'ctrl',  f => f.line_p6_ctrl],
-  ['p6',   'ko',    f => f.line_p6_ko],
-  ['p6',   'sub',   f => f.line_p6_sub],
+  // Assumed 0.5s (no capture yet) are not lines the book posted to us: keep them
+  // out of coverage, baselines and the movers board.
+  ['p6',   'ko',    f => f.p6_ko_assumed ? null : f.line_p6_ko],
+  ['p6',   'sub',   f => f.p6_sub_assumed ? null : f.line_p6_sub],
   ['ud',   'fp',    f => f.line_ud],
   ['ud',   'ss',    f => f.line_ud_ss],
   ['ud',   'ss_r1', f => f.line_ud_ss_r1],
@@ -22254,7 +22256,7 @@ function buildSidePicker(f: AnalyzerFighter, source: string, leanDir: string | n
       : best.book
         ? `${LEAN_BOOK_LABEL[best.book] || best.book} ${best.line}`
         : 'no book posts this side — queue it anyway and enter it wherever you have it';
-    const tip = `${inSlate ? 'Remove from' : 'Add to'} My Slate: ${prettyName(f.name)} ${dir.toUpperCase()} ${pick.line ?? '—'} ${pick.statLabel} · ${where}${isLean ? ' · model leans THIS side' : ' · opposite the model lean'}`;
+    const tip = `${inSlate ? 'Remove from' : 'Add to'} My Slate: ${prettyName(f.name)} ${dir.toUpperCase()} ${pick.line ?? '—'} ${pick.statLabel} · ${where}${isLean ? ' · model leans THIS side' : leanDir ? ' · opposite the model lean' : ' · no model lean here'}`;
     return `<button class="side-pick-btn ${dir}${inSlate ? ' on' : ''}${isLean ? ' is-lean' : ''}${takesIt ? '' : ' noBook'}" data-slate-key="${key.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}">${dir === 'over' ? '▲' : '▼'}${inSlate ? '<i>✓</i>' : ''}</button>`;
   };
   return `<span class="side-pick" title="${bookOverride ? `Queue either side of this book's line — ${LEAN_BOOK_LABEL[bookOverride] || bookOverride} specifically` : "Queue either side of this prop — the model's lean is highlighted, but you can take the other side"}">${one('over')}${one('under')}</span>`;
@@ -25487,7 +25489,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const movCell = (kind: 'ko' | 'sub'): string => {
     if (!showSource('p6')) return '';
     const line = kind === 'ko' ? f.line_p6_ko : f.line_p6_sub;
-    if (line == null) return '';
+    if (line == null || (kind === 'ko' ? f.p6_ko_assumed : f.p6_sub_assumed)) return '';
     const mult = kind === 'ko' ? f.p6_ko_mult : f.p6_sub_mult;
     const less = kind === 'ko' ? f.ko_under_available : f.sub_under_available;
     const hist = (db.history || []).filter(h => h.result === 'win' || h.result === 'loss');
@@ -26919,11 +26921,12 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     const mlean = kind === 'ko' ? f.lean_ko : f.lean_sub;
     if (line == null && !mlean) return '';
     const mult = kind === 'ko' ? f.p6_ko_mult : f.p6_sub_mult;
+    const assumed = kind === 'ko' ? !!f.p6_ko_assumed : !!f.p6_sub_assumed;
     const dir = mlean && mlean.lean === 'over' ? 'over' : null;
     const label = kind === 'ko' ? 'KO' : 'SUB';
     const full = kind === 'ko' ? 'Knockouts' : 'Submissions';
     return `<div class="detail-panel">
-          <div class="detail-panel-title">${label} ${mlean ? 'Lean' : 'Line'}${dir ? ` <span class="lean-verdict over" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">▲ OVER ${mlean?.conf ?? 0}%</span>` : ''} · P6: ${line ?? '—'}${mult != null ? ` <span class="mov-mult${mult >= 1 ? ' boost' : ''}" title="Pick6's per-pick multiplier — the price of this prop">${mult}x</span>` : ''}${buildBookPlacementControl(f, kind, dir)}</div>
+          <div class="detail-panel-title">${label} ${mlean ? 'Lean' : 'Line'}${dir ? ` <span class="lean-verdict over" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">▲ OVER ${mlean?.conf ?? 0}%</span>` : ''} · P6: ${line ?? '—'}${mult != null ? ` <span class="mov-mult${mult >= 1 ? ' boost' : ''}" title="Pick6's per-pick multiplier — the price of this prop">${mult}x</span>` : assumed ? ` <span class="mov-mult" title="Pick6 posts every fighter at 0.5 on the ${full} tab; the multiplier was not captured on the last fetch, so the price is unknown here — check it on the card before entering.">0.5 assumed · price ?</span>` : ''}${buildBookPlacementControl(f, kind, dir)}</div>
           <div class="ctrl-overonly-note" title="Pick6 posts ${full} More-only. The OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; there is no under side to take.">↑ More-only — the OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; the confidence shown is the model's chance of that exact outcome, read against the multiplier.</div>
           ${mlean ? buildLeanFactorBlock(mlean.reasons, mlean.lean) : ''}
           ${mlean ? `<div class="lean-verdict ${mlean.lean === 'over' ? 'over' : 'none'}">${mlean.verdict}</div>` : noReadNote(`${full.toLowerCase()} (needs 3+ fights of history)`)}
@@ -27657,9 +27660,11 @@ interface MergedLineEntry {
   line_p6_ko?: number | null;
   p6_ko_mult?: number | null;
   ko_under_available?: boolean | null;
+  p6_ko_assumed?: boolean;
   line_p6_sub?: number | null;
   p6_sub_mult?: number | null;
   sub_under_available?: boolean | null;
+  p6_sub_assumed?: boolean;
   line_ud: number | null;
   betr_fp_over_avail?: boolean | null;
   betr_fp_under_avail?: boolean | null;
@@ -27921,6 +27926,15 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
     map[n].line_p6_ctrl = f.line_ctrl ?? null;
     if (f.line_ko  != null) { map[n].line_p6_ko  = f.line_ko;  map[n].p6_ko_mult  = f.ko_mult  ?? null; map[n].ko_under_available  = f.ko_under_available  ?? null; }
     if (f.line_sub != null) { map[n].line_p6_sub = f.line_sub; map[n].p6_sub_mult = f.sub_mult ?? null; map[n].sub_under_available = f.sub_under_available ?? null; }
+    // MODEL v48 (2026-09-17): Pick6 posts EVERY fighter on its UFC board at 0.5 on
+    // both the Knockouts and Submissions tabs, More-only. When the crawl brought
+    // the fighter's other Pick6 lines but no method line (the capture is still
+    // being fixed), assume the 0.5 so the KO / SUB panels, the picker and the
+    // ledgers are usable now; the multiplier stays unknown until captured, and
+    // the panel says so. The flag keeps an assumed line out of the lines rail.
+    const onP6 = map[n].line_p6 != null || map[n].line_p6_ss != null || map[n].line_p6_td != null;
+    if (onP6 && map[n].line_p6_ko == null)  { map[n].line_p6_ko  = 0.5; map[n].p6_ko_assumed  = true; }
+    if (onP6 && map[n].line_p6_sub == null) { map[n].line_p6_sub = 0.5; map[n].p6_sub_assumed = true; }
     if (f.ss_over_odds != null) map[n].ss_over_odds = f.ss_over_odds;
     if (f.ss_under_odds != null) map[n].ss_under_odds = f.ss_under_odds;
     if (f.td_over_odds != null) map[n].td_over_odds = f.td_over_odds;
@@ -32200,6 +32214,7 @@ function initAnalyzerCore(): void {
   const renderP6CrawlDebug = async (): Promise<void> => {
     const el = document.getElementById('p6CrawlDebug');
     if (!el) return;
+    if (!/p6diag/.test(location.hash)) { el.style.display = 'none'; return; }
     try {
       const raw = (await storageGet<{ pick6_crawl_debug_v1?: any }>(['pick6_crawl_debug_v1'])).pick6_crawl_debug_v1;
       const recs: any[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
