@@ -40514,6 +40514,161 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   padding: 5px 8px 1px;
 }
 
+/* ═══ GLOW-UP 397 · THE FINE PRINT (2026-09-17) ═══════════════════════════
+   Twenty-second visual pass. The sign-offs (393 TALLY, 396 MIX) state what
+   a card is; this pass states the things a bettor only finds in the
+   tooltips: how many results were decided inside two points, whether a
+   result has flipped since it was graded, how many slips are void, which
+   slips are still alive on fight night and which are dead with legs left
+   to play, and - on the live card - how many of the model's projections
+   sit with the side you hold. Every token is gated on the card (or the
+   ledger) containing at least one of the thing, so a zero never becomes
+   furniture (385 L1's lesson). Same contract as 376-396: CSS only, the
+   counter on a never-hidden child, one increment per element, no new
+   colour meaning (amber = caution, green/red = outcome, accent = chrome).
+   No new pseudo-elements taken. */
+
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner { counter-reset: row hit miss pend fight staked hedged clvn clvbeat close flip; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner { counter-reset: slip cashed bust open priced sharedlegs exposed killers early close voidn alive dead; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr { counter-reset: lrow lhit lmiss lpend card lstaked lhedged lclvn lclvbeat lclose lflip; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr { counter-reset: lslip lcashed lbust lopen card lpriced lshared learly llegs lclose lvoid lalive ldead; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-body { counter-reset: bk_p6 bk_ud bk_pp bk_betr bk_dk st_fp st_ss st_ss_r1 st_td st_ctrl st_kd st_ft sd_ov sd_un mwith magainst; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-body { counter-reset: bk_p6 bk_ud bk_pp bk_betr bk_dk st_fp st_ss st_ss_r1 st_td st_ctrl st_kd st_ft sd_ov sd_un legs mwith magainst; }
+
+/* ── L1 · THE CLOSE CALLS (PLACED) ─────────────────────────────────────────
+   A margin inside two points either way (375's "the read was right and the
+   number was the whole difference") takes a dotted underline in its own
+   outcome colour, and the card counts them: TALLY · … · 6 CLOSE. The
+   margin is a descendant of the actual cell, not the cell, so it is free
+   to carry its own counter. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-margin[title*="Inside two points"] {
+  counter-increment: close lclose;
+  text-decoration: underline dotted;
+  text-decoration-color: currentColor;
+  text-underline-offset: 2px;
+}
+
+/* ── L2 · A RESULT THAT FLIPPED ────────────────────────────────────────────
+   .has-flip marks an actual whose fresh archive verdict differs from the
+   one this row was graded on - the one case where a settled row may be
+   wrong. The card counts them (· 1 FLIPPED, gated) and its YOU record chip
+   takes a dashed amber underline: caution, the record above may not be
+   the record. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-actual.has-flip { counter-increment: flip lflip; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-actual.has-flip) .plg-ev-head .plg-ev-record:not(.board) {
+  text-decoration: underline dashed rgba(var(--lg-warn), 0.85);
+  text-underline-offset: 3px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-margin[title*="Inside two points"])::after { content: 'TALLY · ' counter(row) ' LEGS · ' counter(fight) ' FIGHTS · ' counter(hit) ' HIT · ' counter(miss) ' MISS · ' counter(pend) ' OPEN · ' counter(staked) ' STAKED · ' counter(hedged) ' HEDGED · CLV ' counter(clvbeat) '/' counter(clvn) ' · ' counter(close) ' CLOSE'; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-actual.has-flip)::after { content: 'TALLY · ' counter(row) ' LEGS · ' counter(fight) ' FIGHTS · ' counter(hit) ' HIT · ' counter(miss) ' MISS · ' counter(pend) ' OPEN · ' counter(staked) ' STAKED · ' counter(hedged) ' HEDGED · CLV ' counter(clvbeat) '/' counter(clvn) ' · ' counter(flip) ' FLIPPED'; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-margin[title*="Inside two points"]):has(.plg-actual.has-flip)::after { content: 'TALLY · ' counter(row) ' LEGS · ' counter(fight) ' FIGHTS · ' counter(hit) ' HIT · ' counter(miss) ' MISS · ' counter(pend) ' OPEN · ' counter(staked) ' STAKED · ' counter(hedged) ' HEDGED · CLV ' counter(clvbeat) '/' counter(clvn) ' · ' counter(close) ' CLOSE' ' · ' counter(flip) ' FLIPPED'; }
+
+/* ── L3 · VOID SLIPS ARE COUNTED ───────────────────────────────────────────
+   A void slip is a slip (393 counts it) but neither cashed, bust nor open,
+   so the tally's parts never summed to SLIPS on a card with one. Now they
+   do: · 1 VOID, gated on the card having one. The legs block of a void slip
+   carries no other counter (its outcome is "void"), so it takes this one. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay.is-void > .plp-legs { counter-increment: voidn lvoid; }
+
+/* ── L4 · ALIVE AND DEAD ON FIGHT NIGHT ────────────────────────────────────
+   While a card is grading, an OPEN slip with a leg already banked is
+   ALIVE and a BUST slip with legs still to play is DEAD (380 L1 breathes
+   the chip). The tally says how many of each - 3 OPEN · 2 ALIVE reads
+   "two of the three have started cashing" - only while the card has
+   either. The status chip is a child of the head (the head carries the
+   slip counter) so it is free. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head > .plg-status.alive { counter-increment: alive lalive; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head > .plg-status.dead  { counter-increment: dead ldead; }
+
+/* ── L8 · THE CLOSE CALLS (PARLAY) ─────────────────────────────────────────
+   Slip legs carry the actual on the stat plate with "covered by 1.5" /
+   "short by 0.5" in the tooltip. The same inside-two-points family as L1
+   (0-2.x, 2.5 excluded), same dotted mark on the actual, counted into the
+   slip card's tally. The actual is the plate's child; the plate carries
+   the stat counter (396 L2), so the child takes this one. */
+.best-picks-section[data-section-id="parlay-ledger"] .bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"]) > .bps-actual {
+  counter-increment: close lclose;
+  text-decoration: underline dotted;
+  text-decoration-color: currentColor;
+  text-underline-offset: 1px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"]))::after { content: 'TALLY · ' counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN · ' counter(priced) ' PRICED · ' counter(sharedlegs) ' SHARED · ' counter(early) ' EARLY · ' counter(exposed) ' EXPOSED · ' counter(killers) ' KILLERS' ' · ' counter(close) ' CLOSE'; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-parlay.is-void)::after { content: 'TALLY · ' counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN · ' counter(priced) ' PRICED · ' counter(sharedlegs) ' SHARED · ' counter(early) ' EARLY · ' counter(exposed) ' EXPOSED · ' counter(killers) ' KILLERS' ' · ' counter(voidn) ' VOID'; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plg-status.alive, .plg-status.dead)::after { content: 'TALLY · ' counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN · ' counter(priced) ' PRICED · ' counter(sharedlegs) ' SHARED · ' counter(early) ' EARLY · ' counter(exposed) ' EXPOSED · ' counter(killers) ' KILLERS' ' · ' counter(alive) ' ALIVE · ' counter(dead) ' DEAD'; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"])):has(.plp-parlay.is-void)::after { content: 'TALLY · ' counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN · ' counter(priced) ' PRICED · ' counter(sharedlegs) ' SHARED · ' counter(early) ' EARLY · ' counter(exposed) ' EXPOSED · ' counter(killers) ' KILLERS' ' · ' counter(close) ' CLOSE' ' · ' counter(voidn) ' VOID'; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"])):has(.plg-status.alive, .plg-status.dead)::after { content: 'TALLY · ' counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN · ' counter(priced) ' PRICED · ' counter(sharedlegs) ' SHARED · ' counter(early) ' EARLY · ' counter(exposed) ' EXPOSED · ' counter(killers) ' KILLERS' ' · ' counter(close) ' CLOSE' ' · ' counter(alive) ' ALIVE · ' counter(dead) ' DEAD'; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-parlay.is-void):has(.plg-status.alive, .plg-status.dead)::after { content: 'TALLY · ' counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN · ' counter(priced) ' PRICED · ' counter(sharedlegs) ' SHARED · ' counter(early) ' EARLY · ' counter(exposed) ' EXPOSED · ' counter(killers) ' KILLERS' ' · ' counter(voidn) ' VOID' ' · ' counter(alive) ' ALIVE · ' counter(dead) ' DEAD'; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"])):has(.plp-parlay.is-void):has(.plg-status.alive, .plg-status.dead)::after { content: 'TALLY · ' counter(slip) ' SLIPS · ' counter(cashed) ' CASHED · ' counter(bust) ' BUST · ' counter(open) ' OPEN · ' counter(priced) ' PRICED · ' counter(sharedlegs) ' SHARED · ' counter(early) ' EARLY · ' counter(exposed) ' EXPOSED · ' counter(killers) ' KILLERS' ' · ' counter(close) ' CLOSE' ' · ' counter(voidn) ' VOID' ' · ' counter(alive) ' ALIVE · ' counter(dead) ' DEAD'; }
+
+/* ── L5 · WHAT AN ALIVE SLIP HAS BANKED, WHAT A DEAD ONE HAS LEFT ──────────
+   On an ALIVE slip the legs already hit are banked - their names take the
+   outcome green, so the eye reads at once which legs are done and which
+   still decide it. On a DEAD slip the legs still pending no longer matter
+   (382 L9 already dims every non-miss leg): their names are struck. Both
+   are fight-night-only surfaces; the first live look is Saturday. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(> .plp-head > .plg-status.alive) .plp-leg:has(> .plp-mini.hit) > .plp-who { color: rgb(var(--lg-pos)); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(> .plp-head > .plg-status.dead) .plp-leg:has(> .plp-mini.pending) > .plp-who {
+  text-decoration: line-through;
+  text-decoration-color: rgba(var(--lg-ink), 0.55);
+}
+
+/* ── L6 · THE MODEL'S SIDE, COUNTED ────────────────────────────────────────
+   On the live card every projected stat says in its tooltip whether the
+   model sits on your side of the line you hold or against it. The cell
+   itself stays uncoloured (its renderer's rule: a chip carrying two
+   signals must not let them disagree) - but the card's MIX line may count:
+   · MODEL 9 WITH · 4 AGAINST, gated on the card carrying a projection at
+   all (settled cards carry actuals instead). The projection is the plate's
+   child; the plate has the stat counter. Both ledgers share the renderer. */
+.best-picks-section[data-section-id="placed-ledger"] .bps-stat.has-proj[title*="on your side"] > .bps-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-stat.has-proj[title*="on your side"] > .bps-proj { counter-increment: mwith; }
+.best-picks-section[data-section-id="placed-ledger"] .bps-stat.has-proj[title*="against your side"] > .bps-proj,
+.best-picks-section[data-section-id="parlay-ledger"] .bps-stat.has-proj[title*="against your side"] > .bps-proj { counter-increment: magainst; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-body:has(.bps-proj)::after { content: 'MIX · ' 'P6 ' counter(bk_p6) ' · ''UD ' counter(bk_ud) ' · ''PP ' counter(bk_pp) ' · ''BETR ' counter(bk_betr) ' · ''DK ' counter(bk_dk) ' · ' 'FP ' counter(st_fp) ' · ''SS ' counter(st_ss) ' · ''R1SS ' counter(st_ss_r1) ' · ''TD ' counter(st_td) ' · ''CTRL ' counter(st_ctrl) ' · ''KD ' counter(st_kd) ' · ''FT ' counter(st_ft) ' · ▲ ' counter(sd_ov) ' · ▼ ' counter(sd_un) ' · MODEL ' counter(mwith) ' WITH · ' counter(magainst) ' AGAINST'; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-body:has(.bps-proj)::after { content: 'MIX · ' counter(legs) ' LEGS · ' 'P6 ' counter(bk_p6) ' · ''UD ' counter(bk_ud) ' · ''PP ' counter(bk_pp) ' · ''BETR ' counter(bk_betr) ' · ''DK ' counter(bk_dk) ' · ' 'FP ' counter(st_fp) ' · ''SS ' counter(st_ss) ' · ''R1SS ' counter(st_ss_r1) ' · ''TD ' counter(st_td) ' · ''CTRL ' counter(st_ctrl) ' · ''KD ' counter(st_kd) ' · ''FT ' counter(st_ft) ' · ▲ ' counter(sd_ov) ' · ▼ ' counter(sd_un) ' · MODEL ' counter(mwith) ' WITH · ' counter(magainst) ' AGAINST'; }
+
+/* ── L7 · THE FINE PRINT UNDER MORE CONTRAST ───────────────────────────────
+   390 L7 lifted the quiet rings; the sign-offs, the MIX line, the row and
+   slip numbers and the foot were written after it at .28-.42 ink. Under
+   prefers-contrast: more they read at .85. */
+@media (prefers-contrast: more) {
+  .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner::after, .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner::after,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-ev-body::after,  .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-body::after,
+  .best-picks-section[data-section-id="placed-ledger"] .lgr::after,          .best-picks-section[data-section-id="parlay-ledger"] .lgr::after,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead) > .plc-gap::after, .best-picks-section[data-section-id="parlay-ledger"] .plp-head::after,
+  .best-picks-section[data-section-id="placed-ledger"] .plg-margin { color: rgba(var(--lg-ink), 0.85) !important; }
+}
+
+/* ── L9 · ONE LEG FROM CASHING ─────────────────────────────────────────────
+   An ALIVE slip with exactly one leg still pending is one result from
+   paying. That leg's disc takes an accent ring (chrome, not a verdict) and
+   its name full ink. "Exactly one" without nesting :has(): the pending
+   disc whose leg has no pending leg before it and none after it. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(> .plp-head > .plg-status.alive) .plp-leg:not(.plp-leg:has(> .plp-mini.pending) ~ .plp-leg):not(:has(~ .plp-leg > .plp-mini.pending)) > .plp-mini.pending {
+  outline: 1px solid rgba(var(--lg-accent), 0.85);
+  outline-offset: 2px;
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:has(> .plp-head > .plg-status.alive) .plp-leg:not(.plp-leg:has(> .plp-mini.pending) ~ .plp-leg):not(:has(~ .plp-leg > .plp-mini.pending)):has(> .plp-mini.pending) > .plp-who {
+  color: rgb(var(--lg-ink));
+  font-weight: 700;
+}
+
+/* ── L10 · THE FEET RESTATED ───────────────────────────────────────────────
+   The ledger foot (393 L6) gains the same gated tokens as the cards: the
+   placed foot CLOSE and FLIPPED, the parlay foot CLOSE, VOID, ALIVE and
+   DEAD - each only while the ledger holds one. Same recount under a filter
+   (a hidden row increments nothing). */
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-margin[title*="Inside two points"])::after { content: counter(lrow) ' LEGS · ' counter(lhit) ' HIT · ' counter(lmiss) ' MISS · ' counter(lpend) ' OPEN · ' counter(lstaked) ' STAKED · ' counter(lhedged) ' HEDGED · CLV ' counter(lclvbeat) '/' counter(lclvn) ' · ' counter(lclose) ' CLOSE'; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-actual.has-flip)::after { content: counter(lrow) ' LEGS · ' counter(lhit) ' HIT · ' counter(lmiss) ' MISS · ' counter(lpend) ' OPEN · ' counter(lstaked) ' STAKED · ' counter(lhedged) ' HEDGED · CLV ' counter(lclvbeat) '/' counter(lclvn) ' · ' counter(lflip) ' FLIPPED'; }
+.best-picks-section[data-section-id="placed-ledger"] .lgr:has(.plg-margin[title*="Inside two points"]):has(.plg-actual.has-flip)::after { content: counter(lrow) ' LEGS · ' counter(lhit) ' HIT · ' counter(lmiss) ' MISS · ' counter(lpend) ' OPEN · ' counter(lstaked) ' STAKED · ' counter(lhedged) ' HEDGED · CLV ' counter(lclvbeat) '/' counter(lclvn) ' · ' counter(lclose) ' CLOSE' ' · ' counter(lflip) ' FLIPPED'; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"]))::after { content: counter(lslip) ' SLIPS · ' counter(llegs) ' LEGS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN · ' counter(lpriced) ' PRICED · ' counter(lshared) ' SHARED · ' counter(learly) ' EARLY' ' · ' counter(lclose) ' CLOSE'; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plp-parlay.is-void)::after { content: counter(lslip) ' SLIPS · ' counter(llegs) ' LEGS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN · ' counter(lpriced) ' PRICED · ' counter(lshared) ' SHARED · ' counter(learly) ' EARLY' ' · ' counter(lvoid) ' VOID'; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plg-status.alive, .plg-status.dead)::after { content: counter(lslip) ' SLIPS · ' counter(llegs) ' LEGS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN · ' counter(lpriced) ' PRICED · ' counter(lshared) ' SHARED · ' counter(learly) ' EARLY' ' · ' counter(lalive) ' ALIVE · ' counter(ldead) ' DEAD'; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"])):has(.plp-parlay.is-void)::after { content: counter(lslip) ' SLIPS · ' counter(llegs) ' LEGS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN · ' counter(lpriced) ' PRICED · ' counter(lshared) ' SHARED · ' counter(learly) ' EARLY' ' · ' counter(lclose) ' CLOSE' ' · ' counter(lvoid) ' VOID'; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"])):has(.plg-status.alive, .plg-status.dead)::after { content: counter(lslip) ' SLIPS · ' counter(llegs) ' LEGS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN · ' counter(lpriced) ' PRICED · ' counter(lshared) ' SHARED · ' counter(learly) ' EARLY' ' · ' counter(lclose) ' CLOSE' ' · ' counter(lalive) ' ALIVE · ' counter(ldead) ' DEAD'; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.plp-parlay.is-void):has(.plg-status.alive, .plg-status.dead)::after { content: counter(lslip) ' SLIPS · ' counter(llegs) ' LEGS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN · ' counter(lpriced) ' PRICED · ' counter(lshared) ' SHARED · ' counter(learly) ' EARLY' ' · ' counter(lvoid) ' VOID' ' · ' counter(lalive) ' ALIVE · ' counter(ldead) ' DEAD'; }
+.best-picks-section[data-section-id="parlay-ledger"] .lgr:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"])):has(.plp-parlay.is-void):has(.plg-status.alive, .plg-status.dead)::after { content: counter(lslip) ' SLIPS · ' counter(llegs) ' LEGS · ' counter(lcashed) ' CASHED · ' counter(lbust) ' BUST · ' counter(lopen) ' OPEN · ' counter(lpriced) ' PRICED · ' counter(lshared) ' SHARED · ' counter(learly) ' EARLY' ' · ' counter(lclose) ' CLOSE' ' · ' counter(lvoid) ' VOID' ' · ' counter(lalive) ' ALIVE · ' counter(ldead) ' DEAD'; }
+
 </style>
 </head>
 <body>
