@@ -32209,7 +32209,7 @@ function initAnalyzerCore(): void {
         const when = new Date(Number(d.at)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const ko = Number(d.ko) || 0, sub = Number(d.sub) || 0;
         const strip = d.stage === 'strip' ? ` · tabs: <b>${Array.isArray(d.strip) && d.strip.length ? d.strip.join(' | ') : '(none)'}</b>` : '';
-        const card = d.sample && d.sample.card ? ` · card: <b>${String(d.sample.card).replace(/</g, '&lt;').slice(0, 150)}</b>` : '';
+        const card = d.sample && d.sample.card ? ` · aria: <b>${String(d.sample.name || '').replace(/</g, '&lt;')}</b> · card: <b>${String(d.sample.card).replace(/</g, '&lt;').slice(0, 150)}</b>` : '';
         return `P6 <b>${when}</b> ${String(d.stage || '')} · ${String(d.url || '').replace(/^https?:\/\/pick6\.draftkings\.com/, '').slice(0, 50)}${strip} · fp ${d.fp ?? 0} ss ${d.ss ?? 0} td ${d.td ?? 0} ctrl ${d.ctrl ?? 0} <span class="${ko ? 'good' : 'bad'}">ko ${ko}</span> <span class="${sub ? 'good' : 'bad'}">sub ${sub}</span>${card}`;
       });
       el.innerHTML = lines.join('<br>');
