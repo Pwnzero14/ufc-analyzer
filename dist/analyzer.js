@@ -2631,6 +2631,11 @@ function tdUnderBookOffered(f, book) {
 // pick-em rules (shouldSkipFpSideForFighter) and the per-book availability flags
 // the scrapers record. Unknown (null) flags fail OPEN, like the board does.
 function sideOfferedOnBook(f, source, dir, book) {
+    // A DK side at -300 or worse is chalk, not a number worth a bet - the same
+    // rule Best Picks applies through leanBestBook. Without it a middle or a
+    // BEST chip could point at a side priced past any value.
+    if (book === 'draftkings_sportsbook' && dkSideChalk(f, source, dir))
+        return false;
     if (source === 'fp') {
         if (shouldSkipFpSideForFighter(f, 'fp', dir, book))
             return false;
