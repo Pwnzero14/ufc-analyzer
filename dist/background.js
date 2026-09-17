@@ -238,6 +238,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             }
         }
     }
+    else if (request.type === 'PICK6_CRAWL_DEBUG') {
+        // Diagnostic record for the analyzer header (method-of-victory rollout, 2026-09-17).
+        chrome.storage.local.set({ pick6_crawl_debug_v1: request.data || null }, () => { });
+    }
     else if (request.type === 'PICK6_PICK_GROUP_DETECTED') {
         // Cache the pickGroup so auto-fetch can construct working URLs (the bare /category/N URLs
         // redirect to the DK homepage without pickGroup). Updates only if changed to avoid noise.

@@ -605,6 +605,7 @@ async function scrapePick6AllStats() {
                     .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
                     .filter((t) => t.length > 1 && t.length <= 30 && /strike|takedown|knock|submis|fantasy|time|control/i.test(t));
                 log('pick6', `Tab strip: ${Array.from(new Set(strip)).join(' | ') || '(none found)'}`);
+                window.__p6TabStrip = Array.from(new Set(strip)).slice(0, 12);
             }
             catch { /* diagnostic only */ }
             if (coverage.koCount < 2 && await clickButtonByLabelsWhenReady('pick6', ['knockouts', 'knockout'], 900, 4000)) {
@@ -644,6 +645,18 @@ async function scrapePick6AllStats() {
                 // be checked against the site without opening storage.
                 const mov = merged.filter((f) => f.line_ko != null || f.line_sub != null).map((f) => `${f.name}: ko=${f.line_ko ?? '-'}${f.ko_mult != null ? '@' + f.ko_mult + 'x' : ''} sub=${f.line_sub ?? '-'}${f.sub_mult != null ? '@' + f.sub_mult + 'x' : ''}`);
                 log('pick6', `Method of victory captured for ${mov.length} fighters${mov.length ? ': ' + mov.slice(0, 6).join('; ') : ''}`);
+                // Persist the diagnostic: the tab is closed by the service worker before a
+                // human can read its console, so the analyzer shows this line instead.
+                try {
+                    chrome.runtime.sendMessage({ type: 'PICK6_CRAWL_DEBUG', data: {
+                            at: Date.now(), url: location.href,
+                            strip: window.__p6TabStrip || [],
+                            fighters: coverage.total, fp: coverage.fpCount, ss: coverage.ssCount, td: coverage.tdCount, ctrl: coverage.ctrlCount,
+                            ko: coverage.koCount, sub: coverage.subCount,
+                            mov: mov.slice(0, 6),
+                        } });
+                }
+                catch { /* extension context may be gone */ }
             }
             log('pick6', `Coverage after attempt ${attempt}: fighters=${coverage.total}, fp=${coverage.fpCount}, ss=${coverage.ssCount}, td=${coverage.tdCount}, ctrl=${coverage.ctrlCount}, ko=${coverage.koCount}, sub=${coverage.subCount}`);
             if (hasEnoughCoverage(coverage)) {
