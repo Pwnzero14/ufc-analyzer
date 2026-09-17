@@ -68,6 +68,7 @@ declare function clickButtonByLabels(context: any, labels: any, waitMs?: number)
  * waited. Confirmed by watching the fetch: it opened Time and never clicked
  * Control Time.
  */
+declare function waitForCardLabel(label: RegExp, min?: number, timeoutMs?: number): Promise<number>;
 declare function clickButtonByLabelsWhenReady(context: any, labels: any, waitMs?: number, timeoutMs?: number): Promise<boolean>;
 declare function clickPrizePicksButton(labels: any, waitMs?: number): Promise<boolean>;
 declare function scrapePrizePicksAllStats(): Promise<any[]>;

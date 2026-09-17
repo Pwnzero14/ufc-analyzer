@@ -623,18 +623,39 @@ async function scrapePick6AllStats() {
                     } });
             }
             catch { /* diagnostic only */ }
-            if (coverage.koCount < 2 && await clickButtonByLabelsWhenReady('pick6', ['knockouts', 'knockout'], 900, 2500)) {
-                await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
-                mergeInto(scrapePick6());
-                sendInterim();
-                coverage = getStatCoverage(merged);
-            }
-            if (coverage.subCount < 2 && await clickButtonByLabelsWhenReady('pick6', ['submissions', 'submission'], 900, 2500)) {
-                await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
-                mergeInto(scrapePick6());
-                sendInterim();
-                coverage = getStatCoverage(merged);
-            }
+            const movPass = async (kind) => {
+                const labels = kind === 'ko' ? ['knockouts', 'knockout'] : ['submissions', 'submission'];
+                const cardLabel = kind === 'ko' ? /Knockouts?/i : /Submissions?/i;
+                const have = kind === 'ko' ? coverage.koCount : coverage.subCount;
+                if (have >= 2)
+                    return;
+                const clicked = await clickButtonByLabelsWhenReady('pick6', labels, 600, 2500);
+                const cards = clicked ? await waitForCardLabel(cardLabel, 2, 5000) : 0;
+                if (clicked) {
+                    await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
+                    mergeInto(scrapePick6());
+                    sendInterim();
+                    coverage = getStatCoverage(merged);
+                }
+                // Stage record: what this pass saw, sent immediately (the tab may be closed
+                // before the end-of-pass report). First card sample is re-read on THIS page.
+                try {
+                    let sample = null;
+                    const btn = document.querySelector('[data-testid="cardButton"]');
+                    if (btn)
+                        sample = { name: (btn.getAttribute('aria-label') || '').slice(0, 40), card: (btn.closest('div[class]')?.innerText || '').replace(/\s*\n\s*/g, ' / ').slice(0, 220), buttons: '' };
+                    chrome.runtime.sendMessage({ type: 'PICK6_CRAWL_DEBUG', data: {
+                            at: Date.now(), url: location.href, stage: `${kind}: clicked=${clicked} cards=${cards}`,
+                            strip: window.__p6TabStrip || [], sample,
+                            fighters: coverage.total, fp: coverage.fpCount, ss: coverage.ssCount, td: coverage.tdCount, ctrl: coverage.ctrlCount,
+                            ko: coverage.koCount, sub: coverage.subCount, mov: [],
+                        } });
+                }
+                catch { /* diagnostic only */ }
+                log('pick6', `${kind.toUpperCase()} pass: clicked=${clicked} cards=${cards} captured=${kind === 'ko' ? coverage.koCount : coverage.subCount}`);
+            };
+            await movPass('ko');
+            await movPass('sub');
             // Control Time — Pick6 re-nested this under a parent "Time" tab (Fight Time /
             // Control Time sub-row appears only after Time is clicked). Click the parent
             // first to surface the sub-tabs, then the Control Time sub-tab. Waits bumped
@@ -909,6 +930,21 @@ async function clickButtonByLabels(context, labels, waitMs = 900) {
  * waited. Confirmed by watching the fetch: it opened Time and never clicked
  * Control Time.
  */
+// Wait until at least `min` cards on the page carry the given stat label — a tab
+// click is a route change on Pick6 and the new category's cards render after the
+// old ones are torn down, so a fixed sleep can scrape the previous tab's cards
+// (or none). Returns the count seen.
+async function waitForCardLabel(label, min = 2, timeoutMs = 5000) {
+    const deadline = Date.now() + timeoutMs;
+    const count = () => Array.from(document.querySelectorAll('[data-testid="cardButton"]'))
+        .filter((btn) => label.test((btn.closest('div[class]')?.innerText || '').replace(/\s+/g, ' '))).length;
+    let n = count();
+    while (n < min && Date.now() < deadline) {
+        await sleep(250);
+        n = count();
+    }
+    return n;
+}
 async function clickButtonByLabelsWhenReady(context, labels, waitMs = 900, timeoutMs = 6000) {
     const deadline = Date.now() + timeoutMs;
     let btn = findButtonByText(labels);
