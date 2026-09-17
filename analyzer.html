@@ -27247,6 +27247,7 @@ div[style*="Per-Stat Calibration"] > div[style*="display:flex"][style*="padding:
    against a ~898px viewport — zero picks visible without scrolling. */
 body.bp-focus #learningDiagnosticsWidget,
 body.bp-focus #lineMovementSummary,
+body.bp-focus #myPositions,
 body.bp-focus #slateStatusBanner { display: none !important; }
 /* The SHARED FIGHTS roll-up (92px) joins them in focus for a specific reason:
    everything it says is ALREADY on the rows it summarises. Every pick in a
@@ -41100,6 +41101,60 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .plx-chip.hot b { text-decoration: underline dashed rgba(var(--lg-warn), 0.85); text-underline-offset: 2px; }
 .plx-chip.hot em { color: rgb(var(--lg-warn)); }
 
+/* ═══ MY POSITIONS (2026-09-17) ══════════════════════════════════════════════
+   Held legs against today's board, under LINE MOVERS and in its clothes. One
+   row per position (fighter · side · stat): what you hold per book with the
+   move since entry (green = the board moved in your favour, red = against —
+   direction colours, same as the CLV lane), and the other side where a book
+   now posts it at a number that leaves a window: MIDDLE +n in accent, WIDE
+   ones bright. A hedge (same number) is stated in ink. Rows jump to the
+   fighter card. */
+.mp-grid.mp-collapsed .mp-body { display: none; }
+.mp-body { max-height: 340px; }
+.mp-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 4px 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.mp-row:last-child { border-bottom: none; }
+.mp-row:hover { background: rgba(var(--lg-ink), 0.03); }
+.mp-name { min-width: 150px; color: var(--text); font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 600; }
+.mp-bet { display: inline-flex; align-items: center; gap: 5px; min-width: 110px; }
+.mp-dir { font-size: 8.5px; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 3px; }
+.mp-dir.over  { color: rgb(var(--lg-pos)); background: rgba(var(--lg-pos), 0.10); }
+.mp-dir.under { color: rgb(var(--lg-neg)); background: rgba(var(--lg-neg), 0.10); }
+.mp-stat { font-style: normal; font-size: 8.5px; letter-spacing: 0.06em; color: var(--text3); }
+.mp-heldset { display: inline-flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.mp-held {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 6px; border-radius: 3px;
+  background: rgba(var(--lg-ink), 0.05);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.12);
+  color: rgba(var(--lg-ink), 0.8);
+  cursor: help;
+}
+.mp-held u { text-decoration: none; font-size: 8px; color: rgba(var(--lg-warn), 0.95); }
+.mp-move { font-style: normal; font-weight: 700; font-size: 8.5px; }
+.mp-move.flat { color: rgba(var(--lg-ink), 0.35); }
+.mp-move.good { color: rgb(var(--lg-pos)); }
+.mp-move.bad  { color: rgb(var(--lg-neg)); }
+.mp-middle, .mp-hedge, .mp-none {
+  margin-left: auto;
+  padding: 1px 7px; border-radius: 3px;
+  font-size: 8.5px; letter-spacing: 0.06em;
+  cursor: help; white-space: nowrap;
+}
+.mp-middle { color: rgba(var(--lg-accent), 0.9); box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.45); background: rgba(var(--lg-accent), 0.06); }
+.mp-middle b { font-weight: 700; color: rgb(var(--lg-ink)); }
+.mp-middle.wide { color: rgb(var(--lg-accent)); box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.8), 0 0 10px -3px rgba(var(--lg-accent), 0.9); }
+.mp-hedge { color: rgba(var(--lg-ink), 0.6); box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.18); }
+.mp-none { color: rgba(var(--lg-ink), 0.35); font-style: italic; }
+.mp-row.against .mp-name { color: rgba(var(--lg-ink), 0.85); }
+
 </style>
 </head>
 <body>
@@ -41396,6 +41451,15 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
     <span class="movement-summary-toggle" id="movementSummaryToggle">▼</span>
   </div>
   <div class="movement-summary-body" id="movementSummaryBody"></div>
+</div>
+<!-- MY POSITIONS — held legs vs today's board, middles open -->
+<div id="myPositions" class="movement-summary-grid mp-grid" style="display:none">
+  <div class="movement-summary-header" id="myPositionsHeader">
+    <span class="movement-summary-title">MY POSITIONS</span>
+    <span class="movement-summary-mini" id="myPositionsMini" title="Every leg you hold this week (placed legs and slip legs) against today's lines: the move since your entry, and the other side where a book now posts it at a number that opens a middle"></span>
+    <span class="movement-summary-toggle" id="myPositionsToggle">▼</span>
+  </div>
+  <div class="movement-summary-body mp-body" id="myPositionsBody"></div>
 </div>
 
 <!-- STICKY FIGHTER HEADER (shown when cardContainer is visible) -->

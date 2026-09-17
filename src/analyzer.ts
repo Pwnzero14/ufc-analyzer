@@ -2932,6 +2932,71 @@ function getSourceActiveLine(f: AnalyzerFighter, source: LeanSource): number | n
 // availability is handled separately by ssUnderBookOffered/tdUnderBookOffered.)
 const PICKEM_UNDER_FORBIDDEN_PLATFORMS: Set<SourcePlatformKey> = new Set(['pick6', 'betr']);
 
+// ── Side availability per book (shared by Best Picks and MY POSITIONS) ──────
+// SS UNDER per book: pick-em books post one side for one role.
+//  • Pick6 — SS UNDER only for FAVORITES (underdogs are More/OVER-only).
+//  • Underdog — SS UNDER only for UNDERDOGS (favorites are Higher/OVER-only).
+//  • Betr — reports the offered sides per prop (allowedOptions); trust the flag,
+//    permissive only for lines captured before the flags existed.
+//  • DK / PrizePicks — both sides.
+function ssUnderBookOffered(f: AnalyzerFighter, book: SourcePlatformKey): boolean {
+  if (book === 'betr') return (f.betr_ss_under_avail ?? null) !== false;
+  if (book === 'draftkings_sportsbook' || book === 'prizepicks') return true;
+  const dog = isMoneylineUnderdog(f);
+  if (book === 'underdog') return dog;
+  return !dog; // pick6 → favorites only
+}
+// TD UNDER per book — mirrors the gating in isCandidateUsable so nothing can
+// surface an unplaceable line:
+//  • Pick6 — TD unders are More/OVER-only by default; only a positively-confirmed
+//    Less button (td_under_available === true) makes it placeable.
+//  • Underdog — records the actual offered side at ingest; false = under not offered.
+//  • Betr — takedowns MORE-only in practice; needs a positively-confirmed Less side.
+//  • DK / PrizePicks — both sides.
+function tdUnderBookOffered(f: AnalyzerFighter, book: SourcePlatformKey): boolean {
+  if (book === 'pick6') return (f.td_under_available ?? null) === true;
+  if (book === 'underdog') return (f.ud_td_under_avail ?? null) !== false;
+  if (book === 'betr') return (f.betr_td_under_avail ?? null) === true;
+  return true; // draftkings_sportsbook / prizepicks
+}
+// The one question the middle finder asks: can THIS side of THIS stat be placed
+// on THIS book for this fighter right now? Composes the rules above with the FP
+// pick-em rules (shouldSkipFpSideForFighter) and the per-book availability flags
+// the scrapers record. Unknown (null) flags fail OPEN, like the board does.
+function sideOfferedOnBook(f: AnalyzerFighter, source: LeanSource, dir: 'over' | 'under', book: SourcePlatformKey): boolean {
+  if (source === 'fp') {
+    if (shouldSkipFpSideForFighter(f, 'fp', dir, book)) return false;
+    if (dir === 'under' && book === 'pick6' && (f.fp_under_available ?? null) === false) return false;
+    if (book === 'betr') return dir === 'over' ? (f.betr_fp_over_avail ?? null) !== false : (f.betr_fp_under_avail ?? null) !== false;
+    return true;
+  }
+  if (source === 'ss') {
+    if (dir === 'under') return ssUnderBookOffered(f, book);
+    if (book === 'underdog') return (f.ud_ss_over_avail ?? null) !== false;
+    if (book === 'betr') return (f.betr_ss_over_avail ?? null) !== false;
+    return true;
+  }
+  if (source === 'td') {
+    if (dir === 'under') return tdUnderBookOffered(f, book);
+    if (book === 'underdog') return (f.ud_td_over_avail ?? null) !== false;
+    if (book === 'betr') return (f.betr_td_over_avail ?? null) !== false;
+    return true;
+  }
+  if (source === 'ft') {
+    if (book === 'underdog') return dir === 'over' ? (f.ud_ft_over_avail ?? null) !== false : (f.ud_ft_under_avail ?? null) !== false;
+    if (book === 'betr') return dir === 'over' ? (f.betr_ft_over_avail ?? null) !== false : (f.betr_ft_under_avail ?? null) !== false;
+    return true;
+  }
+  if (source === 'ctrl') return dir === 'over' ? true : (f.ctrl_under_available ?? null) !== false;
+  if (source === 'kd') return dir === 'over' ? true : (f.kd_under_available ?? null) === true;
+  return true; // ss_r1: pick-em both sides
+}
+function bookLineFor(f: AnalyzerFighter, source: LeanSource, book: SourcePlatformKey): number | null {
+  const e = getSourceLineEntries(f, source).find(x => x.platform === book);
+  return e ? e.value : null;
+}
+
+
 // Where this fighter sits on the moneyline: 'dog' | 'fav' | 'even' | 'unknown'.
 // 'even' (identical prices, e.g. -110/-110) is its own state because the pick-em books
 // still structurally pick ONE side as More/OVER-only from their internal pricing — a
@@ -9399,16 +9464,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   //  • DraftKings — real sportsbook, both sides.
   //  • Pick6 — SS UNDER only for FAVORITES (underdogs are More/OVER-only).
   //  • Underdog — SS UNDER only for UNDERDOGS (favorites are Higher/OVER-only).
-  const ssUnderBookOffered = (f: AnalyzerFighter, book: SourcePlatformKey): boolean => {
-    // Betr reports the offered sides per prop (allowedOptions). Trust the flag when we
-    // have one; fall back to permissive only for lines captured before the flags existed
-    // (manual entry, or pre-auto-fetch storage).
-    if (book === 'betr') return (f.betr_ss_under_avail ?? null) !== false;
-    if (book === 'draftkings_sportsbook' || book === 'prizepicks') return true;
-    const dog = isMoneylineUnderdog(f);
-    if (book === 'underdog') return dog;
-    return !dog; // pick6 → favorites only
-  };
+  // Hoisted to module level (ssUnderBookOffered) — MY POSITIONS' middle finder
+  // needs the same answer, and a fact derived twice drifts.
 
   // TD UNDER side availability per book — mirrors the authoritative gating already in
   // isCandidateUsable so bestSideLineForPick can't surface an unplaceable line:
@@ -9420,15 +9477,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   //  • Betr — posts takedowns MORE-only in practice; the fetched allowedOptions confirm
   //    it per prop, so an UNDER needs a positively-confirmed Less side.
   //  • PrizePicks — pick-em book that carries both sides on the TD props it offers.
-  const tdUnderBookOffered = (f: AnalyzerFighter, book: SourcePlatformKey): boolean => {
-    if (book === 'pick6') return (f.td_under_available ?? null) === true;
-    if (book === 'underdog') return (f.ud_td_under_avail ?? null) !== false;
-    // Betr: takedowns came back MORE-only on every prop across the whole 2026-08-29
-    // board. The old blanket `return true` here treated Betr like PrizePicks and would
-    // have surfaced unplaceable TD unders the moment Betr takedown lines were fetched.
-    if (book === 'betr') return (f.betr_td_under_avail ?? null) === true;
-    return true; // draftkings_sportsbook / prizepicks
-  };
+  // tdUnderBookOffered: module level too, same reason.
 
   const bestSideLineForPick = (
     f: AnalyzerFighter,
@@ -29844,7 +29893,152 @@ type SummaryEntry = {
   slipClip: string;
 };
 
+// ── MY POSITIONS — the legs you hold this week, against today's board ────────
+// Line Movers says what moved; the ledgers say, after the card, what it was
+// worth. Nothing said, during the week, what the board is doing to the legs you
+// already hold: has the number you took moved for or against you, and is the
+// OTHER side now posted somewhere at a number that makes a middle. The Parlay
+// Ledger finds MIDDLE / HEDGE pairs after both sides are placed (375 L10); this
+// finds them while the second side is still on the board.
+// Sources: the placed-leg map and the placed-parlay list for the current event
+// (both hydrated here, signature-gated). Side availability goes through the
+// same functions Best Picks uses, so a middle shown here is one you can place.
+const POSITION_STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD' };
+const POSITION_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BETR', draftkings_sportsbook: 'DK' };
+// A middle this wide is worth a second bet; narrower ones are listed, not lit.
+const MIDDLE_WIDE: Record<string, number> = { fp: 6, ss: 5, ss_r1: 2, td: 1, ft: 1.5, ctrl: 1, kd: 0.5 };
+const POSITION_BOOKS: SourcePlatformKey[] = ['pick6', 'underdog', 'prizepicks', 'betr', 'draftkings_sportsbook'];
+let _positionsCollapsed = false;
+
+function renderMyPositions(): void {
+  const container = document.getElementById('myPositions');
+  const body = document.getElementById('myPositionsBody');
+  const miniEl = document.getElementById('myPositionsMini');
+  if (!container || !body) return;
+  // Hydrate both stores; a change re-renders once (signature-gated, no loop).
+  void refreshBestPicksPlaced().then((c) => { if (c) renderMyPositions(); });
+  void refreshPlacedParlaysForEvent().then((c) => { if (c) renderMyPositions(); });
+
+  type Held = { book: SourcePlatformKey | null; bookLabel: string; line: number | null; n: number };
+  type Position = { key: string; name: string; pretty: string; source: LeanSource; dir: 'over' | 'under'; held: Map<string, Held> };
+  const positions = new Map<string, Position>();
+  // `count` = how many wagers carry this exact line on this book. Slip legs
+  // count once per slip. A placed LEG is counted only when it is a straight bet
+  // (it carries its own stake) or when no slip carries it — a leg recorded
+  // because it rides inside a slip is the same wager, not a second one
+  // (the money rule the ledgers already apply).
+  const add = (name: string, pretty: string, source: string, dirRaw: string, line: number | null, book: string | null, bookLabel: string, count: boolean): void => {
+    const dir = String(dirRaw).toLowerCase() === 'under' ? 'under' : 'over';
+    const src = String(source).toLowerCase() as LeanSource;
+    if (!POSITION_STAT_LABEL[src]) return;
+    const key = `${(normalizeName(name) || name).toLowerCase()}|${src}|${dir}`;
+    let pos = positions.get(key);
+    if (!pos) { pos = { key, name, pretty, source: src, dir, held: new Map() }; positions.set(key, pos); }
+    const bk = (book && POSITION_BOOK_SHORT[book]) ? book as SourcePlatformKey : null;
+    const hk = `${bk ?? 'none'}|${line ?? ''}`;
+    const h = pos.held.get(hk);
+    if (h) { if (count) h.n++; }
+    else pos.held.set(hk, { book: bk, bookLabel: bk ? POSITION_BOOK_SHORT[bk] : (bookLabel || '—'), line: Number.isFinite(Number(line)) ? Number(line) : null, n: count ? 1 : 0 });
+  };
+  for (const p of _placedParlaysForEvent) {
+    if (p.voidedAt) continue;
+    for (const l of p.legs) add(l.fighter, prettyName(l.fighter), l.stat, l.dir, l.line, l.book, l.bookLabel, true);
+  }
+  for (const r of bestPicksPlaced.values()) {
+    const straight = Number.isFinite(Number(r.stake)) && Number(r.stake) > 0;
+    const key = `${(normalizeName(r.name) || r.name).toLowerCase()}|${String(r.source).toLowerCase()}|${String(r.dir).toLowerCase() === 'under' ? 'under' : 'over'}`;
+    const ridesInSlip = positions.has(key);
+    add(r.name, r.pretty || prettyName(r.name), r.source, r.dir, r.line, r.book, r.bookLabel, straight || !ridesInSlip);
+  }
+  for (const pos of positions.values()) for (const h of pos.held.values()) if (h.n === 0) h.n = 1;
+  if (!positions.size) { container.style.display = 'none'; if (miniEl) miniEl.textContent = ''; return; }
+
+  const fmt = (v: number): string => Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
+  type Row = { pos: Position; f: AnalyzerFighter | null; moves: Array<{ h: Held; now: number | null; delta: number | null; good: boolean | null }>; middle: { book: SourcePlatformKey; line: number; width: number; wide: boolean } | null; hedge: { book: SourcePlatformKey; line: number } | null; worst: number };
+  const rows: Row[] = [];
+  let middles = 0, wide = 0, against = 0;
+  for (const pos of positions.values()) {
+    const f = allFighters.find(x => areSameFighter(x.name, pos.name)) || null;
+    const moves: Row['moves'] = [];
+    let worst = 0;
+    for (const h of pos.held.values()) {
+      const now = f && h.book ? bookLineFor(f, pos.source, h.book) : null;
+      const delta = now != null && h.line != null ? now - h.line : null;
+      // OVER holds the lower number: the line rising is in your favour. UNDER the reverse.
+      const good = delta == null || delta === 0 ? null : pos.dir === 'over' ? delta > 0 : delta < 0;
+      if (good === false && delta != null) worst = Math.max(worst, Math.abs(delta));
+      moves.push({ h, now, delta, good });
+    }
+    if (worst > 0) against++;
+    // The other side, on any book that offers it, at a number that leaves a window.
+    let middle: Row['middle'] = null; let hedge: Row['hedge'] = null;
+    if (f) {
+      const opp: 'over' | 'under' = pos.dir === 'over' ? 'under' : 'over';
+      const entries = [...pos.held.values()].map(h => h.line).filter((v): v is number => v != null);
+      // Measure against the BEST number you hold: the middle a second bet would open.
+      const mine = entries.length ? (pos.dir === 'over' ? Math.min(...entries) : Math.max(...entries)) : null;
+      if (mine != null) {
+        for (const b of POSITION_BOOKS) {
+          if (!sideOfferedOnBook(f, pos.source, opp, b)) continue;
+          const v = bookLineFor(f, pos.source, b);
+          if (v == null) continue;
+          const width = pos.dir === 'over' ? v - mine : mine - v;
+          if (width > 0 && (!middle || width > middle.width)) middle = { book: b, line: v, width, wide: width >= (MIDDLE_WIDE[pos.source] ?? 1) };
+          else if (width === 0 && !hedge) hedge = { book: b, line: v };
+        }
+      }
+    }
+    if (middle) { middles++; if (middle.wide) wide++; }
+    rows.push({ pos, f, moves, middle, hedge, worst });
+  }
+  // Wide middles first, then any middle, then the legs the board moved against, then the rest.
+  rows.sort((a, b) => {
+    const ra = a.middle ? (a.middle.wide ? 0 : 1) : a.worst > 0 ? 2 : 3;
+    const rb = b.middle ? (b.middle.wide ? 0 : 1) : b.worst > 0 ? 2 : 3;
+    if (ra !== rb) return ra - rb;
+    if (a.middle && b.middle) return b.middle.width - a.middle.width;
+    return b.worst - a.worst;
+  });
+
+  container.style.display = '';
+  if (miniEl) miniEl.textContent = `${rows.length} position${rows.length === 1 ? '' : 's'}${middles ? ` · ${middles} middle${middles === 1 ? '' : 's'} open${wide ? ` (${wide} wide)` : ''}` : ''}${against ? ` · ${against} moved against` : ''}`;
+  container.classList.toggle('mp-collapsed', _positionsCollapsed);
+  const toggle = document.getElementById('myPositionsToggle');
+  if (toggle) toggle.textContent = _positionsCollapsed ? '▲' : '▼';
+
+  body.innerHTML = rows.map(r => {
+    const { pos } = r;
+    const label = POSITION_STAT_LABEL[pos.source];
+    const heldHtml = r.moves.map(m => {
+      const h = m.h;
+      const entry = h.line != null ? fmt(h.line) : '—';
+      const move = m.delta == null
+        ? ''
+        : m.delta === 0
+          ? `<i class="mp-move flat" title="Still ${entry} on ${h.bookLabel}.">=</i>`
+          : `<i class="mp-move ${m.good ? 'good' : 'bad'}" title="${h.bookLabel} now posts ${fmt(m.now!)} — moved ${m.delta > 0 ? 'up' : 'down'} ${fmt(Math.abs(m.delta))} since your ${entry}. ${m.good ? `You hold the better number.` : `The board went the other way; the number you hold is now the worse side.`}">${m.delta > 0 ? '▲' : '▼'}${fmt(Math.abs(m.delta))}</i>`;
+      return `<span class="mp-held" title="Held at ${entry} on ${h.bookLabel}${h.n > 1 ? ` in ${h.n} slips/legs` : ''}.">${h.bookLabel} ${entry}${h.n > 1 ? `<u>×${h.n}</u>` : ''}${move}</span>`;
+    }).join('');
+    const oppLabel = pos.dir === 'over' ? 'UNDER' : 'OVER';
+    const middleHtml = r.middle
+      ? `<span class="mp-middle${r.middle.wide ? ' wide' : ''}" title="${oppLabel} ${fmt(r.middle.line)} ${label} is posted on ${POSITION_BOOK_SHORT[r.middle.book]} and that side is offered for this fighter. Against the ${fmt(pos.dir === 'over' ? Math.min(...r.moves.map(m => m.h.line ?? Infinity)) : Math.max(...r.moves.map(m => m.h.line ?? -Infinity)))} you hold, a result inside the window cashes BOTH sides — a ${fmt(r.middle.width)}-point middle${r.middle.wide ? ', wide for this stat' : ''}. Not a recommendation: it says the second side exists and where.">MIDDLE +${fmt(r.middle.width)} <b>${oppLabel} ${fmt(r.middle.line)}</b> ${POSITION_BOOK_SHORT[r.middle.book]}</span>`
+      : r.hedge
+        ? `<span class="mp-hedge" title="${oppLabel} ${fmt(r.hedge.line)} is posted on ${POSITION_BOOK_SHORT[r.hedge.book]} at the same number you hold — a hedge, not a middle (one side hits, a push aside).">HEDGE ${POSITION_BOOK_SHORT[r.hedge.book]}</span>`
+        : r.f ? '' : `<span class="mp-none" title="No line for this fighter on today's board.">off board</span>`;
+    return `<div class="mp-row${r.middle ? ' has-middle' : ''}${r.worst > 0 ? ' against' : ''}" data-jump="${pos.name.replace(/"/g, '&quot;')}">
+      <span class="mp-name">${pos.pretty}</span>
+      <span class="mp-bet"><b class="mp-dir ${pos.dir}">${pos.dir === 'over' ? '▲' : '▼'} ${pos.dir.toUpperCase()}</b><i class="mp-stat src-${pos.source}">${label}</i></span>
+      <span class="mp-heldset">${heldHtml}</span>
+      ${middleHtml}
+    </div>`;
+  }).join('');
+  body.querySelectorAll<HTMLElement>('.mp-row[data-jump]').forEach(el => {
+    el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
+  });
+}
+
 function renderLineMovementSummary(): void {
+  renderMyPositions();
   const container = document.getElementById('lineMovementSummary');
   const body = document.getElementById('movementSummaryBody');
   const timeEl = document.getElementById('movementSummaryTime');
@@ -31818,6 +32012,13 @@ function initAnalyzerCore(): void {
       body.style.display = collapsed ? '' : 'none';
       toggle.textContent = collapsed ? '▲' : '▼';
     }
+  });
+  document.getElementById('myPositionsHeader')?.addEventListener('click', () => {
+    _positionsCollapsed = !_positionsCollapsed;
+    const c = document.getElementById('myPositions');
+    if (c) c.classList.toggle('mp-collapsed', _positionsCollapsed);
+    const t = document.getElementById('myPositionsToggle');
+    if (t) t.textContent = _positionsCollapsed ? '▲' : '▼';
   });
   document.getElementById('reportCardBtn')?.addEventListener('click', generateReportCard);
   document.getElementById('lineShopBtn')?.addEventListener('click', generateLineShopModal);
