@@ -253,6 +253,51 @@ function scrapePick6() {
         // happens on the Control Time tab, so Less-presence here reflects CTRL specifically.
         fighters[name].ctrl_under_available = hasLess;
       }
+
+      // ── Method of victory: Knockouts / Submissions (2026-09-17) ───────────
+      // Two more Pick6 stat tabs, both posted at 0.5 and More-only: the OVER is
+      // "wins by KO/TKO" / "wins by submission". Each card also carries Pick6's
+      // per-pick multiplier ("⚡1.6x", or a plain "0.6x" for a likely outcome),
+      // which is the price of the prop, so it is captured with the line. Same
+      // odometer handling as SS/TD: collapse whitespace, take the numeric run,
+      // and treat an exact doubling ("0.50.5Knockouts") as one value. The Less
+      // probe is kept for the flag even though the site has only ever shown
+      // More here - a scrape that finds a Less button would record it.
+      const movParse = (label: RegExp, loose: RegExp): number | null => {
+        const compact = cardText.replace(/\s+/g, '');
+        const run = (compact.match(label) || [])[1];
+        let parsed: number | null = null;
+        if (run) {
+          const half = run.length % 2 === 0 ? run.slice(0, run.length / 2) : '';
+          const halfNum = (half && half === run.slice(run.length / 2)) ? parseFloat(half) : NaN;
+          parsed = Number.isFinite(halfNum) ? halfNum : parseFloat(run);
+        }
+        if (parsed == null || !Number.isFinite(parsed)) {
+          const m = cardText.match(loose);
+          parsed = m ? parseFloat(m[1]) : null;
+        }
+        return parsed != null && Number.isFinite(parsed) && parsed >= 0 && parsed < 5 ? parsed : null;
+      };
+      // The multiplier sits in the button row ("More ⚡1.6x"), i.e. the wider text.
+      const movMult = (() => {
+        const m = buttonText.match(/(\d+(?:\.\d+)?)\s*x\b/i);
+        const v = m ? parseFloat(m[1]) : NaN;
+        return Number.isFinite(v) && v > 0 && v < 50 ? v : null;
+      })();
+      const koLine = movParse(/([\d.]+)Knockouts?/i, /((?:\d+\.?\d*|\.\d+))\s*\n?\s*Knockouts?/i);
+      if (koLine != null) {
+        if (!fighters[name]) fighters[name] = { name, line_fp: null, line_ss: null, line_td: null, opponent };
+        fighters[name].line_ko = koLine;
+        fighters[name].ko_mult = movMult;
+        fighters[name].ko_under_available = hasLess;
+      }
+      const subLine = movParse(/([\d.]+)Submissions?/i, /((?:\d+\.?\d*|\.\d+))\s*\n?\s*Submissions?/i);
+      if (subLine != null) {
+        if (!fighters[name]) fighters[name] = { name, line_fp: null, line_ss: null, line_td: null, opponent };
+        fighters[name].line_sub = subLine;
+        fighters[name].sub_mult = movMult;
+        fighters[name].sub_under_available = hasLess;
+      }
     });
 
     // ── Secondary: Pick6 sports/props page (different card layout) ───────
@@ -383,7 +428,9 @@ function getStatCoverage(fighters = []) {
   const ssCount = fighters.filter((f) => f.line_ss != null).length;
   const tdCount = fighters.filter((f) => f.line_td != null).length;
   const ctrlCount = fighters.filter((f) => f.line_ctrl != null).length;
-  return { total, fpCount, ssCount, tdCount, ctrlCount };
+  const koCount = fighters.filter((f) => f.line_ko != null).length;
+  const subCount = fighters.filter((f) => f.line_sub != null).length;
+  return { total, fpCount, ssCount, tdCount, ctrlCount, koCount, subCount };
 }
 
 async function scrapePick6AllStats() {
@@ -407,9 +454,11 @@ async function scrapePick6AllStats() {
     // Counting cells covers FP/SS/TD/CTRL uniformly — no per-stat cases to forget.
     const statCells = (list) => list.reduce((n, f) =>
       n + (f.line_fp != null ? 1 : 0) + (f.line_ss != null ? 1 : 0)
-        + (f.line_td != null ? 1 : 0) + (f.line_ctrl != null ? 1 : 0), 0);
+        + (f.line_td != null ? 1 : 0) + (f.line_ctrl != null ? 1 : 0)
+        + (f.line_ko != null ? 1 : 0) + (f.line_sub != null ? 1 : 0), 0);
+    const hasAnyPick6Line = (f) => f.line_fp != null || f.line_ss != null || f.line_td != null || f.line_ctrl != null || f.line_ko != null || f.line_sub != null;
     const sendInterim = () => {
-      const valid = merged.filter((f) => f.line_fp != null || f.line_ss != null || f.line_td != null || f.line_ctrl != null);
+      const valid = merged.filter(hasAnyPick6Line);
       const cells = statCells(valid);
       if (valid.length > lastSentCount || cells > lastSentCells) {
         lastSentCount = valid.length;
@@ -434,6 +483,13 @@ async function scrapePick6AllStats() {
         if (f.line_ss   != null) prev.line_ss   = f.line_ss;
         if (f.line_td   != null) prev.line_td   = f.line_td;
         if (f.line_ctrl != null) prev.line_ctrl = f.line_ctrl;
+        // Method of victory (2026-09-17) - same allowlist rule as every other stat.
+        if (f.line_ko  != null) prev.line_ko  = f.line_ko;
+        if (f.ko_mult  != null) prev.ko_mult  = f.ko_mult;
+        if (f.line_sub != null) prev.line_sub = f.line_sub;
+        if (f.sub_mult != null) prev.sub_mult = f.sub_mult;
+        if (f.ko_under_available  != null) prev.ko_under_available  = f.ko_under_available;
+        if (f.sub_under_available != null) prev.sub_under_available = f.sub_under_available;
         // Per-stat Less-button flags MUST merge alongside their line. This is an
         // allowlist, not a pass-through: a fighter is created by whichever stat tab
         // sees them first, and every later tab's flags were being dropped here even
@@ -504,6 +560,23 @@ async function scrapePick6AllStats() {
         coverage = getStatCoverage(merged);
       }
 
+      // Method of victory (2026-09-17): Knockouts and Submissions are top-level
+      // stat tabs beside Significant Strikes. They run BEFORE the Time -> Control
+      // Time pass on purpose: background.ts treats a CTRL payload as the crawl's
+      // end and closes the tab, so a pass placed after CTRL would never be seen.
+      if (coverage.koCount < 2 && await clickButtonByLabels('pick6', ['knockouts', 'knockout'], 700)) {
+        await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
+        mergeInto(scrapePick6());
+        sendInterim();
+        coverage = getStatCoverage(merged);
+      }
+      if (coverage.subCount < 2 && await clickButtonByLabels('pick6', ['submissions', 'submission'], 700)) {
+        await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
+        mergeInto(scrapePick6());
+        sendInterim();
+        coverage = getStatCoverage(merged);
+      }
+
       // Control Time — Pick6 re-nested this under a parent "Time" tab (Fight Time /
       // Control Time sub-row appears only after Time is clicked). Click the parent
       // first to surface the sub-tabs, then the Control Time sub-tab. Waits bumped
@@ -525,14 +598,14 @@ async function scrapePick6AllStats() {
         log('pick6', `CTRL coverage after click: ctrl=${coverage.ctrlCount}/${coverage.total}`);
       }
 
-      log('pick6', `Coverage after attempt ${attempt}: fighters=${coverage.total}, fp=${coverage.fpCount}, ss=${coverage.ssCount}, td=${coverage.tdCount}, ctrl=${coverage.ctrlCount}`);
+      log('pick6', `Coverage after attempt ${attempt}: fighters=${coverage.total}, fp=${coverage.fpCount}, ss=${coverage.ssCount}, td=${coverage.tdCount}, ctrl=${coverage.ctrlCount}, ko=${coverage.koCount}, sub=${coverage.subCount}`);
       if (hasEnoughCoverage(coverage)) {
         break;
       }
       await sleep(150);
     }
 
-    return merged.filter((f) => f.line_fp != null || f.line_ss != null || f.line_td != null || f.line_ctrl != null);
+    return merged.filter(hasAnyPick6Line);
   } catch (error) {
     logError('pick6', 'Pick6 stat crawl failed, falling back to single-view scrape', error);
     return scrapePick6();

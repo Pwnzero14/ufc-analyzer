@@ -25001,6 +25001,31 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     const worstTD = calcWorstShop(tdCandidates, f.lean_td?.lean ?? null, 'td');
     const worstFT = calcWorstShop(ftCandidates, f.lean_ft?.lean ?? null, 'ft');
     const worstCTRL = calcWorstShop(ctrlCandidates, f.lean_ctrl?.lean ?? null, 'ctrl');
+    // ── Pick6 method of victory (2026-09-17) ──────────────────────────────────
+    // KO 0.5 / SUB 0.5, More-only (the OVER is "wins by KO/TKO" / "wins by
+    // submission"), shown with Pick6's per-pick multiplier and the fighter's own
+    // record by that method so the price can be read against the history. Display
+    // only for now: not a lean source, not Best Picks eligible - the multiplier is
+    // Pick6's price and a model for it is a separate step.
+    const movCell = (kind) => {
+        if (!showSource('p6'))
+            return '';
+        const line = kind === 'ko' ? f.line_p6_ko : f.line_p6_sub;
+        if (line == null)
+            return '';
+        const mult = kind === 'ko' ? f.p6_ko_mult : f.p6_sub_mult;
+        const less = kind === 'ko' ? f.ko_under_available : f.sub_under_available;
+        const hist = (db.history || []).filter(h => h.result === 'win' || h.result === 'loss');
+        const wins = hist.filter(h => h.result === 'win');
+        const re = kind === 'ko' ? /KO|TKO/i : /SUB/i;
+        const byMethod = wins.filter(h => re.test(String(h.method || ''))).length;
+        const label = kind === 'ko' ? 'KO/TKO' : 'submission';
+        const rec = hist.length
+            ? `${byMethod} of ${hist.length} fights won by ${label} (${Math.round((byMethod / hist.length) * 100)}%)${wins.length ? `, ${byMethod} of ${wins.length} wins` : ''}.`
+            : 'No fight history loaded.';
+        const tip = `Pick6 ${kind === 'ko' ? 'Knockouts' : 'Submissions'} ${line} — the OVER is a win by ${label}${mult != null ? `, priced at ${mult}x` : ''}. ${less === true ? 'A Less side was found on this card.' : 'More/OVER only — there is no under to take.'} ${rec}`;
+        return `<div class="line-cell ss src-p6 mov-cell" title="${tip.replace(/"/g, '&quot;')}"><div class="line-platform"><span class="line-source-tag src-p6">P6</span><span>${kind === 'ko' ? 'KO' : 'SUB'}${less === true ? '' : ' ↑'}</span></div><div class="line-value p6">${line}${mult != null ? `<i class="mov-mult${mult >= 1 ? ' boost' : ''}">${mult}x</i>` : ''}</div>${hist.length ? `<div class="mov-rec">${byMethod}/${hist.length}</div>` : ''}</div>`;
+    };
     const lineCell = (source, stat, value) => {
         if (!showSource(source))
             return '';
@@ -26132,6 +26157,8 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         ${lineCell('p6', 'td', f.line_p6_td)}
         ${lineCell('p6', 'ft', f.line_p6_ft)}
         ${lineCell('p6', 'ctrl', f.line_p6_ctrl)}
+        ${movCell('ko')}
+        ${movCell('sub')}
         ${lineCell('ud', 'fp', f.line_ud)}
         ${lineCell('ud', 'ss', f.line_ud_ss)}
         ${(f.line_ud_ss_r1 != null && showSource('ud')) ? `<div class="line-cell ss src-ud${ssR1BestCls('ud')}"><div class="line-platform"><span class="line-source-tag src-ud">UD</span><span>R1 SS</span></div><div class="line-value ud">${f.line_ud_ss_r1}</div>${ssR1BestBadge('ud')}</div>` : ''}
@@ -27243,6 +27270,16 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
         map[n].line_p6_td = plausibleTd(f.line_td);
         map[n].line_p6_ft = f.line_ft ?? null;
         map[n].line_p6_ctrl = f.line_ctrl ?? null;
+        if (f.line_ko != null) {
+            map[n].line_p6_ko = f.line_ko;
+            map[n].p6_ko_mult = f.ko_mult ?? null;
+            map[n].ko_under_available = f.ko_under_available ?? null;
+        }
+        if (f.line_sub != null) {
+            map[n].line_p6_sub = f.line_sub;
+            map[n].p6_sub_mult = f.sub_mult ?? null;
+            map[n].sub_under_available = f.sub_under_available ?? null;
+        }
         if (f.ss_over_odds != null)
             map[n].ss_over_odds = f.ss_over_odds;
         if (f.ss_under_odds != null)

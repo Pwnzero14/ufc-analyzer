@@ -44,6 +44,8 @@ declare function getStatCoverage(fighters?: never[]): {
     ssCount: number;
     tdCount: number;
     ctrlCount: number;
+    koCount: number;
+    subCount: number;
 };
 declare function scrapePick6AllStats(): Promise<any[]>;
 declare function scrapeUnderdog(): unknown[];

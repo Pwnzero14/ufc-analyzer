@@ -20,8 +20,13 @@
   const _raf = window.requestAnimationFrame.bind(window);
   const _caf = window.cancelAnimationFrame.bind(window);
   const timerIds = new Set();
+  // 2026-09-17: the gate on visibilityState was not enough. An OCCLUDED pane
+  // (desktop window behind another, or the app minimised) reports 'visible'
+  // while Chrome still withholds frames, and the same stuck latch came back
+  // with document.visibilityState === 'visible'. The harness never needs real
+  // frame timing, so route EVERY rAF through the timer. Real extension untouched.
   window.requestAnimationFrame = (cb) => {
-    if (document.visibilityState !== 'hidden') return _raf(cb);
+    void _raf;
     const id = window.setTimeout(() => { timerIds.delete(id); cb(performance.now()); }, 16);
     timerIds.add(id);
     return id;
