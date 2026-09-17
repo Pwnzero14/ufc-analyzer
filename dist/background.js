@@ -2369,6 +2369,8 @@ function parseUnderdogApiFighters(data) {
     const playerById = new Map(playersArr
         .filter((p) => p?.id)
         .map((p) => [String(p.id), p]));
+    // Which class of fight-time line each fighter currently holds (see the FT branch).
+    const ftClassByName = new Map();
     const appearancesByMatchId = new Map();
     for (const app of appearancesArr) {
         if (!app?.match_id || !app?.player_id)
@@ -2490,6 +2492,7 @@ function parseUnderdogApiFighters(data) {
             };
         }
         const normalizedStatValue = lineType === 'ft' ? normalizeFightTimeLineToMinutes(statValue) : statValue;
+        const sideOdds = extractUnderdogSideOdds(line);
         // For SS and TD keep the highest value — total-fight lines are always greater than
         // per-round variants, so this ensures a round-specific duplicate never overwrites
         // the correct total-fight line.
@@ -2499,10 +2502,30 @@ function parseUnderdogApiFighters(data) {
                 fighters[name][`line_${lineType}`] = normalizedStatValue;
             }
         }
+        else if (lineType === 'ft') {
+            // UD posts ALTERNATE fight-time lines beside the standard one (a round lower or
+            // higher, priced - e.g. 0.83x / 1.13x - where the standard line pays 1x / 1x).
+            // Last-write-wins let whichever alt came last in the payload overwrite the
+            // standard line: UFC 331, 2026-09-17 16:42, four fighters' FT fell exactly 5.0
+            // (one round) at once, Steveson to a 2.5-minute "line" at 0.83 / 1.13, while
+            // Betr and PP never moved. Prefer the standard line; keep the first of a class.
+            const isStandard = (o) => (o.overOdds == null || o.overOdds === 1) && (o.underOdds == null || o.underOdds === 1);
+            const prev = ftClassByName.get(name);
+            const cls = isStandard(sideOdds) ? 'standard' : 'priced';
+            if (existing == null || (prev === 'priced' && cls === 'standard')) {
+                fighters[name].line_ft = normalizedStatValue;
+                ftClassByName.set(name, cls);
+            }
+            else {
+                // An alternate (or a second line of the same class) does not replace what is held.
+                if (opponent)
+                    fighters[name].opponent = opponent;
+                continue;
+            }
+        }
         else {
             fighters[name][`line_${lineType}`] = normalizedStatValue;
         }
-        const sideOdds = extractUnderdogSideOdds(line);
         // UD pick-em is one-sided for many props (only Higher button shows when the
         // Lower side isn't offered). Track which side UD actually surfaced so the
         // analyzer's Best Picks filter can drop UD-tagged candidates whose side
