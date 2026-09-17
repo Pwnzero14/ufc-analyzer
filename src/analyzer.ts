@@ -32201,14 +32201,18 @@ function initAnalyzerCore(): void {
     const el = document.getElementById('p6CrawlDebug');
     if (!el) return;
     try {
-      const d = (await storageGet<{ pick6_crawl_debug_v1?: any }>(['pick6_crawl_debug_v1'])).pick6_crawl_debug_v1;
-      if (!d || !d.at || Date.now() - Number(d.at) > 12 * 60 * 60 * 1000) { el.style.display = 'none'; return; }
-      const when = new Date(Number(d.at)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const strip = Array.isArray(d.strip) && d.strip.length ? d.strip.join(' | ') : '(no stat tabs seen)';
-      const ko = Number(d.ko) || 0, sub = Number(d.sub) || 0;
-      const mov = Array.isArray(d.mov) && d.mov.length ? ` · ${d.mov.slice(0, 3).join('; ')}` : '';
-      el.innerHTML = `P6 crawl <b>${when}</b>${d.stage ? ` (${d.stage})` : ''} · ${String(d.url || '').replace(/^https?:\/\//, '').slice(0, 60)} · tabs: <b>${strip}</b> · fp ${d.fp ?? 0} · ss ${d.ss ?? 0} · td ${d.td ?? 0} · ctrl ${d.ctrl ?? 0} · <span class="${ko ? 'good' : 'bad'}">ko ${ko}</span> · <span class="${sub ? 'good' : 'bad'}">sub ${sub}</span>${mov}`;
-      if (d.sample && d.sample.card) el.innerHTML += `<br>first card (${String(d.sample.name || '')}): <b>${String(d.sample.card).replace(/</g, '&lt;')}</b> · buttons: ${String(d.sample.buttons || '').replace(/</g, '&lt;')}`;
+      const raw = (await storageGet<{ pick6_crawl_debug_v1?: any }>(['pick6_crawl_debug_v1'])).pick6_crawl_debug_v1;
+      const recs: any[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
+      const fresh = recs.filter(d => d && d.at && Date.now() - Number(d.at) <= 12 * 60 * 60 * 1000);
+      if (!fresh.length) { el.style.display = 'none'; return; }
+      const lines = fresh.slice(-6).map((d) => {
+        const when = new Date(Number(d.at)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const ko = Number(d.ko) || 0, sub = Number(d.sub) || 0;
+        const strip = d.stage === 'strip' ? ` · tabs: <b>${Array.isArray(d.strip) && d.strip.length ? d.strip.join(' | ') : '(none)'}</b>` : '';
+        const card = d.sample && d.sample.card ? ` · card: <b>${String(d.sample.card).replace(/</g, '&lt;').slice(0, 150)}</b>` : '';
+        return `P6 <b>${when}</b> ${String(d.stage || '')} · ${String(d.url || '').replace(/^https?:\/\/pick6\.draftkings\.com/, '').slice(0, 50)}${strip} · fp ${d.fp ?? 0} ss ${d.ss ?? 0} td ${d.td ?? 0} ctrl ${d.ctrl ?? 0} <span class="${ko ? 'good' : 'bad'}">ko ${ko}</span> <span class="${sub ? 'good' : 'bad'}">sub ${sub}</span>${card}`;
+      });
+      el.innerHTML = lines.join('<br>');
       el.style.whiteSpace = 'normal';
       el.style.display = '';
     } catch { el.style.display = 'none'; }

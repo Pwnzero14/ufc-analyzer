@@ -240,7 +240,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
     else if (request.type === 'PICK6_CRAWL_DEBUG') {
         // Diagnostic record for the analyzer header (method-of-victory rollout, 2026-09-17).
-        chrome.storage.local.set({ pick6_crawl_debug_v1: request.data || null }, () => { });
+        // Keep the last 8 stage records (strip / ko / sub / end) — the end-of-pass
+        // record used to overwrite the per-pass ones, hiding what each tab saw.
+        chrome.storage.local.get(['pick6_crawl_debug_v1'], (res) => {
+            const prev = Array.isArray(res?.pick6_crawl_debug_v1) ? res.pick6_crawl_debug_v1 : (res?.pick6_crawl_debug_v1 ? [res.pick6_crawl_debug_v1] : []);
+            const next = [...prev, request.data].filter(Boolean).slice(-8);
+            chrome.storage.local.set({ pick6_crawl_debug_v1: next }, () => { });
+        });
     }
     else if (request.type === 'PICK6_PICK_GROUP_DETECTED') {
         // Cache the pickGroup so auto-fetch can construct working URLs (the bare /category/N URLs
