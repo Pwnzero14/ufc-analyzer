@@ -105,6 +105,10 @@ function scrapePick6() {
                 return cardText;
             })();
             const hasLess = /\bLess\b/i.test(buttonText);
+            // Diagnostic (2026-09-17): keep the first card's raw text so the analyzer can
+            // show what a card on this page actually reads like.
+            if (!window.__p6CardSample)
+                window.__p6CardSample = { name, card: cardText.replace(/\s*\n\s*/g, ' / ').slice(0, 220), buttons: buttonText.replace(/\s*\n\s*/g, ' / ').slice(0, 160) };
             const oppMatch = cardText.match(/vs\s+([^\n]+)/i);
             const opponent = oppMatch ? oppMatch[1].trim() : null;
             const fpMatch = cardText.match(/([\d]+\.?\d*)\s*\n?\s*(?:Fantasy|Fight)\s*(?:Points?|Score|Pts?\.?)/i)
@@ -613,6 +617,7 @@ async function scrapePick6AllStats() {
                 chrome.runtime.sendMessage({ type: 'PICK6_CRAWL_DEBUG', data: {
                         at: Date.now(), url: location.href, stage: 'strip',
                         strip: window.__p6TabStrip,
+                        sample: window.__p6CardSample || null,
                         fighters: coverage.total, fp: coverage.fpCount, ss: coverage.ssCount, td: coverage.tdCount, ctrl: coverage.ctrlCount,
                         ko: coverage.koCount, sub: coverage.subCount, mov: [],
                     } });
@@ -661,6 +666,7 @@ async function scrapePick6AllStats() {
                     chrome.runtime.sendMessage({ type: 'PICK6_CRAWL_DEBUG', data: {
                             at: Date.now(), url: location.href, stage: 'end',
                             strip: window.__p6TabStrip || [],
+                            sample: window.__p6CardSample || null,
                             fighters: coverage.total, fp: coverage.fpCount, ss: coverage.ssCount, td: coverage.tdCount, ctrl: coverage.ctrlCount,
                             ko: coverage.koCount, sub: coverage.subCount,
                             mov: mov.slice(0, 6),
