@@ -32,6 +32,14 @@ grading or fight-night surfaces. Does not want diagnostics on screen (keep behin
    - Verified live 13:22: Van KO 1.3x/SUB 9.7x, Pantoja KO 4.8x/SUB 1.9x, Ruffy SUB 18.4x;
      user placed Pantoja SUB OVER in a 4-leg slip.
 
+## Added 15:30 — GLOW-UP 401 (5c9fa1f, master e6612f1): LINE MOVERS × MY POSITIONS
+JS+CSS, harness-verified, **first live look pending** (Pick6 TD/CTRL not posted yet —
+Friday drop, not a fetch fault). L1 HELD chip + filter on mover rows (judged vs your
+ENTRY line) · L2 BEST book still beating the moved close for the leaned side · L3 age
+of last change + SIZE/RECENT sort · L4 positions command strip + filters · L5 MODEL
+✓/✗/~ (vintage = lean flipped only because the line passed your entry). The next
+LEDGER pass is **402** (the 401 resume file's contract still applies).
+
 ## Open items / next candidates (user-ranked, none urgent before Saturday)
 - **Pick6 TD / CTRL missing on today's fetches**: the cached fetch URL became a /category/
   page whose strip has no Takedowns/Time tab. Content no longer caches such pages; the
