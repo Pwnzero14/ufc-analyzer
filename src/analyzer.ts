@@ -30097,10 +30097,32 @@ function getSparklinePointsForPlat(
 // The board reported that lines moved but never what the move was worth to YOU.
 // Every number below already existed: the deltas were computed, the sub-leans
 // were computed, they just never met. The one new concept is `priceMove`.
-type MoverFilter = 'all' | 'steam' | 'rlm' | 'lean' | 'better' | 'worse';
+type MoverFilter = 'all' | 'steam' | 'rlm' | 'lean' | 'better' | 'worse' | 'held';
 let _moverFilter: MoverFilter = 'all';
 let _moversShowAll = false;
 const MOVERS_COLLAPSED_LIMIT = 20;
+// GLOW-UP 401 L3 — the board has always ranked by size; a move that landed ten
+// minutes ago is the one that changed since you last looked.
+let _moverSort: 'size' | 'recent' = 'size';
+const MOVER_FRESH_MS = 2 * 60 * 60 * 1000;
+// GLOW-UP 401 L1 — the positions panel's join, read by the movers board: for a
+// fighter·stat, how many wagers you hold on each side. renderMyPositions fills
+// it and runs first inside renderLineMovementSummary, so a mover row can say
+// HELD without re-deriving the ledger join.
+type HeldSide = { n: number; best: number | null; book: SourcePlatformKey | null };
+const _heldByFighterStat = new Map<string, { over: HeldSide; under: HeldSide }>();
+type PositionFilter = 'all' | 'middle' | 'wide' | 'against' | 'for' | 'model';
+let _positionFilter: PositionFilter = 'all';
+const PLAT_KEY_TO_BOOK: Record<string, SourcePlatformKey> = { p6: 'pick6', ud: 'underdog', pp: 'prizepicks', betr: 'betr', dk: 'draftkings_sportsbook' };
+
+/** Age of a timestamp as the board prints it: 12m · 3h · 2d. */
+function ageLabel(ms: number): string {
+  const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h}h`;
+  return `${Math.round(h / 24)}d`;
+}
 
 // Minimum |delta| for a book to count as having moved, per stat. FP/SS/TD/FT
 // keep the flat 1.0 this board has always used — retuning them would silently
@@ -30133,6 +30155,15 @@ type SummaryEntry = {
   priceMove: 'better' | 'worse' | null;
   slipKey: string | null;
   slipClip: string;
+  /** GLOW-UP 401 L1 — the side(s) you hold on this fighter·stat, and what the move did to THAT number. */
+  heldDir: 'over' | 'under' | 'both' | null;
+  heldN: number;
+  heldLine: number | null;
+  heldMove: 'good' | 'bad' | null;
+  /** L2 — a book still posting a better number for the side you lean than the moved book's close. */
+  bestNow: { book: SourcePlatformKey; line: number } | null;
+  /** L3 — when the source book's line last changed (from the stored history), null when unknown. */
+  lastMoveAt: number | null;
 };
 
 // ── MY POSITIONS — the legs you hold this week, against today's board ────────
@@ -30158,8 +30189,10 @@ function renderMyPositions(): void {
   const miniEl = document.getElementById('myPositionsMini');
   if (!container || !body) return;
   // Hydrate both stores; a change re-renders once (signature-gated, no loop).
-  void refreshBestPicksPlaced().then((c) => { if (c) renderMyPositions(); });
-  void refreshPlacedParlaysForEvent().then((c) => { if (c) renderMyPositions(); });
+  // The movers board reads this panel's held map (401 L1), so a late hydration
+  // re-renders both — through the movers entry point, which calls back here.
+  void refreshBestPicksPlaced().then((c) => { if (c) renderLineMovementSummary(); });
+  void refreshPlacedParlaysForEvent().then((c) => { if (c) renderLineMovementSummary(); });
 
   type Held = { book: SourcePlatformKey | null; bookLabel: string; line: number | null; n: number };
   type Position = { key: string; name: string; pretty: string; source: LeanSource; dir: 'over' | 'under'; held: Map<string, Held> };
@@ -30193,25 +30226,61 @@ function renderMyPositions(): void {
     add(r.name, r.pretty || prettyName(r.name), r.source, r.dir, r.line, r.book, r.bookLabel, straight || !ridesInSlip);
   }
   for (const pos of positions.values()) for (const h of pos.held.values()) if (h.n === 0) h.n = 1;
+  // 401 L1 — publish the join for the movers board (fighter·stat → wagers per side).
+  _heldByFighterStat.clear();
+  for (const pos of positions.values()) {
+    const k = `${(normalizeName(pos.name) || pos.name).toLowerCase()}|${pos.source}`;
+    const cur = _heldByFighterStat.get(k) || { over: { n: 0, best: null, book: null }, under: { n: 0, best: null, book: null } };
+    const side = cur[pos.dir];
+    for (const h of pos.held.values()) {
+      side.n += h.n;
+      // The best number you hold on this side: the one a move is judged against.
+      if (h.line != null && (side.best == null || (pos.dir === 'over' ? h.line < side.best : h.line > side.best))) { side.best = h.line; side.book = h.book; }
+    }
+    _heldByFighterStat.set(k, cur);
+  }
   if (!positions.size) { container.style.display = 'none'; if (miniEl) miniEl.textContent = ''; return; }
 
   const fmt = (v: number): string => Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
-  type Row = { pos: Position; f: AnalyzerFighter | null; moves: Array<{ h: Held; now: number | null; delta: number | null; good: boolean | null }>; middle: { book: SourcePlatformKey; line: number; width: number; wide: boolean } | null; hedge: { book: SourcePlatformKey; line: number } | null; worst: number };
+  // 401 L5 — the board's CURRENT read on the stat you hold. `with`/`against` is the
+  // sub-lean's side vs yours at today's line. `vintage` is the case the ledger
+  // memory warns about: the lean flipped because the LINE moved past your number,
+  // while the projection is still on your side of the number you actually hold —
+  // that is the line's vintage, not a reversal of the read.
+  type ModelRead = { state: 'with' | 'against' | 'vintage'; leanDir: 'over' | 'under'; proj: number | null; line: number | null };
+  type Row = { pos: Position; f: AnalyzerFighter | null; moves: Array<{ h: Held; now: number | null; delta: number | null; good: boolean | null }>; middle: { book: SourcePlatformKey; line: number; width: number; wide: boolean } | null; hedge: { book: SourcePlatformKey; line: number } | null; worst: number; best: number; model: ModelRead | null };
   const rows: Row[] = [];
-  let middles = 0, wide = 0, against = 0;
+  let middles = 0, wide = 0, against = 0, forCount = 0, modelWith = 0, modelAgainst = 0, modelVintage = 0;
   for (const pos of positions.values()) {
     const f = allFighters.find(x => areSameFighter(x.name, pos.name)) || null;
     const moves: Row['moves'] = [];
-    let worst = 0;
+    let worst = 0, best = 0;
     for (const h of pos.held.values()) {
       const now = f && h.book ? bookLineFor(f, pos.source, h.book) : null;
       const delta = now != null && h.line != null ? now - h.line : null;
       // OVER holds the lower number: the line rising is in your favour. UNDER the reverse.
       const good = delta == null || delta === 0 ? null : pos.dir === 'over' ? delta > 0 : delta < 0;
       if (good === false && delta != null) worst = Math.max(worst, Math.abs(delta));
+      if (good === true && delta != null) best = Math.max(best, Math.abs(delta));
       moves.push({ h, now, delta, good });
     }
-    if (worst > 0) against++;
+    if (worst > 0) against++; else if (best > 0) forCount++;
+    let model: ModelRead | null = null;
+    const lean = f ? leanForStat(f, pos.source) : null;
+    if (lean && (lean.lean === 'over' || lean.lean === 'under')) {
+      const heldList = [...pos.held.values()].filter(h => h.line != null);
+      const mineHeld = heldList.length ? heldList.reduce((a, h) => (pos.dir === 'over' ? h.line! < a.line! : h.line! > a.line!) ? h : a) : null;
+      const mine = mineHeld?.line ?? null;
+      // The Prop Line Predictor's number — the same one the ledgers and the
+      // Predictions panel print — with the lean's own projection for the stats
+      // the predictor does not cover (FT, CTRL).
+      const predicted = projectionForLeg(pos.name, pos.source, mineHeld?.book ?? null);
+      const proj = predicted ?? (Number.isFinite(Number(lean.avg)) ? Number(lean.avg) : null);
+      const projOnMySide = proj != null && mine != null && (pos.dir === 'over' ? proj > mine : proj < mine);
+      const state: ModelRead['state'] = lean.lean === pos.dir ? 'with' : projOnMySide ? 'vintage' : 'against';
+      model = { state, leanDir: lean.lean, proj, line: Number.isFinite(Number(lean.line)) ? Number(lean.line) : null };
+      if (state === 'with') modelWith++; else if (state === 'against') modelAgainst++; else modelVintage++;
+    }
     // The other side, on any book that offers it, at a number that leaves a window.
     let middle: Row['middle'] = null; let hedge: Row['hedge'] = null;
     if (f) {
@@ -30231,7 +30300,7 @@ function renderMyPositions(): void {
       }
     }
     if (middle) { middles++; if (middle.wide) wide++; }
-    rows.push({ pos, f, moves, middle, hedge, worst });
+    rows.push({ pos, f, moves, middle, hedge, worst, best, model });
   }
   // Wide middles first, then any middle, then the legs the board moved against, then the rest.
   rows.sort((a, b) => {
@@ -30243,12 +30312,54 @@ function renderMyPositions(): void {
   });
 
   container.style.display = '';
-  if (miniEl) miniEl.textContent = `${rows.length} position${rows.length === 1 ? '' : 's'}${middles ? ` · ${middles} middle${middles === 1 ? '' : 's'} open${wide ? ` (${wide} wide)` : ''}` : ''}${against ? ` · ${against} moved against` : ''}`;
+  if (miniEl) miniEl.textContent = `${rows.length} position${rows.length === 1 ? '' : 's'}${middles ? ` · ${middles} middle${middles === 1 ? '' : 's'} open${wide ? ` (${wide} wide)` : ''}` : ''}${against ? ` · ${against} moved against` : ''}${modelAgainst ? ` · model against ${modelAgainst}` : ''}`;
   container.classList.toggle('mp-collapsed', _positionsCollapsed);
   const toggle = document.getElementById('myPositionsToggle');
   if (toggle) toggle.textContent = _positionsCollapsed ? '▲' : '▼';
 
-  body.innerHTML = rows.map(r => {
+  // 401 L4 — command strip + filters, in the movers' clothes. Counts are over
+  // the whole set; the filter only chooses what is listed.
+  const acceptsPos = (r: Row): boolean => {
+    switch (_positionFilter) {
+      case 'middle':  return r.middle != null;
+      case 'wide':    return r.middle?.wide === true;
+      case 'against': return r.worst > 0;
+      case 'for':     return r.worst === 0 && r.best > 0;
+      case 'model':   return r.model?.state === 'against' || r.model?.state === 'vintage';
+      default:        return true;
+    }
+  };
+  const listed = rows.filter(acceptsPos);
+  const chip = (cls: string, label: string, value: string, title: string): string =>
+    `<span class="mvs-stat ${cls}" title="${title.replace(/"/g, '&quot;')}"><b>${value}</b> ${label}</span>`;
+  const flatCount = rows.length - against - forCount;
+  const headerHtml = `<div class="mvs-cmd mp-cmd">
+    <div class="mvs-cmd-stats">
+      ${chip('', 'positions', String(rows.length), 'Distinct fighter · side · stat you hold this week — placed legs and slip legs, a leg riding inside a slip counted once')}
+      ${middles ? chip('mp-c-middle', 'middles', String(middles), 'Positions where a book now posts the OTHER side at a number that leaves a window — a result inside it cashes both') : ''}
+      ${wide ? chip('mp-c-wide', 'wide', String(wide), 'Middles at or beyond the per-stat width worth a second bet (FP 6 · SS 5 · TD 1 · FT 1.5 · CTRL 1 · R1 SS 2 · KD 0.5)') : ''}
+      ${forCount ? chip('mp-c-for', 'for', String(forCount), 'Positions where every move since your entry went your way — you hold the better number') : ''}
+      ${against ? chip('mp-c-against', 'against', String(against), 'Positions where at least one book moved past the number you hold — the side you took is now the worse side of that number') : ''}
+      ${flatCount ? chip('mp-c-flat', 'unmoved', String(flatCount), 'Positions still at your entry number on every book that posts them (or with no line on today’s board)') : ''}
+      ${(modelWith || modelAgainst || modelVintage) ? chip('mp-c-model', `model ${modelWith} with · ${modelAgainst} against${modelVintage ? ` · ${modelVintage} vintage` : ''}`, '', 'The board’s current sub-lean on each stat you hold: WITH = same side as you; AGAINST = the other side at today’s line with the projection past your number too; VINTAGE = the lean flipped only because the line moved past your entry — the projection is still on your side of the number you hold') : ''}
+    </div>
+    <div class="mvs-filters">
+      ${([
+        ['all', 'ALL', `Every position (${rows.length})`],
+        ['middle', 'MIDDLES', `Other side posted at a number that opens a window (${middles})`],
+        ['wide', 'WIDE', `Middles wide enough for this stat (${wide})`],
+        ['for', '↑ FOR', `Board moved your way (${forCount})`],
+        ['against', '↓ AGAINST', `Board moved past your number (${against})`],
+        ['model', 'MODEL ✗', `Board now leans the other side (${modelAgainst + modelVintage})`],
+      ] as Array<[PositionFilter, string, string]>).map(([k, label, title]) =>
+        `<button class="mvs-filter${_positionFilter === k ? ' on' : ''}" data-position-filter="${k}" title="${title.replace(/"/g, '&quot;')}${_positionFilter === k && k !== 'all' ? ' — click again to clear' : ''}">${label}</button>`
+      ).join('')}
+    </div>
+  </div>`;
+  const filterName: Record<PositionFilter, string> = { all: '', middle: 'has a middle open', wide: 'has a wide middle', for: 'moved your way', against: 'moved against you', model: 'the board now leans the other side' };
+  const emptyHtml = `<div class="mvs-empty">No position ${filterName[_positionFilter]} — ${rows.length} held overall.</div>`;
+
+  body.innerHTML = headerHtml + (listed.length === 0 ? emptyHtml : listed.map(r => {
     const { pos } = r;
     const label = POSITION_STAT_LABEL[pos.source];
     const heldHtml = r.moves.map(m => {
@@ -30267,15 +30378,39 @@ function renderMyPositions(): void {
       : r.hedge
         ? `<span class="mp-hedge" title="${oppLabel} ${fmt(r.hedge.line)} is posted on ${POSITION_BOOK_SHORT[r.hedge.book]} at the same number you hold — a hedge, not a middle (one side hits, a push aside).">HEDGE ${POSITION_BOOK_SHORT[r.hedge.book]}</span>`
         : r.f ? '' : `<span class="mp-none" title="No line for this fighter on today's board.">off board</span>`;
-    return `<div class="mp-row${r.middle ? ' has-middle' : ''}${r.worst > 0 ? ' against' : ''}" data-jump="${pos.name.replace(/"/g, '&quot;')}">
+    // 401 L5 — the board's read, beside the bet it is a read on.
+    let modelHtml = '';
+    if (r.model) {
+      const m = r.model;
+      const mineLines = r.moves.map(x => x.h.line).filter((v): v is number => v != null);
+      const mineLine = mineLines.length ? (pos.dir === 'over' ? Math.min(...mineLines) : Math.max(...mineLines)) : null;
+      const projTxt = m.proj != null ? `Projection ${fmt(m.proj)}` : 'No projection';
+      const lineTxt = m.line != null ? ` against today's ${fmt(m.line)}` : '';
+      const title = m.state === 'with'
+        ? `The board leans ${m.leanDir.toUpperCase()} ${label} — your side. ${projTxt}${lineTxt}.`
+        : m.state === 'vintage'
+          ? `The board now leans ${m.leanDir.toUpperCase()} ${label}${lineTxt}, but ${projTxt.toLowerCase()} is still on your side of the number you hold. The line moved past your entry — that is the line's vintage, not a reversal of the read.`
+          : `The board now leans ${m.leanDir.toUpperCase()} ${label} — the other side. ${projTxt}${lineTxt}${m.proj != null ? (mineLine != null && m.proj === mineLine ? ', sitting on the number you hold' : ', and it sits past the number you hold too') : ''}.`;
+      modelHtml = `<span class="mp-model ${m.state}" title="${title.replace(/"/g, '&quot;')}">MODEL ${m.state === 'with' ? '✓' : m.state === 'vintage' ? '~' : '✗'}</span>`;
+    }
+    return `<div class="mp-row${r.middle ? ' has-middle' : ''}${r.worst > 0 ? ' against' : ''}${r.model ? ` model-${r.model.state}` : ''}" data-jump="${pos.name.replace(/"/g, '&quot;')}">
       <span class="mp-name">${pos.pretty}</span>
       <span class="mp-bet"><b class="mp-dir ${pos.dir}">${pos.dir === 'over' ? '▲' : '▼'} ${pos.dir.toUpperCase()}</b><i class="mp-stat src-${pos.source}">${label}</i></span>
       <span class="mp-heldset">${heldHtml}</span>
+      ${modelHtml}
       ${middleHtml}
     </div>`;
-  }).join('');
+  }).join(''));
   body.querySelectorAll<HTMLElement>('.mp-row[data-jump]').forEach(el => {
     el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
+  });
+  body.querySelectorAll<HTMLElement>('.mvs-filter[data-position-filter]').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const next = (btn.dataset['positionFilter'] || 'all') as PositionFilter;
+      _positionFilter = _positionFilter === next ? 'all' : next;
+      renderMyPositions();
+    });
   });
 }
 
@@ -30364,6 +30499,43 @@ function renderLineMovementSummary(): void {
           slipClip = built.pick.clip;
         }
 
+        // 401 L1 — a mover on a number you hold. Same mechanical rule as the
+        // positions panel: OVER holds the lower number, so a rise is good for it.
+        // Judged against the number you HOLD, not the board's opening baseline:
+        // a leg taken after the open has a different vintage from the baseline.
+        const held = _heldByFighterStat.get(`${(normalizeName(f.name) || f.name).toLowerCase()}|${stat}`);
+        const heldDir: SummaryEntry['heldDir'] = !held ? null : held.over.n && held.under.n ? 'both' : held.over.n ? 'over' : held.under.n ? 'under' : null;
+        const heldN = held ? held.over.n + held.under.n : 0;
+        const heldLine = heldDir === 'over' ? held!.over.best : heldDir === 'under' ? held!.under.best : null;
+        const heldMove: SummaryEntry['heldMove'] = heldLine == null || heldDir === 'both' || heldLine === maxClose
+          ? null
+          : (heldDir === 'over' ? heldLine < maxClose : heldLine > maxClose) ? 'good' : 'bad';
+
+        // 401 L2 — after a move, the number to shop: the best book still posting
+        // the side you lean, if it beats the moved book's close. Placeability
+        // through the same gate Best Picks and the positions panel use.
+        let bestNow: SummaryEntry['bestNow'] = null;
+        if (leanDir && POSITION_STAT_LABEL[stat]) {
+          const src = stat as LeanSource;
+          const movedBook = PLAT_KEY_TO_BOOK[maxPlatKey];
+          for (const b of POSITION_BOOKS) {
+            if (b === movedBook || !sideOfferedOnBook(f, src, leanDir, b)) continue;
+            const v = bookLineFor(f, src, b);
+            if (v == null) continue;
+            const beatsClose = leanDir === 'over' ? v < maxClose : v > maxClose;
+            if (!beatsClose) continue;
+            if (!bestNow || (leanDir === 'over' ? v < bestNow.line : v > bestNow.line)) bestNow = { book: b, line: v };
+          }
+        }
+
+        // 401 L3 — when the source book last changed: the last point in the
+        // stored history whose value differs from the one before it.
+        let lastMoveAt: number | null = null;
+        const hist = getSparklinePointsForPlat(f.name, stat, maxPlatKey);
+        for (let i = hist.length - 1; i >= 1; i--) {
+          if (hist[i].v !== hist[i - 1].v) { lastMoveAt = hist[i].t; break; }
+        }
+
         entries.push({
           name: f.name,
           stat,
@@ -30380,6 +30552,12 @@ function renderLineMovementSummary(): void {
           priceMove,
           slipKey,
           slipClip,
+          heldDir,
+          heldN,
+          heldLine,
+          heldMove,
+          bestNow,
+          lastMoveAt,
         });
       }
     }
@@ -30393,6 +30571,13 @@ function renderLineMovementSummary(): void {
 
   entries.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
   container.style.display = '';
+  const now = Date.now();
+  const heldCount = entries.filter(e => e.heldDir).length;
+  const heldBad = entries.filter(e => e.heldMove === 'bad').length;
+  const shopCount = entries.filter(e => e.bestNow).length;
+  const freshCount = entries.filter(e => e.lastMoveAt != null && now - e.lastMoveAt <= MOVER_FRESH_MS).length;
+  const datedCount = entries.filter(e => e.lastMoveAt != null).length;
+  const lastAt = entries.reduce((m, e) => e.lastMoveAt != null && e.lastMoveAt > m ? e.lastMoveAt : m, 0);
 
   // ── L1: roll-ups over the WHOLE set, not the visible slice ──────────────
   const totalRise = entries.filter(e => e.delta > 0).length;
@@ -30422,10 +30607,14 @@ function renderLineMovementSummary(): void {
       case 'lean':   return e.leanDir != null;
       case 'better': return e.priceMove === 'better';
       case 'worse':  return e.priceMove === 'worse';
+      case 'held':   return e.heldDir != null;
       default:       return true;
     }
   };
   const filtered = entries.filter(acceptsFilter);
+  // L3 — RECENT puts the latest change first; undated movers (no stored history
+  // for the source book) keep their size order at the bottom.
+  if (_moverSort === 'recent') filtered.sort((a, b) => (b.lastMoveAt ?? -1) - (a.lastMoveAt ?? -1) || Math.abs(b.delta) - Math.abs(a.delta));
   const shown = _moversShowAll ? filtered : filtered.slice(0, MOVERS_COLLAPSED_LIMIT);
   const risers = shown.filter(e => e.delta > 0);
   const drifters = shown.filter(e => e.delta < 0);
@@ -30443,6 +30632,9 @@ function renderLineMovementSummary(): void {
         : rlmBlocked ? statChip('mvs-c-na', 'RLM', 'n/a', rlmNote) : ''}
       ${betterCount ? statChip('mvs-c-better', 'better', String(betterCount), 'Moves that improved the number on a stat you lean — you would now be taking a friendlier line than at open') : ''}
       ${worseCount ? statChip('mvs-c-worse', 'worse', String(worseCount), 'Moves that eroded the number on a stat you lean — the good price is gone') : ''}
+      ${heldCount ? statChip(heldBad ? 'mvs-c-held bad' : 'mvs-c-held', `held${heldBad ? ` · ${heldBad} against` : ''}`, String(heldCount), `Movers on a fighter · stat you hold this week (from MY POSITIONS). ${heldBad ? `${heldBad} moved past the number you hold.` : 'None moved past the number you hold.'}`) : ''}
+      ${shopCount ? statChip('mvs-c-shop', 'shop', String(shopCount), 'Movers where another book still posts a better number for the side you lean than the moved book’s close — the old price is not gone everywhere') : ''}
+      ${datedCount ? statChip(freshCount ? 'mvs-c-fresh' : 'mvs-c-fresh none', 'fresh', String(freshCount), `Moves whose last change landed inside the past 2 hours${lastAt ? ` · latest ${ageLabel(now - lastAt)} ago` : ''}. Ages come from the stored line history; ${entries.length - datedCount ? `${entries.length - datedCount} mover${entries.length - datedCount === 1 ? ' has' : 's have'} no dated history and sort last under RECENT` : 'every mover is dated'}.`) : ''}
       ${biggest ? `<span class="mvs-top" title="Largest absolute move on the board">TOP <b>${prettyName(biggest.name)}</b> ${biggest.statLabel} ${biggest.delta > 0 ? '▲' : '▼'}${Math.abs(biggest.delta)}</span>` : ''}
     </div>
     <div class="mvs-filters">
@@ -30451,11 +30643,16 @@ function renderLineMovementSummary(): void {
         ['steam', 'STEAM', `Multi-book agreement (${steamCount})`],
         ['rlm', 'RLM', rlmBlocked ? rlmNote : `Reverse line movement (${rlmCount})`],
         ['lean', 'MY LEANS', `Movement on a stat you actually lean (${leanCount})`],
+        ['held', 'HELD', `Movement on a number you hold (${heldCount})`],
         ['better', '↑ BETTER', `Your number improved (${betterCount})`],
         ['worse', '↓ WORSE', `Your number eroded (${worseCount})`],
       ] as Array<[MoverFilter, string, string]>).map(([k, label, title]) =>
         `<button class="mvs-filter${_moverFilter === k ? ' on' : ''}" data-mover-filter="${k}" title="${title.replace(/"/g, '&quot;')}${_moverFilter === k && k !== 'all' ? ' — click again to clear' : ''}">${label}</button>`
       ).join('')}
+      <span class="mvs-sort" title="Order within each section: by the size of the move, or by when the source book last changed">
+        <button class="mvs-filter mvs-sort-btn${_moverSort === 'size' ? ' on' : ''}" data-mover-sort="size" title="Largest move first">SIZE</button>
+        <button class="mvs-filter mvs-sort-btn${_moverSort === 'recent' ? ' on' : ''}" data-mover-sort="recent" title="Latest change first${datedCount < entries.length ? ` — ${entries.length - datedCount} undated movers sort last` : ''}">RECENT</button>
+      </span>
     </div>
   </div>`;
 
@@ -30480,14 +30677,26 @@ function renderLineMovementSummary(): void {
     const slipBtn = e.slipKey
       ? `<button class="mvs-slate-btn${bestPicksSlate.has(e.slipKey) ? ' on' : ''}" data-slate-key="${e.slipKey.replace(/"/g, '&quot;')}" title="${bestPicksSlate.has(e.slipKey) ? 'Remove from My Slate' : `Add to My Slate — ${e.slipClip.replace(/"/g, '&quot;')}`}">${bestPicksSlate.has(e.slipKey) ? '✓' : '+'}</button>`
       : '';
-    return `<div class="movement-summary-row ${cls}" data-jump="${e.name}" title="Open fighter card">
+    // 401 L1 — you hold this number. Direction colour says what the move did to it.
+    const heldTag = e.heldDir
+      ? `<span class="mvs-held${e.heldMove ? ` ${e.heldMove}` : ''}" title="${e.heldDir === 'both' ? `You hold BOTH sides of ${e.statLabel} on this fighter (${e.heldN} wagers) — a middle already; the move shifts which side is live.` : `You hold ${e.heldDir.toUpperCase()} ${e.statLabel} at ${e.heldLine ?? '—'} on this fighter${e.heldN > 1 ? ` in ${e.heldN} wagers` : ''}. ${e.sourcePlat} ${e.delta > 0 ? 'rose' : 'dropped'} ${e.open}→${e.close}: ${e.heldMove === 'good' ? 'your number beats what it posts now.' : e.heldMove === 'bad' ? 'it now posts a better number than the one you hold.' : 'it posts the number you hold.'} See MY POSITIONS for the other side.`}">HELD ${e.heldDir === 'both' ? '▲▼' : e.heldDir === 'over' ? '▲' : '▼'}${e.heldN > 1 ? `<u>×${e.heldN}</u>` : ''}</span>`
+      : '';
+    // 401 L2 — the number to shop after the move, when a book still has it.
+    const shopTag = e.bestNow
+      ? `<span class="mvs-shop" title="${POSITION_BOOK_SHORT[e.bestNow.book]} still posts ${e.leanDir?.toUpperCase()} ${e.statLabel} at ${e.bestNow.line} — ${e.leanDir === 'over' ? 'lower' : 'higher'} than the ${e.close} ${e.sourcePlat} moved to, and that side is offered there. The best number on the board for the side you lean.">BEST <b>${POSITION_BOOK_SHORT[e.bestNow.book]} ${e.bestNow.line}</b></span>`
+      : '';
+    // 401 L3 — how long ago the source book last changed.
+    const ageTag = e.lastMoveAt != null
+      ? `<span class="mvs-age${now - e.lastMoveAt <= MOVER_FRESH_MS ? ' fresh' : ''}" title="${e.sourcePlat} last changed ${new Date(e.lastMoveAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${now - e.lastMoveAt <= MOVER_FRESH_MS ? ' — inside the past 2 hours' : ''}">${ageLabel(now - e.lastMoveAt)}</span>`
+      : '';
+    return `<div class="movement-summary-row ${cls}${e.heldDir ? ' is-held' : ''}" data-jump="${e.name}" title="Open fighter card">
       <span class="movement-summary-fighter">${prettyName(e.name)}</span>
       <span class="movement-summary-stat mvs-${e.stat}">${e.statLabel}</span>
       <span class="movement-summary-line">${e.sourcePlat} ${e.open}→${e.close}</span>
       <span class="movement-summary-delta ${cls}">${arrow}${Math.abs(e.delta)}</span>
-      ${sparkHtml}
+      ${sparkHtml}${ageTag}
       <span class="movement-summary-platforms">${platChips}</span>
-      ${priceTag}${steamTag}${rlmTag}${slipBtn}
+      ${heldTag}${priceTag}${shopTag}${steamTag}${rlmTag}${slipBtn}
     </div>`;
   };
 
@@ -30518,7 +30727,9 @@ function renderLineMovementSummary(): void {
   body.querySelectorAll<HTMLElement>('.movement-summary-row[data-jump]').forEach(el => {
     el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
   });
-  body.querySelectorAll<HTMLElement>('.mvs-filter').forEach(btn => {
+  // Scoped to the filter chips: the 401 sort buttons share the class for their
+  // look, and an unscoped binding would reset the filter on every sort click.
+  body.querySelectorAll<HTMLElement>('.mvs-filter[data-mover-filter]').forEach(btn => {
     btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
       const next = (btn.dataset['moverFilter'] || 'all') as MoverFilter;
@@ -30532,6 +30743,13 @@ function renderLineMovementSummary(): void {
     ev.stopPropagation();
     _moversShowAll = !_moversShowAll;
     renderLineMovementSummary();
+  });
+  body.querySelectorAll<HTMLElement>('.mvs-sort-btn').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      _moverSort = btn.dataset['moverSort'] === 'recent' ? 'recent' : 'size';
+      renderLineMovementSummary();
+    });
   });
   // stopPropagation matters: the row itself jumps to the fighter card.
   body.querySelectorAll<HTMLElement>('.mvs-slate-btn').forEach(btn => {
@@ -30557,6 +30775,8 @@ function renderLineMovementSummary(): void {
     if (steamCount) bits.push(`${steamCount} steam`);
     if (betterCount) bits.push(`${betterCount} better`);
     if (worseCount) bits.push(`${worseCount} worse`);
+    if (heldCount) bits.push(`${heldCount} held${heldBad ? ` (${heldBad} against)` : ''}`);
+    if (freshCount) bits.push(`${freshCount} fresh`);
     miniEl.textContent = bits.join(' · ');
   }
 }

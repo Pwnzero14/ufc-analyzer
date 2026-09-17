@@ -41158,6 +41158,106 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .mp-none { color: rgba(var(--lg-ink), 0.35); font-style: italic; }
 .mp-row.against .mp-name { color: rgba(var(--lg-ink), 0.85); }
 
+/* ═══ GLOW-UP 401 — LINE MOVERS × MY POSITIONS (2026-09-17) ══════════════════
+   Five levels across the two panels that share a header. L1 HELD: a mover row
+   on a number you hold, direction colour = what the move did to THAT number;
+   the movers header counts them and a HELD filter lists them. L2 BEST: the
+   book still posting a better number for the side you lean than the moved
+   book's close — a shop, in the accent (chrome: it points somewhere). L3 age
+   of the last change on the source book, fresh ones in ink, SIZE / RECENT
+   order. L4 the positions panel gets the movers' command strip and filters.
+   L5 MODEL: the board's current read beside the bet — with (green), against
+   (red), vintage (amber: the lean flipped only because the line moved past
+   your entry). No new colour meaning anywhere. */
+.mvs-stat.mvs-c-held        { border-color: rgba(var(--lg-warn), 0.34); }
+.mvs-stat.mvs-c-held b      { color: rgb(var(--lg-warn)); }
+.mvs-stat.mvs-c-held.bad    { border-color: rgba(var(--lg-neg), 0.34); }
+.mvs-stat.mvs-c-shop        { border-color: rgba(var(--lg-accent), 0.34); }
+.mvs-stat.mvs-c-shop b      { color: rgb(var(--lg-accent)); }
+.mvs-stat.mvs-c-fresh b     { color: rgb(var(--lg-ink)); }
+.mvs-stat.mvs-c-fresh.none  { opacity: 0.6; }
+.mvs-stat.mvs-c-fresh.none b { color: var(--text3); font-weight: 600; }
+
+.mvs-held {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: rgb(var(--lg-warn));
+  background: rgba(var(--lg-warn), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.45);
+  white-space: nowrap;
+  cursor: help;
+}
+.mvs-held u { text-decoration: none; font-size: 7.5px; margin-left: 2px; opacity: 0.9; }
+.mvs-held.good { color: rgb(var(--lg-pos)); background: rgba(var(--lg-pos), 0.10); box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.45); }
+.mvs-held.bad  { color: rgb(var(--lg-neg)); background: rgba(var(--lg-neg), 0.10); box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.45); }
+.movement-summary-row.is-held { box-shadow: inset 2px 0 0 rgba(var(--lg-warn), 0.55); padding-left: 6px; }
+.movement-summary-row.is-held:has(.mvs-held.good) { box-shadow: inset 2px 0 0 rgba(var(--lg-pos), 0.55); }
+.movement-summary-row.is-held:has(.mvs-held.bad)  { box-shadow: inset 2px 0 0 rgba(var(--lg-neg), 0.55); }
+
+.mvs-shop {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: rgba(var(--lg-accent), 0.9);
+  background: rgba(var(--lg-accent), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.4);
+  white-space: nowrap;
+  cursor: help;
+}
+.mvs-shop b { font-weight: 700; color: rgb(var(--lg-ink)); }
+
+.mvs-age {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  min-width: 26px;
+  color: var(--text3);
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+.mvs-age.fresh { color: rgb(var(--lg-ink)); opacity: 1; font-weight: 700; }
+.mvs-age.fresh::before { content: '●'; font-size: 6px; margin-right: 3px; vertical-align: 1px; color: rgb(var(--lg-accent)); }
+.mvs-sort { display: inline-flex; gap: 3px; margin-left: auto; align-items: center; }
+.mvs-sort::before { content: 'SORT'; font-family: 'JetBrains Mono', monospace; font-size: 7.5px; letter-spacing: 0.1em; color: var(--text3); opacity: 0.7; margin-right: 3px; }
+.mvs-sort-btn { border-radius: 3px; padding: 2px 6px; }
+
+/* L4 — the positions strip. Middle counts in the accent (chrome, same as the
+   MIDDLE chip), for/against in direction colours. */
+.mp-cmd { padding-bottom: 7px; }
+.mvs-stat.mp-c-middle      { border-color: rgba(var(--lg-accent), 0.34); }
+.mvs-stat.mp-c-middle b    { color: rgba(var(--lg-accent), 0.9); }
+.mvs-stat.mp-c-wide        { border-color: rgba(var(--lg-accent), 0.6); box-shadow: 0 0 8px -3px rgba(var(--lg-accent), 0.7); }
+.mvs-stat.mp-c-wide b      { color: rgb(var(--lg-accent)); }
+.mvs-stat.mp-c-for         { border-color: rgba(var(--lg-pos), 0.34); }
+.mvs-stat.mp-c-for b       { color: rgb(var(--lg-pos)); }
+.mvs-stat.mp-c-against     { border-color: rgba(var(--lg-neg), 0.34); }
+.mvs-stat.mp-c-against b   { color: rgb(var(--lg-neg)); }
+.mvs-stat.mp-c-flat        { opacity: 0.72; }
+.mvs-stat.mp-c-model       { text-transform: none; letter-spacing: 0.04em; }
+.mvs-stat.mp-c-model b:empty { display: none; }
+
+/* L5 — the board's read beside the bet. */
+.mp-model {
+  font-size: 8.5px; letter-spacing: 0.06em; font-weight: 700;
+  padding: 1px 6px; border-radius: 3px;
+  white-space: nowrap; cursor: help;
+}
+.mp-model.with    { color: rgb(var(--lg-pos)); background: rgba(var(--lg-pos), 0.08); box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.35); }
+.mp-model.against { color: rgb(var(--lg-neg)); background: rgba(var(--lg-neg), 0.08); box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.35); }
+.mp-model.vintage { color: rgb(var(--lg-warn)); background: rgba(var(--lg-warn), 0.08); box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.35); }
+.mp-model.vintage { text-decoration: underline dashed rgba(var(--lg-warn), 0.7); text-underline-offset: 2px; }
+.mp-row.model-against .mp-name { text-decoration: underline dotted rgba(var(--lg-neg), 0.6); text-underline-offset: 3px; }
+.mp-row:not(:has(.mp-middle, .mp-hedge, .mp-none)) .mp-model { margin-left: auto; }
+
 /* ═══ PICK6 METHOD OF VICTORY CELLS (2026-09-17) ═════════════════════════════
    KO 0.5 / SUB 0.5 in the Pick6 lane of the lines rail, More-only (the ↑ the
    KD chip already uses), with Pick6's per-pick multiplier beside the line —
