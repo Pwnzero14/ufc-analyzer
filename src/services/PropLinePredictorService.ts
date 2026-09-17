@@ -1479,21 +1479,51 @@ export class PropLinePredictorService {
     const byBook: Record<string, Record<string, BacktestCell>> = {};
     for (const p of PROPS) { byStat[p.label] = mkCell(); vsResult[p.label] = mkCell(); }
 
+    // PERF (2026-09-17): this scored every prediction event by re-normalising
+    // the EVENT string of all ~40k archive rows (a regex chain per row), then
+    // every prediction × prop by re-normalising the FIGHTER of every row on that
+    // event — ~1.7 million normName calls, ~500ms of the ARCHIVE skeleton.
+    // Normalise each row's event and fighter ONCE (memoised on the raw string,
+    // there are only a few hundred distinct values), keep archive order, and
+    // group an event's rows by fighter once so the inner loop is a Map lookup.
+    // Same predicates, same row order, same numbers.
+    const normMemo = new Map<string, string>();
+    const norm = (raw: string): string => {
+      let v = normMemo.get(raw);
+      if (v === undefined) { v = normName(raw); normMemo.set(raw, v); }
+      return v;
+    };
+    const N = archiveRecords.length;
+    const evNorm = new Array<string>(N);
+    const fNorm = new Array<string>(N);
+    for (let i = 0; i < N; i++) {
+      const r = archiveRecords[i];
+      evNorm[i] = norm(String(r.event || ''));
+      fNorm[i] = norm(String(r.fighter ?? ''));
+    }
+
     let events = 0;
     for (const ev of predictionEvents) {
       // Only events whose props have actually been archived can be scored.
-      const evRows = archiveRecords.filter(r => normName(String(r.event || '')).includes(normName(ev.event).slice(0, 20)));
-      if (!evRows.length) continue;
+      const evKey = norm(ev.event).slice(0, 20);
+      const byFighter = new Map<string, PropArchiveRecord[]>();
+      for (let i = 0; i < N; i++) {
+        if (!evNorm[i].includes(evKey)) continue;
+        const arr = byFighter.get(fNorm[i]);
+        if (arr) arr.push(archiveRecords[i]); else byFighter.set(fNorm[i], [archiveRecords[i]]);
+      }
+      if (!byFighter.size) continue;
       events++;
       for (const pred of ev.predictions) {
+        const fRows = byFighter.get(norm(pred.fighter));
+        if (!fRows) continue;
         for (const p of PROPS) {
           const predicted = p.stat === 'ss' ? pred.ss.line
             : p.stat === 'td' ? pred.td.line
             : p.stat === 'ss_r1' ? (pred.ss_r1 ? pred.ss_r1.line : NaN)
             : pred.fantasy.line;
           if (!Number.isFinite(predicted)) continue;
-          const fkey = normName(pred.fighter);
-          const rows = evRows.filter(r => normName(r.fighter) === fkey && p.types.includes(String(r.propType)));
+          const rows = fRows.filter(r => p.types.includes(String(r.propType)));
           if (!rows.length) continue;
 
           const mkt = this.marketLineFor(rows, pred.fighter, p.types);

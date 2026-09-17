@@ -16976,6 +16976,9 @@ function renderPredictionsHtml(
 
 async function renderArchivePanel(container: HTMLElement): Promise<void> {
   container.innerHTML = loadingSkeleton('Loading prop archive…');
+  // PERF laps — window.__archivePerf after a render says where the skeleton time went.
+  const __laps: Array<[string, number]> = []; let __tPrev = performance.now(); const __t0 = __tPrev;
+  const __lap = (label: string): void => { const t = performance.now(); __laps.push([label, Math.round(t - __tPrev)]); __tPrev = t; };
 
   // Auto-settle once per session if there are past unresolved events
   if (!_archiveAutoSettleFired) {
@@ -17003,9 +17006,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
   ]);
   _cachedPredictions = predsEarly;
+  __lap('storage');
   const allRowsRaw = result[STORAGE_PROP_ARCHIVE_KEY];
   const allRows = Array.isArray(allRowsRaw) ? (allRowsRaw as PropArchiveRecord[]) : [];
   const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
+  __lap('rowsByEvent');
 
   // Lines staleness — find most recent capturedAt across all platform payloads
   const linesCapturedAt = Math.max(0, ...STORAGE_LINE_KEYS.map(k => {
@@ -17952,6 +17957,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   }
   // GLOW-UP 173: all-time roll-up in the section header — your settled hit
   // rate vs the board's, scoped to events where you actually placed legs.
+  __lap('placedLedger');
   // ── GLOW-UP 355 · the two figures were never like-for-like ────────────────
   // "YOU 76/144 · BOARD 38/80" reads as a head-to-head, and every reader takes
   // it as one. It is not: YOU is EVERY leg you placed (29–46 per event), BOARD
@@ -18450,6 +18456,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // ORDERED BY EVENT DATE from the archive rows for that event, falling back to
   // 0. A bankroll curve is only meaningful in time order, and both ledgers sort
   // by recency of PLACEMENT, which is a different thing.
+  __lap('parlayLedger');
   const bankrollData = ((): { html: string; summary: string } => {
     const evDate = new Map<string, number>();
     for (const r of allRows) {
@@ -18558,6 +18565,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     ? `<span style="font-size:10px;color:var(--text-muted)" title="${parlayLedgerData.near ? `${parlayLedgerData.near} of the ${parlayLedgerData.settled - parlayLedgerData.cashed} busted slips missed by exactly one leg.` : ''}">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.near ? ` · ${parlayLedgerData.near} one-away` : ''}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>${ledgerSpark(parlayLedgerData.perEvent, 'cashed')}`
     : `<span style="font-size:10px;color:var(--text-muted)">no placed parlays yet</span>`;
 
+  __lap('bankroll');
   // ── Per-event breakdown ────────────────────────────────────────────────
   // key = dedup key, value includes display name, date, and counts
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -18606,6 +18614,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // Note: eventDedupeKey already handles reversed-name duplicates (e.g. "Grasso vs Barber" ↔
   // "Barber vs Grasso") by sorting surnames — no extra date-proximity merge needed.
 
+  __lap('perEvent');
   // ── AI lean snapshot accuracy per event ───────────────────────────────
   const aiSnapshotPayload = await storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY]);
   const aiSnapshots: any[] = Array.isArray(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
@@ -18732,6 +18741,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     Number.isFinite(Number(r.line)) && !Number.isFinite(Number(r.result))
   ).length;
 
+  __lap('aiLeanPerEvent');
   // ── Pending outcomes — past events with unresolved props ─────────────────
   // Build per-event pending breakdowns (propType counts) for the settlement banner
   type PendingEvent = { display: string; total: number; byType: Record<string, number> };
@@ -19004,6 +19014,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     .sort((a, b) => Math.abs(b.avgEdge) - Math.abs(a.avgEdge) || b.total - a.total)
     .slice(0, 14);
 
+  __lap('hitRates');
   // ── HTML ───────────────────────────────────────────────────────────────
   const deleteBtn = (eventName: string) =>
     `<button class="archive-delete-event-btn" data-event="${eventName.replace(/"/g, '&quot;')}" title="Delete all records for this event" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:13px;padding:0 4px;line-height:1">✕</button>`;
@@ -19290,6 +19301,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
        </div>`
     : '';
 
+  __lap('htmlPanels');
   // ── Calibration Curve — confidence vs actual hit rate ─────────────────
   // Join AI lean snapshot picks (which have confidence scores) with archive
   // results to compute actual hit rate per confidence bucket.
@@ -19500,6 +19512,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       }).join('')}
     </div>` : '';
 
+  __lap('calibration');
   // ── Backtesting Dashboard ────────────────────────────────────────────
   _cachedBacktestResults = computeBacktestFromHistory();
   const bt = _cachedBacktestResults;
@@ -19597,6 +19610,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return `${gradeBadge}${statsRow}${sparkline}${bankrollChart}`;
   })() : null;
 
+  __lap('backtest');
   // ── Prop Archive Grading Dashboard ─────────────────────────────────────
   // Track record by platform, stat type, and confidence grade
   type GradeRecord = { hits: number; total: number; avgEdge: number; edgeSum: number };
@@ -19807,12 +19821,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     </div>`;
   };
 
+  __lap('gradingDash');
   // ── Load prediction data for the Predictions section ──
-  _cachedPredictions = await PropLinePredictorService.getPredictions();
+  // PERF (2026-09-17): the predictions and the archive were BOTH read from storage
+  // a second time here — the archive is ~40k rows (a multi-MB structured clone on
+  // every ARCHIVE click) and it was already loaded above as allRows; the
+  // predictions were loaded above as predsEarly and nothing between the two
+  // reads writes them. Reuse both.
+  _cachedPredictions = predsEarly;
+  __lap('preds2');
   try {
-    const arcRaw = await new Promise<Record<string, any>>(res => chrome.storage.local.get(['prop_archive_v1'], res));
-    const arc = Array.isArray(arcRaw.prop_archive_v1) ? arcRaw.prop_archive_v1 as PropArchiveRecord[] : [];
-    _marketFpShift = PropLinePredictorService.computeMarketFpShift(arc);
+    _marketFpShift = PropLinePredictorService.computeMarketFpShift(allRows);
   } catch { _marketFpShift = null; }
   // Auto-correct event name if prediction fighters match the current upcoming card
   const curEventName = (upcomingEventName || '').trim();
@@ -19830,7 +19849,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       }
     }
   }
+  __lap('marketShift+autocorrect');
   _cachedLearningLog = await PropLinePredictorService.getLearningLog();
+  __lap('learningLog');
   // E1: this card's placed legs, from the store loaded above - not the
   // Best Picks view's cache, which may not be hydrated yet.
   const placedForCard = ((): BestPicksPlacedRecord[] => {
@@ -19868,6 +19889,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         <div class="archive-empty-text">Grading dashboard needs <b style="color:var(--text2)">AI lean snapshots</b> matched to settled archive results.<br>Snap your picks before an event and settle results after to populate this panel.</div>
       </div>`;
 
+  __lap('predictionsSection');
   container.innerHTML = `
     ${pendingBannerHtml}
     <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
@@ -20265,6 +20287,7 @@ Save anyway?`)) return;
     });
   });
 
+  __lap('innerHTML');
   // ── Collapsible section toggle ───────────────────────────────────────
   container.querySelectorAll<HTMLElement>('.best-picks-section[data-section-id]').forEach(section => {
     const header = section.querySelector<HTMLElement>('.best-picks-header');
@@ -20528,6 +20551,9 @@ Save anyway?`)) return;
     // Small delay so the card fade-in animation starts first
     setTimeout(() => requestAnimationFrame(tick), 80);
   }
+  __lap('wiring');
+  (window as any).__archivePerf = { total: Math.round(performance.now() - __t0), laps: __laps };
+  debugLog(`Archive render ${Math.round(performance.now() - __t0)}ms: ${__laps.map(l => l[0] + ' ' + l[1]).join(' · ')}`);
 }
 
 // ── Platform Line Bias Cache ─────────────────────────────────────────────────
@@ -27113,7 +27139,24 @@ function renderH2HModal(a: AnalyzerFighter, b: AnalyzerFighter): void {
 // NAME_ALIASES now lives in config/index.ts (shared with background.ts's settle
 // path). Add new aliases there, not here.
 
+// PERF (2026-09-17) — normalizeName is pure (NAME_ALIASES is static config) and
+// one ARCHIVE render called it ~1.1 MILLION times on ~40k distinct strings: every
+// section re-keys the same 38k archive rows, snapshots and placed legs by name.
+// Measured at ~650ms of a 1.8s render before the first pixel. Memoised on the raw
+// input string; the cache is bounded so a pathological stream of unique strings
+// cannot grow without limit.
+const _normNameCache = new Map<string, string | null>();
+const NORM_NAME_CACHE_MAX = 60000;
 function normalizeName(name: string|null|undefined): string|null {
+  if (typeof name !== 'string') return normalizeNameRaw(name);
+  const hit = _normNameCache.get(name);
+  if (hit !== undefined) return hit;
+  const v = normalizeNameRaw(name);
+  if (_normNameCache.size >= NORM_NAME_CACHE_MAX) _normNameCache.clear();
+  _normNameCache.set(name, v);
+  return v;
+}
+function normalizeNameRaw(name: string|null|undefined): string|null {
   if (!name || name === 'null' || name === 'undefined') return null;
   let n = name.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '').trim();
   // Strip diacritics so "Vin\u00EDcius" matches "Vinicius" (UFCStats/card uses plain ASCII).
