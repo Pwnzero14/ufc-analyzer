@@ -490,7 +490,7 @@ async function scrapePick6AllStats() {
       // abbreviated name that cannot be resolved is DROPPED rather than stored —
       // a second "R Gandra" record would be a ghost fighter on the board.
       const resolveKey = (raw: string): string | null => {
-        const key = raw.toLowerCase();
+        const key = raw.toLowerCase().replace(/\s+vs\.?\s.*$/, '').trim();
         if (map.has(key)) return key;
         const abbreviated = /^[a-z]\.?\s+\S/.test(key);
         if (!abbreviated) return key;
@@ -503,7 +503,7 @@ async function scrapePick6AllStats() {
         const rawKey = String(f?.name || '');
         if (!rawKey) continue;
         const key = resolveKey(rawKey);
-        if (!key) { log('pick6', `Dropped unresolvable abbreviated name "${rawKey}"`); continue; }
+        if (!key) { log('pick6', `Dropped unresolvable abbreviated name "${rawKey}"`); ((window as any).__p6Dropped = (window as any).__p6Dropped || []).push(rawKey); continue; }
         if (!map.has(key)) {
           map.set(key, { ...f });
           continue;
@@ -614,6 +614,7 @@ async function scrapePick6AllStats() {
           ko: coverage.koCount, sub: coverage.subCount, mov: [],
         } });
       } catch { /* diagnostic only */ }
+      const P6_BUILD = 'mov-4';
       const movPass = async (kind: 'ko' | 'sub'): Promise<void> => {
         const labels = kind === 'ko' ? ['knockouts', 'knockout'] : ['submissions', 'submission'];
         const cardLabel = kind === 'ko' ? /Knockouts?/i : /Submissions?/i;
@@ -621,9 +622,15 @@ async function scrapePick6AllStats() {
         if (have >= 2) return;
         const clicked = await clickButtonByLabelsWhenReady('pick6', labels, 600, 2500);
         const cards = clicked ? await waitForCardLabel(cardLabel, 2, 5000) : 0;
+        let scraped = 0; let scrapedWithStat = 0; let scrapedNames = '';
+        (window as any).__p6Dropped = [];
         if (clicked) {
           await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
-          mergeInto(scrapePick6());
+          const got = scrapePick6();
+          scraped = got.length;
+          scrapedWithStat = got.filter((f) => (kind === 'ko' ? f.line_ko : f.line_sub) != null).length;
+          scrapedNames = got.slice(0, 3).map((f) => f.name).join(', ');
+          mergeInto(got);
           sendInterim();
           coverage = getStatCoverage(merged);
         }
@@ -632,9 +639,10 @@ async function scrapePick6AllStats() {
         try {
           let sample: any = null;
           const btn = document.querySelector('[data-testid="cardButton"]');
-          if (btn) sample = { name: (btn.getAttribute('aria-label') || '').slice(0, 40), card: (btn.closest('div[class]')?.innerText || '').replace(/\s*\n\s*/g, ' / ').slice(0, 220), buttons: '' };
+          if (btn) sample = { name: (btn.getAttribute('aria-label') || '(no aria-label)').slice(0, 60), card: (btn.closest('div[class]')?.innerText || '').replace(/\s*\n\s*/g, ' / ').slice(0, 220), buttons: '' };
+          const dropped = ((window as any).__p6Dropped || []).slice(0, 3).join(', ');
           chrome.runtime.sendMessage({ type: 'PICK6_CRAWL_DEBUG', data: {
-            at: Date.now(), url: location.href, stage: `${kind}: clicked=${clicked} cards=${cards}`,
+            at: Date.now(), url: location.href, stage: `${kind} [${P6_BUILD}]: clicked=${clicked} cards=${cards} scraped=${scraped}/${scrapedWithStat} [${scrapedNames}]${dropped ? ' dropped=' + dropped : ''}`,
             strip: (window as any).__p6TabStrip || [], sample,
             fighters: coverage.total, fp: coverage.fpCount, ss: coverage.ssCount, td: coverage.tdCount, ctrl: coverage.ctrlCount,
             ko: coverage.koCount, sub: coverage.subCount, mov: [],
