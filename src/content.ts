@@ -564,13 +564,21 @@ async function scrapePick6AllStats() {
       // stat tabs beside Significant Strikes. They run BEFORE the Time -> Control
       // Time pass on purpose: background.ts treats a CTRL payload as the crawl's
       // end and closes the tab, so a pass placed after CTRL would never be seen.
-      if (coverage.koCount < 2 && await clickButtonByLabels('pick6', ['knockouts', 'knockout'], 700)) {
+      // Diagnostic: what the tab strip actually offers on this page, so a missing
+      // Knockouts / Submissions pass can be told apart from a parse failure.
+      try {
+        const strip = Array.from(document.querySelectorAll('button, [role="button"], [role="tab"], a'))
+          .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+          .filter((t) => t.length > 1 && t.length <= 30 && /strike|takedown|knock|submis|fantasy|time|control/i.test(t));
+        log('pick6', `Tab strip: ${Array.from(new Set(strip)).join(' | ') || '(none found)'}`);
+      } catch { /* diagnostic only */ }
+      if (coverage.koCount < 2 && await clickButtonByLabelsWhenReady('pick6', ['knockouts', 'knockout'], 900, 4000)) {
         await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
         mergeInto(scrapePick6());
         sendInterim();
         coverage = getStatCoverage(merged);
       }
-      if (coverage.subCount < 2 && await clickButtonByLabels('pick6', ['submissions', 'submission'], 700)) {
+      if (coverage.subCount < 2 && await clickButtonByLabelsWhenReady('pick6', ['submissions', 'submission'], 900, 4000)) {
         await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
         mergeInto(scrapePick6());
         sendInterim();
@@ -596,6 +604,12 @@ async function scrapePick6AllStats() {
         sendInterim();
         coverage = getStatCoverage(merged);
         log('pick6', `CTRL coverage after click: ctrl=${coverage.ctrlCount}/${coverage.total}`);
+      }
+      {
+        // Per-fighter method-of-victory readout for the console, so a capture can
+        // be checked against the site without opening storage.
+        const mov = merged.filter((f) => f.line_ko != null || f.line_sub != null).map((f) => `${f.name}: ko=${f.line_ko ?? '-'}${f.ko_mult != null ? '@' + f.ko_mult + 'x' : ''} sub=${f.line_sub ?? '-'}${f.sub_mult != null ? '@' + f.sub_mult + 'x' : ''}`);
+        log('pick6', `Method of victory captured for ${mov.length} fighters${mov.length ? ': ' + mov.slice(0, 6).join('; ') : ''}`);
       }
 
       log('pick6', `Coverage after attempt ${attempt}: fighters=${coverage.total}, fp=${coverage.fpCount}, ss=${coverage.ssCount}, td=${coverage.tdCount}, ctrl=${coverage.ctrlCount}, ko=${coverage.koCount}, sub=${coverage.subCount}`);
