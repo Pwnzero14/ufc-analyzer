@@ -1192,10 +1192,15 @@ async function _fetchAndSettleFromUFCStats(opts) {
                 const nameVariants = [f.name, ...Array.from(namesToTry)];
                 // Pick6 'ctrl' lines are in minutes; UFCStats provides ctrlSecs.
                 const ctrlMins = Math.round((f.ctrlSecs / 60) * 100) / 100;
+                // Method of victory (MODEL v48): 1 when the fighter WON by that method, else 0,
+                // so an OVER 0.5 grades exactly like any other count prop.
+                const koRes = f.won && /KO|TKO/i.test(String(f.method || '')) ? 1 : 0;
+                const subRes = f.won && /SUB/i.test(String(f.method || '')) ? 1 : 0;
                 const STATS = [
                     ['SS', f.ss], ['SS_R1', f.ssR1], ['ss_body', f.ssBody], ['ss_leg', f.ssLeg],
                     ['TD', f.td], ['KD', f.kd], ['Fantasy', fp], ['Fantasy_PP', fpPP],
                     ['FightTime', f.fightTimeMins], ['ctrl', ctrlMins],
+                    ['KO', koRes], ['SUB', subRes],
                 ];
                 let n = 0;
                 let created = 0;
@@ -1344,7 +1349,9 @@ async function _fetchAndSettleFromUFCStats(opts) {
                         + applyResult([archiveName], settleEvent, 'Fantasy', fp)
                         + applyResult([archiveName], settleEvent, 'Fantasy_PP', fpPP)
                         + applyResult([archiveName], settleEvent, 'FightTime', f.fightTimeMins)
-                        + applyResult([archiveName], settleEvent, 'ctrl', ctrlMins);
+                        + applyResult([archiveName], settleEvent, 'ctrl', ctrlMins)
+                        + applyResult([archiveName], settleEvent, 'KO', f.won && /KO|TKO/i.test(String(f.method || '')) ? 1 : 0)
+                        + applyResult([archiveName], settleEvent, 'SUB', f.won && /SUB/i.test(String(f.method || '')) ? 1 : 0);
                     if (n > 0) {
                         console.log(`[UFC Settle] Fallback settled ${archiveName} (→${f.name}) under "${settleEvent}"`);
                         settled++;
@@ -1486,6 +1493,11 @@ function toArchivePropTypeFromLineKey(lineKey, platform) {
         return 'TD';
     if (key === 'line_kd')
         return 'KD';
+    // Method of victory (MODEL v48): yes/no props, settled as 1 / 0.
+    if (key === 'line_ko')
+        return 'KO';
+    if (key === 'line_sub')
+        return 'SUB';
     if (key.includes('control'))
         return 'Control';
     if (key.includes('fighttime') || key.includes('fight_time'))
