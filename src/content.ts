@@ -572,14 +572,24 @@ async function scrapePick6AllStats() {
           .filter((t) => t.length > 1 && t.length <= 30 && /strike|takedown|knock|submis|fantasy|time|control/i.test(t));
         log('pick6', `Tab strip: ${Array.from(new Set(strip)).join(' | ') || '(none found)'}`);
         (window as any).__p6TabStrip = Array.from(new Set(strip)).slice(0, 12);
+        // Send the strip NOW: the service worker may close this tab before the
+        // crawl reaches the end-of-pass report below (a 20s cap with four polling
+        // tab clicks in front of it), and the strip is the one fact needed to tell
+        // "tab not on this page" from "cards did not parse".
+        chrome.runtime.sendMessage({ type: 'PICK6_CRAWL_DEBUG', data: {
+          at: Date.now(), url: location.href, stage: 'strip',
+          strip: (window as any).__p6TabStrip,
+          fighters: coverage.total, fp: coverage.fpCount, ss: coverage.ssCount, td: coverage.tdCount, ctrl: coverage.ctrlCount,
+          ko: coverage.koCount, sub: coverage.subCount, mov: [],
+        } });
       } catch { /* diagnostic only */ }
-      if (coverage.koCount < 2 && await clickButtonByLabelsWhenReady('pick6', ['knockouts', 'knockout'], 900, 4000)) {
+      if (coverage.koCount < 2 && await clickButtonByLabelsWhenReady('pick6', ['knockouts', 'knockout'], 900, 2500)) {
         await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
         mergeInto(scrapePick6());
         sendInterim();
         coverage = getStatCoverage(merged);
       }
-      if (coverage.subCount < 2 && await clickButtonByLabelsWhenReady('pick6', ['submissions', 'submission'], 900, 4000)) {
+      if (coverage.subCount < 2 && await clickButtonByLabelsWhenReady('pick6', ['submissions', 'submission'], 900, 2500)) {
         await scrollToLoadAll({ timeoutMs: 600, intervalMs: 200 });
         mergeInto(scrapePick6());
         sendInterim();
@@ -615,7 +625,7 @@ async function scrapePick6AllStats() {
         // human can read its console, so the analyzer shows this line instead.
         try {
           chrome.runtime.sendMessage({ type: 'PICK6_CRAWL_DEBUG', data: {
-            at: Date.now(), url: location.href,
+            at: Date.now(), url: location.href, stage: 'end',
             strip: (window as any).__p6TabStrip || [],
             fighters: coverage.total, fp: coverage.fpCount, ss: coverage.ssCount, td: coverage.tdCount, ctrl: coverage.ctrlCount,
             ko: coverage.koCount, sub: coverage.subCount,
