@@ -41054,10 +41054,13 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    the one with the data sub-nav. Counters, :has() maps and the sticky table
    heads all live INSIDE a section, so containment changes none of them;
    find-in-page and scrollIntoView render a skipped section on demand. */
-#cardContainer:has(> .data-subnav) > .best-picks-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 800px;
-}
+/* REVERTED 2026-09-17 11:40 — live screenshot showed the archive body BLANK
+   below the settle buttons in real Chrome (sections in the viewport never
+   painted); the hidden harness pane cannot see paint, so it passed there.
+   Left as a note: the rule was
+     #cardContainer:has(> .data-subnav) > .best-picks-section {
+       content-visibility: auto; contain-intrinsic-size: auto 800px; }
+   Do not re-enable without a visible-pane paint check. */
 
 /* ═══ PARLAY LAB · EXPOSURE IF PLACED (2026-09-17) ══════════════════════════
    The Parlay Ledger's exposure rail says, after the fact, that one fighter
