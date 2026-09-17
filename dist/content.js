@@ -72,10 +72,23 @@ function scrapePick6() {
         // ── Primary: Pick6 fantasy card UI ──────────────────────────────────
         document.querySelectorAll('[data-testid="cardButton"]').forEach((btn) => {
             const ariaLabel = btn.getAttribute('aria-label') || '';
-            const nameMatch = ariaLabel.match(/Open (.+?)'s stat/i);
-            if (!nameMatch)
+            // 2026-09-17: the Knockouts / Submissions cards carry no "Open X's stat"
+            // aria-label (the live console showed 22 cards on the tab and 0 fighters
+            // found), so the name falls back to the card's own first line — the
+            // abbreviated "R. Gandra" form — which the crawl's merge step resolves
+            // against the full names already captured from the FP / SS tabs.
+            const nameMatch = ariaLabel.match(/Open (.+?)'s (?:stat|card|pick)/i) || ariaLabel.match(/Open (.+?)'s/i);
+            const tightText = btn.closest('div[class]')?.innerText || '';
+            const firstLine = tightText.split('\n').map((l) => l.trim()).filter(Boolean)[0] || '';
+            const fallbackName = /^[A-Z][A-Za-z'.\-]*\.?\s+[A-Z][A-Za-z'.\- ]{1,40}$/.test(firstLine) && !/\bvs\b/i.test(firstLine) ? firstLine : '';
+            if (!nameMatch && !fallbackName) {
+                if (!window.__p6NoName) {
+                    window.__p6NoName = true;
+                    log('pick6', `Card without a usable name: aria="${ariaLabel.slice(0, 60)}" first="${firstLine.slice(0, 40)}"`);
+                }
                 return;
-            const name = nameMatch[1].trim();
+            }
+            const name = (nameMatch ? nameMatch[1] : fallbackName).trim();
             // The nearest classed ancestor wraps only the card FACE — the More/Less button
             // row sits outside it, so probing that text found neither button and every
             // *_under_available flag came back false regardless of what the site showed.
@@ -502,10 +515,32 @@ async function scrapePick6AllStats() {
         };
         const mergeInto = (incoming) => {
             const map = new Map(merged.map((f) => [String(f.name || '').toLowerCase(), f]));
+            // "R. Gandra" (a method-of-victory card) -> "Ryan Gandra" (already captured
+            // from the FP / SS tabs): unique match on last name + first initial. An
+            // abbreviated name that cannot be resolved is DROPPED rather than stored —
+            // a second "R Gandra" record would be a ghost fighter on the board.
+            const resolveKey = (raw) => {
+                const key = raw.toLowerCase();
+                if (map.has(key))
+                    return key;
+                const abbreviated = /^[a-z]\.?\s+\S/.test(key);
+                if (!abbreviated)
+                    return key;
+                const parts = key.replace(/\./g, '').split(/\s+/).filter(Boolean);
+                const last = parts[parts.length - 1];
+                const ini = parts[0][0];
+                const hits = Array.from(map.keys()).filter((k) => { const kp = k.split(/\s+/); return kp.length >= 2 && kp[kp.length - 1] === last && kp[0][0] === ini; });
+                return hits.length === 1 ? hits[0] : null;
+            };
             for (const f of incoming || []) {
-                const key = String(f?.name || '').toLowerCase();
-                if (!key)
+                const rawKey = String(f?.name || '');
+                if (!rawKey)
                     continue;
+                const key = resolveKey(rawKey);
+                if (!key) {
+                    log('pick6', `Dropped unresolvable abbreviated name "${rawKey}"`);
+                    continue;
+                }
                 if (!map.has(key)) {
                     map.set(key, { ...f });
                     continue;
@@ -1330,6 +1365,16 @@ if (host.includes('pick6.draftkings.com')) {
             const pickGroup = pickGroupMatch[1];
             if (pickGroup === lastSentPickGroup)
                 return true;
+            // 2026-09-17: a visit to the Knockouts / Submissions category pages re-cached
+            // /category/49 as the fetch URL, and that page's tab strip has no Takedowns
+            // and no Time tab — every fetch after it lost TD and CTRL. Only cache a URL
+            // whose strip offers Takedowns; otherwise keep the last known-good one.
+            const stripText = Array.from(document.querySelectorAll('button, [role="button"], [role="tab"], a')).map((el) => (el.textContent || '').trim()).join(' | ');
+            if (/\/category\//.test(window.location.pathname) && !/takedown/i.test(stripText)) {
+                console.log('[UFC Ext] pick6: not caching ' + window.location.pathname + ' as the fetch URL (no Takedowns tab on this page)');
+                lastSentPickGroup = pickGroup;
+                return true;
+            }
             lastSentPickGroup = pickGroup;
             chrome.runtime.sendMessage({
                 type: 'PICK6_PICK_GROUP_DETECTED',

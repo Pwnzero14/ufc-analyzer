@@ -4241,7 +4241,12 @@ async function autoScrapeAllPlatforms() {
                         // param, and on 2026-08-11 both hardcoded values were stale while the
                         // live board was simply `?sport=UFC`.
                         urls = [storedUrl];
-                        console.log(`[UFC Auto-Scrape] Pick6 replaying known-good URL for "${curEvent}": ${storedUrl}`);
+                        // 2026-09-17: a cached /category/ page (Knockouts, Submissions) carries a
+                        // tab strip WITHOUT Takedowns / Time. Open the plain board alongside it
+                        // so TD / CTRL keep landing; the concurrent crawl merges both tabs.
+                        if (/\/category\//i.test(storedUrl))
+                            urls.push(CONFIG.platforms.pick6.url);
+                        console.log(`[UFC Auto-Scrape] Pick6 replaying known-good URL for "${curEvent}": ${urls.join(' + ')}`);
                     }
                     else if (capturedEvent && !sameCard) {
                         // The cache belongs to a DIFFERENT (usually finished) card. Injecting it
