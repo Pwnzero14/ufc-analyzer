@@ -70,7 +70,9 @@ is settle 331 → read the digest → MODEL v49; ledger pass **403** if another 
   slip-killer (17); softest prices ≠ most cashes, by book and by timing (9, 18); middles have
   paid 1/11 (20). None of these are model changes — they are the user's own record.
 - Still unseen live: items 5–10, 14–20. Shahbazyan's +17.5 FP middle (P6 OVER 73.5 vs UD
-  UNDER 90.99) is legitimate by the rules but smells like a stale P6 line — check UD's app.
+  UNDER 90.99) — **CLOSED 18:50**: user checked the Pick6 board, 73.5 is live with both
+  sides; it is a real cross-book gap, not a stale line. Same board confirmed Pantoja /
+  Ferreira / Menifield / Moura FP as More-only (matches the `fp_under_available` chain).
 
 ## Next session (Sunday 09-20, from `RESUME_2026_09_20_POST_331.md`) — ranked
 1. **Settle 331, read the digest** (first live look). Watch the Pantoja SUB OVER leg grade
