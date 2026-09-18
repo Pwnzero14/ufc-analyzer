@@ -1,4 +1,4 @@
-# RESUME — session close 2026-09-18 11:25 · next session starts HERE
+# RESUME — session close 2026-09-18 13:10 · next session starts HERE
 
 **Branch:** `feature/sleek-theme-v1` @ `a842ba8`, `master` @ `61112e0` (--no-ff merge), both
 == origin, tree clean. **Model:** `MODEL_VERSION = 48` (KO/SUB method-of-victory leans).
@@ -13,8 +13,7 @@ fight-night surfaces. No diagnostics on screen (behind `#p6diag`). Never propose
 stakes or My Slate persistence.
 
 ## Shipped 09-18 (Friday), all harness-verified — FIRST LIVE LOOK STILL PENDING on all four
-The user had not fetched or screenshotted by close. Ask for a reload + fetch + screenshot
-of ALL FIGHTERS before building on any of these.
+Items 1–4 seen live at 13:08 (HELD pills, cards); items 5–11 harness-verified only.
 1. **HELD on the board (49d015b)** — `.held-pill` under the play pill: one token per side
    held (`▲ FP×3 ✗ · ▼ TD ✓`; ✓/✗ = `leanForStat` read, line-blind — MY POSITIONS has
    the vintage-aware one). `.line-cell.held-cell` marks the book you hold that stat on:
@@ -81,6 +80,24 @@ of ALL FIGHTERS before building on any of these.
    clv 29/32`, all flat (none separated), no DAY OF cohort (user never places day-of).
    **Read:** early entry beats the close ~89% but does not yet hit more — the price story
    and the cash story are different stories, and the ledger now says so.
+
+10. **MY POSITIONS payoff table (2ac7c31)** — `⌗` on a row with a MIDDLE/HEDGE opens three
+    result bands (other side only / MIDDLE both / your side only) against recorded money:
+    straights = stake+payout, slip legs = slip stake at risk / "alive for $payout" (not
+    cash); multiple held lines split the MIDDLE band per line ("alive only above 94.5");
+    second side priced only when stake + total-return mult are typed (`_payoffSide`,
+    module state; table-only redraw keeps focus). Not sizing advice.
+11. **Visit banner per-book fix (2665593)** — "SINCE YOUR LAST VISIT" snapshotted the
+    ACTIVE book's line, so P6-active vs PP-active visits read Tsarukyan FP 102.5→72.55
+    ▼30 (two scoring families). Keys are now `name|stat|book`; first visit after the change
+    reports nothing (old keys never match), then normal. Baselines/CLV were never touched.
+- **Jourdain PP FP "not fetching" was timing** — PP posted Fantasy Score (4 fighters) between
+  the 12:43 and 13:00 fetches; store now has `fp 45.55 ss 65.5 leg 7.5`; verified on the
+  card (FP HISTORY VS LINE (PRIZEPICKS 45.55)). PP posts most UFC props as demon/goblin now
+  (Jourdain TD 0.5, FT 14.99) — skipped by design.
+- **Live looks taken 13:08 (screenshots):** HELD pills, SS/FP cards, H2H all rendering; the
+  four unseen-live items from the morning list are now seen (1–4). Line leader / BY FIGHT /
+  BY TIMING / payoff / since-last-board seen only in the harness.
 
 ## Shipped 09-17 (all verified live)
 GLOW-UP 397–400 (ledger CSS; next LEDGER number is **402**, resume
