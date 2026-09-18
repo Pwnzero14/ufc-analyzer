@@ -26797,6 +26797,34 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         });
         return `<div class="held-pill" title="Legs you hold on this fighter this week (placed legs and slip legs) - see MY POSITIONS for the move since entry and any middle">HELD ${toks.join('<b>·</b>')}</div>`;
     })();
+    // YOUR RECORD — settled placed legs on this fighter across every card. Hit
+    // rate in the direction colour of the record (green at or above half, red
+    // below), the last leg named, every leg in the tooltip newest first. Absent
+    // when you have never had a settled leg on them.
+    const recPillHtml = (() => {
+        const hist = _placedHistory.get((normalizeName(f.name) || f.name).toLowerCase());
+        if (!hist || !hist.length)
+            return '';
+        const hits = hist.filter(h => h.outcome === 'hit').length;
+        const cards = new Set(hist.map(h => h.evKey)).size;
+        const unit = (src) => src === 'ft' ? 'm' : '';
+        const fmtN = (v) => Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
+        const legLine = (h) => `${h.outcome === 'hit' ? '✓' : '✗'} ${h.dir} ${h.statLabel} ${h.line != null ? fmtN(h.line) : '—'}${unit(h.source)}${h.actual != null ? ` → ${fmtN(h.actual)}${unit(h.source)}` : ''}${h.book ? ` @ ${h.book}` : ''} — ${h.evKey}`;
+        const last = hist[0];
+        const byStat = new Map();
+        for (const h of hist) {
+            const k = `${h.dir === 'OVER' ? '▲' : '▼'} ${h.statLabel}`;
+            const c = byStat.get(k) || { hits: 0, n: 0 };
+            c.n++;
+            if (h.outcome === 'hit')
+                c.hits++;
+            byStat.set(k, c);
+        }
+        const statTxt = [...byStat.entries()].map(([k, c]) => `${k} ${c.hits}/${c.n}`).join(' · ');
+        const title = `Your settled legs on ${prettyName(f.name)}: ${hits} of ${hist.length} hit across ${cards} card${cards === 1 ? '' : 's'} (${statTxt}). Newest first:\n${hist.map(legLine).join('\n')}`;
+        const good = hits * 2 >= hist.length;
+        return `<div class="rec-pill ${good ? 'good' : 'bad'}" title="${title.replace(/"/g, '&quot;')}">YOU <b>${hits}/${hist.length}</b><i>${cards} card${cards === 1 ? '' : 's'}</i><em>last ${last.outcome === 'hit' ? '✓' : '✗'} ${last.dir === 'OVER' ? '▲' : '▼'}${last.statLabel}</em></div>`;
+    })();
     // GLOW-UP 193 L2 — opponent profile strip: promotes the buried opponent context
     // (archetype, durability, and what they ALLOW) into a legible chip row, so a high
     // projection reads as "because this opponent gets hit" — these are the exact
@@ -26884,7 +26912,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}
-          ${heldPillHtml}
+          ${heldPillHtml}${recPillHtml}
           ${oppProfileHtml}
         </div>
       </div>
@@ -28651,6 +28679,7 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
     void initRecalibrationMap();
     void initPlatformBiasCache();
     void loadBayesianPriors();
+    void loadPlacedHistory();
     renderFighters();
     renderLineMovementSummary();
     void persistAiLeanSnapshot(allFighters);
@@ -30387,6 +30416,34 @@ const _heldByFighterStat = new Map();
 // first hydration of the placed stores has to repaint the board once. This is
 // the map's shape the last time the board was told; a change schedules a render.
 let _heldSigSeen = '';
+const _placedHistory = new Map();
+let _placedHistoryLoaded = false;
+async function loadPlacedHistory() {
+    if (_placedHistoryLoaded)
+        return;
+    _placedHistoryLoaded = true;
+    try {
+        const payload = await storageGet([STORAGE_BEST_PICKS_PLACED_KEY]);
+        const raw = payload[STORAGE_BEST_PICKS_PLACED_KEY];
+        const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+        _placedHistory.clear();
+        for (const [evKey, legs] of Object.entries(all)) {
+            for (const r of Object.values(legs || {})) {
+                if (!r || (r.outcome !== 'hit' && r.outcome !== 'miss'))
+                    continue;
+                const k = (normalizeName(r.name) || r.name).toLowerCase();
+                const list = _placedHistory.get(k) || [];
+                list.push({ evKey, dir: String(r.dir || '').toUpperCase(), source: String(r.source || ''), statLabel: String(r.statLabel || r.source || '').toUpperCase(), line: Number.isFinite(Number(r.line)) ? Number(r.line) : null, outcome: r.outcome, actual: r.actual != null && Number.isFinite(Number(r.actual)) ? Number(r.actual) : null, placedAt: Number(r.placedAt) || 0, book: String(r.bookLabel || r.book || '') });
+                _placedHistory.set(k, list);
+            }
+        }
+        for (const list of _placedHistory.values())
+            list.sort((a, b) => b.placedAt - a.placedAt);
+        if (_placedHistory.size && allFighters.length)
+            renderFighters();
+    }
+    catch { /* the pill is a nudge; the ledger is the record */ }
+}
 const heldSidesFor = (name) => {
     const norm = (normalizeName(name) || name).toLowerCase();
     const out = [];

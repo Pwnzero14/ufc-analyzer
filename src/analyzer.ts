@@ -27103,6 +27103,26 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     });
     return `<div class="held-pill" title="Legs you hold on this fighter this week (placed legs and slip legs) - see MY POSITIONS for the move since entry and any middle">HELD ${toks.join('<b>·</b>')}</div>`;
   })();
+  // YOUR RECORD — settled placed legs on this fighter across every card. Hit
+  // rate in the direction colour of the record (green at or above half, red
+  // below), the last leg named, every leg in the tooltip newest first. Absent
+  // when you have never had a settled leg on them.
+  const recPillHtml = (() => {
+    const hist = _placedHistory.get((normalizeName(f.name) || f.name).toLowerCase());
+    if (!hist || !hist.length) return '';
+    const hits = hist.filter(h => h.outcome === 'hit').length;
+    const cards = new Set(hist.map(h => h.evKey)).size;
+    const unit = (src: string): string => src === 'ft' ? 'm' : '';
+    const fmtN = (v: number): string => Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
+    const legLine = (h: PlacedHist): string => `${h.outcome === 'hit' ? '✓' : '✗'} ${h.dir} ${h.statLabel} ${h.line != null ? fmtN(h.line) : '—'}${unit(h.source)}${h.actual != null ? ` → ${fmtN(h.actual)}${unit(h.source)}` : ''}${h.book ? ` @ ${h.book}` : ''} — ${h.evKey}`;
+    const last = hist[0];
+    const byStat = new Map<string, { hits: number; n: number }>();
+    for (const h of hist) { const k = `${h.dir === 'OVER' ? '▲' : '▼'} ${h.statLabel}`; const c = byStat.get(k) || { hits: 0, n: 0 }; c.n++; if (h.outcome === 'hit') c.hits++; byStat.set(k, c); }
+    const statTxt = [...byStat.entries()].map(([k, c]) => `${k} ${c.hits}/${c.n}`).join(' · ');
+    const title = `Your settled legs on ${prettyName(f.name)}: ${hits} of ${hist.length} hit across ${cards} card${cards === 1 ? '' : 's'} (${statTxt}). Newest first:\n${hist.map(legLine).join('\n')}`;
+    const good = hits * 2 >= hist.length;
+    return `<div class="rec-pill ${good ? 'good' : 'bad'}" title="${title.replace(/"/g, '&quot;')}">YOU <b>${hits}/${hist.length}</b><i>${cards} card${cards === 1 ? '' : 's'}</i><em>last ${last.outcome === 'hit' ? '✓' : '✗'} ${last.dir === 'OVER' ? '▲' : '▼'}${last.statLabel}</em></div>`;
+  })();
 
   // GLOW-UP 193 L2 — opponent profile strip: promotes the buried opponent context
   // (archetype, durability, and what they ALLOW) into a legible chip row, so a high
@@ -27173,7 +27193,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}
-          ${heldPillHtml}
+          ${heldPillHtml}${recPillHtml}
           ${oppProfileHtml}
         </div>
       </div>
@@ -28948,6 +28968,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
   void initRecalibrationMap();
   void initPlatformBiasCache();
   void loadBayesianPriors();
+  void loadPlacedHistory();
   renderFighters();
   renderLineMovementSummary();
   void persistAiLeanSnapshot(allFighters);
@@ -30608,6 +30629,36 @@ const _heldByFighterStat = new Map<string, { over: HeldSide; under: HeldSide }>(
 // first hydration of the placed stores has to repaint the board once. This is
 // the map's shape the last time the board was told; a change schedules a render.
 let _heldSigSeen = '';
+// YOUR RECORD WITH THIS FIGHTER (2026-09-18): every settled placed leg on a
+// fighter across every card in the placed store, for the card head. Fighters
+// recur, and the ledger's answer to "how have my bets on him gone" was three
+// panels and a search away. Loaded once per page (outcomes are written back
+// by the ledger render, so a reload picks new ones up); the board repaints
+// once when it lands, same as the held join.
+type PlacedHist = { evKey: string; dir: string; source: string; statLabel: string; line: number | null; outcome: 'hit' | 'miss'; actual: number | null; placedAt: number; book: string };
+const _placedHistory = new Map<string, PlacedHist[]>();
+let _placedHistoryLoaded = false;
+async function loadPlacedHistory(): Promise<void> {
+  if (_placedHistoryLoaded) return;
+  _placedHistoryLoaded = true;
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_BEST_PICKS_PLACED_KEY]);
+    const raw = payload[STORAGE_BEST_PICKS_PLACED_KEY];
+    const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, Record<string, BestPicksPlacedRecord>>) : {};
+    _placedHistory.clear();
+    for (const [evKey, legs] of Object.entries(all)) {
+      for (const r of Object.values(legs || {})) {
+        if (!r || (r.outcome !== 'hit' && r.outcome !== 'miss')) continue;
+        const k = (normalizeName(r.name) || r.name).toLowerCase();
+        const list = _placedHistory.get(k) || [];
+        list.push({ evKey, dir: String(r.dir || '').toUpperCase(), source: String(r.source || ''), statLabel: String(r.statLabel || r.source || '').toUpperCase(), line: Number.isFinite(Number(r.line)) ? Number(r.line) : null, outcome: r.outcome, actual: r.actual != null && Number.isFinite(Number(r.actual)) ? Number(r.actual) : null, placedAt: Number(r.placedAt) || 0, book: String(r.bookLabel || r.book || '') });
+        _placedHistory.set(k, list);
+      }
+    }
+    for (const list of _placedHistory.values()) list.sort((a, b) => b.placedAt - a.placedAt);
+    if (_placedHistory.size && allFighters.length) renderFighters();
+  } catch { /* the pill is a nudge; the ledger is the record */ }
+}
 const heldSidesFor = (name: string): Array<{ stat: string; dir: 'over' | 'under'; side: HeldSide }> => {
   const norm = (normalizeName(name) || name).toLowerCase();
   const out: Array<{ stat: string; dir: 'over' | 'under'; side: HeldSide }> = [];
