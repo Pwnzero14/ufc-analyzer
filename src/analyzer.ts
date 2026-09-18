@@ -25525,6 +25525,15 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     const flashClass = (openDelta != null && Math.abs(openDelta) >= 0.5)
       ? (openDelta > 0 ? ' line-flash-up' : ' line-flash-down')
       : '';
+    // 401 follow-on - the cell of a book you hold this stat on carries a held mark.
+    const heldHere = (() => {
+      const h = _heldByFighterStat.get(`${(normalizeName(f.name) || f.name).toLowerCase()}|${stat}`);
+      const b = PLAT_KEY_TO_BOOK[source];
+      if (!h || !b) return '';
+      if (h.over.books.has(b)) return h.under.books.has(b) ? ' held-cell held-both' : ' held-cell held-over';
+      if (h.under.books.has(b)) return ' held-cell held-under';
+      return '';
+    })();
     const isBest = (stat === 'ss'   && bestSS   === source) ||
                    (stat === 'td'   && bestTD   === source) ||
                    (stat === 'ft'   && bestFT   === source) ||
@@ -25567,7 +25576,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     }
     const oneSidedCls = sideMark ? (usableOver !== usableUnder ? ' one-sided' : ' no-side') : '';
     const sparkHtml = buildChipSparkline(f.name, stat, source);
-    return `<div class="line-cell ${stat} src-${source}${lineClass}${flashClass}${oneSidedCls}"><div class="line-platform"><span class="line-source-tag src-${source}">${sourceLabel}</span><span>${stat.toUpperCase()}</span>${sideMark}</div><div class="line-value ${source}">${value}${movementHtml}</div>${sparkHtml}${bestBadge}</div>`;
+    return `<div class="line-cell ${stat} src-${source}${lineClass}${flashClass}${oneSidedCls}${heldHere}"><div class="line-platform"><span class="line-source-tag src-${source}">${sourceLabel}</span><span>${stat.toUpperCase()}</span>${sideMark}</div><div class="line-value ${source}">${value}${movementHtml}</div>${sparkHtml}${bestBadge}</div>`;
   };
 
   function platformStatLine(entry: AnalyzerFighter | null, stat: 'ss' | 'td' | 'ft' | 'ctrl' | 'ss_r1'): number | null {
@@ -26639,6 +26648,24 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       : (lean.lean !== 'push' ? `<span class="play-pill-book blocked" title="No book takes this side — see the lean panel for the per-book breakdown">no book</span>` : '');
     return `<div class="play-pill play-${sideCls}" title="${(lean.verdict || '').replace(/"/g, '&quot;')}">${arrow} ${sideTxt} ${stat}${lineTxt}${bookTxt}</div>`;
   })();
+  // 401 follow-on — what you already HOLD on this fighter, beside what the board
+  // would hand you. One token per side held (stat · ×n), with the board's current
+  // read on that stat as a suffix: ✓ same side, ✗ the other side at today's line
+  // (line-blind — MY POSITIONS carries the vintage-aware version). Amber = money
+  // is down here, not a direction.
+  const heldPillHtml = (() => {
+    const held = heldSidesFor(f.name);
+    if (!held.length) return '';
+    const toks = held.map(h => {
+      const sub = leanForStat(f, h.stat);
+      const read = sub && (sub.lean === 'over' || sub.lean === 'under') ? (sub.lean === h.dir ? 'with' : 'against') : null;
+      const books = [...h.side.books].map(b => POSITION_BOOK_SHORT[b] || b).join('/');
+      const label = POSITION_STAT_LABEL[h.stat];
+      const title = `You hold ${h.dir.toUpperCase()} ${label}${h.side.n > 1 ? ` in ${h.side.n} wagers` : ''}${h.side.best != null ? ` - best ${h.side.best}${books ? ` on ${books}` : ''}` : ''}.${read ? ` The board now leans ${(sub as LeanResult).lean.toUpperCase()} ${label} - ${read === 'with' ? 'your side' : 'the other side, at today\u2019s line'}.` : ''}`;
+      return `<span class="held-tok${read ? ` ${read}` : ''}" title="${title.replace(/"/g, '&quot;')}">${h.dir === 'over' ? '▲' : '▼'} ${label}${h.side.n > 1 ? `<u>×${h.side.n}</u>` : ''}${read ? `<i>${read === 'with' ? '✓' : '✗'}</i>` : ''}</span>`;
+    });
+    return `<div class="held-pill" title="Legs you hold on this fighter this week (placed legs and slip legs) - see MY POSITIONS for the move since entry and any middle">HELD ${toks.join('<b>·</b>')}</div>`;
+  })();
 
   // GLOW-UP 193 L2 — opponent profile strip: promotes the buried opponent context
   // (archetype, durability, and what they ALLOW) into a legible chip row, so a high
@@ -26709,6 +26736,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}
+          ${heldPillHtml}
           ${oppProfileHtml}
         </div>
       </div>
@@ -30113,8 +30141,23 @@ const MOVER_FRESH_MS = 2 * 60 * 60 * 1000;
 // fighter·stat, how many wagers you hold on each side. renderMyPositions fills
 // it and runs first inside renderLineMovementSummary, so a mover row can say
 // HELD without re-deriving the ledger join.
-type HeldSide = { n: number; best: number | null; book: SourcePlatformKey | null };
+type HeldSide = { n: number; best: number | null; book: SourcePlatformKey | null; books: Set<SourcePlatformKey> };
 const _heldByFighterStat = new Map<string, { over: HeldSide; under: HeldSide }>();
+// 401 follow-on: the board reads the join too (held pill + line-cell mark), so the
+// first hydration of the placed stores has to repaint the board once. This is
+// the map's shape the last time the board was told; a change schedules a render.
+let _heldSigSeen = '';
+const heldSidesFor = (name: string): Array<{ stat: string; dir: 'over' | 'under'; side: HeldSide }> => {
+  const norm = (normalizeName(name) || name).toLowerCase();
+  const out: Array<{ stat: string; dir: 'over' | 'under'; side: HeldSide }> = [];
+  for (const stat of Object.keys(POSITION_STAT_LABEL)) {
+    const h = _heldByFighterStat.get(`${norm}|${stat}`);
+    if (!h) continue;
+    if (h.over.n) out.push({ stat, dir: 'over', side: h.over });
+    if (h.under.n) out.push({ stat, dir: 'under', side: h.under });
+  }
+  return out;
+};
 type PositionFilter = 'all' | 'middle' | 'wide' | 'against' | 'for' | 'model';
 let _positionFilter: PositionFilter = 'all';
 const PLAT_KEY_TO_BOOK: Record<string, SourcePlatformKey> = { p6: 'pick6', ud: 'underdog', pp: 'prizepicks', betr: 'betr', dk: 'draftkings_sportsbook' };
@@ -30234,15 +30277,21 @@ function renderMyPositions(): void {
   _heldByFighterStat.clear();
   for (const pos of positions.values()) {
     const k = `${(normalizeName(pos.name) || pos.name).toLowerCase()}|${pos.source}`;
-    const cur = _heldByFighterStat.get(k) || { over: { n: 0, best: null, book: null }, under: { n: 0, best: null, book: null } };
+    const cur = _heldByFighterStat.get(k) || { over: { n: 0, best: null, book: null, books: new Set<SourcePlatformKey>() }, under: { n: 0, best: null, book: null, books: new Set<SourcePlatformKey>() } };
     const side = cur[pos.dir];
     for (const h of pos.held.values()) {
       side.n += h.n;
+      if (h.book) side.books.add(h.book);
       // The best number you hold on this side: the one a move is judged against.
       if (h.line != null && (side.best == null || (pos.dir === 'over' ? h.line < side.best : h.line > side.best))) { side.best = h.line; side.book = h.book; }
     }
     _heldByFighterStat.set(k, cur);
   }
+  // Repaint the board when what you hold changes (first hydration, a new placement,
+  // a removal). renderFighters is rAF-coalesced, and it never calls back here, so
+  // this cannot loop.
+  const heldSig = [..._heldByFighterStat.entries()].map(([k, v]) => `${k}:${v.over.n}/${v.under.n}`).sort().join(';');
+  if (heldSig !== _heldSigSeen) { _heldSigSeen = heldSig; if (allFighters.length) renderFighters(); }
   if (!positions.size) { container.style.display = 'none'; if (miniEl) miniEl.textContent = ''; return; }
 
   const fmt = (v: number): string => Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);

@@ -41258,6 +41258,30 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .mp-row.model-against .mp-name { text-decoration: underline dotted rgba(var(--lg-neg), 0.6); text-underline-offset: 3px; }
 .mp-row:not(:has(.mp-middle, .mp-hedge, .mp-none)) .mp-model { margin-left: auto; }
 
+/* ── 401 follow-on — HELD on the board (2026-09-18) ──────────────────────────
+   The held pill sits under the play pill in the identity column (same footprint
+   as the pill, so the fixed .fighter-main grid is untouched) and the line cell
+   of a book you hold that stat on takes a warn-coloured bottom edge. Amber =
+   money down, never a direction; the ✓ / ✗ suffix is the board's read. */
+.held-pill {
+  display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;
+  margin-top: 4px; padding: 2px 7px; border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700;
+  letter-spacing: 0.04em; white-space: nowrap; cursor: default;
+  color: rgb(var(--lg-warn)); background: rgba(var(--lg-warn), 0.08);
+  border: 1px solid rgba(var(--lg-warn), 0.38);
+}
+.held-pill b { font-weight: 400; opacity: 0.45; }
+.held-tok { display: inline-flex; align-items: center; gap: 2px; cursor: help; }
+.held-tok u { text-decoration: none; font-size: 8px; opacity: 0.9; }
+.held-tok i { font-style: normal; font-size: 8px; margin-left: 1px; }
+.held-tok.with i    { color: rgb(var(--lg-pos)); }
+.held-tok.against i { color: rgb(var(--lg-neg)); }
+.held-tok.against   { text-decoration: underline dotted rgba(var(--lg-neg), 0.6); text-underline-offset: 2px; }
+.line-cell.held-cell .line-value { box-shadow: inset 0 -2px 0 rgba(var(--lg-warn), 0.8); padding-bottom: 1px; }
+.line-cell.held-cell .line-source-tag::after { content: '●'; font-size: 5px; margin-left: 3px; vertical-align: 2px; color: rgb(var(--lg-warn)); }
+.lean-compact .held-pill { display: none; }
+
 /* ═══ PICK6 METHOD OF VICTORY CELLS (2026-09-17) ═════════════════════════════
    KO 0.5 / SUB 0.5 in the Pick6 lane of the lines rail, More-only (the ↑ the
    KD chip already uses), with Pick6's per-pick multiplier beside the line —
