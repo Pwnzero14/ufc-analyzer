@@ -41814,6 +41814,64 @@ body.bp-focus .bp-since { display: none !important; }
 .fighter-info:has(.held-tok.against) .fighter-avatar { outline-style: dashed; outline-color: rgba(var(--lg-neg), 0.7); }
 .fighter-info:has(.held-pill:hover) .fighter-avatar { outline-color: rgb(var(--lg-warn)); }
 
+/* ═══ GLOW-UP 406 · WHAT CHANGED SINCE YOU LOOKED (2026-09-18) ═══════════════
+   CSS only, five levels, on the two strips that answer the same question on
+   open and never shared a grammar: the visit banner at the top of the board
+   (#visitBriefing: moved / flipped / new lines since the last visit) and
+   SINCE YOUR LAST BOARD on Best Picks (.bp-since: NEW / DROPPED / FLIPPED /
+   MOVED against yesterday's snapshot). The banner was built in the board's
+   pill language; the board strip was born on 8 lines. No new colour meaning:
+   accent = points at rows, warn = caution (a side changed), pos/neg =
+   direction, muted = gone. No new pseudo-elements (.visit-briefing::before
+   is the banner's rail; the board strip gets its rail on box-shadow).
+   Neither strip is animated below its root (.visit-briefing runs glowViewIn
+   on itself only), so the hover dims here need no !important.
+   L1  one grammar: the board strip takes the banner's shape - the label set
+       as a brand (Space Grotesk caps, the age as a mono pill), chips as
+       999px pills at the banner's size, a left rail in the accent.
+   L2  the count is the hero on every chip: bold, ink, a size above the
+       label; FLIPPED - the change that can turn a held leg over - takes a
+       dashed warn ring on both strips (.vb-flip on the banner, .bps-chip
+       .flipped on the board).
+   L3  the names clamp: a chip's who-list is one line with an ellipsis at
+       rest (a DROPPED chip naming nine fighters was a paragraph) and opens
+       on hover; the full list stays in the title.
+   L4  NEW LINES ranked: the largest book·stat group (first after the count;
+       sorted) is ringed in the accent, the 402 L4 pattern; the +n overflow
+       token (.vb-flip-more serves both segments) becomes a quiet pill.
+   L5  focus: hover a segment or a chip and its siblings recede (the reverse
+       map, 402 L5); the quiet "same board" state folds to a single muted
+       line instead of a full-height empty strip. */
+/* L1 · one grammar */
+.bp-since { gap: 6px 10px; padding: 6px 12px 6px 14px; border-radius: 10px; box-shadow: inset 3px 0 0 rgba(var(--lg-accent), 0.55), inset 0 1px 0 rgba(255,255,255,0.04); background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.008)); }
+.bp-since .bpx-label { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); display: inline-flex; align-items: center; gap: 7px; }
+.bp-since .bpx-label em { margin-left: 0; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; padding: 1px 7px; border-radius: 999px; letter-spacing: 0.04em; color: rgba(var(--lg-accent), 0.95); background: rgba(var(--lg-accent), 0.10); border: 1px solid rgba(var(--lg-accent), 0.3); }
+.bp-since .bps-chip { border-radius: 999px; padding: 2px 9px 2px 7px; font-size: 9px; align-items: center; gap: 5px; transition: opacity 140ms ease, outline-color 140ms ease; outline: 1px dashed transparent; outline-offset: 1px; }
+.bp-since .bps-chip.moved { border-color: rgba(255,255,255,0.14); }
+/* L2 · the count is the hero */
+.bp-since .bps-chip b { font-size: 10.5px; font-weight: 800; color: rgb(var(--lg-ink)); line-height: 1; }
+.bp-since .bps-chip.new b { color: rgb(var(--lg-accent)); }
+.bp-since .bps-chip.dropped b { color: var(--text2); }
+.bp-since .bps-chip.flipped { outline-color: rgba(var(--lg-warn), 0.6); }
+.visit-briefing .vb-flip { outline: 1px dashed rgba(var(--lg-warn), 0.55); outline-offset: 1px; }
+.visit-briefing .vb-seg-count { letter-spacing: 0.02em; }
+.visit-briefing .vb-new b { font-size: 10.5px; font-weight: 800; }
+/* L3 · the names clamp */
+.bp-since .bps-chip i { display: inline-block; max-width: 44ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.bp-since .bps-chip:hover i { max-width: none; white-space: normal; overflow: visible; }
+/* L4 · NEW LINES ranked, overflow tokens as pills */
+.visit-briefing .vb-seg-count + .vb-new { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.7), 0 0 10px -3px rgba(var(--lg-accent), 0.9); }
+.visit-briefing .vb-flip-more { font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); color: var(--text3); }
+/* L5 · focus and the quiet state */
+.visit-briefing .vb-seg, .visit-briefing .vb-flip, .visit-briefing .vb-new { transition: opacity 140ms ease; }
+.visit-briefing:has(.vb-seg:hover) .vb-seg:not(:hover) { opacity: 0.45; }
+.visit-briefing .vb-seg:has(.vb-flip:hover) .vb-flip:not(:hover), .visit-briefing .vb-seg:has(.vb-new:hover) .vb-new:not(:hover) { opacity: 0.5; }
+.bp-since:has(.bps-chip:hover) .bps-chip:not(:hover) { opacity: 0.45; }
+.bp-since.quiet { opacity: 1; padding: 3px 12px 3px 14px; box-shadow: inset 3px 0 0 rgba(var(--lg-ink), 0.14); background: transparent; border-color: transparent; }
+.bp-since.quiet .bpx-label { color: rgba(var(--lg-ink), 0.4); }
+.bp-since.quiet .bpx-label em { color: var(--text3); background: transparent; border-color: rgba(255,255,255,0.1); }
+.bp-since.quiet .bpx-item { color: var(--text3); }
+
 </style>
 </head>
 <body>
