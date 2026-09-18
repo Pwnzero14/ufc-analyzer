@@ -81,6 +81,10 @@ fair-line revisit (need 331's results), ledger CSS pass 402.
     **Real finding on the user's ledger: OVER FP legs sat in 36/65 busted slips (55%), 12 as
     the sole miss** — then OVER SS 19, UNDER FP 14, OVER CTRL 14. Worth raising when the
     user builds slips: FP OVER is the leg that kills them.
+18. **CLV token on every facet cell (18:25)** — BY BOOK / BY STAT / BY SIDE carry `clv n/m`
+    from one `tally` + `clvOf` (legEvent map gives each leg its event for the close). Read:
+    UNDERDOG beats the close 93% (39/42) but hits 58%; PRIZEPICKS 67% but hits 72%; BETR
+    75% but hits 43% — softest numbers ≠ most cashes, again.
 
 ## Things learned 09-18
 - **Jourdain PP FP "not fetching" was timing** — PP posted Fantasy Score (4 fighters) between
