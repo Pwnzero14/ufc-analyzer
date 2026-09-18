@@ -1810,6 +1810,12 @@ function mergeFighters(
       if (fighter.ud_td_under_avail != null) merged.ud_td_under_avail = fighter.ud_td_under_avail;
       if (fighter.ud_ft_over_avail != null) merged.ud_ft_over_avail = fighter.ud_ft_over_avail;
       if (fighter.ud_ft_under_avail != null) merged.ud_ft_under_avail = fighter.ud_ft_under_avail;
+      if (fighter.ud_ss_over_mult != null) merged.ud_ss_over_mult = fighter.ud_ss_over_mult;
+      if (fighter.ud_ss_under_mult != null) merged.ud_ss_under_mult = fighter.ud_ss_under_mult;
+      if (fighter.ud_td_over_mult != null) merged.ud_td_over_mult = fighter.ud_td_over_mult;
+      if (fighter.ud_td_under_mult != null) merged.ud_td_under_mult = fighter.ud_td_under_mult;
+      if (fighter.ud_ft_over_mult != null) merged.ud_ft_over_mult = fighter.ud_ft_over_mult;
+      if (fighter.ud_ft_under_mult != null) merged.ud_ft_under_mult = fighter.ud_ft_under_mult;
       // Betr side availability, from the API's own allowedOptions — NOT inferred from
       // icons. mergeFighters is an ALLOWLIST: a field missing from here is silently
       // dropped on every merge after the first insert.
@@ -2331,8 +2337,8 @@ function hasEnoughPrizePicksStatCoverage(coverage: UnderdogCoverage, expectedFig
   );
 }
 
-function parseUnderdogApiFighters(data: any): Array<{ name: string; line_fp: number | null; line_ss: number | null; line_ss_r1: number | null; line_ss_body: number | null; line_ss_leg: number | null; line_td: number | null; line_ft: number | null; opponent: string | null; ss_over_odds: number | null; ss_under_odds: number | null; td_over_odds: number | null; td_under_odds: number | null; ft_over_odds: number | null; ft_under_odds: number | null; ud_ss_over_avail: boolean | null; ud_ss_under_avail: boolean | null; ud_td_over_avail: boolean | null; ud_td_under_avail: boolean | null; ud_ft_over_avail: boolean | null; ud_ft_under_avail: boolean | null }> {
-  const fighters: Record<string, { name: string; line_fp: number | null; line_ss: number | null; line_ss_r1: number | null; line_ss_body: number | null; line_ss_leg: number | null; line_td: number | null; line_ft: number | null; opponent: string | null; ss_over_odds: number | null; ss_under_odds: number | null; td_over_odds: number | null; td_under_odds: number | null; ft_over_odds: number | null; ft_under_odds: number | null; ud_ss_over_avail: boolean | null; ud_ss_under_avail: boolean | null; ud_td_over_avail: boolean | null; ud_td_under_avail: boolean | null; ud_ft_over_avail: boolean | null; ud_ft_under_avail: boolean | null }> = {};
+function parseUnderdogApiFighters(data: any): Array<{ name: string; line_fp: number | null; line_ss: number | null; line_ss_r1: number | null; line_ss_body: number | null; line_ss_leg: number | null; line_td: number | null; line_ft: number | null; opponent: string | null; ss_over_odds: number | null; ss_under_odds: number | null; td_over_odds: number | null; td_under_odds: number | null; ft_over_odds: number | null; ft_under_odds: number | null; ud_ss_over_avail: boolean | null; ud_ss_under_avail: boolean | null; ud_td_over_avail: boolean | null; ud_td_under_avail: boolean | null; ud_ft_over_avail: boolean | null; ud_ft_under_avail: boolean | null; ud_ss_over_mult: number | null; ud_ss_under_mult: number | null; ud_td_over_mult: number | null; ud_td_under_mult: number | null; ud_ft_over_mult: number | null; ud_ft_under_mult: number | null }> {
+  const fighters: Record<string, { name: string; line_fp: number | null; line_ss: number | null; line_ss_r1: number | null; line_ss_body: number | null; line_ss_leg: number | null; line_td: number | null; line_ft: number | null; opponent: string | null; ss_over_odds: number | null; ss_under_odds: number | null; td_over_odds: number | null; td_under_odds: number | null; ft_over_odds: number | null; ft_under_odds: number | null; ud_ss_over_avail: boolean | null; ud_ss_under_avail: boolean | null; ud_td_over_avail: boolean | null; ud_td_under_avail: boolean | null; ud_ft_over_avail: boolean | null; ud_ft_under_avail: boolean | null; ud_ss_over_mult: number | null; ud_ss_under_mult: number | null; ud_td_over_mult: number | null; ud_td_under_mult: number | null; ud_ft_over_mult: number | null; ud_ft_under_mult: number | null }> = {};
   const linesRaw = data?.over_under_lines || {};
   const lines = Array.isArray(linesRaw) ? linesRaw : Object.values(linesRaw);
   const appearancesRaw = data?.appearances || {};
@@ -2470,6 +2476,14 @@ function parseUnderdogApiFighters(data: any): Array<{ name: string; line_fp: num
         ud_td_under_avail: null,
         ud_ft_over_avail: null,
         ud_ft_under_avail: null,
+        // Underdog's own per-side payout multipliers (1 = standard, else priced),
+        // kept apart from *_over_odds because DK's American odds overwrite those.
+        ud_ss_over_mult: null,
+        ud_ss_under_mult: null,
+        ud_td_over_mult: null,
+        ud_td_under_mult: null,
+        ud_ft_over_mult: null,
+        ud_ft_under_mult: null,
       };
     }
     const normalizedStatValue = lineType === 'ft' ? normalizeFightTimeLineToMinutes(statValue) : statValue;
@@ -2518,16 +2532,22 @@ function parseUnderdogApiFighters(data: any): Array<{ name: string; line_fp: num
       if (sideOdds.underOdds != null) fighters[name].ss_under_odds = sideOdds.underOdds;
       fighters[name].ud_ss_over_avail = sideOdds.overOdds != null;
       fighters[name].ud_ss_under_avail = sideOdds.underOdds != null;
+      fighters[name].ud_ss_over_mult = sideOdds.overOdds;
+      fighters[name].ud_ss_under_mult = sideOdds.underOdds;
     } else if (lineType === 'td') {
       if (sideOdds.overOdds != null) fighters[name].td_over_odds = sideOdds.overOdds;
       if (sideOdds.underOdds != null) fighters[name].td_under_odds = sideOdds.underOdds;
       fighters[name].ud_td_over_avail = sideOdds.overOdds != null;
       fighters[name].ud_td_under_avail = sideOdds.underOdds != null;
+      fighters[name].ud_td_over_mult = sideOdds.overOdds;
+      fighters[name].ud_td_under_mult = sideOdds.underOdds;
     } else if (lineType === 'ft') {
       if (sideOdds.overOdds != null) fighters[name].ft_over_odds = sideOdds.overOdds;
       if (sideOdds.underOdds != null) fighters[name].ft_under_odds = sideOdds.underOdds;
       fighters[name].ud_ft_over_avail = sideOdds.overOdds != null;
       fighters[name].ud_ft_under_avail = sideOdds.underOdds != null;
+      fighters[name].ud_ft_over_mult = sideOdds.overOdds;
+      fighters[name].ud_ft_under_mult = sideOdds.underOdds;
     }
     if (opponent) fighters[name].opponent = opponent;
   }
@@ -2757,12 +2777,12 @@ function parsePrizePicksApiFighters(data: any): Array<{ name: string; line_fp: n
  */
 const RECONCILABLE_LINE_FIELDS: Array<[string, string[]]> = [
   ['line_fp', ['fp_under_available']],
-  ['line_ss', ['ss_under_available', 'ss_over_odds', 'ss_under_odds', 'ud_ss_over_avail', 'ud_ss_under_avail']],
+  ['line_ss', ['ss_under_available', 'ss_over_odds', 'ss_under_odds', 'ud_ss_over_avail', 'ud_ss_under_avail', 'ud_ss_over_mult', 'ud_ss_under_mult']],
   ['line_ss_r1', []],
   ['line_ss_body', []],
   ['line_ss_leg', []],
-  ['line_td', ['td_under_available', 'td_over_odds', 'td_under_odds', 'ud_td_over_avail', 'ud_td_under_avail']],
-  ['line_ft', ['ft_over_odds', 'ft_under_odds', 'ud_ft_over_avail', 'ud_ft_under_avail']],
+  ['line_td', ['td_under_available', 'td_over_odds', 'td_under_odds', 'ud_td_over_avail', 'ud_td_under_avail', 'ud_td_over_mult', 'ud_td_under_mult']],
+  ['line_ft', ['ft_over_odds', 'ft_under_odds', 'ud_ft_over_avail', 'ud_ft_under_avail', 'ud_ft_over_mult', 'ud_ft_under_mult']],
   ['line_kd', ['kd_under_available']],
   ['line_ctrl', ['ctrl_under_available']],
 ];

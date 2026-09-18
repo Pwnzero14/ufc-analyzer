@@ -118,7 +118,7 @@ interface EffectiveLean extends LeanResult {
 }
 interface UFCStatsData { name: string; fetchedAt: number; careerStats: CareerStats; fightHistory: UFCFightHistory[]; detailUrl: string }
 interface NameCandidate { char: string; first: string; last: string }
-interface AnalyzerFighter { name: string; line_p6?: number|null; line_p6_ss?: number|null; line_p6_td?: number|null; line_p6_ft?: number|null; line_p6_ctrl?: number|null; line_p6_ko?: number|null; p6_ko_mult?: number|null; ko_under_available?: boolean|null; p6_ko_assumed?: boolean; line_p6_sub?: number|null; p6_sub_mult?: number|null; sub_under_available?: boolean|null; p6_sub_assumed?: boolean; line_ud?: number|null; line_ud_ss?: number|null; line_ud_ss_r1?: number|null; line_ud_ss_body?: number|null; line_ud_ss_leg?: number|null; line_ud_td?: number|null; line_ud_ft?: number|null; line_ud_ctrl?: number|null; line_betr?: number|null; line_betr_ss?: number|null; line_betr_td?: number|null; line_betr_ft?: number|null; line_betr_ctrl?: number|null; line_pp?: number|null; line_pp_ss?: number|null; line_pp_ss_r1?: number|null; line_pp_ss_body?: number|null; line_pp_ss_leg?: number|null; line_pp_td?: number|null; line_pp_ft?: number|null; line_pp_ctrl?: number|null; line_pp_kd?: number|null; kd_under_available?: boolean|null; line_dk_ss?: number|null; line_dk_ss_r1?: number|null; line_dk_td?: number|null; line_dk_ft?: number|null; line_dk_ctrl?: number|null; ss_over_odds?: number|null; ss_under_odds?: number|null; ss_r1_over_odds?: number|null; ss_r1_under_odds?: number|null; td_over_odds?: number|null; td_under_odds?: number|null; ft_over_odds?: number|null; ft_under_odds?: number|null; ctrl_over_odds?: number|null; ctrl_under_odds?: number|null; ctrl_under_available?: boolean|null; ss_under_available?: boolean|null; td_under_available?: boolean|null; fp_under_available?: boolean|null; ud_ss_over_avail?: boolean|null; ud_ss_under_avail?: boolean|null; ud_td_over_avail?: boolean|null; ud_td_under_avail?: boolean|null; ud_ft_over_avail?: boolean|null; ud_ft_under_avail?: boolean|null; betr_fp_over_avail?: boolean|null; betr_fp_under_avail?: boolean|null; betr_ss_over_avail?: boolean|null; betr_ss_under_avail?: boolean|null; betr_td_over_avail?: boolean|null; betr_td_under_avail?: boolean|null; betr_ft_over_avail?: boolean|null; betr_ft_under_avail?: boolean|null; moneyline?: number|null; opponent?: string|null; db: FighterDB; lean: LeanResult; lean_ss?: LeanResult|null; lean_ss_r1?: LeanResult|null; lean_td?: LeanResult|null; lean_ft?: LeanResult|null; lean_ctrl?: LeanResult|null; lean_kd?: LeanResult|null; lean_ko?: LeanResult|null; lean_sub?: LeanResult|null }
+interface AnalyzerFighter { name: string; line_p6?: number|null; line_p6_ss?: number|null; line_p6_td?: number|null; line_p6_ft?: number|null; line_p6_ctrl?: number|null; line_p6_ko?: number|null; p6_ko_mult?: number|null; ko_under_available?: boolean|null; p6_ko_assumed?: boolean; line_p6_sub?: number|null; p6_sub_mult?: number|null; sub_under_available?: boolean|null; p6_sub_assumed?: boolean; line_ud?: number|null; line_ud_ss?: number|null; line_ud_ss_r1?: number|null; line_ud_ss_body?: number|null; line_ud_ss_leg?: number|null; line_ud_td?: number|null; line_ud_ft?: number|null; line_ud_ctrl?: number|null; line_betr?: number|null; line_betr_ss?: number|null; line_betr_td?: number|null; line_betr_ft?: number|null; line_betr_ctrl?: number|null; line_pp?: number|null; line_pp_ss?: number|null; line_pp_ss_r1?: number|null; line_pp_ss_body?: number|null; line_pp_ss_leg?: number|null; line_pp_td?: number|null; line_pp_ft?: number|null; line_pp_ctrl?: number|null; line_pp_kd?: number|null; kd_under_available?: boolean|null; line_dk_ss?: number|null; line_dk_ss_r1?: number|null; line_dk_td?: number|null; line_dk_ft?: number|null; line_dk_ctrl?: number|null; ss_over_odds?: number|null; ss_under_odds?: number|null; ss_r1_over_odds?: number|null; ss_r1_under_odds?: number|null; td_over_odds?: number|null; td_under_odds?: number|null; ft_over_odds?: number|null; ft_under_odds?: number|null; ctrl_over_odds?: number|null; ctrl_under_odds?: number|null; ctrl_under_available?: boolean|null; ss_under_available?: boolean|null; td_under_available?: boolean|null; fp_under_available?: boolean|null; ud_ss_over_avail?: boolean|null; ud_ss_under_avail?: boolean|null; ud_td_over_avail?: boolean|null; ud_td_under_avail?: boolean|null; ud_ft_over_avail?: boolean|null; ud_ft_under_avail?: boolean|null; ud_ss_over_mult?: number|null; ud_ss_under_mult?: number|null; ud_td_over_mult?: number|null; ud_td_under_mult?: number|null; ud_ft_over_mult?: number|null; ud_ft_under_mult?: number|null; betr_fp_over_avail?: boolean|null; betr_fp_under_avail?: boolean|null; betr_ss_over_avail?: boolean|null; betr_ss_under_avail?: boolean|null; betr_td_over_avail?: boolean|null; betr_td_under_avail?: boolean|null; betr_ft_over_avail?: boolean|null; betr_ft_under_avail?: boolean|null; moneyline?: number|null; opponent?: string|null; db: FighterDB; lean: LeanResult; lean_ss?: LeanResult|null; lean_ss_r1?: LeanResult|null; lean_td?: LeanResult|null; lean_ft?: LeanResult|null; lean_ctrl?: LeanResult|null; lean_kd?: LeanResult|null; lean_ko?: LeanResult|null; lean_sub?: LeanResult|null }
 
 function createEmptyLean(verdict = ''): LeanResult {
   return { lean: 'none', conf: 0, reasons: [], verdict };
@@ -25576,7 +25576,24 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     }
     const oneSidedCls = sideMark ? (usableOver !== usableUnder ? ' one-sided' : ' no-side') : '';
     const sparkHtml = buildChipSparkline(f.name, stat, source);
-    return `<div class="line-cell ${stat} src-${source}${lineClass}${flashClass}${oneSidedCls}${heldHere}"><div class="line-platform"><span class="line-source-tag src-${source}">${sourceLabel}</span><span>${stat.toUpperCase()}</span>${sideMark}</div><div class="line-value ${source}">${value}${movementHtml}</div>${sparkHtml}${bestBadge}</div>`;
+    // Priced line (2026-09-18): Underdog's standard pick pays 1x / 1x; some lines
+    // now carry their own per-side multiplier (Steveson FT 2.5 at 0.83x over /
+    // 1.13x under on UFC 331). The number alone reads like a free pick'em leg, so
+    // the cell says what each side pays. The EV path already reads these where
+    // DK has not overwritten the shared odds fields; this is the visible half.
+    let pricedHtml = '';
+    if (source === 'ud' && (stat === 'ss' || stat === 'td' || stat === 'ft')) {
+      const om = (f as unknown as Record<string, number | null | undefined>)[`ud_${stat}_over_mult`] ?? null;
+      const um = (f as unknown as Record<string, number | null | undefined>)[`ud_${stat}_under_mult`] ?? null;
+      const priced = (om != null && om !== 1) || (um != null && um !== 1);
+      if (priced) {
+        const fm = (v: number): string => (Math.round(v * 100) / 100).toString();
+        const part = (arrow: string, v: number | null): string => v == null ? '' : `<i${v < 1 ? ' class="juice"' : ''}>${arrow}${fm(v)}×</i>`;
+        const parts = [part('▲', om), part('▼', um)].filter(Boolean);
+        pricedHtml = `<div class="ud-priced" title="Underdog prices this line: Higher pays ${om != null ? `${fm(om)}×` : '—'}, Lower ${um != null ? `${fm(um)}×` : '—'} — not a standard 1× / 1× pick. A side under 1× is UD's juice on the favoured outcome; the EV panel reads these multipliers.">${parts.join(' ')}</div>`;
+      }
+    }
+    return `<div class="line-cell ${stat} src-${source}${lineClass}${flashClass}${oneSidedCls}${heldHere}${pricedHtml ? ' is-priced' : ''}"><div class="line-platform"><span class="line-source-tag src-${source}">${sourceLabel}</span><span>${stat.toUpperCase()}</span>${sideMark}</div><div class="line-value ${source}">${value}${movementHtml}</div>${pricedHtml}${sparkHtml}${bestBadge}</div>`;
   };
 
   function platformStatLine(entry: AnalyzerFighter | null, stat: 'ss' | 'td' | 'ft' | 'ctrl' | 'ss_r1'): number | null {
@@ -27672,6 +27689,12 @@ interface RawLineFighter {
   ud_ss_under_avail?: boolean | null;
   ud_td_over_avail?: boolean | null;
   ud_td_under_avail?: boolean | null;
+  ud_ss_over_mult?: number | null;
+  ud_ss_under_mult?: number | null;
+  ud_td_over_mult?: number | null;
+  ud_td_under_mult?: number | null;
+  ud_ft_over_mult?: number | null;
+  ud_ft_under_mult?: number | null;
   betr_fp_over_avail?: boolean | null;
   betr_fp_under_avail?: boolean | null;
   betr_ss_over_avail?: boolean | null;
@@ -27751,6 +27774,12 @@ interface MergedLineEntry {
   ud_td_under_avail: boolean | null;
   ud_ft_over_avail: boolean | null;
   ud_ft_under_avail: boolean | null;
+  ud_ss_over_mult: number | null;
+  ud_ss_under_mult: number | null;
+  ud_td_over_mult: number | null;
+  ud_td_under_mult: number | null;
+  ud_ft_over_mult: number | null;
+  ud_ft_under_mult: number | null;
   line_betr: number | null;
   line_betr_ss: number | null;
   line_betr_td: number | null;
@@ -27811,6 +27840,12 @@ function createMergedLineEntry(name: string): MergedLineEntry {
     ud_td_under_avail: null,
     ud_ft_over_avail: null,
     ud_ft_under_avail: null,
+    ud_ss_over_mult: null,
+    ud_ss_under_mult: null,
+    ud_td_over_mult: null,
+    ud_td_under_mult: null,
+    ud_ft_over_mult: null,
+    ud_ft_under_mult: null,
     line_betr: null,
     line_betr_ss: null,
     line_betr_td: null,
@@ -28034,6 +28069,12 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
     if (f.ud_td_under_avail != null) entry.ud_td_under_avail = f.ud_td_under_avail;
     if (f.ud_ft_over_avail != null) entry.ud_ft_over_avail = f.ud_ft_over_avail;
     if (f.ud_ft_under_avail != null) entry.ud_ft_under_avail = f.ud_ft_under_avail;
+    if (f.ud_ss_over_mult != null) entry.ud_ss_over_mult = f.ud_ss_over_mult;
+    if (f.ud_ss_under_mult != null) entry.ud_ss_under_mult = f.ud_ss_under_mult;
+    if (f.ud_td_over_mult != null) entry.ud_td_over_mult = f.ud_td_over_mult;
+    if (f.ud_td_under_mult != null) entry.ud_td_under_mult = f.ud_td_under_mult;
+    if (f.ud_ft_over_mult != null) entry.ud_ft_over_mult = f.ud_ft_over_mult;
+    if (f.ud_ft_under_mult != null) entry.ud_ft_under_mult = f.ud_ft_under_mult;
     if (f.opponent) entry.opponent = normalizeName(f.opponent);
   });
 
