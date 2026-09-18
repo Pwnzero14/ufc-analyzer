@@ -41575,6 +41575,15 @@ body.bp-focus .bp-since { display: none !important; }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-season { margin: 0 0 10px; padding: 6px 8px; border: 1px dashed rgba(var(--lg-warn), 0.35); border-radius: 6px; }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-season > .plp-expo-label { color: rgb(var(--lg-warn)); }
 
+/* ── Placed ledger · MIDDLES that paid (2026-09-18) ──────────────────────────
+   A fifth breakdown row. Cells share the facet cell; they are not filters
+   (no data-facet), so they do not take the hover ring. The pending token
+   rides in the warn colour - open, not graded. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-middles .plg-bd-cell { cursor: help; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-middles .plg-bd-cell u { color: rgba(var(--lg-warn), 0.9); border-left-color: rgba(var(--lg-warn), 0.3); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-middles .plg-bd-cell.hg-middle.good b { color: rgb(var(--lg-pos)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-middles .plg-bd-cell.hg-reverse.bad b { color: rgb(var(--lg-neg)); }
+
 </style>
 </head>
 <body>

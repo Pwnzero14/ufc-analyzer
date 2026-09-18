@@ -18204,6 +18204,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // the map that writes them (the 366 TDZ rule).
     const perEvent: Array<{ label: string; at: number; num: number; den: number }> = [];
     let hedgesTotal = 0;
+    // MIDDLES THAT PAID — every two-sided pair the ledger marks (375 L10), graded
+    // once both legs settle: a MIDDLE cashes BOTH when the actual lands inside
+    // the window, a REVERSE loses both inside its window, a HEDGE always splits.
+    // Per kind: pairs, both hit, both missed, split, still pending. This is the
+    // season's answer to whether the second-side habit earns its stake.
+    type PairTally = { pairs: number; both: number; none: number; split: number; pending: number; examples: string[] };
+    const pairTally: Record<'middle' | 'hedge' | 'reverse', PairTally> = {
+      middle: { pairs: 0, both: 0, none: 0, split: 0, pending: 0, examples: [] },
+      hedge: { pairs: 0, both: 0, none: 0, split: 0, pending: 0, examples: [] },
+      reverse: { pairs: 0, both: 0, none: 0, split: 0, pending: 0, examples: [] },
+    };
     const html = events.map(e => {
       const evSettled = e.legs.filter(l => l.outcome !== 'pending').length;
       const evHits = e.legs.filter(l => l.outcome === 'hit').length;
@@ -18300,6 +18311,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             hedgeByLeg.set(o.legKey, { kind, over: ov, under: un, partner: u.legKey });
             hedgeByLeg.set(u.legKey, { kind, over: ov, under: un, partner: o.legKey });
             hedgeList.push(`${o.rec.pretty} ${String(o.rec.statLabel).toUpperCase()} O ${ov} / U ${un} (${kind})`);
+            const t = pairTally[kind];
+            t.pairs++;
+            if (o.outcome === 'pending' || u.outcome === 'pending') t.pending++;
+            else {
+              const oh = o.outcome === 'hit', uh = u.outcome === 'hit';
+              if (oh && uh) t.both++; else if (!oh && !uh) t.none++; else t.split++;
+              const act = o.actual != null ? ` → ${Math.round(Number(o.actual) * 10) / 10}` : '';
+              t.examples.push(`${oh && uh ? '✓✓' : !oh && !uh ? '✗✗' : '✓✗'} ${o.rec.pretty} ${String(o.rec.statLabel).toUpperCase()} O ${ov} / U ${un}${act} — ${e.evKey}`);
+            }
           }
         }
       }
@@ -18544,7 +18564,28 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       </div>`;
     }).join('');
     const jump = events.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.legs.length }));
-    return { html: selection.html + breakdown.html + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, digest };
+    // Rendered only once a pair exists; each kind says what "paid" means for it.
+    const middlesHtml = ((): string => {
+      const total = pairTally.middle.pairs + pairTally.hedge.pairs + pairTally.reverse.pairs;
+      if (!total) return '';
+      const cell = (kind: 'middle' | 'hedge' | 'reverse'): string => {
+        const t = pairTally[kind];
+        if (!t.pairs) return '';
+        const settled = t.pairs - t.pending;
+        const label = kind === 'middle' ? 'MIDDLE' : kind === 'reverse' ? 'REVERSE' : 'HEDGE';
+        const win = kind === 'middle' ? t.both : kind === 'reverse' ? t.split : t.split;
+        const meaning = kind === 'middle'
+          ? `A middle pays when BOTH sides hit — the actual landed inside the window. ${t.both} of ${settled} settled middles did; ${t.split} split (one side, the usual outcome); ${t.none} lost both.`
+          : kind === 'reverse'
+          ? `A reverse middle can at best split — inside its window both sides miss. ${t.none} of ${settled} settled lost both; ${t.split} split.`
+          : `A hedge always splits (one hit, one miss, a push aside) — ${t.split} of ${settled} did; it says nothing about the read.`;
+        const tone = kind === 'middle' ? (settled && t.both * 4 >= settled ? 'good' : settled ? 'flat' : 'thin') : kind === 'reverse' ? (t.none ? 'bad' : 'flat') : 'flat';
+        const tip = `${meaning}${t.pending ? ` ${t.pending} pair${t.pending === 1 ? '' : 's'} still pending.` : ''}${t.examples.length ? `\n${t.examples.slice(0, 8).join('\n')}` : ''}`;
+        return `<span class="plg-bd-cell ${tone} hg-${kind}" title="${tip.replace(/"/g, '&quot;')}">${label} <b>${kind === 'middle' ? `${t.both}/${settled}` : kind === 'reverse' ? `${t.none}/${settled}` : `${settled}`}</b> <i>${kind === 'middle' ? 'both cashed' : kind === 'reverse' ? 'lost both' : 'split'}</i>${t.pending ? `<u>${t.pending} open</u>` : ''}</span>`;
+      };
+      return `<div class="plg-breakdown plg-middles"><span class="plg-sel-label" title="Every two-sided pair the ledger marks on a prop (OVER and UNDER held on the same fighter and stat), graded once both legs settle. MIDDLE both-cashed is the number that says whether taking the second side has earned its stake.">MIDDLES</span>${cell('middle')}${cell('reverse')}${cell('hedge')}</div>`;
+    })();
+    return { html: selection.html + breakdown.html + middlesHtml + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, digest };
   })();
 
   // GLOW-UP 174: write freshly settled outcomes back onto the placed records
