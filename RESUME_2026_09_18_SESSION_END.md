@@ -51,7 +51,13 @@ of ALL FIGHTERS before building on any of these.
    Picks `@ 0.83× 1.6%` (was `1.00×`); Parlay Lab `UD 2.49x ×0.83 +5%` vs `PP Power 3x
    +27%`. NOTE: UD FT lines were ALREADY priced this way on the live board (Yoo FT OVER
    `@ 0.81×`) because DK posts no FT — the change matters for SS/TD where DK overwrites.
-3. (candidate list) — remove "payout-aware EV" from the next-session list; it shipped.
+6. **SINCE YOUR LAST BOARD strip on Best Picks** — `.bp-since` above EXPOSURE (hidden
+   under FOCUS): today's full pipeline columns vs the newest EARLIER-DAY snapshot of this
+   card in `best_picks_snapshots_v1` (keys are `event|UTC date`, one per day). Compared on
+   fighter + stat: NEW / DROPPED / FLIPPED (side changed) / MOVED (line changed), names in
+   the chips, details in the tooltip. Read from the same storageGet the render already
+   makes. Harness: `SINCE 2026-09-17 1d · 3 NEW · 3 DROPPED · 2 MOVED`. Quiet state says
+   "same board — n picks". First open on a card with no earlier snapshot shows nothing.
 
 ## Shipped 09-17 (all verified live)
 GLOW-UP 397–400 (ledger CSS; next LEDGER number is **402**, resume
