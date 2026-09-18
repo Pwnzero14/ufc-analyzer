@@ -30167,6 +30167,11 @@ const heldSidesFor = (name) => {
     return out;
 };
 let _positionFilter = 'all';
+// Payoff table (2026-09-18): rows with the table open, and the second side the
+// user is pricing (stake + total-return multiplier), kept out of the DOM because
+// the panel re-renders on every fetch and a bare input would be wiped mid-entry.
+const _payoffOpen = new Set();
+const _payoffSide = new Map();
 const PLAT_KEY_TO_BOOK = { p6: 'pick6', ud: 'underdog', pp: 'prizepicks', betr: 'betr', dk: 'draftkings_sportsbook' };
 function lineLeadFor(name, stat) {
     const series = _lineHistory.series[lineHistoryKey(name, stat)];
@@ -30321,6 +30326,7 @@ function renderMyPositions() {
         return;
     }
     const fmt = (v) => Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
+    const fmtL2 = fmt;
     const rows = [];
     let middles = 0, wide = 0, against = 0, forCount = 0, modelWith = 0, modelAgainst = 0, modelVintage = 0;
     for (const pos of positions.values()) {
@@ -30505,13 +30511,97 @@ function renderMyPositions() {
                     : `The board now leans ${m.leanDir.toUpperCase()} ${label} — the other side. ${projTxt}${lineTxt}${m.proj != null ? (mineLine != null && m.proj === mineLine ? ', sitting on the number you hold' : ', and it sits past the number you hold too') : ''}.`;
             modelHtml = `<span class="mp-model ${m.state}" title="${title.replace(/"/g, '&quot;')}">MODEL ${m.state === 'with' ? '✓' : m.state === 'vintage' ? '~' : '✗'}</span>`;
         }
+        // ── PAYOFF (2026-09-18) — the arithmetic you would do on paper before the
+        // second side. Three result bands (other side only / MIDDLE, both / your
+        // side only) against the money actually recorded behind this position:
+        // straight legs carry stake + payout; a leg riding in a slip risks the
+        // slip's stake and, on a hit, keeps the slip ALIVE for its payout (not
+        // cash - the other legs still have to land, and the table says so). A
+        // second side is priced only if you type its stake and multiplier: pick'em
+        // books have no single-leg price, so nothing here invents one. Not sizing
+        // advice - the numbers are yours, the bands are the lines.
+        let payoffBtn = '', payoffHtml = '';
+        if (other && r.f) {
+            const key = pos.key;
+            const straights = [];
+            for (const rec of bestPicksPlaced.values()) {
+                if (!areSameFighter(rec.name, pos.name) || String(rec.source).toLowerCase() !== pos.source || String(rec.dir).toLowerCase() !== pos.dir)
+                    continue;
+                if (Number.isFinite(Number(rec.stake)) && Number(rec.stake) > 0)
+                    straights.push({ stake: Number(rec.stake), payout: Number.isFinite(Number(rec.payout)) ? Number(rec.payout) : 0, book: rec.bookLabel || String(rec.book || ''), line: Number.isFinite(Number(rec.line)) ? Number(rec.line) : null });
+            }
+            const slips = [];
+            for (const sp of _placedParlaysForEvent) {
+                if (sp.voidedAt)
+                    continue;
+                const leg = sp.legs.find(l => areSameFighter(l.fighter, pos.name) && String(l.stat).toLowerCase() === pos.source && String(l.dir).toLowerCase() === pos.dir);
+                if (!leg)
+                    continue;
+                slips.push({ stake: Number.isFinite(Number(sp.stake)) ? Number(sp.stake) : 0, payout: Number.isFinite(Number(sp.payout)) ? Number(sp.payout) : 0, legs: sp.legs.length, line: Number.isFinite(Number(leg.line)) ? Number(leg.line) : null });
+            }
+            const riskStraight = straights.reduce((a, x) => a + x.stake, 0);
+            const winStraight = straights.reduce((a, x) => a + (x.payout - x.stake), 0);
+            const riskSlips = slips.reduce((a, x) => a + x.stake, 0);
+            const aliveSlips = slips.reduce((a, x) => a + x.payout, 0);
+            const untracked = straights.length === 0 && slips.every(x => !x.stake);
+            const open = _payoffOpen.has(key);
+            payoffBtn = `<button class="mp-payoff-btn${open ? ' on' : ''}" data-mp-payoff="${key.replace(/"/g, '&quot;')}" title="${open ? 'Hide' : 'Show'} the payoff table: what the money you hold does in each result band, and what a second side would add.">⌗</button>`;
+            if (open) {
+                const side = _payoffSide.get(key) || { stake: null, mult: null };
+                const mine = pos.dir === 'over' ? Math.min(...r.moves.map(m => m.h.line ?? Infinity)) : Math.max(...r.moves.map(m => m.h.line ?? -Infinity));
+                const theirs = other.line;
+                const isMiddle = r.middle != null;
+                const lo = Math.min(mine, theirs), hi = Math.max(mine, theirs);
+                const unit = pos.source === 'ft' ? 'm' : '';
+                const money = (v) => `${v < 0 ? '−' : '+'}$${fmtMoney(Math.abs(v))}`;
+                const sideProfit = side.stake && side.mult ? side.stake * (side.mult - 1) : null;
+                const sideLoss = side.stake ? -side.stake : null;
+                // Your holdings in each band. In the MIDDLE band only the holdings whose
+                // own line the result has cleared are alive: you may hold this side at
+                // two numbers (UD 86.99 and Betr 94.5), and a result between them keeps
+                // one and busts the other. Those are listed by line with the condition.
+                const youHit = (band = 'you') => {
+                    if (band === 'you' || (straights.every(x => x.line == null || x.line === mine) && slips.every(x => x.line == null || x.line === mine))) {
+                        return `${straights.length ? `<b>${money(winStraight)}</b> straight` : ''}${slips.length ? `${straights.length ? ' · ' : ''}<b>${slips.length} slip${slips.length === 1 ? '' : 's'} alive</b> for $${fmtMoney(aliveSlips)}` : ''}` || '<b>—</b>';
+                    }
+                    const lines = [...new Set([...straights, ...slips].map(x => x.line ?? mine))].sort((a, b) => pos.dir === 'over' ? a - b : b - a);
+                    return lines.map(L => {
+                        const st = straights.filter(x => (x.line ?? mine) === L), sl = slips.filter(x => (x.line ?? mine) === L);
+                        const parts = [st.length ? `<b>${money(st.reduce((a, x) => a + x.payout - x.stake, 0))}</b>` : '', sl.length ? `<b>${sl.length} slip${sl.length === 1 ? '' : 's'}</b> $${fmtMoney(sl.reduce((a, x) => a + x.payout, 0))}` : ''].filter(Boolean).join(' · ');
+                        const cond = L === mine ? 'alive' : `alive only ${pos.dir === 'over' ? 'above' : 'below'} ${fmtL2(L)}${unit}`;
+                        return `<small>@${fmtL2(L)}</small> ${parts} <i>${cond}</i>`;
+                    }).join('<br>');
+                };
+                const youMiss = () => `<b>${money(-(riskStraight + riskSlips))}</b>${slips.length ? ` (${slips.length} slip${slips.length === 1 ? '' : 's'} bust)` : ''}`;
+                const secondHit = sideProfit != null ? `<b>${money(sideProfit)}</b>` : '<i>enter stake · mult</i>';
+                const secondMiss = sideLoss != null ? `<b>${money(sideLoss)}</b>` : '<i>enter stake · mult</i>';
+                const net = (a, b) => a != null && b != null ? `<em>net ${money(a + b)}</em>` : '';
+                const bandOther = pos.dir === 'over' ? `result < ${fmtL2(lo)}${unit}` : `result > ${fmtL2(hi)}${unit}`;
+                const bandMid = `${fmtL2(lo)}–${fmtL2(hi)}${unit}`;
+                const bandYou = pos.dir === 'over' ? `result > ${fmtL2(hi)}${unit}` : `result < ${fmtL2(lo)}${unit}`;
+                const cashYou = winStraight; // slips alive are not cash - the net row counts straights only
+                const bands = [
+                    { cls: 'other', head: `${oppLabel} ONLY`, sub: bandOther, you: youMiss(), second: secondHit, net: net(-(riskStraight + riskSlips), sideProfit) },
+                    ...(isMiddle ? [{ cls: 'middle', head: 'MIDDLE · BOTH', sub: bandMid, you: youHit('middle'), second: secondHit, net: net(cashYou, sideProfit) }] : []),
+                    { cls: 'you', head: `${pos.dir.toUpperCase()} ONLY`, sub: bandYou, you: youHit('you'), second: secondMiss, net: net(cashYou, sideLoss) },
+                ];
+                payoffHtml = `<div class="mp-payoff" data-mp-payoff-for="${key.replace(/"/g, '&quot;')}">
+          <div class="mp-payoff-head">
+            <span class="mp-payoff-title" title="Your ${pos.dir.toUpperCase()} ${label} at ${fmtL2(mine)}${unit} against the ${oppLabel} at ${fmtL2(theirs)}${unit} on ${POSITION_BOOK_SHORT[other.book]}. Straight legs count their recorded stake and payout; a leg inside a slip risks the slip's stake and on a hit keeps the slip alive for its payout - not cash, the other legs still have to land. Net rows add the second side only once you price it.">PAYOFF${untracked ? ' <i>no money recorded on this side</i>' : ''}</span>
+            <label class="mp-payoff-in">2nd side $<input type="number" min="0" step="5" data-mp-side-stake="${key.replace(/"/g, '&quot;')}" value="${side.stake ?? ''}" placeholder="stake"></label>
+            <label class="mp-payoff-in">× <input type="number" min="1" step="0.05" data-mp-side-mult="${key.replace(/"/g, '&quot;')}" value="${side.mult ?? ''}" placeholder="total return"> <i title="Total-return multiplier of the slip you would put the second side in (a 2-leg pick'em at 3x is 3). The second side has no single-leg price on a pick'em book, so this is yours to state.">?</i></label>
+          </div>
+          <div class="mp-payoff-grid">${bands.map(b => `<div class="mp-band ${b.cls}"><div class="mp-band-head">${b.head}<small>${b.sub}</small></div><div class="mp-band-you"><span>you hold</span>${b.you}</div><div class="mp-band-2nd"><span>2nd side</span>${b.second}</div>${b.net}</div>`).join('')}</div>
+        </div>`;
+            }
+        }
         return `<div class="mp-row${r.middle ? ' has-middle' : ''}${r.worst > 0 ? ' against' : ''}${r.model ? ` model-${r.model.state}` : ''}" data-jump="${pos.name.replace(/"/g, '&quot;')}">
       <span class="mp-name">${pos.pretty}</span>
       <span class="mp-bet"><b class="mp-dir ${pos.dir}">${pos.dir === 'over' ? '▲' : '▼'} ${pos.dir.toUpperCase()}</b><i class="mp-stat src-${pos.source}">${label}</i></span>
       <span class="mp-heldset">${heldHtml}</span>
       ${modelHtml}
-      ${middleHtml}${slateBtn}
-    </div>`;
+      ${middleHtml}${slateBtn}${payoffBtn}
+    </div>${payoffHtml}`;
     }).join(''));
     body.querySelectorAll('.mp-row[data-jump]').forEach(el => {
         el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
@@ -30526,6 +30616,48 @@ function renderMyPositions() {
     });
     // stopPropagation: the row itself jumps to the fighter card. Same toggle as the
     // movers' + button; My Slate's tray lives on the Best Picks render path only.
+    body.querySelectorAll('.mp-payoff-btn').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const key = btn.dataset['mpPayoff'] || '';
+            if (_payoffOpen.has(key))
+                _payoffOpen.delete(key);
+            else
+                _payoffOpen.add(key);
+            renderMyPositions();
+        });
+    });
+    body.querySelectorAll('.mp-payoff').forEach(tbl => {
+        tbl.addEventListener('click', (ev) => ev.stopPropagation());
+        tbl.querySelectorAll('input[data-mp-side-stake], input[data-mp-side-mult]').forEach(inp => {
+            const key = inp.dataset['mpSideStake'] ?? inp.dataset['mpSideMult'] ?? '';
+            inp.addEventListener('keydown', (ev) => ev.stopPropagation());
+            inp.addEventListener('input', () => {
+                const v = parseFloat(inp.value);
+                const cur = _payoffSide.get(key) || { stake: null, mult: null };
+                if (inp.hasAttribute('data-mp-side-stake'))
+                    cur.stake = Number.isFinite(v) && v > 0 ? v : null;
+                else
+                    cur.mult = Number.isFinite(v) && v > 0 ? v : null;
+                _payoffSide.set(key, cur);
+                // Redraw the table only, so the input keeps focus mid-entry.
+                const active = document.activeElement;
+                const which = active?.hasAttribute('data-mp-side-stake') ? 'stake' : 'mult';
+                const pos = active?.selectionStart ?? null;
+                renderMyPositions();
+                const again = body.querySelector(`input[data-mp-side-${which}="${key.replace(/"/g, '\\"')}"]`);
+                if (again) {
+                    again.focus();
+                    if (pos != null) {
+                        try {
+                            again.setSelectionRange(pos, pos);
+                        }
+                        catch { /* number inputs may refuse */ }
+                    }
+                }
+            });
+        });
+    });
     body.querySelectorAll('.mp-slate-btn').forEach(btn => {
         btn.addEventListener('click', (ev) => {
             ev.stopPropagation();
