@@ -41872,6 +41872,70 @@ body.bp-focus .bp-since { display: none !important; }
 .bp-since.quiet .bpx-label em { color: var(--text3); background: transparent; border-color: rgba(255,255,255,0.1); }
 .bp-since.quiet .bpx-item { color: var(--text3); }
 
+/* ═══ GLOW-UP 407 · BEFORE YOU PLACE (2026-09-18) ════════════════════════════
+   CSS only, five levels, on the two "before the fact" surfaces from 09-18:
+   IF PLACED in Parlay Lab (.plx - the card's placed slips and what this one
+   makes them, by fighter and by fight) and the PAYOFF table under a MY
+   POSITIONS row (.mp-payoff - three result bands against recorded money).
+   Both born on their first CSS. No new colour meaning: warn = concentration
+   (a caution), pos/neg = who cashes in a band, accent = both / the middle,
+   muted = unpriced. No new pseudo-elements. Money signs are text, so a net
+   row takes its BAND's colour, never a sign colour - the band owns the hue.
+   L1  IF PLACED hierarchy: the two roll-ups (slips → slips+1, fights →
+       fights) become pills in ink with the arrow as the read; on a chip the
+       share of the card riding on that fighter is the hero, the ×n→×n count
+       recedes; the lead label sits as a brand.
+   L2  the two groups are two groups: BY FIGHT gets its own well; a bout held
+       from BOTH sides takes a dashed warn ring (concentration, not a
+       direction); a SAME PROP token reads as a caution pill.
+   L3  focus and the empty state: hover a chip and its siblings recede; a
+       strip with no overlap loses its well and reads as one quiet line.
+   L4  the bands say who cashes: the OTHER band carries a rose top edge and
+       tint, YOURS green, the MIDDLE the accent and a ring - it is the band
+       that exists only when a second side would pay both ways; each band's
+       net row takes the band's colour.
+   L5  priced vs unpriced: while either input is empty the 2nd-side rows and
+       the net rows are muted and the inputs carry a dashed accent underline
+       (state the price to complete the table); once both are typed the net
+       rows come up to ink and the inputs settle. */
+/* L1 · IF PLACED hierarchy */
+.plx { gap: 6px 8px; padding: 6px 9px; border-radius: 6px; }
+.plx-lead { font-size: 8px; letter-spacing: 0.14em; color: rgba(var(--lg-ink), 0.55); padding: 1px 0; }
+.plx-card { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: rgba(var(--lg-ink), 0.06); box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.12); color: rgb(var(--lg-ink)); font-weight: 700; white-space: nowrap; }
+.plx.hot .plx-lead + .plx-card { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.55); color: rgb(var(--lg-warn)); }
+.plx-chip { border-radius: 999px; padding: 1px 8px 1px 7px; transition: opacity 140ms ease, box-shadow 140ms ease; }
+.plx-chip i { font-size: 8px; opacity: 0.8; }
+.plx-chip em { font-size: 10px; font-weight: 800; color: rgb(var(--lg-ink)); letter-spacing: 0; }
+.plx-chip.hot em { color: rgb(var(--lg-warn)); }
+/* L2 · two groups */
+.plx-lead-fight { margin-left: 4px; padding: 1px 0 1px 10px; border-left: 1px solid rgba(var(--lg-ink), 0.18); }
+.plx-chip.plx-fight { background: rgba(var(--lg-ink), 0.035); }
+.plx-chip.plx-fight.both { outline: 1px dashed rgba(var(--lg-warn), 0.7); outline-offset: 1px; box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.3); }
+.plx-chip.plx-fight.both u, .plx-chip.same u { padding: 0 5px; border-radius: 999px; background: rgba(var(--lg-warn), 0.10); box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.35); }
+/* L3 · focus and the empty state */
+.plx:has(.plx-chip:hover) .plx-chip:not(:hover) { opacity: 0.45; }
+.plx-chip:hover { box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.35); }
+.plx-chip.hot:hover { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.8), 0 0 10px -3px rgba(var(--lg-warn), 0.9); }
+.plx:has(.plx-clear) { background: transparent; box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.05); padding: 3px 9px; }
+.plx:has(.plx-clear) .plx-card { background: transparent; box-shadow: none; color: rgba(var(--lg-ink), 0.6); font-weight: 600; }
+/* L4 · the bands say who cashes */
+.mp-band { position: relative; box-shadow: inset 0 2px 0 rgba(var(--lg-ink), 0.12), inset 0 0 0 1px rgba(var(--lg-ink), 0.08); border-radius: 5px; padding-top: 6px; }
+.mp-band.other  { box-shadow: inset 0 2px 0 rgba(var(--lg-neg), 0.75), inset 0 0 0 1px rgba(var(--lg-neg), 0.16); background: rgba(var(--lg-neg), 0.035); }
+.mp-band.you    { box-shadow: inset 0 2px 0 rgba(var(--lg-pos), 0.75), inset 0 0 0 1px rgba(var(--lg-pos), 0.16); background: rgba(var(--lg-pos), 0.035); }
+.mp-band.middle { box-shadow: inset 0 2px 0 rgb(var(--lg-accent)), inset 0 0 0 1px rgba(var(--lg-accent), 0.5), 0 0 12px -4px rgba(var(--lg-accent), 0.8); background: rgba(var(--lg-accent), 0.06); }
+.mp-band-head { font-size: 8.5px; }
+.mp-band.other  em { color: rgba(var(--lg-neg), 0.95); border-top-color: rgba(var(--lg-neg), 0.25); }
+.mp-band.you    em { color: rgb(var(--lg-pos)); border-top-color: rgba(var(--lg-pos), 0.25); }
+.mp-band.middle em { color: rgb(var(--lg-accent)); border-top-color: rgba(var(--lg-accent), 0.3); }
+/* L5 · priced vs unpriced */
+.mp-payoff-in input { transition: border-color 140ms ease, box-shadow 140ms ease; }
+.mp-payoff:has(.mp-payoff-in input:placeholder-shown) .mp-band-2nd { opacity: 0.55; }
+.mp-payoff:has(.mp-payoff-in input:placeholder-shown) .mp-band em { opacity: 0.6; }
+.mp-payoff:has(.mp-payoff-in input:placeholder-shown) .mp-payoff-in input:placeholder-shown { border-bottom: 1px dashed rgba(var(--lg-accent), 0.7); }
+.mp-payoff:not(:has(.mp-payoff-in input:placeholder-shown)) .mp-payoff-in { color: rgb(var(--lg-ink)); }
+.mp-payoff:not(:has(.mp-payoff-in input:placeholder-shown)) .mp-payoff-in input { border-color: rgba(var(--lg-accent), 0.45); }
+.mp-band-2nd i { text-decoration: underline dashed rgba(var(--lg-accent), 0.5); text-underline-offset: 2px; }
+
 </style>
 </head>
 <body>
