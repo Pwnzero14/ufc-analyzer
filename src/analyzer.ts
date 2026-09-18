@@ -33073,14 +33073,20 @@ function initAnalyzerCore(): void {
   void (async () => {
     try {
       const BACKUP_STALE_MS = 7 * 24 * 60 * 60 * 1000;
-      const data = await storageGet<{ ufc_last_backup_ts?: number }>(['ufc_last_backup_ts']);
-      const ts = data.ufc_last_backup_ts;
+      // Two writers: the 💾 button stamps ufc_last_backup_ts, the startup auto-backup
+      // (a full storage snapshot to Downloads) stamps __autoBackupLastTs. The badge
+      // read only the first, so it nagged for a manual backup that the auto-backup
+      // had already taken that morning. Newest of the two is the last backup.
+      const data = await storageGet<{ ufc_last_backup_ts?: number; __autoBackupLastTs?: number }>(['ufc_last_backup_ts', '__autoBackupLastTs']);
+      const manual = Number(data.ufc_last_backup_ts) || 0;
+      const auto = Number(data.__autoBackupLastTs) || 0;
+      const ts = Math.max(manual, auto);
       if (ts && Date.now() - ts <= BACKUP_STALE_MS) return;
       const trigger = document.getElementById('headerOverflowBtn');
       if (!trigger) return;
       trigger.classList.add('backup-stale');
       trigger.title = ts
-        ? `More actions — last storage backup ${Math.floor((Date.now() - ts) / 86400000)}d ago`
+        ? `More actions — last storage backup ${Math.floor((Date.now() - ts) / 86400000)}d ago${auto > manual ? ' (auto)' : ''}`
         : 'More actions — no storage backup on record yet';
     } catch { /* nudge only — never block init */ }
   })();
