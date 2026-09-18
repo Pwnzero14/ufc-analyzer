@@ -41670,6 +41670,97 @@ body.bp-focus .bp-since { display: none !important; }
 .dg:has(.dg-stat:hover) .dg-stat:not(:hover) { opacity: 0.55; }
 .dg-stat { transition: opacity 140ms ease; }
 
+/* ═══ GLOW-UP 404 · LINE MOVERS × MY POSITIONS, THE VISUAL PASS (2026-09-18) ══
+   CSS only, five levels, on the two panels 401 built in JS and left on chip
+   defaults. Channels: the mover row already spends border-left (direction),
+   box-shadow (held edge) and background (hover) - this pass takes OUTLINE for
+   the row's state and background-image for edge marks; the positions row had
+   only background taken. No new colour meaning: accent = chrome and staged,
+   warn = caution, pos/neg = direction and outcome. No new pseudo-elements.
+   TRAP: mover rows keep `animation: mvRowSlide ... both`, whose end keyframe
+   holds opacity 1 over every normal declaration - the L1 dim on those rows
+   is !important for that reason alone (.mp-row has no animation).
+   L1  the header chips answer on hover: every count in the movers strip and
+       the positions strip lights its cohort of rows and dims the rest - the
+       filter buttons, previewed without a click (402 L5 / 403 L5 reverse map).
+   L2  a fresh move (last change inside 2h) marks its row on the right edge in
+       the accent and sets its line text in ink - the rows that changed since
+       you last looked, findable without reading every age.
+   L3  an UNCONFIRMED move: SOLO (one book) and fresh takes a dashed warn
+       outline on the chip - the shape of a stale line, not yet a market move.
+       A LED chip whose followers went the OTHER way is dashed warn too: the
+       books disagree, and that is a caution about the number, not a direction.
+   L4  positions rows carry their verdict on the outline channel: a middle
+       available takes a faint accent outline (wide: solid and brighter), a
+       position every book moved against takes a rose outline, a hedge-only
+       row stays in ink. A row whose payoff table is open outlines in the
+       accent and its table shares the outline - one object, not a row and a
+       box that happen to be adjacent.
+   L5  attention and staging: a held mover that is fresh AND moved against the
+       number you hold (the one row that wants a look tonight) takes a rose
+       outline; a mover or position already staged into My Slate (its + is ✓)
+       takes the accent outline, so the strip says what is in the slate. */
+/* L1 · header chips → cohort rows */
+#movementSummaryBody .mvs-stat, #myPositionsBody .mvs-stat { transition: opacity 140ms ease, border-color 140ms ease; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat:hover) .mvs-stat:not(:hover), #myPositionsBody .mvs-cmd:has(.mvs-stat:hover) .mvs-stat:not(:hover) { opacity: 0.55; }
+#movementSummaryBody .movement-summary-row, #myPositionsBody .mp-row { transition: opacity 140ms ease, background-color 140ms ease, outline-color 140ms ease; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-rise:hover) ~ .movement-summary-row.rise { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-rise:hover) ~ .movement-summary-row.drop { opacity: 0.4 !important; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-drop:hover) ~ .movement-summary-row.drop { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-drop:hover) ~ .movement-summary-row.rise { opacity: 0.4 !important; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-steam:hover) ~ .movement-summary-row:has(.movement-summary-steam) { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-steam:hover) ~ .movement-summary-row:not(:has(.movement-summary-steam)) { opacity: 0.4 !important; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-rlm:hover) ~ .movement-summary-row:has(.rlm-tag) { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-rlm:hover) ~ .movement-summary-row:not(:has(.rlm-tag)) { opacity: 0.4 !important; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-better:hover) ~ .movement-summary-row:has(.mvs-price-better) { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-better:hover) ~ .movement-summary-row:not(:has(.mvs-price-better)) { opacity: 0.4 !important; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-worse:hover) ~ .movement-summary-row:has(.mvs-price-worse) { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-worse:hover) ~ .movement-summary-row:not(:has(.mvs-price-worse)) { opacity: 0.4 !important; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-held:hover) ~ .movement-summary-row.is-held { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-held:hover) ~ .movement-summary-row:not(.is-held) { opacity: 0.4 !important; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-shop:hover) ~ .movement-summary-row:has(.mvs-shop) { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-shop:hover) ~ .movement-summary-row:not(:has(.mvs-shop)) { opacity: 0.4 !important; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-fresh:hover) ~ .movement-summary-row:has(.mvs-age.fresh) { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-fresh:hover) ~ .movement-summary-row:not(:has(.mvs-age.fresh)) { opacity: 0.4 !important; }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-lead:hover) ~ .movement-summary-row:has(.mvs-lead:not(.solo)) { background-color: rgba(var(--lg-accent), 0.07); }
+#movementSummaryBody .mvs-cmd:has(.mvs-stat.mvs-c-lead:hover) ~ .movement-summary-row:not(:has(.mvs-lead:not(.solo))) { opacity: 0.4 !important; }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-middle:hover) ~ .mp-row.has-middle { background-color: rgba(var(--lg-accent), 0.07); }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-middle:hover) ~ .mp-row:not(.has-middle) { opacity: 0.4; }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-wide:hover) ~ .mp-row:has(.mp-middle.wide) { background-color: rgba(var(--lg-accent), 0.07); }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-wide:hover) ~ .mp-row:not(:has(.mp-middle.wide)) { opacity: 0.4; }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-for:hover) ~ .mp-row:has(.mp-move.good):not(:has(.mp-move.bad)) { background-color: rgba(var(--lg-accent), 0.07); }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-for:hover) ~ .mp-row:not(:has(.mp-move.good):not(:has(.mp-move.bad))) { opacity: 0.4; }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-against:hover) ~ .mp-row.against { background-color: rgba(var(--lg-accent), 0.07); }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-against:hover) ~ .mp-row:not(.against) { opacity: 0.4; }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-flat:hover) ~ .mp-row:not(:has(.mp-move.good, .mp-move.bad)) { background-color: rgba(var(--lg-accent), 0.07); }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-flat:hover) ~ .mp-row:has(.mp-move.good, .mp-move.bad) { opacity: 0.4; }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-model:hover) ~ .mp-row:is(.model-against, .model-vintage) { background-color: rgba(var(--lg-accent), 0.07); }
+#myPositionsBody .mvs-cmd:has(.mvs-stat.mp-c-model:hover) ~ .mp-row:not(.model-against):not(.model-vintage) { opacity: 0.4; }
+
+/* L2 · fresh rows */
+#movementSummaryBody .movement-summary-row:has(.mvs-age.fresh) { background-image: linear-gradient(270deg, rgba(var(--lg-accent), 0.75) 0, rgba(var(--lg-accent), 0.75) 2px, transparent 2px); background-repeat: no-repeat; }
+#movementSummaryBody .movement-summary-row:has(.mvs-age.fresh) .movement-summary-line { color: rgb(var(--lg-ink)) !important; }
+#movementSummaryBody .movement-summary-row:not(:has(.mvs-age)) .movement-summary-line { opacity: 0.8; }
+/* L3 · unconfirmed moves */
+#movementSummaryBody .movement-summary-row:has(.mvs-age.fresh) .mvs-lead.solo { outline: 1px dashed rgba(var(--lg-warn), 0.7); outline-offset: 1px; color: rgb(var(--lg-warn)); }
+#movementSummaryBody .mvs-lead:has(i.contra) { outline: 1px dashed rgba(var(--lg-warn), 0.6); outline-offset: 1px; }
+#movementSummaryBody .mvs-lead:has(i.contra) i.contra { color: rgb(var(--lg-warn)); font-weight: 700; }
+/* L4 · positions verdict on the outline channel */
+#myPositionsBody .mp-row { outline: 1px solid transparent; outline-offset: -1px; border-radius: 3px; padding-left: 6px; padding-right: 4px; }
+#myPositionsBody .mp-row.has-middle { outline-color: rgba(var(--lg-accent), 0.22); outline-style: dashed; }
+#myPositionsBody .mp-row:has(.mp-middle.wide) { outline-color: rgba(var(--lg-accent), 0.5); outline-style: solid; }
+#myPositionsBody .mp-row:has(.mp-move.bad):not(:has(.mp-move.good, .mp-move.flat)) { outline-color: rgba(var(--lg-neg), 0.4); outline-style: solid; }
+#myPositionsBody .mp-row:has(.mp-payoff-btn.on) { outline-color: rgba(var(--lg-accent), 0.6); outline-style: solid; border-bottom-color: transparent; border-bottom-left-radius: 0; border-bottom-right-radius: 0; background-color: rgba(var(--lg-accent), 0.05); }
+#myPositionsBody .mp-row:has(.mp-payoff-btn.on) + .mp-payoff { margin-left: 0; margin-top: -1px; border-color: rgba(var(--lg-accent), 0.6); border-top-color: rgba(var(--lg-accent), 0.25); border-top-left-radius: 0; border-top-right-radius: 0; }
+/* L5 · attention and staging */
+#movementSummaryBody .movement-summary-row { outline: 1px solid transparent; outline-offset: -1px; border-radius: 3px; }
+#movementSummaryBody .movement-summary-row.is-held:has(.mvs-held.bad):has(.mvs-age.fresh) { outline-color: rgba(var(--lg-neg), 0.55); }
+#movementSummaryBody .movement-summary-row.is-held:has(.mvs-held.bad):has(.mvs-age.fresh) .mvs-held.bad { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.8), 0 0 8px -2px rgba(var(--lg-neg), 0.8); }
+#movementSummaryBody .movement-summary-row:has(.mvs-slate-btn.on) { outline-color: rgba(var(--lg-accent), 0.45); }
+#movementSummaryBody .movement-summary-row:has(.mvs-slate-btn.on) .mvs-slate-btn.on { opacity: 1; }
+#myPositionsBody .mp-row:has(.mp-slate-btn.on) { outline-color: rgba(var(--lg-accent), 0.45); outline-style: solid; }
+#myPositionsBody .mp-row:has(.mp-slate-btn.on) .mp-slate-btn.on { opacity: 1; }
+
 </style>
 </head>
 <body>
