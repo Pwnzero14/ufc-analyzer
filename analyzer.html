@@ -41362,6 +41362,14 @@ body.bp-focus .bp-since { display: none !important; }
 .lead-pp   { color: #6fe2de; }
 .lead-betr { color: #ffb184; }
 .lead-dk   { color: #ffd280; }
+
+/* ── IF PLACED, by fight (2026-09-18) ────────────────────────────────────────
+   Second group in the strip: fights already carried, one chip per bout. Same
+   chip as the fighter one; BOTH SIDES in the warn colour (concentration). */
+.plx-lead-fight { margin-left: 6px; padding-left: 8px; border-left: 1px solid rgba(var(--lg-ink), 0.14); }
+.plx-chip.plx-fight b { letter-spacing: 0.01em; }
+.plx-chip.plx-fight u { color: rgba(var(--lg-warn), 0.95); }
+.plx-chip.plx-fight.both { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.45); }
 .line-cell.is-priced .line-source-tag { text-decoration: underline dotted rgba(var(--lg-warn), 0.7); text-underline-offset: 2px; }
 
 /* ═══ PICK6 METHOD OF VICTORY CELLS (2026-09-17) ═════════════════════════════
