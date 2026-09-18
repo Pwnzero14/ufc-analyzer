@@ -777,7 +777,24 @@ function renderVisitBriefing() {
         if (pv != null && pv !== lv && (lv === 'over' || lv === 'under'))
             flips.push({ name, from: pv, to: lv });
     }
-    if (!moves.length && !flips.length) {
+    // NEW LINES — keys present now that were absent at the last visit, grouped
+    // by book·stat. The Friday question ("did the full props land?") answered on
+    // open. Only counted once the previous snapshot used three-part keys, so the
+    // first visit after the key change does not report the whole board as new.
+    const prevHasBooks = Object.keys(prev.lines).some(k => k.split('|').length === 3);
+    const newByGroup = new Map();
+    if (prevHasBooks) {
+        for (const k of Object.keys(lines)) {
+            if (prev.lines[k] != null)
+                continue;
+            const [, stat, book] = k.split('|');
+            const g = `${POSITION_BOOK_SHORT[book || ''] || (book || '').toUpperCase()} ${EFFECTIVE_LEAN_STAT_LABEL[stat || ''] || (stat || '').toUpperCase()}`;
+            newByGroup.set(g, (newByGroup.get(g) || 0) + 1);
+        }
+    }
+    const newTotal = [...newByGroup.values()].reduce((a, b) => a + b, 0);
+    const newGroups = [...newByGroup.entries()].sort((a, b) => b[1] - a[1]);
+    if (!moves.length && !flips.length && !newTotal) {
         save();
         el.classList.add('is-hidden');
         return;
@@ -794,7 +811,10 @@ function renderVisitBriefing() {
     const flipsStr = flips.length
         ? `<span class="vb-seg"><span class="vb-seg-count">🔄 ${flips.length} flipped</span>${flipChips}${flips.length > 3 ? `<span class="vb-flip-more">+${flips.length - 3}</span>` : ''}</span>`
         : '';
-    el.innerHTML = `<span class="vb-brand"><span class="vb-brand-ico" aria-hidden="true">⏱</span>Since your last visit <span class="vb-ago">${ago}</span></span>${movesStr}${flipsStr}<button class="vb-close" title="Dismiss">✕</button>`;
+    const newStr = newTotal
+        ? `<span class="vb-seg"><span class="vb-seg-count" title="Lines posted since your last visit — a book·stat pair that had no number for a fighter then and has one now.">📌 ${newTotal} new line${newTotal === 1 ? '' : 's'}</span>${newGroups.slice(0, 5).map(([g, n]) => `<span class="vb-new" title="${n} fighter${n === 1 ? '' : 's'} gained a ${g} line since your last visit">${g} <b>×${n}</b></span>`).join('')}${newGroups.length > 5 ? `<span class="vb-flip-more">+${newGroups.length - 5}</span>` : ''}</span>`
+        : '';
+    el.innerHTML = `<span class="vb-brand"><span class="vb-brand-ico" aria-hidden="true">⏱</span>Since your last visit <span class="vb-ago">${ago}</span></span>${movesStr}${flipsStr}${newStr}<button class="vb-close" title="Dismiss">✕</button>`;
     el.classList.remove('is-hidden');
     el.querySelector('.vb-close')?.addEventListener('click', () => el.classList.add('is-hidden'));
     save();
@@ -18332,6 +18352,11 @@ async function renderArchivePanel(container) {
         // Per-card slip tallies for the post-card digest, captured where the
         // ledger already counts them.
         const slipsByEvent = new Map();
+        // BUSTED BY, ALL CARDS — the per-card killers strip names fighters; across
+        // the season the pattern is the PROP TYPE and side that keeps killing slips.
+        // Keyed side|stat, summed from the same per-leg pass that fills evKillers.
+        const seasonKillers = new Map();
+        let seasonBusts = 0;
         const raw = result[STORAGE_PARLAY_PLACED_KEY];
         const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
         const evs = Object.entries(all)
@@ -18476,6 +18501,7 @@ async function renderArchivePanel(container) {
                 }
                 if (!isVoid && !anyPending && anyMiss) {
                     evBust++;
+                    seasonBusts++;
                     const missed = legs.filter(x => x.outcome === 'miss');
                     if (missed.length === 1) {
                         evNear++;
@@ -18483,6 +18509,17 @@ async function renderArchivePanel(container) {
                     }
                     const stakeV = Number(p.stake);
                     for (const x of missed) {
+                        const skk = `${String(x.l.dir || '').toUpperCase()}|${String(x.l.stat || '').toLowerCase()}`;
+                        const sk = seasonKillers.get(skk) || { dir: String(x.l.dir || '').toUpperCase(), stat: String(x.l.stat || '').toLowerCase(), statLabel: String(x.l.statLabel || x.l.stat || '').toUpperCase(), busted: 0, sole: 0, dollars: 0, dollarsKnown: true, cards: new Set() };
+                        sk.busted++;
+                        if (missed.length === 1)
+                            sk.sole++;
+                        if (Number.isFinite(stakeV) && stakeV > 0)
+                            sk.dollars += stakeV;
+                        else
+                            sk.dollarsKnown = false;
+                        sk.cards.add(e.evKey);
+                        seasonKillers.set(skk, sk);
                         const k = legKeyOf(x.l);
                         const cur = evKillers.get(k) || { fighter: String(x.l.fighter || ''), label: `${x.l.dir === 'OVER' ? 'O' : 'U'} ${x.l.line ?? '—'} ${x.l.statLabel || x.l.stat}`, busted: 0, sole: 0, dollars: 0, dollarsKnown: true };
                         cur.busted++;
@@ -18825,7 +18862,19 @@ async function renderArchivePanel(container) {
           ${caveats ? `<span class="plm-warn" title="${caveats}">⚠</span>` : ''}
         </div>`
             : '';
-        return { html: ledgerShell('parlay', moneyStrip + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent };
+        // The season strip: top prop-type killers, share of ALL busted slips as the
+        // fill (same --p channel as the per-card rail), sole-miss count, cards.
+        const seasonKillersHtml = (() => {
+            const rows = [...seasonKillers.values()].sort((a, b) => b.busted - a.busted || b.sole - a.sole).slice(0, 8);
+            if (!rows.length || seasonBusts < 5)
+                return '';
+            const chips = rows.map(k => {
+                const share = Math.round((k.busted / seasonBusts) * 100);
+                return `<span class="plp-expo plp-killer" style="--p:${share}" title="${k.dir} ${k.statLabel} legs sat in ${k.busted} of the ${seasonBusts} busted slips across every card in this ledger (${share}%), on ${k.cards.size} card${k.cards.size === 1 ? '' : 's'}. In ${k.sole} of those it was the ONLY miss — the slip cashes if that one leg lands.${k.dollars > 0 ? ` Those slips carried $${fmtMoney(k.dollars)} in recorded stakes${k.dollarsKnown ? '' : ', plus slips with no stake recorded'}.` : ''} A prop type that keeps killing slips is the one to weigh before it goes in the next one."><b>${k.dir === 'OVER' ? '▲' : '▼'} ${k.statLabel}</b><em>${k.cards.size} card${k.cards.size === 1 ? '' : 's'}</em><i>${k.busted}${k.sole ? ` · ${k.sole} sole` : ''}</i>${k.dollars > 0 ? `<u>$${fmtMoney(k.dollars)}</u>` : ''}</span>`;
+            }).join('');
+            return `<div class="plp-exposure plp-killers plp-season" title="Across every card in this ledger: the prop type and side whose misses busted the most slips. Fill width is the share of all ${seasonBusts} busted slips; ×n is slips busted with such a leg in them; 'sole' is how many it busted single-handedly."><span class="plp-expo-label">BUSTED BY · ALL CARDS</span>${chips}</div>`;
+        })();
+        return { html: ledgerShell('parlay', moneyStrip + seasonKillersHtml + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent };
     })();
     // BANKROLL - what the money actually did.
     //

@@ -26537,6 +26537,8 @@ div[style*="Per-Stat Calibration"] > div[style*="display:flex"][style*="padding:
 .vb-flip b { font-weight: 700; color: inherit; }
 .vb-flip.over  { color: #6ee7a8; background: rgba(0,232,122,0.10); border: 1px solid rgba(0,232,122,0.28); }
 .vb-flip.under { color: #ff8fa3; background: rgba(255,58,96,0.10);  border: 1px solid rgba(255,58,96,0.28); }
+.vb-new { font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 600; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; color: rgba(var(--lg-accent), 0.95); background: rgba(var(--lg-accent), 0.08); border: 1px solid rgba(var(--lg-accent), 0.3); cursor: help; }
+.vb-new b { font-weight: 700; color: rgb(var(--lg-ink)); }
 .vb-flip-more { font-size: 9px; color: var(--text3); }
 .vb-close { margin-left: auto; background: none; border: none; color: var(--text3); cursor: pointer; font-size: 12px; padding: 2px 6px; border-radius: 4px; }
 .vb-close:hover { color: var(--text); background: rgba(255,255,255,0.06); }
@@ -41548,6 +41550,12 @@ body.bp-focus .bp-since { display: none !important; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-d1:hover) ~ .lgr .plg-leg:not([data-timing="d1"]):not(.plg-colhead) { opacity: 0.45; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-dayof:hover) ~ .lgr .plg-leg[data-timing="dayof"]:not(.plg-colhead) { background-color: rgba(var(--lg-accent), 0.07); }
 .best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-dayof:hover) ~ .lgr .plg-leg:not([data-timing="dayof"]):not(.plg-colhead) { opacity: 0.45; }
+
+/* ── BUSTED BY · ALL CARDS (2026-09-18) ──────────────────────────────────────
+   The season roll-up of the per-card killers strip, above the cards. Same
+   chip, same fill channel; the label sits in the warn colour like the rail's. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-season { margin: 0 0 10px; padding: 6px 8px; border: 1px dashed rgba(var(--lg-warn), 0.35); border-radius: 6px; }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-season > .plp-expo-label { color: rgb(var(--lg-warn)); }
 
 </style>
 </head>
