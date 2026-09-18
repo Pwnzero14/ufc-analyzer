@@ -41584,6 +41584,92 @@ body.bp-focus .bp-since { display: none !important; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-middles .plg-bd-cell.hg-middle.good b { color: rgb(var(--lg-pos)); }
 .best-picks-section[data-section-id="placed-ledger"] .plg-middles .plg-bd-cell.hg-reverse.bad b { color: rgb(var(--lg-neg)); }
 
+/* ═══ GLOW-UP 403 · THE DIGEST (2026-09-18) ══════════════════════════════════
+   CSS only, five levels, on the POST-CARD DIGEST that tops ARCHIVE once a
+   card settles - the first thing seen after a card, styled once at birth
+   and never evolved. Same contract as the ledger passes: pos/neg = direction
+   and outcome, warn = caution about slips, accent = chrome; probability has
+   no hue. No new pseudo-elements; no grid track changes. Every hook is what
+   the digest already emits: outcome classes, the head stats' title prefixes,
+   the killer chips' title text, and the sort order of the killers strip.
+   L1  the head as a stat deck: each stat a quiet cell, the settled MONEY the
+       hero - larger, tinted by its sign, first to be read.
+   L2  the killers strip ranked: the heaviest (first after the label; sorted)
+       ringed, sole-miss killers dashed, a one-slip killer receding. Hover the
+       strip and the legs that killed nothing recede - the killers among the
+       misses, isolated.
+   L3  rows carry their verdict on the outline channel: a hit the board leaned
+       AGAINST is dashed pos (the override earned its keep); a miss the board
+       leaned against gets its board token in bold rose (the board was right);
+       a killer row takes a warn marker on its left edge.
+   L4  the two states: NEW glows on its tag and lifts the frame; a read digest
+       folds to a compact strip with the money still legible.
+   L5  hover a head stat and its cohort answers: LEGS lights the hits, SLIPS
+       the killer rows, BEAT CLOSE the rows whose entry beat the close, WITH
+       and AGAINST the rows the board had an opinion on. The 402 L5 reverse
+       map, for the digest. */
+.dg { transition: box-shadow 160ms ease, border-color 160ms ease; }
+.dg-head { gap: 6px 10px; }
+.dg-title { margin-right: 4px; order: -2; }
+/* L1 · stat deck */
+.dg-stat { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 7px; border-radius: 4px; background: rgba(var(--lg-ink), 0.035); box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.06); line-height: 14px; }
+.dg-stat b { margin-right: 0; font-size: 10.5px; letter-spacing: 0; }
+.dg-stat i { margin-left: 1px; }
+.dg-stat:has(> b.pos) { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.22); background: rgba(var(--lg-pos), 0.045); }
+.dg-stat:has(> b.neg) { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.22); background: rgba(var(--lg-neg), 0.045); }
+.dg-stat[title^="Stake across"] { order: -1; padding: 2px 9px; }
+.dg-stat[title^="Stake across"] b { font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; }
+.dg-stat[title^="Stake across"]:has(> b.pos) { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.45); background: rgba(var(--lg-pos), 0.09); }
+.dg-stat[title^="Stake across"]:has(> b.neg) { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.45); background: rgba(var(--lg-neg), 0.09); }
+.dg-stat[title^="Legs the closing"] b + b { margin-left: 2px; }
+/* L2 · the killers strip, ranked */
+.dg-kchip { transition: box-shadow 140ms ease, opacity 140ms ease; }
+.dg-killers > .dg-sub + .dg-kchip { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.85), 0 0 10px -3px rgba(var(--lg-warn), 0.9); }
+.dg-kchip[title*="as the only miss"] { outline: 1px dashed rgba(var(--lg-warn), 0.7); outline-offset: 1px; }
+.dg-kchip[title*="busted 1 slip"]:not([title*="as the only miss"]) { opacity: 0.7; }
+.dg-kchip:hover { opacity: 1; box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.95), 0 0 12px -3px rgba(var(--lg-warn), 1); }
+.dg:has(.dg-killers:hover) .dg-leg:not(:has(.dg-killer)) { opacity: 0.38; }
+.dg:has(.dg-killers:hover) .dg-leg:has(.dg-killer) .dg-killer { color: rgb(var(--lg-warn)); text-shadow: 0 0 8px rgba(var(--lg-warn), 0.55); }
+/* L3 · verdict on the outline channel */
+.dg-leg { outline: 1px solid transparent; outline-offset: -1px; border-radius: 3px; padding-left: 6px; padding-right: 4px; transition: opacity 140ms ease, outline-color 140ms ease, background-color 140ms ease; }
+.dg-leg.hit:has(.dg-board.against) { outline-color: rgba(var(--lg-pos), 0.55); outline-style: dashed; }
+.dg-leg.hit:has(.dg-board.against) .dg-board.against { color: rgb(var(--lg-pos)); font-weight: 700; }
+.dg-leg.miss:has(.dg-board.against) .dg-board.against { color: rgb(var(--lg-neg)); font-weight: 700; }
+.dg-leg.miss:has(.dg-killer) { background-image: linear-gradient(90deg, rgba(var(--lg-warn), 0.85) 0, rgba(var(--lg-warn), 0.85) 2px, transparent 2px); background-repeat: no-repeat; }
+.dg-leg.miss:has(.dg-killer[title*="as the ONLY miss"]) { background-image: linear-gradient(90deg, rgba(var(--lg-warn), 1) 0, rgba(var(--lg-warn), 1) 2px, transparent 2px), linear-gradient(90deg, transparent 0, transparent 3px, rgba(var(--lg-warn), 0.45) 3px, rgba(var(--lg-warn), 0.45) 4px, transparent 4px); }
+.dg-act em { display: inline-block; min-width: 3.2ch; text-align: left; }
+.dg-clv, .dg-board { padding: 0 4px; border-radius: 3px; line-height: 13px; }
+.dg-clv.pos { background: rgba(var(--lg-pos), 0.07); }
+.dg-clv.neg { background: rgba(var(--lg-neg), 0.07); }
+.dg-board.with { background: rgba(var(--lg-pos), 0.06); }
+.dg-board.against { background: rgba(var(--lg-warn), 0.07); }
+.dg-leg:hover { background-color: rgba(var(--lg-accent), 0.06); }
+/* L4 · NEW vs read */
+.dg.is-new { border-color: rgba(var(--lg-accent), 0.5); box-shadow: 0 0 0 1px rgba(var(--lg-accent), 0.4), 0 10px 28px -14px rgba(var(--lg-accent), 0.75); }
+.dg.is-new .dg-title u { box-shadow: 0 0 10px -1px rgba(var(--lg-accent), 0.85); }
+.dg.is-new .dg-ack { background: rgba(var(--lg-accent), 0.16); border-color: rgba(var(--lg-accent), 0.6); }
+.dg.dg-seen { padding: 5px 12px 6px; border-color: rgba(var(--lg-accent), 0.18); background: linear-gradient(180deg, rgba(var(--lg-accent), 0.03), rgba(var(--lg-accent), 0.01)); }
+.dg.dg-seen .dg-stat { background: transparent; box-shadow: none; padding: 0 3px; color: rgba(var(--lg-ink), 0.45); }
+.dg.dg-seen .dg-stat b { font-size: 9.5px; color: rgba(var(--lg-ink), 0.7); }
+.dg.dg-seen .dg-stat b.pos, .dg.dg-seen .dg-stat b.neg { color: rgba(var(--lg-ink), 0.7); }
+.dg.dg-seen .dg-stat[title^="Stake across"] { color: rgba(var(--lg-ink), 0.6); }
+.dg.dg-seen .dg-stat[title^="Stake across"] b { font-size: 11.5px; }
+.dg.dg-seen .dg-stat[title^="Stake across"] b.pos { color: rgba(var(--lg-pos), 0.9); }
+.dg.dg-seen .dg-stat[title^="Stake across"] b.neg { color: rgba(var(--lg-neg), 0.9); }
+.dg.dg-seen .dg-title { color: rgba(var(--lg-accent), 0.7); }
+.dg.dg-seen .dg-ack { background: transparent; border-color: rgba(var(--lg-accent), 0.25); color: rgba(var(--lg-accent), 0.8); }
+/* L5 · head stat hover → cohort rows */
+.dg:has(.dg-stat[title^="Placed legs"]:hover) .dg-leg:not(.hit) { opacity: 0.38; }
+.dg:has(.dg-stat[title^="Placed legs"]:hover) .dg-leg.hit { background-color: rgba(var(--lg-accent), 0.07); }
+.dg:has(.dg-stat[title^="Slips that"]:hover) .dg-leg:not(:has(.dg-killer)) { opacity: 0.38; }
+.dg:has(.dg-stat[title^="Slips that"]:hover) .dg-leg:has(.dg-killer) { background-color: rgba(var(--lg-accent), 0.07); }
+.dg:has(.dg-stat[title^="Legs where the line"]:hover) .dg-leg:not(:has(.dg-clv.pos)) { opacity: 0.38; }
+.dg:has(.dg-stat[title^="Legs where the line"]:hover) .dg-leg:has(.dg-clv.pos) { background-color: rgba(var(--lg-accent), 0.07); }
+.dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:not(:has(.dg-board)) { opacity: 0.38; }
+.dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:has(.dg-board) { background-color: rgba(var(--lg-accent), 0.07); }
+.dg:has(.dg-stat:hover) .dg-stat:not(:hover) { opacity: 0.55; }
+.dg-stat { transition: opacity 140ms ease; }
+
 </style>
 </head>
 <body>
