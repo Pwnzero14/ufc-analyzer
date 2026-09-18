@@ -42,6 +42,17 @@ of ALL FIGHTERS before building on any of these.
    odds in the combine whenever DK posts the stat. **Only populated after a fetch under
    the new background.js** — a reload without a fetch shows nothing, and that is correct.
 
+5. **Payout-aware EV for Underdog plays** — `udSideMult()`; `computeDetailedEV` prices a
+   play whose `leanBestBook` is UD at UD's own multiplier (the shared `*_over_odds` hold
+   DK's American odds whenever DK posts the stat); `computePerBookEV` lists a `UD` row
+   from the mults and labels the shared pair `DK` only when it holds American odds;
+   Parlay Lab's UD row scales its table by the product of the legs' UD multipliers
+   (`×0.83` chip, `.pss-scaled`). Harness (overlay on Vera SS UNDER 0.83/1.13): Best
+   Picks `@ 0.83× 1.6%` (was `1.00×`); Parlay Lab `UD 2.49x ×0.83 +5%` vs `PP Power 3x
+   +27%`. NOTE: UD FT lines were ALREADY priced this way on the live board (Yoo FT OVER
+   `@ 0.81×`) because DK posts no FT — the change matters for SS/TD where DK overwrites.
+3. (candidate list) — remove "payout-aware EV" from the next-session list; it shipped.
+
 ## Shipped 09-17 (all verified live)
 GLOW-UP 397–400 (ledger CSS; next LEDGER number is **402**, resume
 `RESUME_2026_09_17_LEDGER_PASS_401.md`) · ARCHIVE open 6× faster (16a8eb6) · IF PLACED strip
@@ -57,9 +68,7 @@ recorded at entry lines (Steveson 98.99 + Tsarukyan 86.99, $150→$375, keys `�
 - **Shahbazyan FP middle +17.5** (P6 OVER 73.5 held vs UD UNDER 90.99): same family so
   it is legitimate by the rules, but a 17-point gap between books usually means a stale
   line — check UD's app before treating it as free money.
-- Whether the EV path should read the UD multipliers when DK has overwritten the shared
-  odds (it reads `ss_over_odds` etc. in `computeDetailedEV`; the new `ud_*_mult` fields
-  would let it prefer UD's own price for a UD play). Not done; display only for now.
+- ~~EV path reading UD multipliers~~ — DONE 11:45 (see item 5 below).
 
 ## Next-session candidates (ranked; build-week list is now EMPTY)
 **Post-331 (Sunday, from `RESUME_2026_09_20_POST_331.md`)**
@@ -68,7 +77,6 @@ recorded at entry lines (Steveson 98.99 + Tsarukyan 86.99, $150→$375, keys `�
    legs to grade — watch the Pantoja SUB OVER leg settle.
 2. **MODEL v49: FP thin-history shrinkage** (designed, measured, deferred) + revisit the
    KO/SUB fair-line heuristic (0.55/mult) once those legs settle.
-3. Payout-aware EV for UD plays (the `ud_*_mult` fields now exist — see open checks).
 Still open from earlier: Parlay Lab exposure strip counts fighters not fights; BY TIMING
 in the parlay ledger; PropArchiveService.normalizeName diacritics; backup-stale badge
 ignores auto-backups; ledger CSS pass 402.
