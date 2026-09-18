@@ -41510,6 +41510,45 @@ body.bp-focus .bp-since { display: none !important; }
 .p6-crawl-debug .bad { color: rgb(var(--lg-neg)); }
 .p6-crawl-debug .good { color: rgb(var(--lg-pos)); }
 
+/* ═══ GLOW-UP 402 · THE FOURTH ROW AND THE KILLERS (2026-09-18) ══════════════
+   CSS only, five levels, on the two things the ledgers gained today: the
+   BY TIMING facet row (data-timing on every placed leg, a CLV token in every
+   cohort cell) and the killers strip. No new pseudo-elements; no new colour
+   meaning (pos/neg = direction & outcome, warn = caution, accent = chrome).
+   L1  a cohort whose entries beat the close 80%+ of the time: its clv token
+       takes a dotted underline in the pos colour - the price story, stated.
+   L2  a killer that was the ONLY miss in two or more slips: dashed warn
+       outline - the leg that alone stood between you and the cash.
+   L3  hover a BOOK exposure chip: every slip not placed on that book dims,
+       the ones on it take the accent card outline (388 L5 keying).
+   L4  the heaviest killer (first after the label; the strip is sorted) is
+       ringed in warn, the 399 L3 pattern from the exposure rail.
+   L5  hover a BY TIMING cell: its cohort's rows tint in the accent and the
+       rest recede - the 398 L7 reverse map, now for the fourth facet. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell u[title*=" (8"]:not([title*=" (8%"]),
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell u[title*=" (9"]:not([title*=" (9%"]),
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell u[title*=" (100%"] { text-decoration: underline dotted rgba(var(--lg-pos), 0.85); text-underline-offset: 2px; color: rgba(var(--lg-pos), 0.9); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 2 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 3 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 4 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 5 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 6 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 7 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 8 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 9 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 1"][title*=" of those"]:not([title*="In 1 of those"]) { outline: 1px dashed rgba(var(--lg-warn), 0.75); outline-offset: 1px; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-p6:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-p6)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-p6:hover) .plp-parlay:has(.plp-head > .plp-book.bk-p6) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-ud:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-ud)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-ud:hover) .plp-parlay:has(.plp-head > .plp-book.bk-ud) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-pp:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-pp)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-pp:hover) .plp-parlay:has(.plp-head > .plp-book.bk-pp) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-betr:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-betr)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-betr:hover) .plp-parlay:has(.plp-head > .plp-book.bk-betr) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-dk:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-dk)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-dk:hover) .plp-parlay:has(.plp-head > .plp-book.bk-dk) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-killers > .plp-expo-label + .plp-killer { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.85), 0 0 10px -3px rgba(var(--lg-warn), 0.9); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-ge4d:hover) ~ .lgr .plg-leg[data-timing="ge4d"]:not(.plg-colhead) { background-color: rgba(var(--lg-accent), 0.07); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-ge4d:hover) ~ .lgr .plg-leg:not([data-timing="ge4d"]):not(.plg-colhead) { opacity: 0.45; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-d2to3:hover) ~ .lgr .plg-leg[data-timing="d2to3"]:not(.plg-colhead) { background-color: rgba(var(--lg-accent), 0.07); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-d2to3:hover) ~ .lgr .plg-leg:not([data-timing="d2to3"]):not(.plg-colhead) { opacity: 0.45; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-d1:hover) ~ .lgr .plg-leg[data-timing="d1"]:not(.plg-colhead) { background-color: rgba(var(--lg-accent), 0.07); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-d1:hover) ~ .lgr .plg-leg:not([data-timing="d1"]):not(.plg-colhead) { opacity: 0.45; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-dayof:hover) ~ .lgr .plg-leg[data-timing="dayof"]:not(.plg-colhead) { background-color: rgba(var(--lg-accent), 0.07); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-dayof:hover) ~ .lgr .plg-leg:not([data-timing="dayof"]):not(.plg-colhead) { opacity: 0.45; }
+
 </style>
 </head>
 <body>
