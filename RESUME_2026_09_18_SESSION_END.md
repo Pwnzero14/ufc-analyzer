@@ -69,6 +69,10 @@ fair-line revisit (need 331's results), ledger CSS pass 402.
     event key), then a one-line strip with `▾ open`. Verified on Noche UFC in the harness.
     **Sunday check:** after settling 331, the digest should name 331, not Noche; if it
     still says Noche, a 331 leg is still pending (the digest requires ALL legs settled).
+15. **GLOW-UP 402 (18:20)** — CSS-only ledger pass, five levels on the BY TIMING row and the
+    killers strip (clv-token underline ≥80%, sole-miss killer dashed, book-chip hover → that
+    card's slips, heaviest killer ringed, timing-cell hover → cohort rows). Details in the
+    roadmap memory. Next ledger number **403**.
 
 ## Things learned 09-18
 - **Jourdain PP FP "not fetching" was timing** — PP posted Fantasy Score (4 fighters) between
@@ -88,7 +92,7 @@ fair-line revisit (need 331's results), ledger CSS pass 402.
    won by that method). Take the first live screenshot of the digest.
 2. **MODEL v49: FP thin-history shrinkage** (designed, measured, deferred) + revisit the
    KO/SUB fair-line heuristic (0.55/mult) once those legs settle.
-3. Ledger CSS pass **402** (`RESUME_2026_09_17_LEDGER_PASS_401.md` contract).
+3. ~~Ledger CSS pass 402~~ — SHIPPED 09-18 18:20 (see item 15); the next ledger number is **403**.
 Rejected/settled — do not re-propose: Kelly stakes; My Slate persistence; fight-night live
 surfaces; SS/TD alt-line "highest wins" (now one-class rule).
 
