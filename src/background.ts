@@ -2352,8 +2352,9 @@ function parseUnderdogApiFighters(data: any): Array<{ name: string; line_fp: num
       .filter((p: any) => p?.id)
       .map((p: any) => [String(p.id), p])
   );
-  // Which class of fight-time line each fighter currently holds (see the FT branch).
-  const ftClassByName = new Map<string, 'standard' | 'priced'>();
+  // Which class of line (standard 1x/1x vs priced alternate) each fighter currently
+  // holds per stat - see the SS/TD/FT branch below. Keyed `name|stat`.
+  const lineClassByKey = new Map<string, 'standard' | 'priced'>();
   const appearancesByMatchId = new Map<string, any[]>();
   for (const app of appearancesArr as any[]) {
     if (!app?.match_id || !app?.player_id) continue;
@@ -2473,33 +2474,37 @@ function parseUnderdogApiFighters(data: any): Array<{ name: string; line_fp: num
     }
     const normalizedStatValue = lineType === 'ft' ? normalizeFightTimeLineToMinutes(statValue) : statValue;
     const sideOdds = extractUnderdogSideOdds(line);
-    // For SS and TD keep the highest value — total-fight lines are always greater than
-    // per-round variants, so this ensures a round-specific duplicate never overwrites
-    // the correct total-fight line.
     const existing = fighters[name][`line_${lineType}`];
-    if ((lineType === 'ss' || lineType === 'td') && normalizedStatValue != null) {
-      if (existing == null || normalizedStatValue > existing) {
-        fighters[name][`line_${lineType}`] = normalizedStatValue;
-      }
-    } else if (lineType === 'ft') {
-      // UD posts ALTERNATE fight-time lines beside the standard one (a round lower or
-      // higher, priced - e.g. 0.83x / 1.13x - where the standard line pays 1x / 1x).
-      // Last-write-wins let whichever alt came last in the payload overwrite the
-      // standard line: UFC 331, 2026-09-17 16:42, four fighters' FT fell exactly 5.0
-      // (one round) at once, Steveson to a 2.5-minute "line" at 0.83 / 1.13, while
-      // Betr and PP never moved. Prefer the standard line; keep the first of a class.
+    if ((lineType === 'ss' || lineType === 'td' || lineType === 'ft') && normalizedStatValue != null) {
+      // UD posts ALTERNATE lines beside the standard one - a round / a few strikes
+      // lower or higher, PRICED (e.g. 0.83x / 1.13x) where the standard line pays
+      // 1x / 1x - as separate over_under_lines entries. The FT slot was
+      // last-write-wins, so whichever alt came last in the payload replaced the
+      // standard line (UFC 331, 2026-09-17 16:42: four fighters' FT fell exactly one
+      // round at once, Steveson to a 2.5-minute "line" at 0.83 / 1.13, while Betr
+      // and PP never moved). SS/TD kept the HIGHEST value - which protects the
+      // total-fight line from a per-round duplicate but would hand the slot to a
+      // higher priced alt just the same. One rule for all three:
+      //   1. a standard line always beats a priced one;
+      //   2. inside a class, SS/TD keep the highest (the round-variant guard),
+      //      FT keeps the first.
+      // A skipped entry writes NOTHING - its odds and side flags belong to the
+      // line that was not taken (the old SS/TD path fell through and let a skipped
+      // duplicate's odds overwrite the kept line's).
       const isStandard = (o: { overOdds: number | null; underOdds: number | null }): boolean =>
         (o.overOdds == null || o.overOdds === 1) && (o.underOdds == null || o.underOdds === 1);
-      const prev = ftClassByName.get(name);
+      const ck = `${name}|${lineType}`;
+      const prev = lineClassByKey.get(ck);
       const cls = isStandard(sideOdds) ? 'standard' : 'priced';
-      if (existing == null || (prev === 'priced' && cls === 'standard')) {
-        fighters[name].line_ft = normalizedStatValue;
-        ftClassByName.set(name, cls);
-      } else {
-        // An alternate (or a second line of the same class) does not replace what is held.
+      const take = existing == null
+        || (prev === 'priced' && cls === 'standard')
+        || (prev === cls && lineType !== 'ft' && normalizedStatValue > existing);
+      if (!take) {
         if (opponent) fighters[name].opponent = opponent;
         continue;
       }
+      fighters[name][`line_${lineType}`] = normalizedStatValue;
+      lineClassByKey.set(ck, cls);
     } else {
       fighters[name][`line_${lineType}`] = normalizedStatValue;
     }
