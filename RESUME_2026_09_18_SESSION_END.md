@@ -85,6 +85,10 @@ fair-line revisit (need 331's results), ledger CSS pass 402.
     from one `tally` + `clvOf` (legEvent map gives each leg its event for the close). Read:
     UNDERDOG beats the close 93% (39/42) but hits 58%; PRIZEPICKS 67% but hits 72%; BETR
     75% but hits 43% — softest numbers ≠ most cashes, again.
+19. **YOUR RECORD with this fighter (18:30)** — `.rec-pill` beside the held pill: settled
+    placed legs on the fighter across all cards (`_placedHistory`, `loadPlacedHistory()` once
+    per page, repaints the board when it lands). **No fighter on 331 has a prior settled leg
+    in the store, so nothing shows this card** — verified, not a bug; overlay-tested on Van.
 
 ## Things learned 09-18
 - **Jourdain PP FP "not fetching" was timing** — PP posted Fantasy Score (4 fighters) between
