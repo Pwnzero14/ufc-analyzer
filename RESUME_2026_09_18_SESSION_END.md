@@ -123,8 +123,8 @@ recorded at entry lines (Steveson 98.99 + Tsarukyan 86.99, $150→$375, keys `�
    legs to grade — watch the Pantoja SUB OVER leg settle.
 2. **MODEL v49: FP thin-history shrinkage** (designed, measured, deferred) + revisit the
    KO/SUB fair-line heuristic (0.55/mult) once those legs settle.
-Still open from earlier: PropArchiveService.normalizeName diacritics; backup-stale badge
-ignores auto-backups; ledger CSS pass 402.
+Still open from earlier: ledger CSS pass 402. (Backup-stale badge fixed db5d246 — auto-backups
+count; normalizeName diacritics turned out to be DONE since 09-03 — memory index was stale.)
 
 ## Contract reminders
 - Every src change: `npm run build` (prebuild = clean + guard; a guard failure DELETES
