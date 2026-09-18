@@ -17548,6 +17548,22 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // The event date is derived from the archive rather than stored on the ledger,
   // because the ledger key is only the lowercased event NAME. Earliest row wins:
   // a card's rows span the fetch window, and the first is closest to the card.
+  // BY TIMING — how far ahead of the card a leg was placed. Cohorts are days
+  // between placement and the card date (archive rows, local midnight). A leg
+  // placed after the card's date (a late entry recorded after the fact) lands in
+  // DAY OF rather than a negative bucket - the question is early vs late, and
+  // that is as late as it gets. Null when the card has no archive date yet.
+  const timingCohort = (evKey: string, placedAt: number): { key: string; label: string; order: number } | null => {
+    const ev = ledgerEvDate(evKey);
+    if (ev === null || !Number.isFinite(placedAt) || placedAt <= 0) return null;
+    // Cards are evening events; measure to the end of the card's day so an
+    // afternoon placement on fight day is 0 days, not -0.6.
+    const days = (ev + 86400000 - placedAt) / 86400000;
+    if (days >= 4) return { key: 'ge4d', label: '4D+ EARLY', order: 0 };
+    if (days >= 2) return { key: 'd2to3', label: '2-3D', order: 1 };
+    if (days >= 1) return { key: 'd1', label: '1D', order: 2 };
+    return { key: 'dayof', label: 'DAY OF', order: 3 };
+  };
   const ledgerEvDate = (evKey: string): number | null => {
     const k = String(evKey).trim().toLowerCase();
     let best: number | null = null;
@@ -18016,12 +18032,12 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           ? `under the ${SAMPLE_FLOOR}-leg sample floor — an observation, not a rate`
           : separated
             ? `${rate >= overall ? 'above' : 'below'} your overall ${Math.round(overall * 100)}% by ${sigmas.toFixed(1)} standard errors — far enough out to mean something`
-            : `your overall rate is ${Math.round(overall * 100)}%, and this sits ${sigmas.toFixed(1)} SE from it — inside the noise, so it is not evidence this ${tone.startsWith('bk-') ? 'book' : 'stat'} is better or worse`;
+            : `your overall rate is ${Math.round(overall * 100)}%, and this sits ${sigmas.toFixed(1)} SE from it — inside the noise, so it is not evidence this ${tone.startsWith('bk-') ? 'book' : tone.startsWith('sd-') ? 'side' : tone.startsWith('tm-') ? 'timing' : 'stat'} is better or worse`;
         // GLOW-UP 375 L8 — the cell is also the filter for what it counts.
         // data-facet / data-facet-v are read by the ledger's click handler,
         // which rewrites ONE stylesheet rule (the search's mechanism) rather
         // than looping rows.
-        const facet = tone.startsWith('bk-') ? 'book' : tone.startsWith('sd-') ? 'side' : 'stat';
+        const facet = tone.startsWith('bk-') ? 'book' : tone.startsWith('sd-') ? 'side' : tone.startsWith('tm-') ? 'timing' : 'stat';
         return `<span class="plg-bd-cell ${cls} ${tone}" role="button" tabindex="0" data-facet="${facet}" data-facet-v="${ledgerFacetKey(e.key)}" title="${e.label}: ${e.hits} of ${e.settled} settled legs hit (${Math.round(rate * 100)}%) — ${why}. Click to show only these legs; click again to clear.">${e.label} <b>${e.hits}/${e.settled}</b> <i>${Math.round(rate * 100)}%</i></span>`;
       };
       const bookTone2 = (bk: string): string => {
@@ -18039,10 +18055,44 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // cell, same 1.5 SE bar, same sample floor.
       const sides = tally(l => String(l.rec.dir || '').toLowerCase(),
                           l => String(l.rec.dir || '').toUpperCase());
+      // ── BY TIMING · does entering early actually cash more? ────────────────
+      // You have held that early entry = softer numbers. The CLV column says so
+      // per leg; this says whether the early cohort also HITS more, which is
+      // the only reason to care. Each cell carries its CLV-beat record too
+      // (legs with a known close where your entry beat it), same population as
+      // the per-row CLV chips. Same sample floor, same 1.5 SE bar.
+      const timingMap = new Map<string, { key: string; label: string; order: number; hits: number; settled: number; clvBeat: number; clvN: number }>();
+      for (const ev of events) {
+        const evDk = eventDedupeKey(ev.evKey);
+        for (const l of ev.legs) {
+          if (l.outcome === 'pending') continue;
+          const c = timingCohort(ev.evKey, Number(l.rec.placedAt) || 0);
+          if (!c) continue;
+          let t = timingMap.get(c.key);
+          if (!t) { t = { ...c, hits: 0, settled: 0, clvBeat: 0, clvN: 0 }; timingMap.set(c.key, t); }
+          t.settled++; if (l.outcome === 'hit') t.hits++;
+          const closeLn = closeLineFor(evDk, l.rec.name, propTypesFor(l.rec.source, l.rec.book));
+          const entryLn = Number(l.rec.line);
+          if (closeLn != null && Number.isFinite(entryLn)) {
+            const d = (l.rec.dir === 'OVER' ? 1 : -1) * (closeLn - entryLn);
+            if (Math.abs(d) <= 20 && Math.abs(d) >= 0.5) { t.clvN++; if (d > 0) t.clvBeat++; }
+          }
+        }
+      }
+      const timings = [...timingMap.values()].sort((a, b) => a.order - b.order);
       if (!books.length && !stats.length) return { html: '' };
       const bookCells = books.map(([k, e]) => cell(e, bookTone2(k))).join('');
       const statCells = stats.map(([k, e]) => cell(e, `st-${k}`)).join('');
       const sideCells = sides.map(([k, e]) => cell(e, `sd-${k}`)).join('');
+      const timingCells = timings.map(t => {
+        const base = cell({ key: t.key, label: t.label, hits: t.hits, settled: t.settled }, `tm-${t.key}`);
+        if (!t.clvN) return base;
+        const beat = Math.round((t.clvBeat / t.clvN) * 100);
+        // The CLV record rides inside the cell as a trailing token; the title
+        // gets the sentence. Inserted before the closing tag of the cell markup.
+        const tok = `<u title="Of the ${t.clvN} legs in this cohort with a known close, your entry beat the close on ${t.clvBeat} (${beat}%). Beating the close is the price story; the record beside it is whether that price cashed.">clv ${t.clvBeat}/${t.clvN}</u>`;
+        return base.replace(/<\/span>$/, `${tok}</span>`);
+      }).join('');
       // Rendered AFTER both, because `anySignificant` is only known by then.
       const verdict = anySignificant
         ? ''
@@ -18055,7 +18105,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       return { html:
         row('BY BOOK', bookCells, hint('the book you placed them on'))
         + row('BY STAT', statCells, hint('prop type'), verdict)
-        + row('BY SIDE', sideCells, hint('the side you took — OVER or UNDER')) };
+        + row('BY SIDE', sideCells, hint('the side you took — OVER or UNDER'))
+        + row('BY TIMING', timingCells, 'Your settled legs split by how many days before the card you placed them (placement time against the card date from the archive; a fight-day afternoon counts as DAY OF). Each cell also carries the cohort\u2019s CLV record: legs whose entry beat the close. Colour only once a cell is 1.5 standard errors from your overall rate; dim under the 10-leg sample floor.') };
     })();
     if (!events.length) {
       return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent, perEvent: [], hedges: 0 };
@@ -18328,7 +18379,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             : `<button class="plc-money empty${moneyTrackedEvents.has(String(e.evKey).trim().toLowerCase()) ? ' untracked' : ''}" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
           : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned!)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
-        return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" style="--plg-i:${Math.min(rowI, 28)}">
+        return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}</span>
           <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
