@@ -17810,6 +17810,24 @@ async function renderArchivePanel(container) {
         // placed 4 of these" is itself the useful signal.
         const breakdown = (() => {
             const SAMPLE_FLOOR = 10;
+            // Each cell also carries its CLV record (entries that beat the close), the
+            // token BY TIMING introduced. BY BOOK is the one that matters: it says
+            // which book's numbers you beat most, i.e. where your entries are softest.
+            const legEvent = new Map();
+            for (const ev of events)
+                for (const l of ev.legs)
+                    legEvent.set(l, ev.evKey);
+            const clvOf = (l) => {
+                const evKey = legEvent.get(l);
+                if (!evKey)
+                    return null;
+                const closeLn = closeLineFor(eventDedupeKey(evKey), l.rec.name, propTypesFor(l.rec.source, l.rec.book));
+                const entryLn = Number(l.rec.line);
+                if (closeLn == null || !Number.isFinite(entryLn))
+                    return null;
+                const d = (l.rec.dir === 'OVER' ? 1 : -1) * (closeLn - entryLn);
+                return Math.abs(d) <= 20 && Math.abs(d) >= 0.5 ? d : null;
+            };
             const tally = (keyOf, labelOf) => {
                 const m = new Map();
                 for (const l of flat) {
@@ -17820,14 +17838,30 @@ async function renderArchivePanel(container) {
                         continue;
                     let e = m.get(k);
                     if (!e) {
-                        e = { key: k, label: labelOf(l), hits: 0, settled: 0 };
+                        e = { key: k, label: labelOf(l), hits: 0, settled: 0, clvBeat: 0, clvN: 0 };
                         m.set(k, e);
                     }
                     e.settled++;
                     if (l.outcome === 'hit')
                         e.hits++;
+                    const d = clvOf(l);
+                    if (d != null) {
+                        e.clvN++;
+                        if (d > 0)
+                            e.clvBeat++;
+                    }
                 }
                 return [...m.entries()].sort((a, b) => b[1].settled - a[1].settled);
+            };
+            const clvTok = (t) => {
+                if (!t.clvN)
+                    return '';
+                const beat = Math.round((t.clvBeat / t.clvN) * 100);
+                return `<u title="Of the ${t.clvN} legs here with a known close, your entry beat the close on ${t.clvBeat} (${beat}%). Beating the close is the price story; the record beside it is whether that price cashed.">clv ${t.clvBeat}/${t.clvN}</u>`;
+            };
+            const withClv = (html, t) => {
+                const tok = clvTok(t);
+                return tok ? html.replace(/<\/span>$/, `${tok}</span>`) : html;
             };
             const overall = settled ? hits / settled : 0;
             // ── A CELL ONLY TAKES A SIDE ONCE IT CAN SUPPORT ONE ────────────────────
@@ -17912,19 +17946,10 @@ async function renderArchivePanel(container) {
             const timings = [...timingMap.values()].sort((a, b) => a.order - b.order);
             if (!books.length && !stats.length)
                 return { html: '' };
-            const bookCells = books.map(([k, e]) => cell(e, bookTone2(k))).join('');
-            const statCells = stats.map(([k, e]) => cell(e, `st-${k}`)).join('');
-            const sideCells = sides.map(([k, e]) => cell(e, `sd-${k}`)).join('');
-            const timingCells = timings.map(t => {
-                const base = cell({ key: t.key, label: t.label, hits: t.hits, settled: t.settled }, `tm-${t.key}`);
-                if (!t.clvN)
-                    return base;
-                const beat = Math.round((t.clvBeat / t.clvN) * 100);
-                // The CLV record rides inside the cell as a trailing token; the title
-                // gets the sentence. Inserted before the closing tag of the cell markup.
-                const tok = `<u title="Of the ${t.clvN} legs in this cohort with a known close, your entry beat the close on ${t.clvBeat} (${beat}%). Beating the close is the price story; the record beside it is whether that price cashed.">clv ${t.clvBeat}/${t.clvN}</u>`;
-                return base.replace(/<\/span>$/, `${tok}</span>`);
-            }).join('');
+            const bookCells = books.map(([k, e]) => withClv(cell(e, bookTone2(k)), e)).join('');
+            const statCells = stats.map(([k, e]) => withClv(cell(e, `st-${k}`), e)).join('');
+            const sideCells = sides.map(([k, e]) => withClv(cell(e, `sd-${k}`), e)).join('');
+            const timingCells = timings.map(t => withClv(cell({ key: t.key, label: t.label, hits: t.hits, settled: t.settled }, `tm-${t.key}`), t)).join('');
             // Rendered AFTER both, because `anySignificant` is only known by then.
             const verdict = anySignificant
                 ? ''
