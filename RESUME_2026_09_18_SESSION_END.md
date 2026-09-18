@@ -67,6 +67,12 @@ of ALL FIGHTERS before building on any of these.
    over moves with a real-interval follower, median follow lag in the tooltip.
    Resolution is the fetch cadence. Harness: 20 tagged rows, 4 ties, 1 contra.
 
+8. **IF PLACED by fight (Parlay Lab)** — the exposure strip now also counts FIGHTS: head
+   `n fights → n+1`, a `BY FIGHT` group with one chip per bout already carried
+   (`Van–Pantoja ×6→×7 both sides`), share % once a stake is typed, `both sides` in amber
+   when the slip or the placed slips hold both fighters of the bout (concentration, not
+   conflict). Fight key = sorted fighter|opponent, opponent from the leg else the live card.
+
 ## Shipped 09-17 (all verified live)
 GLOW-UP 397–400 (ledger CSS; next LEDGER number is **402**, resume
 `RESUME_2026_09_17_LEDGER_PASS_401.md`) · ARCHIVE open 6× faster (16a8eb6) · IF PLACED strip
@@ -91,7 +97,7 @@ recorded at entry lines (Steveson 98.99 + Tsarukyan 86.99, $150→$375, keys `�
    legs to grade — watch the Pantoja SUB OVER leg settle.
 2. **MODEL v49: FP thin-history shrinkage** (designed, measured, deferred) + revisit the
    KO/SUB fair-line heuristic (0.55/mult) once those legs settle.
-Still open from earlier: Parlay Lab exposure strip counts fighters not fights; BY TIMING
+Still open from earlier: BY TIMING
 in the parlay ledger; PropArchiveService.normalizeName diacritics; backup-stale badge
 ignores auto-backups; ledger CSS pass 402.
 

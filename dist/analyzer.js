@@ -14015,6 +14015,47 @@ function renderParlayLab(container) {
                 byFighter.set(k, cur);
             }
         }
+        // BY FIGHT: the unit that resolves together. A fight's exposure is every slip
+        // carrying EITHER fighter of the bout - a stoppage or a pace settles both
+        // sides' props at once, so two slips on opposite fighters are one exposure,
+        // not two (concentration, not conflict - the ledger reads it the same way).
+        // Opponent comes from the leg, else from the live card; a leg with neither
+        // is keyed on the fighter alone and can only pair with itself.
+        const fightKeyOf = (fighter, opponent) => {
+            let opp = opponent && String(opponent).trim() ? String(opponent) : '';
+            if (!opp) {
+                const lf = allFighters.find(x => areSameFighter(x.name, fighter));
+                opp = lf?.opponent || '';
+            }
+            const a = keyOf(fighter);
+            const b = opp ? keyOf(opp) : '';
+            return b ? [a, b].sort().join('|') : a;
+        };
+        const fightLabel = (fighter, opponent) => {
+            let opp = opponent && String(opponent).trim() ? String(opponent) : '';
+            if (!opp) {
+                const lf = allFighters.find(x => areSameFighter(x.name, fighter));
+                opp = lf?.opponent || '';
+            }
+            const last = (n) => prettyName(n).split(' ').slice(-1)[0];
+            return opp ? `${last(fighter)}\u2013${last(opp)}` : last(fighter);
+        };
+        const byFight = new Map();
+        for (const p of placed) {
+            const stake = stakeOf(p);
+            const seenF = new Set();
+            for (const l of p.legs) {
+                const fk = fightKeyOf(l.fighter, l.opponent);
+                const cur = byFight.get(fk) || { slips: 0, dollars: 0, sides: new Set() };
+                cur.sides.add(keyOf(l.fighter));
+                if (!seenF.has(fk)) {
+                    seenF.add(fk);
+                    cur.slips++;
+                    cur.dollars += stake;
+                }
+                byFight.set(fk, cur);
+            }
+        }
         const stake = _parlayStake && _parlayStake > 0 ? _parlayStake : 0;
         const newTotal = pendingStake + stake;
         const seenNow = new Set();
@@ -14048,12 +14089,49 @@ function renderParlayLab(container) {
             chips.push(`<span class="plx-chip${hot ? ' hot' : ''}${same ? ' same' : ''}" title="${tip.replace(/"/g, '&quot;')}"><b>${prettyName(l.fighter)}</b><i>\u00d7${heldSlips}\u2192\u00d7${slipsAfter}</i>${share != null ? `<em>${share}%</em>` : ''}${same ? `<u>same prop \u00d7${same}</u>` : ''}</span>`);
         }
         const fresh = seenNow.size - chips.length;
+        // The slip's own fights, and what placing it does to each one already carried.
+        const slipFights = new Map();
+        for (const { leg: l } of selectedPairs) {
+            const fk = fightKeyOf(l.fighter, l.opponent);
+            const cur = slipFights.get(fk) || { label: fightLabel(l.fighter, l.opponent), sides: new Set() };
+            cur.sides.add(keyOf(l.fighter));
+            slipFights.set(fk, cur);
+        }
+        const fightChips = [];
+        let fightsCarriedAfter = byFight.size;
+        for (const [fk, sf] of slipFights) {
+            const held = byFight.get(fk);
+            if (!held) {
+                fightsCarriedAfter++;
+                continue;
+            }
+            const slipsAfter = held.slips + 1;
+            const dollarsAfter = held.dollars + stake;
+            const share = newTotal > 0 && stake > 0 ? Math.round((dollarsAfter / newTotal) * 100) : null;
+            if (share != null)
+                worst = Math.max(worst, share);
+            const hot = share != null && share >= 40;
+            const bothInSlip = sf.sides.size > 1;
+            const crossSides = [...sf.sides].some(sd => !held.sides.has(sd)) && held.sides.size > 0 && [...held.sides].some(sd => !sf.sides.has(sd));
+            const tip = `${sf.label}: already carried by ${held.slips} placed slip${held.slips === 1 ? '' : 's'}`
+                + (held.dollars ? ` ($${fmtMoney(held.dollars)})` : '')
+                + `. Placing this makes it ${slipsAfter}`
+                + (share != null ? `, and $${fmtMoney(dollarsAfter)} of the card\u2019s $${fmtMoney(newTotal)} pending \u2014 ${share}% \u2014 rides on this ONE fight.` : '.')
+                + ` Both fighters\u2019 props settle together (a stoppage, a pace), so this is concentration, not diversification.`
+                + (bothInSlip ? ` This slip holds BOTH fighters of the bout.` : '')
+                + (crossSides ? ` Your placed slips are on the other fighter of this bout \u2014 the same fight from both sides.` : '');
+            fightChips.push(`<span class="plx-chip plx-fight${hot ? ' hot' : ''}${bothInSlip || crossSides ? ' both' : ''}" title="${tip.replace(/"/g, '&quot;')}"><b>${sf.label}</b><i>\u00d7${held.slips}\u2192\u00d7${slipsAfter}</i>${share != null ? `<em>${share}%</em>` : ''}${bothInSlip || crossSides ? `<u>both sides</u>` : ''}</span>`);
+        }
+        const fightsHead = `<span class="plx-card" title="Distinct fights the card\u2019s placed slips touch, and after this one. Fewer fights than slips is the concentration the fighter chips cannot show.">${byFight.size} fight${byFight.size === 1 ? '' : 's'} \u2192 ${fightsCarriedAfter}</span>`;
         const head = `<span class="plx-lead" title="The card\u2019s placed slips so far, and what they become if this one is placed. Same numbers as the EXPOSURE rail on the Parlay Ledger, before the fact instead of after.">IF PLACED</span>`
             + `<span class="plx-card">${placed.length} slip${placed.length === 1 ? '' : 's'}${pendingStake ? ` \u00b7 $${fmtMoney(pendingStake)}` : ''} \u2192 ${placed.length + 1}${newTotal && stake ? ` \u00b7 $${fmtMoney(newTotal)}` : ''}</span>`;
         const body = chips.length
             ? chips.join('')
             : `<span class="plx-clear" title="None of these fighters is in a slip you have already placed on this card.">no overlap with placed slips${fresh ? ` \u00b7 ${fresh} new fighter${fresh === 1 ? '' : 's'}` : ''}</span>`;
-        return `<div class="plx${worst >= 40 ? ' hot' : ''}" data-plx="1">${head}${body}</div>`;
+        const fightBody = fightChips.length
+            ? `<span class="plx-lead plx-lead-fight" title="Same slips, counted by fight instead of by fighter. A fight already carried by a placed slip gets one chip whichever fighter this slip adds.">BY FIGHT</span>${fightChips.join('')}`
+            : '';
+        return `<div class="plx${worst >= 40 ? ' hot' : ''}" data-plx="1">${head}${fightsHead}${body}${fightBody}</div>`;
     };
     // Slip intelligence: calibrated per-leg probabilities (same recalibration the
     // board's confidence chips use, clamped 35-85 so one hot leg can't print
