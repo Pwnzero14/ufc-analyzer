@@ -41282,6 +41282,24 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .line-cell.held-cell .line-source-tag::after { content: '●'; font-size: 5px; margin-left: 3px; vertical-align: 2px; color: rgb(var(--lg-warn)); }
 .lean-compact .held-pill { display: none; }
 
+/* ── 401 follow-on — middle → action (2026-09-18) ────────────────────────────
+   The + after a MIDDLE / HEDGE chip stages the other side in My Slate. Faint
+   until the row is hovered (196 L4 / 198 L5: a hidden per-row control reads as
+   no control), gold when staged - the slate's own colour. */
+.mp-slate-btn {
+  flex: none; margin-left: 6px;
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; line-height: 1;
+  color: var(--text3); background: transparent;
+  border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px;
+  cursor: pointer; opacity: 0.45;
+  transition: opacity 0.12s, color 0.12s, border-color 0.12s;
+}
+.mp-row:hover .mp-slate-btn { opacity: 1; }
+.mp-slate-btn:hover { color: var(--gold); border-color: rgba(248,198,74,0.45); }
+.mp-slate-btn.on { opacity: 1; color: var(--gold); border-color: rgba(248,198,74,0.45); background: rgba(248,198,74,0.10); }
+.mvs-stat.mp-c-staged   { border-color: rgba(248,198,74,0.34); }
+.mvs-stat.mp-c-staged b { color: var(--gold); }
+
 /* ═══ PICK6 METHOD OF VICTORY CELLS (2026-09-17) ═════════════════════════════
    KO 0.5 / SUB 0.5 in the Pick6 lane of the lines rail, More-only (the ↑ the
    KD chip already uses), with Pick6's per-pick multiplier beside the line —

@@ -30043,8 +30043,14 @@ function renderMyPositions() {
             const entries = [...pos.held.values()].map(h => h.line).filter((v) => v != null);
             // Measure against the BEST number you hold: the middle a second bet would open.
             const mine = entries.length ? (pos.dir === 'over' ? Math.min(...entries) : Math.max(...entries)) : null;
+            // FP is comparable only inside a scoring family (GLOW-UP 212): a PrizePicks
+            // fantasy number can neither middle nor hedge a Pick6/Underdog/Betr leg.
+            const heldBooks = [...pos.held.values()].map(h => h.book).filter((b) => b != null);
+            const fpFamily = pos.source === 'fp' ? (heldBooks.length ? FP_SCORING_FAMILY[heldBooks[0]] : 'standard') : null;
             if (mine != null) {
                 for (const b of POSITION_BOOKS) {
+                    if (fpFamily && FP_SCORING_FAMILY[b] !== fpFamily)
+                        continue;
                     if (!sideOfferedOnBook(f, pos.source, opp, b))
                         continue;
                     const v = bookLineFor(f, pos.source, b);
@@ -30105,6 +30111,7 @@ function renderMyPositions() {
       ${forCount ? chip('mp-c-for', 'for', String(forCount), 'Positions where every move since your entry went your way — you hold the better number') : ''}
       ${against ? chip('mp-c-against', 'against', String(against), 'Positions where at least one book moved past the number you hold — the side you took is now the worse side of that number') : ''}
       ${flatCount ? chip('mp-c-flat', 'unmoved', String(flatCount), 'Positions still at your entry number on every book that posts them (or with no line on today’s board)') : ''}
+      ${(() => { const n = rows.filter(r => { const o = r.middle || r.hedge; return o && r.f && bestPicksSlate.has(`${r.f.name}|${r.pos.dir === 'over' ? 'under' : 'over'}|${r.pos.source}`); }).length; return n ? chip('mp-c-staged', 'staged', String(n), 'Other sides from this panel now sitting in My Slate — place them from Best Picks') : ''; })()}
       ${(modelWith || modelAgainst || modelVintage) ? chip('mp-c-model', `model ${modelWith} with · ${modelAgainst} against${modelVintage ? ` · ${modelVintage} vintage` : ''}`, '', 'The board’s current sub-lean on each stat you hold: WITH = same side as you; AGAINST = the other side at today’s line with the projection past your number too; VINTAGE = the lean flipped only because the line moved past your entry — the projection is still on your side of the number you hold') : ''}
     </div>
     <div class="mvs-filters">
@@ -30134,6 +30141,22 @@ function renderMyPositions() {
             return `<span class="mp-held" title="Held at ${entry} on ${h.bookLabel}${h.n > 1 ? ` in ${h.n} slips/legs` : ''}.">${h.bookLabel} ${entry}${h.n > 1 ? `<u>×${h.n}</u>` : ''}${move}</span>`;
         }).join('');
         const oppLabel = pos.dir === 'over' ? 'UNDER' : 'OVER';
+        // 401 follow-on (middle -> action): the other side, staged into My Slate with
+        // one click. Same key shape as Best Picks / Line Movers (`name|dir|source`), so
+        // it is the same slate entry wherever it is added from and the surfaces sync.
+        // The book and number are the finder's - already the best offered number for
+        // that side, placeability-gated (incl. DK chalk) by sideOfferedOnBook.
+        const other = r.middle ? { book: r.middle.book, line: r.middle.line } : r.hedge ? { book: r.hedge.book, line: r.hedge.line } : null;
+        let slateBtn = '';
+        if (other && r.f) {
+            const oppDir = pos.dir === 'over' ? 'under' : 'over';
+            const key = `${r.f.name}|${oppDir}|${pos.source}`;
+            const bookLabel = LEAN_BOOK_LABEL[other.book] || other.book;
+            const clip = `${prettyName(r.f.name)} ${oppLabel} ${fmt(other.line)} ${label} @ ${bookLabel}${r.f.opponent ? ` (vs ${prettyName(r.f.opponent)})` : ''}`.replace(/\s+/g, ' ').trim();
+            _leanSlateData.set(key, { key, name: r.f.name, pretty: prettyName(r.f.name), dir: oppLabel, source: pos.source, statLabel: label, line: other.line, book: other.book, bookLabel, clip, opponent: r.f.opponent ? prettyName(r.f.opponent) : null, opponentRaw: r.f.opponent || null });
+            const on = bestPicksSlate.has(key);
+            slateBtn = `<button class="mp-slate-btn${on ? ' on' : ''}" data-mp-slate="${key.replace(/"/g, '&quot;')}" title="${on ? 'Remove from My Slate' : `Stage the other side in My Slate — ${clip.replace(/"/g, '&quot;')}`}">${on ? '✓' : '+'}</button>`;
+        }
         const middleHtml = r.middle
             ? `<span class="mp-middle${r.middle.wide ? ' wide' : ''}" title="${oppLabel} ${fmt(r.middle.line)} ${label} is posted on ${POSITION_BOOK_SHORT[r.middle.book]} and that side is offered for this fighter. Against the ${fmt(pos.dir === 'over' ? Math.min(...r.moves.map(m => m.h.line ?? Infinity)) : Math.max(...r.moves.map(m => m.h.line ?? -Infinity)))} you hold, a result inside the window cashes BOTH sides — a ${fmt(r.middle.width)}-point middle${r.middle.wide ? ', wide for this stat' : ''}. Not a recommendation: it says the second side exists and where.">MIDDLE +${fmt(r.middle.width)} <b>${oppLabel} ${fmt(r.middle.line)}</b> ${POSITION_BOOK_SHORT[r.middle.book]}</span>`
             : r.hedge
@@ -30159,7 +30182,7 @@ function renderMyPositions() {
       <span class="mp-bet"><b class="mp-dir ${pos.dir}">${pos.dir === 'over' ? '▲' : '▼'} ${pos.dir.toUpperCase()}</b><i class="mp-stat src-${pos.source}">${label}</i></span>
       <span class="mp-heldset">${heldHtml}</span>
       ${modelHtml}
-      ${middleHtml}
+      ${middleHtml}${slateBtn}
     </div>`;
     }).join(''));
     body.querySelectorAll('.mp-row[data-jump]').forEach(el => {
@@ -30171,6 +30194,28 @@ function renderMyPositions() {
             const next = (btn.dataset['positionFilter'] || 'all');
             _positionFilter = _positionFilter === next ? 'all' : next;
             renderMyPositions();
+        });
+    });
+    // stopPropagation: the row itself jumps to the fighter card. Same toggle as the
+    // movers' + button; My Slate's tray lives on the Best Picks render path only.
+    body.querySelectorAll('.mp-slate-btn').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const key = btn.dataset['mpSlate'] || '';
+            if (bestPicksSlate.has(key)) {
+                bestPicksSlate.delete(key);
+            }
+            else {
+                const d = _leanSlateData.get(key);
+                if (d) {
+                    if (!bestPicksSlate.size)
+                        bestPicksSlateOpen = true;
+                    bestPicksSlate.set(key, d);
+                }
+            }
+            renderMyPositions();
+            if (currentView === 'bestpicks')
+                renderFighters();
         });
     });
 }
@@ -30288,6 +30333,9 @@ function renderLineMovementSummary() {
                     const movedBook = PLAT_KEY_TO_BOOK[maxPlatKey];
                     for (const b of POSITION_BOOKS) {
                         if (b === movedBook || !sideOfferedOnBook(f, src, leanDir, b))
+                            continue;
+                        // FP shops only inside the moved book's scoring family (GLOW-UP 212).
+                        if (src === 'fp' && movedBook && FP_SCORING_FAMILY[b] !== FP_SCORING_FAMILY[movedBook])
                             continue;
                         const v = bookLineFor(f, src, b);
                         if (v == null)
