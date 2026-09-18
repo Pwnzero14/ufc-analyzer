@@ -73,6 +73,15 @@ of ALL FIGHTERS before building on any of these.
    when the slip or the placed slips hold both fighters of the bout (concentration, not
    conflict). Fight key = sorted fighter|opponent, opponent from the leg else the live card.
 
+9. **BY TIMING in the placed ledger** — fourth facet row (`timingCohort`: days between
+   `placedAt` and the card's archive date, measured to end of card day; 4D+ EARLY /
+   2-3D / 1D / DAY OF), each cell a filter like BY BOOK (`data-timing` on rows) with the
+   cohort's CLV-beat record as a trailing token. Same 10-leg floor / 1.5 SE bar. Harness on
+   the backup: `4D+ EARLY 27/46 59% clv 32/36 · 2-3D 73/140 52% clv 50/65 · 1D 40/67 60%
+   clv 29/32`, all flat (none separated), no DAY OF cohort (user never places day-of).
+   **Read:** early entry beats the close ~89% but does not yet hit more — the price story
+   and the cash story are different stories, and the ledger now says so.
+
 ## Shipped 09-17 (all verified live)
 GLOW-UP 397–400 (ledger CSS; next LEDGER number is **402**, resume
 `RESUME_2026_09_17_LEDGER_PASS_401.md`) · ARCHIVE open 6× faster (16a8eb6) · IF PLACED strip
@@ -97,8 +106,7 @@ recorded at entry lines (Steveson 98.99 + Tsarukyan 86.99, $150→$375, keys `�
    legs to grade — watch the Pantoja SUB OVER leg settle.
 2. **MODEL v49: FP thin-history shrinkage** (designed, measured, deferred) + revisit the
    KO/SUB fair-line heuristic (0.55/mult) once those legs settle.
-Still open from earlier: BY TIMING
-in the parlay ledger; PropArchiveService.normalizeName diacritics; backup-stale badge
+Still open from earlier: PropArchiveService.normalizeName diacritics; backup-stale badge
 ignores auto-backups; ledger CSS pass 402.
 
 ## Contract reminders
