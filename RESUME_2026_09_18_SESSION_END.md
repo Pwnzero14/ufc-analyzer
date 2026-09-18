@@ -89,6 +89,11 @@ fair-line revisit (need 331's results), ledger CSS pass 402.
     placed legs on the fighter across all cards (`_placedHistory`, `loadPlacedHistory()` once
     per page, repaints the board when it lands). **No fighter on 331 has a prior settled leg
     in the store, so nothing shows this card** — verified, not a bug; overlay-tested on Van.
+20. **MIDDLES that paid (18:40)** — fifth placed-ledger breakdown row (`pairTally`, filled
+    where 375 L10 finds pairs, rendered after the event map). **Read: MIDDLE 1/11 both
+    cashed, 10 split; REVERSE 0/1; HEDGE 1** — the second-side habit has bought splits, not
+    doubles; the windows were narrow and far from the actuals (Lima SS 35.5/37.5 → 112).
+    Worth saying when a MIDDLE chip tempts: the payoff table is there for the arithmetic.
 
 ## Things learned 09-18
 - **Jourdain PP FP "not fetching" was timing** — PP posted Fantasy Score (4 fighters) between
