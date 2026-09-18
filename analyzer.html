@@ -41300,6 +41300,19 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .mvs-stat.mp-c-staged   { border-color: rgba(248,198,74,0.34); }
 .mvs-stat.mp-c-staged b { color: var(--gold); }
 
+/* ── Priced Underdog lines (2026-09-18) ──────────────────────────────────────
+   A UD line whose sides do not both pay 1x shows each side's multiplier under
+   the value. Muted ink, tabular; the side under 1x - UD's juice - in the warn
+   colour so the eye catches the leg that pays short. */
+.ud-priced {
+  font-family: 'JetBrains Mono', monospace; font-size: 7.5px; letter-spacing: 0.02em;
+  color: var(--text3); font-variant-numeric: tabular-nums; white-space: nowrap;
+  margin-top: 1px; cursor: help;
+}
+.ud-priced i { font-style: normal; }
+.ud-priced i.juice { color: rgb(var(--lg-warn)); }
+.line-cell.is-priced .line-source-tag { text-decoration: underline dotted rgba(var(--lg-warn), 0.7); text-underline-offset: 2px; }
+
 /* ═══ PICK6 METHOD OF VICTORY CELLS (2026-09-17) ═════════════════════════════
    KO 0.5 / SUB 0.5 in the Pick6 lane of the lines rail, More-only (the ↑ the
    KD chip already uses), with Pick6's per-pick multiplier beside the line —

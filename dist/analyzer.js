@@ -25283,7 +25283,24 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         }
         const oneSidedCls = sideMark ? (usableOver !== usableUnder ? ' one-sided' : ' no-side') : '';
         const sparkHtml = buildChipSparkline(f.name, stat, source);
-        return `<div class="line-cell ${stat} src-${source}${lineClass}${flashClass}${oneSidedCls}${heldHere}"><div class="line-platform"><span class="line-source-tag src-${source}">${sourceLabel}</span><span>${stat.toUpperCase()}</span>${sideMark}</div><div class="line-value ${source}">${value}${movementHtml}</div>${sparkHtml}${bestBadge}</div>`;
+        // Priced line (2026-09-18): Underdog's standard pick pays 1x / 1x; some lines
+        // now carry their own per-side multiplier (Steveson FT 2.5 at 0.83x over /
+        // 1.13x under on UFC 331). The number alone reads like a free pick'em leg, so
+        // the cell says what each side pays. The EV path already reads these where
+        // DK has not overwritten the shared odds fields; this is the visible half.
+        let pricedHtml = '';
+        if (source === 'ud' && (stat === 'ss' || stat === 'td' || stat === 'ft')) {
+            const om = f[`ud_${stat}_over_mult`] ?? null;
+            const um = f[`ud_${stat}_under_mult`] ?? null;
+            const priced = (om != null && om !== 1) || (um != null && um !== 1);
+            if (priced) {
+                const fm = (v) => (Math.round(v * 100) / 100).toString();
+                const part = (arrow, v) => v == null ? '' : `<i${v < 1 ? ' class="juice"' : ''}>${arrow}${fm(v)}×</i>`;
+                const parts = [part('▲', om), part('▼', um)].filter(Boolean);
+                pricedHtml = `<div class="ud-priced" title="Underdog prices this line: Higher pays ${om != null ? `${fm(om)}×` : '—'}, Lower ${um != null ? `${fm(um)}×` : '—'} — not a standard 1× / 1× pick. A side under 1× is UD's juice on the favoured outcome; the EV panel reads these multipliers.">${parts.join(' ')}</div>`;
+            }
+        }
+        return `<div class="line-cell ${stat} src-${source}${lineClass}${flashClass}${oneSidedCls}${heldHere}${pricedHtml ? ' is-priced' : ''}"><div class="line-platform"><span class="line-source-tag src-${source}">${sourceLabel}</span><span>${stat.toUpperCase()}</span>${sideMark}</div><div class="line-value ${source}">${value}${movementHtml}</div>${pricedHtml}${sparkHtml}${bestBadge}</div>`;
     };
     function platformStatLine(entry, stat) {
         if (!entry)
@@ -27351,6 +27368,12 @@ function createMergedLineEntry(name) {
         ud_td_under_avail: null,
         ud_ft_over_avail: null,
         ud_ft_under_avail: null,
+        ud_ss_over_mult: null,
+        ud_ss_under_mult: null,
+        ud_td_over_mult: null,
+        ud_td_under_mult: null,
+        ud_ft_over_mult: null,
+        ud_ft_under_mult: null,
         line_betr: null,
         line_betr_ss: null,
         line_betr_td: null,
@@ -27634,6 +27657,18 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
             entry.ud_ft_over_avail = f.ud_ft_over_avail;
         if (f.ud_ft_under_avail != null)
             entry.ud_ft_under_avail = f.ud_ft_under_avail;
+        if (f.ud_ss_over_mult != null)
+            entry.ud_ss_over_mult = f.ud_ss_over_mult;
+        if (f.ud_ss_under_mult != null)
+            entry.ud_ss_under_mult = f.ud_ss_under_mult;
+        if (f.ud_td_over_mult != null)
+            entry.ud_td_over_mult = f.ud_td_over_mult;
+        if (f.ud_td_under_mult != null)
+            entry.ud_td_under_mult = f.ud_td_under_mult;
+        if (f.ud_ft_over_mult != null)
+            entry.ud_ft_over_mult = f.ud_ft_over_mult;
+        if (f.ud_ft_under_mult != null)
+            entry.ud_ft_under_mult = f.ud_ft_under_mult;
         if (f.opponent)
             entry.opponent = normalizeName(f.opponent);
     });

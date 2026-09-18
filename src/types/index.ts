@@ -50,6 +50,12 @@ export interface Fighter {
   ud_td_over_avail?: boolean | null;
   ud_td_under_avail?: boolean | null;
   ud_ft_over_avail?: boolean | null;
+  ud_ss_over_mult?: number | null;
+  ud_ss_under_mult?: number | null;
+  ud_td_over_mult?: number | null;
+  ud_td_under_mult?: number | null;
+  ud_ft_over_mult?: number | null;
+  ud_ft_under_mult?: number | null;
   ud_ft_under_avail?: boolean | null;
 }
 
