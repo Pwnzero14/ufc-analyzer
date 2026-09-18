@@ -73,6 +73,14 @@ fair-line revisit (need 331's results), ledger CSS pass 402.
     killers strip (clv-token underline ≥80%, sole-miss killer dashed, book-chip hover → that
     card's slips, heaviest killer ringed, timing-cell hover → cohort rows). Details in the
     roadmap memory. Next ledger number **403**.
+16. **NEW LINES in the visit banner (18:15)** — keys present now, absent at the last visit,
+    grouped book·stat (`📌 11 new lines · P6 CTRL ×7 · PP FP ×4`); banner shows for new
+    lines alone; gated on the previous snapshot having three-part keys.
+17. **BUSTED BY · ALL CARDS (18:15)** — season roll-up of the killers strip by side|stat above
+    the parlay cards (`seasonKillers` in parlayLedgerData; hidden under 5 busted slips).
+    **Real finding on the user's ledger: OVER FP legs sat in 36/65 busted slips (55%), 12 as
+    the sole miss** — then OVER SS 19, UNDER FP 14, OVER CTRL 14. Worth raising when the
+    user builds slips: FP OVER is the leg that kills them.
 
 ## Things learned 09-18
 - **Jourdain PP FP "not fetching" was timing** — PP posted Fantasy Score (4 fighters) between
