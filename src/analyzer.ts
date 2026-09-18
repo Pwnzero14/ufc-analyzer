@@ -901,11 +901,18 @@ function renderVisitBriefing(): void {
   const lines: Record<string, number> = {};
   const leans: Record<string, string> = {};
   const stats = ['fp', 'ss', 'td', 'ft', 'ctrl'] as LeanSource[];
+  // Snapshot every BOOK's line, keyed name|stat|book. The first cut stored the
+  // ACTIVE book's line, so a visit with Pick6 active compared against one with
+  // PrizePicks active read Tsarukyan FP 102.5 -> 72.55 (a 30-point "move"
+  // between two books that score fantasy differently). Old two-part keys
+  // simply never match a three-part key, so the first visit after this change
+  // reports nothing rather than something wrong.
   for (const f of allFighters) {
     leans[f.name] = getEffectiveLean(f).lean;
     for (const s of stats) {
-      const ln = getSourceActiveLine(f, s);
-      if (ln != null && Number.isFinite(Number(ln))) lines[`${f.name}|${s}`] = Number(ln);
+      for (const e of getSourceLineEntries(f, s)) {
+        if (Number.isFinite(Number(e.value))) lines[`${f.name}|${s}|${e.platform}`] = Number(e.value);
+      }
     }
   }
   const snap: VisitSnapshot = { ts: Date.now(), lines, leans };
@@ -916,12 +923,16 @@ function renderVisitBriefing(): void {
   if (gapMs < 30 * 60 * 1000) return;                    // same visit cluster — keep baseline
   if (gapMs > 7 * 24 * 3600 * 1000) { save(); return; }  // ancient snapshot — not meaningful
 
-  const moves: { name: string; stat: string; from: number; to: number; d: number }[] = [];
+  const moves: { name: string; stat: string; book: string; from: number; to: number; d: number }[] = [];
   for (const [k, v] of Object.entries(lines)) {
     const pv = prev.lines[k];
     if (pv != null && Math.abs(v - pv) >= 0.5) {
-      const [name, stat] = k.split('|');
-      moves.push({ name, stat: (stat || '').toUpperCase(), from: pv, to: v, d: v - pv });
+      const [name, stat, book] = k.split('|');
+      // The same fighter·stat moving on several books is one story - keep the biggest.
+      const existing = moves.find(m => m.name === name && m.stat === (stat || '').toUpperCase());
+      const next = { name, stat: (stat || '').toUpperCase(), book: POSITION_BOOK_SHORT[book || ''] || (book || '').toUpperCase(), from: pv, to: v, d: v - pv };
+      if (!existing) moves.push(next);
+      else if (Math.abs(next.d) > Math.abs(existing.d)) Object.assign(existing, next);
     }
   }
   moves.sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
@@ -937,7 +948,7 @@ function renderVisitBriefing(): void {
   const ago = gapMs < 3600e3 ? `${Math.round(gapMs / 60000)}m` : gapMs < 86400e3 ? `${Math.round(gapMs / 3600e3)}h` : `${Math.round(gapMs / 86400e3)}d`;
   const big = moves[0];
   const movesStr = moves.length
-    ? `<span class="vb-seg"><span class="vb-seg-count">📈 ${moves.length} moved</span>${big ? `<span class="vb-mover"><b>${prettyName(big.name)}</b> <span class="vb-mover-stat">${big.stat}</span> ${big.from}→${big.to} <span class="vb-delta ${big.d > 0 ? 'up' : 'down'}">${big.d > 0 ? '▲' : '▼'}${Math.abs(big.d).toFixed(1)}</span></span>` : ''}</span>`
+    ? `<span class="vb-seg"><span class="vb-seg-count">📈 ${moves.length} moved</span>${big ? `<span class="vb-mover"><b>${prettyName(big.name)}</b> <span class="vb-mover-stat">${big.stat}</span> ${big.book} ${big.from}→${big.to} <span class="vb-delta ${big.d > 0 ? 'up' : 'down'}">${big.d > 0 ? '▲' : '▼'}${Math.abs(big.d).toFixed(1)}</span></span>` : ''}</span>`
     : '';
   const flipChips = flips.slice(0, 3).map(x => {
     const fromTxt = x.from === 'none' ? 'no lean' : x.from.toUpperCase();
