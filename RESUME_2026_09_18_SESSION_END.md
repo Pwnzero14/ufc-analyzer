@@ -1,6 +1,6 @@
 # RESUME — session close 2026-09-18 (evening, UI passes 403–405) · next session starts HERE
 
-**Branch:** `feature/sleek-theme-v1` @ `451d7fb` (+ this docs commit), `master` @ `6aa452b`
+**Branch:** `feature/sleek-theme-v1` @ `8b97dfc` (+ this docs commit), `master` @ `e7af2b4`
 (--no-ff), both == origin, tree clean. Supersedes the 18:45 header below (same day). **Model:** `MODEL_VERSION = 48` (KO/SUB leans).
 **Fight week:** UFC 331: Van vs. Pantoja 2 — **Sat 2026-09-19**. User holds **26 placed legs
 and 11 slips** ($335 pending; placed ledger `UFC 331 · 26 · 12 fights · max 4`).
@@ -17,10 +17,10 @@ Build-week candidates, the extras list, both hardening items, the post-card dige
 early), ledger pass 402, and the five "any more features" items all shipped. Sunday's work
 is settle 331 → read the digest → MODEL v49; ledger pass **406** if another sweep is wanted.
 
-## Evening 09-18 — three UI passes, CSS only, harness-verified, NONE seen live yet
-Numbers 403–405 went to the surfaces that were on birth CSS, not to the ledgers (26 passes
+## Evening 09-18 — four UI passes, CSS only, harness-verified, NONE seen live yet
+Numbers 403–406 went to the surfaces that were on birth CSS, not to the ledgers (26 passes
 there already). Each is one appended block before the closing style tag; `.py` patches in the
-scratchpad; `npm run guard` green; no build needed. Next GLOW-UP number is **406**.
+scratchpad; `npm run guard` green; no build needed. Next GLOW-UP number is **407**.
 - **403 · POST-CARD DIGEST (4e9ea2a / master eece7b8)** — `.dg` stat deck with the money as hero
   (`.dg-stat[title^="Stake across"]`; the head stats have no classes, their `title` prefixes
   are the hooks; title needed `order:-2` to stay ahead), killers ranked (first-after-label
@@ -40,6 +40,12 @@ scratchpad; `npm run guard` green; no build needed. Next GLOW-UP number is **406
   cells (both directions); play pill staged = accent outline, `no book` = dashed + 0.8; warn
   avatar OUTLINE ring on every held fighter (17 on 331), dashed rose if opposed, survives
   SLIM ROWS. No 331 fighter has a rec-pill, so the full stack shows only on a later card.
+- **406 · WHAT CHANGED SINCE YOU LOOKED (8b97dfc / e7af2b4)** — the visit banner
+  (`#visitBriefing`) and SINCE YOUR LAST BOARD (`.bp-since`) share one grammar: brand label +
+  age pill, 999px chips with the count as hero, FLIPPED dashed warn on both, chip who-lists
+  clamp at 44ch and open on hover (the live 331 strip's lists were 400–480px each), largest
+  NEW LINES group ringed, +n overflow as a pill, hover focus, quiet state folds. Banner was
+  hidden in the harness (snapshot == now) — measured on synthesised markup.
 - **Trap learned twice (404, 405), now in memory:** `animation: … both` on mover rows
   (`mvRowSlide`) and line cells (`lineCellFadeIn`) — the END keyframe holds `opacity:1` over
   every normal declaration forever, so any opacity dim on those rows is `!important`. Also:
@@ -111,11 +117,13 @@ scratchpad; `npm run guard` green; no build needed. Next GLOW-UP number is **406
    (first KO/SUB settle: propType KO/SUB = 1 when won by that method).
 2. **MODEL v49: FP thin-history shrinkage** (designed, measured, deferred) + revisit the
    KO/SUB fair-line heuristic (0.55/mult) once those legs settle.
-3. **First live look at 403/404/405** — one screenshot each of ARCHIVE (digest head + killers),
-   LINE MOVERS (hover a count chip) and a held fighter's card (pill stack + avatar ring). Paint
+3. **First live look at 403–406** — one screenshot each of ARCHIVE (digest head + killers),
+   LINE MOVERS (hover a count chip), a held fighter's card (pill stack + avatar ring), and the
+   top of Best Picks (visit banner + SINCE YOUR LAST BOARD). Paint
    is invisible in the harness; the screenshot is the only visual proof.
-4. Ledger CSS pass **406** (`RESUME_2026_09_17_LEDGER_PASS_397.md` §THE CONTRACT; taken
-   pseudo-elements listed there; 402 took none; 403–405 took none).
+4. Parlay Lab IF PLACED (`.plx-*`) + payoff bands (`.mp-band`) — the last birth-CSS surface
+   from 09-18; or ledger CSS pass **407** (`RESUME_2026_09_17_LEDGER_PASS_397.md` §THE
+   CONTRACT; taken pseudo-elements listed there; 402–406 took none).
 Rejected/settled — do not re-propose: Kelly stakes; My Slate persistence; fight-night live
 surfaces; SS/TD alt-line "highest wins" (now one-class rule).
 
