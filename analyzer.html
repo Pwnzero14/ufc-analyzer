@@ -41284,6 +41284,24 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .line-cell.held-cell .line-source-tag::after { content: '●'; font-size: 5px; margin-left: 3px; vertical-align: 2px; color: rgb(var(--lg-warn)); }
 .lean-compact .held-pill { display: none; }
 
+/* ── YOUR RECORD with this fighter (2026-09-18) ──────────────────────────────
+   Beside the held pill. Outcome colours: green at or above half, red below;
+   the card count and the last leg in muted ink. Hidden under SLIM ROWS. */
+.rec-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 4px 0 0 4px; padding: 2px 7px; border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700;
+  letter-spacing: 0.04em; white-space: nowrap; cursor: help;
+  color: var(--text3); background: rgba(var(--lg-ink), 0.04);
+  border: 1px solid rgba(var(--lg-ink), 0.14);
+}
+.rec-pill b { font-weight: 800; }
+.rec-pill.good b { color: rgb(var(--lg-pos)); }
+.rec-pill.bad  b { color: rgb(var(--lg-neg)); }
+.rec-pill i, .rec-pill em { font-style: normal; font-weight: 500; font-size: 8px; letter-spacing: 0.04em; color: rgba(var(--lg-ink), 0.5); }
+.rec-pill em { padding-left: 6px; border-left: 1px solid rgba(var(--lg-ink), 0.14); }
+.lean-compact .rec-pill { display: none; }
+
 /* ── 401 follow-on — middle → action (2026-09-18) ────────────────────────────
    The + after a MIDDLE / HEDGE chip stages the other side in My Slate. Faint
    until the row is hovered (196 L4 / 198 L5: a hidden per-row control reads as
