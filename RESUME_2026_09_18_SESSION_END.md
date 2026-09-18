@@ -1,6 +1,6 @@
 # RESUME — session close 2026-09-18 17:05 · next session starts HERE
 
-**Branch:** `feature/sleek-theme-v1` @ `732f829`, `master` @ `1cb77f9` (--no-ff), both == origin,
+**Branch:** `feature/sleek-theme-v1` @ `96e7100` (+ this docs commit), `master` @ `94d4925` (--no-ff), both == origin,
 tree clean. **Model:** `MODEL_VERSION = 48` (KO/SUB method-of-victory leans).
 **Fight week:** UFC 331: Van vs. Pantoja 2 — **Sat 2026-09-19**. User holds **26 placed legs
 and 11 slips** ($335 pending; placed ledger `UFC 331 · 26 · 12 fights · max 4`).
