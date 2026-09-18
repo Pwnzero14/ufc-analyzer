@@ -41312,6 +41312,35 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .ud-priced i { font-style: normal; }
 .ud-priced i.juice { color: rgb(var(--lg-warn)); }
 .pss-ev .pss-scaled { font-style: normal; font-size: 8px; margin-left: 3px; color: rgb(var(--lg-warn)); cursor: help; }
+
+/* ── SINCE YOUR LAST BOARD (2026-09-18) ──────────────────────────────────────
+   Best Picks, above EXPOSURE: what changed against the newest earlier-day
+   snapshot of this card. NEW in the accent (it points at rows), DROPPED muted
+   ink, FLIPPED amber (a side changed - caution), MOVED plain. Names ride
+   inside the chip so the first read of the day names the rows to look at. */
+.bp-since {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 6px 10px; margin-bottom: 8px;
+  border: 1px solid var(--border2); border-radius: 7px;
+  background: rgba(255,255,255,0.02);
+}
+.bp-since.quiet { opacity: 0.7; }
+.bp-since .bpx-label em { font-style: normal; margin-left: 4px; color: var(--text2); letter-spacing: 0.04em; }
+.bps-chip {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  font-family: 'JetBrains Mono', monospace; font-size: 8.5px; letter-spacing: 0.05em;
+  padding: 2px 7px; border-radius: 9px; border: 1px solid var(--border);
+  color: var(--text2); cursor: help; white-space: nowrap;
+}
+.bps-chip b { font-weight: 700; color: var(--text); }
+.bps-chip i { font-style: normal; font-size: 8px; letter-spacing: 0.02em; color: var(--text3); white-space: normal; }
+.bps-chip.new     { border-color: rgba(var(--lg-accent), 0.4); }
+.bps-chip.new b   { color: rgb(var(--lg-accent)); }
+.bps-chip.dropped { opacity: 0.8; }
+.bps-chip.dropped i { text-decoration: line-through; }
+.bps-chip.flipped { border-color: rgba(var(--lg-warn), 0.45); }
+.bps-chip.flipped b, .bps-chip.flipped i { color: rgb(var(--lg-warn)); }
+body.bp-focus .bp-since { display: none !important; }
 .line-cell.is-priced .line-source-tag { text-decoration: underline dotted rgba(var(--lg-warn), 0.7); text-underline-offset: 2px; }
 
 /* ═══ PICK6 METHOD OF VICTORY CELLS (2026-09-17) ═════════════════════════════

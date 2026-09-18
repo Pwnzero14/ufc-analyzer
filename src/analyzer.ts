@@ -9457,7 +9457,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     return;
   }
 
-  const archivePayload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY]);
+  const archivePayload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY]);
   if (mySeq !== bestPicksRenderSeq) return; // a newer render started while we awaited storage — bail
 
   // GLOW-UP 170: hydrate placed records for the current event — storage is
@@ -10356,10 +10356,62 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     const line = book ? lineForLeanSource(f, source, book) : (best.line ?? getSourceActiveLine(f, source));
     return { fighter: f, lean, line: line ?? getSourceActiveLine(f, source), book };
   };
-  void persistBestPicksSnapshot(
-    overs.map((f) => snapshotEntry(f, 'over')),
-    unders.map((f) => snapshotEntry(f, 'under')),
-  );
+  const overEntries = overs.map((f) => snapshotEntry(f, 'over'));
+  const underEntries = unders.map((f) => snapshotEntry(f, 'under'));
+  void persistBestPicksSnapshot(overEntries, underEntries);
+
+  // ── SINCE YOUR LAST BOARD ────────────────────────────────────────────────
+  // best_picks_snapshots_v1 keeps one board per card per day (key `event|date`,
+  // overwritten within the day). The first open of a day therefore has
+  // yesterday's board to hand and never said what changed: which picks are new,
+  // which were dropped, which flipped side, which moved line. Same idea as the
+  // movers' "since your last visit" banner, for the board you actually bet from.
+  // Compared on fighter + stat so a side change reads as FLIPPED, not as one
+  // pick dropped and another added. The full pipeline columns are compared
+  // (before view filters), exactly what the snapshot stores.
+  const sinceHtml = (() => {
+    const all = Array.isArray(archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY]) ? (archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY] as Array<any>) : [];
+    const eventName = (upcomingEventName || '').trim() || 'Unknown Event';
+    const today = new Date().toISOString().slice(0, 10);
+    const prior = all
+      .filter((x) => String(x?.event || '') === eventName && String(x?.key || '').slice(-10) !== today && Array.isArray(x?.picks))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+    if (!prior) return '';
+    type Cur = { name: string; dir: 'over' | 'under'; source: string; line: number | null; book: string | null };
+    const cur = new Map<string, Cur>();
+    const put = (e: BestPicksSnapshotEntry, dir: 'over' | 'under') => {
+      const source = e.lean?._source || 'fp';
+      cur.set(`${(normalizeName(e.fighter.name) || e.fighter.name).toLowerCase()}|${source}`, { name: e.fighter.name, dir, source, line: e.line ?? null, book: e.book ?? null });
+    };
+    overEntries.forEach((e) => put(e, 'over')); underEntries.forEach((e) => put(e, 'under'));
+    const was = new Map<string, { name: string; dir: string; source: string; line: number | null; platform: string }>();
+    for (const p of prior.picks as Array<any>) {
+      const nm = String(p?.fighter || ''); if (!nm) continue;
+      was.set(`${(normalizeName(nm) || nm).toLowerCase()}|${String(p.source || 'fp')}`, { name: nm, dir: String(p.lean || ''), source: String(p.source || 'fp'), line: Number.isFinite(Number(p.line)) ? Number(p.line) : null, platform: String(p.platform || '') });
+    }
+    const lbl = (src: string): string => EFFECTIVE_LEAN_STAT_LABEL[src] || src.toUpperCase();
+    const arrow = (d: string): string => d === 'over' ? '▲' : '▼';
+    const fmtL = (v: number | null): string => v == null ? '—' : String(v);
+    const added: string[] = [], dropped: string[] = [], flipped: string[] = [], moved: string[] = [];
+    const addedT: string[] = [], droppedT: string[] = [], flippedT: string[] = [], movedT: string[] = [];
+    for (const [k, c] of cur) {
+      const w = was.get(k);
+      if (!w) { added.push(`${prettyName(c.name)} ${arrow(c.dir)}${lbl(c.source)}`); addedT.push(`${prettyName(c.name)} ${c.dir.toUpperCase()} ${lbl(c.source)} ${fmtL(c.line)} — not on the last board`); continue; }
+      if (w.dir !== c.dir) { flipped.push(`${prettyName(c.name)} ${lbl(c.source)} ${arrow(w.dir)}→${arrow(c.dir)}`); flippedT.push(`${prettyName(c.name)} ${lbl(c.source)}: was ${w.dir.toUpperCase()} ${fmtL(w.line)}, now ${c.dir.toUpperCase()} ${fmtL(c.line)}`); continue; }
+      if (w.line != null && c.line != null && w.line !== c.line) { moved.push(`${prettyName(c.name)} ${lbl(c.source)} ${fmtL(w.line)}→${fmtL(c.line)}`); movedT.push(`${prettyName(c.name)} ${c.dir.toUpperCase()} ${lbl(c.source)}: ${fmtL(w.line)} → ${fmtL(c.line)}${w.platform ? ` (was ${w.platform})` : ''}`); }
+    }
+    for (const [k, w] of was) if (!cur.has(k)) { dropped.push(`${prettyName(w.name)} ${arrow(w.dir)}${lbl(w.source)}`); droppedT.push(`${prettyName(w.name)} ${w.dir.toUpperCase()} ${lbl(w.source)} ${fmtL(w.line)} — no longer a pick`); }
+    const when = String(prior.date || '').slice(0, 10);
+    const ageDays = Math.max(1, Math.round((Date.now() - new Date(String(prior.date || '')).getTime()) / 86400000));
+    const chip = (cls: string, label: string, items: string[], titles: string[]): string => items.length
+      ? `<span class="bps-chip ${cls}" title="${titles.join('\n').replace(/"/g, '&quot;')}"><b>${items.length}</b> ${label}<i>${items.join(' · ')}</i></span>`
+      : '';
+    const quiet = !added.length && !dropped.length && !flipped.length && !moved.length;
+    return `<div class="bp-since${quiet ? ' quiet' : ''}">
+      <span class="bpx-label" title="Today's full board against the newest earlier-day snapshot of this card (${when}, model v${prior.modelVersion ?? '?'}, ${prior.total ?? '?'} picks). Compared on fighter + stat, so a side change reads as FLIPPED rather than one pick dropped and another added.">SINCE ${when} <em>${ageDays}d</em></span>
+      ${quiet ? `<span class="bpx-item">same board — ${cur.size} picks, no side or line changes</span>` : `${chip('new', 'NEW', added, addedT)}${chip('dropped', 'DROPPED', dropped, droppedT)}${chip('flipped', 'FLIPPED', flipped, flippedT)}${chip('moved', 'MOVED', moved, movedT)}`}
+    </div>`;
+  })();
 
   // Flag fighters whose opponent is still in the SAME section after demotion
   const overNames = new Set(overs.map(f => f.name.toLowerCase()));
@@ -11612,7 +11664,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   })();
 
   const gridHtml = displayOvers.length + displayUnders.length > 0
-    ? `${verdictHtml}${exposureHtml}${fightRollupHtml}${byBookHtml}<div class="best-picks-grid">${buildSection(displayOvers, 'over')}${buildSection(displayUnders, 'under')}</div>${nearMissHtml}`
+    ? `${verdictHtml}${sinceHtml}${exposureHtml}${fightRollupHtml}${byBookHtml}<div class="best-picks-grid">${buildSection(displayOvers, 'over')}${buildSection(displayUnders, 'under')}</div>${nearMissHtml}`
     : hasAnyPicks
     ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
     : '';
