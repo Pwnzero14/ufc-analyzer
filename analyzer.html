@@ -41761,6 +41761,59 @@ body.bp-focus .bp-since { display: none !important; }
 #myPositionsBody .mp-row:has(.mp-slate-btn.on) { outline-color: rgba(var(--lg-accent), 0.45); outline-style: solid; }
 #myPositionsBody .mp-row:has(.mp-slate-btn.on) .mp-slate-btn.on { opacity: 1; }
 
+/* ═══ GLOW-UP 405 · THE PILL STACK (2026-09-18) ══════════════════════════════
+   CSS only, five levels, on the fighter card's identity column where three
+   pills now stack: the PLAY pill (the board's play, 195/198), the HELD pill
+   (your money, 401 follow-on) and the YOU record pill (09-18). The column is
+   149px at 1024 and the record pill was 162px of nowrap - it overflowed the
+   column the first time all three met. No 331 fighter has a record yet, so
+   the stack has never been seen live. Channels: the avatar's box-shadow is
+   !important-laden (role / hover), so the ring goes on OUTLINE; pills take
+   outline for state and keep their border for identity. No new colour
+   meaning: warn = money down, pos/neg = direction and outcome, accent =
+   staged. No new pseudo-elements; the .fighter-main grid is untouched.
+   L1  one system: the two secondary pills become their own row each (flex,
+       fit-content, capped at the column), wrap inside instead of spilling,
+       share the left edge (the record pill's 4px indent is gone) and the
+       same 4px rhythm under the play pill.
+   L2  the held pill's frame states its worst read: a token the board now
+       leans AGAINST gives the whole pill a dashed rose outline - one glance
+       says a position on this fighter is now opposed by the board.
+   L3  held pill ↔ line grid: hover the pill and every cell you do NOT hold
+       recedes, the held cells' mark brightens - where the money sits on the
+       grid; hover a held cell and the pill lifts (the reverse map, 402 L5).
+       The dim is !important: line cells keep `animation: lineCellFadeIn ...
+       both` (25570) whose end keyframe holds opacity 1 over normal rules -
+       the same wall 404 hit on mover rows.
+   L4  the play pill's states: staged into the slate (its + is ✓) takes the
+       accent outline; a play NO BOOK takes (blocked) goes dashed and quiet -
+       an unplaceable play should not read like a placeable one.
+   L5  money is findable while scrolling: a fighter you hold gets a warn ring
+       on the avatar (outline, outside the !important shadow); a position the
+       board opposes turns the ring dashed rose. The ring survives SLIM ROWS,
+       where the pill itself is hidden - the row still says you are in. */
+/* L1 · one system */
+.fighter-info .held-pill, .fighter-info .rec-pill { display: flex; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 4px 0 0; white-space: normal; flex-wrap: wrap; row-gap: 1px; align-items: center; }
+.fighter-info .held-pill { column-gap: 5px; }
+.fighter-info .rec-pill { column-gap: 6px; }
+.fighter-info .rec-pill em, .fighter-info .rec-pill i { white-space: nowrap; }
+.fighter-info .play-pill, .fighter-info .held-pill, .fighter-info .rec-pill { transition: outline-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease; }
+.fighter-info .held-pill, .fighter-info .rec-pill, .fighter-info .play-pill { outline: 1px solid transparent; outline-offset: 1px; }
+/* L2 · the held pill's worst read */
+.fighter-info .held-pill:has(.held-tok.against) { outline-color: rgba(var(--lg-neg), 0.6); outline-style: dashed; }
+/* L3 · held pill ↔ line grid */
+.fighter-main:has(.held-pill:hover) .platform-lines .line-cell:not(.held-cell) { opacity: 0.4 !important; }
+.fighter-main:has(.held-pill:hover) .platform-lines .line-cell.held-cell .line-value { box-shadow: inset 0 -2px 0 rgb(var(--lg-warn)), 0 0 8px -2px rgba(var(--lg-warn), 0.8); }
+.fighter-main:has(.platform-lines .line-cell.held-cell:hover) .held-pill { outline-color: rgba(var(--lg-warn), 0.7); box-shadow: 0 0 10px -3px rgba(var(--lg-warn), 0.8); }
+.platform-lines .line-cell { transition: opacity 140ms ease; }
+/* L4 · the play pill's states */
+.fighter-info .play-pill:has(.slate-slip-btn.on) { outline-color: rgba(var(--lg-accent), 0.6); }
+.fighter-info .play-pill:has(.play-pill-book.blocked) { border-style: dashed; background: transparent; opacity: 0.8; }
+/* L5 · money is findable */
+.fighter-info:has(.held-pill) .fighter-avatar { outline: 2px solid rgba(var(--lg-warn), 0.55); outline-offset: 2px; }
+.fighter-info:has(.held-tok.against) .fighter-avatar { outline-style: dashed; outline-color: rgba(var(--lg-neg), 0.7); }
+.fighter-info:has(.held-pill:hover) .fighter-avatar { outline-color: rgb(var(--lg-warn)); }
+
 </style>
 </head>
 <body>
