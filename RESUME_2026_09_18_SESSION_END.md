@@ -1,0 +1,86 @@
+# RESUME — session close 2026-09-18 11:25 · next session starts HERE
+
+**Branch:** `feature/sleek-theme-v1` @ `a842ba8`, `master` @ `61112e0` (--no-ff merge), both
+== origin, tree clean. **Model:** `MODEL_VERSION = 48` (KO/SUB method-of-victory leans).
+**Fight week:** UFC 331: Van vs. Pantoja 2 — **Sat 2026-09-19**. User holds **26 placed legs
+and 11 slips** (placed ledger `UFC 331 · 26 · 12 fights · max 4`). **Post-fight session
+starts from `RESUME_2026_09_20_POST_331.md`** — its header still says MODEL v47 / `d22994e`;
+THIS file supersedes that header, the rest of it (settle checks, learning cycle) applies.
+Supersedes `RESUME_2026_09_17_SESSION_END.md` (all of its content is folded in here).
+**User workflow (memory `feedback_no_fight_night_live_features`):** builds/places during the
+week, watches the card, opens the analyzer AFTER — never mid-card. No live-grading or
+fight-night surfaces. No diagnostics on screen (behind `#p6diag`). Never propose Kelly
+stakes or My Slate persistence.
+
+## Shipped 09-18 (Friday), all harness-verified — FIRST LIVE LOOK STILL PENDING on all four
+The user had not fetched or screenshotted by close. Ask for a reload + fetch + screenshot
+of ALL FIGHTERS before building on any of these.
+1. **HELD on the board (49d015b)** — `.held-pill` under the play pill: one token per side
+   held (`▲ FP×3 ✗ · ▼ TD ✓`; ✓/✗ = `leanForStat` read, line-blind — MY POSITIONS has
+   the vintage-aware one). `.line-cell.held-cell` marks the book you hold that stat on:
+   the mark lives on `.line-value` (box-shadow) because the CELL already spends
+   background-image (glass gradient) AND box-shadow (source ring / hover lift) — a mark on
+   either was silently lost. `renderMyPositions` repaints the board once when the held
+   map's shape changes (`_heldSigSeen`); safe, `_renderFightersImpl` never calls back.
+   Hidden under SLIM ROWS.
+2. **Middle → action (5682564)** — `.mp-slate-btn` (`+`) after every MIDDLE / HEDGE chip
+   stages the OTHER side into `bestPicksSlate` via `_leanSlateData`, key `name|dir|source`
+   (same entry as Best Picks / Line Movers). Strip shows `n staged`. **Fix found on the
+   way:** the middle finder AND the movers' BEST chip shopped FP on PrizePicks too —
+   different scoring family (GLOW-UP 212) — both now stay inside the held/moved book's
+   family (`FP_SCORING_FAMILY`).
+3. **UD one line-class rule for SS/TD/FT (3e2cd9a)** — `parseUnderdogApiFighters`: a
+   standard (1×/1×) line beats a priced alternate; inside a class SS/TD keep the highest
+   (round-variant guard), FT keeps the first. A skipped duplicate writes NOTHING (the old
+   SS/TD path let a skipped entry's odds overwrite the kept line's). 7-case node check in
+   the scratchpad (`ud_rule_test.js`).
+4. **Priced UD lines on the cell (a842ba8)** — UD SS/TD/FT cell whose sides do not both
+   pay 1× shows `▲0.83× ▼1.13×` under the value (`.ud-priced`, sub-1× side amber, book
+   tag dotted). New fields `ud_<stat>_over_mult / _under_mult` — parser, `mergeFighters`
+   allowlist, `RECONCILABLE_LINE_FIELDS`, `types/index.ts`, `AnalyzerFighter`, the UD
+   combine loop. Needed because the shared `*_over_odds` are OVERWRITTEN by DK's American
+   odds in the combine whenever DK posts the stat. **Only populated after a fetch under
+   the new background.js** — a reload without a fetch shows nothing, and that is correct.
+
+## Shipped 09-17 (all verified live)
+GLOW-UP 397–400 (ledger CSS; next LEDGER number is **402**, resume
+`RESUME_2026_09_17_LEDGER_PASS_401.md`) · ARCHIVE open 6× faster (16a8eb6) · IF PLACED strip
+(bcf381c) · MY POSITIONS (1453b40) · Pick6 KO/SUB MODEL v48 (…166cdef) · **GLOW-UP 401
+LINE MOVERS × MY POSITIONS** (5c9fa1f: HELD/BEST/age+sort/positions strip/MODEL ✓✗~) ·
+DK chalk on `sideOfferedOnBook` (155a895) · UD FT one-round batch repost was REAL
+(68a3c4e is a guard; memory `project_underdog_alt_lines_overwrite.md`) · 2-leg UD slip
+recorded at entry lines (Steveson 98.99 + Tsarukyan 86.99, $150→$375, keys `…|fp|underdog`).
+
+## Open checks (need the user's board)
+- **Pick6 TD/CTRL on the slate strip** — Friday is the drop; 58fa0e2's fix has still not
+  been seen. If `P6 missing TD · CTRL` persists after a Friday fetch, inspect with `#p6diag`.
+- **Shahbazyan FP middle +17.5** (P6 OVER 73.5 held vs UD UNDER 90.99): same family so
+  it is legitimate by the rules, but a 17-point gap between books usually means a stale
+  line — check UD's app before treating it as free money.
+- Whether the EV path should read the UD multipliers when DK has overwritten the shared
+  odds (it reads `ss_over_odds` etc. in `computeDetailedEV`; the new `ud_*_mult` fields
+  would let it prefer UD's own price for a UD play). Not done; display only for now.
+
+## Next-session candidates (ranked; build-week list is now EMPTY)
+**Post-331 (Sunday, from `RESUME_2026_09_20_POST_331.md`)**
+1. **Post-card digest on first ARCHIVE open** — hit/miss with margins, slips cashed/bust
+   with the killer leg, CLV, MODEL WITH/AGAINST graded vs outcomes. First card with KO/SUB
+   legs to grade — watch the Pantoja SUB OVER leg settle.
+2. **MODEL v49: FP thin-history shrinkage** (designed, measured, deferred) + revisit the
+   KO/SUB fair-line heuristic (0.55/mult) once those legs settle.
+3. Payout-aware EV for UD plays (the `ud_*_mult` fields now exist — see open checks).
+Still open from earlier: Parlay Lab exposure strip counts fighters not fights; BY TIMING
+in the parlay ledger; PropArchiveService.normalizeName diacritics; backup-stale badge
+ignores auto-backups; ledger CSS pass 402.
+
+## Contract reminders
+- Every src change: `npm run build` (prebuild = clean + guard; a guard failure DELETES
+  dist — `tsc` still EMITS on a type error, so check the grep, not the file's timestamp),
+  commit dist with it, push feature, `master` gets a `--no-ff` merge. Never fast-forward.
+- Patches as `.py` written with the Write tool and run from the scratchpad — a bash
+  heredoc holding a long Python block broke on quoting twice today.
+- Storage-mutating snippets: read-only dump → 💾 Backup → write, dry-run in node first.
+- Harness: `preview_start` analyzer-preview; 5–8 min of `1+1` probes before the pane
+  answers; paint is invisible — the user's screenshot is the only visual proof; delete
+  `dev/preview-overlay.json` after any overlay test (done today).
+- Ledger CSS passes: `RESUME_2026_09_17_LEDGER_PASS_397.md` §THE CONTRACT.
