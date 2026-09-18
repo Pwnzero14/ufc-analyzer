@@ -7548,6 +7548,15 @@ function evWinProb(f, el) {
 function computeFighterEV(f, el) {
     return computeDetailedEV(f, el)?.ev ?? null;
 }
+/** Underdog's own payout multiplier for a side (1 = standard), null when UD has no
+ *  priced line for the stat. Kept apart from the shared *_over_odds, which DK's
+ *  American odds overwrite in the combine whenever DK posts the stat. */
+function udSideMult(f, source, dir) {
+    if (source !== 'ss' && source !== 'td' && source !== 'ft')
+        return null;
+    const v = f[`ud_${source}_${dir}_mult`];
+    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+}
 function computeDetailedEV(f, el) {
     if (el.lean !== 'over' && el.lean !== 'under')
         return null;
@@ -7575,6 +7584,20 @@ function computeDetailedEV(f, el) {
         oppOdds = isOver ? (f.ft_under_odds ?? null) : (f.ft_over_odds ?? null);
     }
     // else: FP lean — no odds available
+    // A play the board would hand to Underdog is priced at Underdog's OWN number.
+    // The shared fields above hold DK's American odds whenever DK posts the stat,
+    // so a UD leg at 0.83x was being priced as if it paid DK's line (or 1x).
+    if (el._source && (el._source === 'ss' || el._source === 'td' || el._source === 'ft')) {
+        const { book } = leanBestBook(f, el._source, el.lean);
+        if (book === 'underdog') {
+            const mine = udSideMult(f, el._source, el.lean);
+            const theirs = udSideMult(f, el._source, isOver ? 'under' : 'over');
+            if (mine != null) {
+                leanOdds = mine;
+                oppOdds = theirs;
+            }
+        }
+    }
     const profit = oddsToProfit(leanOdds);
     if (profit != null) {
         // Real odds available — compute vig from both sides if possible
@@ -7632,6 +7655,24 @@ function computePerBookEV(f, el) {
         }
     }
     // Future: add UD/PP/BT odds pairs here when scraped
+    // Underdog's own price, when it has one. The shared pair below is labelled DK
+    // only when it actually holds American odds - a multiplier there came from UD
+    // (no DK post), and is the same number as this row, so it is dropped.
+    if (el._source === 'ss' || el._source === 'td' || el._source === 'ft') {
+        const mine = udSideMult(f, el._source, el.lean);
+        if (mine != null)
+            pairs.unshift({ source: 'UD', leanOdds: mine, oppOdds: udSideMult(f, el._source, isOver ? 'under' : 'over') });
+    }
+    const hasUdRow = pairs.some(p => p.source === 'UD');
+    for (const p of pairs) {
+        if (p.source === 'DK' && p.leanOdds != null && Math.abs(p.leanOdds) < 100) {
+            if (hasUdRow) {
+                pairs.splice(pairs.indexOf(p), 1);
+                break;
+            }
+            p.source = 'UD';
+        }
+    }
     const results = [];
     for (const p of pairs) {
         const profit = oddsToProfit(p.leanOdds);
@@ -13197,16 +13238,26 @@ function renderParlayLab(container) {
         const anyCorr = rr.some((row) => row.some((v) => Math.abs(v) > 0.01));
         const byHits = anyCorr ? correlatedHitCounts(probs, rr) : independentHitCounts(probs);
         const combined = Math.round((byHits[nn] || 0) * 100);
+        // Underdog multiplies the entry's payout by every priced leg's own multiplier
+        // (a 0.83x leg turns a 2-leg 3x into 2.49x). Standard legs are 1x; a leg UD
+        // has no priced line for contributes 1 - the table cannot say whether UD
+        // would take it, only what it would pay if it did.
+        const udLegScale = legs.reduce((acc, l) => {
+            const c = fighterForLeg(l);
+            const m = c ? udSideMult(c, l.stat, l.direction) : null;
+            return acc * (m ?? 1);
+        }, 1);
         const evRows = [];
         for (const key of Object.keys(PICKEM_PAYOUTS)) {
             const table = PICKEM_PAYOUTS[key].byLegs[nn];
             if (!table)
                 continue;
+            const scale = key === 'ud_standard' ? udLegScale : 1;
             let ret = 0;
             for (const hitsStr of Object.keys(table))
-                ret += (byHits[Number(hitsStr)] || 0) * table[Number(hitsStr)];
-            const topMult = table[nn] ?? Math.max(...Object.values(table));
-            evRows.push({ label: PICKEM_PAYOUTS[key].label, mult: topMult, ev: Math.round((ret - 1) * 100) });
+                ret += (byHits[Number(hitsStr)] || 0) * table[Number(hitsStr)] * scale;
+            const topMult = Math.round((table[nn] ?? Math.max(...Object.values(table))) * scale * 100) / 100;
+            evRows.push({ label: PICKEM_PAYOUTS[key].label, mult: topMult, ev: Math.round((ret - 1) * 100), scaled: scale !== 1 ? scale : undefined });
         }
         evRows.sort((a, b) => b.ev - a.ev);
         // ── GLOW-UP 307 L3 · byHits was computed, spent, and thrown away ─────────
@@ -14005,7 +14056,7 @@ function renderParlayLab(container) {
         }
         let payoutHtml = '';
         if (!slipContradiction && evRows.length) {
-            payoutHtml = `<span class="pss-payouts" title="Stake-inclusive payout tables × ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs (Gaussian copula)' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them.">${evRows.map((r, idx) => `<span class="pss-ev ${idx === 0 ? 'best ' : ''}${r.ev >= 0 ? 'pos' : 'neg'}">${idx === 0 ? '★ ' : ''}${r.label} ${r.mult}x <b>${r.ev >= 0 ? '+' : ''}${r.ev}%</b></span>`).join('')}</span>`;
+            payoutHtml = `<span class="pss-payouts" title="Stake-inclusive payout tables × ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs (Gaussian copula)' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them.">${evRows.map((r, idx) => `<span class="pss-ev ${idx === 0 ? 'best ' : ''}${r.ev >= 0 ? 'pos' : 'neg'}">${idx === 0 ? '★ ' : ''}${r.label} ${r.mult}x${r.scaled ? `<i class="pss-scaled" title="Underdog multiplies the entry by each priced leg's own multiplier — this slip's legs combine to ×${Math.round(r.scaled * 100) / 100}, so the table's ${PICKEM_PAYOUTS['ud_standard'].byLegs[n]?.[n] ?? '?'}x pays ${r.mult}x here.">×${Math.round(r.scaled * 100) / 100}</i>` : ''} <b>${r.ev >= 0 ? '+' : ''}${r.ev}%</b></span>`).join('')}</span>`;
         }
         // GLOW-UP 191 (L2): the headline numbers become a deck, and the missing one
         // is the DOLLAR return — EV% and a multiplier don't answer "what does this
