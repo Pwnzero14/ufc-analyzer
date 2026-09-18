@@ -17787,7 +17787,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return out;
   })();
 
-  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; hedges: number } => {
+  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; hedges: number; digest: { evKey: string; at: number; legs: Array<{ name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; clv: number | null; board: 'with' | 'against' | null }> } | null } => {
     const moneyByEvent = new Map<string, EvMoney>();
     const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
     const placedAll: Record<string, Record<string, PlacedLedgerRec>> =
@@ -17918,6 +17918,45 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const flat = events.flatMap(e => e.legs);
     const settled = flat.filter(l => l.outcome !== 'pending').length;
     const hits = flat.filter(l => l.outcome === 'hit').length;
+
+    // ── POST-CARD DIGEST · the card that just settled, leg by leg ─────────────
+    // The first open after a card is the one read this app is built for, and
+    // it landed on a ledger sorted by placement with the result column three
+    // panels down. This picks the newest card whose legs have ALL settled and
+    // carries every fact the digest needs - outcome, margin, your entry vs the
+    // close, and whether the closing board was on your side - so the digest
+    // composes what the ledger already derived instead of deriving it twice.
+    type DigestLeg = { name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; clv: number | null; board: 'with' | 'against' | null };
+    const digest = ((): { evKey: string; at: number; legs: DigestLeg[] } | null => {
+      const done = events.filter(e => e.legs.length && e.legs.every(l => l.outcome !== 'pending'));
+      if (!done.length) return null;
+      const dated = done.map(e => ({ e, at: ledgerEvDate(e.evKey) ?? 0 })).sort((a, b) => b.at - a.at);
+      const { e, at } = dated[0];
+      const evDk = eventDedupeKey(e.evKey);
+      const snap = latestSnapByDk.get(evDk);
+      const boardSide = new Map<string, string>();
+      for (const pk of (snap?.picks || []) as Array<{ fighter?: string; lean?: string; source?: string }>) {
+        const lean = String(pk?.lean || '');
+        if (lean !== 'over' && lean !== 'under') continue;
+        boardSide.set(`${normalizeName(String(pk.fighter || ''))?.toLowerCase() || String(pk.fighter || '').toLowerCase()}|${String(pk.source || 'fp')}`, lean);
+      }
+      const legs: DigestLeg[] = e.legs.map(l => {
+        const r = l.rec;
+        const line = Number.isFinite(Number(r.line)) ? Number(r.line) : null;
+        const actual = l.actual != null && Number.isFinite(Number(l.actual)) ? Number(l.actual) : null;
+        const margin = line != null && actual != null ? Math.round(((r.dir === 'OVER' ? 1 : -1) * (actual - line)) * 10) / 10 : null;
+        const closeLn = closeLineFor(evDk, r.name, propTypesFor(r.source, r.book));
+        let clv: number | null = null;
+        if (closeLn != null && line != null) {
+          const d = (r.dir === 'OVER' ? 1 : -1) * (closeLn - line);
+          if (Math.abs(d) <= 20 && Math.abs(d) >= 0.5) clv = Math.round(d * 10) / 10;
+        }
+        const bs = boardSide.get(`${normalizeName(r.name)?.toLowerCase() || r.name.toLowerCase()}|${r.source}`);
+        const board: DigestLeg['board'] = !bs ? null : bs === String(r.dir).toLowerCase() ? 'with' : 'against';
+        return { name: r.name, dir: String(r.dir).toUpperCase(), source: String(r.source), statLabel: String(r.statLabel || r.source).toUpperCase(), line, actual, margin, outcome: l.outcome as 'hit' | 'miss', book: String(r.bookLabel || r.book || ''), clv, board };
+      });
+      return { evKey: e.evKey, at, legs };
+    })();
 
     // ── GLOW-UP 175 (level 4): selection diagnostics ──────────────────────
     // Split the closing BEST PICKS board (best_picks_snapshots_v1, capped at
@@ -18120,7 +18159,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         + row('BY TIMING', timingCells, 'Your settled legs split by how many days before the card you placed them (placement time against the card date from the archive; a fight-day afternoon counts as DAY OF). Each cell also carries the cohort\u2019s CLV record: legs whose entry beat the close. Colour only once a cell is 1.5 standard errors from your overall rate; dim under the 10-leg sample floor.') };
     })();
     if (!events.length) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent, perEvent: [], hedges: 0 };
+      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent, perEvent: [], hedges: 0, digest: null };
     }
     // GLOW-UP 344: newest event open, the rest collapsed — first render only.
     applyLedgerCollapseDefaults('placed', events.map(e => e.evKey));
@@ -18469,7 +18508,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       </div>`;
     }).join('');
     const jump = events.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.legs.length }));
-    return { html: selection.html + breakdown.html + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal };
+    return { html: selection.html + breakdown.html + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, digest };
   })();
 
   // GLOW-UP 174: write freshly settled outcomes back onto the placed records
@@ -18533,15 +18572,19 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // from whether they made money: 21% at 8x is a profit and 21% at 2.7x is a
   // rout. The ledger only ever answered the first. `money` carries the second.
   type LedgerMoney = { staked: number; returned: number; slips: number; skipped: number; projected: number; byBook: Map<string, { staked: number; returned: number; slips: number }> };
-  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; near: number; money: LedgerMoney; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }> } => {
+  type SlipDigest = { slips: number; cashed: number; bust: number; near: number; voided: number; killers: Array<{ fighter: string; label: string; busted: number; sole: number; dollars: number; dollarsKnown: boolean }> };
+  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; near: number; money: LedgerMoney; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; slipsByEvent: Map<string, SlipDigest> } => {
     const moneyByEvent = new Map<string, EvMoney>();
+    // Per-card slip tallies for the post-card digest, captured where the
+    // ledger already counts them.
+    const slipsByEvent = new Map<string, SlipDigest>();
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
     const evs = Object.entries(all)
       .map(([evKey, list]) => ({ evKey, list: Array.isArray(list) ? list : [] }))
       .filter(e => e.list.length);
     if (!evs.length) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, near: 0, perEvent: [], money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent };
+      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, near: 0, perEvent: [], money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent, slipsByEvent };
     }
     evs.sort((a, b) => Math.max(0, ...b.list.map(p => p.placedAt || 0)) - Math.max(0, ...a.list.map(p => p.placedAt || 0)));
     // GLOW-UP 350: same collapse contract as the placed ledger, keyed separately
@@ -18858,6 +18901,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
       perEvent.push({ label: e.evKey, at: pEvMs ?? 0, num: evCashed, den: evSettledSlips });
+      slipsByEvent.set(e.evKey, { slips: e.list.length, cashed: evCashed, bust: evBust, near: evNear, voided: e.list.filter(p => !!p.voidedAt).length, killers: [...evKillers.values()].sort((a, b) => b.busted - a.busted || b.sole - a.sole) });
       // L4 — while the card is MID-SETTLE (some slips resolved or dead, some
       // still open or alive) the head names the four states. Before the first
       // fight and after the last one this is furniture, so it does not render.
@@ -18977,7 +19021,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           ${caveats ? `<span class="plm-warn" title="${caveats}">⚠</span>` : ''}
         </div>`
       : '';
-    return { html: ledgerShell('parlay', moneyStrip + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent };
+    return { html: ledgerShell('parlay', moneyStrip + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent };
   })();
   // BANKROLL - what the money actually did.
   //
@@ -20430,9 +20474,89 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         <div class="archive-empty-text">Grading dashboard needs <b style="color:var(--text2)">AI lean snapshots</b> matched to settled archive results.<br>Snap your picks before an event and settle results after to populate this panel.</div>
       </div>`;
 
+  // ── POST-CARD DIGEST ────────────────────────────────────────────────────────
+  // One panel for the first open after a card: what hit, what missed and by how
+  // much, which legs killed slips, what the money did, whether your entries beat
+  // the close, and whether being WITH the closing board paid. Reads the two
+  // ledgers' own derivations. NEW until acknowledged (localStorage), then a
+  // one-line strip - the panel is for the first read, not every open.
+  const DIGEST_SEEN_KEY = 'archive_digest_seen_v1';
+  const digestHtml = ((): string => {
+    const d = placedLedgerData.digest;
+    if (!d) return '';
+    let seen = '';
+    try { seen = localStorage.getItem(DIGEST_SEEN_KEY) || ''; } catch { /* private mode */ }
+    const isNew = seen !== d.evKey;
+    const legs = d.legs;
+    const hitN = legs.filter(l => l.outcome === 'hit').length;
+    const missN = legs.length - hitN;
+    const clvN = legs.filter(l => l.clv != null).length;
+    const clvBeat = legs.filter(l => l.clv != null && l.clv > 0).length;
+    const withL = legs.filter(l => l.board === 'with'), agL = legs.filter(l => l.board === 'against');
+    const withHit = withL.filter(l => l.outcome === 'hit').length, agHit = agL.filter(l => l.outcome === 'hit').length;
+    const closeN = legs.filter(l => l.margin != null && Math.abs(l.margin) <= 2).length;
+    const slips = parlayLedgerData.slipsByEvent.get(d.evKey) || null;
+    const legMoney = placedLedgerData.moneyByEvent.get(d.evKey) || null;
+    const slipMoney = parlayLedgerData.moneyByEvent.get(d.evKey) || null;
+    const staked = (legMoney?.staked || 0) + (slipMoney?.staked || 0);
+    const net = (legMoney?.net || 0) + (slipMoney?.net || 0);
+    const pct = (a: number, b: number): string => b ? `${Math.round((a / b) * 100)}%` : '—';
+    const unitOf = (src: string): string => src === 'ft' ? 'm' : '';
+    const fmtN = (v: number): string => Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
+    type DLeg = NonNullable<typeof placedLedgerData.digest>['legs'][number];
+    const legRow = (l: DLeg): string => {
+      const u = unitOf(l.source);
+      // Killer labels are `O 91.5 FP`: fighter + side + line + stat. A leg that
+      // rides in a slip is recorded at the slip's line, so the line matches exactly;
+      // the same fighter's FP on another book (a different family, a different
+      // line) must not inherit the chip.
+      const want = `${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel}`.toUpperCase();
+      const killer = slips?.killers.find(k => areSameFighter(k.fighter, l.name) && k.label.toUpperCase() === want);
+      return `<div class="dg-leg ${l.outcome}">
+        <b class="dg-name">${prettyName(l.name)}</b>
+        <span class="dg-bet"><i class="${l.dir === 'OVER' ? 'ov' : 'un'}">${l.dir === 'OVER' ? '▲' : '▼'}</i> ${l.statLabel} ${l.line != null ? fmtN(l.line) : '—'}${u}</span>
+        <span class="dg-act" title="Actual against your ${l.dir} ${l.line ?? '—'}${u}">${l.actual != null ? fmtN(l.actual) : '—'}${u}${l.margin != null ? ` <em class="${l.margin >= 0 ? 'pos' : 'neg'}">${l.margin >= 0 ? '+' : '−'}${fmtN(Math.abs(l.margin))}</em>` : ''}</span>
+        <span class="dg-book">${l.book}</span>
+        ${l.clv != null ? `<span class="dg-clv ${l.clv > 0 ? 'pos' : 'neg'}" title="Your entry against the close: the line moved ${l.clv > 0 ? 'toward' : 'against'} your side by ${fmtN(Math.abs(l.clv))}${u}.">clv ${l.clv > 0 ? '+' : '−'}${fmtN(Math.abs(l.clv))}</span>` : ''}
+        ${l.board ? `<span class="dg-board ${l.board}" title="${l.board === 'with' ? 'The closing Best Picks board had this side too.' : 'The closing Best Picks board leaned the OTHER side.'}">${l.board === 'with' ? 'board ✓' : 'board ✗'}</span>` : ''}
+        ${killer ? `<span class="dg-killer" title="This leg busted ${killer.busted} slip${killer.busted === 1 ? '' : 's'}${killer.sole ? `, ${killer.sole} of them as the ONLY miss` : ''}${killer.dollarsKnown && killer.dollars ? ` — $${fmtMoney(killer.dollars)} riding on it` : ''}.">killed ${killer.busted}${killer.sole ? ` · ${killer.sole} sole` : ''}</span>` : ''}
+      </div>`;
+    };
+    const misses = legs.filter(l => l.outcome === 'miss').sort((a, b) => (b.margin ?? 0) - (a.margin ?? 0));
+    const hitsL = legs.filter(l => l.outcome === 'hit').sort((a, b) => (a.margin ?? 0) - (b.margin ?? 0));
+    const head = [
+      `<span class="dg-stat" title="Placed legs on this card that hit, of all settled."><b class="${hitN * 2 >= legs.length ? 'pos' : 'neg'}">${hitN}/${legs.length}</b> LEGS <i>${pct(hitN, legs.length)}</i></span>`,
+      slips && slips.slips - slips.voided > 0 ? `<span class="dg-stat" title="Slips that cashed, of settled slips (voids excluded).${slips.near ? ` ${slips.near} bust${slips.near === 1 ? '' : 's'} missed by exactly one leg.` : ''}"><b class="${slips.cashed * 3 >= (slips.slips - slips.voided) ? 'pos' : 'neg'}">${slips.cashed}/${slips.slips - slips.voided}</b> SLIPS${slips.near ? ` <i>${slips.near} one-away</i>` : ''}</span>` : '',
+      staked > 0 ? `<span class="dg-stat" title="Stake across straight bets and slips on this card, and the settled net (projections where no return was recorded — see the ledgers)."><b class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))}</b> on $${fmtMoney(staked)}</span>` : '',
+      clvN ? `<span class="dg-stat" title="Legs where the line moved enough to measure (≥0.5, close found): your entry beat the close on ${clvBeat}."><b>${clvBeat}/${clvN}</b> BEAT CLOSE</span>` : '',
+      withL.length + agL.length ? `<span class="dg-stat" title="Legs the closing Best Picks board agreed with (WITH) vs leaned the other way on (AGAINST), and how each cohort did. If AGAINST out-hits WITH, your overrides earned their keep this card."><b>${withHit}/${withL.length}</b> WITH · <b>${agHit}/${agL.length}</b> AGAINST</span>` : '',
+      closeN ? `<span class="dg-stat" title="Legs decided inside two points either way — the read was right and the number was the whole difference."><b>${closeN}</b> CLOSE</span>` : '',
+    ].filter(Boolean).join('');
+    const killers = slips?.killers.filter(k => k.busted > 1 || k.sole) || [];
+    const killersHtml = killers.length
+      ? `<div class="dg-killers"><span class="dg-sub">KILLERS</span>${killers.slice(0, 6).map(k => `<span class="dg-kchip" title="${k.label} — busted ${k.busted} slip${k.busted === 1 ? '' : 's'}${k.sole ? `, ${k.sole} as the only miss` : ''}${k.dollarsKnown && k.dollars ? `, $${fmtMoney(k.dollars)} staked on those` : ''}.">${prettyName(k.fighter)} <i>${k.label}</i> <b>×${k.busted}</b></span>`).join('')}</div>`
+      : '';
+    const when = d.at ? new Date(d.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+    return `<div class="dg${isNew ? ' is-new' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}">
+      <div class="dg-head">
+        <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${d.evKey}${when ? ` · ${when}` : ''}</em></span>
+        ${head}
+        <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
+      </div>
+      <div class="dg-body">
+        ${killersHtml}
+        <div class="dg-cols">
+          <div class="dg-col"><div class="dg-sub miss">MISSED <b>${missN}</b></div>${misses.map(legRow).join('') || '<div class="dg-none">none</div>'}</div>
+          <div class="dg-col"><div class="dg-sub hit">HIT <b>${hitN}</b></div>${hitsL.map(legRow).join('') || '<div class="dg-none">none</div>'}</div>
+        </div>
+      </div>
+    </div>`;
+  })();
+
   __lap('predictionsSection');
   container.innerHTML = `
     ${pendingBannerHtml}
+    ${digestHtml}
     <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
       <button id="archiveSettleBtn" class="btn btn-sm" style="background:var(--accent);color:#fff;padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
         ⚡ Settle from UFCStats
@@ -20489,6 +20613,23 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   };
 
   // Wire up action buttons
+  // Digest: NEW -> read folds it to the strip; open unfolds it again. The
+  // acknowledgement is per card (the event key), so the next card is NEW again.
+  container.querySelector<HTMLElement>('.dg-ack')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const dg = container.querySelector<HTMLElement>('.dg');
+    if (!dg) return;
+    const key = dg.dataset['digest'] || '';
+    const nowSeen = dg.classList.contains('is-new');
+    try { if (nowSeen) localStorage.setItem(DIGEST_SEEN_KEY, key); else localStorage.removeItem(DIGEST_SEEN_KEY); } catch { /* private mode */ }
+    dg.classList.toggle('is-new', !nowSeen);
+    dg.classList.toggle('dg-seen', nowSeen);
+    const btn = dg.querySelector<HTMLElement>('.dg-ack');
+    if (btn) { btn.textContent = nowSeen ? '▾ open' : '✓ read'; btn.title = nowSeen ? 'Open the full digest again.' : 'Mark read — the digest folds to this strip on later opens.'; }
+    const tag = dg.querySelector<HTMLElement>('.dg-title u');
+    if (tag && nowSeen) tag.remove();
+    else if (!tag && !nowSeen) dg.querySelector('.dg-title')?.insertAdjacentHTML('afterbegin', '<u>NEW</u>');
+  });
   document.getElementById('archiveSettleBtn')?.addEventListener('click', (e) => {
     void runSettle(e.currentTarget as HTMLButtonElement, '⚡ Settle from UFCStats');
   });

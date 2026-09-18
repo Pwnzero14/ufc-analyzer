@@ -41376,6 +41376,63 @@ body.bp-focus .bp-since { display: none !important; }
    a trailing token in muted ink (it is a second fact, not a second colour). */
 .plg-bd-cell u { text-decoration: none; font-weight: 600; font-size: 7.5px; margin-left: 6px; padding-left: 6px; border-left: 1px solid rgba(var(--lg-ink), 0.14); color: rgba(var(--lg-ink), 0.55); letter-spacing: 0.02em; }
 
+/* ── POST-CARD DIGEST (2026-09-18) ───────────────────────────────────────────
+   Top of ARCHIVE after a card settles. Direction colours for hit/miss and the
+   money sign; accent for the frame and the NEW tag; killers in the warn
+   colour (a caution about slips, not an outcome). Folds to its head strip
+   once read. */
+.dg {
+  margin-bottom: 12px; padding: 8px 12px 10px;
+  border: 1px solid rgba(var(--lg-accent), 0.28); border-radius: 8px;
+  background: linear-gradient(180deg, rgba(var(--lg-accent), 0.05), rgba(var(--lg-accent), 0.015));
+  font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;
+}
+.dg.is-new { box-shadow: 0 0 0 1px rgba(var(--lg-accent), 0.35), 0 8px 24px -14px rgba(var(--lg-accent), 0.6); }
+.dg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.dg-title { font-size: 9px; letter-spacing: 0.16em; font-weight: 700; color: rgba(var(--lg-accent), 0.95); display: inline-flex; align-items: center; gap: 8px; }
+.dg-title u { text-decoration: none; font-size: 7.5px; letter-spacing: 0.12em; padding: 1px 5px; border-radius: 3px; background: rgb(var(--lg-accent)); color: #08111f; }
+.dg-title em { font-style: normal; font-weight: 600; letter-spacing: 0.02em; color: rgba(var(--lg-ink), 0.8); text-transform: none; }
+.dg-stat { font-size: 9px; letter-spacing: 0.08em; color: var(--text3); white-space: nowrap; cursor: help; }
+.dg-stat b { font-weight: 800; color: rgb(var(--lg-ink)); margin-right: 3px; }
+.dg-stat b.pos { color: rgb(var(--lg-pos)); }
+.dg-stat b.neg { color: rgb(var(--lg-neg)); }
+.dg-stat i { font-style: normal; color: rgba(var(--lg-warn), 0.9); margin-left: 3px; }
+.dg-ack { margin-left: auto; font: inherit; font-size: 8.5px; letter-spacing: 0.08em; font-weight: 700; color: rgb(var(--lg-accent)); background: rgba(var(--lg-accent), 0.08); border: 1px solid rgba(var(--lg-accent), 0.4); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.dg-ack:hover { background: rgba(var(--lg-accent), 0.16); }
+.dg-body { margin-top: 8px; }
+.dg.dg-seen .dg-body { display: none; }
+.dg-sub { font-size: 8px; letter-spacing: 0.14em; font-weight: 700; color: var(--text3); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.dg-sub b { color: rgb(var(--lg-ink)); }
+.dg-sub.hit  { color: rgb(var(--lg-pos)); }
+.dg-sub.miss { color: rgb(var(--lg-neg)); }
+.dg-killers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.dg-killers .dg-sub { margin: 0; color: rgb(var(--lg-warn)); }
+.dg-kchip { font-size: 8.5px; padding: 2px 7px; border-radius: 9px; color: rgba(var(--lg-ink), 0.85); box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.45); background: rgba(var(--lg-warn), 0.06); cursor: help; white-space: nowrap; }
+.dg-kchip i { font-style: normal; color: var(--text3); margin: 0 3px; }
+.dg-kchip b { color: rgb(var(--lg-warn)); }
+.dg-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 10px; }
+.dg-leg { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 9px; border-bottom: 1px solid rgba(var(--lg-ink), 0.06); }
+.dg-leg:last-child { border-bottom: none; }
+.dg-name { font-family: 'Space Grotesk', sans-serif; font-size: 10.5px; font-weight: 600; color: var(--text); min-width: 130px; }
+.dg-bet { color: var(--text2); min-width: 90px; }
+.dg-bet i { font-style: normal; }
+.dg-bet i.ov { color: rgb(var(--lg-pos)); }
+.dg-bet i.un { color: rgb(var(--lg-neg)); }
+.dg-act { color: var(--text); font-weight: 700; min-width: 74px; }
+.dg-act em { font-style: normal; font-weight: 600; font-size: 8.5px; margin-left: 2px; }
+.dg-act em.pos { color: rgb(var(--lg-pos)); }
+.dg-act em.neg { color: rgb(var(--lg-neg)); }
+.dg-leg.miss .dg-name { color: rgba(var(--lg-ink), 0.8); }
+.dg-book { font-size: 8px; letter-spacing: 0.06em; color: var(--text3); }
+.dg-clv { font-size: 8px; letter-spacing: 0.04em; cursor: help; }
+.dg-clv.pos { color: rgb(var(--lg-pos)); }
+.dg-clv.neg { color: rgb(var(--lg-neg)); }
+.dg-board { font-size: 8px; letter-spacing: 0.06em; color: var(--text3); cursor: help; }
+.dg-board.with    { color: rgba(var(--lg-pos), 0.85); }
+.dg-board.against { color: rgba(var(--lg-warn), 0.95); }
+.dg-killer { margin-left: auto; font-size: 8px; letter-spacing: 0.06em; color: rgb(var(--lg-warn)); cursor: help; white-space: nowrap; }
+.dg-none { font-size: 9px; color: var(--text3); padding: 3px 0; }
+
 /* ── MY POSITIONS · payoff table (2026-09-18) ────────────────────────────────
    A row's ⌗ opens a three-band table under it: other side only / MIDDLE (both)
    / your side only. Band heads take the direction colour of who cashes in

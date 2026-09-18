@@ -1,4 +1,4 @@
-# RESUME — session close 2026-09-18 15:30 · next session starts HERE
+# RESUME — session close 2026-09-18 17:05 · next session starts HERE
 
 **Branch:** `feature/sleek-theme-v1` @ `732f829`, `master` @ `1cb77f9` (--no-ff), both == origin,
 tree clean. **Model:** `MODEL_VERSION = 48` (KO/SUB method-of-victory leans).
@@ -12,10 +12,11 @@ week, watches the card, opens the analyzer AFTER — never mid-card. No live-gra
 fight-night surfaces. No diagnostics on screen (behind `#p6diag`). Never propose Kelly
 stakes or My Slate persistence.
 
-## EVERY LIST IS EMPTY except post-331 work
-The build-week candidates, the extras list and both hardening items shipped 09-18. Nothing
-is left to build before the card that would not be invented for its own sake. Next real
-work is Sunday, after UFCStats has the results.
+## EVERY LIST IS EMPTY — including the post-card digest, built early
+The build-week candidates, the extras list, both hardening items AND the post-card digest
+(Sunday's #1) shipped 09-18. Sunday's first open after 331 should just work: settle, then
+the digest is the first thing on ARCHIVE. Remaining Sunday work: MODEL v49 + KO/SUB
+fair-line revisit (need 331's results), ledger CSS pass 402.
 
 ## Shipped 09-18 (13 items; 1–4 seen live at 13:08, the rest harness-verified only)
 1. **HELD on the board (49d015b)** — `.held-pill` under the play pill (`▲ FP×3 ✗ · ▼ TD ✓`,
@@ -57,6 +58,17 @@ work is Sunday, after UFCStats has the results.
 12. **Backup-stale badge (db5d246)** — reads max(manual `ufc_last_backup_ts`, auto
     `__autoBackupLastTs`); title says `(auto)`.
 13. normalizeName diacritics — was ALREADY DONE (09-03); the memory index was stale, fixed.
+14. **POST-CARD DIGEST (17:05)** — `.dg` at the top of ARCHIVE for the newest card whose
+    placed legs have ALL settled (`placedLedgerData.digest`; `parlayLedgerData.slipsByEvent`
+    carries per-card slip tallies + killers). Head: `42/65 LEGS 65% · 3/22 SLIPS 13 one-away ·
+    +$563 on $1254 · 31/37 BEAT CLOSE · 10/15 WITH · 2/4 AGAINST · 16 CLOSE`; body: KILLERS
+    chips, MISSED (sorted by margin) and HIT columns, each leg with actual, margin, book,
+    clv, `board ✓/✗` (closing Best Picks snapshot side), `killed n · n sole` (matched on the
+    EXACT killer label — fighter+side+line+stat; a looser match put Silva's FP kills on
+    his KD/TD/PP-FP hits). NEW until `✓ read` (localStorage `archive_digest_seen_v1` =
+    event key), then a one-line strip with `▾ open`. Verified on Noche UFC in the harness.
+    **Sunday check:** after settling 331, the digest should name 331, not Noche; if it
+    still says Noche, a 331 leg is still pending (the digest requires ALL legs settled).
 
 ## Things learned 09-18
 - **Jourdain PP FP "not fetching" was timing** — PP posted Fantasy Score (4 fighters) between
@@ -71,11 +83,9 @@ work is Sunday, after UFCStats has the results.
   UNDER 90.99) is legitimate by the rules but smells like a stale P6 line — check UD's app.
 
 ## Next session (Sunday 09-20, from `RESUME_2026_09_20_POST_331.md`) — ranked
-1. **Post-card digest on first ARCHIVE open** — hit/miss with margins, slips cashed/bust with
-   the killer leg, CLV, MODEL WITH/AGAINST graded vs outcomes (the positions panel computes
-   the pre-fight read; the digest closes the loop). First card with KO/SUB legs to grade —
-   watch the Pantoja SUB OVER leg settle (settle grades propType KO/SUB as 1 when won by
-   that method).
+1. **Settle 331, then read the digest** (shipped, item 14). First card with KO/SUB legs to
+   grade — watch the Pantoja SUB OVER leg settle (settle grades propType KO/SUB as 1 when
+   won by that method). Take the first live screenshot of the digest.
 2. **MODEL v49: FP thin-history shrinkage** (designed, measured, deferred) + revisit the
    KO/SUB fair-line heuristic (0.55/mult) once those legs settle.
 3. Ledger CSS pass **402** (`RESUME_2026_09_17_LEDGER_PASS_401.md` contract).
