@@ -1,7 +1,7 @@
-# RESUME — session close 2026-09-18 18:45 · next session starts HERE
+# RESUME — session close 2026-09-18 (evening, UI passes 403–405) · next session starts HERE
 
-**Branch:** `feature/sleek-theme-v1` @ `b2461e7` (+ this docs commit), `master` @ `b424031`
-(--no-ff), both == origin, tree clean. **Model:** `MODEL_VERSION = 48` (KO/SUB leans).
+**Branch:** `feature/sleek-theme-v1` @ `451d7fb` (+ this docs commit), `master` @ `6aa452b`
+(--no-ff), both == origin, tree clean. Supersedes the 18:45 header below (same day). **Model:** `MODEL_VERSION = 48` (KO/SUB leans).
 **Fight week:** UFC 331: Van vs. Pantoja 2 — **Sat 2026-09-19**. User holds **26 placed legs
 and 11 slips** ($335 pending; placed ledger `UFC 331 · 26 · 12 fights · max 4`).
 **Post-fight session starts from `RESUME_2026_09_20_POST_331.md`** — its header still says
@@ -15,7 +15,39 @@ stakes or My Slate persistence.
 ## EVERY LIST IS EMPTY — 20 items shipped 09-18, nothing left that is not gated on results
 Build-week candidates, the extras list, both hardening items, the post-card digest (built
 early), ledger pass 402, and the five "any more features" items all shipped. Sunday's work
-is settle 331 → read the digest → MODEL v49; ledger pass **403** if another sweep is wanted.
+is settle 331 → read the digest → MODEL v49; ledger pass **406** if another sweep is wanted.
+
+## Evening 09-18 — three UI passes, CSS only, harness-verified, NONE seen live yet
+Numbers 403–405 went to the surfaces that were on birth CSS, not to the ledgers (26 passes
+there already). Each is one appended block before the closing style tag; `.py` patches in the
+scratchpad; `npm run guard` green; no build needed. Next GLOW-UP number is **406**.
+- **403 · POST-CARD DIGEST (4e9ea2a / master eece7b8)** — `.dg` stat deck with the money as hero
+  (`.dg-stat[title^="Stake across"]`; the head stats have no classes, their `title` prefixes
+  are the hooks; title needed `order:-2` to stay ahead), killers ranked (first-after-label
+  ringed, sole-miss dashed), verdict rows (hit-against-board dashed pos = override paid;
+  miss-against bold rose; killer rows warn edge), NEW lift / read = 29px fold, head-stat hover
+  → cohort rows. Measured on the Noche digest (31/34 BEAT CLOSE, 23/42 killers).
+- **404 · LINE MOVERS × MY POSITIONS (b06ca16 / ddf5658)** — every count chip in both command
+  strips previews its filter on hover; fresh rows accent right-edge + ink line; SOLO+fresh and
+  LED-with-contra chips dashed warn (unconfirmed / disputed moves); positions rows on the
+  outline channel (middle dashed, wide solid, all-against rose, open payoff row + table share
+  one outline); held+bad+fresh rose ring; staged rows accent. Tonight's data had 0 fresh and
+  0 held-against, so L2/L5 were verified by class injection.
+- **405 · FIGHTER-CARD PILL STACK (451d7fb / 6aa452b)** — found a real defect first: the
+  identity column is 149px at 1024 and `.rec-pill` was 162px nowrap → would spill the first
+  time play + held + rec met. Held/rec pills are now their own flex row each, capped at the
+  column; held pill dashed rose when a token is `.against`; held pill hover ↔ line-grid held
+  cells (both directions); play pill staged = accent outline, `no book` = dashed + 0.8; warn
+  avatar OUTLINE ring on every held fighter (17 on 331), dashed rose if opposed, survives
+  SLIM ROWS. No 331 fighter has a rec-pill, so the full stack shows only on a later card.
+- **Trap learned twice (404, 405), now in memory:** `animation: … both` on mover rows
+  (`mvRowSlide`) and line cells (`lineCellFadeIn`) — the END keyframe holds `opacity:1` over
+  every normal declaration forever, so any opacity dim on those rows is `!important`. Also:
+  `.movement-summary-line` colour and `.fighter-avatar` box-shadow are `!important`-laden
+  legacy rules; the pass used outline for the avatar ring. Grep `animation:` before touching a
+  row's opacity/transform; inject `transition:none !important` in the harness (inline
+  `transition:none` loses to the row's `transition: all !important`).
+- **Shahbazyan P6 73.5 middle** — verified live on the Pick6 board, note closed (ea26c6e).
 
 ## Shipped 09-18 (items 1–4 seen live at 13:08; the rest harness-verified only)
 1. **HELD on the board (49d015b)** — `.held-pill` under the play pill; `.line-cell.held-cell`
@@ -79,8 +111,11 @@ is settle 331 → read the digest → MODEL v49; ledger pass **403** if another 
    (first KO/SUB settle: propType KO/SUB = 1 when won by that method).
 2. **MODEL v49: FP thin-history shrinkage** (designed, measured, deferred) + revisit the
    KO/SUB fair-line heuristic (0.55/mult) once those legs settle.
-3. Ledger CSS pass **403** (`RESUME_2026_09_17_LEDGER_PASS_397.md` §THE CONTRACT; taken
-   pseudo-elements listed there; 402 took none).
+3. **First live look at 403/404/405** — one screenshot each of ARCHIVE (digest head + killers),
+   LINE MOVERS (hover a count chip) and a held fighter's card (pill stack + avatar ring). Paint
+   is invisible in the harness; the screenshot is the only visual proof.
+4. Ledger CSS pass **406** (`RESUME_2026_09_17_LEDGER_PASS_397.md` §THE CONTRACT; taken
+   pseudo-elements listed there; 402 took none; 403–405 took none).
 Rejected/settled — do not re-propose: Kelly stakes; My Slate persistence; fight-night live
 surfaces; SS/TD alt-line "highest wins" (now one-class rule).
 
