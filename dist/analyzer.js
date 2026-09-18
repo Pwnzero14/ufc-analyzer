@@ -30023,6 +30023,31 @@ const heldSidesFor = (name) => {
 };
 let _positionFilter = 'all';
 const PLAT_KEY_TO_BOOK = { p6: 'pick6', ud: 'underdog', pp: 'prizepicks', betr: 'betr', dk: 'draftkings_sportsbook' };
+function lineLeadFor(name, stat) {
+    const series = _lineHistory.series[lineHistoryKey(name, stat)];
+    if (!series || series.length < 2)
+        return null;
+    const first = new Map();
+    const changeAt = new Map();
+    for (const pt of series) {
+        for (const [plat, v] of Object.entries(pt.v || {})) {
+            if (typeof v !== 'number' || !Number.isFinite(v))
+                continue;
+            const f0 = first.get(plat);
+            if (f0 == null) {
+                first.set(plat, v);
+                continue;
+            }
+            if (!changeAt.has(plat) && v !== f0)
+                changeAt.set(plat, { t: pt.t, dir: v > f0 ? 1 : -1 });
+        }
+    }
+    if (!changeAt.size)
+        return null;
+    const order = [...changeAt.entries()].sort((a, b) => a[1].t - b[1].t);
+    const [leadPlat, lead] = order[0];
+    return { plat: leadPlat, at: lead.t, followers: order.slice(1).map(([plat, c]) => ({ plat, lag: c.t - lead.t, same: c.dir === lead.dir })) };
+}
 /** Age of a timestamp as the board prints it: 12m · 3h · 2d. */
 function ageLabel(ms) {
     const m = Math.max(0, Math.round(ms / 60000));
@@ -30505,6 +30530,8 @@ function renderLineMovementSummary() {
                             bestNow = { book: b, line: v };
                     }
                 }
+                // Line leader — who moved first on this fighter·stat, and who followed.
+                const lead = lineLeadFor(f.name, stat);
                 // 401 L3 — when the source book last changed: the last point in the
                 // stored history whose value differs from the one before it.
                 let lastMoveAt = null;
@@ -30537,6 +30564,7 @@ function renderLineMovementSummary() {
                     heldMove,
                     bestNow,
                     lastMoveAt,
+                    lead,
                 });
             }
         }
@@ -30556,6 +30584,20 @@ function renderLineMovementSummary() {
     const freshCount = entries.filter(e => e.lastMoveAt != null && now - e.lastMoveAt <= MOVER_FRESH_MS).length;
     const datedCount = entries.filter(e => e.lastMoveAt != null).length;
     const lastAt = entries.reduce((m, e) => e.lastMoveAt != null && e.lastMoveAt > m ? e.lastMoveAt : m, 0);
+    // Line leader roll-up: on moves where at least one other book followed, which
+    // book went first. A book that leads and gets followed is the one setting the
+    // number; a book that only ever follows is copying. Solo = only one book has
+    // moved so far (nothing to lead yet).
+    const followed = entries.filter(e => e.lead && e.lead.followers.some(x => x.lag >= 60000));
+    const leadCount = new Map();
+    for (const e of followed)
+        leadCount.set(e.lead.plat, (leadCount.get(e.lead.plat) || 0) + 1);
+    const leadOrder = [...leadCount.entries()].sort((a, b) => b[1] - a[1]);
+    const soloCount = entries.filter(e => e.platforms.length === 1).length;
+    const medianLag = (() => {
+        const lags = followed.flatMap(e => e.lead.followers.map(x => x.lag)).sort((a, b) => a - b);
+        return lags.length ? lags[Math.floor(lags.length / 2)] : null;
+    })();
     // ── L1: roll-ups over the WHOLE set, not the visible slice ──────────────
     const totalRise = entries.filter(e => e.delta > 0).length;
     const totalDrop = entries.length - totalRise;
@@ -30607,6 +30649,7 @@ function renderLineMovementSummary() {
       ${heldCount ? statChip(heldBad ? 'mvs-c-held bad' : 'mvs-c-held', `held${heldBad ? ` · ${heldBad} against` : ''}`, String(heldCount), `Movers on a fighter · stat you hold this week (from MY POSITIONS). ${heldBad ? `${heldBad} moved past the number you hold.` : 'None moved past the number you hold.'}`) : ''}
       ${shopCount ? statChip('mvs-c-shop', 'shop', String(shopCount), 'Movers where another book still posts a better number for the side you lean than the moved book’s close — the old price is not gone everywhere') : ''}
       ${datedCount ? statChip(freshCount ? 'mvs-c-fresh' : 'mvs-c-fresh none', 'fresh', String(freshCount), `Moves whose last change landed inside the past 2 hours${lastAt ? ` · latest ${ageLabel(now - lastAt)} ago` : ''}. Ages come from the stored line history; ${entries.length - datedCount ? `${entries.length - datedCount} mover${entries.length - datedCount === 1 ? ' has' : 's have'} no dated history and sort last under RECENT` : 'every mover is dated'}.`) : ''}
+      ${leadOrder.length ? `<span class="mvs-stat mvs-c-lead" title="On the ${followed.length} move${followed.length === 1 ? '' : 's'} where another book followed, which book changed its number FIRST (from the stored line history; resolution is the fetch cadence). A book that leads and is followed is setting the number - the others are copying it.${medianLag != null ? ` Median follow lag ${ageLabel(medianLag)}.` : ''}${soloCount ? ` ${soloCount} mover${soloCount === 1 ? '' : 's'} moved on one book only so far.` : ''}"><b>LEADS</b> ${leadOrder.map(([p, n]) => `<u class="lead-${p}">${statPlatLabel(p)} ${n}</u>`).join(' ')}</span>` : ''}
       ${biggest ? `<span class="mvs-top" title="Largest absolute move on the board">TOP <b>${prettyName(biggest.name)}</b> ${biggest.statLabel} ${biggest.delta > 0 ? '▲' : '▼'}${Math.abs(biggest.delta)}</span>` : ''}
     </div>
     <div class="mvs-filters">
@@ -30658,12 +30701,19 @@ function renderLineMovementSummary() {
         const ageTag = e.lastMoveAt != null
             ? `<span class="mvs-age${now - e.lastMoveAt <= MOVER_FRESH_MS ? ' fresh' : ''}" title="${e.sourcePlat} last changed ${new Date(e.lastMoveAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${now - e.lastMoveAt <= MOVER_FRESH_MS ? ' — inside the past 2 hours' : ''}">${ageLabel(now - e.lastMoveAt)}</span>`
             : '';
+        // Line leader on the row: who went first, and each follower's lag. A follower
+        // that moved the OTHER way is marked - two books disagreeing is not a lead.
+        const leadTag = e.lead && e.lead.followers.length
+            ? `<span class="mvs-lead" title="${statPlatLabel(e.lead.plat)} changed this number first (${new Date(e.lead.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}); ${e.lead.followers.map(x => x.lag < 60000 ? `${statPlatLabel(x.plat)} changed in the same fetch (a tie - no lead measurable)${x.same ? '' : ', the other way'}` : `${statPlatLabel(x.plat)} followed ${ageLabel(x.lag)} later${x.same ? '' : ' - the other way'}`).join('; ')}. Resolution is the fetch cadence.">LED <b class="lead-${e.lead.plat}">${statPlatLabel(e.lead.plat)}</b>${e.lead.followers.map(x => ` <i${x.same ? '' : ' class="contra"'}>${statPlatLabel(x.plat)} ${x.lag < 60000 ? '=' : `+${ageLabel(x.lag)}`}</i>`).join('')}</span>`
+            : e.platforms.length === 1 && e.lead
+                ? `<span class="mvs-lead solo" title="Only ${e.sourcePlat} has moved this number so far - no other book has followed (or disagreed) yet.">SOLO</span>`
+                : '';
         return `<div class="movement-summary-row ${cls}${e.heldDir ? ' is-held' : ''}" data-jump="${e.name}" title="Open fighter card">
       <span class="movement-summary-fighter">${prettyName(e.name)}</span>
       <span class="movement-summary-stat mvs-${e.stat}">${e.statLabel}</span>
       <span class="movement-summary-line">${e.sourcePlat} ${e.open}→${e.close}</span>
       <span class="movement-summary-delta ${cls}">${arrow}${Math.abs(e.delta)}</span>
-      ${sparkHtml}${ageTag}
+      ${sparkHtml}${ageTag}${leadTag}
       <span class="movement-summary-platforms">${platChips}</span>
       ${heldTag}${priceTag}${shopTag}${steamTag}${rlmTag}${slipBtn}
     </div>`;

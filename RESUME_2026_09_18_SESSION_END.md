@@ -59,6 +59,14 @@ of ALL FIGHTERS before building on any of these.
    makes. Harness: `SINCE 2026-09-17 1d · 3 NEW · 3 DROPPED · 2 MOVED`. Quiet state says
    "same board — n picks". First open on a card with no earlier snapshot shows nothing.
 
+7. **Line leader on LINE MOVERS** — `lineLeadFor(name, stat)` reads `_lineHistory.series`
+   (first point where a book's value differs from its first observed value) → per row
+   `LED UD → P6 +8h` (leading book in its own hue — the one place book colour is allowed
+   on this board; a follower that went the other way in amber; same-fetch followers are
+   `=` ties, not leads; single-book movers `SOLO`), header `LEADS UD 10 · BT 4 · P6 4`
+   over moves with a real-interval follower, median follow lag in the tooltip.
+   Resolution is the fetch cadence. Harness: 20 tagged rows, 4 ties, 1 contra.
+
 ## Shipped 09-17 (all verified live)
 GLOW-UP 397–400 (ledger CSS; next LEDGER number is **402**, resume
 `RESUME_2026_09_17_LEDGER_PASS_401.md`) · ARCHIVE open 6× faster (16a8eb6) · IF PLACED strip

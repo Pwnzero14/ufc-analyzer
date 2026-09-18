@@ -41341,6 +41341,27 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .bps-chip.flipped { border-color: rgba(var(--lg-warn), 0.45); }
 .bps-chip.flipped b, .bps-chip.flipped i { color: rgb(var(--lg-warn)); }
 body.bp-focus .bp-since { display: none !important; }
+
+/* ── Line leader (2026-09-18) ────────────────────────────────────────────────
+   Who moved first. The leading book's tag carries its own book hue (identity,
+   the one place book colour is allowed on this board: it is the subject of the
+   claim); followers in ink with their lag; a follower that went the other way
+   in the warn colour. SOLO is muted - nothing has been led yet. */
+.mvs-lead {
+  font-family: 'JetBrains Mono', monospace; font-size: 8px; letter-spacing: 0.04em;
+  color: var(--text3); white-space: nowrap; cursor: help;
+  padding: 1px 5px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.12);
+}
+.mvs-lead b { font-weight: 700; }
+.mvs-lead i { font-style: normal; color: rgba(var(--lg-ink), 0.55); }
+.mvs-lead i.contra { color: rgb(var(--lg-warn)); }
+.mvs-lead.solo { opacity: 0.55; box-shadow: none; }
+.mvs-stat.mvs-c-lead u { text-decoration: none; font-weight: 700; margin-left: 2px; }
+.lead-p6   { color: #7cc8ff; }
+.lead-ud   { color: #a7aeff; }
+.lead-pp   { color: #6fe2de; }
+.lead-betr { color: #ffb184; }
+.lead-dk   { color: #ffd280; }
 .line-cell.is-priced .line-source-tag { text-decoration: underline dotted rgba(var(--lg-warn), 0.7); text-underline-offset: 2px; }
 
 /* ═══ PICK6 METHOD OF VICTORY CELLS (2026-09-17) ═════════════════════════════
