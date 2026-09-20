@@ -42645,6 +42645,38 @@ body.bp-focus .bp-since { display: none !important; }
 .dg:has(.dg-stat[title^="Slips that"] i:hover) .dg-leg:has(.dg-killer.sole) { background-color: rgba(var(--lg-warn), 0.08); }
 .dg-stat[title^="Slips that"] i { cursor: help; }
 
+/* ═══ GLOW-UP 421 · THE DIGEST, FOURTEENTH PASS (2026-09-20) ═════════════════
+   Ten levels, JS + CSS.
+   L1  the season chip leads the rail (the rail scrolls; it sat off-screen).
+   L2  the rail fades at its right edge when more cards are past it, and
+       snaps chip by chip.
+   L3  FIGHT dividers name the bout from a fighter map - the same order in
+       both columns, the pretty spelling (O'Neill, not Oneill).
+   L4  a cashed slip shows its net (+$275), not the ticket.
+   L5  under SZN the LEGS and SLIPS head stats carry the season beside the
+       card (32/51 · szn 172/304).
+   L6  the killer line in THE READ carries the money that rode on it.
+   L7  double-click a row and its line is on the clipboard, with a ✓ flash.
+   L8  a facet filter survives a card switch.
+   L9  zebra steps aside under a filter (hidden rows broke the alternation).
+   L10 the compared card on the rail carries a VS token. */
+/* L1 · L2 · rail */
+.dg-cards { scroll-snap-type: x proximity; mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); padding-right: 48px; }
+.dg-cards .dg-card { scroll-snap-align: start; }
+.dg-cards .dg-season { margin: 0 6px 0 0; }
+/* L4 · net on a cashed slip */
+.dg-slip.cash small.pos { color: rgb(var(--lg-pos)); font-weight: 700; }
+/* L5 · season on head stats */
+.dg-szn-tok { display: none; margin-left: 5px; font-size: 7.5px; letter-spacing: 0.04em; color: var(--text3); font-weight: 500; }
+.dg.season .dg-szn-tok { display: inline; }
+/* L7 · copied flash */
+.dg-leg.copied { outline-color: rgb(var(--lg-pos)); outline-style: solid; background-color: rgba(var(--lg-pos), 0.08); }
+.dg-leg.copied .dg-name { color: rgb(var(--lg-pos)); }
+/* L9 · zebra under a filter */
+.dg.filtered .dg-leg:nth-child(even of .dg-leg) { background-color: transparent; }
+/* L10 · VS token */
+.dg-card s.vs { text-decoration: none; margin-left: 4px; padding: 0 4px; border-radius: 999px; font-size: 7.5px; font-weight: 800; letter-spacing: 0.08em; color: rgb(var(--lg-accent)); background: rgba(var(--lg-accent), 0.12); }
+
 </style>
 </head>
 <body>
