@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `9b31bf3` (+ this docs commit), `master` @ `aaedf21`,
+**Branch:** `feature/sleek-theme-v1` @ `8119a77` (+ this docs commit), `master` @ `4f2eb5e`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -87,13 +87,18 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   killer chips `szn ×n`, SZN on SIDE×STAT, THE READ "next card:" bridge (roster ∩ placed history
   — first live look needed), shift-click killer = filter, column folds, ctrl-click rail → placed
   ledger card, lit killer chips, read time on the fold note.
-- **423 seen live ✓. 424 (9b31bf3 / aaedf21), unseen:** dblclick-copy regex FIXED (421 had
+- **423 seen live ✓. 424 (9b31bf3 / aaedf21), seen live 18:06 ✓:** dblclick-copy regex FIXED (421 had
   shipped `/[" + BS + "s" + BS + "n]+/g` literally — copied lines lost B S s n +), next-card names
   drill the placed ledger (+ "none of the N fighters" line), facet label click = rate order (`%`),
   margin histogram under MISSED / HIT (≤2 ≤5 ≤10 ≤20 20+; hover lights, click keeps), money run
   on the head stat (needs 2+ money cards on one side — can't show yet), keys s/b/l/?/c, busts
   button carries −$, FIGHT dividers carry the bout's hit/n, A–Z by surname, net on the fold note.
-- **404–407 still unseen live.** Next number **425**.
+- **424 seen live ✓. 425 (8119a77 / 4f2eb5e), unseen:** rides token on rows (in n · c cashed),
+  "money by book" in CONTEXT (sums to the card net), avg clv on BEAT CLOSE, keys 1–9 → rail card
+  (the page palette owns ?/1–5 — digest handler now capture-phase with the pointer on it), season
+  ghost bars in the histogram under SZN, med beside avg, click a row's book pill / bet to filter,
+  szn tokens colour + ▲n when the card diverges ≥15 pts, legend, slips net on the SLIPS head.
+- **404–407 still unseen live.** Next number **426**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
