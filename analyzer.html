@@ -42597,6 +42597,54 @@ body.bp-focus .bp-since { display: none !important; }
 /* L9 · zebra */
 .dg-leg:nth-child(even of .dg-leg) { background-color: rgba(var(--lg-ink), 0.022); }
 
+/* ═══ GLOW-UP 420 · THE DIGEST, THIRTEENTH PASS (2026-09-20) ═════════════════
+   Ten levels, JS + CSS.
+   L1  FIGHT order on each column: rows grouped by bout with a divider per
+       bout carrying the column's count.
+   L2  BRIEF in the head: the head, the cards and THE READ stay; killers,
+       slips, facets, LAST CARD and the columns fold until it is switched
+       off. Remembered.
+   L3  THE READ states where the money went: straights against slips.
+   L4  THE READ states timing when the early and late cohorts split by 15
+       points or more.
+   L5  a season chip closes the rail: cards, legs, money across every
+       settled card.
+   L6  a slip's tooltip lists every leg with its result.
+   L7  the CSV gains a slips column: how many slips held the leg.
+   L8  shift-click ⧉ copies the brief only (head, killers, the read).
+   L9  the killed token on a row drills the parlay ledger; the rest of the
+       row still drills the placed ledger.
+   L10 hover "n one-away" in the head and only the one-away slips and the
+       legs that killed them stay lit. */
+/* L1 · fight dividers */
+.dg-grp.fightgrp { color: rgba(var(--lg-ink), 0.6); }
+.dg-grp.fightgrp b { color: rgba(var(--lg-ink), 0.85); }
+.dg-col:not([data-sort="margin"]) .dg-grp.fightgrp { display: flex; }
+/* L2 · brief */
+.dg-brief { font: inherit; font-size: 8px; letter-spacing: 0.1em; font-weight: 700; color: var(--text3); background: transparent; border: 1px solid rgba(var(--lg-ink), 0.14); border-radius: 4px; padding: 1px 6px; cursor: pointer; line-height: 1.5; margin-left: auto; }
+.dg-brief + .dg-help { margin-left: 6px; }
+.dg-help { margin-left: 6px; }
+.dg-brief:hover { color: var(--text); border-color: rgba(var(--lg-ink), 0.3); }
+.dg-brief.on { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); background: rgba(var(--lg-accent), 0.08); }
+.dg.brief .dg-legend, .dg.brief .dg-killers, .dg.brief .dg-slips, .dg.brief .dg-facets, .dg.brief .dg-prev, .dg.brief .dg-cols { display: none !important; }
+.dg.brief .dg-read { margin-bottom: 0; }
+.dg.dg-seen .dg-brief { display: none; }
+/* L5 · season chip */
+.dg-season { display: inline-flex; align-items: baseline; gap: 5px; margin-left: 6px; padding: 1px 9px; border-radius: 999px; font-size: 8.5px; letter-spacing: 0.04em; color: var(--text3); box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.18); background: rgba(var(--lg-ink), 0.05); white-space: nowrap; flex: none; cursor: help; }
+.dg-season em { font-style: normal; font-weight: 700; letter-spacing: 0.06em; color: rgba(var(--lg-ink), 0.75); }
+.dg-season b { font-weight: 800; }
+.dg-season b.pos, .dg-season u.pos { color: rgb(var(--lg-pos)); } .dg-season b.neg, .dg-season u.neg { color: rgb(var(--lg-neg)); }
+.dg-season u { text-decoration: none; font-size: 8px; font-weight: 700; }
+/* L9 · the killed token is its own target */
+.dg-killer { cursor: pointer; }
+.dg-killer:hover { text-decoration: underline dotted currentColor; text-underline-offset: 2px; }
+/* L10 · one-away hover */
+.dg:has(.dg-stat[title^="Slips that"] i:hover) .dg-slip:not(.near) { opacity: 0.35; }
+.dg:has(.dg-stat[title^="Slips that"] i:hover) .dg-slip.near { opacity: 1; box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.9), 0 0 10px -3px rgba(var(--lg-warn), 0.9); }
+.dg:has(.dg-stat[title^="Slips that"] i:hover) .dg-leg:not(:has(.dg-killer.sole)) { opacity: 0.38; }
+.dg:has(.dg-stat[title^="Slips that"] i:hover) .dg-leg:has(.dg-killer.sole) { background-color: rgba(var(--lg-warn), 0.08); }
+.dg-stat[title^="Slips that"] i { cursor: help; }
+
 </style>
 </head>
 <body>
