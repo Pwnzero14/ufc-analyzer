@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `69969ee` (+ this docs commit), `master` @ `804264c`,
+**Branch:** `feature/sleek-theme-v1` @ `9081e50` (+ this docs commit), `master` @ `74316d1`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -59,7 +59,11 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **416 (69969ee / 804264c), unseen:** SLIPS strip (20 chips on 331: 2 cash / 9 one-away / 9
   bust, ticket money), slip↔legs hover + click filter, SLIPS BY SIZE (2-LEG 2/6 · 3-LEG 0/2 ·
   4+ 0/12) and BY BOOK, rail slip counts, copy carries slips, THE READ slips line.
-- **404–407 still unseen live.** Next number **417**.
+- **416 seen live 16:35 ✓ (sticky heads + tab bars pinned mid-scroll after 410c). 417 (9081e50 /
+  74316d1), unseen:** KILLERS/SLIPS/FACETS fold (remembered), busts behind "▸ 9 busts", −$stake
+  on busts, killer named on one-away chips, rail money bars, Esc clears, print CSS, THE READ
+  above the columns, shift-click compare (VS CARD), row hover lights its facet cells.
+- **404–407 still unseen live.** Next number **418**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
