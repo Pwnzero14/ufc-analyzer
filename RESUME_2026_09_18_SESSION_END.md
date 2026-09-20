@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `e56cecd` (+ this docs commit), `master` @ `e0f703c`,
+**Branch:** `feature/sleek-theme-v1` @ `144326d` (+ this docs commit), `master` @ `5cd6038`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -75,7 +75,11 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   e0f703c), unseen:** FIGHT order with bout dividers, BRIEF mode, money split + timing lines in
   THE READ, season chip on the rail, full slip tooltips, CSV slips column, shift-click ⧉ brief,
   killed-token → parlay drill, "n one-away" hover.
-- **404–407 still unseen live.** Next number **421**.
+- **420 seen live 17:13 ✓. 421 (144326d / 5cd6038), unseen:** season chip leads the rail (fade +
+  snap), consistent pretty bout labels in FIGHT order, net on cashed slips, SZN on head stats,
+  killer $ in THE READ, double-click row copies it, facet filter survives a card switch, zebra
+  off under filter, VS token on the compared chip.
+- **404–407 still unseen live.** Next number **422**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
