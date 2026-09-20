@@ -14955,6 +14955,12 @@ function ledgerFacetKey(s) {
 // GLOW-UP 375 L9 — a rail-sized event name. "UFC Fight Night: Hooker vs.
 // Parnasse" → "Hooker vs. Parnasse"; "UFC 331: Van vs. Pantoja 2" → "331 · Van
 // vs. Pantoja 2". The prefix is what every card shares, so it carries nothing.
+// One book → identity class for every ledger surface (the parlay card used to
+// carry this inline). Raw store keys or display labels both resolve.
+function ledgerBookClass(book) {
+    const k = String(book || '').toLowerCase().replace(/\s+/g, '');
+    return k === 'pick6' || k === 'p6' ? 'bk-p6' : k === 'underdog' || k === 'ud' ? 'bk-ud' : k === 'prizepicks' || k === 'pp' ? 'bk-pp' : k === 'betr' ? 'bk-betr' : k.startsWith('draftkings') || k === 'dk' ? 'bk-dk' : '';
+}
 function ledgerJumpLabel(evKey) {
     // The ledger key is the LOWERCASED event name, so the rail re-cases it for
     // display: initial caps on every word, "vs." left alone.
@@ -17715,7 +17721,7 @@ async function renderArchivePanel(container) {
                 }
                 const bs = boardSide.get(`${normalizeName(r.name)?.toLowerCase() || r.name.toLowerCase()}|${r.source}`);
                 const board = !bs ? null : bs === String(r.dir).toLowerCase() ? 'with' : 'against';
-                return { name: r.name, dir: String(r.dir).toUpperCase(), source: String(r.source), statLabel: String(r.statLabel || r.source).toUpperCase(), line, actual, margin, outcome: l.outcome, book: String(r.bookLabel || r.book || ''), clv, board };
+                return { name: r.name, dir: String(r.dir).toUpperCase(), source: String(r.source), statLabel: String(r.statLabel || r.source).toUpperCase(), line, actual, margin, outcome: l.outcome, book: String(r.bookLabel || r.book || ''), bk: ledgerBookClass(String(r.book || r.bookLabel || '')), clv, board };
             });
             return { evKey: e.evKey, at, legs };
         })();
@@ -18801,7 +18807,7 @@ async function renderArchivePanel(container) {
                 // surface every parlay you have exposure to them in, not just slips where
                 // they happen to be the first leg.
                 const slipSearchKey = ledgerSearchKey(p.legs.map(x => `${x.fighter} ${x.opponent || ''}`).join(' '));
-                return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${p.legs[0]?.bookLabel ? `<span class="plp-book ${(() => { const k = String(p.legs[0]?.book || '').toLowerCase(); return k === 'pick6' ? 'bk-p6' : k === 'underdog' ? 'bk-ud' : k === 'prizepicks' ? 'bk-pp' : k === 'betr' ? 'bk-betr' : k.startsWith('draftkings') || k === 'dk' ? 'bk-dk' : ''; })()}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
+                return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
             }).join('');
             const evCashed = slipOutcomes.filter(o => o === 'hit').length;
             const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -20402,14 +20408,15 @@ async function renderArchivePanel(container) {
             // line) must not inherit the chip.
             const want = `${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel}`.toUpperCase();
             const killer = slips?.killers.find(k => areSameFighter(k.fighter, l.name) && k.label.toUpperCase() === want);
-            return `<div class="dg-leg ${l.outcome}">
+            const isClose = l.margin != null && Math.abs(l.margin) <= 2;
+            return `<div class="dg-leg ${l.outcome}${isClose ? ' close' : ''}${l.bk ? ` ${l.bk}` : ''}">
         <b class="dg-name">${prettyName(l.name)}</b>
-        <span class="dg-bet"><i class="${l.dir === 'OVER' ? 'ov' : 'un'}">${l.dir === 'OVER' ? '▲' : '▼'}</i> ${l.statLabel} ${l.line != null ? fmtN(l.line) : '—'}${u}</span>
+        <span class="dg-bet st-${l.source}"><i class="${l.dir === 'OVER' ? 'ov' : 'un'}">${l.dir === 'OVER' ? '▲' : '▼'}</i> <em>${l.statLabel}</em> ${l.line != null ? fmtN(l.line) : '—'}${u}</span>
         <span class="dg-act" title="Actual against your ${l.dir} ${l.line ?? '—'}${u}">${l.actual != null ? fmtN(l.actual) : '—'}${u}${l.margin != null ? ` <em class="${l.margin >= 0 ? 'pos' : 'neg'}">${l.margin >= 0 ? '+' : '−'}${fmtN(Math.abs(l.margin))}</em>` : ''}</span>
-        <span class="dg-book">${l.book}</span>
+        <span class="dg-book${l.bk ? ` ${l.bk}` : ''}">${l.book}</span>
         ${l.clv != null ? `<span class="dg-clv ${l.clv > 0 ? 'pos' : 'neg'}" title="Your entry against the close: the line moved ${l.clv > 0 ? 'toward' : 'against'} your side by ${fmtN(Math.abs(l.clv))}${u}.">clv ${l.clv > 0 ? '+' : '−'}${fmtN(Math.abs(l.clv))}</span>` : ''}
         ${l.board ? `<span class="dg-board ${l.board}" title="${l.board === 'with' ? 'The closing Best Picks board had this side too.' : 'The closing Best Picks board leaned the OTHER side.'}">${l.board === 'with' ? 'board ✓' : 'board ✗'}</span>` : ''}
-        ${killer ? `<span class="dg-killer" title="This leg busted ${killer.busted} slip${killer.busted === 1 ? '' : 's'}${killer.sole ? `, ${killer.sole} of them as the ONLY miss` : ''}${killer.dollarsKnown && killer.dollars ? ` — $${fmtMoney(killer.dollars)} riding on it` : ''}.">killed ${killer.busted}${killer.sole ? ` · ${killer.sole} sole` : ''}</span>` : ''}
+        ${killer ? `<span class="dg-killer${killer.sole ? ' sole' : ''}" title="This leg busted ${killer.busted} slip${killer.busted === 1 ? '' : 's'}${killer.sole ? `, ${killer.sole} of them as the ONLY miss` : ''}${killer.dollarsKnown && killer.dollars ? ` — $${fmtMoney(killer.dollars)} riding on it` : ''}.">killed ${killer.busted}${killer.sole ? ` <u>${killer.sole} sole</u>` : ''}</span>` : ''}
       </div>`;
         };
         const misses = legs.filter(l => l.outcome === 'miss').sort((a, b) => (b.margin ?? 0) - (a.margin ?? 0));
@@ -20417,27 +20424,47 @@ async function renderArchivePanel(container) {
         const head = [
             `<span class="dg-stat" title="Placed legs on this card that hit, of all settled."><b class="${hitN * 2 >= legs.length ? 'pos' : 'neg'}">${hitN}/${legs.length}</b> LEGS <i>${pct(hitN, legs.length)}</i></span>`,
             slips && slips.slips - slips.voided > 0 ? `<span class="dg-stat" title="Slips that cashed, of settled slips (voids excluded).${slips.near ? ` ${slips.near} bust${slips.near === 1 ? '' : 's'} missed by exactly one leg.` : ''}"><b class="${slips.cashed * 3 >= (slips.slips - slips.voided) ? 'pos' : 'neg'}">${slips.cashed}/${slips.slips - slips.voided}</b> SLIPS${slips.near ? ` <i>${slips.near} one-away</i>` : ''}</span>` : '',
-            staked > 0 ? `<span class="dg-stat" title="Stake across straight bets and slips on this card, and the settled net (projections where no return was recorded — see the ledgers)."><b class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))}</b> on $${fmtMoney(staked)}</span>` : '',
+            staked > 0 ? `<span class="dg-stat" title="Stake across straight bets and slips on this card, and the settled net (projections where no return was recorded — see the ledgers). ROI = net over stake."><b class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))}</b> on $${fmtMoney(staked)}<i class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}${Math.round(Math.abs(net) / staked * 100)}%</i></span>` : '',
             clvN ? `<span class="dg-stat" title="Legs where the line moved enough to measure (≥0.5, close found): your entry beat the close on ${clvBeat}."><b>${clvBeat}/${clvN}</b> BEAT CLOSE</span>` : '',
-            withL.length + agL.length ? `<span class="dg-stat" title="Legs the closing Best Picks board agreed with (WITH) vs leaned the other way on (AGAINST), and how each cohort did. If AGAINST out-hits WITH, your overrides earned their keep this card."><b>${withHit}/${withL.length}</b> WITH · <b>${agHit}/${agL.length}</b> AGAINST</span>` : '',
+            withL.length + agL.length ? (() => {
+                const wr = withL.length ? withHit / withL.length : null, ar = agL.length ? agHit / agL.length : null;
+                const verdict = wr != null && ar != null && agL.length >= 3 ? (ar > wr ? 'override-paid' : wr > ar ? 'board-right' : '') : '';
+                const tail = verdict === 'override-paid' ? ' AGAINST out-hit WITH — your overrides earned their keep this card.' : verdict === 'board-right' ? ' WITH out-hit AGAINST — the board was the better guide this card.' : '';
+                return `<span class="dg-stat${verdict ? ` ${verdict}` : ''}" title="Legs the closing Best Picks board agreed with (WITH) vs leaned the other way on (AGAINST), and how each cohort did.${tail}"><b>${withHit}/${withL.length}</b> WITH · <b>${agHit}/${agL.length}</b> AGAINST</span>`;
+            })() : '',
             closeN ? `<span class="dg-stat" title="Legs decided inside two points either way — the read was right and the number was the whole difference."><b>${closeN}</b> CLOSE</span>` : '',
         ].filter(Boolean).join('');
         const killers = slips?.killers.filter(k => k.busted > 1 || k.sole) || [];
         const killersHtml = killers.length
-            ? `<div class="dg-killers"><span class="dg-sub">KILLERS</span>${killers.slice(0, 6).map(k => `<span class="dg-kchip" title="${k.label} — busted ${k.busted} slip${k.busted === 1 ? '' : 's'}${k.sole ? `, ${k.sole} as the only miss` : ''}${k.dollarsKnown && k.dollars ? `, $${fmtMoney(k.dollars)} staked on those` : ''}.">${prettyName(k.fighter)} <i>${k.label}</i> <b>×${k.busted}</b></span>`).join('')}</div>`
+            ? `<div class="dg-killers"><span class="dg-sub">KILLERS</span>${killers.slice(0, 6).map(k => `<span class="dg-kchip" title="${k.label} — busted ${k.busted} slip${k.busted === 1 ? '' : 's'}${k.sole ? `, ${k.sole} as the only miss` : ''}${k.dollarsKnown && k.dollars ? `, $${fmtMoney(k.dollars)} staked on those` : ''}.">${prettyName(k.fighter)} <i>${k.label.replace(/^O /, '<em class="ov">▲</em> ').replace(/^U /, '<em class="un">▼</em> ')}</i> <b>×${k.busted}</b>${k.sole ? `<u>${k.sole} sole</u>` : ''}</span>`).join('')}</div>`
             : '';
         const when = d.at ? new Date(d.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+        // Column footers: the column by stat, largest first — the digest's own
+        // BUSTED BY, for legs instead of slips, and for the hits too.
+        const byStat = (rows) => {
+            if (!rows.length)
+                return '';
+            const m = new Map();
+            for (const l of rows) {
+                const c = m.get(l.statLabel) || { n: 0, src: l.source };
+                c.n++;
+                m.set(l.statLabel, c);
+            }
+            const parts = [...m.entries()].sort((a, b) => b[1].n - a[1].n).map(([k, c]) => `<span class="st-${c.src}"><em>${k}</em> <b>${c.n}</b></span>`);
+            return `<div class="dg-col-foot" title="This column by stat, largest first.">${parts.join('')}</div>`;
+        };
+        const foldNote = `<span class="dg-fold" title="What the folded digest holds: killers named, legs missed."><b>${missN}</b> missed · <b>${(slips?.killers || []).filter(k => k.busted > 1 || k.sole).length}</b> killers</span>`;
         return `<div class="dg${isNew ? ' is-new' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}">
       <div class="dg-head">
-        <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${d.evKey}${when ? ` · ${when}` : ''}</em></span>
-        ${head}
+        <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}</em></span>
+        ${head}${foldNote}
         <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
       </div>
       <div class="dg-body">
         ${killersHtml}
         <div class="dg-cols">
-          <div class="dg-col"><div class="dg-sub miss">MISSED <b>${missN}</b></div>${misses.map(legRow).join('') || '<div class="dg-none">none</div>'}</div>
-          <div class="dg-col"><div class="dg-sub hit">HIT <b>${hitN}</b></div>${hitsL.map(legRow).join('') || '<div class="dg-none">none</div>'}</div>
+          <div class="dg-col"><div class="dg-sub miss">MISSED <b>${missN}</b></div>${misses.map(legRow).join('') || '<div class="dg-none">none</div>'}${byStat(misses)}</div>
+          <div class="dg-col"><div class="dg-sub hit">HIT <b>${hitN}</b></div>${hitsL.map(legRow).join('') || '<div class="dg-none">none</div>'}${byStat(hitsL)}</div>
         </div>
       </div>
     </div>`;

@@ -41936,6 +41936,88 @@ body.bp-focus .bp-since { display: none !important; }
 .mp-payoff:not(:has(.mp-payoff-in input:placeholder-shown)) .mp-payoff-in input { border-color: rgba(var(--lg-accent), 0.45); }
 .mp-band-2nd i { text-decoration: underline dashed rgba(var(--lg-accent), 0.5); text-underline-offset: 2px; }
 
+/* ═══ GLOW-UP 408 · THE DIGEST, SECOND PASS (2026-09-20) ═════════════════════
+   Ten levels, JS + CSS, after the first live look at the 331 digest. 403 gave
+   it the stat deck and the verdict rows; this pass gives it the identities
+   the rest of the page already speaks (book hue, stat hue, cased names) and
+   the reads the head was computing but not stating. No new colour meaning:
+   book identity uses the ledgers' --book-* tokens, stat identity the board's
+   --stat-* tokens, pos/neg stay direction and outcome, warn stays caution.
+   No new pseudo-elements.
+   L1  the card name is cased like the ledger rail (ledgerJumpLabel), not the
+       lowercased store key - "331 · Van vs. Pantoja 2", not "ufc 331: van...".
+   L2  the money hero carries its ROI as a signed token beside the stake.
+   L3  book identity on every row: the book name in its --book-* colour, the
+       same hue the ledgers and the parlay cards use for that book.
+   L4  stat identity on every row: the stat label in its --stat-* colour, the
+       board's own hue for FP / SS / TD / FT / CTRL.
+   L5  CLOSE rows (decided inside two points) carry a dotted underline on the
+       margin, and the CLOSE head stat lights them on hover - the last cohort
+       the 403 reverse map could not reach without a class.
+   L6  WITH · AGAINST states its verdict: when the AGAINST cohort out-hits the
+       WITH cohort (≥3 legs against) the stat takes a pos ring - the overrides
+       earned their keep; when WITH wins, a quiet ink ring.
+   L7  column footers: each column by stat, largest first, in the stat hue -
+       the digest's own BUSTED BY, for legs.
+   L8  killers: the side as a direction glyph in the direction colour, and a
+       visible "n sole" token on chips and rows that carried a slip alone.
+   L9  the killers strip and the two column heads share one label style; the
+       row's killer token aligns as a column, sole tokens in warn.
+   L10 the folded strip says what it holds: "19 missed · 6 killers" appears
+       only when the digest is read, beside the money. */
+/* L1 · cased name */
+.dg-title em { letter-spacing: 0.04em; }
+/* L2 · ROI token */
+.dg-stat[title^="Stake across"] i { margin-left: 5px; font-size: 9px; font-weight: 700; letter-spacing: 0.02em; padding: 0 5px; border-radius: 999px; }
+.dg-stat[title^="Stake across"] i.pos { color: rgb(var(--lg-pos)); background: rgba(var(--lg-pos), 0.12); }
+.dg-stat[title^="Stake across"] i.neg { color: rgb(var(--lg-neg)); background: rgba(var(--lg-neg), 0.12); }
+/* L3 · book identity */
+.dg-book.bk-p6   { color: var(--book-p6); }
+.dg-book.bk-ud   { color: var(--book-ud); }
+.dg-book.bk-pp   { color: var(--book-pp); }
+.dg-book.bk-betr { color: var(--book-betr); }
+.dg-book.bk-dk   { color: var(--book-dk); }
+.dg-book { opacity: 0.85; letter-spacing: 0.04em; min-width: 58px; }
+/* L4 · stat identity */
+.dg-bet em { text-decoration: none; letter-spacing: 0.04em; font-size: 8.5px; }
+.dg-bet.st-fp em    { color: var(--stat-fp); }
+.dg-bet.st-ss em, .dg-bet.st-ss_r1 em { color: var(--stat-ss); }
+.dg-bet.st-td em    { color: var(--stat-td); }
+.dg-bet.st-ft em    { color: var(--stat-ft); }
+.dg-bet.st-ctrl em, .dg-bet.st-kd em, .dg-bet.st-ko em, .dg-bet.st-sub em { color: var(--stat-ctrl); }
+/* L5 · CLOSE rows + the CLOSE cohort hover */
+.dg-leg.close .dg-act em { text-decoration: underline dotted currentColor; text-underline-offset: 2px; }
+.dg:has(.dg-stat[title^="Legs decided"]:hover) .dg-leg:not(.close) { opacity: 0.38; }
+.dg:has(.dg-stat[title^="Legs decided"]:hover) .dg-leg.close { background-color: rgba(var(--lg-accent), 0.07); }
+/* L6 · WITH · AGAINST verdict */
+.dg-stat.override-paid { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.45); background: rgba(var(--lg-pos), 0.06); }
+.dg-stat.override-paid b + b { color: rgb(var(--lg-pos)); }
+.dg-stat.board-right { box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.18); }
+.dg-stat.board-right b:first-child { color: rgb(var(--lg-ink)); }
+/* L7 · column footers */
+.dg-col-foot { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; padding: 4px 6px 2px; border-top: 1px dashed rgba(var(--lg-ink), 0.12); font-size: 8.5px; letter-spacing: 0.04em; color: var(--text3); cursor: help; }
+.dg-col-foot span { display: inline-flex; align-items: baseline; gap: 3px; }
+.dg-col-foot em { text-decoration: none; }
+.dg-col-foot b { font-weight: 800; color: rgb(var(--lg-ink)); }
+.dg-col-foot .st-fp em { color: var(--stat-fp); }
+.dg-col-foot .st-ss em, .dg-col-foot .st-ss_r1 em { color: var(--stat-ss); }
+.dg-col-foot .st-td em { color: var(--stat-td); }
+.dg-col-foot .st-ft em { color: var(--stat-ft); }
+.dg-col-foot .st-ctrl em, .dg-col-foot .st-kd em, .dg-col-foot .st-ko em, .dg-col-foot .st-sub em { color: var(--stat-ctrl); }
+/* L8 · killers: direction glyph + sole token */
+.dg-kchip i em { font-style: normal; font-weight: 700; margin-right: 1px; }
+.dg-kchip i em.ov { color: rgb(var(--lg-pos)); }
+.dg-kchip i em.un { color: rgb(var(--lg-neg)); }
+.dg-kchip u, .dg-killer u { text-decoration: none; margin-left: 4px; padding: 0 4px; border-radius: 999px; font-size: 7.5px; letter-spacing: 0.06em; color: rgb(var(--lg-warn)); background: rgba(var(--lg-warn), 0.12); box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.4); }
+/* L9 · one label style, the killer token as a column */
+.dg-sub, .dg-killers > .dg-sub { font-size: 8px; letter-spacing: 0.14em; }
+.dg-killer { min-width: 96px; text-align: right; }
+.dg-killer.sole { color: rgb(var(--lg-warn)); }
+/* L10 · the folded strip */
+.dg-fold { display: none; font-size: 8.5px; letter-spacing: 0.06em; color: var(--text3); white-space: nowrap; cursor: help; }
+.dg-fold b { color: rgba(var(--lg-ink), 0.8); font-weight: 700; }
+.dg.dg-seen .dg-fold { display: inline-flex; gap: 3px; align-items: baseline; }
+
 </style>
 </head>
 <body>
