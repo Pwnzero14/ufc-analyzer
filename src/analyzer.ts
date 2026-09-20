@@ -34753,15 +34753,21 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.classList.add('loading');
   setTimeout(() => document.body.classList.remove('loading'), 1000);
 
-  // Enhanced scroll effects
+  // GLOW-UP 410c: the "enhanced scroll effect" is off. It toggled body.scrolling
+  // on every scroll event, and the rule behind it put a FILTER on the document
+  // root for the duration of every scroll - the whole page re-rasterised through
+  // brightness(1.02) on every scrolled frame, composited scrolling was lost, and
+  // sticky chrome painted a beat late (the tab bars and the digest's column heads
+  // were missing from a mid-scroll screenshot). The listener stays here, gated.
+  const SCROLL_CLASS_ENABLED = false;
   let scrollTimeout: ReturnType<typeof setTimeout>;
-  window.addEventListener('scroll', () => {
+  if (SCROLL_CLASS_ENABLED) window.addEventListener('scroll', () => {
     document.body.classList.add('scrolling');
     clearTimeout(scrollTimeout);
     scrollTimeout = setTimeout(() => {
       document.body.classList.remove('scrolling');
     }, 150);
-  });
+  }, { passive: true });
 });
 
 // Keyboard shortcuts for power users
