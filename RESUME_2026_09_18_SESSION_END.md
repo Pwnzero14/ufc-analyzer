@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `b55bd14` (+ this docs commit), `master` @ `82263cc`,
+**Branch:** `feature/sleek-theme-v1` @ `69969ee` (+ this docs commit), `master` @ `804264c`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -52,7 +52,14 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   cell — UD szn 57/93 matches the ledger), ←/→ switch cards, filtered heads "n of m", THE READ
   "worked:" line, ⤓ CSV of the card's legs, one-line scrollable rail, cell tooltips list legs,
   sort persists across cards.
-- **404–407 still unseen live.** Next number **416**.
+- **415 seen live 16:12 ✓. 410c (030641c):** `body.scrolling { filter: brightness(1.02) }` — a
+  FILTER ON THE DOCUMENT ROOT during every scroll — removed (listener gated). Found from a
+  mid-scroll screenshot where every sticky element (tab bars + digest heads) was missing at
+  once. Likely a large share of the fight-week jank.
+- **416 (69969ee / 804264c), unseen:** SLIPS strip (20 chips on 331: 2 cash / 9 one-away / 9
+  bust, ticket money), slip↔legs hover + click filter, SLIPS BY SIZE (2-LEG 2/6 · 3-LEG 0/2 ·
+  4+ 0/12) and BY BOOK, rail slip counts, copy carries slips, THE READ slips line.
+- **404–407 still unseen live.** Next number **417**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
