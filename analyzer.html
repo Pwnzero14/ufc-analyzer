@@ -42815,6 +42815,39 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-slips > .dg-sub u.pos { color: rgb(var(--lg-pos)); }
 .dg-slips > .dg-sub u.neg { color: rgb(var(--lg-neg)); }
 
+/* ═══ GLOW-UP 426 · THE DIGEST, NINETEENTH PASS (2026-09-20) ═════════════════
+   Ten levels, JS + CSS.
+   L1  shift-click a second facet cell to narrow: parts joined by &&, every
+       part must hold; the FACETS head lists them (A + B).
+   L2  wasted hits: a hit whose slips all busted on another leg carries an
+       amber "wasted" token and a line in HURT (lights and filters).
+   L3  THE READ says what the one-away slips would have paid.
+   L4  the LAST CARD / VS CARD row opens that card.
+   L5  BY MOVE SIZE facet: 5+ toward · <5 toward · against (when 3+ big moves).
+   L6  the money-by-book line lights and filters each book.
+   L7  a timing token on each row (4d+, 2-3d, 1d, day-of); click to filter.
+   L8  the WITH · AGAINST tooltip names the AGAINST legs.
+   L9  the legend names the new tokens.
+   L10 slip chips carry their legs as dots, hits filled, in order. */
+/* L2 · wasted */
+.dg-leg .dg-rides.wasted { color: var(--amber, #e0a52d); }
+.dg-leg .dg-rides s { text-decoration: none; margin-left: 3px; font-weight: 600; }
+/* L4 · prev row opens */
+.dg-prev[data-dg-open] { cursor: pointer; }
+.dg-prev[data-dg-open]:hover { outline: 1px solid rgba(var(--lg-accent), 0.45); outline-offset: 2px; border-radius: 6px; }
+/* L6 · book tokens in the read */
+.dg-read .dg-bkm { display: inline; }
+/* L7 · timing token */
+.dg-leg .dg-when { font-size: 7.5px; letter-spacing: 0.06em; color: var(--text3); border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; padding: 0 5px; cursor: pointer; white-space: nowrap; }
+.dg-leg .dg-when:hover { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); }
+.dg.dense .dg-when { display: none; }
+/* L10 · slip dots */
+.dg-slip s.dots { display: inline-flex; gap: 2px; margin-left: 5px; text-decoration: none; vertical-align: middle; }
+.dg-slip s.dots i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; border: 1px solid currentColor; opacity: 0.8; box-sizing: border-box; }
+.dg-slip s.dots i.hit { background: rgb(var(--lg-pos)); border-color: rgb(var(--lg-pos)); }
+.dg-slip s.dots i.miss { border-color: rgb(var(--lg-neg)); }
+.dg-slip s.dots i.pending { border-style: dashed; }
+
 </style>
 </head>
 <body>
