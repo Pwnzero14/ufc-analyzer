@@ -1,4 +1,30 @@
-# RESUME — session close 2026-09-18 (evening, UI passes 403–405) · next session starts HERE
+# RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
+
+## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
+**Branch:** `feature/sleek-theme-v1` @ `d8f35c1` (+ this docs commit), `master` @ `199e7f0`
+(--no-ff), both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
+Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
+- **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
+  2/20, 9 one-away); 27/29 beat the close; **4/11 WITH · 5/5 AGAINST** — every override hit;
+  killers FP both sides (O'Neill U 85.5 ×3 → 90.4 on an R1 sub, Shahbazyan O 73.5 ×3 → 71.5,
+  Baraniewski O ×4 → 44, Choi O 87.5 ×2 → 8); Shahbazyan middle SPLIT (UD U 90.99 cashed) →
+  middles 1/13. **First KO/SUB settle graded right** (Pantoja SUB O 0.5 → 0 MISS). KD legs graded.
+- Learning cycle run, 331 lines cleared, backup 18:43 (post-settle). Digest named 331 ✓ NEW.
+- **MODEL v49 (83d3320 / d5072a0):** `FP_ML_SHADE_K_HISTORY` 25 → 30. 331 vs posted lines with the
+  live shade: fav −2.0 (n=12) vs dog +8.1 (n=10), gap 10 (> the ≥8 one-card rule, ~1.8 SE);
+  replay last 10 cycles n=214: MAE flat K=30–40, gap crosses zero ≈34. Debut 50 / cap 15 kept.
+  **Next check after Rosas–Barcelos settles: fav/dog gap at K=30 on two v47+ cards.**
+- **Two stale premises corrected in memory:** FP thin-history shrinkage already shipped as v45
+  (lean engine) — the OPEN item is the PREDICTOR's n<3 rows at −13 vs the line (needs the
+  harness). `dev/fp_moneyline_residual.js` REPLAY stacks K on the live shade for v47+ rows —
+  strip it before the next retune.
+- **403 seen live (digest renders as designed) → GLOW-UP 408 (d8f35c1 / 199e7f0), JS+CSS, ten
+  levels:** cased title via `ledgerJumpLabel`, ROI token, book hue (`ledgerBookClass`, shared with
+  the parlay card), stat hue, `.dg-leg.close` + CLOSE hover, `override-paid` / `board-right` ring
+  on WITH·AGAINST, column footers by stat, killer glyphs + `n sole` tokens, `.dg-fold` note.
+  **Seen live 14:56 — one defect: stat labels render italic (em default; fix = font-style normal).**
+- **404–407 still unseen live.** Next number **409**.
+
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
 (--no-ff), both == origin, tree clean. Supersedes the 18:45 header below (same day). **Model:** `MODEL_VERSION = 48` (KO/SUB leans).
