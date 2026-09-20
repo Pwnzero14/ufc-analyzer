@@ -42312,6 +42312,68 @@ body.bp-focus .bp-since { display: none !important; }
 /* L10 · fold note read */
 .dg-fold em { font-style: normal; color: rgba(var(--lg-ink), 0.6); }
 
+/* ═══ GLOW-UP 414 · THE DIGEST, SEVENTH PASS (2026-09-20) ════════════════════
+   Ten levels, JS + CSS. The digest stops being one card: every settled card
+   is a digest, a rail switches between them in place, and the facets can
+   filter as well as light. Same vocabulary.
+   L1  the facet grid pairs on purpose: fighter and fight full-width at the
+       top, then BOOK | SIDE, STAT | TIMING, BOARD | CLOSE.
+   L2  click a facet cell and only its rows stay (the rest fold away); a
+       ✕ n of m chip clears it; hover still previews on top of a filter.
+   L3  the head stats LEGS, SLIPS and BEAT CLOSE carry the same rate bar the
+       cells do.
+   L4  THE READ gains a line for the two biggest facet movers vs the card
+       before (10+ points, 3+ legs on both cards).
+   L5  rows name the opponent, muted, after the fighter; hidden under SLIM.
+   L6  the MISSED / HIT heads stick under the sub-nav while their column
+       scrolls (no overflow ancestor clips the digest - measured), so the
+       sort buttons stay in reach on a 32-row column.
+   L7  the card rail: every settled card, newest first, hit/legs on each,
+       the unread one dotted; click reads that card's digest without
+       re-rendering ARCHIVE. Its LAST CARD and trends are relative to it.
+   L8  an older card is never NEW and never folds: no tag, no ✓ read, the
+       legend stays hidden.
+   L9  the rail's current card is ringed; the newest carries the NEW dot
+       until read.
+   L10 the digest's bindings are re-entrant (bindDigest), so a switched
+       card keeps every hover, drill, sort, fold and filter. */
+/* L1 · pairing */
+.dg-facet[data-facet="f"] { order: 0; } .dg-facet[data-facet="fight"] { order: 1; }
+.dg-facet[data-facet="bk"] { order: 2; } .dg-facet[data-facet="side"] { order: 3; }
+.dg-facet[data-facet="stat"] { order: 4; } .dg-facet[data-facet="timing"] { order: 5; }
+.dg-facet[data-facet="board"] { order: 6; } .dg-facet[data-facet="clv"] { order: 7; }
+/* L2 · click-to-filter */
+.dg-leg.f-out { display: none; }
+.dg-cell.f-on { box-shadow: inset 0 0 0 1px rgb(var(--lg-accent)), 0 0 10px -3px rgba(var(--lg-accent), 0.9); }
+.dg-filter-clear { order: 8; grid-column: 1 / -1; justify-self: start; display: none; font: inherit; font-size: 8px; letter-spacing: 0.08em; font-weight: 700; color: rgb(var(--lg-accent)); background: rgba(var(--lg-accent), 0.08); border: 1px solid rgba(var(--lg-accent), 0.4); border-radius: 999px; padding: 1px 8px; cursor: pointer; }
+.dg.filtered .dg-filter-clear { display: inline-flex; }
+.dg.filtered .dg-grp, .dg.filtered .dg-read { opacity: 0.55; }
+/* L3 · head bars */
+.dg-stat.has-bar { background-image: linear-gradient(90deg, rgba(var(--lg-ink), 0.18) 0, rgba(var(--lg-ink), 0.18) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat; }
+.dg-stat.has-bar:has(> b.pos) { background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.6) 0, rgba(var(--lg-pos), 0.6) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); }
+.dg-stat.has-bar:has(> b.neg) { background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.6) 0, rgba(var(--lg-neg), 0.6) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); }
+.dg-stat.has-bar:has(> b.pos), .dg-stat.has-bar:has(> b.neg) { background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat; }
+/* L5 · opponent */
+.dg-opp { margin-left: 5px; font-family: 'JetBrains Mono', monospace; font-size: 8px; font-weight: 500; letter-spacing: 0.02em; color: var(--text3); }
+.dg.dense .dg-opp { display: none; }
+/* L6 · sticky heads */
+.dg-col { position: relative; }
+.dg-col > .dg-sub { position: sticky; top: var(--dg-sticky-top, 96px); z-index: 2; background: color-mix(in srgb, var(--bg2, #0a0f1c) 96%, transparent); padding: 3px 0; margin-bottom: 2px; box-shadow: 0 6px 8px -8px rgba(0, 0, 0, 0.6); }
+/* L7 · L9 · the card rail */
+.dg-cards { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 8px 0 6px; }
+.dg-cards > .dg-sub { margin: 0 4px 0 0; min-width: 76px; }
+.dg-card { position: relative; font: inherit; font-size: 8.5px; letter-spacing: 0.04em; color: var(--text3); background: rgba(var(--lg-ink), 0.035); border: 1px solid rgba(var(--lg-ink), 0.1); border-radius: 999px; padding: 1px 9px; cursor: pointer; display: inline-flex; align-items: baseline; gap: 5px; transition: border-color 140ms ease, color 140ms ease; }
+.dg-card b { font-weight: 800; color: rgb(var(--lg-ink)); }
+.dg-card b.pos { color: rgb(var(--lg-pos)); } .dg-card b.neg { color: rgb(var(--lg-neg)); }
+.dg-card:hover { color: var(--text); border-color: rgba(var(--lg-ink), 0.3); }
+.dg-card.on { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.6); background: rgba(var(--lg-accent), 0.08); }
+.dg-card.unread { padding-left: 14px; }
+.dg-card.unread { background-image: radial-gradient(circle, rgb(var(--lg-accent)) 0 2px, transparent 2.5px); background-size: 6px 6px; background-position: 5px 50%; background-repeat: no-repeat; }
+/* L8 · older cards */
+.dg.is-old .dg-ack, .dg.is-old .dg-legend, .dg.is-old .dg-fold { display: none; }
+.dg.is-old { border-color: rgba(var(--lg-ink), 0.14); box-shadow: none; }
+.dg.is-old .dg-title { color: rgba(var(--lg-ink), 0.7); }
+
 </style>
 </head>
 <body>
