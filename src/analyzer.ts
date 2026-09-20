@@ -20672,7 +20672,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const kKey = `${(normalizeName(l.name) || l.name).toLowerCase()}|${want}`;
       const fKey = (normalizeName(l.name) || l.name).toLowerCase();
       return `<div class="dg-leg ${l.outcome}${isClose ? ' close' : ''}${l.bk ? ` ${l.bk}` : ''}" data-k="${kKey.replace(/"/g, '&quot;')}" data-f="${fKey.replace(/"/g, '&quot;')}" data-bk="${l.bk}" data-side="${l.dir === 'OVER' ? 'over' : 'under'}" data-stat="${l.source}" data-board="${l.board || 'off'}" data-timing="${l.timing || ''}" data-clv="${l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none'}" data-fight="${l.fight.replace(/"/g, '&quot;')}" data-grp="${isClose ? 'close' : 'wide'}" style="--m:${mBar.toFixed(2)}">
-        <b class="dg-name">${prettyName(l.name)}${l.opp ? `<span class="dg-opp">vs ${l.opp}</span>` : ''}</b>
+        <b class="dg-name" title="${(() => { const h = _placedHistory.get((normalizeName(l.name) || l.name).toLowerCase()); if (!h || !h.length) return `${prettyName(l.name)} — your first settled leg on them.`; const hits = h.filter(x => x.outcome === 'hit').length; const cards = new Set(h.map(x => x.evKey)).size; return `${prettyName(l.name)} — your record with them: ${hits} of ${h.length} legs hit across ${cards} card${cards === 1 ? '' : 's'}.`; })().replace(/"/g, '&quot;')}">${prettyName(l.name)}${l.opp ? `<span class="dg-opp">vs ${l.opp}</span>` : ''}</b>
         <span class="dg-bet st-${l.source}"><i class="${l.dir === 'OVER' ? 'ov' : 'un'}">${l.dir === 'OVER' ? '▲' : '▼'}</i> <em>${l.statLabel}</em> ${l.line != null ? fmtN(l.line) : '—'}${u}</span>
         <span class="dg-act" title="Actual against your ${l.dir} ${l.line ?? '—'}${u}"><b class="v">${l.actual != null ? fmtN(l.actual) : '—'}${u}</b>${l.margin != null ? `<em class="${l.margin >= 0 ? 'pos' : 'neg'}">${l.margin >= 0 ? '+' : '−'}${fmtN(Math.abs(l.margin))}</em>` : ''}</span>
         <span class="dg-book${l.bk ? ` ${l.bk}` : ''}">${l.book}</span>
@@ -20778,7 +20778,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const szTok = sz && sz.n > c.n ? `<small title="Season, all ${cardsN} settled cards: ${sz.hit} of ${sz.n}.">szn ${sz.hit}/${sz.n}</small>` : '';
       const who = legs.filter(l => (join === 'f' ? (normalizeName(l.name) || l.name).toLowerCase() : join === 'bk' ? (l.bk || l.book) : join === 'side' ? (l.dir === 'OVER' ? 'over' : 'under') : join === 'stat' ? l.source : join === 'fight' ? l.fight : join === 'board' ? (l.board || 'off') : join === 'timing' ? (l.timing || '') : (l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none')) === c.key);
       const whoTxt = who.slice(0, 8).map(l => `${l.outcome === 'hit' ? '✓' : '✗'} ${prettyName(l.name)} ${l.dir === 'OVER' ? '▲' : '▼'}${l.statLabel}`).join(' · ') + (who.length > 8 ? ` · +${who.length - 8}` : '');
-      return `<span class="dg-cell${tone ? ` ${tone}` : ''}${c.cls ? ` ${c.cls}` : ''}" data-join="${join}" data-key="${c.key.replace(/"/g, '&quot;')}" title="${title.replace(/"/g, '&quot;')}${dpt != null ? ` Card before: ${p!.hit}/${p!.n}.` : ''}${whoTxt ? `\u000A${whoTxt}` : ''}" style="--r:${rate.toFixed(2)}"><em>${c.label}</em><b>${c.hit}/${c.n}</b>${trend}${szTok}</span>`;
+      return `<span class="dg-cell${tone ? ` ${tone}` : ''}${c.cls ? ` ${c.cls}` : ''}${c.n < 2 ? ' thin' : ''}" data-join="${join}" data-key="${c.key.replace(/"/g, '&quot;')}" title="${title.replace(/"/g, '&quot;')}${dpt != null ? ` Card before: ${p!.hit}/${p!.n}.` : ''}${whoTxt ? `\u000A${whoTxt}` : ''}" style="--r:${rate.toFixed(2)}"><em>${c.label}</em><b>${c.hit}/${c.n}</b>${trend}${szTok}</span>`;
     };
     const fighters = tally(l => (normalizeName(l.name) || l.name).toLowerCase(), l => prettyName(l.name)).filter(c => c.n >= 2);
     const books = tally(l => l.bk || l.book, l => l.book, l => l.bk);
@@ -20863,23 +20863,37 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // the side·stat that missed most, the fighter that cost most, the killer
     // that busted most. Data, not advice; each line names its number.
     const readHtml = ((): string => {
+      // GLOW-UP 418 L1 — lines carry a group: what HURT, what WORKED, the CONTEXT.
       const lines: string[] = [];
+      const hurt: string[] = [], worked: string[] = [], ctx: string[] = [];
       const ssTally = new Map<string, { n: number; miss: number; label: string }>();
       for (const l of legs) { const k = `${l.dir}|${l.source}`; const c = ssTally.get(k) || { n: 0, miss: 0, label: `${l.dir === 'OVER' ? '▲' : '▼'} ${l.statLabel}` }; c.n++; if (l.outcome === 'miss') c.miss++; ssTally.set(k, c); }
       const worst = [...ssTally.values()].filter(c => c.n >= 3).sort((a, b) => (b.miss / b.n) - (a.miss / a.n) || b.miss - a.miss)[0];
-      if (worst && worst.miss >= 2) lines.push(`<b>${worst.label}</b> missed ${worst.miss} of ${worst.n}`);
+      if (worst && worst.miss >= 2) hurt.push(`<b>${worst.label}</b> missed ${worst.miss} of ${worst.n}`);
       const fw = fighters.filter(c => c.n >= 3).sort((a, b) => (a.hit / a.n) - (b.hit / b.n) || b.n - a.n)[0];
-      if (fw && fw.hit / fw.n <= 0.4) lines.push(`<b>${fw.label}</b> ${fw.hit}/${fw.n}`);
-      if (killers[0]) lines.push(`<b>${prettyName(killers[0].fighter)} ${killers[0].label}</b> busted ${killers[0].busted} slip${killers[0].busted === 1 ? '' : 's'}${killers[0].sole ? ` (${killers[0].sole} sole)` : ''}`);
+      if (fw && fw.hit / fw.n <= 0.4) hurt.push(`<b>${fw.label}</b> ${fw.hit}/${fw.n}`);
+      if (killers[0]) hurt.push(`<b>${prettyName(killers[0].fighter)} ${killers[0].label}</b> busted ${killers[0].busted} slip${killers[0].busted === 1 ? '' : 's'}${killers[0].sole ? ` (${killers[0].sole} sole)` : ''}`);
       const movers = ([['bk', books], ['side', sides], ['stat', stats]] as Array<[string, Cell[]]>).flatMap(([join, cs]) => cs.map(c => { const p = prevF[`${join}|${c.key}`]; const dpt = p && p.n >= 3 && c.n >= 3 ? Math.round((c.hit / c.n - p.hit / p.n) * 100) : null; return { c, dpt }; })).filter(x => x.dpt != null && Math.abs(x.dpt!) >= 10).sort((a, b) => Math.abs(b.dpt!) - Math.abs(a.dpt!)).slice(0, 2);
-      if (movers.length && (cmpCard || d.prev)) lines.push(`vs ${ledgerJumpLabel(cmpCard ? cmpCard.evKey : d.prev!.evKey)}: ${movers.map(x => `<b>${x.c.label}</b> ${x.dpt! > 0 ? '▲' : '▼'}${Math.abs(x.dpt!)}`).join(' · ')}`);
+      if (movers.length && (cmpCard || d.prev)) ctx.push(`vs ${ledgerJumpLabel(cmpCard ? cmpCard.evKey : d.prev!.evKey)}: ${movers.map(x => `<b>${x.c.label}</b> ${x.dpt! > 0 ? '▲' : '▼'}${Math.abs(x.dpt!)}`).join(' · ')}`);
       const best = [...ssTally.values()].filter(c => c.n >= 3 && (c.n - c.miss) / c.n >= 0.75).sort((a, b) => ((b.n - b.miss) / b.n) - ((a.n - a.miss) / a.n) || b.n - a.n)[0];
       const fb = fighters.filter(c => c.n >= 3 && c.hit === c.n).sort((a, b) => b.n - a.n)[0];
-      if (best || fb) lines.push(`worked: ${[best ? `<b>${best.label}</b> ${best.n - best.miss}/${best.n}` : '', fb ? `<b>${fb.label}</b> ${fb.hit}/${fb.n}` : ''].filter(Boolean).join(' · ')}`);
-      if (slipRead) lines.push(slipRead);
+      if (best) worked.push(`<b>${best.label}</b> ${best.n - best.miss}/${best.n}`);
+      if (fb) worked.push(`<b>${fb.label}</b> ${fb.hit}/${fb.n}`);
+      // L4 — the book that carried and the book that did not (3+ legs each).
+      const bks = books.filter(c => c.n >= 3);
+      if (bks.length >= 2) { const hi = bks.slice().sort((a, b) => (b.hit / b.n) - (a.hit / a.n) || b.n - a.n)[0]; const lo = bks.slice().sort((a, b) => (a.hit / a.n) - (b.hit / b.n) || b.n - a.n)[0]; if (hi !== lo) { worked.push(`<b>${hi.label}</b> ${hi.hit}/${hi.n}`); if (lo.hit / lo.n <= 0.5) hurt.push(`<b>${lo.label}</b> ${lo.hit}/${lo.n}`); } }
+      // L5 — the bout that carried the most legs, and how it went.
+      const bigFight = fights[0];
+      if (bigFight && bigFight.n >= 4) ctx.push(`<b>${bigFight.label}</b> carried ${bigFight.n} legs, ${bigFight.hit}/${bigFight.n}${bothSides.has(bigFight.key) ? ' (both corners)' : ''}`);
+      // L6 — the price story against the result story.
+      const beat = closes.find(c => c.key === 'beat'), lost = closes.find(c => c.key === 'lost');
+      if (beat && beat.n >= 5) ctx.push(`beat the close on <b>${beat.n}</b>, hit ${beat.hit}/${beat.n}${lost && lost.n ? ` · lost the close on ${lost.n}, hit ${lost.hit}/${lost.n}` : ''}`);
+      if (slipRead) hurt.push(slipRead);
       const off = boards.find(c => c.key === 'off'); const wth = boards.find(c => c.key === 'with');
-      if (off && wth && off.n >= 5 && wth.n >= 5 && off.hit / off.n > wth.hit / wth.n) lines.push(`off-board legs <b>${off.hit}/${off.n}</b> beat the board's <b>${wth.hit}/${wth.n}</b>`);
-      return lines.length ? `<div class="dg-read" title="Three things this card says about itself, from the facets above. Numbers, not advice."><span class="dg-sub">THE READ</span>${lines.map(x => `<span>${x}</span>`).join('')}</div>` : '';
+      if (off && wth && off.n >= 5 && wth.n >= 5 && off.hit / off.n > wth.hit / wth.n) ctx.push(`off-board legs <b>${off.hit}/${off.n}</b> beat the board's <b>${wth.hit}/${wth.n}</b>`);
+      lines.push(...hurt, ...worked, ...ctx);
+      const grp = (label: string, cls: string, xs: string[]): string => xs.length ? `<div class="dg-read-grp ${cls}"><i>${label}</i>${xs.map(x => `<span>${x}</span>`).join('')}</div>` : '';
+      return lines.length ? `<div class="dg-read" title="What this card says about itself, from the facets above: what hurt, what worked, the context. Numbers, not advice."><span class="dg-sub">THE READ</span>${grp('HURT', 'hurt', hurt)}${grp('WORKED', 'worked', worked)}${grp('CONTEXT', 'ctx', ctx)}</div>` : '';
     })();
     const firstRead = readHtml ? (readHtml.match(/<span>([\s\S]*?)<\/span>/)?.[1] || '').replace(/<[^>]+>/g, '').trim() : '';
     const foldNote = `<span class="dg-fold" title="What the folded digest holds: killers named, legs missed, the first line of the read."><b>${missN}</b> missed · <b>${(slips?.killers || []).filter(k => k.busted > 1 || k.sole).length}</b> killers${firstRead ? ` · <em>${firstRead}</em>` : ''}</span>`;
@@ -20892,6 +20906,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       <div class="dg-head">
         <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}</em></span>
         ${head}${foldNote}
+        <button type="button" class="dg-help" data-dg-help="1" title="Show what the tokens mean.">?</button>
         <button type="button" class="dg-szn" data-dg-szn="1" title="Show the season's hit/legs beside each facet cell (all settled cards).">SZN</button>
         <button type="button" class="dg-csv" data-dg-csv="1" title="Download this card's legs as CSV (one row per leg, every column the digest holds).">⤓ CSV</button>
         <button type="button" class="dg-dense" data-dg-dense="1" title="Slim rows: name, bet, actual and margin only — the tokens come back when you turn it off.">SLIM</button>
@@ -21079,6 +21094,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const t = ev.target as HTMLElement;
       if (t.closest('.dg-filter-clear')) { ev.stopPropagation(); delete dgRoot.dataset['filter']; applyFilter(); return; }
       const slipEl = t.closest<HTMLElement>('.dg-slip');
+      if (slipEl && ev.shiftKey) { ev.stopPropagation(); const first = (slipEl.dataset['ks'] || '').split('||')[0]?.split('|')[0] || ''; if (first) drill('parlay', first.replace(/(^|[\s'-])[a-z]/g, (c) => c.toUpperCase())); return; }
       const cell = slipEl || t.closest<HTMLElement>('.dg-cell');
       if (!cell) return;
       ev.stopPropagation();
@@ -21152,6 +21168,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         let after: Element = anchor; for (const r of rows) { after.after(r); after = r; }
       }
     }));
+    dgRoot.querySelector<HTMLElement>('.dg-help')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const on = dgRoot.classList.toggle('show-legend');
+      (ev.currentTarget as HTMLElement).classList.toggle('on', on);
+    });
     dgRoot.querySelector<HTMLElement>('.dg-szn')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       const on = dgRoot.classList.toggle('season');

@@ -42516,6 +42516,54 @@ body.bp-focus .bp-since { display: none !important; }
   .dg-col > .dg-sub { position: static; }
 }
 
+/* ═══ GLOW-UP 418 · THE DIGEST, ELEVENTH PASS (2026-09-20) ═══════════════════
+   Ten levels, JS + CSS. THE READ becomes a brief in three groups, the rail
+   and the cells lose two bits of noise, and the small affordances land.
+   L1  THE READ in three groups - HURT, WORKED, CONTEXT - each its own
+       block, so the two-column grid reads by kind instead of zig-zagging.
+   L2  the unread marker on the rail is a left accent edge, not a dot, so
+       the newest card keeps its money bar.
+   L3  a facet cell with fewer than two legs (SUB 0/1, DK 0/1) recedes.
+   L4  THE READ names the book that carried the card and, when one hit
+       half or worse, the book that did not.
+   L5  THE READ names the bout that carried the most legs and how it went,
+       with "(both corners)" when it was bet from both sides.
+   L6  THE READ states the price story against the result story: how many
+       entries beat the close and how they hit, against the ones that lost it.
+   L7  a ? in the head shows the legend on demand after the digest is read.
+   L8  SLIM also hides the trend, season and opponent tokens - one switch,
+       the whole digest slim.
+   L9  shift-click a slip chip and the parlay ledger filters to it.
+   L10 a fighter's name carries your season record with them in its tooltip. */
+/* L1 · the brief */
+.dg-read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; row-gap: 4px; }
+.dg-read > .dg-sub { grid-column: 1 / -1; }
+.dg-read-grp { display: flex; flex-direction: column; gap: 3px; padding: 4px 8px; border-radius: 4px; background: rgba(var(--lg-ink), 0.025); }
+.dg-read-grp i { font-style: normal; font-size: 7.5px; letter-spacing: 0.14em; font-weight: 700; color: var(--text3); margin-bottom: 1px; }
+.dg-read-grp.hurt { box-shadow: inset 2px 0 0 rgba(var(--lg-neg), 0.55); }
+.dg-read-grp.hurt i { color: rgba(var(--lg-neg), 0.85); }
+.dg-read-grp.worked { box-shadow: inset 2px 0 0 rgba(var(--lg-pos), 0.55); }
+.dg-read-grp.worked i { color: rgba(var(--lg-pos), 0.85); }
+.dg-read-grp.ctx { box-shadow: inset 2px 0 0 rgba(var(--lg-ink), 0.18); }
+.dg-read { box-shadow: none; background: transparent; padding: 0; }
+@media (max-width: 1400px) { .dg-read { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* L2 · unread = left edge */
+.dg-card.unread { padding-left: 9px; background-image: linear-gradient(90deg, rgba(var(--lg-ink), 0.14) 0, rgba(var(--lg-ink), 0.14) calc(var(--m, 0) * 100%), transparent calc(var(--m, 0) * 100%)); background-size: 100% 2px; background-position: 0 100%; box-shadow: inset 3px 0 0 rgb(var(--lg-accent)); }
+.dg-card.unread.won { background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.6) 0, rgba(var(--lg-pos), 0.6) calc(var(--m, 0) * 100%), transparent calc(var(--m, 0) * 100%)); }
+.dg-card.unread.lost { background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.6) 0, rgba(var(--lg-neg), 0.6) calc(var(--m, 0) * 100%), transparent calc(var(--m, 0) * 100%)); }
+/* L3 · thin cells */
+.dg-cell.thin { opacity: 0.55; }
+.dg.k-hover .dg-cell.thin.k-hot, .dg-cell.thin:hover { opacity: 1; }
+/* L7 · help */
+.dg-help { font: inherit; font-size: 9px; font-weight: 800; color: var(--text3); background: transparent; border: 1px solid rgba(var(--lg-ink), 0.14); border-radius: 999px; width: 18px; height: 18px; line-height: 16px; padding: 0; cursor: pointer; margin-left: auto; text-align: center; }
+.dg-help + .dg-szn { margin-left: 6px; }
+.dg-help:hover, .dg-help.on { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); }
+.dg.show-legend .dg-legend, .dg.is-old.show-legend .dg-legend { display: flex !important; }
+.dg.is-new .dg-help { display: none; }
+.dg.dg-seen .dg-help { display: none; }
+/* L8 · slim everything */
+.dg.dense .dg-cell u, .dg.dense .dg-cell small, .dg.dense .dg-opp, .dg.dense .dg-slip small, .dg.dense .dg-slip s, .dg.dense .dg-card u, .dg.dense .dg-card i, .dg.dense .dg-card s { display: none; }
+
 </style>
 </head>
 <body>
