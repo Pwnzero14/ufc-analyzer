@@ -4341,8 +4341,12 @@ body::before {
 }
 
 /* Performance monitoring styles */
+/* GLOW-UP 410c: no filter on the document root, ever. body.scrolling used to
+   set brightness(1.02) for the duration of every scroll - a whole-page raster
+   through a filter on every scrolled frame. The class is no longer added
+   either (analyzer.ts, SCROLL_CLASS_ENABLED). */
 body.scrolling {
-  filter: brightness(1.02);
+  filter: none;
 }
 
 body.loading {
