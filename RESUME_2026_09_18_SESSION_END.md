@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `df23f31` (+ this docs commit), `master` @ `15b9ee4`,
+**Branch:** `feature/sleek-theme-v1` @ `9b31bf3` (+ this docs commit), `master` @ `aaedf21`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -83,11 +83,17 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   422). 422 (2598e5b / 615ba85), unseen:** rail snap removed, SLIPS BY TIMING, fighter/book
   streak lines in THE READ, shift-click CSV = season file, rail legs-rate arrows, click "vs Opp"
   filters the bout, FACETS head names the filter, Esc leaves compare, top killer on the fold.
-- **422 seen live 17:29 ✓. 423 (df23f31 / 15b9ee4), unseen:** head stats jump to their section,
+- **422 seen live 17:29 ✓. 423 (df23f31 / 15b9ee4), seen live ~18:50 ✓:** head stats jump to their section,
   killer chips `szn ×n`, SZN on SIDE×STAT, THE READ "next card:" bridge (roster ∩ placed history
   — first live look needed), shift-click killer = filter, column folds, ctrl-click rail → placed
   ledger card, lit killer chips, read time on the fold note.
-- **404–407 still unseen live.** Next number **424**.
+- **423 seen live ✓. 424 (9b31bf3 / aaedf21), unseen:** dblclick-copy regex FIXED (421 had
+  shipped `/[" + BS + "s" + BS + "n]+/g` literally — copied lines lost B S s n +), next-card names
+  drill the placed ledger (+ "none of the N fighters" line), facet label click = rate order (`%`),
+  margin histogram under MISSED / HIT (≤2 ≤5 ≤10 ≤20 20+; hover lights, click keeps), money run
+  on the head stat (needs 2+ money cards on one side — can't show yet), keys s/b/l/?/c, busts
+  button carries −$, FIGHT dividers carry the bout's hit/n, A–Z by surname, net on the fold note.
+- **404–407 still unseen live.** Next number **425**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
