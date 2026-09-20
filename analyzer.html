@@ -42848,6 +42848,43 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-slip s.dots i.miss { border-color: rgb(var(--lg-neg)); }
 .dg-slip s.dots i.pending { border-style: dashed; }
 
+/* ═══ GLOW-UP 427 · THE DIGEST, TWENTIETH PASS (2026-09-20) ══════════════════
+   Ten levels, JS + CSS.
+   L1  the column heads carry the count that matters: HIT → n wasted, MISSED →
+       n killed; each lights and keeps those rows.
+   L2  the rides token reads "in 1 · wasted" and sits muted until the row is
+       hovered (28 amber words were shouting).
+   L3  THE READ: the worst miss and the widest hit, as rows the line lights.
+   L4  STAT order gets a divider per stat with the column's count and the
+       stat's record across both columns, in the stat's colour.
+   L5  column footers count the column by stat; each token lights and keeps.
+   L6  keys m a t f order both columns at once.
+   L7  a rail chip's tooltip carries the net, the top killer and every click.
+   L8  under a filter, facet cells outside it recede.
+   L9  the legend names the new tokens.
+   L10 the folded strip carries the wasted count. */
+/* L1 · head tokens */
+.dg-sub .dg-headtok { cursor: pointer; }
+.dg-sub .dg-headtok.wasted { color: var(--amber, #e0a52d); }
+.dg-sub .dg-headtok:hover, .dg-sub .dg-headtok.f-on { outline: 1px solid rgba(var(--lg-accent), 0.6); outline-offset: 1px; border-radius: 3px; }
+/* L2 · muted rides */
+.dg-leg .dg-rides.wasted { opacity: 0.55; }
+.dg-leg:hover .dg-rides.wasted, .dg-leg.k-hot .dg-rides.wasted { opacity: 1; }
+/* L4 · stat dividers */
+.dg-grp.statgrp.st-fp, .dg-grp.statgrp.st-fp b { color: var(--stat-fp); }
+.dg-grp.statgrp.st-ss, .dg-grp.statgrp.st-ss b { color: var(--stat-ss); }
+.dg-grp.statgrp.st-td, .dg-grp.statgrp.st-td b { color: var(--stat-td); }
+.dg-grp.statgrp.st-ss_r1, .dg-grp.statgrp.st-ss_r1 b { color: var(--stat-ss); }
+.dg-grp.statgrp.st-ft, .dg-grp.statgrp.st-ft b { color: var(--stat-ft); }
+.dg-grp.statgrp.st-sub, .dg-grp.statgrp.st-sub b, .dg-grp.statgrp.st-ko, .dg-grp.statgrp.st-ko b, .dg-grp.statgrp.st-ctrl, .dg-grp.statgrp.st-ctrl b { color: var(--stat-ctrl); }
+/* L5 · footer tokens */
+.dg-col-foot span[data-join] { cursor: pointer; padding: 0 3px; margin: 0 -3px; border-radius: 3px; }
+.dg-col-foot span[data-join]:hover, .dg-col-foot span[data-join].k-hot, .dg-col-foot span[data-join].f-on { background: rgba(var(--lg-accent), 0.14); color: rgb(var(--lg-ink)); }
+.dg.dense .dg-col-foot { display: none; }
+/* L8 · cells outside the filter recede */
+.dg.filtered .dg-cell:not(.f-on) { opacity: 0.5; }
+.dg.filtered .dg-cell:not(.f-on):hover { opacity: 1; }
+
 </style>
 </head>
 <body>
