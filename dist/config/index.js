@@ -721,7 +721,10 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      More-only, priced by a per-pick multiplier. calcMethodLean: own KO/SUB-win
 //      rate shrunk toward the league base (K=6), capped by the moneyline win prob,
 //      opponent susceptibility; a lean only when p clears the multiplier's fair line.
-export const MODEL_VERSION = 48;
+// v49: FP moneyline shade K 25 → 30 with history (debut 50, cap 15 unchanged) — first
+//      v47 card ran favourites 10 FP under underdogs vs the posted line; the replay's
+//      gap crosses zero near 34. See PropLinePredictorService.FP_ML_SHADE_K_HISTORY.
+export const MODEL_VERSION = 49;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;
