@@ -42112,6 +42112,31 @@ body.bp-focus .bp-since { display: none !important; }
 /* stat-number glow: a raster filter per row at rest → hover only */
 .fighter-row:not(:hover) .stat-card-num { filter: none !important; }
 
+/* ── GLOW-UP 410b · the pulses that only arrive with the lines (2026-09-20) ──
+   Today's board was scrolled with no props posted, so it never ran the
+   per-row forever-animations that fight week turns on: a pulse on every
+   moved-line badge, shimmer + hologram on every confidence bar, an energy
+   field on every strong lean, a flicker on every STEAM tag, an avatar pulse
+   on every top-tier pick. Each is parked at rest and runs on the hovered
+   row (or card), the 410 rule. Section-level ones (a title, a count, a
+   border - one per panel) are left running; they do not scale with rows. */
+.fighter-row .line-movement.mv-up, .fighter-row .line-movement.mv-down,
+.fighter-row .confidence-meter::before, .fighter-row .confidence-meter::after,
+.fighter-row .confidence-fill, .fighter-row .ma-conf-fill::after,
+.fighter-row .lean-indicator.strong, .fighter-row .lean-indicator.strong::after,
+.fighter-row .pred-model.is-stale, .fighter-row .pss-conflict,
+.movement-summary-row .movement-summary-steam,
+.best-pick-row.tier-high .bp-avatar,
+.pred-row .pred-model.is-stale { animation-play-state: paused !important; }
+.fighter-row:hover .line-movement.mv-up, .fighter-row:hover .line-movement.mv-down,
+.fighter-row:hover .confidence-meter::before, .fighter-row:hover .confidence-meter::after,
+.fighter-row:hover .confidence-fill, .fighter-row:hover .ma-conf-fill::after,
+.fighter-row:hover .lean-indicator.strong, .fighter-row:hover .lean-indicator.strong::after,
+.fighter-row:hover .pred-model.is-stale, .fighter-row:hover .pss-conflict,
+.movement-summary-row:hover .movement-summary-steam,
+.best-pick-row.tier-high:hover .bp-avatar,
+.pred-row:hover .pred-model.is-stale { animation-play-state: running !important; }
+
 </style>
 </head>
 <body>
