@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `9467ab7` (+ this docs commit), `master` @ its --no-ff merge,
+**Branch:** `feature/sleek-theme-v1` @ `99c714b` (+ this docs commit), `master` @ `981cbeb`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -33,7 +33,13 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   only arrive with lines (mv badges, confidence shimmer, strong-lean field, STEAM, avatar).
   **The true test is Friday's full slate** — memory `project_board_scroll_cost` has the next
   suspects (sticky header blur, `transition: all`, sparkline SVGs) and the overlay recipe.
-- **404–407 still unseen live.** Next number **411**.
+- **411 (002012c / b086131), seen live 15:24 ✓:** facets BY FIGHTER/BOOK/SIDE/STAT, row→fighter
+  hover, avg margins, LAST CARD deltas (Noche −2pt legs / −4pt slips / −$742.75), ⧉ copy, one
+  hover engine (`data-join` on the root keeps killer hover warn).
+- **412 (99c714b / 981cbeb), unseen:** BY FIGHT (BOTH warn) / BY BOARD (OFF-BOARD 23/35!) /
+  BY TIMING / BY CLOSE, money on rows, click chip→parlay ledger search, click row→placed ledger
+  search, Δ/A–Z/STAT column order, folding dividers, CLOSE 7✗ 6✓, THE READ.
+- **404–407 still unseen live.** Next number **413**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
