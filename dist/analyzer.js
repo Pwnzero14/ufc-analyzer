@@ -34203,12 +34203,18 @@ let mouseX = 50;
 let mouseY = 50;
 let dynamicEffectsInitialized = false;
 let performanceMonitorStarted = false;
-document.addEventListener('mousemove', (e) => {
-    mouseX = (e.clientX / window.innerWidth) * 100;
-    mouseY = (e.clientY / window.innerHeight) * 100;
-    document.documentElement.style.setProperty('--mouse-x', `${mouseX}%`);
-    document.documentElement.style.setProperty('--mouse-y', `${mouseY}%`);
-});
+// GLOW-UP 410: the pointer-tracking background is off. No rule reads --mouse-x /
+// --mouse-y (.interactive-bg and .morphing are never applied), so this was an
+// inline-style write on the root element at pointer rate with no reader. The
+// handler stays here, gated, so the effect can come back with one flag.
+const MOUSE_BG_ENABLED = false;
+if (MOUSE_BG_ENABLED)
+    document.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth) * 100;
+        mouseY = (e.clientY / window.innerHeight) * 100;
+        document.documentElement.style.setProperty('--mouse-x', `${mouseX}%`);
+        document.documentElement.style.setProperty('--mouse-y', `${mouseY}%`);
+    });
 // Dynamic class toggling for enhanced effects
 function addDynamicEffects() {
     // Add morphing classes randomly
@@ -34292,8 +34298,11 @@ document.addEventListener('DOMContentLoaded', () => {
         dynamicEffectsInitialized = true;
         addDynamicEffects();
     }
-    if (!performanceMonitorStarted)
-        monitorPerformance();
+    // GLOW-UP 410: monitorPerformance() is no longer started. It ran a
+    // requestAnimationFrame loop for the life of the page to set
+    // --animation-duration, which no rule reads — a frame callback every 16ms
+    // with no reader. The function stays for a future real use.
+    void monitorPerformance;
     // GLOW-UP 309o — start measuring the control bar so the sticky stack below it
     // keys off its REAL height rather than a hardcoded copy of it.
     watchChromeHeight();

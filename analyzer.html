@@ -42082,6 +42082,36 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-legend b { color: rgba(var(--lg-ink), 0.8); font-weight: 700; letter-spacing: 0.06em; }
 .dg.dg-seen .dg-legend, .dg:not(.is-new) .dg-legend { display: none; }
 
+/* ═══ GLOW-UP 410 · THE BOARD AT FIGHT-WEEK WEIGHT (2026-09-20) ══════════════
+   A scroll-cost pass, measured on a populated board (22 rows, 2794 nodes)
+   against the empty one the user found smooth. The difference was not the
+   data - it was what each row asked the compositor to do every frame:
+     · 5 backdrop-filter blurs per row (style chip, two stat cards, lean
+       badge, detail panel) + 1 per fight spine = 121 backdrop blurs that
+       re-read and re-blur the moving page under them on every scrolled
+       frame; the empty board has none.
+     · textShimmer on every fighter name: a gradient-position animation on
+       background-clipped text, 22 repaints per frame, forever, idle or not.
+     · a drop-shadow FILTER on every stat number (22), re-rasterised whenever
+       the row moves.
+   Each is turned off where it scales with rows and kept where the eye is:
+   the blur stays on the chrome (header, filter bar, tabs - a fixed count),
+   the name shimmer runs on the hovered row only, the stat glow returns on
+   hover. No layout, colour, or copy changes. The one visual difference at
+   rest: a few glass chips inside a row no longer blur what is behind them -
+   over a flat dark row that blur was not visible. */
+/* row-scale backdrop blurs off (the rules they override are !important) */
+.fighter-row .stat-card, .fighter-row .lean-badge, .fighter-detail, .fighter-row .style-matchup-chip,
+.fight-spine, .fight-spine-rounds, .fight-spine-ft, .fight-badge,
+.fighter-row .platform-pill, .fighter-row .line-cell, .fighter-row .pill-age {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+/* name shimmer: parked at rest, runs on the hovered row */
+.fighter-name, .fighter-row.role-fav .fighter-name, .fighter-row.role-dog .fighter-name { animation-play-state: paused !important; }
+.fighter-row:hover .fighter-name { animation-play-state: running !important; }
+/* stat-number glow: a raster filter per row at rest → hover only */
+.fighter-row:not(:hover) .stat-card-num { filter: none !important; }
+
 </style>
 </head>
 <body>
