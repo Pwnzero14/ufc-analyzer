@@ -20802,13 +20802,18 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // GLOW-UP 416 — the card's slips. One chip each, cash / one-away / bust /
     // void, the legs it was made of as join keys, money where recorded.
     const slipRows = (slips?.rows || []).slice().sort((a, b) => ({ hit: 0, pending: 1, miss: 2, void: 3 }[a.outcome] - { hit: 0, pending: 1, miss: 2, void: 3 }[b.outcome]) || Number(b.near) - Number(a.near) || b.n - a.n);
+    const slipTiming = (r: SlipRow): { key: string; label: string; order: number } | null => {
+      if (!d.at || !r.placedAt) return null;
+      const days = (d.at + 86400000 - r.placedAt) / 86400000;
+      return days >= 4 ? { key: 'ge4d', label: '4D+ EARLY', order: 0 } : days >= 2 ? { key: 'd2to3', label: '2-3D', order: 1 } : days >= 1 ? { key: 'd1', label: '1D', order: 2 } : { key: 'dayof', label: 'DAY OF', order: 3 };
+    };
     const slipChip = (r: SlipRow, i: number): string => {
       const state = r.outcome === 'hit' ? 'cash' : r.outcome === 'void' ? 'void' : r.outcome === 'pending' ? 'open' : r.near ? 'near' : 'bust';
       const missNames = r.legs.filter(l => l.outcome === 'miss').map(l => `${prettyName(l.name)} ${l.dir === 'OVER' ? '▲' : '▼'}${l.statLabel}`);
       const money = r.stake != null && r.stake > 0 ? (state === 'cash' ? (r.payout != null ? `<small class="pos">+$${fmtMoney(r.payout - r.stake)}</small>` : `<small>$${fmtMoney(r.stake)}</small>`) : state === 'open' ? `<small>$${fmtMoney(r.stake)}${r.payout != null ? `→$${fmtMoney(r.payout)}` : ''}</small>` : `<small>−$${fmtMoney(r.stake)}</small>`) : '';
       const legList = r.legs.map(l => `${l.outcome === 'hit' ? '✓' : l.outcome === 'miss' ? '✗' : '…'} ${prettyName(l.name)} ${l.dir === 'OVER' ? '▲' : '▼'}${l.statLabel} ${l.line ?? '—'}`).join(' · ');
       const tip = `${r.n}-leg ${r.book} slip: ${r.hits} of ${r.n} legs hit — ${state === 'cash' ? 'CASHED' : state === 'near' ? 'busted by ONE leg' : state === 'bust' ? 'busted' : state === 'void' ? 'voided' : 'open'}. ${legList}.${missNames.length && state !== 'near' ? ` Missed: ${missNames.join(', ')}.` : ''}${r.stake != null && r.stake > 0 ? ` $${fmtMoney(r.stake)} staked${r.payout != null ? (state === 'cash' ? `, $${fmtMoney(r.payout)} back` : state === 'void' ? '' : `, would have paid $${fmtMoney(r.payout)}`) : ''}.` : ''} Hover to light its legs, click to keep only them.`;
-      return `<span class="dg-slip ${state}${r.bk ? ` ${r.bk}` : ''}" data-ks="${r.legs.map(l => l.key).join('||').replace(/"/g, '&quot;')}" data-ssize="${r.n >= 4 ? '4+' : String(r.n)}" data-sbook="${r.bk || r.book}" data-si="${i}" title="${tip.replace(/"/g, '&quot;')}"><em>${r.n}-LEG</em><i>${r.book}</i><b>${r.hits}/${r.n}</b>${state === 'near' ? `<u>1 away</u><s>${missNames[0] || ''}</s>` : ''}${money}</span>`;
+      return `<span class="dg-slip ${state}${r.bk ? ` ${r.bk}` : ''}" data-ks="${r.legs.map(l => l.key).join('||').replace(/"/g, '&quot;')}" data-ssize="${r.n >= 4 ? '4+' : String(r.n)}" data-sbook="${r.bk || r.book}" data-stiming="${slipTiming(r)?.key || ''}" data-si="${i}" title="${tip.replace(/"/g, '&quot;')}"><em>${r.n}-LEG</em><i>${r.book}</i><b>${r.hits}/${r.n}</b>${state === 'near' ? `<u>1 away</u><s>${missNames[0] || ''}</s>` : ''}${money}</span>`;
     };
     const bustN = slipRows.filter(r => r.outcome === 'miss' && !r.near).length;
     const slipsHtml = slipRows.length ? `<div class="dg-slips"><span class="dg-sub dg-fold-btn" data-dg-fold="slips" title="Fold / unfold.">SLIPS <b>${slipRows.filter(r => r.outcome === 'hit').length}/${slipRows.filter(r => r.outcome !== 'void').length}</b><i>▾</i></span>${slipRows.map(slipChip).join('')}${bustN ? `<button type="button" class="dg-busts-btn" data-dg-busts="1" title="The slips that busted by more than one leg are folded; click to show them.">▸ ${bustN} bust${bustN === 1 ? '' : 's'}</button>` : ''}</div>` : '';
@@ -20820,7 +20825,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     };
     const slipSizes = slipTally(r => (r.n >= 4 ? '4+' : String(r.n)), r => (r.n >= 4 ? '4+ LEG' : `${r.n}-LEG`)).sort((a, b) => a.key.localeCompare(b.key));
     const slipBooks = slipTally(r => r.bk || r.book, r => r.book, r => r.bk);
-    const slipFacetsHtml = slipRows.length ? `${facetRow('SLIPS BY SIZE', 'ssize', slipSizes, c => `${c.label} slips: ${c.hit} of ${c.n} cashed. Hover to light them.`)}${facetRow('SLIPS BY BOOK', 'sbook', slipBooks, c => `${c.label} slips: ${c.hit} of ${c.n} cashed.`)}` : '';
+    const slipTimings = slipTally(r => slipTiming(r)?.key || '', r => slipTiming(r)?.label || '').filter(c => c.key).sort((a, b) => ['ge4d', 'd2to3', 'd1', 'dayof'].indexOf(a.key) - ['ge4d', 'd2to3', 'd1', 'dayof'].indexOf(b.key));
+    const slipFacetsHtml = slipRows.length ? `${facetRow('SLIPS BY SIZE', 'ssize', slipSizes, c => `${c.label} slips: ${c.hit} of ${c.n} cashed. Hover to light them.`)}${facetRow('SLIPS BY BOOK', 'sbook', slipBooks, c => `${c.label} slips: ${c.hit} of ${c.n} cashed.`)}${facetRow('SLIPS BY TIMING', 'stiming', slipTimings, c => `Slips placed ${c.label.toLowerCase()} before the card: ${c.hit} of ${c.n} cashed.`)}` : '';
     // L10 — the slips' own read line.
     const slipRead = ((): string => {
       const busts = slipRows.filter(r => r.outcome === 'miss');
@@ -20890,6 +20896,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const fb = fighters.filter(c => c.n >= 3 && c.hit === c.n).sort((a, b) => b.n - a.n)[0];
       if (best) worked.push(tag('sidestat', `${best.dir}|${best.source}`, `<b>${best.label}</b> ${best.n - best.miss}/${best.n}`));
       if (fb) worked.push(tag('f', fb.key, `<b>${fb.label}</b> ${fb.hit}/${fb.n}`));
+      // GLOW-UP 422 L3 / L4 — streaks: cards in a row (newest first, from this card
+      // back) on which a fighter's legs ALL hit (or all missed), and a book's card
+      // rate stayed at 60%+ (or 40% or under). Two cards or more, stated once.
+      const older = placedLedgerData.digests.slice(idx);
+      const streakOf = (pick: (c: typeof older[number]) => { hit: number; n: number } | null, good: (r: { hit: number; n: number }) => boolean): number => { let k = 0; for (const c of older) { const r = pick(c); if (!r || !r.n || !good(r)) break; k++; } return k; };
+      const fighterRec = (c: typeof older[number], key: string): { hit: number; n: number } | null => { const ls = c.legs.filter(l => (normalizeName(l.name) || l.name).toLowerCase() === key); return ls.length ? { hit: ls.filter(l => l.outcome === 'hit').length, n: ls.length } : null; };
+      const fStreaks = fighters.map(c => ({ c, up: streakOf(x => fighterRec(x, c.key), r => r.hit === r.n), down: streakOf(x => fighterRec(x, c.key), r => r.hit === 0) })).filter(x => x.up >= 2 || x.down >= 2).sort((a, b) => Math.max(b.up, b.down) - Math.max(a.up, a.down));
+      for (const x of fStreaks.slice(0, 2)) { if (x.up >= 2) worked.push(tag('f', x.c.key, `<b>${x.c.label}</b> perfect ${x.up} cards running`)); else hurt.push(tag('f', x.c.key, `<b>${x.c.label}</b> 0-for on ${x.down} cards running`)); }
+      const bookRec = (c: typeof older[number], key: string): { hit: number; n: number } | null => { const ls = c.legs.filter(l => (l.bk || l.book) === key); return ls.length >= 3 ? { hit: ls.filter(l => l.outcome === 'hit').length, n: ls.length } : null; };
+      const bStreaks = books.map(c => ({ c, up: streakOf(x => bookRec(x, c.key), r => r.hit / r.n >= 0.6), down: streakOf(x => bookRec(x, c.key), r => r.hit / r.n <= 0.4) })).filter(x => x.up >= 2 || x.down >= 2).sort((a, b) => Math.max(b.up, b.down) - Math.max(a.up, a.down));
+      for (const x of bStreaks.slice(0, 1)) { if (x.up >= 2) worked.push(tag('bk', x.c.key, `<b>${x.c.label}</b> 60%+ on ${x.up} cards running`)); else hurt.push(tag('bk', x.c.key, `<b>${x.c.label}</b> 40% or under on ${x.down} cards running`)); }
       // L4 — the book that carried and the book that did not (3+ legs each).
       const bks = books.filter(c => c.n >= 3);
       if (bks.length >= 2) { const hi = bks.slice().sort((a, b) => (b.hit / b.n) - (a.hit / a.n) || b.n - a.n)[0]; const lo = bks.slice().sort((a, b) => (a.hit / a.n) - (b.hit / b.n) || b.n - a.n)[0]; if (hi !== lo) { worked.push(tag('bk', hi.key, `<b>${hi.label}</b> ${hi.hit}/${hi.n}`)); if (lo.hit / lo.n <= 0.5) hurt.push(tag('bk', lo.key, `<b>${lo.label}</b> ${lo.hit}/${lo.n}`)); } }
@@ -20914,13 +20931,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const grp = (label: string, cls: string, xs: string[]): string => xs.length ? `<div class="dg-read-grp ${cls}"><i>${label}</i>${xs.map(x => x.startsWith('<span data-join') ? x : `<span>${x}</span>`).join('')}</div>` : '';
       return lines.length ? `<div class="dg-read" title="What this card says about itself, from the facets above: what hurt, what worked, the context. Numbers, not advice."><span class="dg-sub">THE READ</span>${grp('HURT', 'hurt', hurt)}${grp('WORKED', 'worked', worked)}${grp('CONTEXT', 'ctx', ctx)}</div>` : '';
     })();
-    const firstRead = readHtml ? (readHtml.match(/<span>([\s\S]*?)<\/span>/)?.[1] || '').replace(/<[^>]+>/g, '').trim() : '';
-    const foldNote = `<span class="dg-fold" title="What the folded digest holds: killers named, legs missed, the first line of the read."><b>${missN}</b> missed · <b>${(slips?.killers || []).filter(k => k.busted > 1 || k.sole).length}</b> killers${firstRead ? ` · <em>${firstRead}</em>` : ''}</span>`;
+    const firstRead = readHtml ? (readHtml.match(/<span[^>]*>([\s\S]*?)<\/span>/)?.[1] || '').replace(/<[^>]+>/g, '').trim() : '';
+    const foldNote = `<span class="dg-fold" title="What the folded digest holds: killers named, legs missed, the first line of the read."><b>${missN}</b> missed · <b>${(slips?.killers || []).filter(k => k.busted > 1 || k.sole).length}</b> killers${killers[0] ? ` · <em>${prettyName(killers[0].fighter)} ×${killers[0].busted}</em>` : ''}${firstRead ? ` · <em>${firstRead}</em>` : ''}</span>`;
     // L7 — the card rail: every settled card, newest first, hit/legs on each,
     // the unread one dotted. Click switches the digest in place.
     let seenKey = '';
     try { seenKey = localStorage.getItem(DIGEST_SEEN_KEY) || ''; } catch { /* private mode */ }
-    const rail = placedLedgerData.digests.length > 1 ? `<div class="dg-cards"><span class="dg-sub">CARDS</span>${(() => { const all = placedLedgerData.digests; const h = all.reduce((a, c) => a + c.legs.filter(l => l.outcome === 'hit').length, 0); const n = all.reduce((a, c) => a + c.legs.length, 0); const net = all.reduce((a, c) => a + (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0), 0); const st = all.reduce((a, c) => a + (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0), 0); return `<span class="dg-season" title="Every settled card together: ${h} of ${n} legs${st > 0 ? `, ${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))} on $${fmtMoney(st)}` : ''}."><em>${all.length} cards</em><b class="${h * 2 >= n ? 'pos' : 'neg'}">${h}/${n}</b>${st > 0 ? `<u class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))}</u>` : ''}</span>`; })()}${placedLedgerData.digests.map((c, i) => { const h = c.legs.filter(l => l.outcome === 'hit').length; const sd = parlayLedgerData.slipsByEvent.get(c.evKey); const sn = sd ? sd.slips - sd.voided : 0; const netOf = (k: string): number => (placedLedgerData.moneyByEvent.get(k)?.net || 0) + (parlayLedgerData.moneyByEvent.get(k)?.net || 0); const maxAbs = Math.max(1, ...placedLedgerData.digests.map(x => Math.abs(netOf(x.evKey)))); const mBar = Math.abs(netOf(c.evKey)) / maxAbs; return `<button type="button" class="dg-card${i === idx ? ' on' : ''}${i === 0 && seenKey !== c.evKey ? ' unread' : ''}${_digestCmp === i && i !== idx ? ' cmp' : ''}${netOf(c.evKey) >= 0 ? ' won' : ' lost'}" data-dg-card="${i}" style="--m:${mBar.toFixed(2)}" title="${ledgerJumpLabel(c.evKey)} — ${h} of ${c.legs.length} legs hit${sn ? `, ${sd!.cashed} of ${sn} slips cashed` : ''}. Click to read this card's digest; shift-click to compare the open card against it.">${ledgerJumpLabel(c.evKey)} <b class="${h * 2 >= c.legs.length ? 'pos' : 'neg'}">${h}/${c.legs.length}</b>${sn ? `<s>· ${sd!.cashed}/${sn}</s>` : ''}${(() => { const m = (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0); const st = (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0); return st > 0 ? `<u class="${m >= 0 ? 'pos' : 'neg'}">${m >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(m))}</u>` : ''; })()}<i>${c.at ? new Date(c.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</i>${_digestCmp === i && i !== idx ? '<s class="vs">VS</s>' : ''}</button>`; }).join('')}</div>` : '';
+    const rail = placedLedgerData.digests.length > 1 ? `<div class="dg-cards"><span class="dg-sub">CARDS</span>${(() => { const all = placedLedgerData.digests; const h = all.reduce((a, c) => a + c.legs.filter(l => l.outcome === 'hit').length, 0); const n = all.reduce((a, c) => a + c.legs.length, 0); const net = all.reduce((a, c) => a + (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0), 0); const st = all.reduce((a, c) => a + (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0), 0); return `<span class="dg-season" title="Every settled card together: ${h} of ${n} legs${st > 0 ? `, ${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))} on $${fmtMoney(st)}` : ''}."><em>${all.length} cards</em><b class="${h * 2 >= n ? 'pos' : 'neg'}">${h}/${n}</b>${st > 0 ? `<u class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))}</u>` : ''}</span>`; })()}${placedLedgerData.digests.map((c, i) => { const h = c.legs.filter(l => l.outcome === 'hit').length; const sd = parlayLedgerData.slipsByEvent.get(c.evKey); const sn = sd ? sd.slips - sd.voided : 0; const netOf = (k: string): number => (placedLedgerData.moneyByEvent.get(k)?.net || 0) + (parlayLedgerData.moneyByEvent.get(k)?.net || 0); const maxAbs = Math.max(1, ...placedLedgerData.digests.map(x => Math.abs(netOf(x.evKey)))); const mBar = Math.abs(netOf(c.evKey)) / maxAbs; return `<button type="button" class="dg-card${i === idx ? ' on' : ''}${i === 0 && seenKey !== c.evKey ? ' unread' : ''}${_digestCmp === i && i !== idx ? ' cmp' : ''}${netOf(c.evKey) >= 0 ? ' won' : ' lost'}" data-dg-card="${i}" style="--m:${mBar.toFixed(2)}" title="${ledgerJumpLabel(c.evKey)} — ${h} of ${c.legs.length} legs hit${sn ? `, ${sd!.cashed} of ${sn} slips cashed` : ''}. Click to read this card's digest; shift-click to compare the open card against it.">${ledgerJumpLabel(c.evKey)} <b class="${h * 2 >= c.legs.length ? 'pos' : 'neg'}">${h}/${c.legs.length}</b>${(() => { const p = placedLedgerData.digests[i + 1]; if (!p || !p.legs.length || !c.legs.length) return ''; const dp = Math.round((h / c.legs.length - p.legs.filter(l => l.outcome === 'hit').length / p.legs.length) * 100); return dp ? `<em class="${dp > 0 ? 'pos' : 'neg'}" title="Legs hit rate vs the card before: ${dp > 0 ? '+' : ''}${dp} points.">${dp > 0 ? '▲' : '▼'}${Math.abs(dp)}</em>` : ''; })()}${sn ? `<s>· ${sd!.cashed}/${sn}</s>` : ''}${(() => { const m = (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0); const st = (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0); return st > 0 ? `<u class="${m >= 0 ? 'pos' : 'neg'}">${m >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(m))}</u>` : ''; })()}<i>${c.at ? new Date(c.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</i>${_digestCmp === i && i !== idx ? '<s class="vs">VS</s>' : ''}</button>`; }).join('')}</div>` : '';
     return `<div class="dg${isNew ? ' is-new' : isOld ? ' is-old' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}" data-idx="${idx}">
       <div class="dg-head">
         <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}</em></span>
@@ -20928,7 +20945,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         <button type="button" class="dg-brief" data-dg-brief="1" title="Brief: the head, the cards and THE READ only; everything else folds until you switch it off. Remembered.">BRIEF</button>
         <button type="button" class="dg-help" data-dg-help="1" title="Show what the tokens mean.">?</button>
         <button type="button" class="dg-szn" data-dg-szn="1" title="Show the season's hit/legs beside each facet cell (all settled cards).">SZN</button>
-        <button type="button" class="dg-csv" data-dg-csv="1" title="Download this card's legs as CSV (one row per leg, every column the digest holds).">⤓ CSV</button>
+        <button type="button" class="dg-csv" data-dg-csv="1" title="Download this card's legs as CSV (one row per leg, every column the digest holds). Shift-click for every settled card in one file.">⤓ CSV</button>
         <button type="button" class="dg-dense" data-dg-dense="1" title="Slim rows: name, bet, actual and margin only — the tokens come back when you turn it off.">SLIM</button>
         <button type="button" class="dg-copy" data-dg-copy="1" data-clip="${clipTextOf().replace(/"/g, '&quot;')}" title="Copy this digest as text — head, killers, slips, facets, the read, every leg. Shift-click for the brief only (head, killers, the read).">⧉</button>
         <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
@@ -21069,13 +21086,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const attr = eq >= 0 ? f.slice(0, eq) : '', key = eq >= 0 ? f.slice(eq + 1) : '';
       let keys: Set<string> | null = null;
       if (attr === 'ks') keys = new Set(key.split('||').filter(Boolean));
-      else if (attr === 'ssize' || attr === 'sbook') keys = keysOfSlips(Array.from(dgRoot.querySelectorAll<HTMLElement>('.dg-slip')).filter(c => c.dataset[attr] === key));
+      else if (attr === 'ssize' || attr === 'sbook' || attr === 'stiming') keys = keysOfSlips(Array.from(dgRoot.querySelectorAll<HTMLElement>('.dg-slip')).filter(c => c.dataset[attr] === key));
       dgRoot.querySelectorAll<HTMLElement>('.dg-leg').forEach(r => r.classList.toggle('f-out', !!f && (keys ? !keys.has(r.dataset['k'] || '') : r.dataset[attr] !== key)));
       dgRoot.querySelectorAll<HTMLElement>('.dg-cell, .dg-read span[data-join]').forEach(c => c.classList.toggle('f-on', !!f && `${c.dataset['join']}=${c.dataset['key']}` === f));
-      dgRoot.querySelectorAll<HTMLElement>('.dg-slip').forEach(c => c.classList.toggle('f-on', !!f && ((attr === 'ks' && c.dataset['ks'] === key) || ((attr === 'ssize' || attr === 'sbook') && c.dataset[attr] === key))));
+      dgRoot.querySelectorAll<HTMLElement>('.dg-slip').forEach(c => c.classList.toggle('f-on', !!f && ((attr === 'ks' && c.dataset['ks'] === key) || ((attr === 'ssize' || attr === 'sbook' || attr === 'stiming') && c.dataset[attr] === key))));
       dgRoot.classList.toggle('filtered', !!f);
       const clearBtn = dgRoot.querySelector<HTMLElement>('.dg-filter-clear');
       if (clearBtn) clearBtn.textContent = f ? `✕ ${dgRoot.querySelectorAll('.dg-leg:not(.f-out)').length} of ${dgRoot.querySelectorAll('.dg-leg').length}` : '';
+      const fh = dgRoot.querySelector<HTMLElement>('.dg-facets-head');
+      if (fh) { const src = f ? (dgRoot.querySelector<HTMLElement>('.dg-cell.f-on, .dg-read span.f-on, .dg-slip.f-on')) : null; const lbl = src ? (src.querySelector('em')?.textContent || src.textContent || '').trim().slice(0, 28) : ''; fh.innerHTML = `FACETS${lbl ? ` <u>· ${lbl}</u>` : ''}<i>▾</i>`; }
       dgRoot.querySelectorAll<HTMLElement>('.dg-col').forEach(col => { const sub = col.querySelector<HTMLElement>('.dg-sub > b'); if (!sub) return; const all = col.querySelectorAll('.dg-leg').length; const vis = col.querySelectorAll('.dg-leg:not(.f-out)').length; if (!sub.dataset['all']) sub.dataset['all'] = String(all); sub.textContent = f ? `${vis} of ${sub.dataset['all']}` : sub.dataset['all'] || String(all); });
     };
     const clear = (): void => { dgRoot.classList.remove('k-hover'); dgRoot.querySelectorAll('.k-hot').forEach(el => el.classList.remove('k-hot')); };
@@ -21088,7 +21107,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       let hit = 0;
       let keys: Set<string> | null = null;
       if (attr === 'ks') keys = new Set(key.split('||').filter(Boolean));
-      else if (attr === 'ssize' || attr === 'sbook') {
+      else if (attr === 'ssize' || attr === 'sbook' || attr === 'stiming') {
         const chips = Array.from(dgRoot.querySelectorAll<HTMLElement>('.dg-slip')).filter(c => c.dataset[attr] === key);
         chips.forEach(c => c.classList.add('k-hot'));
         keys = keysOfSlips(chips);
@@ -21143,7 +21162,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       (window as unknown as { __dgKeys?: boolean }).__dgKeys = true;
       document.addEventListener('keydown', (ev) => {
         const live = document.querySelector<HTMLElement>('.dg[data-hot="1"]');
-        if (ev.key === 'Escape' && live) { delete live.dataset['filter']; live.classList.remove('k-hover', 'filtered'); live.querySelectorAll('.k-hot, .f-out, .f-on').forEach(el => el.classList.remove('k-hot', 'f-out', 'f-on')); const cb = live.querySelector<HTMLElement>('.dg-filter-clear'); if (cb) cb.textContent = ''; live.querySelectorAll<HTMLElement>('.dg-col > .dg-sub > b').forEach(b => { if (b.dataset['all']) b.textContent = b.dataset['all']; }); return; }
+        if (ev.key === 'Escape' && live && _digestCmp >= 0) { _digestCmp = -1; live.querySelector<HTMLElement>('.dg-card.on')?.click(); return; }
+        if (ev.key === 'Escape' && live) { delete live.dataset['filter']; _digestFilter = ''; live.classList.remove('k-hover', 'filtered'); live.querySelectorAll('.k-hot, .f-out, .f-on').forEach(el => el.classList.remove('k-hot', 'f-out', 'f-on')); const cb = live.querySelector<HTMLElement>('.dg-filter-clear'); if (cb) cb.textContent = ''; live.querySelectorAll<HTMLElement>('.dg-col > .dg-sub > b').forEach(b => { if (b.dataset['all']) b.textContent = b.dataset['all']; }); return; }
         if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
         const tag = (document.activeElement?.tagName || '').toLowerCase();
         if (!live || tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -21174,6 +21194,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const grpEl = t.closest<HTMLElement>('.dg-grp');
       if (grpEl) { const col = grpEl.closest<HTMLElement>('.dg-col'); const g = grpEl.dataset['grp'] || ''; if (col && g) { const on = col.dataset[`fold${g}`] === '1'; if (on) delete col.dataset[`fold${g}`]; else col.dataset[`fold${g}`] = '1'; grpEl.classList.toggle('folded', !on); } return; }
       const row = t.closest<HTMLElement>('.dg-leg');
+      if (row && t.closest('.dg-opp')) { const f = `fight=${row.dataset['fight'] || ''}`; if (dgRoot.dataset['filter'] === f) delete dgRoot.dataset['filter']; else dgRoot.dataset['filter'] = f; _digestFilter = dgRoot.dataset['filter'] || ''; applyFilter(); return; }
       if (row) { drill(t.closest('.dg-killer') ? 'parlay' : 'placed', cap(prettyName(row.dataset['f'] || ''))); return; }
     });
     // L7 — column order: margin keeps the CLOSE / WIDE groups; name and stat
@@ -21243,15 +21264,19 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const i = Number(dgRoot.dataset['idx'] || 0);
       const card = placedLedgerData.digests[i];
       if (!card) return;
+      // GLOW-UP 422 L5 — shift-click: every settled card, with a card column.
+      const cards = ev.shiftKey ? placedLedgerData.digests : [card];
       const q = (v: unknown): string => { const t = v == null ? '' : String(v); return /[",]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-      const sr = parlayLedgerData.slipsByEvent.get(card.evKey)?.rows || [];
-      const inSlips = (l: typeof card.legs[number]): number => { const k = `${(normalizeName(l.name) || l.name).toLowerCase()}|${`${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel}`.toUpperCase()}`; return sr.filter(r => r.legs.some(x => x.key === k)).length; };
-      const rows = [['fighter', 'opponent', 'side', 'stat', 'line', 'actual', 'margin', 'outcome', 'book', 'clv', 'board', 'timing', 'money', 'slips'].join(',')];
-      for (const l of card.legs) rows.push([l.name, l.opp, l.dir, l.statLabel, l.line, l.actual, l.margin, l.outcome, l.book, l.clv, l.board || 'off', l.timingLabel || '', l.money, inSlips(l)].map(q).join(','));
+      const rows = [['card', 'fighter', 'opponent', 'side', 'stat', 'line', 'actual', 'margin', 'outcome', 'book', 'clv', 'board', 'timing', 'money', 'slips'].join(',')];
+      for (const c of cards) {
+        const sr = parlayLedgerData.slipsByEvent.get(c.evKey)?.rows || [];
+        const inSlips = (l: typeof c.legs[number]): number => { const k = `${(normalizeName(l.name) || l.name).toLowerCase()}|${`${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel}`.toUpperCase()}`; return sr.filter(r => r.legs.some(x => x.key === k)).length; };
+        for (const l of c.legs) rows.push([ledgerJumpLabel(c.evKey), l.name, l.opp, l.dir, l.statLabel, l.line, l.actual, l.margin, l.outcome, l.book, l.clv, l.board || 'off', l.timingLabel || '', l.money, inSlips(l)].map(q).join(','));
+      }
       const blob = new Blob([rows.join(String.fromCharCode(10))], { type: 'text/csv' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `digest-${card.evKey.replace(/[^a-z0-9]+/gi, '-')}.csv`;
+      a.download = ev.shiftKey ? `digest-season-${cards.length}-cards.csv` : `digest-${card.evKey.replace(/[^a-z0-9]+/gi, '-')}.csv`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });

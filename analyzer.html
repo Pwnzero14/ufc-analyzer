@@ -42661,8 +42661,7 @@ body.bp-focus .bp-since { display: none !important; }
    L9  zebra steps aside under a filter (hidden rows broke the alternation).
    L10 the compared card on the rail carries a VS token. */
 /* L1 · L2 · rail */
-.dg-cards { scroll-snap-type: x proximity; mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); padding-right: 48px; }
-.dg-cards .dg-card { scroll-snap-align: start; }
+.dg-cards { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); padding-right: 48px; }
 .dg-cards .dg-season { margin: 0 6px 0 0; }
 /* L4 · net on a cashed slip */
 .dg-slip.cash small.pos { color: rgb(var(--lg-pos)); font-weight: 700; }
@@ -42676,6 +42675,31 @@ body.bp-focus .bp-since { display: none !important; }
 .dg.filtered .dg-leg:nth-child(even of .dg-leg) { background-color: transparent; }
 /* L10 · VS token */
 .dg-card s.vs { text-decoration: none; margin-left: 4px; padding: 0 4px; border-radius: 999px; font-size: 7.5px; font-weight: 800; letter-spacing: 0.08em; color: rgb(var(--lg-accent)); background: rgba(var(--lg-accent), 0.12); }
+
+/* ═══ GLOW-UP 422 · THE DIGEST, FIFTEENTH PASS (2026-09-20) ══════════════════
+   Ten levels, JS + CSS.
+   L1  the rail's scroll-snap is gone - on load it snapped the rail to the
+       first card chip and hid CARDS and the season chip past the left edge.
+   L2  SLIPS BY TIMING: cashed of placed by how early the slip went in.
+   L3  streaks in THE READ: a fighter perfect (or 0-for) on 2+ cards running.
+   L4  and a book at 60%+ (or 40% and under) on 2+ cards running.
+   L5  shift-click ⤓ CSV for every settled card in one file, card column first.
+   L6  rail chips carry a ▲n / ▼n of legs hit rate against the card before.
+   L7  click "vs Opp" on a row and the digest filters to that bout.
+   L8  the FACETS head names the active filter (FACETS · Underdog).
+   L9  Esc leaves compare mode before it clears a filter.
+   L10 the folded strip names the top killer. */
+/* L6 · rail trend */
+.dg-card em { font-style: normal; margin-left: 2px; font-size: 7.5px; font-weight: 700; letter-spacing: 0; }
+.dg-card em.pos { color: rgb(var(--lg-pos)); } .dg-card em.neg { color: rgb(var(--lg-neg)); }
+.dg.dense .dg-card em { display: none; }
+/* L7 · the opponent is a target */
+.dg-opp { cursor: pointer; border-radius: 3px; padding: 0 2px; }
+.dg-opp:hover { color: rgb(var(--lg-accent)); background: rgba(var(--lg-accent), 0.10); }
+/* L8 · the facets head under a filter */
+.dg-facets-head u { text-decoration: none; letter-spacing: 0.04em; color: rgb(var(--lg-accent)); font-weight: 700; }
+/* L2 · slip timing facet sits with the slip facets */
+.dg-facet[data-facet="stiming"] { order: -1; }
 
 </style>
 </head>
