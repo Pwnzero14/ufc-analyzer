@@ -42701,6 +42701,34 @@ body.bp-focus .bp-since { display: none !important; }
 /* L2 · slip timing facet sits with the slip facets */
 .dg-facet[data-facet="stiming"] { order: -1; }
 
+/* ═══ GLOW-UP 423 · THE DIGEST, SIXTEENTH PASS (2026-09-20) ══════════════════
+   Ten levels, JS + CSS.
+   L1  a head stat jumps to its part of the digest (LEGS → the columns,
+       SLIPS → the strip, BEAT CLOSE → BY CLOSE, WITH·AGAINST → BY BOARD,
+       the money → THE READ), with a brief accent flash on arrival.
+   L2  under SZN a killer chip carries the fighter's season busts (szn ×5).
+   L3  SZN reaches the SIDE × STAT and BY FIGHT cells.
+   L4  THE READ bridges to the next card: fighters on the current roster you
+       have a settled record with, and what it says.
+   L5  shift-click a killer chip to keep only that leg's rows.
+   L6  click a column's head label to fold that column to its head.
+   L7  ctrl-click a rail chip to jump to that card in the placed ledger.
+   L8  a lit killer key (from THE READ or a chip) lights the chip too.
+   L9  the head stats' tooltips say what hover and click do.
+   L10 the folded strip carries when you marked the digest read. */
+/* L1 · arrival flash */
+.dg-jumped { outline: 1px solid rgba(var(--lg-accent), 0.6); outline-offset: 3px; border-radius: 6px; }
+.dg-stat { cursor: pointer; }
+/* L5 · L8 · killer chip states */
+.dg-kchip.f-on { box-shadow: inset 0 0 0 1px rgb(var(--lg-accent)), 0 0 10px -3px rgba(var(--lg-accent), 0.9); opacity: 1; }
+.dg.filtered .dg-kchip:not(.f-on) { opacity: 0.45; }
+/* L6 · folded column */
+.dg-col.col-folded > :not(.dg-sub) { display: none; }
+.dg-col > .dg-sub { cursor: pointer; }
+.dg-col.col-folded > .dg-sub { opacity: 0.7; }
+/* L2 · szn on killer chips */
+.dg-kchip .dg-szn-tok { margin-left: 5px; }
+
 </style>
 </head>
 <body>
