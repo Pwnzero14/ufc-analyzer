@@ -42374,6 +42374,42 @@ body.bp-focus .bp-since { display: none !important; }
 .dg.is-old { border-color: rgba(var(--lg-ink), 0.14); box-shadow: none; }
 .dg.is-old .dg-title { color: rgba(var(--lg-ink), 0.7); }
 
+/* ═══ GLOW-UP 415 · THE DIGEST, EIGHTH PASS (2026-09-20) ═════════════════════
+   Ten levels, JS + CSS. The rail becomes a season strip, the facets can show
+   the season beside the card, and the digest exports.
+   L1  surnames skip generational suffixes ("vs Jr" was Aswell Jr).
+   L2  rail chips carry the card's net money and its date.
+   L3  SZN in the head: every facet cell shows the season's hit/legs beside
+       the card's (all settled cards, the six stable facets + fighters).
+       Remembered.
+   L4  ← / → switch cards while the pointer rests on the digest.
+   L5  under a filter the column heads read "n of m".
+   L6  THE READ adds what WORKED: the best side-stat (75%+ on 3+ legs) and
+       a perfect fighter (3+ legs).
+   L7  ⤓ CSV downloads the card's legs, one row per leg, every column.
+   L8  the rail is one scrollable line on narrow widths instead of wrapping
+       into the head.
+   L9  a facet cell's tooltip lists its legs (✓ / ✗ name side stat, up to
+       eight) so the cohort reads without the hover map.
+   L10 the column order chosen survives a card switch. */
+/* L2 · rail money + date */
+.dg-card u { text-decoration: none; margin-left: 2px; font-size: 8px; font-weight: 700; letter-spacing: 0; }
+.dg-card u.pos { color: rgb(var(--lg-pos)); } .dg-card u.neg { color: rgb(var(--lg-neg)); }
+.dg-card i { font-style: normal; margin-left: 2px; font-size: 7.5px; letter-spacing: 0.04em; color: var(--text3); opacity: 0.8; }
+/* L3 · season tokens */
+.dg-cell small { display: none; margin-left: 4px; font-size: 7.5px; letter-spacing: 0.04em; color: var(--text3); }
+.dg.season .dg-cell small { display: inline; }
+.dg-szn, .dg-csv { font: inherit; font-size: 8px; letter-spacing: 0.1em; font-weight: 700; color: var(--text3); background: transparent; border: 1px solid rgba(var(--lg-ink), 0.14); border-radius: 4px; padding: 1px 6px; cursor: pointer; line-height: 1.5; }
+.dg-szn { margin-left: auto; }
+.dg-szn + .dg-csv, .dg-csv + .dg-dense { margin-left: 6px; }
+.dg-dense { margin-left: 6px; }
+.dg-szn:hover, .dg-csv:hover { color: var(--text); border-color: rgba(var(--lg-ink), 0.3); }
+.dg-szn.on { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); background: rgba(var(--lg-accent), 0.08); }
+.dg.dg-seen .dg-szn, .dg.dg-seen .dg-csv { display: none; }
+/* L8 · the rail as one line */
+.dg-cards { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.dg-cards .dg-card { flex: none; white-space: nowrap; }
+
 </style>
 </head>
 <body>

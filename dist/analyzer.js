@@ -17728,7 +17728,8 @@ async function renderArchivePanel(container) {
                     const me = (normalizeName(r.name) || r.name).toLowerCase();
                     const opp = r.opponent ? (normalizeName(r.opponent) || r.opponent).toLowerCase() : '';
                     const pair = opp ? [me, opp].sort() : [me];
-                    const surname = (n) => prettyName(n).split(' ').slice(-1)[0].replace(/(^|[\s'-])[a-z]/g, (c) => c.toUpperCase());
+                    // Surname = the last token that is not a generational suffix (Aswell Jr → Aswell).
+                    const surname = (n) => { const parts = prettyName(n).split(' ').filter(p => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(p)); return (parts[parts.length - 1] || prettyName(n)).replace(/(^|[\s'-])[a-z]/g, (c) => c.toUpperCase()); };
                     // Money on the row only when the leg's own stake was recorded: returned
                     // beats payout (what the book actually paid), a miss is the stake gone.
                     const stake = Number.isFinite(Number(r.stake)) && Number(r.stake) > 0 ? Number(r.stake) : null;
@@ -20532,13 +20533,35 @@ async function renderArchivePanel(container) {
             return [...m.values()].sort((a, b) => b.n - a.n || b.hit - a.hit);
         };
         const prevF = d.prev?.facets || {};
+        // GLOW-UP 415 L3 — the season, by the same six facets, from every settled
+        // card. Shown beside each cell under SZN so a card's 4/7 sits next to its 27/39.
+        const seasonF = {};
+        for (const card of placedLedgerData.digests)
+            for (const l of card.legs) {
+                const hit = l.outcome === 'hit';
+                const add = (k) => { const c = seasonF[k] || { hit: 0, n: 0 }; c.n++; if (hit)
+                    c.hit++; seasonF[k] = c; };
+                add(`bk|${l.bk || l.book}`);
+                add(`side|${l.dir === 'OVER' ? 'over' : 'under'}`);
+                add(`stat|${l.source}`);
+                add(`board|${l.board || 'off'}`);
+                if (l.timing)
+                    add(`timing|${l.timing}`);
+                add(`clv|${l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none'}`);
+                add(`f|${(normalizeName(l.name) || l.name).toLowerCase()}`);
+            }
+        const cardsN = placedLedgerData.digests.length;
         const cellHtml = (join, c, title) => {
             const rate = c.n ? c.hit / c.n : 0;
             const tone = c.n >= 2 ? (rate >= 0.6 ? 'good' : rate <= 0.4 ? 'bad' : '') : '';
             const p = prevF[`${join}|${c.key}`];
             const dpt = p && p.n >= 3 && c.n >= 3 ? Math.round((rate - p.hit / p.n) * 100) : null;
             const trend = dpt == null ? '' : `<u class="${dpt > 0 ? 'pos' : dpt < 0 ? 'neg' : ''}" title="vs the card before: ${p.hit}/${p.n} → ${c.hit}/${c.n}">${dpt > 0 ? '▲' : dpt < 0 ? '▼' : '='}${Math.abs(dpt)}</u>`;
-            return `<span class="dg-cell${tone ? ` ${tone}` : ''}${c.cls ? ` ${c.cls}` : ''}" data-join="${join}" data-key="${c.key.replace(/"/g, '&quot;')}" title="${title.replace(/"/g, '&quot;')}${dpt != null ? ` Card before: ${p.hit}/${p.n}.` : ''}" style="--r:${rate.toFixed(2)}"><em>${c.label}</em><b>${c.hit}/${c.n}</b>${trend}</span>`;
+            const sz = seasonF[`${join}|${c.key}`];
+            const szTok = sz && sz.n > c.n ? `<small title="Season, all ${cardsN} settled cards: ${sz.hit} of ${sz.n}.">szn ${sz.hit}/${sz.n}</small>` : '';
+            const who = legs.filter(l => (join === 'f' ? (normalizeName(l.name) || l.name).toLowerCase() : join === 'bk' ? (l.bk || l.book) : join === 'side' ? (l.dir === 'OVER' ? 'over' : 'under') : join === 'stat' ? l.source : join === 'fight' ? l.fight : join === 'board' ? (l.board || 'off') : join === 'timing' ? (l.timing || '') : (l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none')) === c.key);
+            const whoTxt = who.slice(0, 8).map(l => `${l.outcome === 'hit' ? '✓' : '✗'} ${prettyName(l.name)} ${l.dir === 'OVER' ? '▲' : '▼'}${l.statLabel}`).join(' · ') + (who.length > 8 ? ` · +${who.length - 8}` : '');
+            return `<span class="dg-cell${tone ? ` ${tone}` : ''}${c.cls ? ` ${c.cls}` : ''}" data-join="${join}" data-key="${c.key.replace(/"/g, '&quot;')}" title="${title.replace(/"/g, '&quot;')}${dpt != null ? ` Card before: ${p.hit}/${p.n}.` : ''}${whoTxt ? `\u000A${whoTxt}` : ''}" style="--r:${rate.toFixed(2)}"><em>${c.label}</em><b>${c.hit}/${c.n}</b>${trend}${szTok}</span>`;
         };
         const fighters = tally(l => (normalizeName(l.name) || l.name).toLowerCase(), l => prettyName(l.name)).filter(c => c.n >= 2);
         const books = tally(l => l.bk || l.book, l => l.book, l => l.bk);
@@ -20613,6 +20636,10 @@ async function renderArchivePanel(container) {
             const movers = [['bk', books], ['side', sides], ['stat', stats]].flatMap(([join, cs]) => cs.map(c => { const p = prevF[`${join}|${c.key}`]; const dpt = p && p.n >= 3 && c.n >= 3 ? Math.round((c.hit / c.n - p.hit / p.n) * 100) : null; return { c, dpt }; })).filter(x => x.dpt != null && Math.abs(x.dpt) >= 10).sort((a, b) => Math.abs(b.dpt) - Math.abs(a.dpt)).slice(0, 2);
             if (movers.length && d.prev)
                 lines.push(`vs ${ledgerJumpLabel(d.prev.evKey)}: ${movers.map(x => `<b>${x.c.label}</b> ${x.dpt > 0 ? '▲' : '▼'}${Math.abs(x.dpt)}`).join(' · ')}`);
+            const best = [...ssTally.values()].filter(c => c.n >= 3 && (c.n - c.miss) / c.n >= 0.75).sort((a, b) => ((b.n - b.miss) / b.n) - ((a.n - a.miss) / a.n) || b.n - a.n)[0];
+            const fb = fighters.filter(c => c.n >= 3 && c.hit === c.n).sort((a, b) => b.n - a.n)[0];
+            if (best || fb)
+                lines.push(`worked: ${[best ? `<b>${best.label}</b> ${best.n - best.miss}/${best.n}` : '', fb ? `<b>${fb.label}</b> ${fb.hit}/${fb.n}` : ''].filter(Boolean).join(' · ')}`);
             const off = boards.find(c => c.key === 'off');
             const wth = boards.find(c => c.key === 'with');
             if (off && wth && off.n >= 5 && wth.n >= 5 && off.hit / off.n > wth.hit / wth.n)
@@ -20628,11 +20655,13 @@ async function renderArchivePanel(container) {
             seenKey = localStorage.getItem(DIGEST_SEEN_KEY) || '';
         }
         catch { /* private mode */ }
-        const rail = placedLedgerData.digests.length > 1 ? `<div class="dg-cards"><span class="dg-sub">CARDS</span>${placedLedgerData.digests.map((c, i) => { const h = c.legs.filter(l => l.outcome === 'hit').length; return `<button type="button" class="dg-card${i === idx ? ' on' : ''}${i === 0 && seenKey !== c.evKey ? ' unread' : ''}" data-dg-card="${i}" title="${ledgerJumpLabel(c.evKey)} — ${h} of ${c.legs.length} legs hit. Click to read this card's digest.">${ledgerJumpLabel(c.evKey)} <b class="${h * 2 >= c.legs.length ? 'pos' : 'neg'}">${h}/${c.legs.length}</b></button>`; }).join('')}</div>` : '';
+        const rail = placedLedgerData.digests.length > 1 ? `<div class="dg-cards"><span class="dg-sub">CARDS</span>${placedLedgerData.digests.map((c, i) => { const h = c.legs.filter(l => l.outcome === 'hit').length; return `<button type="button" class="dg-card${i === idx ? ' on' : ''}${i === 0 && seenKey !== c.evKey ? ' unread' : ''}" data-dg-card="${i}" title="${ledgerJumpLabel(c.evKey)} — ${h} of ${c.legs.length} legs hit. Click to read this card's digest.">${ledgerJumpLabel(c.evKey)} <b class="${h * 2 >= c.legs.length ? 'pos' : 'neg'}">${h}/${c.legs.length}</b>${(() => { const m = (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0); const st = (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0); return st > 0 ? `<u class="${m >= 0 ? 'pos' : 'neg'}">${m >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(m))}</u>` : ''; })()}<i>${c.at ? new Date(c.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</i></button>`; }).join('')}</div>` : '';
         return `<div class="dg${isNew ? ' is-new' : isOld ? ' is-old' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}" data-idx="${idx}">
       <div class="dg-head">
         <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}</em></span>
         ${head}${foldNote}
+        <button type="button" class="dg-szn" data-dg-szn="1" title="Show the season's hit/legs beside each facet cell (all settled cards).">SZN</button>
+        <button type="button" class="dg-csv" data-dg-csv="1" title="Download this card's legs as CSV (one row per leg, every column the digest holds).">⤓ CSV</button>
         <button type="button" class="dg-dense" data-dg-dense="1" title="Slim rows: name, bet, actual and margin only — the tokens come back when you turn it off.">SLIM</button>
         <button type="button" class="dg-copy" data-dg-copy="1" data-clip="${clipTextOf().replace(/"/g, '&quot;')}" title="Copy this digest as text — head, killers, every leg.">⧉</button>
         <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
@@ -20768,6 +20797,9 @@ async function renderArchivePanel(container) {
                 const clearBtn = dgRoot.querySelector('.dg-filter-clear');
                 if (clearBtn)
                     clearBtn.textContent = f ? `✕ ${dgRoot.querySelectorAll('.dg-leg:not(.f-out)').length} of ${dgRoot.querySelectorAll('.dg-leg').length}` : '';
+                dgRoot.querySelectorAll('.dg-col').forEach(col => { const sub = col.querySelector('.dg-sub > b'); if (!sub)
+                    return; const all = col.querySelectorAll('.dg-leg').length; const vis = col.querySelectorAll('.dg-leg:not(.f-out)').length; if (!sub.dataset['all'])
+                    sub.dataset['all'] = String(all); sub.textContent = f ? `${vis} of ${sub.dataset['all']}` : sub.dataset['all'] || String(all); });
             };
             const clear = () => { dgRoot.classList.remove('k-hover'); dgRoot.querySelectorAll('.dg-leg.k-hot, .dg-cell.k-hot, .dg-kchip.k-hot').forEach(el => el.classList.remove('k-hot')); };
             const light = (attr, key, self) => {
@@ -20821,6 +20853,31 @@ async function renderArchivePanel(container) {
                 applyFilter();
             });
             dgRoot.addEventListener('mouseleave', clear);
+            // L4 — ← / → switch cards while the pointer rests on the digest (not while
+            // typing in an input anywhere on the page).
+            dgRoot.addEventListener('mouseenter', () => { dgRoot.dataset['hot'] = '1'; });
+            dgRoot.addEventListener('mouseleave', () => { delete dgRoot.dataset['hot']; });
+            if (!window.__dgKeys) {
+                window.__dgKeys = true;
+                document.addEventListener('keydown', (ev) => {
+                    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')
+                        return;
+                    const live = document.querySelector('.dg[data-hot="1"]');
+                    const tag = (document.activeElement?.tagName || '').toLowerCase();
+                    if (!live || tag === 'input' || tag === 'textarea' || tag === 'select')
+                        return;
+                    const cards = live.querySelectorAll('.dg-card');
+                    if (!cards.length)
+                        return;
+                    const cur = Number(live.dataset['idx'] || 0);
+                    const next = ev.key === 'ArrowLeft' ? Math.max(0, cur - 1) : Math.min(cards.length - 1, cur + 1);
+                    if (next !== cur) {
+                        ev.preventDefault();
+                        cards[next]?.click();
+                        document.querySelector('.dg')?.setAttribute('data-hot', '1');
+                    }
+                });
+            }
             // L6 — drill-through: a killer chip filters the PARLAY ledger to that fighter,
             // a row filters the PLACED ledger, both through the ledgers' own search box
             // (which opens collapsed cards), then scroll there.
@@ -20865,12 +20922,15 @@ async function renderArchivePanel(container) {
             });
             // L7 — column order: margin keeps the CLOSE / WIDE groups; name and stat
             // flatten the column (the dividers hide) and re-append the rows in order.
+            if (_digestSort !== 'margin')
+                setTimeout(() => dgRoot.querySelectorAll(`.dg-sort button[data-dg-sort="${_digestSort}"]`).forEach(b => b.click()), 0);
             dgRoot.querySelectorAll('.dg-sort button').forEach(btn => btn.addEventListener('click', (ev) => {
                 ev.stopPropagation();
                 const col = btn.closest('.dg-col');
                 if (!col)
                     return;
                 const mode = btn.dataset['dgSort'] || 'margin';
+                _digestSort = mode;
                 col.dataset['sort'] = mode;
                 col.querySelectorAll('.dg-sort button').forEach(b => b.classList.toggle('on', b === btn));
                 const rows = Array.from(col.querySelectorAll('.dg-leg'));
@@ -20905,6 +20965,44 @@ async function renderArchivePanel(container) {
                     }
                 }
             }));
+            dgRoot.querySelector('.dg-szn')?.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const on = dgRoot.classList.toggle('season');
+                ev.currentTarget.classList.toggle('on', on);
+                try {
+                    if (on)
+                        localStorage.setItem('archive_digest_season_v1', '1');
+                    else
+                        localStorage.removeItem('archive_digest_season_v1');
+                }
+                catch { /* private mode */ }
+            });
+            try {
+                if (localStorage.getItem('archive_digest_season_v1') === '1') {
+                    dgRoot.classList.add('season');
+                    dgRoot.querySelector('.dg-szn')?.classList.add('on');
+                }
+            }
+            catch { /* private mode */ }
+            dgRoot.querySelector('.dg-csv')?.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const i = Number(dgRoot.dataset['idx'] || 0);
+                const card = placedLedgerData.digests[i];
+                if (!card)
+                    return;
+                const q = (v) => { const t = v == null ? '' : String(v); return /[",]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+                const rows = [['fighter', 'opponent', 'side', 'stat', 'line', 'actual', 'margin', 'outcome', 'book', 'clv', 'board', 'timing', 'money'].join(',')];
+                for (const l of card.legs)
+                    rows.push([l.name, l.opp, l.dir, l.statLabel, l.line, l.actual, l.margin, l.outcome, l.book, l.clv, l.board || 'off', l.timingLabel || '', l.money].map(q).join(','));
+                const blob = new Blob([rows.join(String.fromCharCode(10))], { type: 'text/csv' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `digest-${card.evKey.replace(/[^a-z0-9]+/gi, '-')}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+            });
             dgRoot.querySelector('.dg-dense')?.addEventListener('click', (ev) => {
                 ev.stopPropagation();
                 const on = dgRoot.classList.toggle('dense');
@@ -30882,6 +30980,8 @@ function getSparklinePointsForPlat(name, stat, platKey) {
 let _moverFilter = 'all';
 // GLOW-UP 414 L7 — which settled card the POST-CARD DIGEST shows (0 = newest).
 let _digestIdx = 0;
+// GLOW-UP 415 L10 — the column order the user last chose; re-applied after a card switch.
+let _digestSort = 'margin';
 let _moversShowAll = false;
 const MOVERS_COLLAPSED_LIMIT = 20;
 // GLOW-UP 401 L3 — the board has always ranked by size; a move that landed ten
