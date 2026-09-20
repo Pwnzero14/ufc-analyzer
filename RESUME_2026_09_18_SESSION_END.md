@@ -1,8 +1,8 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `d8f35c1` (+ this docs commit), `master` @ `199e7f0`
-(--no-ff), both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
+**Branch:** `feature/sleek-theme-v1` @ `9467ab7` (+ this docs commit), `master` @ its --no-ff merge,
+both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
   2/20, 9 one-away); 27/29 beat the close; **4/11 WITH · 5/5 AGAINST** — every override hit;
@@ -23,7 +23,17 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   the parlay card), stat hue, `.dg-leg.close` + CLOSE hover, `override-paid` / `board-right` ring
   on WITH·AGAINST, column footers by stat, killer glyphs + `n sole` tokens, `.dg-fold` note.
   **Seen live 14:56 — one defect: stat labels render italic (em default; fix = font-style normal).**
-- **404–407 still unseen live.** Next number **409**.
+- **409 (ca964cd / 6047b0a), JS+CSS, ten levels, seen live 15:03 ✓:** italic fix, `.dg-act .v`
+  slot, `--m` margin bars, book pills, `.dg-clv.big`, muted board-✓-on-miss, chip↔row hover
+  (`data-k`), CLOSE/WIDE groups, `$` on killer chips, legend while NEW.
+- **410 (f52bae1 / bf4c44b) + 410b (9467ab7) — SCROLL-COST pass, user: "way smoother":**
+  fight-week jank was 121 per-row `backdrop-filter` blurs + forever `textShimmer` on every
+  fighter name + a drop-shadow filter per stat number + dead mousemove/rAF work. All row-scale
+  ones off at rest (hover-only); chrome glass kept. 410b pre-parked the per-row pulses that
+  only arrive with lines (mv badges, confidence shimmer, strong-lean field, STEAM, avatar).
+  **The true test is Friday's full slate** — memory `project_board_scroll_cost` has the next
+  suspects (sticky header blur, `transition: all`, sparkline SVGs) and the overlay recipe.
+- **404–407 still unseen live.** Next number **411**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
