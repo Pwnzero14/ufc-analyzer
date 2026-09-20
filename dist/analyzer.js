@@ -20504,7 +20504,7 @@ async function renderArchivePanel(container) {
         ].filter(Boolean).join('');
         const killers = slips?.killers.filter(k => k.busted > 1 || k.sole) || [];
         const killersHtml = killers.length
-            ? `<div class="dg-killers"><span class="dg-sub">KILLERS</span>${killers.slice(0, 6).map(k => `<span class="dg-kchip" data-k="${`${(normalizeName(k.fighter) || k.fighter).toLowerCase()}|${k.label.toUpperCase()}`.replace(/"/g, '&quot;')}" title="${k.label} — busted ${k.busted} slip${k.busted === 1 ? '' : 's'}${k.sole ? `, ${k.sole} as the only miss` : ''}${k.dollarsKnown && k.dollars ? `, $${fmtMoney(k.dollars)} staked on those` : ''}.">${prettyName(k.fighter)} <i>${k.label.replace(/^O /, '<em class="ov">▲</em> ').replace(/^U /, '<em class="un">▼</em> ')}</i> <b>×${k.busted}</b>${k.sole ? `<u>${k.sole} sole</u>` : ''}${k.dollarsKnown && k.dollars ? `<small>$${fmtMoney(k.dollars)}</small>` : ''}</span>`).join('')}</div>`
+            ? `<div class="dg-killers"><span class="dg-sub dg-fold-btn" data-dg-fold="killers" title="Fold / unfold.">KILLERS<i>▾</i></span>${killers.slice(0, 6).map(k => `<span class="dg-kchip" data-k="${`${(normalizeName(k.fighter) || k.fighter).toLowerCase()}|${k.label.toUpperCase()}`.replace(/"/g, '&quot;')}" title="${k.label} — busted ${k.busted} slip${k.busted === 1 ? '' : 's'}${k.sole ? `, ${k.sole} as the only miss` : ''}${k.dollarsKnown && k.dollars ? `, $${fmtMoney(k.dollars)} staked on those` : ''}.">${prettyName(k.fighter)} <i>${k.label.replace(/^O /, '<em class="ov">▲</em> ').replace(/^U /, '<em class="un">▼</em> ')}</i> <b>×${k.busted}</b>${k.sole ? `<u>${k.sole} sole</u>` : ''}${k.dollarsKnown && k.dollars ? `<small>$${fmtMoney(k.dollars)}</small>` : ''}</span>`).join('')}</div>`
             : '';
         const when = d.at ? new Date(d.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
         // Column footers: the column by stat, largest first — the digest's own
@@ -20544,7 +20544,24 @@ async function renderArchivePanel(container) {
             }
             return [...m.values()].sort((a, b) => b.n - a.n || b.hit - a.hit);
         };
-        const prevF = d.prev?.facets || {};
+        const cmpCard = _digestCmp >= 0 && _digestCmp !== idx ? placedLedgerData.digests[_digestCmp] : null;
+        const facetsOfLegs = (ls) => {
+            const out = {};
+            for (const l of ls) {
+                const hit = l.outcome === 'hit';
+                const add = (k) => { const c = out[k] || { hit: 0, n: 0 }; c.n++; if (hit)
+                    c.hit++; out[k] = c; };
+                add(`bk|${l.bk || l.book}`);
+                add(`side|${l.dir === 'OVER' ? 'over' : 'under'}`);
+                add(`stat|${l.source}`);
+                add(`board|${l.board || 'off'}`);
+                if (l.timing)
+                    add(`timing|${l.timing}`);
+                add(`clv|${l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none'}`);
+            }
+            return out;
+        };
+        const prevF = cmpCard ? facetsOfLegs(cmpCard.legs) : (d.prev?.facets || {});
         // GLOW-UP 415 L3 — the season, by the same six facets, from every settled
         // card. Shown beside each cell under SZN so a card's 4/7 sits next to its 27/39.
         const seasonF = {};
@@ -20602,11 +20619,12 @@ async function renderArchivePanel(container) {
         const slipChip = (r, i) => {
             const state = r.outcome === 'hit' ? 'cash' : r.outcome === 'void' ? 'void' : r.outcome === 'pending' ? 'open' : r.near ? 'near' : 'bust';
             const missNames = r.legs.filter(l => l.outcome === 'miss').map(l => `${prettyName(l.name)} ${l.dir === 'OVER' ? '▲' : '▼'}${l.statLabel}`);
-            const money = r.stake != null && r.stake > 0 ? `<small>$${fmtMoney(r.stake)}${r.payout != null ? `→$${fmtMoney(r.payout)}` : ''}</small>` : '';
+            const money = r.stake != null && r.stake > 0 ? (state === 'cash' || state === 'open' ? `<small>$${fmtMoney(r.stake)}${r.payout != null ? `→$${fmtMoney(r.payout)}` : ''}</small>` : `<small>−$${fmtMoney(r.stake)}</small>`) : '';
             const tip = `${r.n}-leg ${r.book} slip: ${r.hits} of ${r.n} legs hit — ${state === 'cash' ? 'CASHED' : state === 'near' ? 'busted by ONE leg' : state === 'bust' ? 'busted' : state === 'void' ? 'voided' : 'open'}.${missNames.length ? ` Missed: ${missNames.join(', ')}.` : ''}${r.stake != null && r.stake > 0 ? ` $${fmtMoney(r.stake)} staked${r.payout != null ? (state === 'cash' ? `, $${fmtMoney(r.payout)} back` : state === 'void' ? '' : `, would have paid $${fmtMoney(r.payout)}`) : ''}.` : ''} Hover to light its legs, click to keep only them.`;
-            return `<span class="dg-slip ${state}${r.bk ? ` ${r.bk}` : ''}" data-ks="${r.legs.map(l => l.key).join('||').replace(/"/g, '&quot;')}" data-ssize="${r.n >= 4 ? '4+' : String(r.n)}" data-sbook="${r.bk || r.book}" data-si="${i}" title="${tip.replace(/"/g, '&quot;')}"><em>${r.n}-LEG</em><i>${r.book}</i><b>${r.hits}/${r.n}</b>${state === 'near' ? '<u>1 away</u>' : ''}${money}</span>`;
+            return `<span class="dg-slip ${state}${r.bk ? ` ${r.bk}` : ''}" data-ks="${r.legs.map(l => l.key).join('||').replace(/"/g, '&quot;')}" data-ssize="${r.n >= 4 ? '4+' : String(r.n)}" data-sbook="${r.bk || r.book}" data-si="${i}" title="${tip.replace(/"/g, '&quot;')}"><em>${r.n}-LEG</em><i>${r.book}</i><b>${r.hits}/${r.n}</b>${state === 'near' ? `<u>1 away</u><s>${missNames[0] || ''}</s>` : ''}${money}</span>`;
         };
-        const slipsHtml = slipRows.length ? `<div class="dg-slips"><span class="dg-sub">SLIPS <b>${slipRows.filter(r => r.outcome === 'hit').length}/${slipRows.filter(r => r.outcome !== 'void').length}</b></span>${slipRows.map(slipChip).join('')}</div>` : '';
+        const bustN = slipRows.filter(r => r.outcome === 'miss' && !r.near).length;
+        const slipsHtml = slipRows.length ? `<div class="dg-slips"><span class="dg-sub dg-fold-btn" data-dg-fold="slips" title="Fold / unfold.">SLIPS <b>${slipRows.filter(r => r.outcome === 'hit').length}/${slipRows.filter(r => r.outcome !== 'void').length}</b><i>▾</i></span>${slipRows.map(slipChip).join('')}${bustN ? `<button type="button" class="dg-busts-btn" data-dg-busts="1" title="The slips that busted by more than one leg are folded; click to show them.">▸ ${bustN} bust${bustN === 1 ? '' : 's'}</button>` : ''}</div>` : '';
         // L7 · L8 — slips by size and by book, as facet cells that light slip chips.
         const slipTally = (keyOf, labelOf, clsOf) => {
             const m = new Map();
@@ -20647,11 +20665,13 @@ async function renderArchivePanel(container) {
             const top = [...byLeg.entries()].sort((a, b) => b[1] - a[1])[0];
             return `slips: <b>${near}</b> of ${busts.length} busts were one leg away${top ? ` · <b>${top[0]}</b> legs sat in ${top[1]}` : ''}`;
         })();
-        const facetsHtml = `<div class="dg-facets"><button type="button" class="dg-filter-clear" title="Clear the row filter."></button>${slipFacetsHtml}${facetRow('BY FIGHTER', 'f', fighters.slice(0, 8), c => `${c.label}: ${c.hit} of ${c.n} legs hit. Hover to see them.`)}${facetRow('BY BOOK', 'bk', books, c => `${c.label}: ${c.hit} of ${c.n} legs hit on this card.`)}${facetRow('BY SIDE', 'side', sides, c => `${c.label}: ${c.hit} of ${c.n}.`)}${facetRow('BY STAT', 'stat', stats, c => `${c.label}: ${c.hit} of ${c.n}.`)}${facetRow('BY FIGHT', 'fight', fights.slice(0, 8).map(c => ({ ...c, cls: bothSides.has(c.key) ? 'both' : '' })), c => `${c.label}: ${c.hit} of ${c.n} legs on this bout${bothSides.has(c.key) ? ' — you bet BOTH fighters' : ''}. Both corners settle on the same fight, so this is concentration.`)}${facetRow('BY BOARD', 'board', boards, c => c.key === 'off' ? `${c.hit} of ${c.n} legs the closing Best Picks board had no lean on — your own reads, off the board.` : `${c.label}: ${c.hit} of ${c.n}.`)}${facetRow('BY TIMING', 'timing', timings, c => `Placed ${c.label.toLowerCase()} before the card: ${c.hit} of ${c.n} hit.`)}${facetRow('BY CLOSE', 'clv', closes, c => c.key === 'beat' ? `Entries the line then moved TOWARD: ${c.hit} of ${c.n} hit — the price story against the result story.` : c.key === 'lost' ? `Entries the line then moved AGAINST: ${c.hit} of ${c.n} hit.` : `No measurable move from entry to close: ${c.hit} of ${c.n} hit.`)}</div>`;
+        const facetsHtml = `<div class="dg-facets"><span class="dg-sub dg-fold-btn dg-facets-head" data-dg-fold="facets" title="Fold / unfold the facets.">FACETS<i>▾</i></span><button type="button" class="dg-filter-clear" title="Clear the row filter."></button>${slipFacetsHtml}${facetRow('BY FIGHTER', 'f', fighters.slice(0, 8), c => `${c.label}: ${c.hit} of ${c.n} legs hit. Hover to see them.`)}${facetRow('BY BOOK', 'bk', books, c => `${c.label}: ${c.hit} of ${c.n} legs hit on this card.`)}${facetRow('BY SIDE', 'side', sides, c => `${c.label}: ${c.hit} of ${c.n}.`)}${facetRow('BY STAT', 'stat', stats, c => `${c.label}: ${c.hit} of ${c.n}.`)}${facetRow('BY FIGHT', 'fight', fights.slice(0, 8).map(c => ({ ...c, cls: bothSides.has(c.key) ? 'both' : '' })), c => `${c.label}: ${c.hit} of ${c.n} legs on this bout${bothSides.has(c.key) ? ' — you bet BOTH fighters' : ''}. Both corners settle on the same fight, so this is concentration.`)}${facetRow('BY BOARD', 'board', boards, c => c.key === 'off' ? `${c.hit} of ${c.n} legs the closing Best Picks board had no lean on — your own reads, off the board.` : `${c.label}: ${c.hit} of ${c.n}.`)}${facetRow('BY TIMING', 'timing', timings, c => `Placed ${c.label.toLowerCase()} before the card: ${c.hit} of ${c.n} hit.`)}${facetRow('BY CLOSE', 'clv', closes, c => c.key === 'beat' ? `Entries the line then moved TOWARD: ${c.hit} of ${c.n} hit — the price story against the result story.` : c.key === 'lost' ? `Entries the line then moved AGAINST: ${c.hit} of ${c.n} hit.` : `No measurable move from entry to close: ${c.hit} of ${c.n} hit.`)}</div>`;
         // L7 — the card before this one, for the comparison: legs, slips, money.
         const prevHtml = (() => {
             const mine = d.evKey;
-            const pl = placedLedgerData.perEvent.filter(e => e.label !== mine && e.den > 0 && e.at < (d.at || Infinity)).sort((a, b) => b.at - a.at)[0];
+            const pl = cmpCard
+                ? placedLedgerData.perEvent.find(e => e.label === cmpCard.evKey) || null
+                : placedLedgerData.perEvent.filter(e => e.label !== mine && e.den > 0 && e.at < (d.at || Infinity)).sort((a, b) => b.at - a.at)[0];
             if (!pl)
                 return '';
             const ps = parlayLedgerData.perEvent.find(e => e.label === pl.label);
@@ -20662,7 +20682,7 @@ async function renderArchivePanel(container) {
             const dSlips = ps && ps.den > 0 && curSlipRate != null ? Math.round((curSlipRate - ps.num / ps.den) * 100) : null;
             const dMoney = pst > 0 && staked > 0 ? net - pm : null;
             const delta = (v, unit) => v == null ? '' : `<u class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : v < 0 ? '−' : '±'}${unit === '$' ? `$${fmtMoney(Math.abs(v))}` : `${Math.abs(v)}${unit}`}</u>`;
-            return `<div class="dg-prev" title="The card before this one, from the same ledgers, and how this card moved against it."><span class="dg-sub">LAST CARD</span><em>${ledgerJumpLabel(pl.label)}</em><span><b>${pl.num}/${pl.den}</b> legs ${delta(dLegs, 'pt')}</span>${ps && ps.den ? `<span><b>${ps.num}/${ps.den}</b> slips ${delta(dSlips, 'pt')}</span>` : ''}${pst > 0 ? `<span><b class="${pm >= 0 ? 'pos' : 'neg'}">${pm >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(pm))}</b> on $${fmtMoney(pst)} ${delta(dMoney, '$')}</span>` : ''}</div>`;
+            return `<div class="dg-prev${cmpCard ? ' cmp' : ''}" title="${cmpCard ? 'The card you chose to compare against (shift-click on the rail), and how this card moved against it. Shift-click it again to go back to the card before.' : 'The card before this one, from the same ledgers, and how this card moved against it. Shift-click any card on the rail to compare against it instead.'}"><span class="dg-sub">${cmpCard ? 'VS CARD' : 'LAST CARD'}</span><em>${ledgerJumpLabel(pl.label)}</em><span><b>${pl.num}/${pl.den}</b> legs ${delta(dLegs, 'pt')}</span>${ps && ps.den ? `<span><b>${ps.num}/${ps.den}</b> slips ${delta(dSlips, 'pt')}</span>` : ''}${pst > 0 ? `<span><b class="${pm >= 0 ? 'pos' : 'neg'}">${pm >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(pm))}</b> on $${fmtMoney(pst)} ${delta(dMoney, '$')}</span>` : ''}</div>`;
         })();
         // L8 — the digest as text, for notes.
         const clipTextOf = () => {
@@ -20698,8 +20718,8 @@ async function renderArchivePanel(container) {
             if (killers[0])
                 lines.push(`<b>${prettyName(killers[0].fighter)} ${killers[0].label}</b> busted ${killers[0].busted} slip${killers[0].busted === 1 ? '' : 's'}${killers[0].sole ? ` (${killers[0].sole} sole)` : ''}`);
             const movers = [['bk', books], ['side', sides], ['stat', stats]].flatMap(([join, cs]) => cs.map(c => { const p = prevF[`${join}|${c.key}`]; const dpt = p && p.n >= 3 && c.n >= 3 ? Math.round((c.hit / c.n - p.hit / p.n) * 100) : null; return { c, dpt }; })).filter(x => x.dpt != null && Math.abs(x.dpt) >= 10).sort((a, b) => Math.abs(b.dpt) - Math.abs(a.dpt)).slice(0, 2);
-            if (movers.length && d.prev)
-                lines.push(`vs ${ledgerJumpLabel(d.prev.evKey)}: ${movers.map(x => `<b>${x.c.label}</b> ${x.dpt > 0 ? '▲' : '▼'}${Math.abs(x.dpt)}`).join(' · ')}`);
+            if (movers.length && (cmpCard || d.prev))
+                lines.push(`vs ${ledgerJumpLabel(cmpCard ? cmpCard.evKey : d.prev.evKey)}: ${movers.map(x => `<b>${x.c.label}</b> ${x.dpt > 0 ? '▲' : '▼'}${Math.abs(x.dpt)}`).join(' · ')}`);
             const best = [...ssTally.values()].filter(c => c.n >= 3 && (c.n - c.miss) / c.n >= 0.75).sort((a, b) => ((b.n - b.miss) / b.n) - ((a.n - a.miss) / a.n) || b.n - a.n)[0];
             const fb = fighters.filter(c => c.n >= 3 && c.hit === c.n).sort((a, b) => b.n - a.n)[0];
             if (best || fb)
@@ -20721,7 +20741,7 @@ async function renderArchivePanel(container) {
             seenKey = localStorage.getItem(DIGEST_SEEN_KEY) || '';
         }
         catch { /* private mode */ }
-        const rail = placedLedgerData.digests.length > 1 ? `<div class="dg-cards"><span class="dg-sub">CARDS</span>${placedLedgerData.digests.map((c, i) => { const h = c.legs.filter(l => l.outcome === 'hit').length; const sd = parlayLedgerData.slipsByEvent.get(c.evKey); const sn = sd ? sd.slips - sd.voided : 0; return `<button type="button" class="dg-card${i === idx ? ' on' : ''}${i === 0 && seenKey !== c.evKey ? ' unread' : ''}" data-dg-card="${i}" title="${ledgerJumpLabel(c.evKey)} — ${h} of ${c.legs.length} legs hit${sn ? `, ${sd.cashed} of ${sn} slips cashed` : ''}. Click to read this card's digest.">${ledgerJumpLabel(c.evKey)} <b class="${h * 2 >= c.legs.length ? 'pos' : 'neg'}">${h}/${c.legs.length}</b>${sn ? `<s>· ${sd.cashed}/${sn}</s>` : ''}${(() => { const m = (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0); const st = (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0); return st > 0 ? `<u class="${m >= 0 ? 'pos' : 'neg'}">${m >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(m))}</u>` : ''; })()}<i>${c.at ? new Date(c.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</i></button>`; }).join('')}</div>` : '';
+        const rail = placedLedgerData.digests.length > 1 ? `<div class="dg-cards"><span class="dg-sub">CARDS</span>${placedLedgerData.digests.map((c, i) => { const h = c.legs.filter(l => l.outcome === 'hit').length; const sd = parlayLedgerData.slipsByEvent.get(c.evKey); const sn = sd ? sd.slips - sd.voided : 0; const netOf = (k) => (placedLedgerData.moneyByEvent.get(k)?.net || 0) + (parlayLedgerData.moneyByEvent.get(k)?.net || 0); const maxAbs = Math.max(1, ...placedLedgerData.digests.map(x => Math.abs(netOf(x.evKey)))); const mBar = Math.abs(netOf(c.evKey)) / maxAbs; return `<button type="button" class="dg-card${i === idx ? ' on' : ''}${i === 0 && seenKey !== c.evKey ? ' unread' : ''}${_digestCmp === i && i !== idx ? ' cmp' : ''}${netOf(c.evKey) >= 0 ? ' won' : ' lost'}" data-dg-card="${i}" style="--m:${mBar.toFixed(2)}" title="${ledgerJumpLabel(c.evKey)} — ${h} of ${c.legs.length} legs hit${sn ? `, ${sd.cashed} of ${sn} slips cashed` : ''}. Click to read this card's digest; shift-click to compare the open card against it.">${ledgerJumpLabel(c.evKey)} <b class="${h * 2 >= c.legs.length ? 'pos' : 'neg'}">${h}/${c.legs.length}</b>${sn ? `<s>· ${sd.cashed}/${sn}</s>` : ''}${(() => { const m = (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0); const st = (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0); return st > 0 ? `<u class="${m >= 0 ? 'pos' : 'neg'}">${m >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(m))}</u>` : ''; })()}<i>${c.at ? new Date(c.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</i></button>`; }).join('')}</div>` : '';
         return `<div class="dg${isNew ? ' is-new' : isOld ? ' is-old' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}" data-idx="${idx}">
       <div class="dg-head">
         <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}</em></span>
@@ -20737,9 +20757,9 @@ async function renderArchivePanel(container) {
         <div class="dg-legend" title="What the tokens on a row mean. Shown until the digest is read."><span><b>clv</b> your entry vs the close, signed toward your side</span><span><b>board ✓ / ✗</b> the closing board leaned with / against you</span><span><b>killed n</b> slips this leg busted · <b>n sole</b> as the only miss</span><span><b>CLOSE</b> decided inside two points</span><span><b>BOTH</b> both corners of a bout bet</span><span><b>▲n / ▼n</b> a facet's hit rate vs the card before, in points</span><span><b>+$ / −$</b> a straight leg's recorded money</span><span>click a chip or a row to filter the ledgers below · <b>⧉</b> copies it all</span></div>
         ${killersHtml}
         ${slipsHtml}
-        ${facetsHtml}${prevHtml}
+        ${facetsHtml}${prevHtml}${readHtml}
         <div class="dg-cols">
-          <div class="dg-col" data-sort="margin"><div class="dg-sub miss">MISSED <b>${missN}</b>${avgTok(misses)}${sortBtns}</div>${grouped(misses, 'WIDE')}${readHtml}</div>
+          <div class="dg-col" data-sort="margin"><div class="dg-sub miss">MISSED <b>${missN}</b>${avgTok(misses)}${sortBtns}</div>${grouped(misses, 'WIDE')}</div>
           <div class="dg-col" data-sort="margin"><div class="dg-sub hit">HIT <b>${hitN}</b>${avgTok(hitsL)}${sortBtns}</div>${grouped(hitsL, 'CLEAR')}</div>
         </div>
       </div>
@@ -20838,15 +20858,58 @@ async function renderArchivePanel(container) {
             if (!setSticky())
                 setTimeout(() => { if (!setSticky())
                     setTimeout(setSticky, 400); }, 60);
+            // GLOW-UP 417 L1 — section folds, remembered.
+            const FOLD_KEY = 'archive_digest_folds_v1';
+            const readFolds = () => { try {
+                return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}');
+            }
+            catch {
+                return {};
+            } };
+            const applyFolds = () => { const f = readFolds(); for (const k of ['killers', 'slips', 'facets']) {
+                if (f[k])
+                    dgRoot.dataset[`fold${k}`] = '1';
+                else
+                    delete dgRoot.dataset[`fold${k}`];
+            } };
+            applyFolds();
+            dgRoot.querySelectorAll('.dg-fold-btn').forEach(btn => btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const k = btn.dataset['dgFold'] || '';
+                if (!k)
+                    return;
+                const f = readFolds();
+                f[k] = !f[k];
+                try {
+                    localStorage.setItem(FOLD_KEY, JSON.stringify(f));
+                }
+                catch { /* private mode */ }
+                applyFolds();
+            }));
+            // L2 — the busts behind a toggle.
+            dgRoot.querySelector('.dg-busts-btn')?.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const strip = ev.currentTarget.closest('.dg-slips');
+                if (!strip)
+                    return;
+                const on = strip.classList.toggle('show-busts');
+                const n = ev.currentTarget.textContent?.replace(/^[▸▾]\s*/, '') || '';
+                ev.currentTarget.textContent = `${on ? '▾' : '▸'} ${n}`;
+            });
             // L7 — the card rail switches the digest in place and re-binds.
             dgRoot.querySelectorAll('.dg-card').forEach(btn => btn.addEventListener('click', (ev) => {
                 ev.stopPropagation();
                 const i = Number(btn.dataset['dgCard'] || 0);
                 if (!placedLedgerData.digests[i])
                     return;
-                _digestIdx = i;
+                if (ev.shiftKey) {
+                    _digestCmp = _digestCmp === i ? -1 : i;
+                }
+                else
+                    _digestIdx = i;
+                const at = ev.shiftKey ? _digestIdx : i;
                 const fresh = document.createElement('div');
-                fresh.innerHTML = digestHtmlFor(placedLedgerData.digests[i], i);
+                fresh.innerHTML = digestHtmlFor(placedLedgerData.digests[at], at);
                 const next = fresh.firstElementChild;
                 if (next) {
                     dgRoot.replaceWith(next);
@@ -20920,6 +20983,9 @@ async function renderArchivePanel(container) {
                 const row = t.closest('.dg-leg');
                 if (row) {
                     light('f', row.dataset['f'] || '', null);
+                    // L10 — the row's own cells light too: the cohorts this leg belongs to.
+                    dgRoot.querySelectorAll('.dg-cell').forEach(c => { const j = c.dataset['join'] || ''; if (j && row.dataset[j] === c.dataset['key'])
+                        c.classList.add('k-hot'); });
                     return;
                 }
             });
@@ -20951,9 +21017,20 @@ async function renderArchivePanel(container) {
             if (!window.__dgKeys) {
                 window.__dgKeys = true;
                 document.addEventListener('keydown', (ev) => {
+                    const live = document.querySelector('.dg[data-hot="1"]');
+                    if (ev.key === 'Escape' && live) {
+                        delete live.dataset['filter'];
+                        live.classList.remove('k-hover', 'filtered');
+                        live.querySelectorAll('.k-hot, .f-out, .f-on').forEach(el => el.classList.remove('k-hot', 'f-out', 'f-on'));
+                        const cb = live.querySelector('.dg-filter-clear');
+                        if (cb)
+                            cb.textContent = '';
+                        live.querySelectorAll('.dg-col > .dg-sub > b').forEach(b => { if (b.dataset['all'])
+                            b.textContent = b.dataset['all']; });
+                        return;
+                    }
                     if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')
                         return;
-                    const live = document.querySelector('.dg[data-hot="1"]');
                     const tag = (document.activeElement?.tagName || '').toLowerCase();
                     if (!live || tag === 'input' || tag === 'textarea' || tag === 'select')
                         return;
@@ -31073,6 +31150,9 @@ let _moverFilter = 'all';
 let _digestIdx = 0;
 // GLOW-UP 415 L10 — the column order the user last chose; re-applied after a card switch.
 let _digestSort = 'margin';
+// GLOW-UP 417 L9 — shift-click a rail chip to compare against THAT card instead of
+// the one before (-1 = the card before, the default).
+let _digestCmp = -1;
 let _moversShowAll = false;
 const MOVERS_COLLAPSED_LIMIT = 20;
 // GLOW-UP 401 L3 — the board has always ranked by size; a move that landed ten
