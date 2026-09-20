@@ -17813,7 +17813,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return out;
   })();
 
-  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; hedges: number; digest: { evKey: string; at: number; legs: Array<{ name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; }>; prev: { evKey: string; facets: Record<string, { hit: number; n: number }> } | null } | null } => {
+  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; hedges: number; digest: { evKey: string; at: number; legs: Array<{ name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; opp: string; }>; prev: { evKey: string; facets: Record<string, { hit: number; n: number }> } | null } | null; digests: Array<{ evKey: string; at: number; legs: Array<{ name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; opp: string; }>; prev: { evKey: string; facets: Record<string, { hit: number; n: number }> } | null }> } => {
     const moneyByEvent = new Map<string, EvMoney>();
     const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
     const placedAll: Record<string, Record<string, PlacedLedgerRec>> =
@@ -17952,13 +17952,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // carries every fact the digest needs - outcome, margin, your entry vs the
     // close, and whether the closing board was on your side - so the digest
     // composes what the ledger already derived instead of deriving it twice.
-    type DigestLeg = { name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; };
+    type DigestLeg = { name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; opp: string; };
     type DigestPrev = { evKey: string; facets: Record<string, { hit: number; n: number }> } | null;
-    const digest = ((): { evKey: string; at: number; legs: DigestLeg[]; prev: DigestPrev } | null => {
+    type DigestCard = { evKey: string; at: number; legs: DigestLeg[]; prev: DigestPrev };
+    // GLOW-UP 414 L7 — every settled card is a digest card, newest first; each
+    // carries the card before it as its trend baseline. The head renders one
+    // and the card rail switches between them without re-rendering ARCHIVE.
+    const digests = ((): DigestCard[] => {
       const done = events.filter(e => e.legs.length && e.legs.every(l => l.outcome !== 'pending'));
-      if (!done.length) return null;
+      if (!done.length) return [];
       const dated = done.map(e => ({ e, at: ledgerEvDate(e.evKey) ?? 0 })).sort((a, b) => b.at - a.at);
-      const { e, at } = dated[0];
       const legsOf = (e: typeof dated[number]['e']): DigestLeg[] => {
       const evDk = eventDedupeKey(e.evKey);
       const snap = latestSnapByDk.get(evDk);
@@ -17990,14 +17993,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // beats payout (what the book actually paid), a miss is the stake gone.
         const stake = Number.isFinite(Number(r.stake)) && Number(r.stake) > 0 ? Number(r.stake) : null;
         const money = stake == null ? null : l.outcome === 'miss' ? -stake : Number.isFinite(Number(r.returned)) ? Number(r.returned) - stake : Number.isFinite(Number(r.payout)) && Number(r.payout) > 0 ? Number(r.payout) - stake : null;
-        return { name: r.name, dir: String(r.dir).toUpperCase(), source: String(r.source), statLabel: String(r.statLabel || r.source).toUpperCase(), line, actual, margin, outcome: l.outcome as 'hit' | 'miss', book: String(r.bookLabel || r.book || ''), bk: ledgerBookClass(String(r.book || r.bookLabel || '')), clv, board, timing: tc?.key ?? null, timingLabel: tc?.label ?? null, fight: pair.join('|'), fightLabel: opp ? `${surname(pair[0])}–${surname(pair[1])}` : prettyName(r.name), money };
+        return { name: r.name, dir: String(r.dir).toUpperCase(), source: String(r.source), statLabel: String(r.statLabel || r.source).toUpperCase(), line, actual, margin, outcome: l.outcome as 'hit' | 'miss', book: String(r.bookLabel || r.book || ''), bk: ledgerBookClass(String(r.book || r.bookLabel || '')), clv, board, timing: tc?.key ?? null, timingLabel: tc?.label ?? null, fight: pair.join('|'), fightLabel: opp ? `${surname(pair[0])}–${surname(pair[1])}` : prettyName(r.name), money, opp: r.opponent ? surname(r.opponent) : '' };
       });
       };
-      const legs = legsOf(e);
+      const legsByIdx = dated.map(x => legsOf(x.e));
       // GLOW-UP 413 L6 — the card before, tallied by the same facets the digest
       // draws, so each cell can say how its rate moved card over card.
-      const prev: DigestPrev = dated[1] ? ((): DigestPrev => {
-        const pl = legsOf(dated[1].e);
+      const prevOf = (i: number): DigestPrev => dated[i + 1] ? ((): DigestPrev => {
+        const pl = legsByIdx[i + 1];
         const facets: Record<string, { hit: number; n: number }> = {};
         const add = (k: string, hit: boolean): void => { const c = facets[k] || { hit: 0, n: 0 }; c.n++; if (hit) c.hit++; facets[k] = c; };
         for (const l of pl) {
@@ -18009,10 +18012,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           if (l.timing) add(`timing|${l.timing}`, hit);
           add(`clv|${l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none'}`, hit);
         }
-        return { evKey: dated[1].e.evKey, facets };
+        return { evKey: dated[i + 1].e.evKey, facets };
       })() : null;
-      return { evKey: e.evKey, at, legs, prev };
+      return dated.map((x, i) => ({ evKey: x.e.evKey, at: x.at, legs: legsByIdx[i], prev: prevOf(i) }));
     })();
+    const digest = digests[0] || null;
 
     // ── GLOW-UP 175 (level 4): selection diagnostics ──────────────────────
     // Split the closing BEST PICKS board (best_picks_snapshots_v1, capped at
@@ -18231,7 +18235,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         + row('BY TIMING', timingCells, 'Your settled legs split by how many days before the card you placed them (placement time against the card date from the archive; a fight-day afternoon counts as DAY OF). Each cell also carries the cohort\u2019s CLV record: legs whose entry beat the close. Colour only once a cell is 1.5 standard errors from your overall rate; dim under the 10-leg sample floor.') };
     })();
     if (!events.length) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent, perEvent: [], hedges: 0, digest: null };
+      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent, perEvent: [], hedges: 0, digest: null, digests: [] };
     }
     // GLOW-UP 344: newest event open, the rest collapsed — first render only.
     applyLedgerCollapseDefaults('placed', events.map(e => e.evKey));
@@ -18621,7 +18625,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       };
       return `<div class="plg-breakdown plg-middles"><span class="plg-sel-label" title="Every two-sided pair the ledger marks on a prop (OVER and UNDER held on the same fighter and stat), graded once both legs settle. MIDDLE both-cashed is the number that says whether taking the second side has earned its stake.">MIDDLES</span>${cell('middle')}${cell('reverse')}${cell('hedge')}</div>`;
     })();
-    return { html: selection.html + breakdown.html + middlesHtml + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, digest };
+    return { html: selection.html + breakdown.html + middlesHtml + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, digest, digests };
   })();
 
   // GLOW-UP 174: write freshly settled outcomes back onto the placed records
@@ -20616,12 +20620,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // ledgers' own derivations. NEW until acknowledged (localStorage), then a
   // one-line strip - the panel is for the first read, not every open.
   const DIGEST_SEEN_KEY = 'archive_digest_seen_v1';
-  const digestHtml = ((): string => {
-    const d = placedLedgerData.digest;
-    if (!d) return '';
+  const digestHtmlFor = (d: NonNullable<typeof placedLedgerData.digest>, idx: number): string => {
     let seen = '';
     try { seen = localStorage.getItem(DIGEST_SEEN_KEY) || ''; } catch { /* private mode */ }
-    const isNew = seen !== d.evKey;
+    const isOld = idx > 0;
+    const isNew = !isOld && seen !== d.evKey;
     const legs = d.legs;
     const hitN = legs.filter(l => l.outcome === 'hit').length;
     const missN = legs.length - hitN;
@@ -20654,7 +20657,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const kKey = `${(normalizeName(l.name) || l.name).toLowerCase()}|${want}`;
       const fKey = (normalizeName(l.name) || l.name).toLowerCase();
       return `<div class="dg-leg ${l.outcome}${isClose ? ' close' : ''}${l.bk ? ` ${l.bk}` : ''}" data-k="${kKey.replace(/"/g, '&quot;')}" data-f="${fKey.replace(/"/g, '&quot;')}" data-bk="${l.bk}" data-side="${l.dir === 'OVER' ? 'over' : 'under'}" data-stat="${l.source}" data-board="${l.board || 'off'}" data-timing="${l.timing || ''}" data-clv="${l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none'}" data-fight="${l.fight.replace(/"/g, '&quot;')}" data-grp="${isClose ? 'close' : 'wide'}" style="--m:${mBar.toFixed(2)}">
-        <b class="dg-name">${prettyName(l.name)}</b>
+        <b class="dg-name">${prettyName(l.name)}${l.opp ? `<span class="dg-opp">vs ${l.opp}</span>` : ''}</b>
         <span class="dg-bet st-${l.source}"><i class="${l.dir === 'OVER' ? 'ov' : 'un'}">${l.dir === 'OVER' ? '▲' : '▼'}</i> <em>${l.statLabel}</em> ${l.line != null ? fmtN(l.line) : '—'}${u}</span>
         <span class="dg-act" title="Actual against your ${l.dir} ${l.line ?? '—'}${u}"><b class="v">${l.actual != null ? fmtN(l.actual) : '—'}${u}</b>${l.margin != null ? `<em class="${l.margin >= 0 ? 'pos' : 'neg'}">${l.margin >= 0 ? '+' : '−'}${fmtN(Math.abs(l.margin))}</em>` : ''}</span>
         <span class="dg-book${l.bk ? ` ${l.bk}` : ''}">${l.book}</span>
@@ -20682,10 +20685,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       return grp('CLOSE', close, 'close') + grp(wideLabel, rest, 'wide');
     };
     const head = [
-      `<span class="dg-stat" title="Placed legs on this card that hit, of all settled."><b class="${hitN * 2 >= legs.length ? 'pos' : 'neg'}">${hitN}/${legs.length}</b> LEGS <i>${pct(hitN, legs.length)}</i></span>`,
-      slips && slips.slips - slips.voided > 0 ? `<span class="dg-stat" title="Slips that cashed, of settled slips (voids excluded).${slips.near ? ` ${slips.near} bust${slips.near === 1 ? '' : 's'} missed by exactly one leg.` : ''}"><b class="${slips.cashed * 3 >= (slips.slips - slips.voided) ? 'pos' : 'neg'}">${slips.cashed}/${slips.slips - slips.voided}</b> SLIPS${slips.near ? ` <i>${slips.near} one-away</i>` : ''}</span>` : '',
+      `<span class="dg-stat has-bar" style="--r:${(legs.length ? hitN / legs.length : 0).toFixed(2)}" title="Placed legs on this card that hit, of all settled."><b class="${hitN * 2 >= legs.length ? 'pos' : 'neg'}">${hitN}/${legs.length}</b> LEGS <i>${pct(hitN, legs.length)}</i></span>`,
+      slips && slips.slips - slips.voided > 0 ? `<span class="dg-stat has-bar" style="--r:${(slips.cashed / (slips.slips - slips.voided)).toFixed(2)}" title="Slips that cashed, of settled slips (voids excluded).${slips.near ? ` ${slips.near} bust${slips.near === 1 ? '' : 's'} missed by exactly one leg.` : ''}"><b class="${slips.cashed * 3 >= (slips.slips - slips.voided) ? 'pos' : 'neg'}">${slips.cashed}/${slips.slips - slips.voided}</b> SLIPS${slips.near ? ` <i>${slips.near} one-away</i>` : ''}</span>` : '',
       staked > 0 ? `<span class="dg-stat" title="Stake across straight bets and slips on this card, and the settled net (projections where no return was recorded — see the ledgers). ROI = net over stake."><b class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))}</b> on $${fmtMoney(staked)}<i class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}${Math.round(Math.abs(net) / staked * 100)}%</i></span>` : '',
-      clvN ? `<span class="dg-stat" title="Legs where the line moved enough to measure (≥0.5, close found): your entry beat the close on ${clvBeat}."><b>${clvBeat}/${clvN}</b> BEAT CLOSE</span>` : '',
+      clvN ? `<span class="dg-stat has-bar" style="--r:${(clvBeat / clvN).toFixed(2)}" title="Legs where the line moved enough to measure (≥0.5, close found): your entry beat the close on ${clvBeat}."><b>${clvBeat}/${clvN}</b> BEAT CLOSE</span>` : '',
       withL.length + agL.length ? (() => {
         const wr = withL.length ? withHit / withL.length : null, ar = agL.length ? agHit / agL.length : null;
         const verdict = wr != null && ar != null && agL.length >= 3 ? (ar > wr ? 'override-paid' : wr > ar ? 'board-right' : '') : '';
@@ -20747,7 +20750,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const fights = tally(l => l.fight, l => l.fightLabel).filter(c => c.n >= 2);
     const bothSides = new Set<string>();
     { const sidesByFight = new Map<string, Set<string>>(); for (const l of legs) { const st = sidesByFight.get(l.fight) || new Set<string>(); st.add((normalizeName(l.name) || l.name).toLowerCase()); sidesByFight.set(l.fight, st); } for (const [k, st] of sidesByFight) if (st.size > 1) bothSides.add(k); }
-    const facetsHtml = `<div class="dg-facets">${
+    const facetsHtml = `<div class="dg-facets"><button type="button" class="dg-filter-clear" title="Clear the row filter."></button>${
       facetRow('BY FIGHTER', 'f', fighters.slice(0, 8), c => `${c.label}: ${c.hit} of ${c.n} legs hit. Hover to see them.`)
     }${facetRow('BY BOOK', 'bk', books, c => `${c.label}: ${c.hit} of ${c.n} legs hit on this card.`)
     }${facetRow('BY SIDE', 'side', sides, c => `${c.label}: ${c.hit} of ${c.n}.`)
@@ -20793,13 +20796,20 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const fw = fighters.filter(c => c.n >= 3).sort((a, b) => (a.hit / a.n) - (b.hit / b.n) || b.n - a.n)[0];
       if (fw && fw.hit / fw.n <= 0.4) lines.push(`<b>${fw.label}</b> ${fw.hit}/${fw.n}`);
       if (killers[0]) lines.push(`<b>${prettyName(killers[0].fighter)} ${killers[0].label}</b> busted ${killers[0].busted} slip${killers[0].busted === 1 ? '' : 's'}${killers[0].sole ? ` (${killers[0].sole} sole)` : ''}`);
+      const movers = ([['bk', books], ['side', sides], ['stat', stats]] as Array<[string, Cell[]]>).flatMap(([join, cs]) => cs.map(c => { const p = prevF[`${join}|${c.key}`]; const dpt = p && p.n >= 3 && c.n >= 3 ? Math.round((c.hit / c.n - p.hit / p.n) * 100) : null; return { c, dpt }; })).filter(x => x.dpt != null && Math.abs(x.dpt!) >= 10).sort((a, b) => Math.abs(b.dpt!) - Math.abs(a.dpt!)).slice(0, 2);
+      if (movers.length && d.prev) lines.push(`vs ${ledgerJumpLabel(d.prev.evKey)}: ${movers.map(x => `<b>${x.c.label}</b> ${x.dpt! > 0 ? '▲' : '▼'}${Math.abs(x.dpt!)}`).join(' · ')}`);
       const off = boards.find(c => c.key === 'off'); const wth = boards.find(c => c.key === 'with');
       if (off && wth && off.n >= 5 && wth.n >= 5 && off.hit / off.n > wth.hit / wth.n) lines.push(`off-board legs <b>${off.hit}/${off.n}</b> beat the board's <b>${wth.hit}/${wth.n}</b>`);
       return lines.length ? `<div class="dg-read" title="Three things this card says about itself, from the facets above. Numbers, not advice."><span class="dg-sub">THE READ</span>${lines.map(x => `<span>${x}</span>`).join('')}</div>` : '';
     })();
     const firstRead = readHtml ? (readHtml.match(/<span>([\s\S]*?)<\/span>/)?.[1] || '').replace(/<[^>]+>/g, '').trim() : '';
     const foldNote = `<span class="dg-fold" title="What the folded digest holds: killers named, legs missed, the first line of the read."><b>${missN}</b> missed · <b>${(slips?.killers || []).filter(k => k.busted > 1 || k.sole).length}</b> killers${firstRead ? ` · <em>${firstRead}</em>` : ''}</span>`;
-    return `<div class="dg${isNew ? ' is-new' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}">
+    // L7 — the card rail: every settled card, newest first, hit/legs on each,
+    // the unread one dotted. Click switches the digest in place.
+    let seenKey = '';
+    try { seenKey = localStorage.getItem(DIGEST_SEEN_KEY) || ''; } catch { /* private mode */ }
+    const rail = placedLedgerData.digests.length > 1 ? `<div class="dg-cards"><span class="dg-sub">CARDS</span>${placedLedgerData.digests.map((c, i) => { const h = c.legs.filter(l => l.outcome === 'hit').length; return `<button type="button" class="dg-card${i === idx ? ' on' : ''}${i === 0 && seenKey !== c.evKey ? ' unread' : ''}" data-dg-card="${i}" title="${ledgerJumpLabel(c.evKey)} — ${h} of ${c.legs.length} legs hit. Click to read this card's digest.">${ledgerJumpLabel(c.evKey)} <b class="${h * 2 >= c.legs.length ? 'pos' : 'neg'}">${h}/${c.legs.length}</b></button>`; }).join('')}</div>` : '';
+    return `<div class="dg${isNew ? ' is-new' : isOld ? ' is-old' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}" data-idx="${idx}">
       <div class="dg-head">
         <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}</em></span>
         ${head}${foldNote}
@@ -20807,6 +20817,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         <button type="button" class="dg-copy" data-dg-copy="1" data-clip="${clipTextOf().replace(/"/g, '&quot;')}" title="Copy this digest as text — head, killers, every leg.">⧉</button>
         <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
       </div>
+      ${rail}
       <div class="dg-body">
         <div class="dg-legend" title="What the tokens on a row mean. Shown until the digest is read."><span><b>clv</b> your entry vs the close, signed toward your side</span><span><b>board ✓ / ✗</b> the closing board leaned with / against you</span><span><b>killed n</b> slips this leg busted · <b>n sole</b> as the only miss</span><span><b>CLOSE</b> decided inside two points</span><span><b>BOTH</b> both corners of a bout bet</span><span><b>▲n / ▼n</b> a facet's hit rate vs the card before, in points</span><span><b>+$ / −$</b> a straight leg's recorded money</span><span>click a chip or a row to filter the ledgers below · <b>⧉</b> copies it all</span></div>
         ${killersHtml}
@@ -20817,7 +20828,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         </div>
       </div>
     </div>`;
-  })();
+  };
+  const digestHtml = placedLedgerData.digests.length
+    ? digestHtmlFor(placedLedgerData.digests[Math.min(_digestIdx, placedLedgerData.digests.length - 1)], Math.min(_digestIdx, placedLedgerData.digests.length - 1))
+    : '';
 
   __lap('predictionsSection');
   container.innerHTML = `
@@ -20889,8 +20903,36 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // chip joins on data-k, a facet cell on its facet's data-* (fighter, book,
   // side, stat), a row on its own fighter. Matching rows take .k-hot, the
   // digest takes .k-hover, and the CSS does the rest.
+  const bindDigest = (): void => {
   const dgRoot = container.querySelector<HTMLElement>('.dg');
   if (dgRoot) {
+    // L6 — sticky column heads: the offset is the stuck sub-nav's bottom edge
+    // (its own top plus its height), measured once per bind.
+    const setSticky = (): boolean => { try { const nav = document.querySelector<HTMLElement>('.data-subnav'); if (!nav || !nav.offsetHeight) return false; dgRoot.style.setProperty('--dg-sticky-top', `${Math.round((parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight + 4)}px`); return true; } catch { return false; } };
+    // The sub-nav is laid out after this bind on a fresh ARCHIVE render, so retry once it has a height.
+    if (!setSticky()) setTimeout(() => { if (!setSticky()) setTimeout(setSticky, 400); }, 60);
+    // L7 — the card rail switches the digest in place and re-binds.
+    dgRoot.querySelectorAll<HTMLElement>('.dg-card').forEach(btn => btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const i = Number(btn.dataset['dgCard'] || 0);
+      if (!placedLedgerData.digests[i]) return;
+      _digestIdx = i;
+      const fresh = document.createElement('div');
+      fresh.innerHTML = digestHtmlFor(placedLedgerData.digests[i], i);
+      const next = fresh.firstElementChild;
+      if (next) { dgRoot.replaceWith(next); bindDigest(); }
+    }));
+    // L2 — click a facet cell to keep its rows and hide the rest; click again
+    // (or the ✕) to clear. Hover still previews over the top of it.
+    const applyFilter = (): void => {
+      const f = dgRoot.dataset['filter'] || '';
+      const [attr, key] = f.split('=');
+      dgRoot.querySelectorAll<HTMLElement>('.dg-leg').forEach(r => r.classList.toggle('f-out', !!f && r.dataset[attr] !== key));
+      dgRoot.querySelectorAll<HTMLElement>('.dg-cell').forEach(c => c.classList.toggle('f-on', !!f && `${c.dataset['join']}=${c.dataset['key']}` === f));
+      dgRoot.classList.toggle('filtered', !!f);
+      const clearBtn = dgRoot.querySelector<HTMLElement>('.dg-filter-clear');
+      if (clearBtn) clearBtn.textContent = f ? `✕ ${dgRoot.querySelectorAll('.dg-leg:not(.f-out)').length} of ${dgRoot.querySelectorAll('.dg-leg').length}` : '';
+    };
     const clear = (): void => { dgRoot.classList.remove('k-hover'); dgRoot.querySelectorAll('.dg-leg.k-hot, .dg-cell.k-hot, .dg-kchip.k-hot').forEach(el => el.classList.remove('k-hot')); };
     const light = (attr: string, key: string, self: HTMLElement | null): void => {
       clear();
@@ -20906,6 +20948,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       if (cell) { light(cell.dataset['join'] || 'f', cell.dataset['key'] || '', cell); return; }
       const row = t.closest<HTMLElement>('.dg-leg');
       if (row) { light('f', row.dataset['f'] || '', null); return; }
+    });
+    dgRoot.addEventListener('click', (ev) => {
+      const t = ev.target as HTMLElement;
+      if (t.closest('.dg-filter-clear')) { ev.stopPropagation(); delete dgRoot.dataset['filter']; applyFilter(); return; }
+      const cell = t.closest<HTMLElement>('.dg-cell');
+      if (!cell) return;
+      ev.stopPropagation();
+      const f = `${cell.dataset['join']}=${cell.dataset['key']}`;
+      if (dgRoot.dataset['filter'] === f) delete dgRoot.dataset['filter']; else dgRoot.dataset['filter'] = f;
+      applyFilter();
     });
     dgRoot.addEventListener('mouseleave', clear);
     // L6 — drill-through: a killer chip filters the PARLAY ledger to that fighter,
@@ -20982,7 +21034,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const tag = dg.querySelector<HTMLElement>('.dg-title u');
     if (tag && nowSeen) tag.remove();
     else if (!tag && !nowSeen) dg.querySelector('.dg-title')?.insertAdjacentHTML('afterbegin', '<u>NEW</u>');
+    dg.querySelector('.dg-card.unread')?.classList.toggle('unread', !nowSeen);
   });
+  };
+  bindDigest();
   document.getElementById('archiveSettleBtn')?.addEventListener('click', (e) => {
     void runSettle(e.currentTarget as HTMLButtonElement, '⚡ Settle from UFCStats');
   });
@@ -30908,6 +30963,8 @@ function getSparklinePointsForPlat(
 // were computed, they just never met. The one new concept is `priceMove`.
 type MoverFilter = 'all' | 'steam' | 'rlm' | 'lean' | 'better' | 'worse' | 'held';
 let _moverFilter: MoverFilter = 'all';
+// GLOW-UP 414 L7 — which settled card the POST-CARD DIGEST shows (0 = newest).
+let _digestIdx = 0;
 let _moversShowAll = false;
 const MOVERS_COLLAPSED_LIMIT = 20;
 // GLOW-UP 401 L3 — the board has always ranked by size; a move that landed ten
