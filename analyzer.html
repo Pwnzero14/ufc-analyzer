@@ -42775,6 +42775,46 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-grp.fightgrp small.pos { color: rgb(var(--lg-pos)); }
 .dg-grp.fightgrp small.neg { color: rgb(var(--lg-neg)); }
 
+/* ═══ GLOW-UP 425 · THE DIGEST, EIGHTEENTH PASS (2026-09-20) ═════════════════
+   Ten levels, JS + CSS.
+   L1  a row that rode in slips says so (in 3 · 1 cashed); killers keep their
+       own token.
+   L2  THE READ: money by book — straights and slips together, best first.
+   L3  BEAT CLOSE carries the average move toward your side.
+   L4  keys 1–9 jump to the nth card on the rail.
+   L5  the season's margin histogram ghosts behind the card's under SZN.
+   L6  the median margin beside the average on each column head.
+   L7  click a row's book pill to filter BY BOOK, its bet to filter SIDE × STAT.
+   L8  under SZN a facet's season token colours when the card diverges from
+       the season by 15 points or more, with the delta.
+   L9  the legend names the new tokens.
+   L10 the SLIPS head carries the slips' net. */
+/* L1 · rides */
+.dg-leg .dg-rides { font-size: 8px; letter-spacing: 0.04em; color: var(--text3); white-space: nowrap; }
+.dg-leg .dg-rides u { text-decoration: none; margin-left: 3px; color: rgb(var(--lg-pos)); font-weight: 600; }
+.dg-leg .dg-rides.all { color: rgb(var(--lg-pos)); }
+.dg.dense .dg-rides { display: none; }
+/* L3 · avg clv on BEAT CLOSE */
+.dg-stat i.pos { color: rgb(var(--lg-pos)); }
+.dg-stat i.neg { color: rgb(var(--lg-neg)); }
+/* L5 · season ghost bars */
+.dg-hist .dg-bin::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(2px + var(--hs, 0) * 12px); border-radius: 1px 1px 0 0; background: var(--text3); opacity: 0; pointer-events: none; }
+.dg.season .dg-hist.has-szn .dg-bin::after { opacity: 0.22; }
+.dg.season .dg-hist.has-szn .dg-bin::before { z-index: 1; }
+/* L6 · median */
+.dg-sub .dg-med { opacity: 0.75; }
+/* L7 · row tokens that filter */
+.dg-leg .dg-book, .dg-leg .dg-bet { cursor: pointer; }
+.dg-leg .dg-book:hover, .dg-leg .dg-bet:hover { outline: 1px solid rgba(var(--lg-accent), 0.5); outline-offset: 1px; border-radius: 3px; }
+/* L8 · season divergence */
+.dg-cell small.pos { color: rgb(var(--lg-pos)); }
+.dg-cell small.neg { color: rgb(var(--lg-neg)); }
+.dg-cell small u { text-decoration: none; margin-left: 2px; font-weight: 700; }
+/* L10 · slips net */
+.dg-slips > .dg-sub u { text-decoration: none; margin-left: 6px; font-size: 8px; font-weight: 700; }
+.dg-slips > .dg-sub u.pos { color: rgb(var(--lg-pos)); }
+.dg-slips > .dg-sub u.neg { color: rgb(var(--lg-neg)); }
+
 </style>
 </head>
 <body>
