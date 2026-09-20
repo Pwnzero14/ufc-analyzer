@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `9f5927a` (+ this docs commit), `master` @ `dfcdb30`,
+**Branch:** `feature/sleek-theme-v1` @ `d897cf8` (+ this docs commit), `master` @ `226591e`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -98,13 +98,19 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   (the page palette owns ?/1–5 — digest handler now capture-phase with the pointer on it), season
   ghost bars in the histogram under SZN, med beside avg, click a row's book pill / bet to filter,
   szn tokens colour + ▲n when the card diverges ≥15 pts, legend, slips net on the SLIPS head.
-- **425 seen live ✓. 426 (9f5927a / dfcdb30), unseen:** shift-click a second facet cell = AND
+- **425 seen live ✓. 426 (9f5927a / dfcdb30), seen live 18:20 ✓:** shift-click a second facet cell = AND
   filter (FACETS head shows A + B), wasted hits (amber token + HURT line — 28 of 32 hits on 331
   paid nothing in slips), one-away payout in the slips line ($2715), LAST CARD row opens the
   card, BY MOVE SIZE facet (5+ toward 13/17 · <5 5/10 · against 2/2), money-by-book books
   light/filter, timing pill on rows (click filters), AGAINST legs in the WITH tooltip, legend,
   leg dots on slip chips.
-- **404–407 still unseen live.** Next number **427**.
+- **426 seen live ✓. 427 (d897cf8 / 226591e), unseen:** `18 killed` / `28 wasted` tokens on the
+  column heads (hover lights, click keeps), rides token muted until hover, worst miss + widest
+  hit lines in THE READ (Steveson FP 99 → 0.4 / Van SS 84.5 → 181), STAT-order dividers in stat
+  colours with the stat's record, column footers by stat (tokens filter), keys m/a/t/f sort
+  both columns, rail chip tooltip carries net + top killer, cells outside a filter recede,
+  legend, wasted count on the fold note.
+- **404–407 still unseen live.** Next number **428**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
