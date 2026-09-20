@@ -42137,6 +42137,67 @@ body.bp-focus .bp-since { display: none !important; }
 .best-pick-row.tier-high:hover .bp-avatar,
 .pred-row:hover .pred-model.is-stale { animation-play-state: running !important; }
 
+/* ═══ GLOW-UP 411 · THE DIGEST, FOURTH PASS (2026-09-20) ═════════════════════
+   Ten levels, JS + CSS. 403 gave the digest its shape, 408 its identities,
+   409 its figures; this pass gives it the ledger's facets for ONE card and a
+   memory of the card before. Same vocabulary throughout.
+   L1  BY FIGHTER: every fighter you bet twice or more, ranked by legs, as
+       hit/legs cells (green at 60%+, rose at 40% or under, ink between).
+   L2  hover any ROW and every leg on that fighter lights, in both columns.
+   L3  BY BOOK, L4 BY SIDE, L5 BY STAT: hit/legs cells in the book, side and
+       stat identities; BY STAT replaces the 408 column footers (hit/legs
+       says more than a count). Every cell lights its rows on hover.
+   L6  each column's subhead carries its average margin.
+   L7  LAST CARD: the card before this one from the same ledgers - legs,
+       slips, money - with this card's move against it as signed deltas.
+   L8  a ⧉ beside ✓ read copies the whole digest as text (head, killers,
+       every leg) for notes.
+   L9  the facet cells wear the ledger's cell grammar: label over count,
+       identity on the label, outcome tone on the frame.
+   L10 one hover engine: killer chips, facet cells and rows all join through
+       data-* keys to the same .k-hot rows and .k-hover dim; the hovered
+       source takes .k-hot too so the link reads in both directions. */
+/* L1 · L3-L5 · L9 · facets */
+.dg-facets { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; }
+.dg-facet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dg-facet > .dg-sub { margin: 0 4px 0 0; min-width: 76px; }
+.dg-cell { display: inline-flex; align-items: baseline; gap: 5px; padding: 1px 7px; border-radius: 4px; background: rgba(var(--lg-ink), 0.035); box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.08); font-size: 8.5px; letter-spacing: 0.04em; color: var(--text3); cursor: help; transition: opacity 140ms ease, box-shadow 140ms ease; }
+.dg-cell em { font-style: normal; letter-spacing: 0.05em; }
+.dg-cell b { font-weight: 800; color: rgb(var(--lg-ink)); font-size: 9.5px; letter-spacing: 0; }
+.dg-cell.good { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.35); background: rgba(var(--lg-pos), 0.05); }
+.dg-cell.good b { color: rgb(var(--lg-pos)); }
+.dg-cell.bad  { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.35); background: rgba(var(--lg-neg), 0.05); }
+.dg-cell.bad b { color: rgb(var(--lg-neg)); }
+.dg-cell.bk-p6 em { color: var(--book-p6); } .dg-cell.bk-ud em { color: var(--book-ud); } .dg-cell.bk-pp em { color: var(--book-pp); } .dg-cell.bk-betr em { color: var(--book-betr); } .dg-cell.bk-dk em { color: var(--book-dk); }
+.dg-cell.ov em { color: rgb(var(--lg-pos)); } .dg-cell.un em { color: rgb(var(--lg-neg)); }
+.dg-cell.st-fp em { color: var(--stat-fp); } .dg-cell.st-ss em, .dg-cell.st-ss_r1 em { color: var(--stat-ss); } .dg-cell.st-td em { color: var(--stat-td); } .dg-cell.st-ft em { color: var(--stat-ft); } .dg-cell.st-ctrl em, .dg-cell.st-kd em, .dg-cell.st-ko em, .dg-cell.st-sub em { color: var(--stat-ctrl); }
+.dg-facet[data-facet="f"] .dg-cell em { color: var(--text); font-family: 'Space Grotesk', sans-serif; font-size: 9.5px; letter-spacing: 0; font-weight: 600; }
+/* L6 · average margin on the subhead */
+.dg-avg { font-style: normal; font-weight: 600; letter-spacing: 0.04em; color: var(--text3); margin-left: 4px; font-size: 8px; }
+.dg-sub.miss .dg-avg { color: rgba(var(--lg-neg), 0.8); }
+.dg-sub.hit  .dg-avg { color: rgba(var(--lg-pos), 0.8); }
+/* L7 · last card */
+.dg-prev { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; padding: 3px 8px; border-radius: 4px; background: rgba(var(--lg-ink), 0.025); box-shadow: inset 3px 0 0 rgba(var(--lg-ink), 0.14); font-size: 8.5px; letter-spacing: 0.04em; color: var(--text3); cursor: help; }
+.dg-prev > .dg-sub { margin: 0; }
+.dg-prev em { font-style: normal; color: rgba(var(--lg-ink), 0.8); font-weight: 600; letter-spacing: 0.02em; }
+.dg-prev b { color: rgb(var(--lg-ink)); font-weight: 700; }
+.dg-prev b.pos { color: rgb(var(--lg-pos)); } .dg-prev b.neg { color: rgb(var(--lg-neg)); }
+.dg-prev u { text-decoration: none; margin-left: 3px; padding: 0 4px; border-radius: 999px; font-size: 8px; font-weight: 700; color: var(--text3); background: rgba(var(--lg-ink), 0.06); }
+.dg-prev u.pos { color: rgb(var(--lg-pos)); background: rgba(var(--lg-pos), 0.10); }
+.dg-prev u.neg { color: rgb(var(--lg-neg)); background: rgba(var(--lg-neg), 0.10); }
+/* L8 · copy */
+.dg-copy { font: inherit; font-size: 10px; font-weight: 700; color: rgba(var(--lg-accent), 0.85); background: transparent; border: 1px solid rgba(var(--lg-accent), 0.3); border-radius: 4px; padding: 1px 6px; cursor: pointer; margin-left: auto; line-height: 1.4; }
+.dg-copy + .dg-ack { margin-left: 6px; }
+.dg-copy:hover { background: rgba(var(--lg-accent), 0.12); }
+.dg-copy.copied { color: rgb(var(--lg-pos)); border-color: rgba(var(--lg-pos), 0.5); }
+.dg.dg-seen .dg-copy { display: none; }
+/* L2 · L10 · one engine */
+.dg.k-hover .dg-cell:not(.k-hot), .dg.k-hover .dg-kchip:not(.k-hot) { opacity: 0.45; }
+.dg.k-hover .dg-cell.k-hot { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.7), 0 0 10px -3px rgba(var(--lg-accent), 0.8); }
+.dg.k-hover:not([data-join="k"]) .dg-leg.k-hot { background-color: rgba(var(--lg-accent), 0.07); outline-color: rgba(var(--lg-accent), 0.45); outline-style: solid; }
+.dg.k-hover .dg-kchip.k-hot ~ .dg-kchip { opacity: 0.45; }
+.dg.k-hover .dg-prev { opacity: 0.6; }
+
 </style>
 </head>
 <body>

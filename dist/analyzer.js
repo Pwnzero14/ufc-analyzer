@@ -20413,7 +20413,8 @@ async function renderArchivePanel(container) {
             // L7 — the killer join key, shared with the chip, so a hover can find the row.
             const mBar = l.margin != null ? Math.min(1, Math.abs(l.margin) / 30) : 0;
             const kKey = `${(normalizeName(l.name) || l.name).toLowerCase()}|${want}`;
-            return `<div class="dg-leg ${l.outcome}${isClose ? ' close' : ''}${l.bk ? ` ${l.bk}` : ''}" data-k="${kKey.replace(/"/g, '&quot;')}" style="--m:${mBar.toFixed(2)}">
+            const fKey = (normalizeName(l.name) || l.name).toLowerCase();
+            return `<div class="dg-leg ${l.outcome}${isClose ? ' close' : ''}${l.bk ? ` ${l.bk}` : ''}" data-k="${kKey.replace(/"/g, '&quot;')}" data-f="${fKey.replace(/"/g, '&quot;')}" data-bk="${l.bk}" data-side="${l.dir === 'OVER' ? 'over' : 'under'}" data-stat="${l.source}" style="--m:${mBar.toFixed(2)}">
         <b class="dg-name">${prettyName(l.name)}</b>
         <span class="dg-bet st-${l.source}"><i class="${l.dir === 'OVER' ? 'ov' : 'un'}">${l.dir === 'OVER' ? '▲' : '▼'}</i> <em>${l.statLabel}</em> ${l.line != null ? fmtN(l.line) : '—'}${u}</span>
         <span class="dg-act" title="Actual against your ${l.dir} ${l.line ?? '—'}${u}"><b class="v">${l.actual != null ? fmtN(l.actual) : '—'}${u}</b>${l.margin != null ? `<em class="${l.margin >= 0 ? 'pos' : 'neg'}">${l.margin >= 0 ? '+' : '−'}${fmtN(Math.abs(l.margin))}</em>` : ''}</span>
@@ -20468,19 +20469,76 @@ async function renderArchivePanel(container) {
             const parts = [...m.entries()].sort((a, b) => b[1].n - a[1].n).map(([k, c]) => `<span class="st-${c.src}"><em>${k}</em> <b>${c.n}</b></span>`);
             return `<div class="dg-col-foot" title="This column by stat, largest first.">${parts.join('')}</div>`;
         };
+        void byStat;
+        // L6 — the column's average margin, on its subhead.
+        const avgTok = (rows) => {
+            const ms = rows.map(l => l.margin).filter((m) => m != null);
+            if (!ms.length)
+                return '';
+            const avg = ms.reduce((a, b) => a + b, 0) / ms.length;
+            return `<i class="dg-avg" title="Average margin across this column.">avg ${avg >= 0 ? '+' : '−'}${fmtN(Math.abs(avg))}</i>`;
+        };
+        const tally = (keyOf, labelOf, clsOf) => {
+            const m = new Map();
+            for (const l of legs) {
+                const k = keyOf(l);
+                const c = m.get(k) || { key: k, label: labelOf(l), hit: 0, n: 0, cls: clsOf ? clsOf(l) : '' };
+                c.n++;
+                if (l.outcome === 'hit')
+                    c.hit++;
+                m.set(k, c);
+            }
+            return [...m.values()].sort((a, b) => b.n - a.n || b.hit - a.hit);
+        };
+        const cellHtml = (join, c, title) => {
+            const rate = c.n ? c.hit / c.n : 0;
+            const tone = c.n >= 2 ? (rate >= 0.6 ? 'good' : rate <= 0.4 ? 'bad' : '') : '';
+            return `<span class="dg-cell${tone ? ` ${tone}` : ''}${c.cls ? ` ${c.cls}` : ''}" data-join="${join}" data-key="${c.key.replace(/"/g, '&quot;')}" title="${title.replace(/"/g, '&quot;')}"><em>${c.label}</em><b>${c.hit}/${c.n}</b></span>`;
+        };
+        const fighters = tally(l => (normalizeName(l.name) || l.name).toLowerCase(), l => prettyName(l.name)).filter(c => c.n >= 2);
+        const books = tally(l => l.bk || l.book, l => l.book, l => l.bk);
+        const sides = tally(l => (l.dir === 'OVER' ? 'over' : 'under'), l => (l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'), l => (l.dir === 'OVER' ? 'ov' : 'un'));
+        const stats = tally(l => l.source, l => l.statLabel, l => `st-${l.source}`);
+        const facetRow = (label, join, cells, tip) => cells.length ? `<div class="dg-facet" data-facet="${join}"><span class="dg-sub">${label}</span>${cells.map(c => cellHtml(join, c, tip(c))).join('')}</div>` : '';
+        const facetsHtml = `<div class="dg-facets">${facetRow('BY FIGHTER', 'f', fighters.slice(0, 8), c => `${c.label}: ${c.hit} of ${c.n} legs hit. Hover to see them.`)}${facetRow('BY BOOK', 'bk', books, c => `${c.label}: ${c.hit} of ${c.n} legs hit on this card.`)}${facetRow('BY SIDE', 'side', sides, c => `${c.label}: ${c.hit} of ${c.n}.`)}${facetRow('BY STAT', 'stat', stats, c => `${c.label}: ${c.hit} of ${c.n}.`)}</div>`;
+        // L7 — the card before this one, for the comparison: legs, slips, money.
+        const prevHtml = (() => {
+            const mine = d.evKey;
+            const pl = placedLedgerData.perEvent.filter(e => e.label !== mine && e.den > 0 && e.at < (d.at || Infinity)).sort((a, b) => b.at - a.at)[0];
+            if (!pl)
+                return '';
+            const ps = parlayLedgerData.perEvent.find(e => e.label === pl.label);
+            const pm = (placedLedgerData.moneyByEvent.get(pl.label)?.net || 0) + (parlayLedgerData.moneyByEvent.get(pl.label)?.net || 0);
+            const pst = (placedLedgerData.moneyByEvent.get(pl.label)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(pl.label)?.staked || 0);
+            const dLegs = Math.round((hitN / legs.length - pl.num / pl.den) * 100);
+            const curSlipRate = slips && slips.slips - slips.voided > 0 ? slips.cashed / (slips.slips - slips.voided) : null;
+            const dSlips = ps && ps.den > 0 && curSlipRate != null ? Math.round((curSlipRate - ps.num / ps.den) * 100) : null;
+            const dMoney = pst > 0 && staked > 0 ? net - pm : null;
+            const delta = (v, unit) => v == null ? '' : `<u class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v > 0 ? '+' : v < 0 ? '−' : '±'}${unit === '$' ? `$${fmtMoney(Math.abs(v))}` : `${Math.abs(v)}${unit}`}</u>`;
+            return `<div class="dg-prev" title="The card before this one, from the same ledgers, and how this card moved against it."><span class="dg-sub">LAST CARD</span><em>${ledgerJumpLabel(pl.label)}</em><span><b>${pl.num}/${pl.den}</b> legs ${delta(dLegs, 'pt')}</span>${ps && ps.den ? `<span><b>${ps.num}/${ps.den}</b> slips ${delta(dSlips, 'pt')}</span>` : ''}${pst > 0 ? `<span><b class="${pm >= 0 ? 'pos' : 'neg'}">${pm >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(pm))}</b> on $${fmtMoney(pst)} ${delta(dMoney, '$')}</span>` : ''}</div>`;
+        })();
+        // L8 — the digest as text, for notes.
+        const clipText = (() => {
+            const line = (l) => `${l.outcome === 'hit' ? '✓' : '✗'} ${prettyName(l.name)} ${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel} → ${l.actual ?? '—'} (${l.margin != null ? (l.margin >= 0 ? '+' : '') + fmtN(l.margin) : '—'}) ${l.book}${l.clv != null ? ` clv ${l.clv > 0 ? '+' : ''}${fmtN(l.clv)}` : ''}${l.board ? ` board ${l.board === 'with' ? '✓' : '✗'}` : ''}`;
+            const headTxt = [`${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}`, `${hitN}/${legs.length} legs`, slips ? `${slips.cashed}/${slips.slips - slips.voided} slips${slips.near ? ` (${slips.near} one-away)` : ''}` : '', staked > 0 ? `${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))} on $${fmtMoney(staked)}` : '', clvN ? `${clvBeat}/${clvN} beat close` : '', withL.length + agL.length ? `${withHit}/${withL.length} with · ${agHit}/${agL.length} against` : ''].filter(Boolean).join(' · ');
+            const kill = killers.length ? `KILLERS: ${killers.slice(0, 6).map(k => `${prettyName(k.fighter)} ${k.label} ×${k.busted}${k.sole ? ` (${k.sole} sole)` : ''}`).join(' · ')}` : '';
+            return [headTxt, kill, `MISSED ${missN}`, ...misses.map(line), `HIT ${hitN}`, ...hitsL.map(line)].filter(Boolean).join('\n');
+        })();
         const foldNote = `<span class="dg-fold" title="What the folded digest holds: killers named, legs missed."><b>${missN}</b> missed · <b>${(slips?.killers || []).filter(k => k.busted > 1 || k.sole).length}</b> killers</span>`;
         return `<div class="dg${isNew ? ' is-new' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}">
       <div class="dg-head">
         <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}</em></span>
         ${head}${foldNote}
+        <button type="button" class="dg-copy" data-dg-copy="1" data-clip="${clipText.replace(/"/g, '&quot;')}" title="Copy this digest as text — head, killers, every leg.">⧉</button>
         <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
       </div>
       <div class="dg-body">
         <div class="dg-legend" title="What the tokens on a row mean. Shown until the digest is read."><span><b>clv</b> your entry vs the close, signed toward your side</span><span><b>board ✓ / ✗</b> the closing board leaned with / against you</span><span><b>killed n</b> slips this leg busted · <b>n sole</b> as the only miss</span><span><b>CLOSE</b> decided inside two points</span></div>
         ${killersHtml}
+        ${facetsHtml}${prevHtml}
         <div class="dg-cols">
-          <div class="dg-col"><div class="dg-sub miss">MISSED <b>${missN}</b></div>${grouped(misses, 'WIDE')}${byStat(misses)}</div>
-          <div class="dg-col"><div class="dg-sub hit">HIT <b>${hitN}</b></div>${grouped(hitsL, 'CLEAR')}${byStat(hitsL)}</div>
+          <div class="dg-col"><div class="dg-sub miss">MISSED <b>${missN}</b>${avgTok(misses)}</div>${grouped(misses, 'WIDE')}</div>
+          <div class="dg-col"><div class="dg-sub hit">HIT <b>${hitN}</b>${avgTok(hitsL)}</div>${grouped(hitsL, 'CLEAR')}</div>
         </div>
       </div>
     </div>`;
@@ -20552,26 +20610,54 @@ async function renderArchivePanel(container) {
     // rest of the digest's rows recede. Join on data-k (fighter | side line stat),
     // the same key the row's killer lookup uses, so a chip never lights a
     // different book's line for the same fighter.
-    const dgStrip = container.querySelector('.dg-killers');
-    if (dgStrip) {
-        const dgRoot = dgStrip.closest('.dg');
-        const clear = () => { dgRoot?.classList.remove('k-hover'); dgRoot?.querySelectorAll('.dg-leg.k-hot').forEach(el => el.classList.remove('k-hot')); };
-        dgStrip.addEventListener('mouseover', (ev) => {
-            const chip = ev.target.closest('.dg-kchip');
-            if (!chip || !dgRoot)
-                return;
+    // GLOW-UP 411 L10: one hover engine for every join in the digest. A killer
+    // chip joins on data-k, a facet cell on its facet's data-* (fighter, book,
+    // side, stat), a row on its own fighter. Matching rows take .k-hot, the
+    // digest takes .k-hover, and the CSS does the rest.
+    const dgRoot = container.querySelector('.dg');
+    if (dgRoot) {
+        const clear = () => { dgRoot.classList.remove('k-hover'); dgRoot.querySelectorAll('.dg-leg.k-hot, .dg-cell.k-hot, .dg-kchip.k-hot').forEach(el => el.classList.remove('k-hot')); };
+        const light = (attr, key, self) => {
             clear();
-            const k = chip.dataset['k'] || '';
-            const rows = dgRoot.querySelectorAll('.dg-leg');
             let hit = 0;
-            rows.forEach(r => { if (r.dataset['k'] === k) {
+            dgRoot.querySelectorAll('.dg-leg').forEach(r => { if (r.dataset[attr] === key) {
                 r.classList.add('k-hot');
                 hit++;
             } });
-            if (hit)
+            if (hit) {
                 dgRoot.classList.add('k-hover');
+                dgRoot.dataset['join'] = attr;
+                self?.classList.add('k-hot');
+            }
+        };
+        dgRoot.addEventListener('mouseover', (ev) => {
+            const t = ev.target;
+            const chip = t.closest('.dg-kchip');
+            if (chip) {
+                light('k', chip.dataset['k'] || '', chip);
+                return;
+            }
+            const cell = t.closest('.dg-cell');
+            if (cell) {
+                light(cell.dataset['join'] || 'f', cell.dataset['key'] || '', cell);
+                return;
+            }
+            const row = t.closest('.dg-leg');
+            if (row) {
+                light('f', row.dataset['f'] || '', null);
+                return;
+            }
         });
-        dgStrip.addEventListener('mouseleave', clear);
+        dgRoot.addEventListener('mouseleave', clear);
+        dgRoot.querySelector('.dg-copy')?.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const btn = ev.currentTarget;
+            navigator.clipboard.writeText((btn.dataset['clip'] || '').replace(/\\n/g, '\n')).then(() => {
+                btn.textContent = '✓';
+                btn.classList.add('copied');
+                setTimeout(() => { btn.textContent = '⧉'; btn.classList.remove('copied'); }, 1200);
+            }).catch(() => { });
+        });
     }
     container.querySelector('.dg-ack')?.addEventListener('click', (ev) => {
         ev.stopPropagation();
