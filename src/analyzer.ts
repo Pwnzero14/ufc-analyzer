@@ -20806,7 +20806,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const state = r.outcome === 'hit' ? 'cash' : r.outcome === 'void' ? 'void' : r.outcome === 'pending' ? 'open' : r.near ? 'near' : 'bust';
       const missNames = r.legs.filter(l => l.outcome === 'miss').map(l => `${prettyName(l.name)} ${l.dir === 'OVER' ? '▲' : '▼'}${l.statLabel}`);
       const money = r.stake != null && r.stake > 0 ? (state === 'cash' || state === 'open' ? `<small>$${fmtMoney(r.stake)}${r.payout != null ? `→$${fmtMoney(r.payout)}` : ''}</small>` : `<small>−$${fmtMoney(r.stake)}</small>`) : '';
-      const tip = `${r.n}-leg ${r.book} slip: ${r.hits} of ${r.n} legs hit — ${state === 'cash' ? 'CASHED' : state === 'near' ? 'busted by ONE leg' : state === 'bust' ? 'busted' : state === 'void' ? 'voided' : 'open'}.${missNames.length ? ` Missed: ${missNames.join(', ')}.` : ''}${r.stake != null && r.stake > 0 ? ` $${fmtMoney(r.stake)} staked${r.payout != null ? (state === 'cash' ? `, $${fmtMoney(r.payout)} back` : state === 'void' ? '' : `, would have paid $${fmtMoney(r.payout)}`) : ''}.` : ''} Hover to light its legs, click to keep only them.`;
+      const legList = r.legs.map(l => `${l.outcome === 'hit' ? '✓' : l.outcome === 'miss' ? '✗' : '…'} ${prettyName(l.name)} ${l.dir === 'OVER' ? '▲' : '▼'}${l.statLabel} ${l.line ?? '—'}`).join(' · ');
+      const tip = `${r.n}-leg ${r.book} slip: ${r.hits} of ${r.n} legs hit — ${state === 'cash' ? 'CASHED' : state === 'near' ? 'busted by ONE leg' : state === 'bust' ? 'busted' : state === 'void' ? 'voided' : 'open'}. ${legList}.${missNames.length && state !== 'near' ? ` Missed: ${missNames.join(', ')}.` : ''}${r.stake != null && r.stake > 0 ? ` $${fmtMoney(r.stake)} staked${r.payout != null ? (state === 'cash' ? `, $${fmtMoney(r.payout)} back` : state === 'void' ? '' : `, would have paid $${fmtMoney(r.payout)}`) : ''}.` : ''} Hover to light its legs, click to keep only them.`;
       return `<span class="dg-slip ${state}${r.bk ? ` ${r.bk}` : ''}" data-ks="${r.legs.map(l => l.key).join('||').replace(/"/g, '&quot;')}" data-ssize="${r.n >= 4 ? '4+' : String(r.n)}" data-sbook="${r.bk || r.book}" data-si="${i}" title="${tip.replace(/"/g, '&quot;')}"><em>${r.n}-LEG</em><i>${r.book}</i><b>${r.hits}/${r.n}</b>${state === 'near' ? `<u>1 away</u><s>${missNames[0] || ''}</s>` : ''}${money}</span>`;
     };
     const bustN = slipRows.filter(r => r.outcome === 'miss' && !r.near).length;
@@ -20867,7 +20868,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const slipTxt = slipRows.length ? [`SLIPS ${slipRows.filter(r => r.outcome === 'hit').length}/${slipRows.filter(r => r.outcome !== 'void').length}`, ...slipRows.map(r => `${r.outcome === 'hit' ? '✓' : r.outcome === 'miss' ? (r.near ? '✗ (1 away)' : '✗') : r.outcome === 'void' ? '—' : '…'} ${r.n}-leg ${r.book} ${r.hits}/${r.n}${r.stake != null && r.stake > 0 ? ` $${fmtMoney(r.stake)}${r.payout != null ? `→$${fmtMoney(r.payout)}` : ''}` : ''}: ${r.legs.map(l => `${l.outcome === 'hit' ? '✓' : l.outcome === 'miss' ? '✗' : '…'}${prettyName(l.name)} ${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel}`).join(', ')}`)] : [];
       return [headTxt, kill, ...slipTxt, ...facetTxt, readTxt, `MISSED ${missN}`, ...misses.map(line), `HIT ${hitN}`, ...hitsL.map(line)].filter(Boolean).join('\n');
     };
-    const sortBtns = `<span class="dg-sort" title="Order this column: by margin (grouped CLOSE / WIDE), by fighter, or by stat."><button type="button" data-dg-sort="margin" class="on">MARGIN</button><button type="button" data-dg-sort="name">A–Z</button><button type="button" data-dg-sort="stat">STAT</button></span>`;
+    const sortBtns = `<span class="dg-sort" title="Order this column: by margin (grouped CLOSE / WIDE), by fighter, or by stat."><button type="button" data-dg-sort="margin" class="on">MARGIN</button><button type="button" data-dg-sort="name">A–Z</button><button type="button" data-dg-sort="stat">STAT</button><button type="button" data-dg-sort="fight">FIGHT</button></span>`;
     // L10 — THE READ: three lines the digest can state from its own facets -
     // the side·stat that missed most, the fighter that cost most, the killer
     // that busted most. Data, not advice; each line names its number.
@@ -20899,6 +20900,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const beat = closes.find(c => c.key === 'beat'), lost = closes.find(c => c.key === 'lost');
       if (beat && beat.n >= 5) ctx.push(tag('clv', 'beat', `beat the close on <b>${beat.n}</b>, hit ${beat.hit}/${beat.n}${lost && lost.n ? ` · lost the close on ${lost.n}, hit ${lost.hit}/${lost.n}` : ''}`));
       if (slipRead) hurt.push(slipRead);
+      // L3 — where the money went: straights against slips.
+      if ((legMoney?.staked || 0) > 0 || (slipMoney?.staked || 0) > 0) {
+        const m = (v: number): string => `<b class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(v))}</b>`;
+        ctx.push(`money: straights ${m(legMoney?.net || 0)} on $${fmtMoney(legMoney?.staked || 0)} · slips ${m(slipMoney?.net || 0)} on $${fmtMoney(slipMoney?.staked || 0)}`);
+      }
+      // L4 — timing, when the early and late cohorts split by 15 points or more.
+      const tm = timings.filter(c => c.n >= 4);
+      if (tm.length >= 2) { const hiT = tm.slice().sort((a, b) => (b.hit / b.n) - (a.hit / a.n))[0]; const loT = tm.slice().sort((a, b) => (a.hit / a.n) - (b.hit / b.n))[0]; if (hiT !== loT && (hiT.hit / hiT.n - loT.hit / loT.n) >= 0.15) ctx.push(tag('timing', hiT.key, `<b>${hiT.label}</b> ${hiT.hit}/${hiT.n} against ${loT.label.toLowerCase()} ${loT.hit}/${loT.n}`)); }
       const off = boards.find(c => c.key === 'off'); const wth = boards.find(c => c.key === 'with');
       if (off && wth && off.n >= 5 && wth.n >= 5 && off.hit / off.n > wth.hit / wth.n) ctx.push(`off-board legs <b>${off.hit}/${off.n}</b> beat the board's <b>${wth.hit}/${wth.n}</b>`);
       lines.push(...hurt, ...worked, ...ctx);
@@ -20911,16 +20920,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // the unread one dotted. Click switches the digest in place.
     let seenKey = '';
     try { seenKey = localStorage.getItem(DIGEST_SEEN_KEY) || ''; } catch { /* private mode */ }
-    const rail = placedLedgerData.digests.length > 1 ? `<div class="dg-cards"><span class="dg-sub">CARDS</span>${placedLedgerData.digests.map((c, i) => { const h = c.legs.filter(l => l.outcome === 'hit').length; const sd = parlayLedgerData.slipsByEvent.get(c.evKey); const sn = sd ? sd.slips - sd.voided : 0; const netOf = (k: string): number => (placedLedgerData.moneyByEvent.get(k)?.net || 0) + (parlayLedgerData.moneyByEvent.get(k)?.net || 0); const maxAbs = Math.max(1, ...placedLedgerData.digests.map(x => Math.abs(netOf(x.evKey)))); const mBar = Math.abs(netOf(c.evKey)) / maxAbs; return `<button type="button" class="dg-card${i === idx ? ' on' : ''}${i === 0 && seenKey !== c.evKey ? ' unread' : ''}${_digestCmp === i && i !== idx ? ' cmp' : ''}${netOf(c.evKey) >= 0 ? ' won' : ' lost'}" data-dg-card="${i}" style="--m:${mBar.toFixed(2)}" title="${ledgerJumpLabel(c.evKey)} — ${h} of ${c.legs.length} legs hit${sn ? `, ${sd!.cashed} of ${sn} slips cashed` : ''}. Click to read this card's digest; shift-click to compare the open card against it.">${ledgerJumpLabel(c.evKey)} <b class="${h * 2 >= c.legs.length ? 'pos' : 'neg'}">${h}/${c.legs.length}</b>${sn ? `<s>· ${sd!.cashed}/${sn}</s>` : ''}${(() => { const m = (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0); const st = (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0); return st > 0 ? `<u class="${m >= 0 ? 'pos' : 'neg'}">${m >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(m))}</u>` : ''; })()}<i>${c.at ? new Date(c.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</i></button>`; }).join('')}</div>` : '';
+    const rail = placedLedgerData.digests.length > 1 ? `<div class="dg-cards"><span class="dg-sub">CARDS</span>${placedLedgerData.digests.map((c, i) => { const h = c.legs.filter(l => l.outcome === 'hit').length; const sd = parlayLedgerData.slipsByEvent.get(c.evKey); const sn = sd ? sd.slips - sd.voided : 0; const netOf = (k: string): number => (placedLedgerData.moneyByEvent.get(k)?.net || 0) + (parlayLedgerData.moneyByEvent.get(k)?.net || 0); const maxAbs = Math.max(1, ...placedLedgerData.digests.map(x => Math.abs(netOf(x.evKey)))); const mBar = Math.abs(netOf(c.evKey)) / maxAbs; return `<button type="button" class="dg-card${i === idx ? ' on' : ''}${i === 0 && seenKey !== c.evKey ? ' unread' : ''}${_digestCmp === i && i !== idx ? ' cmp' : ''}${netOf(c.evKey) >= 0 ? ' won' : ' lost'}" data-dg-card="${i}" style="--m:${mBar.toFixed(2)}" title="${ledgerJumpLabel(c.evKey)} — ${h} of ${c.legs.length} legs hit${sn ? `, ${sd!.cashed} of ${sn} slips cashed` : ''}. Click to read this card's digest; shift-click to compare the open card against it.">${ledgerJumpLabel(c.evKey)} <b class="${h * 2 >= c.legs.length ? 'pos' : 'neg'}">${h}/${c.legs.length}</b>${sn ? `<s>· ${sd!.cashed}/${sn}</s>` : ''}${(() => { const m = (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0); const st = (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0); return st > 0 ? `<u class="${m >= 0 ? 'pos' : 'neg'}">${m >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(m))}</u>` : ''; })()}<i>${c.at ? new Date(c.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}</i></button>`; }).join('')}${(() => { const all = placedLedgerData.digests; const h = all.reduce((a, c) => a + c.legs.filter(l => l.outcome === 'hit').length, 0); const n = all.reduce((a, c) => a + c.legs.length, 0); const net = all.reduce((a, c) => a + (placedLedgerData.moneyByEvent.get(c.evKey)?.net || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.net || 0), 0); const st = all.reduce((a, c) => a + (placedLedgerData.moneyByEvent.get(c.evKey)?.staked || 0) + (parlayLedgerData.moneyByEvent.get(c.evKey)?.staked || 0), 0); return `<span class="dg-season" title="Every settled card together: ${h} of ${n} legs${st > 0 ? `, ${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))} on $${fmtMoney(st)}` : ''}."><em>${all.length} cards</em><b class="${h * 2 >= n ? 'pos' : 'neg'}">${h}/${n}</b>${st > 0 ? `<u class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))}</u>` : ''}</span>`; })()}</div>` : '';
     return `<div class="dg${isNew ? ' is-new' : isOld ? ' is-old' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}" data-idx="${idx}">
       <div class="dg-head">
         <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}</em></span>
         ${head}${foldNote}
+        <button type="button" class="dg-brief" data-dg-brief="1" title="Brief: the head, the cards and THE READ only; everything else folds until you switch it off. Remembered.">BRIEF</button>
         <button type="button" class="dg-help" data-dg-help="1" title="Show what the tokens mean.">?</button>
         <button type="button" class="dg-szn" data-dg-szn="1" title="Show the season's hit/legs beside each facet cell (all settled cards).">SZN</button>
         <button type="button" class="dg-csv" data-dg-csv="1" title="Download this card's legs as CSV (one row per leg, every column the digest holds).">⤓ CSV</button>
         <button type="button" class="dg-dense" data-dg-dense="1" title="Slim rows: name, bet, actual and margin only — the tokens come back when you turn it off.">SLIM</button>
-        <button type="button" class="dg-copy" data-dg-copy="1" data-clip="${clipTextOf().replace(/"/g, '&quot;')}" title="Copy this digest as text — head, killers, every leg.">⧉</button>
+        <button type="button" class="dg-copy" data-dg-copy="1" data-clip="${clipTextOf().replace(/"/g, '&quot;')}" title="Copy this digest as text — head, killers, slips, facets, the read, every leg. Shift-click for the brief only (head, killers, the read).">⧉</button>
         <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
       </div>
       ${rail}
@@ -21154,7 +21164,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const grpEl = t.closest<HTMLElement>('.dg-grp');
       if (grpEl) { const col = grpEl.closest<HTMLElement>('.dg-col'); const g = grpEl.dataset['grp'] || ''; if (col && g) { const on = col.dataset[`fold${g}`] === '1'; if (on) delete col.dataset[`fold${g}`]; else col.dataset[`fold${g}`] = '1'; grpEl.classList.toggle('folded', !on); } return; }
       const row = t.closest<HTMLElement>('.dg-leg');
-      if (row) { drill('placed', cap(prettyName(row.dataset['f'] || ''))); return; }
+      if (row) { drill(t.closest('.dg-killer') ? 'parlay' : 'placed', cap(prettyName(row.dataset['f'] || ''))); return; }
     });
     // L7 — column order: margin keeps the CLOSE / WIDE groups; name and stat
     // flatten the column (the dividers hide) and re-append the rows in order.
@@ -21169,17 +21179,44 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const rows = Array.from(col.querySelectorAll<HTMLElement>('.dg-leg'));
       if (!rows.length) return;
       if (!col.dataset['orig']) { rows.forEach((r, i) => { r.dataset['i'] = String(i); }); col.dataset['orig'] = '1'; }
-      const key = (r: HTMLElement): string => mode === 'name' ? (r.dataset['f'] || '') : mode === 'stat' ? `${r.dataset['stat']}|${r.dataset['side']}|${r.dataset['f']}` : (r.dataset['i'] || '0').padStart(4, '0');
+      const key = (r: HTMLElement): string => mode === 'name' ? (r.dataset['f'] || '') : mode === 'stat' ? `${r.dataset['stat']}|${r.dataset['side']}|${r.dataset['f']}` : mode === 'fight' ? `${r.dataset['fight']}|${r.dataset['f']}|${r.dataset['stat']}` : (r.dataset['i'] || '0').padStart(4, '0');
       rows.sort((a, b) => key(a).localeCompare(key(b)));
+      // L1 — FIGHT order gets a divider per bout with the column's record on it;
+      // the dividers are rebuilt on every sort and removed on the way out.
+      col.querySelectorAll('.dg-grp.fightgrp').forEach(el => el.remove());
       if (mode === 'margin') {
         // restore: rows go back under their group divider in original order
         const grps = Array.from(col.querySelectorAll<HTMLElement>('.dg-grp'));
         for (const g of grps) { const mine = rows.filter(r => r.dataset['grp'] === g.dataset['grp']); let after: Element = g; for (const r of mine) { after.after(r); after = r; } }
       } else {
         const anchor = col.querySelector<HTMLElement>('.dg-sub'); if (!anchor) return;
-        let after: Element = anchor; for (const r of rows) { after.after(r); after = r; }
+        let after: Element = anchor;
+        let lastFight = '';
+        for (const r of rows) {
+          if (mode === 'fight' && (r.dataset['fight'] || '') !== lastFight) {
+            lastFight = r.dataset['fight'] || '';
+            const mine = rows.filter(x => x.dataset['fight'] === lastFight);
+            const sur = (x: string): string => (x.split(' ').filter(t => !/^(jr|sr|ii|iii|iv|v)$/i.test(t)).slice(-1)[0] || x).replace(/(^|[\s'-])[a-z]/g, (c) => c.toUpperCase());
+            const dv = document.createElement('div');
+            dv.className = 'dg-grp fightgrp';
+            const nmEl = mine[0]?.querySelector('.dg-name');
+            const own = sur(nmEl?.firstChild?.textContent || '');
+            const opp = (mine[0]?.querySelector('.dg-opp')?.textContent || '').replace(/^vs\s*/, '');
+            dv.innerHTML = `${own}${opp ? `–${opp}` : ''} <b>${mine.length}</b>`;
+            dv.title = `${mine.length} leg${mine.length === 1 ? '' : 's'} in this column on this bout.`;
+            after.after(dv); after = dv;
+          }
+          after.after(r); after = r;
+        }
       }
     }));
+    dgRoot.querySelector<HTMLElement>('.dg-brief')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const on = dgRoot.classList.toggle('brief');
+      (ev.currentTarget as HTMLElement).classList.toggle('on', on);
+      try { if (on) localStorage.setItem('archive_digest_brief_v1', '1'); else localStorage.removeItem('archive_digest_brief_v1'); } catch { /* private mode */ }
+    });
+    try { if (localStorage.getItem('archive_digest_brief_v1') === '1') { dgRoot.classList.add('brief'); dgRoot.querySelector('.dg-brief')?.classList.add('on'); } } catch { /* private mode */ }
     dgRoot.querySelector<HTMLElement>('.dg-help')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       const on = dgRoot.classList.toggle('show-legend');
@@ -21198,8 +21235,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const card = placedLedgerData.digests[i];
       if (!card) return;
       const q = (v: unknown): string => { const t = v == null ? '' : String(v); return /[",]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-      const rows = [['fighter', 'opponent', 'side', 'stat', 'line', 'actual', 'margin', 'outcome', 'book', 'clv', 'board', 'timing', 'money'].join(',')];
-      for (const l of card.legs) rows.push([l.name, l.opp, l.dir, l.statLabel, l.line, l.actual, l.margin, l.outcome, l.book, l.clv, l.board || 'off', l.timingLabel || '', l.money].map(q).join(','));
+      const sr = parlayLedgerData.slipsByEvent.get(card.evKey)?.rows || [];
+      const inSlips = (l: typeof card.legs[number]): number => { const k = `${(normalizeName(l.name) || l.name).toLowerCase()}|${`${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel}`.toUpperCase()}`; return sr.filter(r => r.legs.some(x => x.key === k)).length; };
+      const rows = [['fighter', 'opponent', 'side', 'stat', 'line', 'actual', 'margin', 'outcome', 'book', 'clv', 'board', 'timing', 'money', 'slips'].join(',')];
+      for (const l of card.legs) rows.push([l.name, l.opp, l.dir, l.statLabel, l.line, l.actual, l.margin, l.outcome, l.book, l.clv, l.board || 'off', l.timingLabel || '', l.money, inSlips(l)].map(q).join(','));
       const blob = new Blob([rows.join(String.fromCharCode(10))], { type: 'text/csv' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -21217,7 +21256,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     dgRoot.querySelector<HTMLElement>('.dg-copy')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       const btn = ev.currentTarget as HTMLElement;
-      navigator.clipboard.writeText((btn.dataset['clip'] || '').replace(/\\n/g, '\n')).then(() => {
+      const full = (btn.dataset['clip'] || '');
+      // L8 — shift-click copies the brief: the head line, the killers and THE READ.
+      const brief = full.split(String.fromCharCode(10)).filter((ln, i) => i === 0 || ln.startsWith('KILLERS:') || ln.startsWith('THE READ:')).join(String.fromCharCode(10));
+      navigator.clipboard.writeText(ev.shiftKey ? brief : full).then(() => {
         btn.textContent = '✓'; btn.classList.add('copied');
         setTimeout(() => { btn.textContent = '⧉'; btn.classList.remove('copied'); }, 1200);
       }).catch(() => { /* clipboard denied — leave the button as-is */ });
