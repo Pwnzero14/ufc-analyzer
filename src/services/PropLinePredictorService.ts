@@ -641,8 +641,20 @@ export class PropLinePredictorService {
    * shrinkage note), so K ramps from 50 at no history down to 25 at three: a debutant
    * at typical odds lands near the ±8 the flat debut split used to give.
    * Checked separately on the n≥3 rows the gate used to protect: MAE 15.84 → 14.75.
+   *
+   * MODEL v49 (2026-09-20) — K 25 → 30 after the first card generated under v47.
+   * UFC 331 scored vs its posted lines with the K=25 shade live: favourites −2.0 (n=12)
+   * against underdogs +8.1 (n=10) — a 10-point gap, past the ≥8 threshold the post-fight
+   * note set for touching K on one card (about 1.8 SE, so a lead, not a proof on its
+   * own). The offline replay over the last 10 cycles (n=214, backup of 2026-09-20)
+   * independently moved the same way as the log grew:
+   *     K=20 MAE 15.35 gap −5.6  |  K=30 15.14 / −1.7  |  K=40 15.13 / +2.1  |  K=50 15.26 / +5.9
+   * MAE is flat from 30 to 40 and the gap crosses zero near 34; on n≥3 rows K=30 and
+   * K=43 tie (14.03 / 13.97). 30 takes the half of the evidence both reads share and
+   * leaves the rest for a second v47+ card. The debut end (50) and the cap (15) do not
+   * move; the ramp now runs 50 → 30 over the first three fights.
    */
-  static readonly FP_ML_SHADE_K_HISTORY = 25;
+  static readonly FP_ML_SHADE_K_HISTORY = 30;
   static readonly FP_ML_SHADE_K_DEBUT = 50;
   static readonly FP_ML_SHADE_CAP = 15;
 
