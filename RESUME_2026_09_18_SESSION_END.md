@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `144326d` (+ this docs commit), `master` @ `5cd6038`,
+**Branch:** `feature/sleek-theme-v1` @ `2598e5b` (+ this docs commit), `master` @ `615ba85`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -79,7 +79,11 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   snap), consistent pretty bout labels in FIGHT order, net on cashed slips, SZN on head stats,
   killer $ in THE READ, double-click row copies it, facet filter survives a card switch, zebra
   off under filter, VS token on the compared chip.
-- **404–407 still unseen live.** Next number **422**.
+- **421 seen live 17:21 (one defect: scroll-snap hid CARDS + the season chip on load — fixed in
+  422). 422 (2598e5b / 615ba85), unseen:** rail snap removed, SLIPS BY TIMING, fighter/book
+  streak lines in THE READ, shift-click CSV = season file, rail legs-rate arrows, click "vs Opp"
+  filters the bout, FACETS head names the filter, Esc leaves compare, top killer on the fold.
+- **404–407 still unseen live.** Next number **423**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
