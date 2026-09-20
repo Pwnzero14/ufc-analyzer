@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `f1edfc0` (+ this docs commit), `master` @ `4fb5739`,
+**Branch:** `feature/sleek-theme-v1` @ `b55bd14` (+ this docs commit), `master` @ `82263cc`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -47,7 +47,12 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   (`placedLedgerData.digests`, CARDS rail, click swaps in place via re-entrant `bindDigest`),
   older cards `is-old` (never NEW/fold), click-to-filter facet cells (✕ n of m), head rate bars,
   facet movers line in THE READ, `vs Opp` on rows, sticky MISSED/HIT heads under the sub-nav.
-- **404–407 still unseen live.** Next number **415**.
+- **414 seen live 15:53 ✓ (one defect, "vs Jr", fixed in 415). 415 (b55bd14 / 82263cc), unseen:**
+  suffix-safe surnames, money + date on rail chips, SZN toggle (season hit/legs beside every
+  cell — UD szn 57/93 matches the ledger), ←/→ switch cards, filtered heads "n of m", THE READ
+  "worked:" line, ⤓ CSV of the card's legs, one-line scrollable rail, cell tooltips list legs,
+  sort persists across cards.
+- **404–407 still unseen live.** Next number **416**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
