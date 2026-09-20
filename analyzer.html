@@ -42414,6 +42414,57 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-cards { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
 .dg-cards .dg-card { flex: none; white-space: nowrap; }
 
+/* ═══ GLOW-UP 416 · THE DIGEST, NINTH PASS · THE SLIPS (2026-09-20) ═════════
+   Ten levels, JS + CSS. The digest was leg-centric and the slips reached it
+   only through the killers; this pass gives the card's slips their own strip
+   and joins them to the legs. Outcome colours: cash green, bust rose, one
+   away warn (a caution about how close it was), void ink; book hue on the
+   book token only.
+   L1  SLIPS strip under KILLERS: one chip per slip - legs, book, hits/legs,
+       money where recorded - cash first, then one-away, then busts.
+   L2  hover a slip and the legs it was made of light in both columns.
+   L3  click a slip and only its legs stay (the same ✕ chip clears).
+   L4  the copy text carries every slip with its legs.
+   L5  hover the head's SLIPS stat and the slip chips glow with the killer
+       rows (403 L5 extended).
+   L6  a one-away slip carries "1 away" and names the leg in its tooltip.
+   L7  SLIPS BY SIZE: 2-leg / 3-leg / 4+ cashed of placed; hover lights
+       those slips and their legs.
+   L8  SLIPS BY BOOK: the same by book.
+   L9  rail chips carry slips cashed / placed beside legs.
+   L10 THE READ gains the slips' line: how many busts were one leg away and
+       which side-stat sat in most of them. */
+/* L1 · the strip */
+.dg-slips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 8px; }
+.dg-slips > .dg-sub { margin: 0 4px 0 0; min-width: 76px; }
+.dg-slip { display: inline-flex; align-items: baseline; gap: 5px; padding: 1px 7px; border-radius: 999px; font-size: 8.5px; letter-spacing: 0.04em; color: var(--text3); background: rgba(var(--lg-ink), 0.035); box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.1); cursor: pointer; white-space: nowrap; transition: opacity 140ms ease, box-shadow 140ms ease, transform 120ms ease; }
+.dg-slip em { font-style: normal; font-weight: 700; letter-spacing: 0.06em; color: rgba(var(--lg-ink), 0.8); }
+.dg-slip i { font-style: normal; font-size: 8px; }
+.dg-slip.bk-p6 i { color: var(--book-p6); } .dg-slip.bk-ud i { color: var(--book-ud); } .dg-slip.bk-pp i { color: var(--book-pp); } .dg-slip.bk-betr i { color: var(--book-betr); } .dg-slip.bk-dk i { color: var(--book-dk); }
+.dg-slip b { font-weight: 800; color: rgb(var(--lg-ink)); font-size: 9.5px; letter-spacing: 0; }
+.dg-slip small { font-size: 7.5px; color: var(--text3); font-variant-numeric: tabular-nums; }
+.dg-slip.cash { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.5); background: rgba(var(--lg-pos), 0.07); }
+.dg-slip.cash b { color: rgb(var(--lg-pos)); }
+.dg-slip.bust { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.3); background: rgba(var(--lg-neg), 0.04); opacity: 0.85; }
+.dg-slip.bust b { color: rgba(var(--lg-neg), 0.9); }
+.dg-slip.near { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.5); background: rgba(var(--lg-warn), 0.06); }
+.dg-slip.near b { color: rgb(var(--lg-warn)); }
+.dg-slip.near u { text-decoration: none; padding: 0 4px; border-radius: 999px; font-size: 7.5px; letter-spacing: 0.06em; color: rgb(var(--lg-warn)); background: rgba(var(--lg-warn), 0.12); }
+.dg-slip.void { opacity: 0.45; text-decoration: line-through; }
+.dg-slip.open { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.4); }
+.dg-slip:hover { transform: translateY(-1px); }
+/* L2 · L3 · L7 · L8 · joins */
+.dg.k-hover .dg-slip:not(.k-hot) { opacity: 0.4; }
+.dg.k-hover .dg-slip.k-hot { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.8), 0 0 10px -3px rgba(var(--lg-accent), 0.9); opacity: 1; }
+.dg.k-hover[data-join="ks"] .dg-leg.k-hot, .dg.k-hover[data-join="ssize"] .dg-leg.k-hot, .dg.k-hover[data-join="sbook"] .dg-leg.k-hot { background-color: rgba(var(--lg-accent), 0.07); outline-color: rgba(var(--lg-accent), 0.45); outline-style: solid; }
+.dg-slip.f-on { box-shadow: inset 0 0 0 1px rgb(var(--lg-accent)), 0 0 10px -3px rgba(var(--lg-accent), 0.9); opacity: 1; }
+.dg.filtered .dg-slip:not(.f-on) { opacity: 0.45; }
+.dg-facet[data-facet="ssize"], .dg-facet[data-facet="sbook"] { order: -1; }
+/* L5 · head SLIPS stat hover */
+.dg:has(.dg-stat[title^="Slips that"]:hover) .dg-slip { opacity: 1; box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6); }
+/* L9 · rail slips */
+.dg-card s { text-decoration: none; margin-left: 3px; font-size: 7.5px; letter-spacing: 0.02em; color: var(--text3); }
+
 </style>
 </head>
 <body>
