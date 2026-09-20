@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `2598e5b` (+ this docs commit), `master` @ `615ba85`,
+**Branch:** `feature/sleek-theme-v1` @ `df23f31` (+ this docs commit), `master` @ `15b9ee4`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -83,7 +83,11 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   422). 422 (2598e5b / 615ba85), unseen:** rail snap removed, SLIPS BY TIMING, fighter/book
   streak lines in THE READ, shift-click CSV = season file, rail legs-rate arrows, click "vs Opp"
   filters the bout, FACETS head names the filter, Esc leaves compare, top killer on the fold.
-- **404–407 still unseen live.** Next number **423**.
+- **422 seen live 17:29 ✓. 423 (df23f31 / 15b9ee4), unseen:** head stats jump to their section,
+  killer chips `szn ×n`, SZN on SIDE×STAT, THE READ "next card:" bridge (roster ∩ placed history
+  — first live look needed), shift-click killer = filter, column folds, ctrl-click rail → placed
+  ledger card, lit killer chips, read time on the fold note.
+- **404–407 still unseen live.** Next number **424**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
