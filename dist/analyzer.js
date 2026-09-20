@@ -17698,41 +17698,63 @@ async function renderArchivePanel(container) {
                 return null;
             const dated = done.map(e => ({ e, at: ledgerEvDate(e.evKey) ?? 0 })).sort((a, b) => b.at - a.at);
             const { e, at } = dated[0];
-            const evDk = eventDedupeKey(e.evKey);
-            const snap = latestSnapByDk.get(evDk);
-            const boardSide = new Map();
-            for (const pk of (snap?.picks || [])) {
-                const lean = String(pk?.lean || '');
-                if (lean !== 'over' && lean !== 'under')
-                    continue;
-                boardSide.set(`${normalizeName(String(pk.fighter || ''))?.toLowerCase() || String(pk.fighter || '').toLowerCase()}|${String(pk.source || 'fp')}`, lean);
-            }
-            const legs = e.legs.map(l => {
-                const r = l.rec;
-                const line = Number.isFinite(Number(r.line)) ? Number(r.line) : null;
-                const actual = l.actual != null && Number.isFinite(Number(l.actual)) ? Number(l.actual) : null;
-                const margin = line != null && actual != null ? Math.round(((r.dir === 'OVER' ? 1 : -1) * (actual - line)) * 10) / 10 : null;
-                const closeLn = closeLineFor(evDk, r.name, propTypesFor(r.source, r.book));
-                let clv = null;
-                if (closeLn != null && line != null) {
-                    const d = (r.dir === 'OVER' ? 1 : -1) * (closeLn - line);
-                    if (Math.abs(d) <= 20 && Math.abs(d) >= 0.5)
-                        clv = Math.round(d * 10) / 10;
+            const legsOf = (e) => {
+                const evDk = eventDedupeKey(e.evKey);
+                const snap = latestSnapByDk.get(evDk);
+                const boardSide = new Map();
+                for (const pk of (snap?.picks || [])) {
+                    const lean = String(pk?.lean || '');
+                    if (lean !== 'over' && lean !== 'under')
+                        continue;
+                    boardSide.set(`${normalizeName(String(pk.fighter || ''))?.toLowerCase() || String(pk.fighter || '').toLowerCase()}|${String(pk.source || 'fp')}`, lean);
                 }
-                const bs = boardSide.get(`${normalizeName(r.name)?.toLowerCase() || r.name.toLowerCase()}|${r.source}`);
-                const board = !bs ? null : bs === String(r.dir).toLowerCase() ? 'with' : 'against';
-                const tc = timingCohort(e.evKey, Number(r.placedAt) || 0);
-                const me = (normalizeName(r.name) || r.name).toLowerCase();
-                const opp = r.opponent ? (normalizeName(r.opponent) || r.opponent).toLowerCase() : '';
-                const pair = opp ? [me, opp].sort() : [me];
-                const surname = (n) => prettyName(n).split(' ').slice(-1)[0].replace(/(^|[\s'-])[a-z]/g, (c) => c.toUpperCase());
-                // Money on the row only when the leg's own stake was recorded: returned
-                // beats payout (what the book actually paid), a miss is the stake gone.
-                const stake = Number.isFinite(Number(r.stake)) && Number(r.stake) > 0 ? Number(r.stake) : null;
-                const money = stake == null ? null : l.outcome === 'miss' ? -stake : Number.isFinite(Number(r.returned)) ? Number(r.returned) - stake : Number.isFinite(Number(r.payout)) && Number(r.payout) > 0 ? Number(r.payout) - stake : null;
-                return { name: r.name, dir: String(r.dir).toUpperCase(), source: String(r.source), statLabel: String(r.statLabel || r.source).toUpperCase(), line, actual, margin, outcome: l.outcome, book: String(r.bookLabel || r.book || ''), bk: ledgerBookClass(String(r.book || r.bookLabel || '')), clv, board, timing: tc?.key ?? null, timingLabel: tc?.label ?? null, fight: pair.join('|'), fightLabel: opp ? `${surname(pair[0])}–${surname(pair[1])}` : prettyName(r.name), money };
-            });
-            return { evKey: e.evKey, at, legs };
+                return e.legs.map(l => {
+                    const r = l.rec;
+                    const line = Number.isFinite(Number(r.line)) ? Number(r.line) : null;
+                    const actual = l.actual != null && Number.isFinite(Number(l.actual)) ? Number(l.actual) : null;
+                    const margin = line != null && actual != null ? Math.round(((r.dir === 'OVER' ? 1 : -1) * (actual - line)) * 10) / 10 : null;
+                    const closeLn = closeLineFor(evDk, r.name, propTypesFor(r.source, r.book));
+                    let clv = null;
+                    if (closeLn != null && line != null) {
+                        const d = (r.dir === 'OVER' ? 1 : -1) * (closeLn - line);
+                        if (Math.abs(d) <= 20 && Math.abs(d) >= 0.5)
+                            clv = Math.round(d * 10) / 10;
+                    }
+                    const bs = boardSide.get(`${normalizeName(r.name)?.toLowerCase() || r.name.toLowerCase()}|${r.source}`);
+                    const board = !bs ? null : bs === String(r.dir).toLowerCase() ? 'with' : 'against';
+                    const tc = timingCohort(e.evKey, Number(r.placedAt) || 0);
+                    const me = (normalizeName(r.name) || r.name).toLowerCase();
+                    const opp = r.opponent ? (normalizeName(r.opponent) || r.opponent).toLowerCase() : '';
+                    const pair = opp ? [me, opp].sort() : [me];
+                    const surname = (n) => prettyName(n).split(' ').slice(-1)[0].replace(/(^|[\s'-])[a-z]/g, (c) => c.toUpperCase());
+                    // Money on the row only when the leg's own stake was recorded: returned
+                    // beats payout (what the book actually paid), a miss is the stake gone.
+                    const stake = Number.isFinite(Number(r.stake)) && Number(r.stake) > 0 ? Number(r.stake) : null;
+                    const money = stake == null ? null : l.outcome === 'miss' ? -stake : Number.isFinite(Number(r.returned)) ? Number(r.returned) - stake : Number.isFinite(Number(r.payout)) && Number(r.payout) > 0 ? Number(r.payout) - stake : null;
+                    return { name: r.name, dir: String(r.dir).toUpperCase(), source: String(r.source), statLabel: String(r.statLabel || r.source).toUpperCase(), line, actual, margin, outcome: l.outcome, book: String(r.bookLabel || r.book || ''), bk: ledgerBookClass(String(r.book || r.bookLabel || '')), clv, board, timing: tc?.key ?? null, timingLabel: tc?.label ?? null, fight: pair.join('|'), fightLabel: opp ? `${surname(pair[0])}–${surname(pair[1])}` : prettyName(r.name), money };
+                });
+            };
+            const legs = legsOf(e);
+            // GLOW-UP 413 L6 — the card before, tallied by the same facets the digest
+            // draws, so each cell can say how its rate moved card over card.
+            const prev = dated[1] ? (() => {
+                const pl = legsOf(dated[1].e);
+                const facets = {};
+                const add = (k, hit) => { const c = facets[k] || { hit: 0, n: 0 }; c.n++; if (hit)
+                    c.hit++; facets[k] = c; };
+                for (const l of pl) {
+                    const hit = l.outcome === 'hit';
+                    add(`bk|${l.bk || l.book}`, hit);
+                    add(`side|${l.dir === 'OVER' ? 'over' : 'under'}`, hit);
+                    add(`stat|${l.source}`, hit);
+                    add(`board|${l.board || 'off'}`, hit);
+                    if (l.timing)
+                        add(`timing|${l.timing}`, hit);
+                    add(`clv|${l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none'}`, hit);
+                }
+                return { evKey: dated[1].e.evKey, facets };
+            })() : null;
+            return { evKey: e.evKey, at, legs, prev };
         })();
         // ── GLOW-UP 175 (level 4): selection diagnostics ──────────────────────
         // Split the closing BEST PICKS board (best_picks_snapshots_v1, capped at
@@ -20444,7 +20466,13 @@ async function renderArchivePanel(container) {
             const rest = rows.filter(l => !(l.margin != null && Math.abs(l.margin) <= 2));
             if (!rows.length)
                 return '<div class="dg-none">none</div>';
-            const grp = (label, list, cls) => list.length ? `<div class="dg-grp ${cls}" data-grp="${cls}" title="${cls === 'close' ? 'Decided inside two points either way - the read was right and the number was the whole difference. Click to fold.' : 'Decided by more than two points. Click to fold.'}">${label} <b>${list.length}</b><i>▾</i></div>${list.map(legRow).join('')}` : '';
+            const grp = (label, list, cls) => {
+                if (!list.length)
+                    return '';
+                const ms = list.map(l => l.margin).filter((m) => m != null);
+                const avg = ms.length ? ms.reduce((a, b) => a + b, 0) / ms.length : null;
+                return `<div class="dg-grp ${cls}" data-grp="${cls}" title="${cls === 'close' ? 'Decided inside two points either way - the read was right and the number was the whole difference. Click to fold.' : 'Decided by more than two points. Click to fold.'}">${label} <b>${list.length}</b>${avg != null ? `<small>avg ${avg >= 0 ? '+' : '−'}${fmtN(Math.abs(avg))}</small>` : ''}<i>▾</i></div>${list.map(legRow).join('')}`;
+            };
             return grp('CLOSE', close, 'close') + grp(wideLabel, rest, 'wide');
         };
         const head = [
@@ -20486,7 +20514,9 @@ async function renderArchivePanel(container) {
             if (!ms.length)
                 return '';
             const avg = ms.reduce((a, b) => a + b, 0) / ms.length;
-            return `<i class="dg-avg" title="Average margin across this column.">avg ${avg >= 0 ? '+' : '−'}${fmtN(Math.abs(avg))}</i>`;
+            const dollars = rows.map(l => l.money).filter((m) => m != null);
+            const sum = dollars.reduce((a, b) => a + b, 0);
+            return `<i class="dg-avg" title="Average margin across this column.">avg ${avg >= 0 ? '+' : '−'}${fmtN(Math.abs(avg))}</i>${dollars.length ? `<i class="dg-avg dg-colmoney ${sum >= 0 ? 'pos' : 'neg'}" title="Recorded straight-leg money in this column (${dollars.length} leg${dollars.length === 1 ? '' : 's'} with a stake).">${sum >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(sum))}</i>` : ''}`;
         };
         const tally = (keyOf, labelOf, clsOf) => {
             const m = new Map();
@@ -20500,10 +20530,14 @@ async function renderArchivePanel(container) {
             }
             return [...m.values()].sort((a, b) => b.n - a.n || b.hit - a.hit);
         };
+        const prevF = d.prev?.facets || {};
         const cellHtml = (join, c, title) => {
             const rate = c.n ? c.hit / c.n : 0;
             const tone = c.n >= 2 ? (rate >= 0.6 ? 'good' : rate <= 0.4 ? 'bad' : '') : '';
-            return `<span class="dg-cell${tone ? ` ${tone}` : ''}${c.cls ? ` ${c.cls}` : ''}" data-join="${join}" data-key="${c.key.replace(/"/g, '&quot;')}" title="${title.replace(/"/g, '&quot;')}"><em>${c.label}</em><b>${c.hit}/${c.n}</b></span>`;
+            const p = prevF[`${join}|${c.key}`];
+            const dpt = p && p.n >= 3 && c.n >= 3 ? Math.round((rate - p.hit / p.n) * 100) : null;
+            const trend = dpt == null ? '' : `<u class="${dpt > 0 ? 'pos' : dpt < 0 ? 'neg' : ''}" title="vs the card before: ${p.hit}/${p.n} → ${c.hit}/${c.n}">${dpt > 0 ? '▲' : dpt < 0 ? '▼' : '='}${Math.abs(dpt)}</u>`;
+            return `<span class="dg-cell${tone ? ` ${tone}` : ''}${c.cls ? ` ${c.cls}` : ''}" data-join="${join}" data-key="${c.key.replace(/"/g, '&quot;')}" title="${title.replace(/"/g, '&quot;')}${dpt != null ? ` Card before: ${p.hit}/${p.n}.` : ''}" style="--r:${rate.toFixed(2)}"><em>${c.label}</em><b>${c.hit}/${c.n}</b>${trend}</span>`;
         };
         const fighters = tally(l => (normalizeName(l.name) || l.name).toLowerCase(), l => prettyName(l.name)).filter(c => c.n >= 2);
         const books = tally(l => l.bk || l.book, l => l.book, l => l.bk);
@@ -20544,12 +20578,14 @@ async function renderArchivePanel(container) {
             return `<div class="dg-prev" title="The card before this one, from the same ledgers, and how this card moved against it."><span class="dg-sub">LAST CARD</span><em>${ledgerJumpLabel(pl.label)}</em><span><b>${pl.num}/${pl.den}</b> legs ${delta(dLegs, 'pt')}</span>${ps && ps.den ? `<span><b>${ps.num}/${ps.den}</b> slips ${delta(dSlips, 'pt')}</span>` : ''}${pst > 0 ? `<span><b class="${pm >= 0 ? 'pos' : 'neg'}">${pm >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(pm))}</b> on $${fmtMoney(pst)} ${delta(dMoney, '$')}</span>` : ''}</div>`;
         })();
         // L8 — the digest as text, for notes.
-        const clipText = (() => {
+        const clipTextOf = () => {
             const line = (l) => `${l.outcome === 'hit' ? '✓' : '✗'} ${prettyName(l.name)} ${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel} → ${l.actual ?? '—'} (${l.margin != null ? (l.margin >= 0 ? '+' : '') + fmtN(l.margin) : '—'}) ${l.book}${l.clv != null ? ` clv ${l.clv > 0 ? '+' : ''}${fmtN(l.clv)}` : ''}${l.board ? ` board ${l.board === 'with' ? '✓' : '✗'}` : ''}`;
             const headTxt = [`${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}`, `${hitN}/${legs.length} legs`, slips ? `${slips.cashed}/${slips.slips - slips.voided} slips${slips.near ? ` (${slips.near} one-away)` : ''}` : '', staked > 0 ? `${net >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(net))} on $${fmtMoney(staked)}` : '', clvN ? `${clvBeat}/${clvN} beat close` : '', withL.length + agL.length ? `${withHit}/${withL.length} with · ${agHit}/${agL.length} against` : ''].filter(Boolean).join(' · ');
             const kill = killers.length ? `KILLERS: ${killers.slice(0, 6).map(k => `${prettyName(k.fighter)} ${k.label} ×${k.busted}${k.sole ? ` (${k.sole} sole)` : ''}`).join(' · ')}` : '';
-            return [headTxt, kill, `MISSED ${missN}`, ...misses.map(line), `HIT ${hitN}`, ...hitsL.map(line)].filter(Boolean).join('\n');
-        })();
+            const facetTxt = [['BY FIGHTER', fighters], ['BY BOOK', books], ['BY SIDE', sides], ['BY STAT', stats], ['BY FIGHT', fights], ['BY BOARD', boards], ['BY TIMING', timings], ['BY CLOSE', closes]].filter(([, cs]) => cs.length).map(([lbl, cs]) => `${lbl}: ${cs.map(c => `${c.label} ${c.hit}/${c.n}`).join(' · ')}`);
+            const readTxt = readHtml ? `THE READ: ${readHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/^\s*THE READ\s*/, '').trim()}` : '';
+            return [headTxt, kill, ...facetTxt, readTxt, `MISSED ${missN}`, ...misses.map(line), `HIT ${hitN}`, ...hitsL.map(line)].filter(Boolean).join('\n');
+        };
         const sortBtns = `<span class="dg-sort" title="Order this column: by margin (grouped CLOSE / WIDE), by fighter, or by stat."><button type="button" data-dg-sort="margin" class="on">Δ</button><button type="button" data-dg-sort="name">A–Z</button><button type="button" data-dg-sort="stat">STAT</button></span>`;
         // L10 — THE READ: three lines the digest can state from its own facets -
         // the side·stat that missed most, the fighter that cost most, the killer
@@ -20579,16 +20615,18 @@ async function renderArchivePanel(container) {
                 lines.push(`off-board legs <b>${off.hit}/${off.n}</b> beat the board's <b>${wth.hit}/${wth.n}</b>`);
             return lines.length ? `<div class="dg-read" title="Three things this card says about itself, from the facets above. Numbers, not advice."><span class="dg-sub">THE READ</span>${lines.map(x => `<span>${x}</span>`).join('')}</div>` : '';
         })();
-        const foldNote = `<span class="dg-fold" title="What the folded digest holds: killers named, legs missed."><b>${missN}</b> missed · <b>${(slips?.killers || []).filter(k => k.busted > 1 || k.sole).length}</b> killers</span>`;
+        const firstRead = readHtml ? (readHtml.match(/<span>([\s\S]*?)<\/span>/)?.[1] || '').replace(/<[^>]+>/g, '').trim() : '';
+        const foldNote = `<span class="dg-fold" title="What the folded digest holds: killers named, legs missed, the first line of the read."><b>${missN}</b> missed · <b>${(slips?.killers || []).filter(k => k.busted > 1 || k.sole).length}</b> killers${firstRead ? ` · <em>${firstRead}</em>` : ''}</span>`;
         return `<div class="dg${isNew ? ' is-new' : ' dg-seen'}" data-digest="${d.evKey.replace(/"/g, '&quot;')}">
       <div class="dg-head">
         <span class="dg-title">${isNew ? '<u>NEW</u>' : ''}POST-CARD DIGEST <em>${ledgerJumpLabel(d.evKey)}${when ? ` · ${when}` : ''}</em></span>
         ${head}${foldNote}
-        <button type="button" class="dg-copy" data-dg-copy="1" data-clip="${clipText.replace(/"/g, '&quot;')}" title="Copy this digest as text — head, killers, every leg.">⧉</button>
+        <button type="button" class="dg-dense" data-dg-dense="1" title="Slim rows: name, bet, actual and margin only — the tokens come back when you turn it off.">SLIM</button>
+        <button type="button" class="dg-copy" data-dg-copy="1" data-clip="${clipTextOf().replace(/"/g, '&quot;')}" title="Copy this digest as text — head, killers, every leg.">⧉</button>
         <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
       </div>
       <div class="dg-body">
-        <div class="dg-legend" title="What the tokens on a row mean. Shown until the digest is read."><span><b>clv</b> your entry vs the close, signed toward your side</span><span><b>board ✓ / ✗</b> the closing board leaned with / against you</span><span><b>killed n</b> slips this leg busted · <b>n sole</b> as the only miss</span><span><b>CLOSE</b> decided inside two points</span></div>
+        <div class="dg-legend" title="What the tokens on a row mean. Shown until the digest is read."><span><b>clv</b> your entry vs the close, signed toward your side</span><span><b>board ✓ / ✗</b> the closing board leaned with / against you</span><span><b>killed n</b> slips this leg busted · <b>n sole</b> as the only miss</span><span><b>CLOSE</b> decided inside two points</span><span><b>BOTH</b> both corners of a bout bet</span><span><b>▲n / ▼n</b> a facet's hit rate vs the card before, in points</span><span><b>+$ / −$</b> a straight leg's recorded money</span><span>click a chip or a row to filter the ledgers below · <b>⧉</b> copies it all</span></div>
         ${killersHtml}
         ${facetsHtml}${prevHtml}
         <div class="dg-cols">
@@ -20788,6 +20826,25 @@ async function renderArchivePanel(container) {
                 }
             }
         }));
+        dgRoot.querySelector('.dg-dense')?.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const on = dgRoot.classList.toggle('dense');
+            ev.currentTarget.classList.toggle('on', on);
+            try {
+                if (on)
+                    localStorage.setItem('archive_digest_dense_v1', '1');
+                else
+                    localStorage.removeItem('archive_digest_dense_v1');
+            }
+            catch { /* private mode */ }
+        });
+        try {
+            if (localStorage.getItem('archive_digest_dense_v1') === '1') {
+                dgRoot.classList.add('dense');
+                dgRoot.querySelector('.dg-dense')?.classList.add('on');
+            }
+        }
+        catch { /* private mode */ }
         dgRoot.querySelector('.dg-copy')?.addEventListener('click', (ev) => {
             ev.stopPropagation();
             const btn = ev.currentTarget;

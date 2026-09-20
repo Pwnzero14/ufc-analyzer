@@ -42255,6 +42255,63 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-read b { color: rgb(var(--lg-ink)); font-weight: 700; }
 .dg.k-hover .dg-read { opacity: 0.6; }
 
+/* ═══ GLOW-UP 413 · THE DIGEST, SIXTH PASS (2026-09-20) ══════════════════════
+   Ten levels, JS + CSS. The facet block had grown to eight rows; this pass
+   packs it, gives every cell a rate bar and a card-over-card trend, and
+   adds the slim-row mode the long HIT column asked for.
+   L1  the facets pack two to a row: the short ones (book / side / stat,
+       board / timing / close) pair up; fighter and fight keep a full row.
+   L2  every facet cell carries its hit rate as a bar along its base (--r),
+       so a row of cells reads as a chart before the fractions are read.
+   L3  SLIM in the head: rows keep name, bet, actual and margin; the book,
+       clv, board and money tokens hide; padding tightens. Remembered.
+   L4  killer chips and rows show their pointer affordance on hover (a lift
+       and the accent edge) so the 412 drill-through is discoverable.
+   L5  the LAST CARD strip and the facets share one left rail and rhythm.
+   L6  card-over-card trend on every cell where both cards have 3+ legs:
+       ▲8 / ▼12 in points, in pos / neg, the card before in the tooltip.
+   L7  each column subhead carries the recorded money in that column.
+   L8  the copy text now carries the facets and THE READ as lines.
+   L9  each group divider carries its own average margin.
+   L10 the legend names the new tokens (BOTH, ▲n/▼n, +$/−$, the drills) and
+       the folded strip carries the first line of THE READ. */
+/* L1 · packed facets */
+.dg-facets { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; row-gap: 4px; }
+.dg-facet[data-facet="f"], .dg-facet[data-facet="fight"] { grid-column: 1 / -1; }
+/* L2 · rate bar */
+.dg-cell { position: relative; background-image: linear-gradient(90deg, rgba(var(--lg-ink), 0.14) 0, rgba(var(--lg-ink), 0.14) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat; }
+.dg-cell.good { background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.7) 0, rgba(var(--lg-pos), 0.7) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); }
+.dg-cell.bad  { background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.7) 0, rgba(var(--lg-neg), 0.7) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); }
+.dg-cell.good, .dg-cell.bad { background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat; }
+/* L3 · slim rows */
+.dg-dense { font: inherit; font-size: 8px; letter-spacing: 0.1em; font-weight: 700; color: var(--text3); background: transparent; border: 1px solid rgba(var(--lg-ink), 0.14); border-radius: 4px; padding: 1px 6px; cursor: pointer; margin-left: auto; line-height: 1.5; }
+.dg-dense + .dg-copy { margin-left: 6px; }
+.dg-dense:hover { color: var(--text); border-color: rgba(var(--lg-ink), 0.3); }
+.dg-dense.on { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); background: rgba(var(--lg-accent), 0.08); }
+.dg.dense .dg-book, .dg.dense .dg-clv, .dg.dense .dg-board, .dg.dense .dg-money { display: none; }
+.dg.dense .dg-leg { padding-top: 1px; padding-bottom: 1px; }
+.dg.dense .dg-killer { min-width: 0; }
+.dg.dg-seen .dg-dense { display: none; }
+/* L4 · drill affordance */
+.dg-kchip:hover, .dg-leg:hover { transform: translateY(-1px); }
+.dg-leg:hover { box-shadow: inset 2px 0 0 rgba(var(--lg-accent), 0.6); }
+.dg-kchip, .dg-leg { transition: transform 120ms ease, opacity 140ms ease, outline-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
+/* L5 · one rail */
+.dg-prev { box-shadow: inset 3px 0 0 rgba(var(--lg-accent), 0.35); }
+.dg-facets { padding-left: 0; }
+/* L6 · trend token */
+.dg-cell u { text-decoration: none; margin-left: 2px; font-size: 7.5px; font-weight: 700; letter-spacing: 0; color: var(--text3); }
+.dg-cell u.pos { color: rgb(var(--lg-pos)); }
+.dg-cell u.neg { color: rgb(var(--lg-neg)); }
+/* L7 · column money */
+.dg-colmoney.pos { color: rgba(var(--lg-pos), 0.9) !important; }
+.dg-colmoney.neg { color: rgba(var(--lg-neg), 0.9) !important; }
+/* L9 · group average */
+.dg-grp small { font-weight: 600; letter-spacing: 0.04em; color: var(--text3); margin-left: 4px; }
+.dg-grp.close small { color: rgba(var(--lg-accent), 0.7); }
+/* L10 · fold note read */
+.dg-fold em { font-style: normal; color: rgba(var(--lg-ink), 0.6); }
+
 </style>
 </head>
 <body>
