@@ -42885,6 +42885,46 @@ body.bp-focus .bp-since { display: none !important; }
 .dg.filtered .dg-cell:not(.f-on) { opacity: 0.5; }
 .dg.filtered .dg-cell:not(.f-on):hover { opacity: 1; }
 
+/* ═══ GLOW-UP 428 · THE DIGEST, TWENTY-FIRST PASS (2026-09-20) ═══════════════
+   Ten levels, JS + CSS.
+   L1  under SZN, THE READ gains a SEASON group: the worst and best side × stat,
+       the best book against the worst, the most-bet fighter, the season line.
+   L2  (CSS) the SEASON group and the SEASON KILLERS strip show only under SZN.
+   L3  the season chip on the rail carries a sparkline: one bar per card,
+       oldest to newest, green at 50%+.
+   L4  a SEASON KILLERS strip: slips busted per fighter across every card;
+       click a chip to find them in the parlay ledger.
+   L5  under a filter the column heads' avg · med · $ re-read from the rows
+       kept (and go back when it clears).
+   L6  the LEGS head stat's season token carries the card's delta (▲12).
+   L7  rows in a bout you bet both corners of carry a ⇄ both token; click
+       keeps the bout.
+   L8  CONTEXT: both corners in N bouts, and how those legs went.
+   L9  the legend names the new tokens.
+   L10 the copy carries SIDE × STAT and BY MOVE SIZE. */
+/* L1 · L2 · L4 · season-only blocks */
+.dg-read-grp.szn, .dg-szn-killers { display: none; }
+.dg.season .dg-read-grp.szn { display: block; }
+.dg.season .dg-szn-killers { display: flex; }
+.dg-read-grp.szn > i { color: var(--text3); }
+.dg-kchip.szn i { font-style: normal; margin-left: 5px; font-size: 7.5px; color: var(--text3); letter-spacing: 0.04em; }
+/* L3 · sparkline */
+.dg-season .dg-spark { display: inline-flex; align-items: flex-end; gap: 1px; height: 10px; margin: 0 6px 0 4px; text-decoration: none; vertical-align: middle; }
+.dg-season .dg-spark i { display: inline-block; width: 3px; height: calc(2px + var(--h, 0) * 8px); border-radius: 1px 1px 0 0; background: var(--text3); opacity: 0.7; }
+.dg-season .dg-spark i.pos { background: rgb(var(--lg-pos)); }
+.dg-season .dg-spark i.neg { background: rgb(var(--lg-neg)); }
+/* L5 · live head tokens */
+.dg-sub .dg-avg.live { color: rgb(var(--lg-accent)); }
+/* L6 · season delta on the head */
+.dg-szn-tok.pos { color: rgb(var(--lg-pos)); }
+.dg-szn-tok.neg { color: rgb(var(--lg-neg)); }
+.dg-szn-tok u { text-decoration: none; margin-left: 2px; font-weight: 700; }
+/* L7 · both corners */
+.dg-leg .dg-both { font-size: 7.5px; letter-spacing: 0.06em; color: var(--amber, #e0a52d); border: 1px solid rgba(224, 165, 45, 0.35); border-radius: 999px; padding: 0 5px; cursor: pointer; white-space: nowrap; }
+.dg-leg .dg-both { opacity: 0.55; }
+.dg-leg:hover .dg-both, .dg-leg.k-hot .dg-both, .dg-leg .dg-both:hover { opacity: 1; background: rgba(224, 165, 45, 0.12); }
+.dg.dense .dg-both { display: none; }
+
 </style>
 </head>
 <body>
