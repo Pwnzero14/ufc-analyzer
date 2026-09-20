@@ -42198,6 +42198,63 @@ body.bp-focus .bp-since { display: none !important; }
 .dg.k-hover .dg-kchip.k-hot ~ .dg-kchip { opacity: 0.45; }
 .dg.k-hover .dg-prev { opacity: 0.6; }
 
+/* ═══ GLOW-UP 412 · THE DIGEST, FIFTH PASS (2026-09-20) ══════════════════════
+   Ten levels, JS + CSS. The 411 facets gain the ledger's other cohorts for
+   one card, rows gain their money, the digest drills into the ledgers, and
+   it writes its own three-line read. Same vocabulary; the one new token is
+   BOTH on a fight cell (warn: concentration, as IF PLACED draws it).
+   L1  BY BOARD: WITH / AGAINST / OFF-BOARD hit-legs - the third cohort was
+       never stated; it is most of the card.
+   L2  BY TIMING: 4D+ / 2-3D / 1D / DAY OF hit-legs, the ledger's fourth
+       facet for this card.
+   L3  BY CLOSE: BEAT / LOST / NO MOVE hit-legs - the price story against the
+       result story on one card.
+   L4  BY FIGHT: legs per bout, BOTH in warn when both corners were bet.
+   L5  money on the row where the leg's own stake was recorded (+$ / −$).
+   L6  drill-through: click a killer chip and the parlay ledger filters to
+       that fighter and scrolls up; click a row and the placed ledger does.
+   L7  column order: Δ (margin, grouped) / A-Z / STAT on each column head.
+   L8  the CLOSE / WIDE / CLEAR dividers fold their rows on click.
+   L9  the CLOSE head stat splits into misses and hits (7✗ 6✓).
+   L10 THE READ at the foot of the misses: the side-stat that missed most,
+       the fighter that cost most, the killer that busted most, and whether
+       off-board legs beat the board's - numbers the facets already hold,
+       stated as three lines. */
+/* L1-L4 · new facets */
+.dg-cell.with em { color: rgb(var(--lg-pos)); } .dg-cell.against em { color: rgb(var(--lg-neg)); } .dg-cell.off em { color: var(--text3); }
+.dg-cell.both { outline: 1px dashed rgba(var(--lg-warn), 0.7); outline-offset: 1px; }
+.dg-cell.both em { color: rgb(var(--lg-warn)); }
+.dg-facet[data-facet="fight"] .dg-cell em { font-family: 'Space Grotesk', sans-serif; font-size: 9.5px; letter-spacing: 0; font-weight: 600; color: var(--text); }
+.dg-facet[data-facet="fight"] .dg-cell.both em { color: rgb(var(--lg-warn)); }
+/* L5 · money on the row */
+.dg-money { font-size: 8.5px; font-weight: 800; letter-spacing: 0; padding: 0 5px; border-radius: 999px; cursor: help; }
+.dg-money.pos { color: rgb(var(--lg-pos)); background: rgba(var(--lg-pos), 0.12); }
+.dg-money.neg { color: rgb(var(--lg-neg)); background: rgba(var(--lg-neg), 0.12); }
+/* L6 · drill-through affordance */
+.dg-kchip, .dg-leg { cursor: pointer; }
+.dg-kchip:active, .dg-leg:active { transform: translateY(1px); }
+/* L7 · column order */
+.dg-sort { display: inline-flex; gap: 2px; margin-left: 8px; vertical-align: middle; }
+.dg-sort button { font: inherit; font-size: 7.5px; letter-spacing: 0.1em; font-weight: 700; color: var(--text3); background: transparent; border: 1px solid rgba(var(--lg-ink), 0.12); border-radius: 3px; padding: 0 5px; cursor: pointer; line-height: 13px; }
+.dg-sort button:hover { color: var(--text); border-color: rgba(var(--lg-ink), 0.3); }
+.dg-sort button.on { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); background: rgba(var(--lg-accent), 0.08); }
+.dg-col:not([data-sort="margin"]) .dg-grp { display: none; }
+/* L8 · folding groups */
+.dg-grp i { font-style: normal; margin-left: 4px; opacity: 0.6; transition: transform 140ms ease; display: inline-block; }
+.dg-grp.folded i { transform: rotate(-90deg); }
+.dg-grp:hover { color: rgb(var(--lg-ink)); }
+.dg-col[data-foldclose="1"] .dg-leg[data-grp="close"], .dg-col[data-foldwide="1"] .dg-leg[data-grp="wide"] { display: none; }
+/* L9 · CLOSE split */
+.dg-split { margin-left: 5px; font-size: 8px; letter-spacing: 0.04em; color: var(--text3) !important; }
+.dg-split s { text-decoration: none; }
+.dg-split s.miss { color: rgba(var(--lg-neg), 0.9); }
+.dg-split s.hit { color: rgba(var(--lg-pos), 0.9); }
+/* L10 · the read */
+.dg-read { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; padding: 6px 8px; border-radius: 4px; background: rgba(var(--lg-ink), 0.03); box-shadow: inset 3px 0 0 rgba(var(--lg-neg), 0.45); font-size: 9px; letter-spacing: 0.02em; color: var(--text2); cursor: help; }
+.dg-read > .dg-sub { margin: 0 0 2px; }
+.dg-read b { color: rgb(var(--lg-ink)); font-weight: 700; }
+.dg.k-hover .dg-read { opacity: 0.6; }
+
 </style>
 </head>
 <body>
