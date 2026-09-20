@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `d897cf8` (+ this docs commit), `master` @ `226591e`,
+**Branch:** `feature/sleek-theme-v1` @ `b279bc0` (+ this docs commit), `master` @ `e7f6824`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -104,13 +104,21 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   card, BY MOVE SIZE facet (5+ toward 13/17 · <5 5/10 · against 2/2), money-by-book books
   light/filter, timing pill on rows (click filters), AGAINST legs in the WITH tooltip, legend,
   leg dots on slip chips.
-- **426 seen live ✓. 427 (d897cf8 / 226591e), unseen:** `18 killed` / `28 wasted` tokens on the
+- **426 seen live ✓. 427 (d897cf8 / 226591e), seen live 18:26 ✓ (column heads + tab bars
+  absent in BOTH screenshots, at rest — sticky layers not captured? ask):** `18 killed` / `28 wasted` tokens on the
   column heads (hover lights, click keeps), rides token muted until hover, worst miss + widest
   hit lines in THE READ (Steveson FP 99 → 0.4 / Van SS 84.5 → 181), STAT-order dividers in stat
   colours with the stat's record, column footers by stat (tokens filter), keys m/a/t/f sort
   both columns, rail chip tooltip carries net + top killer, cells outside a filter recede,
   legend, wasted count on the fold note.
-- **404–407 still unseen live.** Next number **428**.
+- **427 seen live ✓. 428 (b279bc0 / e7f6824), unseen:** under SZN — THE READ gains a SEASON
+  group (▲ CTRL 5/13 · ▼ TD 8/11 · PrizePicks 27/39 vs Betr 15/33 · most bet McMillen 7/8 ·
+  8 cards 172/304 57%), a SEASON KILLERS strip (Choi ×6, Steveson ×5 …), the season chip carries
+  a card-by-card sparkline; under a filter the column heads' avg/med/$ follow the rows kept;
+  LEGS head szn token carries ▲n at 10+; ⇄ both pill on rows in both-corner bouts (38 of 51 on
+  331 — muted until hover) + CONTEXT "both corners in 8 bouts: 26/38"; legend; copy carries
+  SIDE × STAT and BY MOVE SIZE.
+- **404–407 still unseen live.** Next number **429**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
