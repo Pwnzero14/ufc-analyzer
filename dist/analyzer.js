@@ -20409,18 +20409,33 @@ async function renderArchivePanel(container) {
             const want = `${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel}`.toUpperCase();
             const killer = slips?.killers.find(k => areSameFighter(k.fighter, l.name) && k.label.toUpperCase() === want);
             const isClose = l.margin != null && Math.abs(l.margin) <= 2;
-            return `<div class="dg-leg ${l.outcome}${isClose ? ' close' : ''}${l.bk ? ` ${l.bk}` : ''}">
+            // L3 — the margin as a bar in the actual cell: |margin| over 30 points, capped.
+            // L7 — the killer join key, shared with the chip, so a hover can find the row.
+            const mBar = l.margin != null ? Math.min(1, Math.abs(l.margin) / 30) : 0;
+            const kKey = `${(normalizeName(l.name) || l.name).toLowerCase()}|${want}`;
+            return `<div class="dg-leg ${l.outcome}${isClose ? ' close' : ''}${l.bk ? ` ${l.bk}` : ''}" data-k="${kKey.replace(/"/g, '&quot;')}" style="--m:${mBar.toFixed(2)}">
         <b class="dg-name">${prettyName(l.name)}</b>
         <span class="dg-bet st-${l.source}"><i class="${l.dir === 'OVER' ? 'ov' : 'un'}">${l.dir === 'OVER' ? '▲' : '▼'}</i> <em>${l.statLabel}</em> ${l.line != null ? fmtN(l.line) : '—'}${u}</span>
-        <span class="dg-act" title="Actual against your ${l.dir} ${l.line ?? '—'}${u}">${l.actual != null ? fmtN(l.actual) : '—'}${u}${l.margin != null ? ` <em class="${l.margin >= 0 ? 'pos' : 'neg'}">${l.margin >= 0 ? '+' : '−'}${fmtN(Math.abs(l.margin))}</em>` : ''}</span>
+        <span class="dg-act" title="Actual against your ${l.dir} ${l.line ?? '—'}${u}"><b class="v">${l.actual != null ? fmtN(l.actual) : '—'}${u}</b>${l.margin != null ? `<em class="${l.margin >= 0 ? 'pos' : 'neg'}">${l.margin >= 0 ? '+' : '−'}${fmtN(Math.abs(l.margin))}</em>` : ''}</span>
         <span class="dg-book${l.bk ? ` ${l.bk}` : ''}">${l.book}</span>
-        ${l.clv != null ? `<span class="dg-clv ${l.clv > 0 ? 'pos' : 'neg'}" title="Your entry against the close: the line moved ${l.clv > 0 ? 'toward' : 'against'} your side by ${fmtN(Math.abs(l.clv))}${u}.">clv ${l.clv > 0 ? '+' : '−'}${fmtN(Math.abs(l.clv))}</span>` : ''}
+        ${l.clv != null ? `<span class="dg-clv ${l.clv > 0 ? 'pos' : 'neg'}${Math.abs(l.clv) >= 5 ? ' big' : ''}" title="Your entry against the close: the line moved ${l.clv > 0 ? 'toward' : 'against'} your side by ${fmtN(Math.abs(l.clv))}${u}.">clv ${l.clv > 0 ? '+' : '−'}${fmtN(Math.abs(l.clv))}</span>` : ''}
         ${l.board ? `<span class="dg-board ${l.board}" title="${l.board === 'with' ? 'The closing Best Picks board had this side too.' : 'The closing Best Picks board leaned the OTHER side.'}">${l.board === 'with' ? 'board ✓' : 'board ✗'}</span>` : ''}
         ${killer ? `<span class="dg-killer${killer.sole ? ' sole' : ''}" title="This leg busted ${killer.busted} slip${killer.busted === 1 ? '' : 's'}${killer.sole ? `, ${killer.sole} of them as the ONLY miss` : ''}${killer.dollarsKnown && killer.dollars ? ` — $${fmtMoney(killer.dollars)} riding on it` : ''}.">killed ${killer.busted}${killer.sole ? ` <u>${killer.sole} sole</u>` : ''}</span>` : ''}
       </div>`;
         };
         const misses = legs.filter(l => l.outcome === 'miss').sort((a, b) => (b.margin ?? 0) - (a.margin ?? 0));
         const hitsL = legs.filter(l => l.outcome === 'hit').sort((a, b) => (a.margin ?? 0) - (b.margin ?? 0));
+        // L8 — each column in two groups on the sort it already has: the legs decided
+        // inside two points first (CLOSE), then the rest (WIDE / CLEAR). The divider
+        // is a row of its own, so the CLOSE cohort reads as a block, not a gradient.
+        const grouped = (rows, wideLabel) => {
+            const close = rows.filter(l => l.margin != null && Math.abs(l.margin) <= 2);
+            const rest = rows.filter(l => !(l.margin != null && Math.abs(l.margin) <= 2));
+            if (!rows.length)
+                return '<div class="dg-none">none</div>';
+            const grp = (label, list, cls) => list.length ? `<div class="dg-grp ${cls}" title="${cls === 'close' ? 'Decided inside two points either way - the read was right and the number was the whole difference.' : 'Decided by more than two points.'}">${label} <b>${list.length}</b></div>${list.map(legRow).join('')}` : '';
+            return grp('CLOSE', close, 'close') + grp(wideLabel, rest, 'wide');
+        };
         const head = [
             `<span class="dg-stat" title="Placed legs on this card that hit, of all settled."><b class="${hitN * 2 >= legs.length ? 'pos' : 'neg'}">${hitN}/${legs.length}</b> LEGS <i>${pct(hitN, legs.length)}</i></span>`,
             slips && slips.slips - slips.voided > 0 ? `<span class="dg-stat" title="Slips that cashed, of settled slips (voids excluded).${slips.near ? ` ${slips.near} bust${slips.near === 1 ? '' : 's'} missed by exactly one leg.` : ''}"><b class="${slips.cashed * 3 >= (slips.slips - slips.voided) ? 'pos' : 'neg'}">${slips.cashed}/${slips.slips - slips.voided}</b> SLIPS${slips.near ? ` <i>${slips.near} one-away</i>` : ''}</span>` : '',
@@ -20436,7 +20451,7 @@ async function renderArchivePanel(container) {
         ].filter(Boolean).join('');
         const killers = slips?.killers.filter(k => k.busted > 1 || k.sole) || [];
         const killersHtml = killers.length
-            ? `<div class="dg-killers"><span class="dg-sub">KILLERS</span>${killers.slice(0, 6).map(k => `<span class="dg-kchip" title="${k.label} — busted ${k.busted} slip${k.busted === 1 ? '' : 's'}${k.sole ? `, ${k.sole} as the only miss` : ''}${k.dollarsKnown && k.dollars ? `, $${fmtMoney(k.dollars)} staked on those` : ''}.">${prettyName(k.fighter)} <i>${k.label.replace(/^O /, '<em class="ov">▲</em> ').replace(/^U /, '<em class="un">▼</em> ')}</i> <b>×${k.busted}</b>${k.sole ? `<u>${k.sole} sole</u>` : ''}</span>`).join('')}</div>`
+            ? `<div class="dg-killers"><span class="dg-sub">KILLERS</span>${killers.slice(0, 6).map(k => `<span class="dg-kchip" data-k="${`${(normalizeName(k.fighter) || k.fighter).toLowerCase()}|${k.label.toUpperCase()}`.replace(/"/g, '&quot;')}" title="${k.label} — busted ${k.busted} slip${k.busted === 1 ? '' : 's'}${k.sole ? `, ${k.sole} as the only miss` : ''}${k.dollarsKnown && k.dollars ? `, $${fmtMoney(k.dollars)} staked on those` : ''}.">${prettyName(k.fighter)} <i>${k.label.replace(/^O /, '<em class="ov">▲</em> ').replace(/^U /, '<em class="un">▼</em> ')}</i> <b>×${k.busted}</b>${k.sole ? `<u>${k.sole} sole</u>` : ''}${k.dollarsKnown && k.dollars ? `<small>$${fmtMoney(k.dollars)}</small>` : ''}</span>`).join('')}</div>`
             : '';
         const when = d.at ? new Date(d.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
         // Column footers: the column by stat, largest first — the digest's own
@@ -20461,10 +20476,11 @@ async function renderArchivePanel(container) {
         <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
       </div>
       <div class="dg-body">
+        <div class="dg-legend" title="What the tokens on a row mean. Shown until the digest is read."><span><b>clv</b> your entry vs the close, signed toward your side</span><span><b>board ✓ / ✗</b> the closing board leaned with / against you</span><span><b>killed n</b> slips this leg busted · <b>n sole</b> as the only miss</span><span><b>CLOSE</b> decided inside two points</span></div>
         ${killersHtml}
         <div class="dg-cols">
-          <div class="dg-col"><div class="dg-sub miss">MISSED <b>${missN}</b></div>${misses.map(legRow).join('') || '<div class="dg-none">none</div>'}${byStat(misses)}</div>
-          <div class="dg-col"><div class="dg-sub hit">HIT <b>${hitN}</b></div>${hitsL.map(legRow).join('') || '<div class="dg-none">none</div>'}${byStat(hitsL)}</div>
+          <div class="dg-col"><div class="dg-sub miss">MISSED <b>${missN}</b></div>${grouped(misses, 'WIDE')}${byStat(misses)}</div>
+          <div class="dg-col"><div class="dg-sub hit">HIT <b>${hitN}</b></div>${grouped(hitsL, 'CLEAR')}${byStat(hitsL)}</div>
         </div>
       </div>
     </div>`;
@@ -20532,6 +20548,31 @@ async function renderArchivePanel(container) {
     // Wire up action buttons
     // Digest: NEW -> read folds it to the strip; open unfolds it again. The
     // acknowledgement is per card (the event key), so the next card is NEW again.
+    // GLOW-UP 409 L7: hover a killer chip → the rows that ARE that leg light, the
+    // rest of the digest's rows recede. Join on data-k (fighter | side line stat),
+    // the same key the row's killer lookup uses, so a chip never lights a
+    // different book's line for the same fighter.
+    const dgStrip = container.querySelector('.dg-killers');
+    if (dgStrip) {
+        const dgRoot = dgStrip.closest('.dg');
+        const clear = () => { dgRoot?.classList.remove('k-hover'); dgRoot?.querySelectorAll('.dg-leg.k-hot').forEach(el => el.classList.remove('k-hot')); };
+        dgStrip.addEventListener('mouseover', (ev) => {
+            const chip = ev.target.closest('.dg-kchip');
+            if (!chip || !dgRoot)
+                return;
+            clear();
+            const k = chip.dataset['k'] || '';
+            const rows = dgRoot.querySelectorAll('.dg-leg');
+            let hit = 0;
+            rows.forEach(r => { if (r.dataset['k'] === k) {
+                r.classList.add('k-hot');
+                hit++;
+            } });
+            if (hit)
+                dgRoot.classList.add('k-hover');
+        });
+        dgStrip.addEventListener('mouseleave', clear);
+    }
     container.querySelector('.dg-ack')?.addEventListener('click', (ev) => {
         ev.stopPropagation();
         const dg = container.querySelector('.dg');

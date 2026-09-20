@@ -42018,6 +42018,70 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-fold b { color: rgba(var(--lg-ink), 0.8); font-weight: 700; }
 .dg.dg-seen .dg-fold { display: inline-flex; gap: 3px; align-items: baseline; }
 
+/* ═══ GLOW-UP 409 · THE DIGEST, THIRD PASS (2026-09-20) ══════════════════════
+   Ten levels, JS + CSS, from the live look at 408. Same vocabulary: pos/neg
+   = direction and outcome, warn = the slips, accent = chrome, book and stat
+   tokens = identity. No new pseudo-elements.
+   L1  the stat labels stand upright - 408 set them in an emphasis element
+       and never reset the browser's italic; the footers had it too.
+   L2  the numbers line up: the actual right-aligned in its own slot, the
+       margin left-aligned in the next, so a column of rows reads as two
+       columns of figures instead of a ragged pair.
+   L3  the margin as a bar: the actual cell carries a tint from its left edge
+       whose width is |margin| over 30 points (capped) - green on a hit, rose
+       on a miss - so "how far" is visible before the number is read.
+   L4  the book as a mini pill in its own colour (border and faint fill from
+       the ledgers' --book-* token), one shape with the parlay cards' chips.
+   L5  a large CLV (five points or more) is set heavier and brighter - the
+       entries that beat the close by a lot are the ones to learn from.
+   L6  board ✓ on a MISS goes to muted ink: agreement on a miss is not a good
+       sign and should not read green; board ✗ on a miss stays warn (the board
+       was right); the hit-side states from 403 are unchanged.
+   L7  killer chip ↔ rows: hover a chip and the rows that ARE that leg light
+       in warn while every other row recedes (JS join on data-k).
+   L8  each column in two groups on its own sort: CLOSE first, then WIDE (for
+       misses) or CLEAR (for hits), with a small divider row and a count.
+   L9  a killer chip carries the money that rode on it, as the ledger's
+       BUSTED BY strip does.
+   L10 a one-line legend under the head while the digest is NEW: clv, board,
+       killed, sole, CLOSE - the grammar stated once, gone when read. */
+/* L1 · upright */
+.dg-bet em, .dg-col-foot em { font-style: normal; }
+/* L2 · columns of figures */
+.dg-act { display: inline-flex; align-items: baseline; gap: 5px; min-width: 96px; }
+.dg-act .v { min-width: 4.5ch; text-align: right; font-weight: inherit; }
+.dg-act > em { min-width: 3.6ch; }
+/* L3 · the margin bar */
+.dg-act { background-image: linear-gradient(90deg, rgba(var(--lg-ink), 0.10) 0, rgba(var(--lg-ink), 0.10) calc(var(--m, 0) * 100%), transparent calc(var(--m, 0) * 100%)); background-repeat: no-repeat; border-radius: 3px; padding-right: 4px; }
+.dg-leg.hit  .dg-act { background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.16) 0, rgba(var(--lg-pos), 0.16) calc(var(--m, 0) * 100%), transparent calc(var(--m, 0) * 100%)); }
+.dg-leg.miss .dg-act { background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.16) 0, rgba(var(--lg-neg), 0.16) calc(var(--m, 0) * 100%), transparent calc(var(--m, 0) * 100%)); }
+/* L4 · book pill */
+.dg-book { padding: 0 6px; border-radius: 999px; line-height: 13px; min-width: 0; opacity: 1; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); background: color-mix(in srgb, currentColor 9%, transparent); }
+.dg-book:not(.bk-p6):not(.bk-ud):not(.bk-pp):not(.bk-betr):not(.bk-dk) { color: var(--text3); }
+/* L5 · big CLV */
+.dg-clv.big { font-weight: 800; }
+.dg-clv.big.pos { color: rgb(var(--lg-pos)); background: rgba(var(--lg-pos), 0.14); }
+.dg-clv.big.neg { color: rgb(var(--lg-neg)); background: rgba(var(--lg-neg), 0.14); }
+/* L6 · board on a miss */
+.dg-leg.miss .dg-board.with { color: rgba(var(--lg-ink), 0.45); background: rgba(var(--lg-ink), 0.05); }
+/* L7 · chip ↔ rows */
+.dg.k-hover .dg-leg:not(.k-hot) { opacity: 0.32; }
+.dg.k-hover .dg-leg.k-hot { background-color: rgba(var(--lg-warn), 0.08); outline-color: rgba(var(--lg-warn), 0.6); outline-style: solid; }
+.dg.k-hover .dg-leg.k-hot .dg-killer { color: rgb(var(--lg-warn)); text-shadow: 0 0 8px rgba(var(--lg-warn), 0.55); }
+.dg.k-hover .dg-grp, .dg.k-hover .dg-col-foot { opacity: 0.45; }
+/* L8 · groups */
+.dg-grp { display: flex; align-items: center; gap: 5px; margin: 6px 0 2px 6px; font-size: 7.5px; letter-spacing: 0.14em; font-weight: 700; color: var(--text3); cursor: help; }
+.dg-grp b { color: rgba(var(--lg-ink), 0.8); }
+.dg-grp.close { color: rgba(var(--lg-accent), 0.85); }
+.dg-grp + .dg-leg { border-top: 1px solid rgba(var(--lg-ink), 0.06); }
+.dg-sub + .dg-grp { margin-top: 2px; }
+/* L9 · money on a killer chip */
+.dg-kchip small { margin-left: 5px; font-size: 8px; color: rgba(var(--lg-ink), 0.55); font-variant-numeric: tabular-nums; }
+/* L10 · legend while NEW */
+.dg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; padding: 3px 8px; border-radius: 4px; background: rgba(var(--lg-ink), 0.03); font-size: 8px; letter-spacing: 0.04em; color: var(--text3); cursor: help; }
+.dg-legend b { color: rgba(var(--lg-ink), 0.8); font-weight: 700; letter-spacing: 0.06em; }
+.dg.dg-seen .dg-legend, .dg:not(.is-new) .dg-legend { display: none; }
+
 </style>
 </head>
 <body>
