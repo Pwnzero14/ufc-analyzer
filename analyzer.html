@@ -42729,6 +42729,52 @@ body.bp-focus .bp-since { display: none !important; }
 /* L2 · szn on killer chips */
 .dg-kchip .dg-szn-tok { margin-left: 5px; }
 
+/* ═══ GLOW-UP 424 · THE DIGEST, SEVENTEENTH PASS (2026-09-20) ════════════════
+   Ten levels, JS + CSS.
+   L1  double-click copy fixed: the 421 whitespace regex shipped as a literal
+       and blanked B, S, s, n, + and quotes out of the copied line.
+   L2  the next-card line's names click through to the placed ledger; with a
+       roster loaded and no record on it, the line says so.
+   L3  click a facet's label to order every facet's cells by hit rate (a %
+       marker on the labels); click again for legs. Session-wide.
+   L4  a margin histogram under each column head (≤2 ≤5 ≤10 ≤20 20+); hover a
+       bar to light those rows, click to keep them.
+   L5  the money head stat carries the run: N cards green (or red) running.
+   L6  one-key toggles with the pointer on the digest: s season, b brief,
+       l slim, ? help, c copy.
+   L7  the busts button carries the money that went with the busts.
+   L8  FIGHT dividers carry the bout's record across both columns.
+   L9  A–Z orders by surname.
+   L10 the folded strip carries the card's net. */
+/* L3 · facet label */
+.dg-facet .dg-facet-lbl { cursor: pointer; }
+.dg-facet .dg-facet-lbl i { font-style: normal; margin-left: 4px; font-size: 7.5px; font-weight: 800; color: rgb(var(--lg-accent)); }
+/* L4 · histogram */
+.dg-hist { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; margin-left: 10px; vertical-align: bottom; }
+.dg-hist .dg-bin { position: relative; display: inline-block; width: 9px; height: 100%; cursor: pointer; }
+.dg-hist .dg-bin::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(2px + var(--h, 0) * 12px); border-radius: 1px 1px 0 0; background: var(--text3); opacity: 0.55; }
+.dg-hist .dg-bin.empty::before { height: 1px; opacity: 0.25; }
+.dg-hist .dg-bin b { display: none; position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); font-size: 7px; font-weight: 600; letter-spacing: 0; color: var(--text3); white-space: nowrap; }
+.dg-hist:hover .dg-bin b { display: block; }
+.dg-sub.miss .dg-hist .dg-bin::before { background: rgb(var(--lg-neg)); }
+.dg-sub.hit .dg-hist .dg-bin::before { background: rgb(var(--lg-pos)); }
+.dg-hist .dg-bin.k-hot::before, .dg-hist .dg-bin.f-on::before { opacity: 1; box-shadow: 0 0 6px -1px currentColor; }
+.dg-hist .dg-bin.f-on::before { outline: 1px solid rgb(var(--lg-accent)); }
+.dg.dense .dg-hist { display: none; }
+/* L5 · the run */
+.dg-stat .dg-run { margin-left: 5px; font-size: 7.5px; letter-spacing: 0.04em; font-weight: 600; }
+.dg-stat .dg-run.pos { color: rgb(var(--lg-pos)); }
+.dg-stat .dg-run.neg { color: rgb(var(--lg-neg)); }
+/* L2 · next-card names */
+.dg-read .dg-next { text-decoration: none; border-bottom: 1px dotted currentColor; cursor: pointer; }
+.dg-read .dg-next:hover { color: rgb(var(--lg-accent)); }
+/* L7 · busts money */
+.dg-busts-btn small { font-size: 8px; color: rgb(var(--lg-neg)); font-weight: 600; }
+/* L8 · bout record on a FIGHT divider */
+.dg-grp.fightgrp small { margin-left: 6px; font-size: 8px; font-weight: 600; }
+.dg-grp.fightgrp small.pos { color: rgb(var(--lg-pos)); }
+.dg-grp.fightgrp small.neg { color: rgb(var(--lg-neg)); }
+
 </style>
 </head>
 <body>
