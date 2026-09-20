@@ -42465,6 +42465,57 @@ body.bp-focus .bp-since { display: none !important; }
 /* L9 · rail slips */
 .dg-card s { text-decoration: none; margin-left: 3px; font-size: 7.5px; letter-spacing: 0.02em; color: var(--text3); }
 
+/* ═══ GLOW-UP 417 · THE DIGEST, TENTH PASS (2026-09-20) ══════════════════════
+   Ten levels, JS + CSS. Nine passes stacked a lot above the columns; this
+   one lets the reader fold what they have read, moves the summary to where
+   a summary goes, and finishes the reverse maps.
+   L1  KILLERS, SLIPS and FACETS fold on their label (▾), remembered.
+   L2  the slips strip shows cash and one-away chips; the plain busts fold
+       behind "▸ n busts".
+   L3  a bust chip carries its stake as −$ (the ticket's payout was noise).
+   L4  a one-away chip names the leg that killed it inline.
+   L5  rail chips carry a bar of the card's net money (green won / rose
+       lost, width against the biggest card).
+   L6  Esc clears the filter and the hover while the pointer is on the digest.
+   L7  print: buttons and the rail hide, folds open, columns keep their ink.
+   L8  THE READ sits above the columns, full width, two lines to a row - the
+       summary before the detail.
+   L9  compare mode: shift-click a rail chip and LAST CARD becomes VS CARD
+       against that card; the trend tokens and the movers line follow.
+   L10 hover a row and the facet cells it belongs to light with it. */
+/* L1 · folds */
+.dg-fold-btn { cursor: pointer; user-select: none; }
+.dg-fold-btn i { font-style: normal; margin-left: 4px; opacity: 0.6; display: inline-block; transition: transform 140ms ease; }
+.dg-fold-btn:hover { color: rgb(var(--lg-ink)); }
+.dg[data-foldkillers="1"] .dg-killers > :not(.dg-sub), .dg[data-foldslips="1"] .dg-slips > :not(.dg-sub), .dg[data-foldfacets="1"] .dg-facets > :not(.dg-facets-head) { display: none !important; }
+.dg[data-foldkillers="1"] .dg-killers > .dg-sub i, .dg[data-foldslips="1"] .dg-slips > .dg-sub i, .dg[data-foldfacets="1"] .dg-facets-head i { transform: rotate(-90deg); }
+.dg-facets-head { grid-column: 1 / -1; order: -2; margin-bottom: 0; }
+/* L2 · busts folded */
+.dg-slips:not(.show-busts) .dg-slip.bust { display: none; }
+.dg-busts-btn { font: inherit; font-size: 8px; letter-spacing: 0.08em; font-weight: 700; color: var(--text3); background: transparent; border: 1px solid rgba(var(--lg-ink), 0.12); border-radius: 999px; padding: 1px 8px; cursor: pointer; }
+.dg-busts-btn:hover { color: var(--text); border-color: rgba(var(--lg-ink), 0.3); }
+/* L4 · the killer on a one-away chip */
+.dg-slip s { text-decoration: none; font-size: 7.5px; color: rgba(var(--lg-warn), 0.9); letter-spacing: 0.02em; }
+/* L5 · rail money bars */
+.dg-card { background-image: linear-gradient(90deg, rgba(var(--lg-ink), 0.14) 0, rgba(var(--lg-ink), 0.14) calc(var(--m, 0) * 100%), transparent calc(var(--m, 0) * 100%)); background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat; }
+.dg-card.won { background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.6) 0, rgba(var(--lg-pos), 0.6) calc(var(--m, 0) * 100%), transparent calc(var(--m, 0) * 100%)); }
+.dg-card.lost { background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.6) 0, rgba(var(--lg-neg), 0.6) calc(var(--m, 0) * 100%), transparent calc(var(--m, 0) * 100%)); }
+.dg-card.unread { background-image: radial-gradient(circle, rgb(var(--lg-accent)) 0 2px, transparent 2.5px); background-size: 6px 6px; background-position: 5px 50%; }
+/* L8 · the read above the columns */
+.dg-read { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; row-gap: 3px; margin: 0 0 10px; }
+.dg-read > .dg-sub { grid-column: 1 / -1; }
+/* L9 · compare */
+.dg-card.cmp { outline: 1px dashed rgba(var(--lg-accent), 0.7); outline-offset: 1px; }
+.dg-prev.cmp { box-shadow: inset 3px 0 0 rgba(var(--lg-accent), 0.8); }
+.dg-prev.cmp > .dg-sub { color: rgb(var(--lg-accent)); }
+/* L7 · print */
+@media print {
+  .dg-ack, .dg-copy, .dg-csv, .dg-dense, .dg-szn, .dg-sort, .dg-cards, .dg-filter-clear, .dg-busts-btn { display: none !important; }
+  .dg[data-foldkillers="1"] .dg-killers > :not(.dg-sub), .dg[data-foldslips="1"] .dg-slips > :not(.dg-sub), .dg[data-foldfacets="1"] .dg-facets > :not(.dg-facets-head), .dg-slips:not(.show-busts) .dg-slip.bust { display: inline-flex !important; }
+  .dg { box-shadow: none; border-color: #999; color: #111; }
+  .dg-col > .dg-sub { position: static; }
+}
+
 </style>
 </head>
 <body>
