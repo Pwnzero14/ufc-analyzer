@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `99c714b` (+ this docs commit), `master` @ `981cbeb`,
+**Branch:** `feature/sleek-theme-v1` @ `4bd2cc6` (+ this docs commit), `master` @ `23f2a6b`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -39,7 +39,11 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **412 (99c714b / 981cbeb), unseen:** BY FIGHT (BOTH warn) / BY BOARD (OFF-BOARD 23/35!) /
   BY TIMING / BY CLOSE, money on rows, click chip→parlay ledger search, click row→placed ledger
   search, Δ/A–Z/STAT column order, folding dividers, CLOSE 7✗ 6✓, THE READ.
-- **404–407 still unseen live.** Next number **413**.
+- **412 seen live 15:35 ✓. 413 (4bd2cc6 / 23f2a6b), unseen:** facets packed 2-up, rate bars on
+  cells, SLIM rows (remembered), drill affordance, card-over-card ▲/▼pt trends on every cell
+  (Underdog +15, UNDER +26, OVER −16, PP −26 vs Noche), column money, copy carries facets + THE
+  READ, group avg margins, legend + fold read.
+- **404–407 still unseen live.** Next number **414**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
