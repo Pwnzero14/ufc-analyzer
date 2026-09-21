@@ -43167,6 +43167,40 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-killers .dg-ksum { cursor: pointer; }
 .dg-killers .dg-ksum:hover { color: var(--text); }
 
+/* ═══ GLOW-UP 435 · THE DIGEST, TWENTY-EIGHTH PASS (2026-09-21) ══════════════
+   Twenty levels, JS + CSS.
+   L1  the one-away slips line is one line again (434 tagged only its head
+       and the rest fell out onto their own lines).
+   L2  the group wrapper only trusts a line that is one tag start to end.
+   L3  CLOSE's tooltip lists the close legs with their margins.
+   L4  LEGS' tooltip lists hits by stat.
+   L5  SLIPS' tooltip lists slips by book.
+   L6  WITH · AGAINST's tooltip lists the WITH legs too.
+   L7  board-now cohorts name their fighters on hover.
+   L8  BY BOOK cells carry the book's money (straights + slips).
+   L9  a SLIPS BY OUTCOME facet: cashed · one-away · bust.
+   L10 the copy carries THE READ as labelled groups (HURT: … · …).
+   L11 click a row's "in n" token to keep rows in that state.
+   L12 click a divider's "n killed / n wasted" to narrow to the group.
+   L13 % mode is remembered.
+   L14 rate order and +n thin are remembered.
+   L15 n jumps to the coming card's predictions.
+   L16 the sparkline's bars name their card on hover.
+   L17 slip facet cells list their slips on hover.
+   L18 the NEW badge says what a click does.
+   L19 the legend names the new tokens.
+   L20 under a filter the LEGS head stat shows the kept count. */
+/* L8 · book money on cells */
+.dg-cell em small.bk-money { margin-left: 4px; font-size: 7.5px; font-weight: 700; letter-spacing: 0.02em; }
+.dg-cell em small.bk-money.pos { color: rgb(var(--lg-pos)); }
+.dg-cell em small.bk-money.neg { color: rgb(var(--lg-neg)); }
+/* L11 · L12 · tokens are clicks */
+.dg-leg .dg-rides { cursor: pointer; }
+.dg-grp small.grp-tok { cursor: pointer; }
+.dg-grp small.grp-tok:hover { text-decoration: underline dotted; }
+/* L20 · live LEGS count */
+.dg-stat > b.live { color: rgb(var(--lg-accent)); }
+
 </style>
 </head>
 <body>
