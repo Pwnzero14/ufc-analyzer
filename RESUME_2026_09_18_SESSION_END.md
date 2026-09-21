@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `c202c74` (+ docs commits), `master` == feature (no-ff merges),
+**Branch:** `feature/sleek-theme-v1` @ `7453bf4` (+ docs commits), `master` == feature (no-ff merges),
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -153,14 +153,24 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   slip tooltip says when placed; money line carries ROI (+100% / −28%); SLIPS head stat says
   $2715 would have paid; weekday in the title (Sat, Sep 19); legend; `x` clears; copy carries
   NEXT.
-- **432 seen live ✓. 433 (c202c74 / 134c765), TWENTY levels, unseen:** head tools wrap as one
+- **432 seen live ✓. 433 (c202c74 / 134c765), TWENTY levels, seen live 13:59 ✓ (a blank-cells
+  screenshot at the top = capture artifact; no entrance animations exist):** head tools wrap as one
   unit (the `✓ read` orphan fix), NEXT chip `Sat · in 5d` + ctrl-click → ALL FIGHTERS, column
   footers carry the stat's record (`FP 9 · 11/20`), rail chip tooltips carry killed · wasted,
   THE READ group heads count their lines, double-click a read line copies it, killer chip
   tooltips list the slips busted, click a slip dot to keep that leg, folded strip / NEW badge /
   `r` key mark read or open, rail scrolls the open chip into view + wheel scrolls it, "off-board"
   and "both corners" lines light/filter, money stat tooltip splits straights/slips, shift-click
-  LAST CARD compares, legend, CLOSE/WIDE dividers carry killed / wasted. Next number **434**.
+  LAST CARD compares, legend, CLOSE/WIDE dividers carry killed / wasted.
+- **433 seen live ✓. 434 (7453bf4 / ddb76c6), TWENTY levels, unseen:** board-now cohorts carry
+  the other side's season (`▲ FT ×4 szn 2/3 · ▼ 8/11`); the one-away slips line lights the 28
+  legs that rode in them; ctrl-click a slip copies it; strip head `9 one-away`; BEAT CLOSE and
+  the money head stats keep their rows; Home/End jump the rail; CSV `busted_slips`; hover a
+  slip dot → just that leg, hover a season killer → the fighter's rows; under any filter slips
+  and killer chips with a kept leg stay bright and every facet cell shows `·n` legs kept;
+  shift-click a name keeps the fighter; book/bet/timing/opponent pills narrow on shift; mover
+  tooltips carry the card-before number; NEXT chip names known fighters; cashed line names the
+  books; KILLERS `$929 on them` click keeps the killer rows; legend. Next number **435**.
 - **(Sun 09-20 close note, superseded above)** SESSION CLOSED Sun 09-20 ~23:10. Everything committed, merged `--no-ff` to master, pushed;
   tree clean. Next session: fight week — fetch lines, first live look at 404–407 + the NEXT chip +
   the "next card:" line, the Friday scroll test; then whatever the user asks.
