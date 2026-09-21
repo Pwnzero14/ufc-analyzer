@@ -199,7 +199,7 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   marks the open card; aria-current / aria-pressed; cell tips say shift narrows; ROI coloured;
   hovering a row lights its killer chip; `9 one-away` on the SLIPS stat keeps those legs; rail
   chip tips carry one-away; `today / yesterday` in the accent; legend.
-- **437 seen live ✓. 438 (9810a70 / 67c8ffe), TWENTY levels, unseen:** legend, busts, column
+- **437 seen live ✓. 438 (9810a70 / 67c8ffe), TWENTY levels, seen live 14:52 ✓:** legend, busts, column
   folds, CLOSE/WIDE folds and sort are remembered across reloads (`archive_digest_view_v1`);
   ctrl-click CSV = a slips file, alt-click = clipboard; SLIM hides the book money; % mode
   converts the column avg/med (and a filter's live avg/med); NEXT tooltip carries the full
