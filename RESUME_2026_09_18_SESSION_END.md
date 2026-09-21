@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `b279bc0` (+ this docs commit), `master` @ `e7f6824`,
+**Branch:** `feature/sleek-theme-v1` @ `690e9e0` (+ this docs commit), `master` @ `5b7a5e6`,
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -111,14 +111,23 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   colours with the stat's record, column footers by stat (tokens filter), keys m/a/t/f sort
   both columns, rail chip tooltip carries net + top killer, cells outside a filter recede,
   legend, wasted count on the fold note.
-- **427 seen live ✓. 428 (b279bc0 / e7f6824), unseen:** under SZN — THE READ gains a SEASON
+- **427 seen live ✓. 428 (b279bc0 / e7f6824), seen live 22:58 ✓ (sticky bars present again —
+  the 427 blanks were the screenshot):** under SZN — THE READ gains a SEASON
   group (▲ CTRL 5/13 · ▼ TD 8/11 · PrizePicks 27/39 vs Betr 15/33 · most bet McMillen 7/8 ·
   8 cards 172/304 57%), a SEASON KILLERS strip (Choi ×6, Steveson ×5 …), the season chip carries
   a card-by-card sparkline; under a filter the column heads' avg/med/$ follow the rows kept;
   LEGS head szn token carries ▲n at 10+; ⇄ both pill on rows in both-corner bouts (38 of 51 on
   331 — muted until hover) + CONTEXT "both corners in 8 bouts: 26/38"; legend; copy carries
   SIDE × STAT and BY MOVE SIZE.
-- **404–407 still unseen live.** Next number **429**.
+- **428 seen live ✓. 429 (690e9e0 / 5b7a5e6), unseen — the tidy-up:** ⇄ both shrinks to a bare
+  glyph when 60%+ of rows carry it and "wasted" drops to an amber dot when 60%+ of hits are
+  (the heads carry the counts), row tokens in a fixed order (clv · board · $ · timing · both ·
+  rides · killer), timing/both share one muted pill style, the legend folds to two lines with
+  ▸ more (? opens it whole), a NEXT chip leads the rail (coming card · roster · known fighters;
+  click → Prop Line Predictions — UNVERIFIED, harness has no roster), LAST CARD carries that
+  card's killed · wasted, CSV +4 columns, "yesterday / 3d ago" on the title, sole on season
+  killers.
+- **404–407 still unseen live.** Next number **430**.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
