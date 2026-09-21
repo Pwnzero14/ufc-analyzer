@@ -42925,6 +42925,60 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-leg:hover .dg-both, .dg-leg.k-hot .dg-both, .dg-leg .dg-both:hover { opacity: 1; background: rgba(224, 165, 45, 0.12); }
 .dg.dense .dg-both { display: none; }
 
+/* ═══ GLOW-UP 429 · THE DIGEST, TWENTY-SECOND PASS (2026-09-20) ══════════════
+   Ten levels, JS + CSS — the first tidy-up pass: the rows had grown a token
+   for every fact and were shouting.
+   L1  crowd rule: when 60%+ of rows carry ⇄ both the pill shrinks to a bare
+       ⇄; when 60%+ of hits are wasted the word goes and the rides token
+       keeps a dot. The head and CONTEXT carry the counts.
+   L2  row tokens in a fixed order: clv · board · $ first (the facts), then
+       the meta pills (timing, both), then rides, then the killer flush right.
+   L3  the meta pills share one muted style; amber only on hover.
+   L4  the legend folds to its first lines with ▸ more; ? opens it whole.
+   L5  a NEXT chip leads the rail: the coming card, roster size, fighters
+       with a record; click jumps to the Prop Line Predictions.
+   L6  the LAST CARD / VS CARD row carries that card's killed · wasted.
+   L7  the CSV carries slips_cashed, both_corners, move_size, margin_bin.
+   L8  the title carries how long ago the card was (yesterday, 3d ago, 2w).
+   L9  the legend names the crowd rule and the NEXT chip.
+   L10 season killer chips carry the sole count. */
+/* L1 · crowd rule */
+.dg[data-crowd-both] .dg-leg .dg-both { font-size: 8px; padding: 0 3px; letter-spacing: 0; }
+.dg[data-crowd-both] .dg-leg .dg-both::after { content: ''; }
+.dg[data-crowd-both] .dg-leg .dg-both { display: inline-block; color: transparent; position: relative; width: 14px; height: 1.5em; line-height: 1.5em; overflow: hidden; box-sizing: border-box; border-color: transparent; flex: 0 0 auto; }
+.dg[data-crowd-both] .dg-leg .dg-both::before { content: '⇄'; position: absolute; left: 0; right: 0; top: 0; text-align: center; font-size: 9px; color: var(--amber, #e0a52d); opacity: 0.7; }
+.dg[data-crowd-both] .dg-leg:hover .dg-both::before, .dg[data-crowd-both] .dg-leg.k-hot .dg-both::before { opacity: 1; }
+.dg[data-crowd-wasted] .dg-leg .dg-rides.wasted s { display: none; }
+.dg[data-crowd-wasted] .dg-leg .dg-rides.wasted::after { content: '·'; margin-left: 3px; color: var(--amber, #e0a52d); font-weight: 900; }
+/* L2 · token order */
+.dg-leg .dg-clv { order: 1; }
+.dg-leg .dg-board { order: 2; }
+.dg-leg .dg-money { order: 3; }
+.dg-leg .dg-when { order: 4; }
+.dg-leg .dg-both { order: 5; }
+.dg-leg .dg-rides { order: 6; }
+.dg-leg .dg-killer { order: 7; }
+/* L3 · meta pills share one style */
+.dg-leg .dg-when, .dg-leg .dg-both { font-size: 7.5px; letter-spacing: 0.06em; color: var(--text3); border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; padding: 0 5px; opacity: 0.7; }
+.dg-leg .dg-both { color: var(--text3); border-color: rgba(255,255,255,0.08); }
+.dg-leg:hover .dg-both, .dg-leg.k-hot .dg-both, .dg-leg .dg-both:hover { color: var(--amber, #e0a52d); border-color: rgba(224, 165, 45, 0.45); opacity: 1; }
+.dg-leg:hover .dg-when, .dg-leg .dg-when:hover { opacity: 1; }
+/* L4 · legend fold */
+.dg-legend { position: relative; }
+.dg-legend.folded { max-height: 3.4em; overflow: hidden; padding-right: 58px; }
+.dg-legend .dg-legend-more { position: absolute; right: 6px; top: 3px; font: inherit; font-size: 8px; letter-spacing: 0.06em; color: rgb(var(--lg-accent)); background: transparent; border: 0; padding: 0 4px; cursor: pointer; }
+/* L5 · NEXT chip */
+.dg-cards .dg-next-card { display: inline-flex; align-items: center; gap: 6px; margin: 0 6px 0 0; padding: 2px 8px; border-radius: 999px; border: 1px dashed rgba(var(--lg-accent), 0.5); background: rgba(var(--lg-accent), 0.06); color: var(--text2); font: inherit; font-size: 8.5px; letter-spacing: 0.04em; cursor: pointer; white-space: nowrap; }
+.dg-cards .dg-next-card em { font-style: normal; font-weight: 800; font-size: 7.5px; letter-spacing: 0.1em; color: rgb(var(--lg-accent)); }
+.dg-cards .dg-next-card i { font-style: normal; color: var(--text3); font-size: 7.5px; }
+.dg-cards .dg-next-card:hover { border-style: solid; }
+/* L6 · last-card tokens */
+.dg-prev > span b { font-weight: 800; }
+/* L8 · ago */
+.dg-title .dg-ago { font-style: normal; margin-left: 6px; font-size: 7.5px; letter-spacing: 0.06em; color: var(--text3); font-weight: 500; }
+/* L10 · sole on season killers */
+.dg-kchip.szn u { text-decoration: none; margin-left: 4px; padding: 0 4px; border-radius: 999px; font-size: 7.5px; background: rgba(var(--lg-warn), 0.14); color: rgb(var(--lg-warn)); }
+
 </style>
 </head>
 <body>
