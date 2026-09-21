@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `1f5c833` (+ docs commits), `master` == feature (no-ff merges),
+**Branch:** `feature/sleek-theme-v1` @ `91a2e2a` (+ docs commits), `master` == feature (no-ff merges),
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -181,7 +181,7 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   to keep that state, a divider's `7 killed` to narrow to the group; %, rate order, +n thin
   remembered; `n` jumps to NEXT; sparkline bars name their card; slip facet cells list slips;
   NEW badge tip; LEGS head shows kept under a filter (19/28); legend.
-- **435 seen live ✓. 436 (1f5c833 / b267a39), TWENTY levels, unseen:** BY BOOK money now shows
+- **435 seen live ✓. 436 (1f5c833 / b267a39), TWENTY levels, seen live 14:36 ✓:** BY BOOK money now shows
   (`Underdog −$115 · DK +$105.40`); a row's `killed n` / `in n` tokens list their slips; the
   opponent token says how your legs on them went (`Your legs on Van this card: 4/5`); name tip
   carries this card; A–Z order gets fighter dividers with records; streak lines list their
@@ -190,7 +190,21 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   explained + shift-click hint; book lines in HURT/WORKED carry money (`Pick6 5/10 +$47`);
   `2d ago` carries the full date; BY FIGHTER tips carry the season record; killer legs' dots
   glow amber on slip chips; season killer chip keeps the fighter's rows here; copy KILLERS
-  `one leg away from $2715`; NEXT chip "none with a settled leg". Next number **437**.
+  `one leg away from $2715`; NEXT chip "none with a settled leg".
+- **436 seen live ✓. 437 (91a2e2a / f5613ae), TWENTY levels, unseen:** every remaining row token
+  is a click (board, clv, $ keep their kind; shift on `killed n` keeps the leg); slip dots and
+  the named leg narrow on shift; the board counts on NEXT open AI Best Picks; VS CARD carries a
+  ✕; copy carries the LAST CARD line; CSV `card_date`; next-card line counts bouts; sparkline
+  marks the open card; aria-current / aria-pressed; cell tips say shift narrows; ROI coloured;
+  hovering a row lights its killer chip; `9 one-away` on the SLIPS stat keeps those legs; rail
+  chip tips carry one-away; `today / yesterday` in the accent; legend.
+- **404–407 still unseen live.** Next number **438**.
+- **OPEN QUESTION (ask first next session):** twice the top-of-page screenshot right after a
+  reload showed the rail, legend, facet cells and slip dots BLANK (chips and `+1` buttons fine);
+  the scrolled shot a minute later was complete. No entrance animations exist in the digest.
+  Ask whether they are blank ON SCREEN after reload and whether scrolling/hovering fills them.
+- **SESSION CLOSED Mon 09-21 ~14:45.** Everything committed, merged `--no-ff`, pushed; tree clean.
+  Fight week: Rosas Jr. vs Barcelos Sat 09-26; props land Friday (audit then).
 - **(Sun 09-20 close note, superseded above)** SESSION CLOSED Sun 09-20 ~23:10. Everything committed, merged `--no-ff` to master, pushed;
   tree clean. Next session: fight week — fetch lines, first live look at 404–407 + the NEXT chip +
   the "next card:" line, the Friday scroll test; then whatever the user asks.
