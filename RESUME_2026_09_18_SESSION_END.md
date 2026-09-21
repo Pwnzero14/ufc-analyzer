@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `1d0b815` (+ docs commits), `master` == feature (no-ff merges),
+**Branch:** `feature/sleek-theme-v1` @ `89de179` (+ docs commits), `master` == feature (no-ff merges),
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -135,13 +135,23 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   shows margins as a share of the line (TD 0.5 → 0 = −100%), bin tooltips list their legs,
   WORKED "cashed: 2 slips for +$445 — Van ▼R1 SS, …" lights those legs, facet labels explain
   themselves, legend, shift-click a killer chip narrows an existing filter.
-- **430 seen live ✓. 431 (1d0b815 / 080ddd3), unseen:** NEXT chip carries `board ▲4 ▼2`,
+- **430 seen live ✓. 431 (1d0b815 / 080ddd3), seen live 13:26 ✓ (board now: ▲ FT ×4 · ▼ FT ×2
+  — FT only until props post):** NEXT chip carries `board ▲4 ▼2`,
   CONTEXT "board now: ▲ FP ×n szn h/n · …" (the coming card's leans by side × stat with your
   season on each — lights/filters), click a one-away slip's named leg to keep it, `p` toggles
   %, money and WITH·AGAINST head hovers light their rows, wasted dot is a small ●, movers in
   "vs Noche" light their cells, legend, ctrl-click a killer chip → placed ledger.
 - **404–407 still unseen live — lines are fetched now, so Line Movers (404), pill stack (405),
-  what-changed (406) and IF PLACED (407) can be looked at this week.** Next number **432**.
+  what-changed (406) and IF PLACED (407) can be looked at this week.**
+- **431 seen live ✓. 432 (89de179 / a71352b), TWENTY levels, unseen:** NEXT chip lists the board's
+  picks in its tooltip + "in 5d"; board-now season from 3 legs (else "no season"), ctrl-click a
+  cohort → AI Best Picks; KILLERS label carries "$929 on them · → $2715 one leg away"; the season
+  chip toggles SZN; LAST CARD carries its top killer; fold note carries the next card; worst
+  miss / widest hit carry (±%); CLV sort button; THE READ lines carry who-tooltips like cells;
+  ctrl-click a BY FIGHTER cell or a row's opponent → placed ledger; slip dots name their leg;
+  slip tooltip says when placed; money line carries ROI (+100% / −28%); SLIPS head stat says
+  $2715 would have paid; weekday in the title (Sat, Sep 19); legend; `x` clears; copy carries
+  NEXT. Next number **433**.
 - **(Sun 09-20 close note, superseded above)** SESSION CLOSED Sun 09-20 ~23:10. Everything committed, merged `--no-ff` to master, pushed;
   tree clean. Next session: fight week — fetch lines, first live look at 404–407 + the NEXT chip +
   the "next card:" line, the Friday scroll test; then whatever the user asks.
