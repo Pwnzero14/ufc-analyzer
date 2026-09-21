@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `3c81388` (+ docs commits), `master` == feature (no-ff merges),
+**Branch:** `feature/sleek-theme-v1` @ `1d0b815` (+ docs commits), `master` == feature (no-ff merges),
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -128,13 +128,20 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   ALL FIGHTERS 0 tonight; first look = fight week), LAST CARD carries that
   card's killed · wasted, CSV +4 columns, "yesterday / 3d ago" on the title, sole on season
   killers.
-- **Mon 09-21 — 430 (3c81388 / 1715b6d), unseen:** CLOSE head stat click keeps the close rows
+- **Mon 09-21 — 430 (3c81388 / 1715b6d), seen live 13:20 ✓ — lines fetched (22 fighters, board
+  ▲4 ▼2, 6 picks), NEXT chip + "next card: none of the 22…" line both live:** CLOSE head stat click keeps the close rows
   (hover lights them), one-leg facet cells fold behind `+n`, killer chips carry `→ $X` (what the
   sole-miss slips would have paid: Steveson $820, Choi $300, Baraniewski $150), `%` head button
   shows margins as a share of the line (TD 0.5 → 0 = −100%), bin tooltips list their legs,
   WORKED "cashed: 2 slips for +$445 — Van ▼R1 SS, …" lights those legs, facet labels explain
   themselves, legend, shift-click a killer chip narrows an existing filter.
-- **404–407 still unseen live.** Next number **431**.
+- **430 seen live ✓. 431 (1d0b815 / 080ddd3), unseen:** NEXT chip carries `board ▲4 ▼2`,
+  CONTEXT "board now: ▲ FP ×n szn h/n · …" (the coming card's leans by side × stat with your
+  season on each — lights/filters), click a one-away slip's named leg to keep it, `p` toggles
+  %, money and WITH·AGAINST head hovers light their rows, wasted dot is a small ●, movers in
+  "vs Noche" light their cells, legend, ctrl-click a killer chip → placed ledger.
+- **404–407 still unseen live — lines are fetched now, so Line Movers (404), pill stack (405),
+  what-changed (406) and IF PLACED (407) can be looked at this week.** Next number **432**.
 - **(Sun 09-20 close note, superseded above)** SESSION CLOSED Sun 09-20 ~23:10. Everything committed, merged `--no-ff` to master, pushed;
   tree clean. Next session: fight week — fetch lines, first live look at 404–407 + the NEXT chip +
   the "next card:" line, the Friday scroll test; then whatever the user asks.
