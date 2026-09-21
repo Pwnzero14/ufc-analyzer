@@ -43238,6 +43238,48 @@ body.bp-focus .bp-since { display: none !important; }
 /* L17 · killer dots */
 .dg-slip s.dots i.miss.kill { background: rgb(var(--lg-warn)); border-color: rgb(var(--lg-warn)); box-shadow: 0 0 4px rgba(var(--lg-warn), 0.8); }
 
+/* ═══ GLOW-UP 437 · THE DIGEST, THIRTIETH PASS (2026-09-21) ══════════════════
+   Twenty levels, JS + CSS — the last of the day.
+   L1  a row's board token keeps the rows the board leaned the same way on.
+   L2  a row's clv token keeps the beat-close / lost-close rows.
+   L3  a row's $ token keeps the rows with money.
+   L4  shift-click a row's killed token to keep that leg (plain click still
+       drills the parlays).
+   L5  slip dots and the named leg narrow on shift.
+   L6  the board counts on the NEXT chip open AI Best Picks.
+   L7  VS CARD carries a ✕ to leave the comparison.
+   L8  the copy carries the LAST CARD line.
+   L9  the CSV carries card_date.
+   L10 the next-card line counts the bouts.
+   L11 the sparkline marks the open card's bar.
+   L12 the open chip is aria-current; the toggles are aria-pressed.
+   L13 cell tooltips say shift-click narrows.
+   L14 ROI on the money line is coloured.
+   L15 hovering a row lights its killer chip.
+   L16 the SLIPS head stat's "n one-away" keeps those slips' legs.
+   L17 ctrl-click a fighter line of THE READ drills the placed ledger.
+   L18 the legend names the new clicks.
+   L19 rail chip tooltips carry the one-away count.
+   L20 "today / yesterday" reads in the accent. */
+/* L1–L4 · tokens are clicks */
+.dg-leg .dg-board, .dg-leg .dg-clv, .dg-leg .dg-money { cursor: pointer; }
+.dg-leg .dg-board:hover, .dg-leg .dg-clv:hover, .dg-leg .dg-money:hover { outline: 1px solid rgba(var(--lg-accent), 0.5); outline-offset: 1px; border-radius: 3px; }
+/* L6 · L7 */
+.dg-cards .dg-next-card i b[data-dg-board] { cursor: pointer; }
+.dg-cards .dg-next-card i b[data-dg-board]:hover { text-decoration: underline dotted; }
+.dg-prev .dg-cmp-x { text-decoration: none; margin-left: 6px; cursor: pointer; color: var(--text3); }
+.dg-prev .dg-cmp-x:hover { color: rgb(var(--lg-neg)); }
+/* L11 · the open bar */
+.dg-season .dg-spark i.on { outline: 1px solid rgb(var(--lg-accent)); outline-offset: 1px; opacity: 1; }
+/* L14 · roi */
+.dg-read-grp.ctx small.pos { color: rgb(var(--lg-pos)); }
+.dg-read-grp.ctx small.neg { color: rgb(var(--lg-neg)); }
+/* L16 */
+.dg-stat i[data-dg-near] { cursor: pointer; }
+.dg-stat i[data-dg-near]:hover { text-decoration: underline dotted; }
+/* L20 */
+.dg-title .dg-ago.fresh { color: rgb(var(--lg-accent)); font-weight: 700; }
+
 </style>
 </head>
 <body>
