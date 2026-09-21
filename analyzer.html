@@ -43043,6 +43043,49 @@ body.bp-focus .bp-since { display: none !important; }
 .dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:not(:has(.dg-board)) { opacity: 0.38; }
 .dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:has(.dg-board) { background-color: rgba(var(--lg-accent), 0.07); }
 
+/* ═══ GLOW-UP 432 · THE DIGEST, TWENTY-FIFTH PASS (2026-09-21) ═══════════════
+   Twenty levels, JS + CSS.
+   L1  the NEXT chip's tooltip lists the board's picks.
+   L2  the NEXT chip says how far off the card is (in 5d · tomorrow · today).
+   L3  board-now cohorts carry the season from 3 legs (else "no season");
+       ctrl-click one to open AI Best Picks.
+   L4  the KILLERS label carries the money: staked on them, and what the
+       one-away slips would have paid.
+   L5  the season chip on the rail toggles SZN.
+   L6  LAST CARD / VS CARD carries that card's top killer.
+   L7  the folded strip carries the coming card.
+   L8  worst miss / widest hit carry the share of the line.
+   L9  a CLV sort on the columns: biggest close move first.
+   L10 THE READ's tagged lines carry the same who-tooltip as the cells.
+   L11 ctrl-click a BY FIGHTER cell to drill the placed ledger.
+   L12 ctrl-click a row's opponent to drill the placed ledger for them.
+   L13 each slip dot names its leg on hover.
+   L14 a slip's tooltip says when it was placed.
+   L15 the money line carries ROI on straights and slips.
+   L16 the SLIPS head stat says what the one-away slips would have paid.
+   L17 the title carries the weekday.
+   L18 the legend names the new tokens.
+   L19 x clears the filter.
+   L20 the copy carries the coming card. */
+/* L4 · killers summary */
+.dg-killers .dg-ksum { font-size: 8px; letter-spacing: 0.04em; color: var(--text3); margin-right: 4px; white-space: nowrap; }
+.dg-killers .dg-ksum b { color: rgb(var(--lg-warn)); font-weight: 800; }
+.dg-killers .dg-ksum u { text-decoration: none; color: rgb(var(--lg-pos)); font-weight: 700; }
+/* L5 · season chip is a control */
+.dg-cards .dg-season { cursor: pointer; }
+.dg-cards .dg-season:hover { outline: 1px solid rgba(var(--lg-accent), 0.5); outline-offset: 1px; border-radius: 999px; }
+.dg.season .dg-cards .dg-season { box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6); }
+/* L6 · last-card killer */
+.dg-prev .dg-prev-k { color: rgb(var(--lg-warn)); font-size: 8px; letter-spacing: 0.04em; }
+/* L7 · next on the fold */
+.dg-fold em.nx { color: rgb(var(--lg-accent)); }
+/* L3 · board-now */
+.dg-read .dg-boardnow { cursor: help; }
+/* L15 · roi */
+.dg-read-grp.ctx small { font-size: 7.5px; color: var(--text3); }
+/* L13 · dots are hoverable */
+.dg-slip s.dots i { cursor: help; }
+
 </style>
 </head>
 <body>
