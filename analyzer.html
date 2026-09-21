@@ -43201,6 +43201,43 @@ body.bp-focus .bp-since { display: none !important; }
 /* L20 · live LEGS count */
 .dg-stat > b.live { color: rgb(var(--lg-accent)); }
 
+/* ═══ GLOW-UP 436 · THE DIGEST, TWENTY-NINTH PASS (2026-09-21) ═══════════════
+   Twenty levels, JS + CSS.
+   L1  the BY BOOK money shows outside SZN (435 put it in a <small> the season
+       rule hides).
+   L2  a row's "killed n" lists the slips.
+   L3  a row's "in n" lists the slips.
+   L4  the opponent token says how your legs on them went.
+   L5  A–Z order gets a divider per fighter with two or more rows, with their
+       record across both columns.
+   L6  streak lines list their cards on hover.
+   L7  the folded strip's next-card token jumps to the predictions.
+   L8  a slip's "1 away" token keeps every one-away slip's legs.
+   L9  CLOSE's ✗ / ✓ split keeps the close misses / hits.
+   L10 the legend lists every key in one place.
+   L11 LAST CARD deltas explain themselves.
+   L12 the book lines in HURT / WORKED carry the book's money.
+   L13 the LAST CARD tooltip says shift-click compares.
+   L14 "2d ago" carries the full date.
+   L15 BY FIGHTER cells carry the season record in the tooltip.
+   L16 the name tooltip carries this card's record too.
+   L17 a slip's dot rings when that leg is a killer.
+   L18 a season killer chip keeps the fighter's rows here when there are any.
+   L19 the copy's KILLERS line carries the would-have-paid.
+   L20 the NEXT chip says so when nobody on the roster has a record. */
+/* L1 · book money is not a season token */
+.dg-cell em small.bk-money { display: inline; }
+/* L8 · L9 · tokens are clicks */
+.dg-slip u.dg-near-tok { cursor: pointer; }
+.dg-stat .dg-split s { cursor: pointer; }
+.dg-stat .dg-split s:hover { text-decoration: underline dotted; }
+/* L12 · money on read lines */
+.dg-read-grp.hurt small, .dg-read-grp.worked small { font-size: 7.5px; }
+.dg-read-grp small.pos { color: rgb(var(--lg-pos)); }
+.dg-read-grp small.neg { color: rgb(var(--lg-neg)); }
+/* L17 · killer dots */
+.dg-slip s.dots i.miss.kill { background: rgb(var(--lg-warn)); border-color: rgb(var(--lg-warn)); box-shadow: 0 0 4px rgba(var(--lg-warn), 0.8); }
+
 </style>
 </head>
 <body>
