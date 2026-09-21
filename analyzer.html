@@ -42293,6 +42293,7 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-dense:hover { color: var(--text); border-color: rgba(var(--lg-ink), 0.3); }
 .dg-dense.on { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); background: rgba(var(--lg-accent), 0.08); }
 .dg.dense .dg-book, .dg.dense .dg-clv, .dg.dense .dg-board, .dg.dense .dg-money { display: none; }
+.dg.dense .dg-cell em small.bk-money { display: none; }
 .dg.dense .dg-leg { padding-top: 1px; padding-bottom: 1px; }
 .dg.dense .dg-killer { min-width: 0; }
 .dg.dg-seen .dg-dense { display: none; }
@@ -43279,6 +43280,42 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-stat i[data-dg-near]:hover { text-decoration: underline dotted; }
 /* L20 */
 .dg-title .dg-ago.fresh { color: rgb(var(--lg-accent)); font-weight: 700; }
+
+/* ═══ GLOW-UP 438 · THE DIGEST, THIRTY-FIRST PASS (2026-09-21) ═══════════════
+   Twenty levels, JS + CSS — the last of the session.
+   L1  the legend's open state is remembered.
+   L2  the busts toggle is remembered.
+   L3  column folds are remembered.
+   L4  CLOSE / WIDE group folds are remembered.
+   L5  the sort is remembered.
+   L6  ctrl-click CSV downloads the slips (one row per slip).
+   L7  alt-click CSV puts the CSV on the clipboard.
+   L8  SLIM hides the book money on cells.
+   L9  % mode converts the column heads' avg / med too.
+   L10 a filter's live avg / med respect % mode.
+   L11 the NEXT chip's tooltip carries the full date.
+   L12 WITH / AGAINST on the head keep their rows.
+   L13 "avg +5" on BEAT CLOSE orders both columns by the close move.
+   L14 a ↺ resets the view.
+   L15 one-away slip chips carry what they would have paid.
+   L16 the ONE-AWAY cell's tooltip carries the sum.
+   L17 the FACETS head label clears the filter when one is set.
+   L18 facet cells take keyboard focus; Enter / Space keeps.
+   L19 the legend names the new controls.
+   L20 CLOSE's ✗ / ✓ split tokens list their legs. */
+/* L12 · L13 */
+.dg-stat s[data-dg-board-side] { text-decoration: none; cursor: pointer; }
+.dg-stat s[data-dg-board-side]:hover, .dg-stat i[data-dg-clvsort]:hover { text-decoration: underline dotted; }
+.dg-stat i[data-dg-clvsort] { cursor: pointer; }
+/* L14 · reset */
+.dg-reset { font: inherit; font-size: 9px; font-weight: 700; color: var(--text3); background: transparent; border: 1px solid rgba(var(--lg-ink), 0.14); border-radius: 4px; padding: 0 6px; cursor: pointer; line-height: 1.5; margin-left: 6px; }
+.dg-reset:hover { color: rgb(var(--lg-neg)); border-color: rgba(var(--lg-neg), 0.5); }
+/* L15 · would-pay on near chips */
+.dg-slip small u.would { text-decoration: none; margin-left: 3px; color: rgb(var(--lg-pos)); font-weight: 700; }
+/* L17 */
+.dg.filtered .dg-facets-head u { cursor: pointer; }
+/* L18 · focus ring */
+.dg-cell:focus-visible { outline: 1px solid rgb(var(--lg-accent)); outline-offset: 1px; }
 
 </style>
 </head>
