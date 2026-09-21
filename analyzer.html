@@ -43086,6 +43086,49 @@ body.bp-focus .bp-since { display: none !important; }
 /* L13 · dots are hoverable */
 .dg-slip s.dots i { cursor: help; }
 
+/* ═══ GLOW-UP 433 · THE DIGEST, TWENTY-SIXTH PASS (2026-09-21) ═══════════════
+   Twenty levels, JS + CSS.
+   L1  the head's tools wrap as one unit (✓ read had wrapped alone).
+   L2  the NEXT chip carries the weekday (Sat · in 5d).
+   L3  column footers carry the stat's record across both columns.
+   L4  a rail chip's tooltip carries that card's killed · wasted.
+   L5  THE READ group heads show their line counts.
+   L6  double-click a line of THE READ to copy it.
+   L7  killer chip tooltips list the slips they busted.
+   L8  click a slip's dot to keep that leg's rows.
+   L9  the folded strip is a click (opens the digest).
+   L10 the NEW badge marks the digest read.
+   L11 r marks read / opens.
+   L12 the rail scrolls the open card into view.
+   L13 the wheel scrolls the rail sideways.
+   L14 "off-board legs beat the board's" lights and filters.
+   L15 "both corners in N bouts" lights and filters every such row.
+   L16 the money head stat's tooltip carries the straights / slips split.
+   L17 ctrl-click NEXT opens ALL FIGHTERS.
+   L18 shift-click LAST CARD sets it as the compare card.
+   L19 the legend names the new tokens.
+   L20 CLOSE / WIDE dividers carry the group's killed or wasted. */
+/* L1 · tools */
+.dg-head .dg-tools { display: inline-flex; align-items: center; gap: 0; margin-left: auto; white-space: nowrap; }
+.dg-head .dg-tools .dg-dense { margin-left: 6px; }
+/* L3 · footer records */
+.dg-col-foot span small { margin-left: 3px; font-size: 7.5px; font-weight: 600; }
+.dg-col-foot span small.pos { color: rgb(var(--lg-pos)); }
+.dg-col-foot span small.neg { color: rgb(var(--lg-neg)); }
+/* L5 · read group counts */
+.dg-read-grp > i b { margin-left: 4px; font-weight: 700; color: var(--text3); opacity: 0.8; }
+/* L6 · copied read line */
+.dg-read-grp > span.copied { background: rgba(var(--lg-pos), 0.12); border-radius: 3px; }
+/* L8 · dots are clicks */
+.dg-slip s.dots i { cursor: pointer; }
+.dg-slip s.dots i:hover { transform: scale(1.4); }
+/* L9 · L10 · clicks */
+.dg:not(.is-new) .dg-fold { cursor: pointer; }
+.dg-title u { cursor: pointer; }
+/* L20 · group tokens */
+.dg-grp small.grp-tok { margin-left: 8px; color: rgb(var(--lg-warn)); }
+.dg-grp small.grp-tok.wasted { color: var(--amber, #e0a52d); }
+
 </style>
 </head>
 <body>
