@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `690e9e0` (+ this docs commit), `master` @ `5b7a5e6`,
+**Branch:** `feature/sleek-theme-v1` @ `690e9e0` (+ docs commits), `master` == feature (no-ff merges),
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -119,15 +119,19 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   LEGS head szn token carries ▲n at 10+; ⇄ both pill on rows in both-corner bouts (38 of 51 on
   331 — muted until hover) + CONTEXT "both corners in 8 bouts: 26/38"; legend; copy carries
   SIDE × STAT and BY MOVE SIZE.
-- **428 seen live ✓. 429 (690e9e0 / 5b7a5e6), unseen — the tidy-up:** ⇄ both shrinks to a bare
+- **428 seen live ✓. 429 (690e9e0 / 5b7a5e6), seen live 23:06 ✓ — the tidy-up:** ⇄ both shrinks to a bare
   glyph when 60%+ of rows carry it and "wasted" drops to an amber dot when 60%+ of hits are
   (the heads carry the counts), row tokens in a fixed order (clv · board · $ · timing · both ·
   rides · killer), timing/both share one muted pill style, the legend folds to two lines with
   ▸ more (? opens it whole), a NEXT chip leads the rail (coming card · roster · known fighters;
-  click → Prop Line Predictions — UNVERIFIED, harness has no roster), LAST CARD carries that
+  click → Prop Line Predictions — NOT YET SEEN: `allFighters` is empty until lines are fetched,
+  ALL FIGHTERS 0 tonight; first look = fight week), LAST CARD carries that
   card's killed · wasted, CSV +4 columns, "yesterday / 3d ago" on the title, sole on season
   killers.
 - **404–407 still unseen live.** Next number **430**.
+- **SESSION CLOSED Sun 09-20 ~23:10.** Everything committed, merged `--no-ff` to master, pushed;
+  tree clean. Next session: fight week — fetch lines, first live look at 404–407 + the NEXT chip +
+  the "next card:" line, the Friday scroll test; then whatever the user asks.
 
 
 **Branch:** `feature/sleek-theme-v1` @ `c7facb2` (+ this docs commit), `master` @ `04fb9a6`
