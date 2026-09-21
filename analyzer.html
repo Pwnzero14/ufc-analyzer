@@ -42949,7 +42949,7 @@ body.bp-focus .bp-since { display: none !important; }
 .dg[data-crowd-both] .dg-leg .dg-both::before { content: '⇄'; position: absolute; left: 0; right: 0; top: 0; text-align: center; font-size: 9px; color: var(--amber, #e0a52d); opacity: 0.7; }
 .dg[data-crowd-both] .dg-leg:hover .dg-both::before, .dg[data-crowd-both] .dg-leg.k-hot .dg-both::before { opacity: 1; }
 .dg[data-crowd-wasted] .dg-leg .dg-rides.wasted s { display: none; }
-.dg[data-crowd-wasted] .dg-leg .dg-rides.wasted::after { content: '·'; margin-left: 3px; color: var(--amber, #e0a52d); font-weight: 900; }
+.dg[data-crowd-wasted] .dg-leg .dg-rides.wasted::after { content: '●'; margin-left: 4px; font-size: 5px; vertical-align: middle; color: var(--amber, #e0a52d); }
 /* L2 · token order */
 .dg-leg .dg-clv { order: 1; }
 .dg-leg .dg-board { order: 2; }
@@ -43012,6 +43012,36 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-pct:hover { color: var(--text); border-color: rgba(var(--lg-ink), 0.3); }
 .dg-pct.on { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); background: rgba(var(--lg-accent), 0.08); }
 .dg.pct .dg-act em { letter-spacing: 0; }
+
+/* ═══ GLOW-UP 431 · THE DIGEST, TWENTY-FOURTH PASS (2026-09-21) ══════════════
+   Ten levels, JS + CSS — the first pass with the coming card's lines loaded.
+   L1  the NEXT chip carries the board: 22 fighters · 0 known · board ▲4 ▼2.
+   L2  CONTEXT "board now": the coming card's leans by side × stat with your
+       season record on each cohort (lights and filters like a cell).
+   L3  a one-away slip's named leg is a click: keep that leg's rows.
+   L4  p toggles % mode.
+   L5  hovering the money head stat lights the rows with money on them.
+   L6  hovering WITH · AGAINST lights the rows the board had a lean on.
+   L7  the crowd-rule wasted dot is a small filled glyph, not a middle dot.
+   L8  the "vs <card>" movers each light and filter their cell.
+   L9  the legend names the new tokens.
+   L10 ctrl-click a killer chip drills the PLACED ledger (their straights). */
+/* L1 · board counts on the NEXT chip */
+.dg-cards .dg-next-card i b { font-weight: 800; }
+.dg-cards .dg-next-card i b.ov { color: rgb(var(--lg-pos)); }
+.dg-cards .dg-next-card i b.un { color: rgb(var(--lg-neg)); }
+/* L2 · board-now cohorts */
+.dg-read .dg-bkm small { font-size: 7.5px; color: var(--text3); letter-spacing: 0.04em; }
+.dg-read .dg-bkm small.pos { color: rgb(var(--lg-pos)); }
+.dg-read .dg-bkm small.neg { color: rgb(var(--lg-neg)); }
+/* L3 · the named leg on a one-away slip */
+.dg-slip s.dg-miss-leg { cursor: pointer; }
+.dg-slip s.dg-miss-leg:hover { text-decoration: underline dotted; color: rgb(var(--lg-accent)); }
+/* L5 · L6 · head-stat hovers */
+.dg:has(.dg-stat[title^="Stake across"]:hover) .dg-leg:not(:has(.dg-money)) { opacity: 0.38; }
+.dg:has(.dg-stat[title^="Stake across"]:hover) .dg-leg:has(.dg-money) { background-color: rgba(var(--lg-accent), 0.07); }
+.dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:not(:has(.dg-board)) { opacity: 0.38; }
+.dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:has(.dg-board) { background-color: rgba(var(--lg-accent), 0.07); }
 
 </style>
 </head>
