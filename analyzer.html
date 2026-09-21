@@ -42979,6 +42979,40 @@ body.bp-focus .bp-since { display: none !important; }
 /* L10 · sole on season killers */
 .dg-kchip.szn u { text-decoration: none; margin-left: 4px; padding: 0 4px; border-radius: 999px; font-size: 7.5px; background: rgba(var(--lg-warn), 0.14); color: rgb(var(--lg-warn)); }
 
+/* ═══ GLOW-UP 430 · THE DIGEST, TWENTY-THIRD PASS (2026-09-21) ═══════════════
+   Ten levels, JS + CSS.
+   L1  the CLOSE head stat keeps the close rows (a filter) instead of
+       scrolling; it lights on hover and holds .f-on while kept.
+   L2  one-leg facet cells fold behind "+n" on their row; one click opens
+       them on every facet (a row that is all one-leg cells stays open).
+   L3  a killer chip with sole misses carries "→ $X": what those slips
+       would have paid.
+   L4  % mode (head button): every margin as a share of the line, so TD
+       −0.5 and FP −98.6 both read −100%.
+   L5  histogram bins list their legs in the tooltip.
+   L6  WORKED: the slips that cashed, the net, the legs that carried them
+       (hover lights those legs, click keeps them).
+   L7  every facet label explains its facet on hover.
+   L8  hovering the CLOSE head stat lights the close rows (CSS, like LEGS).
+   L9  the legend names the new tokens.
+   L10 shift-click a killer chip narrows an existing filter instead of
+       replacing it. */
+/* L1 · L8 · CLOSE head stat */
+.dg:has(.dg-stat[title^="Legs decided"]:hover) .dg-leg:not(.close) { opacity: 0.38; }
+.dg:has(.dg-stat[title^="Legs decided"]:hover) .dg-leg.close { background-color: rgba(var(--lg-accent), 0.07); }
+.dg-stat.f-on { box-shadow: inset 0 0 0 1px rgb(var(--lg-accent)); }
+/* L2 · thin cells */
+.dg:not(.show-thin) .dg-facet:not(.all-thin) .dg-cell.thin { display: none; }
+.dg-facet .dg-thin-more { font: inherit; font-size: 7.5px; letter-spacing: 0.06em; color: var(--text3); background: transparent; border: 1px dashed rgba(255,255,255,0.14); border-radius: 999px; padding: 0 6px; cursor: pointer; align-self: center; }
+.dg-facet .dg-thin-more:hover { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); }
+/* L3 · would-have-paid */
+.dg-kchip small.would { color: rgb(var(--lg-pos)); font-weight: 700; }
+/* L4 · % mode */
+.dg-pct { font: inherit; font-size: 8px; letter-spacing: 0.1em; font-weight: 700; color: var(--text3); background: transparent; border: 1px solid rgba(var(--lg-ink), 0.14); border-radius: 4px; padding: 1px 6px; cursor: pointer; line-height: 1.5; margin-left: 6px; }
+.dg-pct:hover { color: var(--text); border-color: rgba(var(--lg-ink), 0.3); }
+.dg-pct.on { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); background: rgba(var(--lg-accent), 0.08); }
+.dg.pct .dg-act em { letter-spacing: 0; }
+
 </style>
 </head>
 <body>
