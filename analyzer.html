@@ -43129,6 +43129,44 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-grp small.grp-tok { margin-left: 8px; color: rgb(var(--lg-warn)); }
 .dg-grp small.grp-tok.wasted { color: var(--amber, #e0a52d); }
 
+/* ═══ GLOW-UP 434 · THE DIGEST, TWENTY-SEVENTH PASS (2026-09-21) ═════════════
+   Twenty levels, JS + CSS.
+   L1  board-now cohorts carry your season on the OTHER side of the stat.
+   L2  the one-away line lights the legs that rode in one-away slips.
+   L3  ctrl-click a slip chip to copy it.
+   L4  the SLIPS strip head carries the one-away count.
+   L5  BEAT CLOSE on the head keeps the beat-close rows.
+   L6  the money stat on the head keeps the rows with money.
+   L7  Home / End jump the rail.
+   L8  the CSV carries busted_slips.
+   L9  hovering a slip's dot lights just that leg.
+   L10 hovering a season killer lights the fighter's rows on this card.
+   L11 under any filter, slips with a kept leg stay bright.
+   L12 under any filter, killer chips with a kept leg stay bright.
+   L13 each facet cell shows how many of its legs survive the filter.
+   L14 shift-click a row's name keeps that fighter.
+   L15 the row tokens (book, bet, timing, opponent, both) narrow on shift.
+   L16 the "vs <card>" movers carry the card-before's number.
+   L17 the NEXT chip names the roster fighters with a record.
+   L18 the legend names the new tokens.
+   L19 the cashed line names the books.
+   L20 the KILLERS money summary keeps the killer rows. */
+/* L1 · other side */
+.dg-read .dg-bkm small.oth { opacity: 0.7; }
+/* L3 · copied slip */
+.dg-slip.copied { box-shadow: 0 0 0 1px rgb(var(--lg-pos)); }
+/* L4 · one-away on the strip head */
+.dg-slips > .dg-sub small.near-n { margin-left: 6px; font-size: 7.5px; letter-spacing: 0.04em; color: rgb(var(--lg-warn)); font-weight: 600; }
+/* L11 · L12 · kept under a filter */
+.dg.filtered .dg-slip.f-has:not(.f-on) { opacity: 0.9; }
+.dg.filtered .dg-kchip.f-has:not(.f-on) { opacity: 0.9; }
+/* L13 · legs kept per cell */
+.dg-cell i.in { font-style: normal; margin-left: 2px; font-size: 7.5px; font-weight: 800; color: rgb(var(--lg-accent)); }
+.dg.filtered .dg-cell:not(.f-on):has(i.in:not(:empty)) { opacity: 0.7; }
+/* L20 · the summary is a click */
+.dg-killers .dg-ksum { cursor: pointer; }
+.dg-killers .dg-ksum:hover { color: var(--text); }
+
 </style>
 </head>
 <body>
