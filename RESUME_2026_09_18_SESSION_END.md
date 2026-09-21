@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `6255fce` (+ docs commits), `master` == feature (no-ff merges),
+**Branch:** `feature/sleek-theme-v1` @ `1f5c833` (+ docs commits), `master` == feature (no-ff merges),
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -172,14 +172,25 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   shift-click a name keeps the fighter; book/bet/timing/opponent pills narrow on shift; mover
   tooltips carry the card-before number; NEXT chip names known fighters; cashed line names the
   books; KILLERS `$929 on them` click keeps the killer rows; legend.
-- **434 seen live ✓. 435 (6255fce / 7b4d132), TWENTY levels, unseen:** the slips line is one line
+- **434 seen live ✓. 435 (6255fce / 7b4d132), TWENTY levels, seen live 14:20 ✓ (BY BOOK money
+  was hidden outside SZN — fixed in 436):** the slips line is one line
   again; head-stat tooltips list their legs (CLOSE with margins, LEGS by stat, SLIPS by book,
   WITH + AGAINST); board-now cohorts name their fighters; BY BOOK cells carry the book's money
   (`Underdog −$115 · DK +$105.40`); SLIPS BY OUTCOME facet (CASHED 2/2 · ONE-AWAY 0/9 · BUST
   0/9) lights slips + legs; copy carries THE READ as `HURT: … · …` lines; click a row's `in n`
   to keep that state, a divider's `7 killed` to narrow to the group; %, rate order, +n thin
   remembered; `n` jumps to NEXT; sparkline bars name their card; slip facet cells list slips;
-  NEW badge tip; LEGS head shows kept under a filter (19/28); legend. Next number **436**.
+  NEW badge tip; LEGS head shows kept under a filter (19/28); legend.
+- **435 seen live ✓. 436 (1f5c833 / b267a39), TWENTY levels, unseen:** BY BOOK money now shows
+  (`Underdog −$115 · DK +$105.40`); a row's `killed n` / `in n` tokens list their slips; the
+  opponent token says how your legs on them went (`Your legs on Van this card: 4/5`); name tip
+  carries this card; A–Z order gets fighter dividers with records; streak lines list their
+  cards; fold note's next-card token jumps to predictions; `1 away` token keeps the one-away
+  slips' legs; CLOSE's `7✗ / 6✓` keep close misses / hits; KEYS legend line; LAST CARD deltas
+  explained + shift-click hint; book lines in HURT/WORKED carry money (`Pick6 5/10 +$47`);
+  `2d ago` carries the full date; BY FIGHTER tips carry the season record; killer legs' dots
+  glow amber on slip chips; season killer chip keeps the fighter's rows here; copy KILLERS
+  `one leg away from $2715`; NEXT chip "none with a settled leg". Next number **437**.
 - **(Sun 09-20 close note, superseded above)** SESSION CLOSED Sun 09-20 ~23:10. Everything committed, merged `--no-ff` to master, pushed;
   tree clean. Next session: fight week — fetch lines, first live look at 404–407 + the NEXT chip +
   the "next card:" line, the Friday scroll test; then whatever the user asks.
