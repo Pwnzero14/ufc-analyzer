@@ -12,9 +12,11 @@ GLOW-UPs 403–439 and the 331 settle; keep it for reference, don't extend it).
   land **Friday** — see memory `feedback_audit_timing_full_props_friday`).
 - **Last settled card** UFC 331 (Sep 19): −$179.60 on $984.60, legs 32/51, slips 2/20,
   9 one-away, 5/5 AGAINST the board hit.
-- **Digest** GLOW-UPs 408–439 shipped and all seen live. Next number **440**.
+- **Digest** GLOW-UPs 408–439 shipped and all seen live. **440 = the ledger perf pass
+  (no pixels changed).** Next number **441**.
 
 ## THIS WEEK
+0. ~~The `:has()` perf pass~~ — DONE, see below.
 1. **Friday: props audit.** Full props post Friday. Run `/ufc-lean-audit` on the board then,
    not before. 404–407 (Line Movers, fighter-card pill stack, what-changed pair, Parlay Lab
    IF PLACED) have still never been seen live — Friday's full slate is the first real look.
@@ -26,26 +28,29 @@ GLOW-UPs 403–439 and the 331 settle; keep it for reference, don't extend it).
    v47+ cards** (`node dev/fp_moneyline_residual.js`; its REPLAY stacks K on the live shade —
    strip that before retuning). Memory: `project_predictor_calibration_state`.
 
-## THE BIGGEST OPEN ITEM — `:has()` selector cost (do this before Friday)
-Measured in the harness on ARCHIVE (GLOW-UP 439, memory `project_has_selector_cost`):
-one `classList.add()` on a single digest row + forced layout costs **250–900ms of style
-recalc**. Deleting just the **123 `.plg-*:has(…)` rules** (placed / parlay ledger) drops it to
-**19ms**; deleting all ~1000 `:has()` rules page-wide, 6ms. The board views carry their own
-(`.best-pick-row:has` ×66, `.panel-pair:has` ×50, `.lgr` ×266), so this is very likely the
-other half of the fight-week "clanky" feel.
+## DONE — the `:has()` perf pass (GLOW-UP 440, a159e38, merged to master)
+**Archive class toggle 200ms → 0.1ms.** The resume's plan was right about the symptom and
+wrong about the cause, and the correction is the reusable part:
 
-- **Fix = the 439 pattern:** rewrite each `:has()` to a class or attribute the renderer sets.
-  439 did the digest's 37 that way — `data-killer`, `data-sole`, `data-board`, `data-hasmoney`,
-  `data-clv`, `.st-pos/.st-neg` on the head stats, `.has-in` on cells, plus JS-set root
-  classes `hl-legs / hl-slips / hl-clv / hl-board / hl-close / hl-money / hl-near / hl-killers`
-  for what used to be `.dg:has(… :hover)`.
-- Order: `.plg-*` (ledgers) → `.lgr` → `.best-pick-row` / `.panel-pair` (board).
-- **Do NOT** reach for `content-visibility: auto` on the sections as a shortcut: it measured
-  36ms but was REVERTED on 2026-09-17 for painting the archive blank in real Chrome (the note
-  is in `analyzer.html` ~line 41050). Only with a live visible-pane paint check.
-- Measure with: open ARCHIVE in the harness, then
-  `const row=document.querySelector('.dg-leg'); const t=performance.now(); row.classList.add('k-hot'); void document.body.offsetHeight; performance.now()-t;`
-  `window.__dgPerf` reports the digest's own render/bind ms.
+- The cost follows the **SUBJECT** the `:has()` sits on, not how ugly its argument is.
+  Bisecting the ledgers' 249 `:has()` rules by subject: `.plg-event:has()` — 45 rules —
+  **205ms**; `.lgr:has()` (72), `.plg-ev-inner:has()` (47), `.plp-parlay:has()` (17) and
+  everything else — 204 rules — **0ms**. The `:is([title*=…])` monsters were free.
+- `.plg-event` wraps every row on a card, so the "affected by :has" flag propagates to the
+  root and a class toggle in the DIGEST paid for the placed ledger's hover highlights.
+- Rewrote only those 45 (264 selector lines → 38): structural facts → classes the renderer
+  sets, hover facts → `data-hot` token list from one delegated handler per ledger, index
+  pairing → `.co-tick`/`.co-row`/`.co-fn`. The other 204 are untouched.
+- Method + the Chrome `cssRules` recursion trap are in memory `project_has_selector_cost`.
+
+**Still to see live:** `ev-openleg / ev-openslip / ev-alive / ev-recplain` are all "off" on
+every card in the harness backup (fully settled, 51/51 …). Friday's slate is the first card
+with pending rows and therefore their first render — check the ○ n chip, the ALIVE chip and
+the all-pending date plate then.
+
+**Not done on purpose:** the board's `.best-pick-row:has` ×66 / `.panel-pair:has` ×50 were
+never measured with a populated board (the harness board is empty). If fight-week jank
+persists after 440, bisect those BY SUBJECT — do not assume.
 
 ## OTHER OPEN THREADS (not urgent)
 - FP predictor thin history: n<3 rows run −13 vs the line; needs the harness
