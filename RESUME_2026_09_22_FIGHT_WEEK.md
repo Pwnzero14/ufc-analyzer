@@ -52,6 +52,42 @@ the all-pending date plate then.
 never measured with a populated board (the harness board is empty). If fight-week jank
 persists after 440, bisect those BY SUBJECT — do not assume.
 
+## DONE — GLOW-UP 441, ten levels on the twelve small archive panels (15fa01a)
+First pass those panels have ever had. Each level was a defect the live data exposed:
+
+1. **The three roster hit-rate boards ranked by RAW RATE**, so with the n≥2 gate every
+   visible row was a tie — eight fighters at "100% · 2/2" on FP, eight at "50% · 1/2" on
+   TD, in alphabetical order. `wilsonBound` already existed and the Grading panel already
+   used it; these three were the one place the project's own convention was never applied.
+2. Rank cell is now the FLOOR, observed rate moved to the sub-line, THIN mark under 4
+   fights — and **no colour grade under n=5** (a 2/2 floors at 34% and the ladder painted
+   that red, i.e. "bad fighter" for "two fights").
+3. `.rt-spine` reconciles the header ("198/523 · 38%") with rows reading 100%.
+4. `.rt-nosep` NOT SEPARATED, **with the tie count** — all three boards are in that state
+   now ("19 fighters sit at 1/2; these 8 are listed alphabetically, not ranked").
+5. Bankroll summary says **ALL PROJECTED** — 48/48 wagers behind "+17.1% ROI" are
+   projections from TO WIN, and the summary is the line that survives collapse.
+6. AI accuracy badges read their own over/under split. Gated both-sides-n≥5 AND gap≥8, so
+   exactly ONE of four fires (FT ▼ UNDER CARRIES +9). A rule that fired on all four
+   would be furniture.
+7. The two ghost DWCS event rows say they are empty shells. Marked, **not hidden** — that
+   row carries the only ✕ that can delete the event.
+8. The Platform Bias chart scales **per stat**. `maxEdgeScale` was one axis across four
+   different units, so SS drew at 9% of the bar and TD at 2% — three of four stats were
+   flat nubs. Every row now reaches 80% and the ± label states its own scale.
+9. "Which book's pricing the model already matches" is now answered: ✦ on the closest
+   book per stat, ×n beside the book, rows ranked. It was an alphabetical list.
+10. The calibration headline names the worst credible band — 75–79% landing at 56% on
+    n=39, twenty-one points short, inside a 92/100 "Excellent".
+
+**Trap paid again:** `.best-pick-row` stacks FOUR `both` enter animations, so a plain
+`opacity` on it reads back as 1. Needs `!important`. Verify with
+`el.getAnimations().forEach(a=>a.finish())` — the harness never scrolls, so off-screen rows
+sit at the 0% frame (opacity 0) and look like a completely different bug.
+
+**Not seen live:** all of 441 was verified by computed style / DOM value in the harness,
+not by eye. Worth a look on the next archive open.
+
 ## OTHER OPEN THREADS (not urgent)
 - FP predictor thin history: n<3 rows run −13 vs the line; needs the harness
   (`project_fp_thin_history_shrinkage`). The lean engine's K=3 shrink already shipped (v45).
