@@ -38814,71 +38814,11 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    The head strip is one tick per row in display order (same sortedLegs
    feed both; slips likewise), capped at 32. Pointing at row N raises tick
    N on the head: 13px, a bright rim, so the eye can find the row's place
-   in the card's shape without counting. One rule per index, generated. */
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(1 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(1),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(1 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(1),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(2 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(2),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(2 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(2),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(3 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(3),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(3 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(3),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(4 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(4),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(4 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(4),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(5 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(5),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(5 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(5),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(6 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(6),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(6 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(6),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(7 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(7),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(7 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(7),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(8 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(8),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(8 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(8),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(9 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(9),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(9 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(9),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(10 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(10),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(10 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(10),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(11 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(11),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(11 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(11),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(12 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(12),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(12 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(12),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(13 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(13),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(13 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(13),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(14 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(14),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(14 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(14),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(15 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(15),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(15 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(15),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(16 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(16),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(16 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(16),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(17 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(17),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(17 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(17),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(18 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(18),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(18 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(18),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(19 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(19),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(19 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(19),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(20 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(20),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(20 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(20),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(21 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(21),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(21 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(21),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(22 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(22),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(22 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(22),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(23 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(23),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(23 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(23),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(24 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(24),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(24 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(24),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(25 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(25),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(25 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(25),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(26 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(26),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(26 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(26),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(27 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(27),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(27 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(27),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(28 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(28),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(28 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(28),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(29 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(29),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(29 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(29),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(30 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(30),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(30 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(30),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(31 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(31),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(31 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(31),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-inner > .plg-leg:nth-child(32 of .plg-leg:not(.plg-colhead)):hover) .lstrip > .lstrip-t:nth-child(32),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-inner > .plp-parlay:nth-child(32 of .plp-parlay):hover) .lstrip > .lstrip-t:nth-child(32) {
+   in the card's shape without counting. 440: the pairing was 64 generated
+   :nth-child(N of …) selectors on .plg-event:has(); the handler now marks
+   the partner tick .co-tick directly. Same pixels, no :has() here. */
+.best-picks-section[data-section-id="placed-ledger"] .lstrip > .lstrip-t.co-tick,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip > .lstrip-t.co-tick {
   height: 13px;
   outline: 1px solid rgba(var(--lg-ink), 0.6);
   outline-offset: 1px;
@@ -38989,16 +38929,16 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    bets; on the parlay ledger, 1 AWAY → the one-away busts and the money
    chip → the staked slips. Outline on rows and cards (their free channel),
    in the chip's own lane. */
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-hedge:hover)    .plg-leg.is-hedge,
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc.hot:hover) .plg-leg.in-group,
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-near:hover)     .plp-parlay:has(.plg-status.near) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="hedge"]    .plg-leg.is-hedge,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="conchot"] .plg-leg.in-group,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="near"]     .plp-parlay:has(.plg-status.near) {
   outline: 1px solid rgba(var(--lg-warn), 0.75);
   outline-offset: -1px;
 }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-clv:hover)          .plg-leg:has(.plg-clv),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-record.pend:hover)  .plg-leg[data-outcome="pending"],
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-money:hover)        .plg-leg:has(.plc-money:not(.empty)),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-money:hover)        .plp-parlay:has(.plp-money:not(.empty)) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="evclv"]          .plg-leg:has(.plg-clv),
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="recpend"]  .plg-leg[data-outcome="pending"],
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="evmoney"]        .plg-leg:has(.plc-money:not(.empty)),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="evmoney"]        .plp-parlay:has(.plp-money:not(.empty)) {
   outline: 1px solid rgba(var(--lg-accent), 0.7);
   outline-offset: -1px;
 }
@@ -39006,71 +38946,10 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 /* ── L10 · A TICK LIGHTS ITS ROW ───────────────────────────────────────────
    The other direction of L1: pointing at tick N on the head strip outlines
    row N (slip N on the parlay ledger), so a run of red on the strip can be
-   read back to the legs that made it. Same generated index pairs. */
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(1):hover) .plg-ev-inner > .plg-leg:nth-child(1 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(2):hover) .plg-ev-inner > .plg-leg:nth-child(2 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(3):hover) .plg-ev-inner > .plg-leg:nth-child(3 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(4):hover) .plg-ev-inner > .plg-leg:nth-child(4 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(5):hover) .plg-ev-inner > .plg-leg:nth-child(5 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(6):hover) .plg-ev-inner > .plg-leg:nth-child(6 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(7):hover) .plg-ev-inner > .plg-leg:nth-child(7 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(8):hover) .plg-ev-inner > .plg-leg:nth-child(8 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(9):hover) .plg-ev-inner > .plg-leg:nth-child(9 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(10):hover) .plg-ev-inner > .plg-leg:nth-child(10 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(11):hover) .plg-ev-inner > .plg-leg:nth-child(11 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(12):hover) .plg-ev-inner > .plg-leg:nth-child(12 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(13):hover) .plg-ev-inner > .plg-leg:nth-child(13 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(14):hover) .plg-ev-inner > .plg-leg:nth-child(14 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(15):hover) .plg-ev-inner > .plg-leg:nth-child(15 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(16):hover) .plg-ev-inner > .plg-leg:nth-child(16 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(17):hover) .plg-ev-inner > .plg-leg:nth-child(17 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(18):hover) .plg-ev-inner > .plg-leg:nth-child(18 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(19):hover) .plg-ev-inner > .plg-leg:nth-child(19 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(20):hover) .plg-ev-inner > .plg-leg:nth-child(20 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(21):hover) .plg-ev-inner > .plg-leg:nth-child(21 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(22):hover) .plg-ev-inner > .plg-leg:nth-child(22 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(23):hover) .plg-ev-inner > .plg-leg:nth-child(23 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(24):hover) .plg-ev-inner > .plg-leg:nth-child(24 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(25):hover) .plg-ev-inner > .plg-leg:nth-child(25 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(26):hover) .plg-ev-inner > .plg-leg:nth-child(26 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(27):hover) .plg-ev-inner > .plg-leg:nth-child(27 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(28):hover) .plg-ev-inner > .plg-leg:nth-child(28 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(29):hover) .plg-ev-inner > .plg-leg:nth-child(29 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(30):hover) .plg-ev-inner > .plg-leg:nth-child(30 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(31):hover) .plg-ev-inner > .plg-leg:nth-child(31 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(32):hover) .plg-ev-inner > .plg-leg:nth-child(32 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(1):hover) .plg-ev-inner > .plp-parlay:nth-child(1 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(2):hover) .plg-ev-inner > .plp-parlay:nth-child(2 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(3):hover) .plg-ev-inner > .plp-parlay:nth-child(3 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(4):hover) .plg-ev-inner > .plp-parlay:nth-child(4 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(5):hover) .plg-ev-inner > .plp-parlay:nth-child(5 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(6):hover) .plg-ev-inner > .plp-parlay:nth-child(6 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(7):hover) .plg-ev-inner > .plp-parlay:nth-child(7 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(8):hover) .plg-ev-inner > .plp-parlay:nth-child(8 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(9):hover) .plg-ev-inner > .plp-parlay:nth-child(9 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(10):hover) .plg-ev-inner > .plp-parlay:nth-child(10 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(11):hover) .plg-ev-inner > .plp-parlay:nth-child(11 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(12):hover) .plg-ev-inner > .plp-parlay:nth-child(12 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(13):hover) .plg-ev-inner > .plp-parlay:nth-child(13 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(14):hover) .plg-ev-inner > .plp-parlay:nth-child(14 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(15):hover) .plg-ev-inner > .plp-parlay:nth-child(15 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(16):hover) .plg-ev-inner > .plp-parlay:nth-child(16 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(17):hover) .plg-ev-inner > .plp-parlay:nth-child(17 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(18):hover) .plg-ev-inner > .plp-parlay:nth-child(18 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(19):hover) .plg-ev-inner > .plp-parlay:nth-child(19 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(20):hover) .plg-ev-inner > .plp-parlay:nth-child(20 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(21):hover) .plg-ev-inner > .plp-parlay:nth-child(21 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(22):hover) .plg-ev-inner > .plp-parlay:nth-child(22 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(23):hover) .plg-ev-inner > .plp-parlay:nth-child(23 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(24):hover) .plg-ev-inner > .plp-parlay:nth-child(24 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(25):hover) .plg-ev-inner > .plp-parlay:nth-child(25 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(26):hover) .plg-ev-inner > .plp-parlay:nth-child(26 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(27):hover) .plg-ev-inner > .plp-parlay:nth-child(27 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(28):hover) .plg-ev-inner > .plp-parlay:nth-child(28 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(29):hover) .plg-ev-inner > .plp-parlay:nth-child(29 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(30):hover) .plg-ev-inner > .plp-parlay:nth-child(30 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(31):hover) .plg-ev-inner > .plp-parlay:nth-child(31 of .plp-parlay),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip > .lstrip-t:nth-child(32):hover) .plg-ev-inner > .plp-parlay:nth-child(32 of .plp-parlay) {
+   read back to the legs that made it. 440: same rewrite as L1 in reverse —
+   the handler marks row N .co-row rather than 64 generated selectors. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner > .plg-leg.co-row,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner > .plp-parlay.co-row {
   outline: 1px solid rgba(var(--lg-accent), 0.75);
   outline-offset: -1px;
 }
@@ -39163,14 +39042,14 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    387 L9 wired HEDGED, the hot concentration chip, CLV, the pending count
    and money. The rest: YOU n/m outlines the hits (green - it is the hit
    count), CASHED n/m the cashed slips, a cold FIGHTS chip the fight heads. */
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-record.good:hover) .plg-leg[data-outcome="hit"],
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-record.bad:hover)  .plg-leg[data-outcome="hit"],
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-record.good:hover) .plp-parlay[data-outcome="hit"],
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-record.bad:hover)  .plp-parlay[data-outcome="hit"] {
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="recgood"] .plg-leg[data-outcome="hit"],
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="recbad"]  .plg-leg[data-outcome="hit"],
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="recgood"] .plp-parlay[data-outcome="hit"],
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="recbad"]  .plp-parlay[data-outcome="hit"] {
   outline: 1px solid rgba(var(--lg-pos), 0.7);
   outline-offset: -1px;
 }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc:not(.hot):hover) .plg-leg.group-head {
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="conccool"] .plg-leg.group-head {
   outline: 1px solid rgba(var(--lg-accent), 0.6);
   outline-offset: -1px;
 }
@@ -39399,11 +39278,11 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    graded plate (every settled row), and the strip's +n overflow pill (the
    rows past the 32 the strip can show - the ones you cannot point at
    through a tick). */
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-legs:hover) .plg-leg:not(.plg-colhead),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-legs:hover) .plp-parlay,
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-settled.all:hover) .plg-leg:not(.plg-colhead):not([data-outcome="pending"]),
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.lstrip-more:hover) .plg-ev-inner > .plg-leg:nth-child(n+33 of .plg-leg:not(.plg-colhead)),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.lstrip-more:hover) .plg-ev-inner > .plp-parlay:nth-child(n+33 of .plp-parlay) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="evlegs"] .plg-leg:not(.plg-colhead),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="evlegs"] .plp-parlay,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="setall"] .plg-leg:not(.plg-colhead):not([data-outcome="pending"]),
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="stripmore"] .plg-ev-inner > .plg-leg:nth-child(n+33 of .plg-leg:not(.plg-colhead)),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="stripmore"] .plg-ev-inner > .plp-parlay:nth-child(n+33 of .plp-parlay) {
   outline: 1px solid rgba(var(--lg-accent), 0.6);
   outline-offset: -1px;
 }
@@ -39453,7 +39332,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    `≈0.2 CASH 0–1` is computed over the slips the model can price - the
    ones with a probability chip. Pointing at it outlines exactly those, so
    an unpriced slip is visibly outside the band. */
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-expect:hover) .plp-parlay:has(.plp-odds:not(.unpriced)) {
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="evexpect"] .plp-parlay:has(.plp-odds:not(.unpriced)) {
   outline: 1px solid rgba(var(--lg-accent), 0.7);
   outline-offset: -1px;
 }
@@ -39559,13 +39438,13 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    legs landed, rest open) and open in accent - and a part-graded plate
    outlines the rows already settled. Verified by injection; first live
    look Saturday. */
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-live > b.hit:hover)  .plp-parlay[data-outcome="hit"]  { outline: 1px solid rgba(var(--lg-pos), 0.75); outline-offset: -1px; }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-live > b.miss:hover) .plp-parlay[data-outcome="miss"] { outline: 1px solid rgba(var(--lg-neg), 0.75); outline-offset: -1px; }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-live > b.alive:hover) .plp-parlay[data-outcome="pending"]:has(.plp-mini.hit),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-ev-live > b:not(.hit):not(.miss):not(.alive):hover) .plp-parlay[data-outcome="pending"]:not(:has(.plp-mini.hit)) {
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="livehit"]  .plp-parlay[data-outcome="hit"]  { outline: 1px solid rgba(var(--lg-pos), 0.75); outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="livemiss"] .plp-parlay[data-outcome="miss"] { outline: 1px solid rgba(var(--lg-neg), 0.75); outline-offset: -1px; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="livealive"] .plp-parlay[data-outcome="pending"]:has(.plp-mini.hit),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="livedead"] .plp-parlay[data-outcome="pending"]:not(:has(.plp-mini.hit)) {
   outline: 1px solid rgba(var(--lg-accent), 0.75); outline-offset: -1px;
 }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-settled:not(.all):not(.none):hover) .plg-leg:not(.plg-colhead):not([data-outcome="pending"]) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="setpart"] .plg-leg:not(.plg-colhead):not([data-outcome="pending"]) {
   outline: 1px solid rgba(var(--lg-accent), 0.6); outline-offset: -1px;
 }
 
@@ -39654,10 +39533,10 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    outlines the slips it was summed from - amber for the exposure (money at
    risk), rose for the busts. */
 .best-picks-section[data-section-id="parlay-ledger"] .plp-exposure:has(.plp-expo-label:hover) .plp-expo { box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.3); }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-exposure:not(.plp-killers) > .plp-expo-label:hover) .plp-parlay[data-outcome="pending"]:has(.plp-money:not(.empty)) {
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expo"] .plp-parlay[data-outcome="pending"]:has(.plp-money:not(.empty)) {
   outline: 1px solid rgba(var(--lg-warn), 0.7); outline-offset: -1px;
 }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-killers > .plp-expo-label:hover) .plp-parlay[data-outcome="miss"] {
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="killers"] .plp-parlay[data-outcome="miss"] {
   outline: 1px solid rgba(var(--lg-neg), 0.7); outline-offset: -1px;
 }
 
@@ -40354,9 +40233,9 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    and back, slowly. Injected; first live look Saturday. Own reduced-
    motion guard. */
 @keyframes lg395-lid { 0%, 100% { border-bottom-color: rgba(var(--lg-accent), 0.32); } 50% { border-bottom-color: rgba(var(--lg-accent), 0.85); } }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed):has(.plg-status.alive) > .plg-ev-head { animation: lg395-lid 2.6s ease-in-out infinite; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed).ev-alive > .plg-ev-head { animation: lg395-lid 2.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plg-status.alive) > .plg-ev-head { animation: none !important; }
+  .best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-alive > .plg-ev-head { animation: none !important; }
 }
 
 /* ── L9 · SIGN-OFFS AND THE FOOT ANSWER THE POINTER ────────────────────────
@@ -40562,7 +40441,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    takes a dashed amber underline: caution, the record above may not be
    the record. */
 .best-picks-section[data-section-id="placed-ledger"] .plg-actual.has-flip { counter-increment: flip lflip; }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-actual.has-flip) .plg-ev-head .plg-ev-record:not(.board) {
+.best-picks-section[data-section-id="placed-ledger"] .plg-event.ev-flip .plg-ev-head .plg-ev-record:not(.board) {
   text-decoration: underline dashed rgba(var(--lg-warn), 0.85);
   text-underline-offset: 3px;
 }
@@ -40719,7 +40598,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    drops them and keeps what is true now - legs, fights, open, staked,
    hedged; slips, open, priced, shared, early, exposed. */
 .best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending .plg-ev-inner::after { content: 'TALLY · ' 'LEGS ' counter(row) ' · ' 'FIGHTS ' counter(fight) ' · ' 'OPEN ' counter(pend) ' · ' 'STAKED ' counter(staked) ' · ' 'HEDGED ' counter(hedged); }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(> .plg-ev-head > [class="plg-ev-record"]) .plg-ev-inner::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-recplain .plg-ev-inner::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed); }
 
 /* ── L3 · A CORRELATED PRICE SAYS SO ───────────────────────────────────────
    When two legs of a slip are in the same fight, the model's chance is a
@@ -40764,9 +40643,9 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"])):has(.plg-status.alive, .plg-status.dead):has(.plp-odds[title*="Same-fight correlation between these legs is priced"])::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'CASHED ' counter(cashed) ' · ' 'BUST ' counter(bust) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed) ' · ' 'KILLERS ' counter(killers) ' · ' 'CLOSE ' counter(close) ' · ' 'ALIVE ' counter(alive) ' · ' 'DEAD ' counter(dead) ' · ' 'CORRELATED ' counter(corr); }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.plp-parlay.is-void):has(.plg-status.alive, .plg-status.dead):has(.plp-odds[title*="Same-fight correlation between these legs is priced"])::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'CASHED ' counter(cashed) ' · ' 'BUST ' counter(bust) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed) ' · ' 'KILLERS ' counter(killers) ' · ' 'VOID ' counter(voidn) ' · ' 'ALIVE ' counter(alive) ' · ' 'DEAD ' counter(dead) ' · ' 'CORRELATED ' counter(corr); }
 .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner:has(.bps-stat.has-actual:is([title*="covered by 0."],[title*="covered by 0m"],[title*="covered by 1."],[title*="covered by 1m"],[title*="covered by 2."],[title*="covered by 2m"],[title*="short by 0."],[title*="short by 0m"],[title*="short by 1."],[title*="short by 1m"],[title*="short by 2."],[title*="short by 2m"]):not([title*="by 2.5"])):has(.plp-parlay.is-void):has(.plg-status.alive, .plg-status.dead):has(.plp-odds[title*="Same-fight correlation between these legs is priced"])::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'CASHED ' counter(cashed) ' · ' 'BUST ' counter(bust) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed) ' · ' 'KILLERS ' counter(killers) ' · ' 'CLOSE ' counter(close) ' · ' 'VOID ' counter(voidn) ' · ' 'ALIVE ' counter(alive) ' · ' 'DEAD ' counter(dead) ' · ' 'CORRELATED ' counter(corr); }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(> .plg-ev-head > [class="plg-ev-record"]) .plg-ev-inner:has(.plp-parlay.is-void)::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed) ' · ' 'VOID ' counter(voidn); }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(> .plg-ev-head > [class="plg-ev-record"]) .plg-ev-inner:has(.plp-odds[title*="Same-fight correlation between these legs is priced"])::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed) ' · ' 'CORRELATED ' counter(corr); }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(> .plg-ev-head > [class="plg-ev-record"]) .plg-ev-inner:has(.plp-parlay.is-void):has(.plp-odds[title*="Same-fight correlation between these legs is priced"])::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed) ' · ' 'VOID ' counter(voidn) ' · ' 'CORRELATED ' counter(corr); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-recplain .plg-ev-inner:has(.plp-parlay.is-void)::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed) ' · ' 'VOID ' counter(voidn); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-recplain .plg-ev-inner:has(.plp-odds[title*="Same-fight correlation between these legs is priced"])::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed) ' · ' 'CORRELATED ' counter(corr); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-recplain .plg-ev-inner:has(.plp-parlay.is-void):has(.plp-odds[title*="Same-fight correlation between these legs is priced"])::after { content: 'TALLY · ' 'SLIPS ' counter(slip) ' · ' 'OPEN ' counter(open) ' · ' 'PRICED ' counter(priced) ' · ' 'SHARED ' counter(sharedlegs) ' · ' 'EARLY ' counter(early) ' · ' 'EXPOSED ' counter(exposed) ' · ' 'VOID ' counter(voidn) ' · ' 'CORRELATED ' counter(corr); }
 
 /* ── L4 · THE CLOSE CALLS FIND EACH OTHER ──────────────────────────────────
    Pointing at one close-call mark outlines every other close call on the
@@ -40800,14 +40679,14 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    open row the ○ n chip; a fight's legs count the concentration chip; a
    priced slip the CASH · EV chip; a one-away slip the 1 AWAY chip. Ring
    in the outline channel, accent (chrome). */
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plc-money:not(.empty):is(:hover, :focus-visible)) .plg-ev-money,
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-money:not(.empty):is(:hover, :focus-visible)) .plg-ev-money,
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-leg.is-hedge:hover) .plg-ev-hedge,
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-clv:hover) .plg-ev-clv,
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-leg[data-outcome="pending"]:hover) .plg-ev-record.pend,
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-fight-n:hover) .plg-ev-conc,
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-odds:not(.unpriced):is(:hover, :focus-visible)) .plg-ev-expect,
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-head > .plg-status.near:hover) .plg-ev-near {
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="cellmoney"] .plg-ev-money,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="cellmoney"] .plg-ev-money,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="leghedge"] .plg-ev-hedge,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="legclv"] .plg-ev-clv,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="legpend"] .plg-ev-record.pend,
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="legfightn"] .plg-ev-conc,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="cellodds"] .plg-ev-expect,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="legnear"] .plg-ev-near {
   outline: 1px solid rgba(var(--lg-accent), 0.85);
   outline-offset: 1px;
 }
@@ -40817,7 +40696,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    flipped. Pointing at that chip already outlines the hits (388 L6); the
    flipped actuals now also bloom, so the eye lands on the row whose
    verdict may be wrong. Text-shadow only - no outline collision. */
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-head .plg-ev-record:not(.board):hover) .plg-actual.has-flip b { text-shadow: 0 0 8px rgba(var(--lg-warn), 0.95); color: rgb(var(--lg-warn)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event[data-hot~="recany"] .plg-actual.has-flip b { text-shadow: 0 0 8px rgba(var(--lg-warn), 0.95); color: rgb(var(--lg-warn)); }
 
 /* ── L10 · THE FEET CARRY THE NEW COUNTS AND THE MODEL ─────────────────────
    Placed foot: · n IN SLIPS · MODEL n WITH · n AGAINST · n ON; parlay foot:
@@ -40890,7 +40769,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    graded the date is still ahead. The plate takes the dashed grammar
    (384 L1) on top of the light: lit and dashed reads "next, not yet". */
 .best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending > .plg-ev-head .plg-ev-date,
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(> .plg-ev-head > [class="plg-ev-record"]) > .plg-ev-head .plg-ev-date {
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-recplain > .plg-ev-head .plg-ev-date {
   outline: 1px dashed rgba(var(--lg-accent), 0.7);
   outline-offset: 1px;
 }
@@ -40938,19 +40817,10 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 /* ── L7 · MAX n POINTS AT THE n-LEG FIGHTS ─────────────────────────────────
    The concentration chip says MAX n; its tooltip says "single fight holds
    n legs". Pointing at it outlines the group heads that hold exactly n
-   (the tag says "You hold n legs"), for n = 2..12. 387 L9 already sends
+   440: the chip carries data-maxn and each tag data-n, and the handler marks
+   the matching tags .co-fn — eleven tooltip-TEXT rules became one. 387 L9 sends
    the hot chip (n >= 4) to its rows; this is the exact pairing. */
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 2 legs"]:hover) .plg-fight-n[title^="You hold 2 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 3 legs"]:hover) .plg-fight-n[title^="You hold 3 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 4 legs"]:hover) .plg-fight-n[title^="You hold 4 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 5 legs"]:hover) .plg-fight-n[title^="You hold 5 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 6 legs"]:hover) .plg-fight-n[title^="You hold 6 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 7 legs"]:hover) .plg-fight-n[title^="You hold 7 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 8 legs"]:hover) .plg-fight-n[title^="You hold 8 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 9 legs"]:hover) .plg-fight-n[title^="You hold 9 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 10 legs"]:hover) .plg-fight-n[title^="You hold 10 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 11 legs"]:hover) .plg-fight-n[title^="You hold 11 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:has(.plg-ev-conc[title*="single fight holds 12 legs"]:hover) .plg-fight-n[title^="You hold 12 legs"] { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-fight-n.co-fn { color: rgb(var(--lg-accent)); text-shadow: 0 0 6px rgba(var(--lg-accent), 0.7); }
 
 /* ── L9 · SHARED LEGS FIND EACH OTHER ──────────────────────────────────────
    The ×n badge means this leg is in n slips on the card. Pointing at any
@@ -40964,7 +40834,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
 @media (prefers-contrast: more) {
   .best-picks-section[data-section-id="placed-ledger"] .plg-margin[title*="Inside two points"], .best-picks-section[data-section-id="parlay-ledger"] .bps-actual,
   .best-picks-section[data-section-id="parlay-ledger"] .plp-odds, .best-picks-section[data-section-id="parlay-ledger"] .plp-expo > b, .best-picks-section[data-section-id="placed-ledger"] .plg-ev-record { text-decoration-thickness: 2px; }
-  .best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending > .plg-ev-head .plg-ev-date, .best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(> .plg-ev-head > [class="plg-ev-record"]) > .plg-ev-head .plg-ev-date { outline-width: 2px; }
+  .best-picks-section[data-section-id="placed-ledger"] .plg-event.all-pending > .plg-ev-head .plg-ev-date, .best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-recplain > .plg-ev-head .plg-ev-date { outline-width: 2px; }
 }
 
 /* ═══ GLOW-UP 400 · SATURDAY (2026-09-17) ══════════════════════════════════
@@ -40992,8 +40862,8 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    open: the ratio is real and it is not final. The chip takes a dashed
    accent outline while anything on its card is still pending, and drops
    it the moment the card is fully graded. */
-.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.all-pending):has(.plg-leg[data-outcome="pending"]) > .plg-ev-head > .plg-ev-record:is(.good, .bad),
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(> .plg-ev-head > .plg-ev-record:is(.good, .bad)):has(.plp-parlay[data-outcome="pending"]) > .plg-ev-head > .plg-ev-record:is(.good, .bad) { outline: 1px dashed rgba(var(--lg-accent), 0.75); outline-offset: 1px; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.all-pending).ev-openleg > .plg-ev-head > .plg-ev-record:is(.good, .bad),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event.ev-recgraded.ev-openslip > .plg-ev-head > .plg-ev-record:is(.good, .bad) { outline: 1px dashed rgba(var(--lg-accent), 0.75); outline-offset: 1px; }
 
 /* ── L3 · THE RAIL SHOWS THE CARD THAT IS GRADING ──────────────────────────
    395 L5 dashes the newest tab while its card is all pending. Once the
@@ -41553,16 +41423,16 @@ body.bp-focus .bp-since { display: none !important; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell u[title*=" (9"]:not([title*=" (9%"]),
 .best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell u[title*=" (100%"] { text-decoration: underline dotted rgba(var(--lg-pos), 0.85); text-underline-offset: 2px; color: rgba(var(--lg-pos), 0.9); }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 2 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 3 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 4 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 5 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 6 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 7 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 8 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 9 of those"], .best-picks-section[data-section-id="parlay-ledger"] .plp-killer[title*="In 1"][title*=" of those"]:not([title*="In 1 of those"]) { outline: 1px dashed rgba(var(--lg-warn), 0.75); outline-offset: 1px; }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-p6:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-p6)) { opacity: 0.32; }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-p6:hover) .plp-parlay:has(.plp-head > .plp-book.bk-p6) { outline-color: rgba(var(--lg-accent), 0.6); }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-ud:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-ud)) { opacity: 0.32; }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-ud:hover) .plp-parlay:has(.plp-head > .plp-book.bk-ud) { outline-color: rgba(var(--lg-accent), 0.6); }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-pp:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-pp)) { opacity: 0.32; }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-pp:hover) .plp-parlay:has(.plp-head > .plp-book.bk-pp) { outline-color: rgba(var(--lg-accent), 0.6); }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-betr:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-betr)) { opacity: 0.32; }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-betr:hover) .plp-parlay:has(.plp-head > .plp-book.bk-betr) { outline-color: rgba(var(--lg-accent), 0.6); }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-dk:hover) .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-dk)) { opacity: 0.32; }
-.best-picks-section[data-section-id="parlay-ledger"] .plg-event:has(.plp-expo-book.bk-dk:hover) .plp-parlay:has(.plp-head > .plp-book.bk-dk) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expop6"] .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-p6)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expop6"] .plp-parlay:has(.plp-head > .plp-book.bk-p6) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expoud"] .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-ud)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expoud"] .plp-parlay:has(.plp-head > .plp-book.bk-ud) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expopp"] .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-pp)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expopp"] .plp-parlay:has(.plp-head > .plp-book.bk-pp) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expobetr"] .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-betr)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expobetr"] .plp-parlay:has(.plp-head > .plp-book.bk-betr) { outline-color: rgba(var(--lg-accent), 0.6); }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expodk"] .plp-parlay:not(.is-void):not(:has(.plp-head > .plp-book.bk-dk)) { opacity: 0.32; }
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event[data-hot~="expodk"] .plp-parlay:has(.plp-head > .plp-book.bk-dk) { outline-color: rgba(var(--lg-accent), 0.6); }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-killers > .plp-expo-label + .plp-killer { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.85), 0 0 10px -3px rgba(var(--lg-warn), 0.9); }
 .best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-ge4d:hover) ~ .lgr .plg-leg[data-timing="ge4d"]:not(.plg-colhead) { background-color: rgba(var(--lg-accent), 0.07); }
 .best-picks-section[data-section-id="placed-ledger"] .plg-breakdown:has(.plg-bd-cell.tm-ge4d:hover) ~ .lgr .plg-leg:not([data-timing="ge4d"]):not(.plg-colhead) { opacity: 0.45; }

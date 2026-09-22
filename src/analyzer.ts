@@ -18314,12 +18314,23 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const maxOnOneFight = Math.max(0, ...fightCount.values());
       const stackedFights = [...fightCount.values()].filter(n => n > 1).length;
       const concChip = fightsOnCard
-        ? `<span class="plg-ev-conc${maxOnOneFight >= 4 ? ' hot' : ''}" title="${e.legs.length} legs spread across ${fightsOnCard} fight${fightsOnCard === 1 ? '' : 's'}${stackedFights ? `, ${stackedFights} of which carry more than one position` : ', none of them stacked'}. Your deepest single fight holds ${maxOnOneFight} leg${maxOnOneFight === 1 ? '' : 's'} — that is ${Math.round((maxOnOneFight / e.legs.length) * 100)}% of this card riding on one result. Legs are already sorted by fight and share a lit spine, so a stack reads as one block.">${fightsOnCard} FIGHT${fightsOnCard === 1 ? '' : 'S'}${maxOnOneFight > 1 ? ` · MAX ${maxOnOneFight}` : ''}</span>`
+        // GLOW-UP 440 — data-maxn states the deepest fight's leg count that the
+        // tooltip already spells out in prose. It is what the MAX n ↔ "n legs"
+        // pairing reads; it used to be recovered by matching the tooltip TEXT
+        // from CSS (:has(.plg-ev-conc[title*="single fight holds 4 legs"])),
+        // eleven rules deep, and those eleven were part of what made a class
+        // toggle anywhere on the page cost 200ms of style recalc.
+        ? `<span class="plg-ev-conc${maxOnOneFight >= 4 ? ' hot' : ''}" data-maxn="${maxOnOneFight}" title="${e.legs.length} legs spread across ${fightsOnCard} fight${fightsOnCard === 1 ? '' : 's'}${stackedFights ? `, ${stackedFights} of which carry more than one position` : ', none of them stacked'}. Your deepest single fight holds ${maxOnOneFight} leg${maxOnOneFight === 1 ? '' : 's'} — that is ${Math.round((maxOnOneFight / e.legs.length) * 100)}% of this card riding on one result. Legs are already sorted by fight and share a lit spine, so a stack reads as one block.">${fightsOnCard} FIGHT${fightsOnCard === 1 ? '' : 'S'}${maxOnOneFight > 1 ? ` · MAX ${maxOnOneFight}` : ''}</span>`
         : '';
       // GLOW-UP 360 — per-card straight-bet totals. Parlay stakes live in the
       // parlay ledger; counting them here too would double-count the same money.
       let evLegStaked = 0, evLegNet = 0, evLegSettled = 0, evLegProj = 0, evLegSkipped = 0;
       let evClvBeat = 0, evClvTotal = 0;    // L4 - per-leg CLV was computed and only ever shown per leg
+      // GLOW-UP 440 — "does any row on this card carry a flipped verdict". The
+      // head's YOU chip takes a dashed amber underline from it. Stated here
+      // because the CSS used to ask .plg-event:has(.plg-actual.has-flip), and
+      // ANY :has() whose subject is .plg-event is what this pass is removing.
+      let evHasFlip = false;
       const sortedLegs = [...e.legs].sort((a, b) => {
         const ka = fightKeyOf(a.rec), kb = fightKeyOf(b.rec);
         if (ka !== kb) return ka < kb ? -1 : 1;
@@ -18419,6 +18430,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // So the signal is now ZERO-WIDTH: a class on the existing span, painted in
         // CSS, with the explanation on the title. No characters added to the cell.
         const driftCls = l.drift ? (l.drift.freshOutcome !== l.outcome ? ' has-flip' : ' has-drift') : '';
+        if (l.drift && l.drift.freshOutcome !== l.outcome) evHasFlip = true;   // 440, see above
         const driftTitle = l.drift
           ? (l.drift.freshOutcome !== l.outcome
               ? ` title="STORED VERDICT NO LONGER REPRODUCES. Frozen as ${String(l.outcome).toUpperCase()} at the ${l.actual}${unit} shown, but the archive now reads ${Math.round(l.drift.freshActual * 10) / 10}${unit}, which grades ${l.drift.freshOutcome.toUpperCase()} against your line of ${r.line}. The frozen verdict is what counts in the totals. WHICH NUMBER IS RIGHT IS NOT SETTLED — the archive won on the SS cases checked against UFCStats and LOST on the FP ones, so this row needs a look rather than an automatic correction."`
@@ -18468,7 +18480,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // GLOW-UP 309: the count rides the FIRST row of each group, so a fight you
         // are three legs deep on announces itself once instead of tagging every row.
         const groupTag = isGroupHead && nFight > 1
-          ? `<i class="plg-fight-n" title="You hold ${nFight} legs on this one fight. They share a duration and a pace, so they are not independent — an early finish, or a slow round, moves all ${nFight} together.">${nFight} legs</i>`
+          // GLOW-UP 440 — data-n is the same count the tag's own tooltip opens
+          // with; the MAX n chip finds its rows by this rather than by a
+          // [title^="You hold n legs"] prefix match (see .plg-ev-conc above).
+          ? `<i class="plg-fight-n" data-n="${nFight}" title="You hold ${nFight} legs on this one fight. They share a duration and a pace, so they are not independent — an early finish, or a slow round, moves all ${nFight} together.">${nFight} legs</i>`
           : '';
         // L10 — the hedge mark. The WORD goes in .plc-tag only when the fight
         // count is not already there (46px track; both would overflow it), the
@@ -18600,7 +18615,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // GLOW-UP 364 L4 — an event with nothing settled renders three empty
       // columns (ENTRY→CLOSE / ACTUAL / RESULT) and reads as broken rather than
       // as waiting. The class lets it say so.
-      return `<div class="plg-event${collapsed ? ' ev-collapsed' : ''}${evSettled === 0 ? ' all-pending' : ''}" data-ledger="placed" data-evkey="${e.evKey.replace(/"/g, '&quot;')}">
+      // GLOW-UP 440 — ev-flip / ev-openleg are the two structural facts the CSS
+      // used to ask .plg-event:has(…) for. Same facts, stated once at render.
+      return `<div class="plg-event${collapsed ? ' ev-collapsed' : ''}${evSettled === 0 ? ' all-pending' : ''}${evHasFlip ? ' ev-flip' : ''}${evSettledN < e.legs.length ? ' ev-openleg' : ''}" data-ledger="placed" data-evkey="${e.evKey.replace(/"/g, '&quot;')}">
         <button type="button" class="plg-ev-head" aria-expanded="${collapsed ? 'false' : 'true'}">
           <span class="plg-ev-caret" aria-hidden="true">▾</span>
           <span class="plg-ev-name">${e.evKey}</span>
@@ -19130,7 +19147,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const title = `Of the ${evOdds.length} pending slip${evOdds.length === 1 ? '' : 's'} the model can price on this card, it expects ${b.expect.toFixed(1)} to cash. 80% of simulated outcomes land between ${b.lo} and ${b.hi} — that band is wide on purpose: your slips share legs, so they cash and bust together, and a plain binomial would understate it.${b.ev == null ? '' : ` Expected P&L ${b.ev >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(b.ev))} over the ${b.priced} slip${b.priced === 1 ? '' : 's'} with both a stake and a TO WIN recorded${b.unpriced ? ` (${b.unpriced} without, excluded)` : ''}.`}${assumedSlips ? ` ${assumedSlips} of the priced slip${assumedSlips === 1 ? ' carries' : 's carry'} a leg taken at 50% because the model's read on it is a push (marked ~ on the slip).` : ''} Read it after the card: a result inside the band is variance; a result below it is the model being wrong, and that is the difference this chip exists to show.`;
         return `<span class="plg-ev-expect" title="${title.replace(/"/g, '&quot;')}">≈${b.expect.toFixed(1)} CASH <i>${b.lo}–${b.hi}</i>${evTxt}</span>`;
       })();
-      return `<div class="plg-event${collapsed ? ' ev-collapsed' : ''}" data-ledger="parlay" data-evkey="${e.evKey.replace(/"/g, '&quot;')}">
+      // GLOW-UP 440 — the three structural facts the CSS used to ask
+      // .plg-event:has(…) for. ev-recplain is the "all pending" record chip
+      // (recChip below renders a bare .plg-ev-record for it, which CSS was
+      // matching as [class="plg-ev-record"] — an exact-attribute test that
+      // broke the moment a class was added); ev-recgraded is CASHED n/m;
+      // ev-alive is "any slip still live", ev-openslip "any slip unsettled".
+      return `<div class="plg-event${collapsed ? ' ev-collapsed' : ''}${evSettledSlips ? ' ev-recgraded' : ' ev-recplain'}${evLive.alive > 0 ? ' ev-alive' : ''}${slipOutcomes.includes('pending') ? ' ev-openslip' : ''}" data-ledger="parlay" data-evkey="${e.evKey.replace(/"/g, '&quot;')}">
         <button type="button" class="plg-ev-head" aria-expanded="${collapsed ? 'false' : 'true'}">
           <span class="plg-ev-caret" aria-hidden="true">▾</span>
           <span class="plg-ev-name">${e.evKey}</span>
@@ -22143,8 +22166,158 @@ Save anyway?`)) return;
   // re-renders its rows on every settle pass, so per-node listeners would be
   // re-bound 149 times and leak the previous set. One listener per ledger survives
   // any re-render of its children.
+  // ── GLOW-UP 440 · the ledger's cross-highlights stop using :has() ──────────
+  // MEASURED, not guessed. With the archive open, ONE classList.add() on a
+  // single row plus a forced layout cost 200-900ms of style recalc. Deleting
+  // every :has() rule in the two ledgers took it to 0.2ms; bisecting those 249
+  // rules found that FORTY-FIVE carried all of it, and every one of the 45 has
+  // .plg-event as its :has() subject. The other 204 (.lgr:has, .plg-ev-inner:has,
+  // .plp-parlay:has, .plc-money:has …) measured 0ms each AND 0ms together, so
+  // they are left exactly as they are — this pass is not "remove :has()", it is
+  // "remove :has() from the one subject that pays for it".
+  //
+  // Why that subject: .plg-event wraps every row on a card, so Chrome marks it
+  // and its ancestors "affected by :has" and re-checks all 45 arguments over its
+  // whole subtree whenever anything inside changes. The flag propagates upward,
+  // so a class toggle in the DIGEST — 30,000 nodes away, in another panel —
+  // was paying for the placed ledger's hover highlights. That is why the cost
+  // showed up where nothing looked wrong.
+  //
+  // The replacement is 439's pattern, three ways:
+  //   · structural facts  → a class on .plg-event, set where the HTML is built
+  //                         (ev-flip / ev-openleg / ev-recplain / ev-recgraded /
+  //                          ev-alive / ev-openslip)
+  //   · hover facts       → data-hot, a TOKEN LIST matched with ~=, set below
+  //   · index pairing     → a class on the partner element, set below
+  // Same rules, same pixels. Re-measured after: 1ms.
+  //
+  // One listener per ledger, delegated, for the reason the click handler below
+  // already is: the rows re-render on every settle pass and per-node listeners
+  // would leak a set each time.
+  const bindLedgerHot = (lgr: HTMLElement): void => {
+    // [selector reached by closest(), token]. Order is cosmetic — the attribute
+    // is a set, and a rule reads one token out of it with ~=.
+    const HOT: ReadonlyArray<readonly [string, string]> = [
+      ['.plg-ev-hedge', 'hedge'],
+      ['.plg-ev-conc.hot', 'conchot'],
+      ['.plg-ev-conc:not(.hot)', 'conccool'],
+      ['.plg-ev-near', 'near'],
+      ['.plg-ev-clv', 'evclv'],
+      ['.plg-ev-record.pend', 'recpend'],
+      ['.plg-ev-record.good', 'recgood'],
+      ['.plg-ev-record.bad', 'recbad'],
+      ['.plg-ev-head .plg-ev-record:not(.board)', 'recany'],
+      ['.plg-ev-money', 'evmoney'],
+      ['.plg-ev-legs', 'evlegs'],
+      ['.plg-ev-settled.all', 'setall'],
+      ['.plg-ev-settled:not(.all):not(.none)', 'setpart'],
+      ['.plg-ev-expect', 'evexpect'],
+      ['.lstrip-more', 'stripmore'],
+      ['.plg-ev-live > b.hit', 'livehit'],
+      ['.plg-ev-live > b.miss', 'livemiss'],
+      ['.plg-ev-live > b.alive', 'livealive'],
+      ['.plg-ev-live > b:not(.hit):not(.miss):not(.alive)', 'livedead'],
+      ['.plp-exposure:not(.plp-killers) > .plp-expo-label', 'expo'],
+      ['.plp-killers > .plp-expo-label', 'killers'],
+      ['.plp-expo-book.bk-p6', 'expop6'],
+      ['.plp-expo-book.bk-ud', 'expoud'],
+      ['.plp-expo-book.bk-pp', 'expopp'],
+      ['.plp-expo-book.bk-betr', 'expobetr'],
+      ['.plp-expo-book.bk-dk', 'expodk'],
+      ['.plg-leg.is-hedge', 'leghedge'],
+      ['.plg-clv', 'legclv'],
+      ['.plg-leg[data-outcome="pending"]', 'legpend'],
+      ['.plg-fight-n', 'legfightn'],
+      ['.plp-head > .plg-status.near', 'legnear'],
+    ];
+    // These three were :is(:hover, :focus-visible) — a keyboard walk down the
+    // money column lit the head chip too, and that has to survive the rewrite.
+    const HOT_FOCUS: ReadonlyArray<readonly [string, string]> = [
+      ['.plc-money:not(.empty)', 'cellmoney'],
+      ['.plp-money:not(.empty)', 'cellmoney'],
+      ['.plp-odds:not(.unpriced)', 'cellodds'],
+    ];
+    let hotEv: HTMLElement | null = null;
+    let hotMarks: HTMLElement[] = [];
+    let hotSig = '';
+
+    const clearHot = (): void => {
+      for (const n of hotMarks) n.classList.remove('co-tick', 'co-row', 'co-fn');
+      hotMarks = [];
+      if (hotEv) hotEv.removeAttribute('data-hot');
+      hotEv = null; hotSig = '';
+    };
+
+    // The index pairs. Row N on the body and tick N on the head strip are fed by
+    // the same sorted list, so the pairing is positional — it used to be spelled
+    // out as 64 generated :nth-child(N of …) selectors in each direction.
+    // Returns [element, class] pairs WITHOUT touching the DOM, so the caller can
+    // compare them against what is already marked.
+    const pairFor = (ev: HTMLElement, t: HTMLElement): Array<[HTMLElement, string]> => {
+      const out: Array<[HTMLElement, string]> = [];
+      const inner = ev.querySelector<HTMLElement>('.plg-ev-inner');
+      const rowSel = ev.dataset.ledger === 'parlay' ? '.plp-parlay' : '.plg-leg:not(.plg-colhead)';
+      const ticks = Array.from(ev.querySelectorAll<HTMLElement>('.lstrip > .lstrip-t'));
+      const rows = inner ? Array.from(inner.querySelectorAll<HTMLElement>(`:scope > ${rowSel}`)) : [];
+      const row = t.closest<HTMLElement>(rowSel);
+      if (row && row.parentElement === inner) {
+        const i = rows.indexOf(row);
+        if (i >= 0 && ticks[i]) out.push([ticks[i], 'co-tick']);
+      }
+      const tick = t.closest<HTMLElement>('.lstrip > .lstrip-t');
+      if (tick && ev.contains(tick)) {
+        const i = ticks.indexOf(tick);
+        if (i >= 0 && rows[i]) out.push([rows[i], 'co-row']);
+      }
+      // MAX n ↔ the fights that hold n. Both numbers are now attributes.
+      const conc = t.closest<HTMLElement>('.plg-ev-conc');
+      if (conc && ev.contains(conc) && conc.dataset.maxn) {
+        ev.querySelectorAll<HTMLElement>(`.plg-fight-n[data-n="${conc.dataset.maxn}"]`)
+          .forEach(n => out.push([n, 'co-fn']));
+      }
+      return out;
+    };
+
+    const apply = (t: HTMLElement | null, focusOnly: boolean): void => {
+      const ev = t ? t.closest<HTMLElement>('.plg-event') : null;
+      if (!ev || !lgr.contains(ev)) { clearHot(); return; }
+      const toks: string[] = [];
+      if (!focusOnly) {
+        for (const [sel, tok] of HOT) { const h = t!.closest(sel); if (h && ev.contains(h)) toks.push(tok); }
+      }
+      for (const [sel, tok] of HOT_FOCUS) {
+        const h = t!.closest(sel);
+        if (h && ev.contains(h) && !toks.includes(tok)) toks.push(tok);
+      }
+      const s = toks.join(' ');
+      const pairs = focusOnly ? [] : pairFor(ev, t!);
+      // Compared by ELEMENT, not by token list: pointing at row 3 and at row 7
+      // both produce an empty token list and a different tick, and a signature
+      // built from the tokens alone would leave the first tick lit.
+      const sig = s + '|' + pairs.map(([n, c]) => c + ':' + Array.prototype.indexOf.call(
+        n.parentElement?.children || [], n)).join(',');
+      if (hotEv === ev && hotSig === sig) return;
+      if (hotEv && hotEv !== ev) clearHot();
+      for (const n of hotMarks) n.classList.remove('co-tick', 'co-row', 'co-fn');
+      hotMarks = pairs.map(([n, c]) => { n.classList.add(c); return n; });
+      hotEv = ev; hotSig = sig;
+      if (s) ev.setAttribute('data-hot', s); else ev.removeAttribute('data-hot');
+    };
+
+    lgr.addEventListener('pointerover', (e) => apply(e.target as HTMLElement, false));
+    lgr.addEventListener('pointerleave', () => clearHot());
+    // :focus-visible is asked of the element rather than reimplemented — the
+    // browser's own answer is the only one that matches what the CSS did.
+    lgr.addEventListener('focusin', (e) => {
+      const t = e.target as HTMLElement;
+      if (t && typeof t.matches === 'function' && t.matches(':focus-visible')) apply(t, true);
+    });
+    lgr.addEventListener('focusout', () => clearHot());
+  };
+
   container.querySelectorAll<HTMLElement>('.lgr[data-lgr]').forEach(lgr => {
     const ledgerId = lgr.dataset.lgr!;
+    bindLedgerHot(lgr);
     const syncAllBtn = () => {
       const anyOpen = Array.from(lgr.querySelectorAll<HTMLElement>('.plg-event'))
         .some(ev => !ev.classList.contains('ev-collapsed'));
