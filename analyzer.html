@@ -41619,12 +41619,8 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-stat { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 7px; border-radius: 4px; background: rgba(var(--lg-ink), 0.035); box-shadow: inset 0 0 0 1px rgba(var(--lg-ink), 0.06); line-height: 14px; }
 .dg-stat b { margin-right: 0; font-size: 10.5px; letter-spacing: 0; }
 .dg-stat i { margin-left: 1px; }
-.dg-stat:has(> b.pos) { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.22); background: rgba(var(--lg-pos), 0.045); }
-.dg-stat:has(> b.neg) { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.22); background: rgba(var(--lg-neg), 0.045); }
 .dg-stat[title^="Stake across"] { order: -1; padding: 2px 9px; }
 .dg-stat[title^="Stake across"] b { font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; }
-.dg-stat[title^="Stake across"]:has(> b.pos) { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.45); background: rgba(var(--lg-pos), 0.09); }
-.dg-stat[title^="Stake across"]:has(> b.neg) { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.45); background: rgba(var(--lg-neg), 0.09); }
 .dg-stat[title^="Legs the closing"] b + b { margin-left: 2px; }
 /* L2 · the killers strip, ranked */
 .dg-kchip { transition: box-shadow 140ms ease, opacity 140ms ease; }
@@ -41632,15 +41628,8 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-kchip[title*="as the only miss"] { outline: 1px dashed rgba(var(--lg-warn), 0.7); outline-offset: 1px; }
 .dg-kchip[title*="busted 1 slip"]:not([title*="as the only miss"]) { opacity: 0.7; }
 .dg-kchip:hover { opacity: 1; box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.95), 0 0 12px -3px rgba(var(--lg-warn), 1); }
-.dg:has(.dg-killers:hover) .dg-leg:not(:has(.dg-killer)) { opacity: 0.38; }
-.dg:has(.dg-killers:hover) .dg-leg:has(.dg-killer) .dg-killer { color: rgb(var(--lg-warn)); text-shadow: 0 0 8px rgba(var(--lg-warn), 0.55); }
 /* L3 · verdict on the outline channel */
 .dg-leg { outline: 1px solid transparent; outline-offset: -1px; border-radius: 3px; padding-left: 6px; padding-right: 4px; transition: opacity 140ms ease, outline-color 140ms ease, background-color 140ms ease; }
-.dg-leg.hit:has(.dg-board.against) { outline-color: rgba(var(--lg-pos), 0.55); outline-style: dashed; }
-.dg-leg.hit:has(.dg-board.against) .dg-board.against { color: rgb(var(--lg-pos)); font-weight: 700; }
-.dg-leg.miss:has(.dg-board.against) .dg-board.against { color: rgb(var(--lg-neg)); font-weight: 700; }
-.dg-leg.miss:has(.dg-killer) { background-image: linear-gradient(90deg, rgba(var(--lg-warn), 0.85) 0, rgba(var(--lg-warn), 0.85) 2px, transparent 2px); background-repeat: no-repeat; }
-.dg-leg.miss:has(.dg-killer[title*="as the ONLY miss"]) { background-image: linear-gradient(90deg, rgba(var(--lg-warn), 1) 0, rgba(var(--lg-warn), 1) 2px, transparent 2px), linear-gradient(90deg, transparent 0, transparent 3px, rgba(var(--lg-warn), 0.45) 3px, rgba(var(--lg-warn), 0.45) 4px, transparent 4px); }
 .dg-act em { display: inline-block; min-width: 3.2ch; text-align: left; }
 .dg-clv, .dg-board { padding: 0 4px; border-radius: 3px; line-height: 13px; }
 .dg-clv.pos { background: rgba(var(--lg-pos), 0.07); }
@@ -41663,15 +41652,6 @@ body.bp-focus .bp-since { display: none !important; }
 .dg.dg-seen .dg-title { color: rgba(var(--lg-accent), 0.7); }
 .dg.dg-seen .dg-ack { background: transparent; border-color: rgba(var(--lg-accent), 0.25); color: rgba(var(--lg-accent), 0.8); }
 /* L5 · head stat hover → cohort rows */
-.dg:has(.dg-stat[title^="Placed legs"]:hover) .dg-leg:not(.hit) { opacity: 0.38; }
-.dg:has(.dg-stat[title^="Placed legs"]:hover) .dg-leg.hit { background-color: rgba(var(--lg-accent), 0.07); }
-.dg:has(.dg-stat[title^="Slips that"]:hover) .dg-leg:not(:has(.dg-killer)) { opacity: 0.38; }
-.dg:has(.dg-stat[title^="Slips that"]:hover) .dg-leg:has(.dg-killer) { background-color: rgba(var(--lg-accent), 0.07); }
-.dg:has(.dg-stat[title^="Legs where the line"]:hover) .dg-leg:not(:has(.dg-clv.pos)) { opacity: 0.38; }
-.dg:has(.dg-stat[title^="Legs where the line"]:hover) .dg-leg:has(.dg-clv.pos) { background-color: rgba(var(--lg-accent), 0.07); }
-.dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:not(:has(.dg-board)) { opacity: 0.38; }
-.dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:has(.dg-board) { background-color: rgba(var(--lg-accent), 0.07); }
-.dg:has(.dg-stat:hover) .dg-stat:not(:hover) { opacity: 0.55; }
 .dg-stat { transition: opacity 140ms ease; }
 
 /* ═══ GLOW-UP 404 · LINE MOVERS × MY POSITIONS, THE VISUAL PASS (2026-09-18) ══
@@ -41991,8 +41971,6 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-bet.st-ctrl em, .dg-bet.st-kd em, .dg-bet.st-ko em, .dg-bet.st-sub em { color: var(--stat-ctrl); }
 /* L5 · CLOSE rows + the CLOSE cohort hover */
 .dg-leg.close .dg-act em { text-decoration: underline dotted currentColor; text-underline-offset: 2px; }
-.dg:has(.dg-stat[title^="Legs decided"]:hover) .dg-leg:not(.close) { opacity: 0.38; }
-.dg:has(.dg-stat[title^="Legs decided"]:hover) .dg-leg.close { background-color: rgba(var(--lg-accent), 0.07); }
 /* L6 · WITH · AGAINST verdict */
 .dg-stat.override-paid { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.45); background: rgba(var(--lg-pos), 0.06); }
 .dg-stat.override-paid b + b { color: rgb(var(--lg-pos)); }
@@ -42355,9 +42333,6 @@ body.bp-focus .bp-since { display: none !important; }
 .dg.filtered .dg-grp, .dg.filtered .dg-read { opacity: 0.55; }
 /* L3 · head bars */
 .dg-stat.has-bar { background-image: linear-gradient(90deg, rgba(var(--lg-ink), 0.18) 0, rgba(var(--lg-ink), 0.18) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat; }
-.dg-stat.has-bar:has(> b.pos) { background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.6) 0, rgba(var(--lg-pos), 0.6) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); }
-.dg-stat.has-bar:has(> b.neg) { background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.6) 0, rgba(var(--lg-neg), 0.6) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); }
-.dg-stat.has-bar:has(> b.pos), .dg-stat.has-bar:has(> b.neg) { background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat; }
 /* L5 · opponent */
 .dg-opp { margin-left: 5px; font-family: 'JetBrains Mono', monospace; font-size: 8px; font-weight: 500; letter-spacing: 0.02em; color: var(--text3); }
 .dg.dense .dg-opp { display: none; }
@@ -42462,7 +42437,6 @@ body.bp-focus .bp-since { display: none !important; }
 .dg.filtered .dg-slip:not(.f-on) { opacity: 0.45; }
 .dg-facet[data-facet="ssize"], .dg-facet[data-facet="sbook"] { order: -1; }
 /* L5 · head SLIPS stat hover */
-.dg:has(.dg-stat[title^="Slips that"]:hover) .dg-slip { opacity: 1; box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6); }
 /* L9 · rail slips */
 .dg-card s { text-decoration: none; margin-left: 3px; font-size: 7.5px; letter-spacing: 0.02em; color: var(--text3); }
 
@@ -42640,10 +42614,6 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-killer { cursor: pointer; }
 .dg-killer:hover { text-decoration: underline dotted currentColor; text-underline-offset: 2px; }
 /* L10 · one-away hover */
-.dg:has(.dg-stat[title^="Slips that"] i:hover) .dg-slip:not(.near) { opacity: 0.35; }
-.dg:has(.dg-stat[title^="Slips that"] i:hover) .dg-slip.near { opacity: 1; box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.9), 0 0 10px -3px rgba(var(--lg-warn), 0.9); }
-.dg:has(.dg-stat[title^="Slips that"] i:hover) .dg-leg:not(:has(.dg-killer.sole)) { opacity: 0.38; }
-.dg:has(.dg-stat[title^="Slips that"] i:hover) .dg-leg:has(.dg-killer.sole) { background-color: rgba(var(--lg-warn), 0.08); }
 .dg-stat[title^="Slips that"] i { cursor: help; }
 
 /* ═══ GLOW-UP 421 · THE DIGEST, FOURTEENTH PASS (2026-09-20) ═════════════════
@@ -42999,8 +42969,6 @@ body.bp-focus .bp-since { display: none !important; }
    L10 shift-click a killer chip narrows an existing filter instead of
        replacing it. */
 /* L1 · L8 · CLOSE head stat */
-.dg:has(.dg-stat[title^="Legs decided"]:hover) .dg-leg:not(.close) { opacity: 0.38; }
-.dg:has(.dg-stat[title^="Legs decided"]:hover) .dg-leg.close { background-color: rgba(var(--lg-accent), 0.07); }
 .dg-stat.f-on { box-shadow: inset 0 0 0 1px rgb(var(--lg-accent)); }
 /* L2 · thin cells */
 .dg:not(.show-thin) .dg-facet:not(.all-thin) .dg-cell.thin { display: none; }
@@ -43039,10 +43007,6 @@ body.bp-focus .bp-since { display: none !important; }
 .dg-slip s.dg-miss-leg { cursor: pointer; }
 .dg-slip s.dg-miss-leg:hover { text-decoration: underline dotted; color: rgb(var(--lg-accent)); }
 /* L5 · L6 · head-stat hovers */
-.dg:has(.dg-stat[title^="Stake across"]:hover) .dg-leg:not(:has(.dg-money)) { opacity: 0.38; }
-.dg:has(.dg-stat[title^="Stake across"]:hover) .dg-leg:has(.dg-money) { background-color: rgba(var(--lg-accent), 0.07); }
-.dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:not(:has(.dg-board)) { opacity: 0.38; }
-.dg:has(.dg-stat[title^="Legs the closing"]:hover) .dg-leg:has(.dg-board) { background-color: rgba(var(--lg-accent), 0.07); }
 
 /* ═══ GLOW-UP 432 · THE DIGEST, TWENTY-FIFTH PASS (2026-09-21) ═══════════════
    Twenty levels, JS + CSS.
@@ -43163,7 +43127,6 @@ body.bp-focus .bp-since { display: none !important; }
 .dg.filtered .dg-kchip.f-has:not(.f-on) { opacity: 0.9; }
 /* L13 · legs kept per cell */
 .dg-cell i.in { font-style: normal; margin-left: 2px; font-size: 7.5px; font-weight: 800; color: rgb(var(--lg-accent)); }
-.dg.filtered .dg-cell:not(.f-on):has(i.in:not(:empty)) { opacity: 0.7; }
 /* L20 · the summary is a click */
 .dg-killers .dg-ksum { cursor: pointer; }
 .dg-killers .dg-ksum:hover { color: var(--text); }
@@ -43316,6 +43279,99 @@ body.bp-focus .bp-since { display: none !important; }
 .dg.filtered .dg-facets-head u { cursor: pointer; }
 /* L18 · focus ring */
 .dg-cell:focus-visible { outline: 1px solid rgb(var(--lg-accent)); outline-offset: 1px; }
+
+/* ═══ GLOW-UP 439 · THE DIGEST, THIRTY-SECOND PASS (2026-09-22) ══════════════
+   Twenty levels, JS + CSS — the comparison, finished; % mode, finished.
+   L1  under a comparison a cell's trend token carries the other card's number.
+   L2  v toggles the comparison with the card before (or leaves it).
+   L3  slip chips and killer chips take keyboard focus; Enter clicks.
+   L4  the margin token's tooltip names the other unit.
+   L5  % mode converts the CLOSE / WIDE dividers' avg.
+   L6  % mode converts the clv tokens.
+   L7  % mode drives the row bars.
+   L8  THE READ: the widest edge and the deepest miss by average share of
+       the line (3+ legs).
+   L9  CONTEXT: doubled picks — the same fighter, side and stat on 2+ books.
+   L10 shift-click a facet label folds that row; remembered.
+   L11 ctrl+alt-click CSV downloads JSON of the legs and slips.
+   L12 the digest times itself (window.__dgPerf).
+   L13 the KEYS line gains v.
+   L14 LEGS carries the compared rate.
+   L15 SLIPS carries the compared rate.
+   L16 the money stat carries the compared net.
+   L17 CLOSE carries the compared count.
+   L18 the legend names the comparison tokens, ×2 and the folds.
+   L19 a column's avg carries the compared column's avg.
+   L20 a row's ×2 token marks a doubled pick; click keeps every doubled leg. */
+/* L1 · L14–L17 · L19 · the other card's number */
+.dg-cell u s.was, .dg-stat s.was, .dg-sub .dg-was { text-decoration: none; margin-left: 4px; font-size: 7.5px; font-weight: 600; color: var(--text3); letter-spacing: 0.04em; }
+.dg-stat s.was.pos { color: rgba(var(--lg-pos), 0.8); }
+.dg-stat s.was.neg { color: rgba(var(--lg-neg), 0.8); }
+/* L3 · focus */
+.dg-slip:focus-visible, .dg-kchip:focus-visible { outline: 1px solid rgb(var(--lg-accent)); outline-offset: 1px; }
+/* L10 · folded facet row */
+.dg-facet.row-folded > .dg-cell, .dg-facet.row-folded > .dg-thin-more { display: none; }
+.dg-facet.row-folded > .dg-facet-lbl { opacity: 0.55; }
+.dg-facet.row-folded > .dg-facet-lbl::after { content: ' ▸'; }
+/* L20 · doubled pick */
+.dg-leg .dg-dup { order: 3; font-size: 7.5px; font-weight: 800; letter-spacing: 0.04em; color: var(--text3); border: 1px dashed rgba(255,255,255,0.14); border-radius: 999px; padding: 0 5px; cursor: pointer; }
+.dg-leg .dg-dup:hover { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), 0.5); }
+.dg.dense .dg-dup { display: none; }
+
+/* ═══ GLOW-UP 439 L12 · the digest's :has() rules, rewritten ═════════════════
+   Thirty-seven `:has()` rules lived on the digest — most of them
+   `.dg:has(<something>:hover) …` on the ROOT. Chrome re-evaluates a root-level
+   :has() on every class change inside the subtree, so a single row lighting on
+   hover cost ~900ms of style recalc; with the rules deleted the same toggle
+   cost 20ms. The facts they read are now render-time attributes and classes
+   (data-killer, data-sole, data-board, data-hasmoney, data-clv, .close,
+   .st-pos/.st-neg on the stats, .has-in on cells) and the hover states are
+   root classes set from JS (hl-legs, hl-slips, hl-clv, hl-board, hl-close,
+   hl-money, hl-near, hl-killers, hl-stat). */
+.dg-stat.st-pos { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.22); background: rgba(var(--lg-pos), 0.045); }
+.dg-stat.st-neg { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.22); background: rgba(var(--lg-neg), 0.045); }
+.dg-stat[title^="Stake across"].st-pos { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.45); background: rgba(var(--lg-pos), 0.09); }
+.dg-stat[title^="Stake across"].st-neg { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.45); background: rgba(var(--lg-neg), 0.09); }
+.dg-stat.has-bar.st-pos { background-image: linear-gradient(90deg, rgba(var(--lg-pos), 0.6) 0, rgba(var(--lg-pos), 0.6) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); }
+.dg-stat.has-bar.st-neg { background-image: linear-gradient(90deg, rgba(var(--lg-neg), 0.6) 0, rgba(var(--lg-neg), 0.6) calc(var(--r, 0) * 100%), transparent calc(var(--r, 0) * 100%)); }
+.dg-stat.has-bar.st-pos, .dg-stat.has-bar.st-neg { background-size: 100% 2px; background-position: 0 100%; background-repeat: no-repeat; }
+.dg.hl-killers .dg-leg:not([data-killer="1"]) { opacity: 0.38; }
+.dg.hl-killers .dg-leg[data-killer="1"] .dg-killer { color: rgb(var(--lg-warn)); text-shadow: 0 0 8px rgba(var(--lg-warn), 0.55); }
+.dg-leg.hit[data-board="against"] { outline-color: rgba(var(--lg-pos), 0.55); outline-style: dashed; }
+.dg-leg.hit[data-board="against"] .dg-board.against { color: rgb(var(--lg-pos)); font-weight: 700; }
+.dg-leg.miss[data-board="against"] .dg-board.against { color: rgb(var(--lg-neg)); font-weight: 700; }
+.dg-leg.miss[data-killer="1"] { background-image: linear-gradient(90deg, rgba(var(--lg-warn), 0.85) 0, rgba(var(--lg-warn), 0.85) 2px, transparent 2px); background-repeat: no-repeat; }
+.dg-leg.miss[data-sole="1"] { background-image: linear-gradient(90deg, rgba(var(--lg-warn), 1) 0, rgba(var(--lg-warn), 1) 2px, transparent 2px), linear-gradient(90deg, transparent 0, transparent 3px, rgba(var(--lg-warn), 0.45) 3px, rgba(var(--lg-warn), 0.45) 4px, transparent 4px); }
+.dg.hl-legs .dg-leg:not(.hit) { opacity: 0.38; }
+.dg.hl-legs .dg-leg.hit { background-color: rgba(var(--lg-accent), 0.07); }
+.dg.hl-slips .dg-leg:not([data-killer="1"]) { opacity: 0.38; }
+.dg.hl-slips .dg-leg[data-killer="1"] { background-color: rgba(var(--lg-accent), 0.07); }
+.dg.hl-slips .dg-slip { opacity: 1; box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), 0.6); }
+.dg.hl-clv .dg-leg:not([data-clv="beat"]) { opacity: 0.38; }
+.dg.hl-clv .dg-leg[data-clv="beat"] { background-color: rgba(var(--lg-accent), 0.07); }
+.dg.hl-board .dg-leg[data-board="off"] { opacity: 0.38; }
+.dg.hl-board .dg-leg[data-board="with"], .dg.hl-board .dg-leg[data-board="against"] { background-color: rgba(var(--lg-accent), 0.07); }
+.dg.hl-close .dg-leg:not(.close) { opacity: 0.38; }
+.dg.hl-close .dg-leg.close { background-color: rgba(var(--lg-accent), 0.07); }
+.dg.hl-money .dg-leg:not([data-hasmoney="1"]) { opacity: 0.38; }
+.dg.hl-money .dg-leg[data-hasmoney="1"] { background-color: rgba(var(--lg-accent), 0.07); }
+.dg.hl-near .dg-slip:not(.near) { opacity: 0.35; }
+.dg.hl-near .dg-slip.near { opacity: 1; box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), 0.9), 0 0 10px -3px rgba(var(--lg-warn), 0.9); }
+.dg.hl-near .dg-leg:not([data-sole="1"]) { opacity: 0.38; }
+.dg.hl-near .dg-leg[data-sole="1"] { background-color: rgba(var(--lg-warn), 0.08); }
+.dg.hl-stat .dg-stat:not(:hover) { opacity: 0.55; }
+.dg.filtered .dg-cell:not(.f-on).has-in { opacity: 0.7; }
+
+/* ═══ GLOW-UP 439 L12b · NOT SHIPPED — measured only ════════════════════════
+   Measured on the archive: a single class toggle inside the digest costs
+   ~260ms of style recalc because 123 `.plg-*:has(...)` rules re-evaluate
+   across the two ledgers' 11.5k nodes on every change; with the ledger
+   bodies `content-visibility: auto` the same toggle is 36ms, and with every
+   :has() rule deleted, 6ms. content-visibility on sections was REVERTED on
+   2026-09-17 (archive body painted blank in real Chrome — see the PERF note
+   above), so it is not re-enabled here without a visible-pane paint check.
+   The real fix is the ledgers' :has() rules rewritten to render-time
+   classes, as the digest's thirty-seven were in this pass. */
 
 </style>
 </head>
