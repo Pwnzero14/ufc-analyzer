@@ -43243,6 +43243,141 @@ body.bp-focus .bp-since { display: none !important; }
    The real fix is the ledgers' :has() rules rewritten to render-time
    classes, as the digest's thirty-seven were in this pass. */
 
+/* ═══ GLOW-UP 441 · THE TWELVE SMALL ARCHIVE PANELS (2026-09-22) ═══════════
+   The digest has had thirty-two passes and the two ledgers most of forty; the
+   twelve panels around them have had none. They are 6k of text against the
+   ledgers' 40k, and it showed: three leaderboards ranked on raw rate so every
+   row read 100% off two fights, a chart drawn on one scale across four
+   different units, a heading that asked a question its rows never answered.
+   Ten levels, all of them a panel being made to say what it means. No new
+   pseudo-elements taken. */
+
+/* ── L2/L3/L4 · the roster hit-rate boards ────────────────────────────────
+   The rank cell is now the Wilson floor and the observed rate moved into the
+   sub-line, so the big number is the defendable one. The spine above the rows
+   carries the roster aggregate the header quotes; .rt-nosep fires when the
+   board's floors cannot separate and the order is therefore arbitrary. */
+.rt-spine {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 14px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.rt-spine-bar {
+  flex: 0 0 84px; height: 4px; border-radius: 2px;
+  background: rgba(255,255,255,0.07); overflow: hidden;
+}
+.rt-spine-bar > i { display: block; height: 100%; border-radius: 2px; opacity: 0.85; }
+.rt-spine-txt {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px; letter-spacing: 0.04em; color: var(--text4);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rt-spine-txt b { font-weight: 700; }
+
+.rt-nosep {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px; letter-spacing: 0.05em;
+  color: var(--gold);
+  padding: 5px 14px;
+  background: rgba(240,180,40,0.05);
+  border-bottom: 1px solid rgba(240,180,40,0.18);
+}
+
+/* The floor is the ranked number, so it takes the weight the raw rate used to
+   have; .best-pick-rank is 10px muted by default and that is too quiet for the
+   one figure the row is sorted on. */
+.best-pick-rank.rt-floor { font-size: 11px; font-weight: 700; }
+.best-pick-reason .rt-raw { font-weight: 700; color: var(--text3); }
+.rt-thinmark {
+  font-style: normal;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--gold);
+  border: 1px solid rgba(240,180,40,0.28);
+  border-radius: 3px; padding: 0 3px; margin-left: 4px;
+}
+/* A thin row is not wrong, it is unresolved — dimmed, not struck.
+   !important, and MEASURED rather than assumed: .best-pick-row carries FOUR
+   stacked enter animations (g103-pick-enter, bestPickSlideIn, bpRowSlide,
+   bp-row-enter), every one of them `both`, and an animation's fill value beats
+   a plain declaration. Read back after finishing the animation by hand the rule
+   gave 1, not 0.72 — the same trap the roadmap already records. */
+.best-pick-row.rt-thin { opacity: 0.72 !important; }
+.best-pick-row.rt-thin:hover { opacity: 1 !important; }
+
+/* ── L6 · the over/under read on the AI accuracy badges ───────────────────
+   Both sides were printed and the subtraction was left to the reader. */
+.asb-read {
+  display: inline-block; margin-top: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px; font-weight: 700; letter-spacing: 0.07em;
+  border-radius: 3px; padding: 1px 5px;
+}
+.asb-read.un { color: var(--green); background: rgba(38,208,124,0.10); border: 1px solid rgba(38,208,124,0.26); }
+.asb-read.ov { color: var(--gold);  background: rgba(240,180,40,0.10); border: 1px solid rgba(240,180,40,0.26); }
+
+/* ── L7 · the empty-shell event row ───────────────────────────────────────
+   Kept, because this row carries the only ✕ that can delete the event. It
+   reads as a shell with an action rather than as a card that scored nothing. */
+.event-row.evr-empty { opacity: 0.5; }
+.event-row.evr-empty:hover { opacity: 0.85; }
+.event-row.evr-empty .best-pick-name { color: var(--text3); font-weight: 500; }
+.evr-chip.evr-ghost {
+  color: rgba(240,180,40,0.75);
+  border-color: rgba(240,180,40,0.25);
+  background: rgba(240,180,40,0.05);
+}
+.event-row:hover .evr-chip.evr-ghost { color: var(--gold); border-color: rgba(240,180,40,0.45); }
+
+/* ── L8 · per-stat scale on the bias chart ────────────────────────────────
+   Four stats, four units. The ± states each row's own full-width value so two
+   rows are not read as comparable. */
+.bcs-stat {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  font-size: 10px; font-weight: 700; color: var(--text);
+  min-width: 30px; padding-top: 1px;
+}
+.bcs-scale {
+  font-style: normal;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px; font-weight: 500; color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+/* ── L9 · the closest book, marked and ranked ─────────────────────────────
+   The heading promised "which book's pricing the model already matches" over
+   rows sorted alphabetically. ✦ marks the per-stat leader. */
+.plbt-bcell.best { color: var(--text2); }
+.plbt-bcell.best b { color: var(--green); }
+.plbt-bcell.best::after {
+  content: '\2726';
+  margin-left: 3px; font-size: 8px; color: var(--green); opacity: 0.85;
+}
+.plbt-lead {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px; font-weight: 700; color: var(--green);
+  background: rgba(38,208,124,0.10); border: 1px solid rgba(38,208,124,0.25);
+  border-radius: 3px; padding: 0 3px; margin-left: 5px;
+}
+.plbt-bkey {
+  font-style: normal; float: right;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px; color: var(--green); opacity: 0.7; letter-spacing: 0.04em;
+}
+
+/* ── L10 · the worst credible calibration band ────────────────────────────
+   The score is a sample-weighted average, so a band can be twenty points off
+   and still average into "Excellent". Sits directly under the verdict. */
+.cal-worst {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; letter-spacing: 0.03em;
+  border-radius: 4px; padding: 4px 8px; margin: 0 0 9px;
+  border-left: 2px solid;
+}
+.cal-worst b { font-weight: 700; }
+.cal-worst.over  { color: #ffb4c2; background: rgba(255,91,120,0.07); border-left-color: rgba(255,91,120,0.6); }
+.cal-worst.under { color: #9fe8c2; background: rgba(38,208,124,0.07); border-left-color: rgba(38,208,124,0.6); }
+
 </style>
 </head>
 <body>

@@ -17208,24 +17208,73 @@ placedLegs = []) {
       </div>`;
         };
         const cards = ['SS', 'TD', 'FP'].map(k => cell(k, bt.byStat[k], bt.vsResult[k])).join('');
-        // Per-book rows: which book's pricing the model is closest to.
+        // ── GLOW-UP 441 L9 · the panel answers its own heading ───────────────────
+        // "MAE / bias per book — which book's pricing the model already matches"
+        // is a question, and the rows under it were sorted ALPHABETICALLY, with no
+        // mark anywhere on the answer. Reading it meant scanning fifteen numbers
+        // across five rows and doing the comparison by eye, every time — for a
+        // heading that had already promised to have done it.
+        //
+        // MAE within one stat IS comparable across books (same stat, same unit,
+        // same archived population), so the closest book per stat is a fact the
+        // panel can simply state. Rows now sort by how many stats they lead, then
+        // by mean rank across the stats they have; the leading cell is marked.
         const books = Object.keys(bt.byBook).sort();
-        const bookRows = books.map(b => {
-            const cells = ['SS', 'TD', 'FP'].map(k => {
+        const STATS_BT = ['SS', 'TD', 'FP'];
+        const bestBookFor = {};
+        for (const k of STATS_BT) {
+            let win = null, wv = Infinity;
+            for (const b of books) {
                 const c = bt.byBook[b][k];
-                return `<span class="plbt-bcell">${k} ${c && c.n ? `<b>${f(c.mae)}</b> <i>${c.bias >= 0 ? '+' : ''}${f(c.bias)}</i>` : '—'}</span>`;
+                if (c && c.n && Number.isFinite(c.mae) && c.mae < wv) {
+                    wv = c.mae;
+                    win = b;
+                }
+            }
+            bestBookFor[k] = win;
+        }
+        // Mean rank over the stats a book actually has, so a book missing FP is not
+        // rewarded for the gap (it ranks on SS and TD alone) nor punished as last.
+        const bookScore = (b) => {
+            let leads = 0, rankSum = 0, rankN = 0;
+            for (const k of STATS_BT) {
+                const c = bt.byBook[b][k];
+                if (!c || !c.n || !Number.isFinite(c.mae))
+                    continue;
+                if (bestBookFor[k] === b)
+                    leads++;
+                const better = books.filter(o => {
+                    const oc = bt.byBook[o][k];
+                    return oc && oc.n && Number.isFinite(oc.mae) && oc.mae < c.mae;
+                }).length;
+                rankSum += better;
+                rankN++;
+            }
+            return { leads, rank: rankN ? rankSum / rankN : 99 };
+        };
+        const bookRows = books
+            .map(b => ({ b, s: bookScore(b) }))
+            .sort((x, y) => y.s.leads - x.s.leads || x.s.rank - y.s.rank || x.b.localeCompare(y.b))
+            .map(({ b, s }) => {
+            const cells = STATS_BT.map(k => {
+                const c = bt.byBook[b][k];
+                const lead = bestBookFor[k] === b && c && c.n;
+                return `<span class="plbt-bcell${lead ? ' best' : ''}"${lead ? ` title="Closest ${k} pricing to the model of any book here (MAE ${f(c.mae)} over n=${c.n}). Not a verdict on the book — it means the model and this book currently disagree least about ${k}, so a disagreement HERE is the one worth a second look."` : ''}>${k} ${c && c.n ? `<b>${f(c.mae)}</b> <i>${c.bias >= 0 ? '+' : ''}${f(c.bias)}</i>` : '—'}</span>`;
             }).join('');
+            const leadTag = s.leads
+                ? `<span class="plbt-lead" title="Closest of the ${books.length} books on ${s.leads} of the three stats.">×${s.leads}</span>`
+                : '';
             // MODEL v41: what this book is expected to POST, on its own grid — .5 for
             // SS/TD everywhere, but .99 on Underdog FP and .55 on PrizePicks FP.
             const g = cal.grids[b] || {};
             const gridTxt = ['SS', 'TD', 'Fantasy'].map(p => g[p] != null ? `${p === 'Fantasy' ? 'FP' : p} .${String(Math.round(g[p] * 100)).padStart(2, '0')}` : null)
                 .filter(Boolean).join(' · ');
-            return `<div class="plbt-brow"><span class="plbt-bname">${BOOK_LABELS[b] || b}</span>${cells}${gridTxt ? `<span class="plbt-grid" title="The fractional part this book posts on, measured from every archived line — a prediction is snapped to this before it is comparable.">grid ${gridTxt}</span>` : ''}</div>`;
+            return `<div class="plbt-brow"><span class="plbt-bname">${BOOK_LABELS[b] || b}${leadTag}</span>${cells}${gridTxt ? `<span class="plbt-grid" title="The fractional part this book posts on, measured from every archived line — a prediction is snapped to this before it is comparable.">grid ${gridTxt}</span>` : ''}</div>`;
         }).join('');
         return `<div class="plbt">
       <div class="plbt-head">Scored against the median OPENING line across books · ${bt.events} event${bt.events === 1 ? '' : 's'}</div>
       <div class="plbt-cards">${cards}</div>
-      ${books.length ? `<div class="plbt-books"><div class="plbt-bhead">MAE / bias per book — which book's pricing the model already matches</div>${bookRows}</div>` : ''}
+      ${books.length ? `<div class="plbt-books"><div class="plbt-bhead" title="Sorted by how many of the three stats the model prices closest to, then by mean rank across the stats each book has. ✦ marks the closest book for that stat.">MAE / bias per book — which book's pricing the model already matches <i class="plbt-bkey">✦ = closest</i></div>${bookRows}</div>` : ''}
     </div>`;
     })();
     return `${cSec('predictions', '', '', 'Prop Line Predictions', predCount, predBody, 'margin-bottom:12px')}
@@ -19120,9 +19169,19 @@ async function renderArchivePanel(container) {
                 + (proj ? '<b>' + proj + '</b> projected' : '') + (proj && skipped ? ' \u00b7 ' : '')
                 + (skipped ? '<b>' + skipped + '</b> unknowable, excluded' : '') + '</div>'
             : '<div class="bkr-caveat ok">every figure is a recorded actual</div>';
+        // \u2500\u2500 GLOW-UP 441 L5 \u00b7 the headline carries its own caveat \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        // The caveat line below the curve has always said "48 projected". The
+        // SUMMARY \u2014 the one line that survives the section being collapsed, and the
+        // only one visible from the sub-nav \u2014 said "2 events \u00b7 +$383.55 \u00b7 +17.1%
+        // ROI" flat, with nothing to say that all 48 of those 48 wagers are
+        // projections from TO WIN rather than recorded returns. A number is not
+        // allowed to read as measured in the one place it is read most.
+        const projTag = proj > 0
+            ? ` \u00b7 <b style="color:var(--amber)" title="${proj} of the ${wagers} settled wagers behind this figure are PROJECTED from their TO WIN rather than a recorded return, which assumes all-or-nothing. ${proj === wagers ? 'That is EVERY wager in the figure \u2014 treat it as a floor, not a result.' : 'The rest are recorded actuals.'}${skipped ? ` A further ${skipped} are excluded outright as unknowable.` : ''}">${proj === wagers ? 'all projected' : `${proj}/${wagers} projected`}</b>`
+            : (skipped ? ` \u00b7 <span style="color:var(--text-muted)" title="${skipped} settled wagers had no recorded return and no TO WIN, so they are excluded rather than counted as a zero.">${skipped} excluded</span>` : '');
         const summary = '<span style="font-size:10px;color:var(--text-muted)">' + series.length + ' events \u00b7 <b style="color:'
             + (up ? '#6ee7a8' : '#ff8fa3') + '">' + (up ? '+' : '\u2212') + '$' + fmtMoney(Math.abs(cum)) + '</b>'
-            + (roi != null ? ' \u00b7 ' + (roi >= 0 ? '+' : '\u2212') + Math.abs(roi).toFixed(1) + '% ROI' : '') + '</span>';
+            + (roi != null ? ' \u00b7 ' + (roi >= 0 ? '+' : '\u2212') + Math.abs(roi).toFixed(1) + '% ROI' : '') + projTag + '</span>';
         const html = '<div class="bkr-wrap"><div class="bkr-tiles">'
             + tile('NET', (up ? '+' : '\u2212') + '$' + fmtMoney(Math.abs(cum)), up ? 'pos' : 'neg', 'Profit and loss across ' + wagers + ' settled wagers on ' + series.length + ' events. Straight bets and parlays combined \u2014 a leg riding inside a parlay carries no stake of its own, so the same dollar is never counted twice.')
             + tile('STAKED', '$' + fmtMoney(staked), '', 'Total risked on those settled wagers. Excludes anything still pending and anything marked VOID.')
@@ -19545,20 +19604,31 @@ async function renderArchivePanel(container) {
     const fantasyHits = _fpAgg.hits;
     const fantasyTotal = _fpAgg.total;
     const fantasyHitRate = fantasyTotal ? Math.round((fantasyHits / fantasyTotal) * 100) : 0;
-    const topFantasy = Array.from(fighterFantasy.entries())
+    // ── GLOW-UP 441 L1 · the roster boards rank on what they can DEFEND ───────
+    // All three of these boards sorted by RAW RATE. On this archive that put
+    // eight fighters at "100% · 2 events · 2/2 over" on the FP board and eight at
+    // "50% · 1/2" on the TD board — a ranking of ties, in an arbitrary order, over
+    // the noisiest cells in the panel. The project already settled this question
+    // for the Grading panel's combo lists (wilsonBound, and the comment on it
+    // spells out why Laplace is too light once n leaves single digits); these
+    // three were simply never brought across. Same helper, lower bound, so a
+    // fighter who is 2/2 sits BELOW one who is 7/9.
+    const rateBoard = (m) => Array.from(m.entries())
         .filter(([fighter, v]) => v.total >= 2 && rosterFilter(fighter))
-        .map(([fighter, v]) => ({ fighter, rate: Math.round((v.hits / v.total) * 100), total: v.total }))
-        .sort((a, b) => b.rate - a.rate || b.total - a.total)
-        .slice(0, 8);
+        .map(([fighter, v]) => ({
+        fighter, hits: v.hits, total: v.total,
+        rate: Math.round((v.hits / v.total) * 100),
+        floor: wilsonBound(v.hits, v.total, true),
+    }))
+        .sort((a, b) => b.floor - a.floor || b.total - a.total || a.fighter.localeCompare(b.fighter));
+    // Not sliced here — the renderer needs the POOL size to say what the eight
+    // rows are eight OF (441 L3).
+    const topFantasy = rateBoard(fighterFantasy);
     // ── SS per-fighter hit rates ───────────────────────────────────────────
     const ssRows = resolvedRows.filter(r => String(r.propType) === 'SS');
     const fighterSS = perFightHitRates(ssRows);
     const _ssAgg = sumRates(fighterSS);
-    const topSS = Array.from(fighterSS.entries())
-        .filter(([fighter, v]) => v.total >= 2 && rosterFilter(fighter))
-        .map(([fighter, v]) => ({ fighter, rate: Math.round((v.hits / v.total) * 100), total: v.total }))
-        .sort((a, b) => b.rate - a.rate || b.total - a.total)
-        .slice(0, 8);
+    const topSS = rateBoard(fighterSS); // 441 L1, see rateBoard above
     const ssHits = _ssAgg.hits;
     const ssTotal = _ssAgg.total;
     // ── TD per-fighter hit rates ───────────────────────────────────────────
@@ -19566,11 +19636,7 @@ async function renderArchivePanel(container) {
     const fighterTD = perFightHitRates(tdRows);
     const _tdAgg = sumRates(fighterTD);
     const tdTotal = _tdAgg.total;
-    const topTD = Array.from(fighterTD.entries())
-        .filter(([fighter, v]) => v.total >= 2 && rosterFilter(fighter))
-        .map(([fighter, v]) => ({ fighter, rate: Math.round((v.hits / v.total) * 100), total: v.total }))
-        .sort((a, b) => b.rate - a.rate || b.total - a.total)
-        .slice(0, 8);
+    const topTD = rateBoard(fighterTD); // 441 L1, see rateBoard above
     // Per-fight, like the total beside it. Left as a row count this reported 195 hits
     // against a 281-fight denominator — two different populations in one fraction.
     const tdHits = _tdAgg.hits;
@@ -19628,7 +19694,27 @@ async function renderArchivePanel(container) {
             const aiBadge = ai
                 ? `<span class="evr-ai ${aiRate >= 60 ? 'good' : aiRate >= 45 ? 'mid' : 'bad'}" title="AI pick accuracy this event: ${ai.hits}/${ai.total} lean directions correct">AI ${aiRate}%</span>`
                 : '';
+            // ── GLOW-UP 441 L7 · a ghost row says it is one ──────────────────────
+            // Two of the six rows on this panel read "— · DWCS 10.6 · OVERS 0/0":
+            // no resolved lines, no pending lines, no rate. They are cross-promotion
+            // shells (see the UD ghost-lines note — the scraper pulls non-UFC
+            // fighters into a UFC slate and the archive stamps them with an event
+            // of their own), and they were rendering in the same weight as a card
+            // with 559 settled lines, with an em dash where the rate goes.
+            //
+            // They are NOT hidden: this row carries the ✕ that deletes the event,
+            // so it is the only handle there is for clearing one. It now reads as
+            // what it is — an empty shell with an action — instead of as a result.
+            const ghost = d.total === 0 && (d.unresolved || 0) === 0;
             const chips = [];
+            if (ghost) {
+                chips.push(`<span class="evr-chip evr-ghost" title="No resolved lines and none pending — this event holds nothing to score. Usually a cross-promotion shell: the scraper pulled non-UFC fighters into a UFC slate and the archive stamped them as their own card. Nothing here feeds any figure on this panel. ✕ removes it.">NO LINES — EMPTY SHELL, ✕ TO REMOVE</span>`);
+                return `<div class="event-row evr-empty">
+            <div class="event-pct" style="color:var(--text3)">—</div>
+            <div style="flex:1;min-width:0"><div class="best-pick-name" style="font-size:12px">${d.display}</div><div class="evr-chips">${chips.join('')}</div></div>
+            ${deleteBtn(d.display)}
+          </div>`;
+            }
             chips.push(`<span class="evr-chip" title="Market overs rate — share of all archived lines that settled OVER">OVERS ${d.hits}/${d.total}</span>`);
             if (d.unresolved > 0)
                 chips.push(`<span class="evr-chip pending">${d.unresolved} PENDING</span>`);
@@ -19652,30 +19738,69 @@ async function renderArchivePanel(container) {
         </div>`;
         }).join('')
         : '<div class="inline-empty-msg">No event data yet</div>';
-    const topFantasyHtml = topFantasy.length
-        ? topFantasy.map(x => `<div class="best-pick-row">
-          <div class="best-pick-rank">${x.rate}%</div>
-          <div><div class="best-pick-name">${prettyName(x.fighter)}</div><div class="best-pick-reason">${x.total} events · ${Math.round(x.rate / 100 * x.total)}/${x.total} over</div></div>
-          <div class="best-pick-meta"><span class="best-pick-platform">Fantasy</span></div>
+    // ── GLOW-UP 441 L2/L3/L4 · one board renderer, and it states its own limits ──
+    // The three boards were three copies of the same twelve lines with the stat
+    // label swapped, each ending in a hand-inlined hero fallback with the tone
+    // ladder written out four times. One function now, so a fix lands on all three.
+    //
+    // L2 — the RANK CELL is the Wilson floor, not the raw rate. The raw rate is
+    //      still there, beside n, where it belongs: "100%" off 2 fights is a fact
+    //      about the sample, and the number a reader carries into Saturday should
+    //      be the one that survives the sample. A row under four fights is marked.
+    // L3 — the SPINE. The header said "198/523 · 38%" while every row said 100%,
+    //      and nothing on the panel reconciled the two. The spine does: it draws
+    //      the roster aggregate and says the list is the top N of a pool of M.
+    // L4 — SEPARATION. When every candidate sits at the same n and the same rate
+    //      (the TD board: eight rows of "50% · 1/2"), a ranking is a ranking of
+    //      ties presented in an arbitrary order. The board now says so rather than
+    //      implying an order it does not have.
+    const rateTone = (p) => (p >= 50 ? 'var(--green)' : p >= 35 ? 'var(--gold)' : 'var(--red)');
+    const rateBoardHtml = (rows, tag, hits, total) => {
+        const agg = total ? Math.round((hits / total) * 100) : 0;
+        const aggTone = rateTone(agg);
+        const hero = `<div class="rate-hero"><div class="rate-hero-num" style="color:${aggTone}">${agg}%</div>`
+            + `<div class="rate-hero-bar"><span style="width:${Math.max(2, Math.min(100, agg))}%;background:${aggTone}"></span></div>`
+            + `<div class="rate-hero-sub">${hits}/${total} hit on current roster · per-fighter breakdown needs 2+ events each</div></div>`;
+        if (!rows.length)
+            return hero;
+        const shown = rows.slice(0, 8);
+        // Ties all the way down: the top floor and the eighth floor are the same
+        // number, so the order between them carries no information.
+        const spread = shown[0].floor - shown[shown.length - 1].floor;
+        const nosep = shown.length > 2 && spread < 0.02;
+        const spine = `<div class="rt-spine" title="The roster aggregate across every archived ${tag} fight (${hits}/${total}). The rows below are the top of THIS distribution, not a separate population — a row reading 100% off two fights and a panel reading ${agg}% are the same data at two sample sizes.">`
+            + `<span class="rt-spine-bar"><i style="width:${Math.max(2, Math.min(100, agg))}%;background:${aggTone}"></i></span>`
+            + `<span class="rt-spine-txt">ROSTER <b style="color:${aggTone}">${agg}%</b> · ${hits}/${total} · top ${shown.length} of ${rows.length} with 2+ fights</span>`
+            + `</div>`;
+        // How many of the WHOLE pool share the leader's exact record — "top 8 of 60"
+        // is honest about the pool and still silent about the tie, and showing 8 of
+        // 14 identical rows in alphabetical order is the misleading part.
+        const tied = rows.filter(r => r.hits === shown[0].hits && r.total === shown[0].total).length;
+        const sep = nosep
+            ? `<div class="rt-nosep" title="Every row shown has the same record at the same sample size, so sorting them produces an order the data does not support — and ${tied > shown.length ? `${tied} fighters share it, so WHICH ${shown.length} appear here is alphabetical, not a result.` : 'the order between them is alphabetical.'} Read the roster figure above until someone separates.">NOT SEPARATED — ${tied > shown.length ? `${tied} fighters sit at ${shown[0].hits}/${shown[0].total}; these ${shown.length}` : `all ${shown.length} sit at ${shown[0].hits}/${shown[0].total} and`} are listed alphabetically, not ranked.</div>`
+            : '';
+        const body = shown.map(x => {
+            const floorPct = Math.round(x.floor * 100);
+            const thin = x.total < 4;
+            // The tone ladder is NOT applied to a thin row. A 2/2 record floors at 34%
+            // and the ladder paints that red, which reads as "bad fighter" when it
+            // means "two fights". Same rule the AI accuracy badges already hold to —
+            // no colour grade under five samples, because a small sample produces a
+            // misleading red or green and the reader cannot tell which they are
+            // looking at. Thin rows show the floor in ink.
+            const floorTone = x.total < 5 ? 'var(--text3)' : rateTone(floorPct);
+            return `<div class="best-pick-row${thin ? ' rt-thin' : ''}">
+          <div class="best-pick-rank rt-floor" style="color:${floorTone}" title="Wilson 95% lower bound on ${x.hits}/${x.total} — the rate this record can defend, which is what the board is sorted on. The observed rate is ${x.rate}%; the gap between the two IS the sample size.${x.total < 5 ? ' Not colour-graded: under five fights the grade would be a statement about the sample, not the fighter.' : ''}">${floorPct}%</div>
+          <div><div class="best-pick-name">${prettyName(x.fighter)}</div><div class="best-pick-reason"><b class="rt-raw">${x.rate}%</b> observed · ${x.hits}/${x.total} over${thin ? ` <i class="rt-thinmark" title="Fewer than four fights — one result moves this by ${Math.round(100 / x.total)} points.">thin</i>` : ''}</div></div>
+          <div class="best-pick-meta"><span class="best-pick-platform">${tag}</span></div>
           <div class="best-pick-line">${x.total} events</div>
-        </div>`).join('')
-        : `<div class="rate-hero"><div class="rate-hero-num" style="color:${fantasyHitRate >= 50 ? 'var(--green)' : fantasyHitRate >= 35 ? 'var(--gold)' : 'var(--red)'}">${fantasyHitRate}%</div><div class="rate-hero-bar"><span style="width:${Math.max(2, Math.min(100, fantasyHitRate))}%;background:${fantasyHitRate >= 50 ? 'var(--green)' : fantasyHitRate >= 35 ? 'var(--gold)' : 'var(--red)'}"></span></div><div class="rate-hero-sub">${fantasyHits}/${fantasyTotal} hit on current roster · per-fighter breakdown needs 2+ events each</div></div>`;
-    const topSSHtml = topSS.length
-        ? topSS.map(x => `<div class="best-pick-row">
-          <div class="best-pick-rank">${x.rate}%</div>
-          <div><div class="best-pick-name">${prettyName(x.fighter)}</div><div class="best-pick-reason">${x.total} events · ${Math.round(x.rate / 100 * x.total)}/${x.total} over</div></div>
-          <div class="best-pick-meta"><span class="best-pick-platform">SS</span></div>
-          <div class="best-pick-line">${x.total} events</div>
-        </div>`).join('')
-        : `<div class="rate-hero"><div class="rate-hero-num" style="color:${Math.round(ssHits / Math.max(1, ssTotal) * 100) >= 50 ? 'var(--green)' : Math.round(ssHits / Math.max(1, ssTotal) * 100) >= 35 ? 'var(--gold)' : 'var(--red)'}">${Math.round(ssHits / Math.max(1, ssTotal) * 100)}%</div><div class="rate-hero-bar"><span style="width:${Math.max(2, Math.min(100, Math.round(ssHits / Math.max(1, ssTotal) * 100)))}%;background:${Math.round(ssHits / Math.max(1, ssTotal) * 100) >= 50 ? 'var(--green)' : Math.round(ssHits / Math.max(1, ssTotal) * 100) >= 35 ? 'var(--gold)' : 'var(--red)'}"></span></div><div class="rate-hero-sub">${ssHits}/${ssTotal} hit on current roster · per-fighter breakdown needs 2+ events each</div></div>`;
-    const topTDHtml = topTD.length
-        ? topTD.map(x => `<div class="best-pick-row">
-          <div class="best-pick-rank">${x.rate}%</div>
-          <div><div class="best-pick-name">${prettyName(x.fighter)}</div><div class="best-pick-reason">${x.total} events · ${Math.round(x.rate / 100 * x.total)}/${x.total} over</div></div>
-          <div class="best-pick-meta"><span class="best-pick-platform">TD</span></div>
-          <div class="best-pick-line">${x.total} events</div>
-        </div>`).join('')
-        : `<div class="rate-hero"><div class="rate-hero-num" style="color:${Math.round(tdHits / Math.max(1, tdTotal) * 100) >= 50 ? 'var(--green)' : Math.round(tdHits / Math.max(1, tdTotal) * 100) >= 35 ? 'var(--gold)' : 'var(--red)'}">${Math.round(tdHits / Math.max(1, tdTotal) * 100)}%</div><div class="rate-hero-bar"><span style="width:${Math.max(2, Math.min(100, Math.round(tdHits / Math.max(1, tdTotal) * 100)))}%;background:${Math.round(tdHits / Math.max(1, tdTotal) * 100) >= 50 ? 'var(--green)' : Math.round(tdHits / Math.max(1, tdTotal) * 100) >= 35 ? 'var(--gold)' : 'var(--red)'}"></span></div><div class="rate-hero-sub">${tdHits}/${tdTotal} hit on current roster · per-fighter breakdown needs 2+ events each</div></div>`;
+        </div>`;
+        }).join('');
+        return spine + sep + body;
+    };
+    const topFantasyHtml = rateBoardHtml(topFantasy, 'Fantasy', fantasyHits, fantasyTotal);
+    const topSSHtml = rateBoardHtml(topSS, 'SS', ssHits, ssTotal);
+    const topTDHtml = rateBoardHtml(topTD, 'TD', tdHits, tdTotal);
     // ── AI pick accuracy by stat type (lean-direction correct, not raw over rate) ──
     const aiStatBadge = (label, propType) => {
         const d = aiAccuracyByType[propType];
@@ -19697,7 +19822,22 @@ async function renderArchivePanel(container) {
             return `<span class="asb-split" title="${dirLabel} picks: ${h}/${t} correct${low ? ' (low sample)' : ''}">${arrow} <b style="color:${c}">${p}%</b><i>${h}/${t}</i></span>`;
         };
         const splits = `<span class="asb-splits">${splitRow('▲', 'OVER', d.overHits, d.overTotal)}${splitRow('▼', 'UNDER', d.underHits, d.underTotal)}</span>`;
-        return `<span class="archive-stat-badge"${lowN ? '' : ` style="--asb-color:${color}"`}><span class="asb-label">${label}</span><span class="asb-val" style="color:${color}">${d.hits}/${d.total} <span style="opacity:0.7">(${pct}%)${nTag}</span></span><span class="asb-bar"><span style="width:${Math.max(2, Math.min(100, pct))}%;background:${color}"></span><span class="asb-tick" title="~55% — rough break-even zone for pick-em entries"></span></span>${splits}</span>`;
+        // ── GLOW-UP 441 L6 · the panel reads its own split ───────────────────────
+        // Both sides have been printed side by side since the split went in, and
+        // the one thing the pair is FOR — which side is carrying the stat — was
+        // left for the reader to subtract every time. On this archive FP is 53%
+        // over against 60% under and SS is 50% against 54%: the aggregate 58% and
+        // 52% say nothing about that, and the under side is where the ledger's own
+        // voice already points. Stated only when both sides can support it (5 each)
+        // and the gap clears 8 points — below that it is the same number twice.
+        const oP = d.overTotal ? (d.overHits / d.overTotal) * 100 : null;
+        const uP = d.underTotal ? (d.underHits / d.underTotal) * 100 : null;
+        const gap = (oP != null && uP != null) ? Math.round(uP - oP) : null;
+        const readable = gap != null && d.overTotal >= 5 && d.underTotal >= 5 && Math.abs(gap) >= 8;
+        const read = readable
+            ? `<span class="asb-read ${gap > 0 ? 'un' : 'ov'}" title="${label} leans are ${Math.abs(gap)} points better on the ${gap > 0 ? 'UNDER' : 'OVER'} side (${gap > 0 ? `${Math.round(uP)}% vs ${Math.round(oP)}%` : `${Math.round(oP)}% vs ${Math.round(uP)}%`}), over ${d.overTotal} over and ${d.underTotal} under picks. The aggregate ${pct}% above averages the two and hides it. This is the model's direction accuracy, not a claim about the market.">${gap > 0 ? '▼ UNDER' : '▲ OVER'} CARRIES +${Math.abs(gap)}</span>`
+            : '';
+        return `<span class="archive-stat-badge"${lowN ? '' : ` style="--asb-color:${color}"`}><span class="asb-label">${label}</span><span class="asb-val" style="color:${color}">${d.hits}/${d.total} <span style="opacity:0.7">(${pct}%)${nTag}</span></span><span class="asb-bar"><span style="width:${Math.max(2, Math.min(100, pct))}%;background:${color}"></span><span class="asb-tick" title="~55% — rough break-even zone for pick-em entries"></span></span>${splits}${read}</span>`;
     };
     const statSummaryHtml = `
     <div class="archive-stat-summary">
@@ -19858,18 +19998,31 @@ async function renderArchivePanel(container) {
             total: b.total,
         };
     }
-    const allEdgeAbsVals = Object.values(biasChartData)
-        .flatMap(plats => Object.values(plats).map(v => Math.abs(v.avgEdge)));
-    const maxEdgeScale = allEdgeAbsVals.length ? Math.max(...allEdgeAbsVals, 1) : 1;
+    // GLOW-UP 441 L8 — the shared cross-stat edge scale that used to live here is
+    // gone; each stat row scales to its own widest edge (see biasByStatHtml).
     const biasByStatHtml = STAT_ORDER_CHART.filter(pt => biasChartData[pt] && Object.keys(biasChartData[pt]).length > 0).map(pt => {
         const label = STAT_LABELS_CHART[pt] || pt;
         const entries = Object.entries(biasChartData[pt]).sort((a, b) => b[1].avgEdge - a[1].avgEdge);
+        // ── GLOW-UP 441 L8 · each stat gets its own scale, and says what it is ───
+        // maxEdgeScale was ONE scale shared by every stat on the chart. The widest
+        // edge in the whole archive is FP (Betr −17.7, in fantasy points); SS edges
+        // run ±2 significant strikes and TD ±0.4 takedowns. On a shared axis that
+        // renders SS at 9% of the bar and TD at 2% — three of the four stats were
+        // drawn as identical flat nubs, so the chart said nothing for them and the
+        // reader fell back to the printed numbers, which is the chart not working.
+        //
+        // A shared axis was never meaningful anyway: these are four different UNITS.
+        // Fantasy points and takedowns do not belong on one ruler. Per-stat scaling
+        // makes each row answer its own question — WHICH BOOK prices this stat
+        // loosest — and the ± label states the scale so two rows are not misread as
+        // comparable. The shared maxEdgeScale is kept for nothing else, so it goes.
+        const statScale = Math.max(...entries.map(([, e]) => Math.abs(e.avgEdge)), 0.1);
         const bars = entries.map(([plat, { avgEdge, total }]) => {
-            const pctBar = Math.round(Math.abs(avgEdge) / maxEdgeScale * 80); // cap at 80% width
+            const pctBar = Math.round(Math.abs(avgEdge) / statScale * 80); // cap at 80% width
             const isPos = avgEdge >= 0;
             const col = isPos ? 'var(--green)' : 'var(--red)';
             const platLabel = PLAT_LABELS[plat] || plat.toUpperCase();
-            return `<div title="${platLabel} · avg edge ${avgEdge > 0 ? '+' : ''}${avgEdge} · n=${total}" style="display:flex;align-items:center;gap:4px">
+            return `<div title="${platLabel} · avg edge ${avgEdge > 0 ? '+' : ''}${avgEdge} · n=${total} · bar is scaled within ${label} only (full width = ±${statScale.toFixed(1)}), because ${label} is not measured in the same unit as the stats above and below it" style="display:flex;align-items:center;gap:4px">
         <span style="font-size:9px;color:var(--text-muted);min-width:26px;text-align:right">${platLabel}</span>
         <div style="width:100px;background:var(--surface2);border-radius:2px;height:8px;overflow:hidden">
           <div style="height:100%;width:${pctBar}%;background:${col};border-radius:2px;opacity:0.85"></div>
@@ -19878,7 +20031,7 @@ async function renderArchivePanel(container) {
       </div>`;
         }).join('');
         return `<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:6px">
-      <span style="font-size:10px;font-weight:700;color:var(--text);min-width:16px;padding-top:1px">${label}</span>
+      <span class="bcs-stat" title="Bars in this row are scaled to ${label}'s own widest edge (±${statScale.toFixed(1)}). Rows are NOT comparable to each other — each stat is a different unit.">${label}<i class="bcs-scale">±${statScale.toFixed(1)}</i></span>
       <div style="display:flex;flex-direction:column;gap:2px">${bars}</div>
     </div>`;
     }).join('');
@@ -20044,6 +20197,26 @@ async function renderArchivePanel(container) {
         <span class="cal-stat-rate cal-rate-${rateCls}">${totalHits}/${totalN} · ${overallRate}%</span>
       </div>`;
         }).filter(Boolean).join('');
+        // ── GLOW-UP 441 L10 · "Excellent" names the bucket that is not ───────────
+        // The headline reads 92/100 · "Excellent — confidence closely matches
+        // reality" · −6.4 pts over-confident, and inside that Excellent sits the
+        // 75–79% bucket at 56% actual on n=39: twenty-one points short, on a sample
+        // well past the thin line, and the single most expensive miscalibration on
+        // the chart. The score is a weighted average, so a bucket can be badly
+        // wrong and still average away — which is exactly the case a reader needs
+        // told, because that bucket is a confidence band they are entering slips at.
+        //
+        // Only CREDIBLE buckets qualify (n >= CALIB_THIN_N, the same line the bars
+        // already grey out), and only a gap past 12 points — the threshold the bar
+        // colours already call 'bad'. Otherwise nothing is claimed.
+        const worstBucket = calibBuckets
+            .filter(b => b.total >= CALIB_THIN_N)
+            .map(b => ({ b, diff: Math.round((b.hits / b.total) * 100) - b.midpoint }))
+            .filter(x => Math.abs(x.diff) >= 12)
+            .sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff))[0];
+        const worstHtml = worstBucket
+            ? `<div class="cal-worst ${worstBucket.diff < 0 ? 'over' : 'under'}" title="The score above is a sample-weighted average across every bucket, so one band can be badly wrong and still average away. This band is not thin (n=${worstBucket.b.total}, past the ${CALIB_THIN_N} the chart greys below) and it is off by ${Math.abs(worstBucket.diff)} points — picks shown at ${worstBucket.b.rangeLabel} are landing at ${Math.round((worstBucket.b.hits / worstBucket.b.total) * 100)}%. ${worstBucket.diff < 0 ? 'Treat that band as worth less than it says until it moves.' : 'That band is being under-sold.'}">WORST BAND <b>${worstBucket.b.rangeLabel}</b> → ${Math.round((worstBucket.b.hits / worstBucket.b.total) * 100)}% actual, <b>${worstBucket.diff > 0 ? '+' : ''}${worstBucket.diff} pts</b> on n=${worstBucket.b.total}</div>`
+            : '';
         const scoreCls = calibScore == null ? '' : calibScore >= 85 ? 'good' : calibScore >= 70 ? 'warn' : 'bad';
         const scoreHtml = calibScore != null
             ? `<div class="cal-head">
@@ -20052,7 +20225,7 @@ async function renderArchivePanel(container) {
           <span class="cal-samples" title="AI lean snapshot picks matched to settled archive results">📎 ${calibTotalSamples} graded picks</span>
         </div>`
             : '';
-        return `${scoreHtml}
+        return `${scoreHtml}${worstHtml}
       <div class="cal-legend">
         <span class="cal-key"><i class="cal-key-pred"></i>predicted</span>
         <span class="cal-key"><i class="cal-key-actual"></i>actual hit rate</span>
