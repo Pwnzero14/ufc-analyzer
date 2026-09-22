@@ -1,7 +1,7 @@
 # RESUME — 2026-09-20 (Sunday, post-331) · next session starts HERE
 
 ## SUNDAY 09-20 (supersedes the Friday header below; the Friday body still applies)
-**Branch:** `feature/sleek-theme-v1` @ `9810a70` (+ docs commits), `master` == feature (no-ff merges),
+**Branch:** `feature/sleek-theme-v1` @ `c86d37d` (+ docs commits), `master` == feature (no-ff merges),
 both == origin. **Model:** `MODEL_VERSION = 49`. **Next card:** UFC Fight Night:
 Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
 - **331 settled** (user, 14:38): −$179.60 on $984.60 (legs +$75 32/51 63%, slips −$254.60
@@ -208,7 +208,21 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   folds, legend); one-away slip chips carry `→$payout` and the ONE-AWAY cell the sum; the
   FACETS label's filter name clears it; facet cells are Tab-focusable, Enter keeps; CLOSE's
   `7✗ / 6✓` list their legs; legend.
-- **404–407 still unseen live.** Next number **439**.
+- **Tue 09-22 — 439 (c86d37d / c077b73), TWENTY levels, unseen:** the comparison finished
+  (head stats, cells and column avgs carry the other card's number in grey; `v` toggles it);
+  % mode finished (dividers, clv tokens, row bars, unit tooltips); THE READ gains "widest
+  edge: ▼ SS avg +65% of the line" / "deepest miss: ▲ TD avg −31%" and "doubled: 9 picks on
+  2+ books (19 legs, 15/19)" with a `×2` pill on those rows; shift-click a facet label folds
+  the row; CSV ctrl+alt = JSON; chips are Tab-focusable; `window.__dgPerf`; legend; AND the
+  digest's 37 `:has()` CSS rules rewritten to render-time attributes + JS root classes.
+- **PERF LEAD (biggest yet, do a dedicated pass):** measured in the harness — any class
+  toggle on the archive page costs 250–900ms of style recalc; deleting the 123 `.plg-*:has`
+  ledger rules alone drops it to 19ms (all 1007 `:has` → 6ms). This is very likely the
+  fight-week "clanky" feel too (`.best-pick-row:has` ×66, `.panel-pair:has` ×50 on the board).
+  Fix = rewrite `:has()` to renderer-set classes (the 439 pattern), ledgers first. The cheap
+  fallback (`content-visibility:auto` on the ledger bodies, 36ms) was REVERTED once for a
+  blank paint — only with a live paint check. Memory: `project_has_selector_cost.md`.
+- **404–407 still unseen live.** Next number **440**.
 - **SESSION CLOSED Mon 09-21 ~15:00.** Everything committed, merged `--no-ff`, pushed; tree clean.
   Fight week: Rosas Jr. vs Barcelos Sat 09-26; props land Friday (audit then); Friday scroll test.
 - **(Sun 09-20 close note, superseded above)** SESSION CLOSED Sun 09-20 ~23:10. Everything committed, merged `--no-ff` to master, pushed;
