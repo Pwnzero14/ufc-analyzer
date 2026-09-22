@@ -208,7 +208,8 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   folds, legend); one-away slip chips carry `→$payout` and the ONE-AWAY cell the sum; the
   FACETS label's filter name clears it; facet cells are Tab-focusable, Enter keeps; CLOSE's
   `7✗ / 6✓` list their legs; legend.
-- **Tue 09-22 — 439 (c86d37d / c077b73), TWENTY levels, unseen:** the comparison finished
+- **Tue 09-22 — 439 (c86d37d / c077b73), TWENTY levels, seen live 03:04 ✓ (SS lines are out:
+  roster 24, board ▲6 ▼5, board now ▲ SS ×4 · ▼ SS ×3 · ▼ FT ×2 · ▲ FT ×2):** the comparison finished
   (head stats, cells and column avgs carry the other card's number in grey; `v` toggles it);
   % mode finished (dividers, clv tokens, row bars, unit tooltips); THE READ gains "widest
   edge: ▼ SS avg +65% of the line" / "deepest miss: ▲ TD avg −31%" and "doubled: 9 picks on
@@ -223,6 +224,8 @@ Rosas Jr. vs. Barcelos (22 fighters, generated under v49 at 14:48).
   fallback (`content-visibility:auto` on the ledger bodies, 36ms) was REVERTED once for a
   blank paint — only with a live paint check. Memory: `project_has_selector_cost.md`.
 - **404–407 still unseen live.** Next number **440**.
+- **SESSION CLOSED Tue 09-22 ~03:10.** Everything committed, merged `--no-ff`, pushed; tree clean.
+  Next: the :has() perf pass (above) is the best use of a session before Friday's props audit.
 - **SESSION CLOSED Mon 09-21 ~15:00.** Everything committed, merged `--no-ff`, pushed; tree clean.
   Fight week: Rosas Jr. vs Barcelos Sat 09-26; props land Friday (audit then); Friday scroll test.
 - **(Sun 09-20 close note, superseded above)** SESSION CLOSED Sun 09-20 ~23:10. Everything committed, merged `--no-ff` to master, pushed;
