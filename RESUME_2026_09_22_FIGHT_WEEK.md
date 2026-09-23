@@ -105,13 +105,29 @@ Started as "where is the hit rate board?" and turned up three things:
 3. **The settle path stopped writing a DISPLAY date.** `ensureResultRow` wrote the UFCStats
    page spelling verbatim. See below.
 
-## OPEN — 1,155 archive rows with a display date (needs a backup + a decision)
-`"August 29, 2026"` instead of ISO, 2.6% of 45,257 rows, **recent cards** (Sep 19 = UFC 331).
-`Date.parse` copes, so nothing reading a timestamp noticed; every `String(date).slice(0,10)`
-key gets `"August 29,"` — that is `perFightHitRates`' per-fight key and `dedupeBiasRows`'
-`platform|propType|fighter|date`, which is date-based on purpose. Write path fixed; the
-stored rows are NOT. Repair is a storage mutation → backup first, check for ISO/display
-collisions on the same fight before rewriting. Memory: `project_archive_display_date_rows`.
+## DEFERRED ON PURPOSE — the 1,155 display-date archive rows
+`"August 29, 2026"` instead of ISO, 2.5% of 45,792 rows. **Write path fixed in 442; the
+stored rows are deliberately left alone until after a card settles.**
+
+Surveyed against the 09-23 01:55 backup, and the survey shrank the problem twice:
+- All 1,155 are **result-only with no platform**, so `resolvedRows` (needs line AND result)
+  and `dedupeBiasRows` (needs platform) both exclude them — the hit-rate boards and Platform
+  Bias **never see them**. An earlier read of this said they inflated the bias denominators;
+  they do not.
+- **A re-settle cannot duplicate them.** `ensureResultRow`'s guard is fighter+event+propType
+  and date-blind, so it returns 0 whatever the date says.
+- Measured harm is **7 duplicate rows in 45,792** (Dooho Choi, Allen vs. Costa), from two
+  writers with two identity notions — `ensureResultRow` date-blind vs `recordKey`
+  date-sensitive.
+
+**Do it post-card**, inside settle → learning cycle → backup. Plan: 1,148 rows
+`Date.parse` → `toISOString()` in place; the **7 twins DELETED not rewritten** (all 7 collide
+on the normalised recordKey, all 7 carry identical results). Via `mutate()`, dry-run against
+the backup file first. Memory: `project_archive_display_date_rows`.
+
+**Also found, separate:** duplicate event SPELLINGS among those 8 events
+(`Dan Hooker vs Salahdine Parnasse` / `Hooker vs. Parnasse`, `Arnold Allen vs Melquizael
+Costa` / `Allen vs. Costa`) — that is the shadow-row defect, not this one.
 
 ## OTHER OPEN THREADS (not urgent)
 - FP predictor thin history: n<3 rows run −13 vs the line; needs the harness
