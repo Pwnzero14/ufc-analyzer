@@ -19613,8 +19613,21 @@ async function renderArchivePanel(container) {
     // spells out why Laplace is too light once n leaves single digits); these
     // three were simply never brought across. Same helper, lower bound, so a
     // fighter who is 2/2 sits BELOW one who is 7/9.
+    // GLOW-UP 442 — the gate was 2+ archived fights, and MEASURED against a live
+    // roster that is zero rows on a normal card. A fighter earns a countable fight
+    // here only when a line was scraped for a PAST event AND it settled; line rows
+    // and result rows are otherwise disjoint (Raul Rosas Jr: 21 archive rows, 3
+    // with a line, 18 with a result, ZERO with both). On Rosas Jr. vs. Barcelos
+    // nine of the twenty-four have exactly one such fight and none has two, so the
+    // board fell through to its hero every time and the leaderboard was unreachable.
+    //
+    // 1+ is only honest because 441 made it so: the rank cell is a Wilson floor
+    // (1/1 lands at 21%, 0/1 at 0% — they still order correctly), rows under four
+    // fights are marked THIN, nothing under five is colour-graded, and a board
+    // whose floors cannot separate says NOT SEPARATED. Under the old raw-rate
+    // ranking a 1/1 would have read "100%" and this change would have been a lie.
     const rateBoard = (m) => Array.from(m.entries())
-        .filter(([fighter, v]) => v.total >= 2 && rosterFilter(fighter))
+        .filter(([fighter, v]) => v.total >= 1 && rosterFilter(fighter))
         .map(([fighter, v]) => ({
         fighter, hits: v.hits, total: v.total,
         rate: Math.round((v.hits / v.total) * 100),
@@ -19760,7 +19773,7 @@ async function renderArchivePanel(container) {
         const aggTone = rateTone(agg);
         const hero = `<div class="rate-hero"><div class="rate-hero-num" style="color:${aggTone}">${agg}%</div>`
             + `<div class="rate-hero-bar"><span style="width:${Math.max(2, Math.min(100, agg))}%;background:${aggTone}"></span></div>`
-            + `<div class="rate-hero-sub">${hits}/${total} hit on current roster · per-fighter breakdown needs 2+ events each</div></div>`;
+            + `<div class="rate-hero-sub">${hits}/${total} hit on current roster · per-fighter breakdown needs an archived fight whose line was also scraped</div></div>`;
         if (!rows.length)
             return hero;
         const shown = rows.slice(0, 8);
@@ -19770,7 +19783,7 @@ async function renderArchivePanel(container) {
         const nosep = shown.length > 2 && spread < 0.02;
         const spine = `<div class="rt-spine" title="The roster aggregate across every archived ${tag} fight (${hits}/${total}). The rows below are the top of THIS distribution, not a separate population — a row reading 100% off two fights and a panel reading ${agg}% are the same data at two sample sizes.">`
             + `<span class="rt-spine-bar"><i style="width:${Math.max(2, Math.min(100, agg))}%;background:${aggTone}"></i></span>`
-            + `<span class="rt-spine-txt">ROSTER <b style="color:${aggTone}">${agg}%</b> · ${hits}/${total} · top ${shown.length} of ${rows.length} with 2+ fights</span>`
+            + `<span class="rt-spine-txt">ROSTER <b style="color:${aggTone}">${agg}%</b> · ${hits}/${total} · top ${shown.length} of ${rows.length} with a graded fight</span>`
             + `</div>`;
         // How many of the WHOLE pool share the leader's exact record — "top 8 of 60"
         // is honest about the pool and still silent about the tie, and showing 8 of
@@ -19793,7 +19806,7 @@ async function renderArchivePanel(container) {
           <div class="best-pick-rank rt-floor" style="color:${floorTone}" title="Wilson 95% lower bound on ${x.hits}/${x.total} — the rate this record can defend, which is what the board is sorted on. The observed rate is ${x.rate}%; the gap between the two IS the sample size.${x.total < 5 ? ' Not colour-graded: under five fights the grade would be a statement about the sample, not the fighter.' : ''}">${floorPct}%</div>
           <div><div class="best-pick-name">${prettyName(x.fighter)}</div><div class="best-pick-reason"><b class="rt-raw">${x.rate}%</b> observed · ${x.hits}/${x.total} over${thin ? ` <i class="rt-thinmark" title="Fewer than four fights — one result moves this by ${Math.round(100 / x.total)} points.">thin</i>` : ''}</div></div>
           <div class="best-pick-meta"><span class="best-pick-platform">${tag}</span></div>
-          <div class="best-pick-line">${x.total} events</div>
+          <div class="best-pick-line">${x.total} event${x.total === 1 ? '' : 's'}</div>
         </div>`;
         }).join('');
         return spine + sep + body;
