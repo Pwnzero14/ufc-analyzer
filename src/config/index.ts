@@ -196,6 +196,23 @@ export const NAME_ALIASES: Record<string, string> = {
   // shape of the 8 legs (Orolbai, Sumudaerji) the 2026-08-30 ledger audit could
   // not re-grade until aliases were applied.
   'Matthieu Letho Duclos': 'Matthieu Duclos',
+  // 2026-09-23 (Rosas Jr. vs. Barcelos, found by a pre-card archive probe): two
+  // more of the same shape on THIS board. Both directions confirmed against
+  // `upcoming_ufc_card`, which is the UFCStats roster the settle path writes
+  // under — the canonical spellings are "Alatengheili" and "Mickey Gall".
+  //
+  //   Heili Alatengheili — holds this week's ONLY archived line for him. The
+  //     board roster key is the bare "Alatengheili", so the line and the row
+  //     that has to grade it are already under different keys.
+  //   Mikey Gall — a live-side TYPO. His 11 UFCStats result rows (UFC 273,
+  //     UFC 309) are filed under the correct "Mickey Gall"; this week's 2 line
+  //     rows went in under "Mikey". normalizeName cannot bridge a changed
+  //     letter, so his history and his current lines are two fighters.
+  //
+  // Same exposure as Duclos above: the live board merges fine on surname tokens,
+  // resolveVsArchive does not — it needs an EXACT event|normalizedName|propType.
+  'Heili Alatengheili': 'Alatengheili',
+  'Mikey Gall':         'Mickey Gall',
   // 2026-09-04 (same card, found by the pre-card audit): THREE more variants on
   // this one board, each holding the ONLY copy of that book's lines. Underdog and
   // PrizePicks carry no canonical record at all for Hooker or Naimov -- their UD/PP

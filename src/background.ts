@@ -954,7 +954,30 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
     // (observed: ~150 result-only rows created, "Wrote 39882 records", total unchanged).
     const createdRows: PropArchiveRecord[] = [];
 
-    function ensureResultRow(name: string, opponent: string, event: string, propType: string, result: number, date: string): number {
+    // ── GLOW-UP 442 · the settle path stops writing a DISPLAY date ───────────
+    // `date` arrives straight off the UFCStats events-list regex above, which
+    // captures the page's human spelling — "August 29, 2026". It was then
+    // written into the archive verbatim. MEASURED on a live store: 1,155 of
+    // 45,257 rows (2.6%) carry one, and they are recent cards, not old backfill
+    // (September 19 is UFC 331).
+    //
+    // Date.parse copes, so nothing that reads a TIMESTAMP ever noticed. What
+    // breaks is every STRING key built from it: `String(r.date).slice(0, 10)`
+    // yields "August 29," — that is the per-fight key in perFightHitRates and
+    // the `platform|propType|fighter|date` key in dedupeBiasRows, which is
+    // deliberately date-based precisely so a duplicate event SPELLING cannot
+    // defeat it. Two rows for one fight, one ISO and one display, are two
+    // fights to both of them.
+    //
+    // Fixed at the write site so no future row is malformed. The 1,155 already
+    // stored are a separate, backup-first repair — a write path fix does not
+    // reach them.
+    const _isoDate = (raw: string): string => {
+      const ts = Date.parse(String(raw || ''));
+      return Number.isFinite(ts) ? new Date(ts).toISOString() : String(raw || '');
+    };
+    function ensureResultRow(name: string, opponent: string, event: string, propType: string, result: number, rawDate: string): number {
+      const date = _isoDate(rawDate);
       if (!Number.isFinite(result)) return 0;
       const nEvent = _normEvent(event);
       const nProp = _normProp(propType);
