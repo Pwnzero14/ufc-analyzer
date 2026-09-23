@@ -88,6 +88,31 @@ sit at the 0% frame (opacity 0) and look like a completely different bug.
 **Not seen live:** all of 441 was verified by computed style / DOM value in the harness,
 not by eye. Worth a look on the next archive open.
 
+## DONE — GLOW-UP 442 (480848c), from one read-only probe of the live store
+Started as "where is the hit rate board?" and turned up three things:
+
+1. **Two name splits on SATURDAY'S CARD** (aliased in `config/index.ts`):
+   `Heili Alatengheili` holds this week's only archived line while the board key is the
+   bare `Alatengheili`; `Mikey Gall` is a live-side TYPO holding this week's 2 line rows
+   while his 11 UFCStats result rows sit under `Mickey Gall`. Directions confirmed against
+   `upcoming_ufc_card`. Same exposure as the Duclos entry — resolveVsArchive needs an
+   EXACT `event|normalizedName|propType`, so a placed leg would not have graded.
+2. **Roster hit-rate gate 2+ → 1+.** The boards were never reachable on a live roster, and
+   NOT because the archive is thin: **line rows and result rows are disjoint per fighter**
+   (Rosas Jr: 21 rows, 3 withLine, 18 withResult, **zero both**). A fighter counts only when
+   a line was scraped for a PAST event AND it settled — 9 of 24 have exactly one, none has
+   two. 1+ is only honest because 441 put a Wilson floor in the rank cell.
+3. **The settle path stopped writing a DISPLAY date.** `ensureResultRow` wrote the UFCStats
+   page spelling verbatim. See below.
+
+## OPEN — 1,155 archive rows with a display date (needs a backup + a decision)
+`"August 29, 2026"` instead of ISO, 2.6% of 45,257 rows, **recent cards** (Sep 19 = UFC 331).
+`Date.parse` copes, so nothing reading a timestamp noticed; every `String(date).slice(0,10)`
+key gets `"August 29,"` — that is `perFightHitRates`' per-fight key and `dedupeBiasRows`'
+`platform|propType|fighter|date`, which is date-based on purpose. Write path fixed; the
+stored rows are NOT. Repair is a storage mutation → backup first, check for ISO/display
+collisions on the same fight before rewriting. Memory: `project_archive_display_date_rows`.
+
 ## OTHER OPEN THREADS (not urgent)
 - FP predictor thin history: n<3 rows run −13 vs the line; needs the harness
   (`project_fp_thin_history_shrinkage`). The lean engine's K=3 shrink already shipped (v45).
