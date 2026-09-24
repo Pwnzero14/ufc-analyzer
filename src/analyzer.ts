@@ -20734,48 +20734,83 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // See calibDisplayedSamples — same mixed-sample caveat while the store turns over.
   let gradingDisplayedPicks = 0;
 
+  // ── GLOW-UP 446 · ONE grader, two populations ────────────────────────────
+  // This panel and the Calibration Curve both iterated `aiSnapsFinal` and
+  // nothing else, which means NOTHING IN THE APP EVER GRADED THE BOARD. The two
+  // stores are different populations — best_picks_snapshots_v1 is what Best
+  // Picks served, ai_lean_snapshots_v1 is what the lean engine thought — and
+  // Best Picks runs its own engine (see the MODEL v32 note: it never reads
+  // PropPrediction). So a healthy reading here described a population the user
+  // was not betting.
+  //
+  // MEASURED 2026-09-24 by replaying this exact algorithm over both stores:
+  //     ai_lean_snapshots_v1   n=1288   57%   A 71 · B 62 · C 55 · D 51
+  //     best_picks_snapshots_v1 n=781   49%   A 48 · B 53 · C 44 · D 54
+  // The lean engine's confidence discriminates and is monotonic. The board's
+  // does not and is not — its A grade lands BELOW its D. That is the finding
+  // this panel exists to surface, and it could not be seen from inside the app.
+  //
+  // The grader is extracted rather than copied: the two stores spell the same
+  // fields differently (activeLine/activePlatform vs line/platform, and see the
+  // placed-ledger audit note on that trap), and a grading rule derived twice
+  // would drift the moment either side changed.
+  const gradePick = (
+    pick: Record<string, any>,
+    eventArchiveRows: PropArchiveRecord[],
+    lineField: string,
+    platField: string,
+  ): { grade: string; isHit: boolean; edge: number; plat: string; propType: string; conf: number } | null => {
+    const fighter = normalizeName(String(pick?.fighter || ''))?.toLowerCase();
+    const lean = String(pick?.lean || '').toLowerCase();
+    // Readout: grade what was SHOWN, not the raw pre-recalibration number.
+    const conf = snapshotDisplayConf(pick);
+    const source = String(pick?.source || 'fp');
+    const line = finiteLineOrNaN(pick?.[lineField]);
+    const platform = String(pick?.[platField] || '').trim().toLowerCase();
+    if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(line)) return null;
+
+    const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FT' : 'FP';
+    const match = eventArchiveRows
+      .filter(r =>
+        normalizeName(r.fighter)?.toLowerCase() === fighter &&
+        (String(r.propType) === propType || (propType === 'FP' && (String(r.propType) === 'Fantasy' || String(r.propType) === 'Fantasy_PP')) || (propType === 'FT' && String(r.propType) === 'FightTime')) &&
+        Number.isFinite(Number(r.result))
+      )
+      .sort((a, b) => {
+        const aPP = platform && String(a.platform || '').toLowerCase() === platform ? 0 : 1;
+        const bPP = platform && String(b.platform || '').toLowerCase() === platform ? 0 : 1;
+        if (aPP !== bPP) return aPP - bPP;
+        return Math.abs(Number(a.line ?? line) - line) - Math.abs(Number(b.line ?? line) - line);
+      })[0];
+    if (!match) return null;
+
+    const result = Number(match.result);
+    // Guard only. Every snapshot pick carries a confidence today, so this drops
+    // nothing — checked against the live archive: 1161 graded picks before and
+    // after. It stays because an unrated pick is not a low-confidence pick, and
+    // the old expression silently filed one as a D. Do not read the D row as
+    // evidence this ever fired.
+    if (!Number.isFinite(conf)) return null;
+    return {
+      grade: conf >= 80 ? 'A' : conf >= 65 ? 'B' : conf >= 55 ? 'C' : 'D',
+      isHit: (lean === 'over' && result > line) || (lean === 'under' && result < line),
+      edge: result - line,
+      plat: platform || 'unknown',
+      propType,
+      conf,
+    };
+  };
+
   for (const snap of aiSnapsFinal) {
     const snapKey = eventDedupeKey(String(snap?.event || ''));
     if (!snapKey || !pastEventKeys.has(snapKey)) continue;
     const eventArchiveRows = rowsForEvent(snapKey);
 
     for (const pick of (snap?.picks ?? []) as Array<Record<string, any>>) {
-      const fighter = normalizeName(String(pick?.fighter || ''))?.toLowerCase();
-      const lean = String(pick?.lean || '').toLowerCase();
-      // Readout: grade what the BOARD showed, not the raw pre-recalibration number.
-      const conf = snapshotDisplayConf(pick);
-      const source = String(pick?.source || 'fp');
-      const activeLine = finiteLineOrNaN(pick?.activeLine);
-      const activePlatform = String(pick?.activePlatform || '').trim().toLowerCase();
-      if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(activeLine)) continue;
-
-      const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FT' : 'FP';
-      const match = eventArchiveRows
-        .filter(r =>
-          normalizeName(r.fighter)?.toLowerCase() === fighter &&
-          (String(r.propType) === propType || (propType === 'FP' && (String(r.propType) === 'Fantasy' || String(r.propType) === 'Fantasy_PP')) || (propType === 'FT' && String(r.propType) === 'FightTime')) &&
-          Number.isFinite(Number(r.result))
-        )
-        .sort((a, b) => {
-          const aPP = activePlatform && String(a.platform || '').toLowerCase() === activePlatform ? 0 : 1;
-          const bPP = activePlatform && String(b.platform || '').toLowerCase() === activePlatform ? 0 : 1;
-          if (aPP !== bPP) return aPP - bPP;
-          return Math.abs(Number(a.line ?? activeLine) - activeLine) - Math.abs(Number(b.line ?? activeLine) - activeLine);
-        })[0];
-      if (!match) continue;
-
-      const result = Number(match.result);
-      const isHit = (lean === 'over' && result > activeLine) || (lean === 'under' && result < activeLine);
+      const g = gradePick(pick, eventArchiveRows, 'activeLine', 'activePlatform');
+      if (!g) continue;
       if (snapshotUsesDisplayedConf(pick)) gradingDisplayedPicks++;
-      const edge = result - activeLine;
-
-      // Guard only. Every snapshot pick carries a confidence today, so this drops nothing
-      // — checked against the live archive: 1161 graded picks before and after. It stays
-      // because an unrated pick is not a low-confidence pick, and the old expression
-      // silently filed one as a D. Do not read the D row as evidence this ever fired.
-      if (!Number.isFinite(conf)) continue;
-      const grade = conf >= 80 ? 'A' : conf >= 65 ? 'B' : conf >= 55 ? 'C' : 'D';
-      const plat = activePlatform || 'unknown';
+      const { grade, isHit, edge, plat, propType } = g;
 
       // By platform+stat
       const psKey = `${plat}|${propType}`;
@@ -20797,6 +20832,30 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   }
 
   // Grade breakdown HTML
+  // GLOW-UP 446 — the second population: what BEST PICKS actually served.
+  // Same grader, same archive index, same past-event gate; only the field names
+  // differ. Nothing above is affected — this writes its own map.
+  const boardByGrade = new Map<string, GradeRecord>();
+  let boardHits = 0, boardTotal = 0;
+  {
+    const raw = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+    const boardSnaps = collapseSnapshotsByEvent(
+      Array.isArray(raw) ? (raw as Array<any>) : [], eventDedupeKey, 'latest');
+    for (const snap of boardSnaps) {
+      const snapKey = eventDedupeKey(String(snap?.event || ''));
+      if (!snapKey || !pastEventKeys.has(snapKey)) continue;
+      const eventArchiveRows = rowsForEvent(snapKey);
+      for (const pick of (snap?.picks ?? []) as Array<Record<string, any>>) {
+        const g = gradePick(pick, eventArchiveRows, 'line', 'platform');
+        if (!g) continue;
+        boardTotal++; if (g.isHit) boardHits++;
+        const d = boardByGrade.get(g.grade) || { hits: 0, total: 0, avgEdge: 0, edgeSum: 0 };
+        d.total++; if (g.isHit) d.hits++; d.edgeSum += g.edge;
+        boardByGrade.set(g.grade, d);
+      }
+    }
+  }
+
   const GRADE_ORDER = ['A', 'B', 'C', 'D'];
   const gradeBreakdownHtml = GRADE_ORDER.map(g => {
     const d = gradingByGrade.get(g);
@@ -20906,11 +20965,46 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
 
   const gradingTotalPicks = Array.from(gradingByGrade.values()).reduce((s, d) => s + d.total, 0);
 
+  // GLOW-UP 446 — the board's own curve, beside the leans'. Deliberately the
+  // same bar shape so the two are read against each other: the point of the
+  // block is that one of them is monotonic and the other is not.
+  const boardRate = boardTotal ? Math.round((boardHits / boardTotal) * 100) : null;
+  const leanRate = gradingTotalPicks
+    ? Math.round((Array.from(gradingByGrade.values()).reduce((s, d) => s + d.hits, 0) / gradingTotalPicks) * 100)
+    : null;
+  const boardMono = (() => {
+    const v = GRADE_ORDER.map(g => boardByGrade.get(g)).map(d => (d?.total ? d.hits / d.total : null));
+    const seen = v.filter((x): x is number => x != null);
+    return seen.length >= 3 && seen.every((x, i) => i === 0 || x <= seen[i - 1]);
+  })();
+  const boardBreakdownHtml = boardTotal > 0 ? GRADE_ORDER.map(g => {
+    const d = boardByGrade.get(g);
+    if (!d?.total) return '';
+    const pct = Math.round((d.hits / d.total) * 100);
+    const col = pct >= 60 ? 'var(--green)' : pct >= 48 ? 'var(--amber)' : 'var(--red)';
+    return `<div class="grade-row">
+      <span style="font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:900;color:${col};min-width:22px">${g}</span>
+      <div class="grade-bar-bg">
+        <div class="grade-bar-fill" data-fill-width="${Math.round(Math.min(100, pct))}%" style="width:0%;background:${col};opacity:0.65"></div>
+        <span class="grade-bar-pct">${pct}%</span>
+      </div>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);min-width:52px;text-align:right">${d.hits}/${d.total}</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:${d.edgeSum / d.total >= 0 ? 'var(--green)' : 'var(--red)'};min-width:44px;text-align:right">${d.edgeSum / d.total > 0 ? '+' : ''}${(d.edgeSum / d.total).toFixed(1)}</span>
+    </div>`;
+  }).filter(Boolean).join('') : '';
+
   const gradingDashboardHtml = gradingTotalPicks > 0 ? `
     <div style="margin-bottom:10px">
-      <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em">Track record by confidence grade — ${gradingTotalPicks} graded picks</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em" title="The LEAN ENGINE's picks (ai_lean_snapshots_v1) — what this panel and the Calibration Curve have always measured. It is NOT what Best Picks served; that is the block below.">Lean engine · by confidence grade — ${gradingTotalPicks} graded picks${leanRate != null ? ` · <b style="color:${leanRate >= 53 ? 'var(--green)' : 'var(--red)'}">${leanRate}%</b>` : ''}</span>
     </div>
     ${gradeBreakdownHtml ? `<div style="margin-bottom:14px">${gradeBreakdownHtml}</div>` : ''}
+    ${boardBreakdownHtml ? `<div style="margin-bottom:14px">
+      <div style="margin-bottom:6px">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em" title="What BEST PICKS actually served (best_picks_snapshots_v1), graded by the identical rule as the block above. These are two different populations — Best Picks runs its own lean engine — and until GLOW-UP 446 nothing in the app graded this one, so the healthy curve above was describing picks you were not betting.">Best Picks board · same grader — ${boardTotal} graded picks${boardRate != null ? ` · <b style="color:${boardRate >= 53 ? 'var(--green)' : 'var(--red)'}">${boardRate}%</b>` : ''}</span>
+        ${!boardMono ? `<span style="font-family:'JetBrains Mono',monospace;font-size:8.5px;color:var(--amber);margin-left:8px;border:1px solid rgba(240,180,40,0.3);border-radius:3px;padding:1px 5px" title="The board's grades do not descend A→D: a higher grade is not landing more often than a lower one. Confidence is carrying no information about whether the pick hits. The lean engine's curve above IS monotonic, so the recalibration that works there is not reaching here.">⚠ NOT MONOTONIC</span>` : ''}
+      </div>
+      ${boardBreakdownHtml}
+    </div>` : ''}
     ${platStatHtml ? `<div style="margin-bottom:14px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:6px">
       <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px">Platform x Stat Hit Rates</div>
       ${platStatHtml}
