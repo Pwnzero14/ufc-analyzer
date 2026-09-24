@@ -227,10 +227,31 @@ The lean engine's confidence discriminates. **The board's does not** — C 45% b
 and 50% sits under the 52.4% breakeven. A ⚠ NOT MONOTONIC chip (derived, not asserted)
 flags it. One `gradePick()` serves both; additive, no lean changed.
 
+## DONE — GLOW-UP 447: the board's RAW calibration strip (a6c9780)
+Added under the Calibration Curve. 282 graded board picks by RAW confidence:
+
+| bucket | 50–54 | 55–59 | 60–64 | 65–69 | 70–74 | 75–79 | 80–84 |
+|---|---|---|---|---|---|---|---|
+| actual | 40% | 51% | 45% | 43% | 55% | 60% | 67% |
+| vs claim | −12 | −6 | −17 | **−24** | −17 | −17 | −15 |
+| n | 30 | 68 | 64 | 56 | 29 | 15 | 15 |
+
+**Short in EVERY bucket** — but it climbs above 60, so this is a **LEVEL** problem
+(~15pt uniform over-confidence), NOT a broken ranking. 446's non-monotonic curve is on
+DISPLAYED confidence (the map's output); this is RAW. Both true, different objects.
+
+RAW on purpose: displayed is the output of `_recalibrationMap`, fitted on
+`ai_lean_snapshots_v1` ONLY (`initRecalibrationMap`, ~line 30674) and then applied to board
+picks too — plotting displayed would show that map's correction, not the board's behaviour.
+
 ## NEXT ON ACCURACY — in this order
-1. **Point the recalibration engine at the board.** The machinery exists and demonstrably
-   works on the lean side; the board is the population that needs it.
-   Memory: `project_confidence_recalibration_engine`, `project_board_vs_lean_accuracy_gap`.
+1. **Fit a BOARD-SPECIFIC recalibration map.** 447 made the case: uniform ~15pt
+   over-confidence is exactly what a map corrects, and the board is currently corrected by
+   a curve fitted on a different engine. Fit on RAW board confidence → board outcomes, with
+   K=6 shrinkage (the lean map needed it at a larger n). **Read 447's strip on the next
+   settled card first** — 282 picks with 15–68 per bucket is thin, and four cells are
+   already under the thin line. Memory: `project_confidence_recalibration_engine`,
+   `project_board_vs_lean_accuracy_gap`.
 2. **Then** the per-stat directional prior. Every stat is better on the UNDER
    (FP ▒60/▔53, SS ▒54/▔50, FT ▒69/▔60, TD ▒75/▔25) and Platform Bias agrees — FP avg edge
    −11.8 UD / −13.6 Pick6 / −17.7 Betr. MODEL v32 already does one slice (FP OVER on a dog);
