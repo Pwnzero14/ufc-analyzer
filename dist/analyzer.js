@@ -20191,6 +20191,67 @@ async function renderArchivePanel(container) {
        </div>`
         : '';
     __lap('htmlPanels');
+    // ── GLOW-UP 446 · ONE grader, two populations ────────────────────────────
+    // This panel and the Calibration Curve both iterated `aiSnapsFinal` and
+    // nothing else, which means NOTHING IN THE APP EVER GRADED THE BOARD. The two
+    // stores are different populations — best_picks_snapshots_v1 is what Best
+    // Picks served, ai_lean_snapshots_v1 is what the lean engine thought — and
+    // Best Picks runs its own engine (see the MODEL v32 note: it never reads
+    // PropPrediction). So a healthy reading here described a population the user
+    // was not betting.
+    //
+    // MEASURED 2026-09-24 by replaying this exact algorithm over both stores:
+    //     ai_lean_snapshots_v1   n=1288   57%   A 71 · B 62 · C 55 · D 51
+    //     best_picks_snapshots_v1 n=781   49%   A 48 · B 53 · C 44 · D 54
+    // The lean engine's confidence discriminates and is monotonic. The board's
+    // does not and is not — its A grade lands BELOW its D. That is the finding
+    // this panel exists to surface, and it could not be seen from inside the app.
+    //
+    // The grader is extracted rather than copied: the two stores spell the same
+    // fields differently (activeLine/activePlatform vs line/platform, and see the
+    // placed-ledger audit note on that trap), and a grading rule derived twice
+    // would drift the moment either side changed.
+    const gradePick = (pick, eventArchiveRows, lineField, platField) => {
+        const fighter = normalizeName(String(pick?.fighter || ''))?.toLowerCase();
+        const lean = String(pick?.lean || '').toLowerCase();
+        // Readout: grade what was SHOWN, not the raw pre-recalibration number.
+        const conf = snapshotDisplayConf(pick);
+        const source = String(pick?.source || 'fp');
+        const line = finiteLineOrNaN(pick?.[lineField]);
+        const platform = String(pick?.[platField] || '').trim().toLowerCase();
+        if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(line))
+            return null;
+        const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FT' : 'FP';
+        const match = eventArchiveRows
+            .filter(r => normalizeName(r.fighter)?.toLowerCase() === fighter &&
+            (String(r.propType) === propType || (propType === 'FP' && (String(r.propType) === 'Fantasy' || String(r.propType) === 'Fantasy_PP')) || (propType === 'FT' && String(r.propType) === 'FightTime')) &&
+            Number.isFinite(Number(r.result)))
+            .sort((a, b) => {
+            const aPP = platform && String(a.platform || '').toLowerCase() === platform ? 0 : 1;
+            const bPP = platform && String(b.platform || '').toLowerCase() === platform ? 0 : 1;
+            if (aPP !== bPP)
+                return aPP - bPP;
+            return Math.abs(Number(a.line ?? line) - line) - Math.abs(Number(b.line ?? line) - line);
+        })[0];
+        if (!match)
+            return null;
+        const result = Number(match.result);
+        // Guard only. Every snapshot pick carries a confidence today, so this drops
+        // nothing — checked against the live archive: 1161 graded picks before and
+        // after. It stays because an unrated pick is not a low-confidence pick, and
+        // the old expression silently filed one as a D. Do not read the D row as
+        // evidence this ever fired.
+        if (!Number.isFinite(conf))
+            return null;
+        return {
+            grade: conf >= 80 ? 'A' : conf >= 65 ? 'B' : conf >= 55 ? 'C' : 'D',
+            isHit: (lean === 'over' && result > line) || (lean === 'under' && result < line),
+            edge: result - line,
+            plat: platform || 'unknown',
+            propType,
+            conf,
+        };
+    };
     const calibBuckets = [
         { rangeLabel: '50–54%', midpoint: 52, hits: 0, total: 0 },
         { rangeLabel: '55–59%', midpoint: 57, hits: 0, total: 0 },
@@ -20261,6 +20322,54 @@ async function renderArchivePanel(container) {
                 calibByType[propType][bucketIdx].total++;
                 if (isHit)
                     calibByType[propType][bucketIdx].hits++;
+            }
+        }
+    }
+    // ── GLOW-UP 447 · the BOARD's own curve, on RAW confidence ────────────────
+    // 446 showed the board's A-B-C-D is not monotonic. This is the finer-grained
+    // view of the same thing, and it is the one that names the defect: bucketed
+    // by RAW confidence, the board reads
+    //     52% -> 52 · 57% -> 44 · 62% -> 41 · 67% -> 33 · 72% -> 57 · 82% -> 67
+    // against the lean engine's 55 · 55 · 44 · 55 · 76 · 82. The board is WORST
+    // exactly where it claims to be strongest, and the shape is inverted in the
+    // middle rather than merely offset.
+    //
+    // RAW, not displayed, and deliberately: displayed confidence is the OUTPUT of
+    // _recalibrationMap, which is fitted on ai_lean_snapshots_v1 ONLY (see
+    // initRecalibrationMap) and then applied to board picks too. Plotting the
+    // displayed number would show the lean map's correction, not the board's own
+    // behaviour — the thing that needs seeing.
+    //
+    // WHY THIS IS A READOUT AND NOT A SECOND MAP. Fitting a board-specific
+    // recalibration would make the displayed number honest, and it would also
+    // encode "67% means 33%" as a permanent correction — calibrating around a
+    // defect instead of fixing it, on 158 graded picks with 6-37 per bucket,
+    // thinner than the lean map that already needed K=6 shrinkage. Measure first.
+    const boardCalib = calibBuckets.map(b => ({ ...b, hits: 0, total: 0 }));
+    let boardCalibTotal = 0;
+    {
+        const rawSnaps = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+        const boardSnaps = collapseSnapshotsByEvent(Array.isArray(rawSnaps) ? rawSnaps : [], eventDedupeKey, 'latest');
+        for (const snap of boardSnaps) {
+            const snapEventKey = eventDedupeKey(String(snap?.event || ''));
+            if (!snapEventKey || !pastEventKeys.has(snapEventKey))
+                continue;
+            const eventArchiveRows = rowsForEvent(snapEventKey);
+            if (!eventArchiveRows.length)
+                continue;
+            for (const pick of (snap?.picks ?? [])) {
+                const conf = Number(pick?.confidence);
+                if (!Number.isFinite(conf) || conf < 50)
+                    continue;
+                const g = gradePick(pick, eventArchiveRows, 'line', 'platform');
+                if (!g)
+                    continue;
+                const bi = conf >= 90 ? 8 : conf >= 85 ? 7 : conf >= 80 ? 6 : conf >= 75 ? 5
+                    : conf >= 70 ? 4 : conf >= 65 ? 3 : conf >= 60 ? 2 : conf >= 55 ? 1 : 0;
+                boardCalib[bi].total++;
+                if (g.isHit)
+                    boardCalib[bi].hits++;
+                boardCalibTotal++;
             }
         }
     }
@@ -20384,6 +20493,18 @@ async function renderArchivePanel(container) {
       ${typeCalibHtml ? `<div class="cal-stat-block">
         <div class="cal-stat-head">Per-Stat Calibration</div>
         ${typeCalibHtml}
+      </div>` : ''}
+      ${boardCalibTotal > 0 ? `<div class="cal-stat-block">
+        <div class="cal-stat-head" title="The same curve for what BEST PICKS served, bucketed by RAW confidence. Raw and not displayed on purpose: displayed confidence is the OUTPUT of the recalibration map, which is fitted on the LEAN snapshots only and then applied to board picks too — plotting it would show that map's correction rather than the board's own behaviour. The chart above is the lean engine; this is the board.">Best Picks board · raw confidence — ${boardCalibTotal} graded</div>
+        <div class="cal-board-row">${boardCalib.map(b => {
+            if (!b.total)
+                return '';
+            const act = Math.round((b.hits / b.total) * 100);
+            const diff = act - b.midpoint;
+            const cls = Math.abs(diff) <= 5 ? 'good' : Math.abs(diff) <= 12 ? 'warn' : 'bad';
+            const thin = b.total < CALIB_THIN_N;
+            return `<span class="cal-bcell cal-bcell-${cls}${thin ? ' thin' : ''}" title="Board picks whose RAW confidence sat in ${b.rangeLabel} landed ${b.hits}/${b.total} = ${act}%. ${diff < 0 ? `That is ${Math.abs(diff)} points SHORT of what the number claimed.` : `That is ${diff} points better than claimed.`}${thin ? ` Thin — n=${b.total}, under the ${CALIB_THIN_N} this chart greys below.` : ''}"><b>${b.rangeLabel}</b><i>${act}%</i><u>${diff > 0 ? '+' : ''}${diff}</u><s>n=${b.total}</s></span>`;
+        }).filter(Boolean).join('')}</div>
       </div>` : ''}`;
     })() : null;
     const statusLine = unresolvedCount > 0
@@ -20505,67 +20626,6 @@ async function renderArchivePanel(container) {
     const gradingByPlatGrade = new Map();
     // See calibDisplayedSamples — same mixed-sample caveat while the store turns over.
     let gradingDisplayedPicks = 0;
-    // ── GLOW-UP 446 · ONE grader, two populations ────────────────────────────
-    // This panel and the Calibration Curve both iterated `aiSnapsFinal` and
-    // nothing else, which means NOTHING IN THE APP EVER GRADED THE BOARD. The two
-    // stores are different populations — best_picks_snapshots_v1 is what Best
-    // Picks served, ai_lean_snapshots_v1 is what the lean engine thought — and
-    // Best Picks runs its own engine (see the MODEL v32 note: it never reads
-    // PropPrediction). So a healthy reading here described a population the user
-    // was not betting.
-    //
-    // MEASURED 2026-09-24 by replaying this exact algorithm over both stores:
-    //     ai_lean_snapshots_v1   n=1288   57%   A 71 · B 62 · C 55 · D 51
-    //     best_picks_snapshots_v1 n=781   49%   A 48 · B 53 · C 44 · D 54
-    // The lean engine's confidence discriminates and is monotonic. The board's
-    // does not and is not — its A grade lands BELOW its D. That is the finding
-    // this panel exists to surface, and it could not be seen from inside the app.
-    //
-    // The grader is extracted rather than copied: the two stores spell the same
-    // fields differently (activeLine/activePlatform vs line/platform, and see the
-    // placed-ledger audit note on that trap), and a grading rule derived twice
-    // would drift the moment either side changed.
-    const gradePick = (pick, eventArchiveRows, lineField, platField) => {
-        const fighter = normalizeName(String(pick?.fighter || ''))?.toLowerCase();
-        const lean = String(pick?.lean || '').toLowerCase();
-        // Readout: grade what was SHOWN, not the raw pre-recalibration number.
-        const conf = snapshotDisplayConf(pick);
-        const source = String(pick?.source || 'fp');
-        const line = finiteLineOrNaN(pick?.[lineField]);
-        const platform = String(pick?.[platField] || '').trim().toLowerCase();
-        if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(line))
-            return null;
-        const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FT' : 'FP';
-        const match = eventArchiveRows
-            .filter(r => normalizeName(r.fighter)?.toLowerCase() === fighter &&
-            (String(r.propType) === propType || (propType === 'FP' && (String(r.propType) === 'Fantasy' || String(r.propType) === 'Fantasy_PP')) || (propType === 'FT' && String(r.propType) === 'FightTime')) &&
-            Number.isFinite(Number(r.result)))
-            .sort((a, b) => {
-            const aPP = platform && String(a.platform || '').toLowerCase() === platform ? 0 : 1;
-            const bPP = platform && String(b.platform || '').toLowerCase() === platform ? 0 : 1;
-            if (aPP !== bPP)
-                return aPP - bPP;
-            return Math.abs(Number(a.line ?? line) - line) - Math.abs(Number(b.line ?? line) - line);
-        })[0];
-        if (!match)
-            return null;
-        const result = Number(match.result);
-        // Guard only. Every snapshot pick carries a confidence today, so this drops
-        // nothing — checked against the live archive: 1161 graded picks before and
-        // after. It stays because an unrated pick is not a low-confidence pick, and
-        // the old expression silently filed one as a D. Do not read the D row as
-        // evidence this ever fired.
-        if (!Number.isFinite(conf))
-            return null;
-        return {
-            grade: conf >= 80 ? 'A' : conf >= 65 ? 'B' : conf >= 55 ? 'C' : 'D',
-            isHit: (lean === 'over' && result > line) || (lean === 'under' && result < line),
-            edge: result - line,
-            plat: platform || 'unknown',
-            propType,
-            conf,
-        };
-    };
     for (const snap of aiSnapsFinal) {
         const snapKey = eventDedupeKey(String(snap?.event || ''));
         if (!snapKey || !pastEventKeys.has(snapKey))
