@@ -129,6 +129,32 @@ the backup file first. Memory: `project_archive_display_date_rows`.
 (`Dan Hooker vs Salahdine Parnasse` / `Hooker vs. Parnasse`, `Arnold Allen vs Melquizael
 Costa` / `Allen vs. Costa`) — that is the shadow-row defect, not this one.
 
+## DONE — 404–407 verified live + GLOW-UP 443 (03ab4e9)
+**The unlock:** a backup taken MID-WEEK carries `lines_*`, so the harness renders the real
+board, Parlay Lab, Line Movers and My Positions for the first time. Post-CLEAR-LINES
+backups do not — that is why these four had never been seen.
+
+**All four render; no dead CSS.** 404: 7 movers, 9 stat chips, 2 positions, payoff buttons.
+405: 24 rows, 2 held pills, 14 play pills. 406: "SINCE 2026-09-23 1d · 1 NEW · 1 DROPPED".
+407: needs legs SELECTED first, then lead + 2 cards + BY FIGHT. Everything un-exercised is
+DATA-GATED (fresh <2h, held movers, middles, flips), not broken.
+
+**443 shipped ONE level:** the hidden-factor chip leads with `+N` again ("+2 ✓1 ✗1"). A bare
+"✓1 ✗1" sat 4px from the factor rail at the same size, so it read as a fifth factor or a
+summary — and as a summary it contradicts the visible four, because it counts the HIDDEN
+ones. Three other candidates died on measurement (innerText artifacts).
+
+## OPEN LEAD — the board at narrow widths (NEEDS THE PANE VISIBLE)
+At an emulated 1100px: document overflowed **35px** (the ✏️ BETR LINES button past the edge —
+`.filter-bar` is `display:flex` with **no `flex-wrap`**) and **5/12 best-pick rows**
+overflowed 24–103px in the right-hand stat block. This matters: the DevTools-docked window
+is ~965px.
+
+**NOT confirmed and NOT fixed.** The same probe at 1400px reported WORSE overflow, which is
+impossible, and the viewport then read 0×0 — a hidden pane reports `clientWidth 0` and every
+layout number becomes garbage. Re-measure with the pane VISIBLE before touching anything;
+`feedback_test_dense_grid_rewrites_visually` exists for exactly this.
+
 ## OTHER OPEN THREADS (not urgent)
 - FP predictor thin history: n<3 rows run −13 vs the line; needs the harness
   (`project_fp_thin_history_shrinkage`). The lean engine's K=3 shrink already shipped (v45).
