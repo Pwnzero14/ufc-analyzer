@@ -155,6 +155,34 @@ impossible, and the viewport then read 0×0 — a hidden pane reports `clientWid
 layout number becomes garbage. Re-measure with the pane VISIBLE before touching anything;
 `feedback_test_dense_grid_rewrites_visually` exists for exactly this.
 
+## DONE — GLOW-UP 444, the name-join guard (024a458)
+Slate Check now catches a fighter filed under two keys BEFORE you place on them — the
+failure that has cost a graded leg at least six times (Duclos, Orolbai, Sumudaerji, Cong
+Wang, and the two found by hand on 09-23). Three checks per card fighter: board name vs the
+**UFCStats roster** spelling, vs a different spelling in **this event's** archive, vs a
+**near-miss** archive-wide. Renders as an ack-able `err` naming the pair; fix is a
+NAME_ALIASES entry as always.
+
+A/B'd offline against the real 09-23 backup: **aliases ON → 0 hits** (no false positives
+over 33 roster names × 45,792 rows), **aliases OFF → exactly the 2 known splits**, each
+naming the wrong spelling and the right one.
+
+**Not seen live** — with 442's aliases shipped it correctly finds nothing on this card, and
+the harness blocks JS eval on the board view. Watch for it on the NEXT card's first fetch.
+
+## OPEN — the meta-strip clipping fix, waiting on one console command
+`.best-pick-meta` is `flex-wrap: nowrap` + `overflow-x: auto` with the **scrollbar hidden**
+(309f, to save 3px of height so 8 rows fit). MEASURED on the live board: **239–363px hidden
+per row**, and what is off-screen includes `⛑ UD ONLY` (placeability) and `Δ` (edge), with
+no scrollbar and no fade to say so. It bites at full width too, because the two-column
+board halves each row to ~880px.
+
+Three candidates were injected for the user to compare (`tryV("A")` wrap · `tryV("B")`
+72px floors + right-edge fade · `tryV("C")` both · `tryV()` off). **Awaiting which reads
+best at their width** — the trade is row height (309f fought for 8 rows in view) against
+never hiding a chip. Do not ship blind:
+`feedback_test_dense_grid_rewrites_visually`.
+
 ## OTHER OPEN THREADS (not urgent)
 - FP predictor thin history: n<3 rows run −13 vs the line; needs the harness
   (`project_fp_thin_history_shrinkage`). The lean engine's K=3 shrink already shipped (v45).
