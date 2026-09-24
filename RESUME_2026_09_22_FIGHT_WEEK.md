@@ -1,4 +1,7 @@
-# RESUME — 2026-09-22 (Tue, fight week) · START HERE
+# RESUME — 2026-09-22 (Tue, fight week)
+
+> **SUPERSEDED by `RESUME_2026_09_24_SESSION_END.md` — start there.**
+> This file keeps the per-pass detail for GLOW-UPs 440–447; don't extend it.
 
 Supersedes `RESUME_2026_09_18_SESSION_END.md` (that file holds the per-pass detail for
 GLOW-UPs 403–439 and the 331 settle; keep it for reference, don't extend it).
