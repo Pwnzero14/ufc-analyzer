@@ -208,6 +208,40 @@ for that stat. Blocker: `renderMyPositions()` is **synchronous** and it needs a 
 read. Use the memoised async index pattern 444's `nameJoinHits` established — prime once,
 re-render on arrival. Post-card. Mind `project_archive_scan_perf`.
 
+## DONE — GLOW-UP 446: the board is now graded, and its confidence is broken (6191399)
+Asked "how do I make leans more accurate", measured, and found a **measurement gap** first.
+
+`Prop Archive Grading` and `Calibration Curve` both iterated `aiSnapsFinal` —
+`ai_lean_snapshots_v1` ONLY. Best Picks runs its own engine and snapshots to a different
+store. **Nothing in the app had ever graded the board.** The healthy curve on that panel was
+describing a population that is not what gets served.
+
+Both populations, identical grader, live in the app:
+
+| population | n | overall | A | B | C | D |
+|---|---|---|---|---|---|---|
+| LEAN ENGINE | 451 | **57%** | 79 | 63 | 54 | 47 |
+| BEST PICKS BOARD | 310 | **50%** | 63 | 52 | **45** | **53** |
+
+The lean engine's confidence discriminates. **The board's does not** — C 45% below D 53%,
+and 50% sits under the 52.4% breakeven. A ⚠ NOT MONOTONIC chip (derived, not asserted)
+flags it. One `gradePick()` serves both; additive, no lean changed.
+
+## NEXT ON ACCURACY — in this order
+1. **Point the recalibration engine at the board.** The machinery exists and demonstrably
+   works on the lean side; the board is the population that needs it.
+   Memory: `project_confidence_recalibration_engine`, `project_board_vs_lean_accuracy_gap`.
+2. **Then** the per-stat directional prior. Every stat is better on the UNDER
+   (FP ▒60/▔53, SS ▒54/▔50, FT ▒69/▔60, TD ▒75/▔25) and Platform Bias agrees — FP avg edge
+   −11.8 UD / −13.6 Pick6 / −17.7 Betr. MODEL v32 already does one slice (FP OVER on a dog);
+   this is the general version. **Fit it AFTER the board's confidence is fixed** — fitting on
+   top of a non-discriminating confidence bakes the error in.
+3. **Watch v47+.** Board picks carry `modelVersion`: pre-v32 48%, v32–46 53%, v47+ 42% on
+   n=67 (~2 cards). Too thin to act on; re-check once more cards settle.
+
+**Caveat on the era split:** `ai_lean_snapshots_v1` picks carry NO `modelVersion` (only
+`memoryVersion`), so the lean side cannot be era-split at all.
+
 ## OTHER OPEN THREADS (not urgent)
 - FP predictor thin history: n<3 rows run −13 vs the line; needs the harness
   (`project_fp_thin_history_shrinkage`). The lean engine's K=3 shrink already shipped (v45).
