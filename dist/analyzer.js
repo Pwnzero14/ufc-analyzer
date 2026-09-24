@@ -7851,6 +7851,109 @@ function sortFighters(fighters, sortKey) {
         default: return copy;
     }
 }
+let _nameJoinCache = null;
+/** Surname token with Jr/Sr/II-IV dropped — "Raul Rosas Jr" keys on "rosas".
+ *  Without this every "… Jr" on the card collides with every other one, which
+ *  is exactly the false-positive storm the manual probe produced. */
+function _surnameKey(norm) {
+    const parts = String(norm || '').toLowerCase().split(/\s+/).filter(Boolean);
+    while (parts.length > 1 && /^(jr|sr|ii|iii|iv)$/.test(parts[parts.length - 1]))
+        parts.pop();
+    return parts[parts.length - 1] || '';
+}
+/** Levenshtein, bounded — only ever called on two first names. */
+function _editDist(a, b) {
+    if (a === b)
+        return 0;
+    const m = a.length, n = b.length;
+    if (Math.abs(m - n) > 2)
+        return 99;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+        const cur = [i];
+        for (let j = 1; j <= n; j++) {
+            cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        prev = cur;
+    }
+    return prev[n];
+}
+async function nameJoinHits() {
+    const key = `${upcomingEventName}|${allFighters.length}`;
+    if (_nameJoinCache && _nameJoinCache.key === key)
+        return _nameJoinCache.hits;
+    const hits = [];
+    try {
+        const payload = await storageGet([STORAGE_PROP_ARCHIVE_KEY, 'upcoming_ufc_card']);
+        const rows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY]) ? payload[STORAGE_PROP_ARCHIVE_KEY] : [];
+        const card = payload['upcoming_ufc_card'];
+        const roster = allFighters
+            .map(f => ({ raw: String(f.name || ''), norm: normalizeName(f.name) || String(f.name || '') }))
+            .filter(r => !!r.norm);
+        const rosterNorms = new Set(roster.map(r => r.norm));
+        // 1 · the UFCStats roster — the spelling settle writes under.
+        const cardNorms = new Set((card?.fighters || []).flatMap(p => [p?.f1, p?.f2])
+            .map(n => normalizeName(n || '') || '')
+            .filter(Boolean));
+        if (cardNorms.size) {
+            for (const r of roster) {
+                if (cardNorms.has(r.norm))
+                    continue;
+                const sk = _surnameKey(r.norm);
+                const twin = [...cardNorms].find(c => _surnameKey(c) === sk && c !== r.norm);
+                if (twin)
+                    hits.push({ fighter: r.norm, kind: 'ufcstats', other: twin });
+            }
+        }
+        // 2/3 · the archive. ONE pass, building only what the checks need.
+        const evNorm = String(upcomingEventName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const thisEvent = new Set();
+        const bySurname = new Map();
+        for (const row of rows) {
+            const n = normalizeName(row?.fighter);
+            if (!n)
+                continue;
+            const sk = _surnameKey(n);
+            if (sk) {
+                let s = bySurname.get(sk);
+                if (!s)
+                    bySurname.set(sk, s = new Set());
+                s.add(n);
+            }
+            if (evNorm && String(row?.event || '').trim().toLowerCase().replace(/\s+/g, ' ') === evNorm)
+                thisEvent.add(n);
+        }
+        for (const r of roster) {
+            const sk = _surnameKey(r.norm);
+            if (!sk)
+                continue;
+            const same = bySurname.get(sk);
+            if (!same)
+                continue;
+            const first = (x) => x.toLowerCase().split(/\s+/)[0] || '';
+            for (const other of same) {
+                if (other === r.norm)
+                    continue;
+                // Another fighter ON THIS CARD is not a split — two real people can
+                // share a surname, and both are on the roster.
+                if (rosterNorms.has(other))
+                    continue;
+                if (thisEvent.has(other)) {
+                    hits.push({ fighter: r.norm, kind: 'event', other });
+                }
+                else if (_editDist(first(r.norm), first(other)) <= 2 && r.norm.split(/\s+/).length === other.split(/\s+/).length) {
+                    hits.push({ fighter: r.norm, kind: 'archive', other });
+                }
+            }
+        }
+    }
+    catch { /* a guard that throws must not take the panel with it */ }
+    // One row per fighter — the same split usually trips two of the three checks.
+    const seen = new Set();
+    const dedup = hits.filter(h => (seen.has(h.fighter + '|' + h.other) ? false : (seen.add(h.fighter + '|' + h.other), true)));
+    _nameJoinCache = { key, hits: dedup };
+    return dedup;
+}
 /**
  * GLOW-UP 223 L9 — time from now to the first bell, which the QA panel and the
  * report card both need.
@@ -8277,6 +8380,25 @@ async function renderQAPanel() {
             chip: `Betr ${manualRowCount}/${totalFighters}`,
             action: 'betr',
             ackKey: 'betr-short',
+        });
+    }
+    // GLOW-UP 444 — the name-join guard. err, not warn: this is the one issue on
+    // the panel that costs a leg its GRADE rather than costing coverage. A stale
+    // book can be re-fetched after the card; a leg filed under the wrong spelling
+    // cannot be re-joined once you have stopped looking for it.
+    const njHits = await nameJoinHits();
+    if (njHits.length) {
+        const KIND_WHY = {
+            ufcstats: 'UFCStats spells them differently — results settle under THEIR spelling',
+            event: "this card's archive already holds the other spelling",
+            archive: 'the archive holds a near-identical name — likely one fighter, two keys',
+        };
+        issues.push({
+            level: 'err',
+            text: `Name split: ${njHits.length} fighter${njHits.length === 1 ? '' : 's'} resolve to two keys — a leg placed on ${njHits.length === 1 ? 'them' : 'them'} may not grade`,
+            chip: `${njHits.length} name split${njHits.length === 1 ? '' : 's'}`,
+            fighters: njHits.map(h => `${prettyName(h.fighter)}  ⇄  ${prettyName(h.other)}   (${KIND_WHY[h.kind]})`),
+            ackKey: 'name-split',
         });
     }
     // Blockers before warnings — implicit grouping without needing section headers.
