@@ -10773,11 +10773,25 @@ function renderBestPicks(container, renderSeq = 0) {
                 // 303 made the chip more informative and less legible in the same move. Green
                 // and rose separate the halves whether or not the glyph resolves, and they are
                 // the same two colours the ✓/✗ factor chips beside it already use.
-                const hidTally = hidSup && hidOpp
-                    ? `<i class="hm-sup">✓${hidSup}</i> <i class="hm-opp">✗${hidOpp}</i>`
-                    : hidSup ? `<i class="hm-sup">✓${hidSup}</i>`
-                        : hidOpp ? `<i class="hm-opp">✗${hidOpp}</i>`
-                            : `+${factorMore}`;
+                // GLOW-UP 443 — the +N comes BACK, and always. 303's comment above says
+                // "the +N chip says what is behind it", but +N only ever rendered in the
+                // last branch here, the all-context case. In every other case the chip
+                // was a bare "✓1 ✗1" sitting 4px from the last factor chip, in the same
+                // rail, at the same 7px — measured. Nothing on it said "overflow", so it
+                // read as a fifth factor or as a SUMMARY of the four beside it, and as a
+                // summary it is wrong: row #1 shows ✗ · ✓ ✗ (✓1 ✗2) and the chip says
+                // ✓1 ✗1, because the chip counts the HIDDEN two. Two different tallies,
+                // adjacent, in the same shape.
+                //
+                // Leading with +N fixes exactly that and nothing else: the counts, the
+                // colours (304) and the tooltip are untouched, and the chip now says how
+                // many are behind it before it says what they are.
+                const hidSplit = hidSup && hidOpp
+                    ? ` <i class="hm-sup">✓${hidSup}</i> <i class="hm-opp">✗${hidOpp}</i>`
+                    : hidSup ? ` <i class="hm-sup">✓${hidSup}</i>`
+                        : hidOpp ? ` <i class="hm-opp">✗${hidOpp}</i>`
+                            : '';
+                const hidTally = `<b class="hm-n">+${factorMore}</b>${hidSplit}`;
                 const factorMoreChip = factorMore > 0
                     ? `<span class="bp-factor bp-factor-more${hidSup && !hidOpp ? ' hid-sup' : hidOpp && !hidSup ? ' hid-opp' : ''}" title="${factorMore} further factor${factorMore === 1 ? '' : 's'} behind this pick, hidden to keep the row short — ${hidSup} supporting, ${hidOpp} against${hiddenFactors.length - hidSup - hidOpp > 0 ? `, ${hiddenFactors.length - hidSup - hidOpp} context` : ''}. The four shown are the first four the model recorded, not the four that mattered most, so read this chip before concluding the visible rail is the whole argument: ${hiddenFactors.map(r => reasonHeadline(r.text)).join(' · ').replace(/"/g, '&quot;')}">${hidTally}</span>`
                     : '';

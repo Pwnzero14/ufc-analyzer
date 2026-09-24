@@ -43378,6 +43378,23 @@ body.bp-focus .bp-since { display: none !important; }
 .cal-worst.over  { color: #ffb4c2; background: rgba(255,91,120,0.07); border-left-color: rgba(255,91,120,0.6); }
 .cal-worst.under { color: #9fe8c2; background: rgba(38,208,124,0.07); border-left-color: rgba(38,208,124,0.6); }
 
+/* ═══ GLOW-UP 443 · THE OVERFLOW CHIP SAYS IT IS ONE (2026-09-24) ══════════
+   MEASURED on the live fight-week board, not read off innerText: the hidden-
+   factor chip sat 4px from the last factor chip, in the same rail, at the same
+   7px, with no marker saying it was an overflow — so it read as a fifth factor
+   or as a summary of the four beside it. As a summary it disagreed with them,
+   because it counts the HIDDEN factors: row #1 showed ✗ · ✓ ✗ and the chip
+   said ✓1 ✗1. The +N now leads (303 always intended it to; it only ever
+   rendered in the all-context branch). Counts, colours and tooltip unchanged. */
+.bp-factor.bp-factor-more .hm-n {
+  font-weight: 800;
+  opacity: 0.9;
+  margin-right: 1px;
+}
+/* The counts are the detail behind the +N, so they sit back from it. */
+.bp-factor.bp-factor-more i.hm-sup,
+.bp-factor.bp-factor-more i.hm-opp { font-style: normal; }
+
 </style>
 </head>
 <body>
