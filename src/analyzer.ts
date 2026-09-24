@@ -32390,6 +32390,20 @@ type SummaryEntry = {
 const POSITION_STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB' };
 const POSITION_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BETR', draftkings_sportsbook: 'DK' };
 // A middle this wide is worth a second bet; narrower ones are listed, not lit.
+// GLOW-UP 445 — these are WIDTHS IN POINTS, and the chip below says so now,
+// because width and likelihood turned out to be nearly unrelated on FP.
+//
+// MEASURED 2026-09-24 against the placed ledger and 7,412 archived FP results:
+// thirteen middles have been placed, ELEVEN of them on FP. They paid 1 of 13.
+// That is not variance — the eleven FP windows carried a mean prior of 8.7%
+// that both sides land, and they paid 1/11 = 9.1%. They performed to base rate.
+//
+// The reason is structural and will not improve: FP is finish-weighted, so its
+// outcome distribution is BIMODAL (p25 = 20, p50 = 58.8, p75 = 98.1). A middle
+// straddles the 90-107 "won it comfortably" band, which is exactly where FP has
+// least mass. Every window actually placed caught 3-16% of outcomes, INCLUDING
+// the ones this table calls wide: 15.5 points caught 14.4%, 19.5 caught 16.2%.
+// A 6-point FP middle is "wide" by this table and roughly a 5% shot.
 const MIDDLE_WIDE: Record<string, number> = { fp: 6, ss: 5, ss_r1: 2, td: 1, ft: 1.5, ctrl: 1, kd: 0.5 };
 const POSITION_BOOKS: SourcePlatformKey[] = ['pick6', 'underdog', 'prizepicks', 'betr', 'draftkings_sportsbook'];
 let _positionsCollapsed = false;
@@ -32614,7 +32628,7 @@ function renderMyPositions(): void {
       slateBtn = `<button class="mp-slate-btn${on ? ' on' : ''}" data-mp-slate="${key.replace(/"/g, '&quot;')}" title="${on ? 'Remove from My Slate' : `Stage the other side in My Slate — ${clip.replace(/"/g, '&quot;')}`}">${on ? '✓' : '+'}</button>`;
     }
     const middleHtml = r.middle
-      ? `<span class="mp-middle${r.middle.wide ? ' wide' : ''}" title="${oppLabel} ${fmt(r.middle.line)} ${label} is posted on ${POSITION_BOOK_SHORT[r.middle.book]} and that side is offered for this fighter. Against the ${fmt(pos.dir === 'over' ? Math.min(...r.moves.map(m => m.h.line ?? Infinity)) : Math.max(...r.moves.map(m => m.h.line ?? -Infinity)))} you hold, a result inside the window cashes BOTH sides — a ${fmt(r.middle.width)}-point middle${r.middle.wide ? ', wide for this stat' : ''}. Not a recommendation: it says the second side exists and where.">MIDDLE +${fmt(r.middle.width)} <b>${oppLabel} ${fmt(r.middle.line)}</b> ${POSITION_BOOK_SHORT[r.middle.book]}</span>`
+      ? `<span class="mp-middle${r.middle.wide ? ' wide' : ''}" title="${oppLabel} ${fmt(r.middle.line)} ${label} is posted on ${POSITION_BOOK_SHORT[r.middle.book]} and that side is offered for this fighter. Against the ${fmt(pos.dir === 'over' ? Math.min(...r.moves.map(m => m.h.line ?? Infinity)) : Math.max(...r.moves.map(m => m.h.line ?? -Infinity)))} you hold, a result inside the window cashes BOTH sides — a ${fmt(r.middle.width)}-point middle${r.middle.wide ? ', wide for this stat' : ''}. Not a recommendation: it says the second side exists and where.&#10;&#10;MEASURED across the placed ledger: 13 middles placed, 1 paid. Not variance — the 11 FP ones carried a mean 8.7% prior that both sides land and paid 9.1%. FP is finish-weighted, so its results are bimodal (p25 20, p50 59, p75 98) and a middle straddles the band where FP has least mass. WIDTH IS NOT LIKELIHOOD here: the widest FP window placed was 19.5 points and still caught only 16% of outcomes.">MIDDLE +${fmt(r.middle.width)} <b>${oppLabel} ${fmt(r.middle.line)}</b> ${POSITION_BOOK_SHORT[r.middle.book]}</span>`
       : r.hedge
         ? `<span class="mp-hedge" title="${oppLabel} ${fmt(r.hedge.line)} is posted on ${POSITION_BOOK_SHORT[r.hedge.book]} at the same number you hold — a hedge, not a middle (one side hits, a push aside).">HEDGE ${POSITION_BOOK_SHORT[r.hedge.book]}</span>`
         : r.f ? '' : `<span class="mp-none" title="No line for this fighter on today's board.">off board</span>`;
