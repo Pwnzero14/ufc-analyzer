@@ -183,6 +183,31 @@ best at their width** — the trade is row height (309f fought for 8 rows in vie
 never hiding a chip. Do not ship blind:
 `feedback_test_dense_grid_rewrites_visually`.
 
+## DONE — two ideas SCOPED, one killed, one turned into GLOW-UP 445
+Both scoped before building, and the scoping is the point — one cost 2 queries instead of
+a feature.
+
+**KILLED: entry timing ("place now or wait").** Open→close drift is NOT predictable per
+book×stat. Direction agrees with the pooled mean on only ~50% of events (DK·SS: **31%**);
+the healthy t-stats are a pooling artifact. Move-frequency is equally unstable (UD·SS
+50%±31). The board's own CLV panel already said it — SS reads "51% beat". Memory:
+`project_line_drift_not_predictable`. **Do not re-derive.**
+
+**SHIPPED 445: middles are a base-rate loss, and the finder was mis-grading them.**
+"Middles paid 1/13" is CORRECT (replayed the ledger's pairing over the placed store). But
+it was not variance — the eleven FP middles carried a **mean 8.7% prior** and paid
+**9.1%**. FP is finish-weighted so its distribution is bimodal (p25 20 / p50 59 / p75 98),
+and a middle straddles the band where FP has least mass. The live defect: `MIDDLE_WIDE`
+grades middles in **POINTS**, so a 6-point FP middle is labelled "wide" and is a ~5% shot;
+the widest ever placed (19.5pts) caught 16%. Chip now carries the record and says width is
+not likelihood. Memory: `project_middles_are_base_rate`.
+
+## OPEN — price the middle window LIVE (the real fix for 445)
+Show `P(both) ~9%` on the chip instead of a width, computed from the archive's distribution
+for that stat. Blocker: `renderMyPositions()` is **synchronous** and it needs a ~45k-row
+read. Use the memoised async index pattern 444's `nameJoinHits` established — prime once,
+re-render on arrival. Post-card. Mind `project_archive_scan_perf`.
+
 ## OTHER OPEN THREADS (not urgent)
 - FP predictor thin history: n<3 rows run −13 vs the line; needs the harness
   (`project_fp_thin_history_shrinkage`). The lean engine's K=3 shrink already shipped (v45).
