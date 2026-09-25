@@ -45875,6 +45875,113 @@ html::before {
   #lineMovementSummary .mvs-stat.mvs-c-steam { animation: none !important; }
   #lineMovementSummary .movement-summary-spark polyline { animation: none !important; stroke-dashoffset: 0; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 474: My Positions, lit
+   Display only. Same layout and data; light and motion layered on top.
+   P1 header: title glint + running light (the Line Movers treatment).
+   P2 rows: a lit rail in the row's state colour (cyan = middle open,
+      red = moved against you, slate = nothing to act on) and a hover sweep.
+   P3 chips: middle chips glow, WIDE middles shimmer, model chip lit by
+      its read, OVER/UNDER tags glow.
+   P4 command strip: counts light on hover.
+   ═══════════════════════════════════════════════════════════════════════ */
+#myPositions .movement-summary-header { position: relative; }
+#myPositions .movement-summary-title {
+  background: linear-gradient(100deg, rgba(248,198,74,.95) 40%, #fff6d8 50%, rgba(248,198,74,.95) 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(248,198,74,.35));
+  animation: mv473-glint 6s ease-in-out 1.5s infinite;
+}
+#myPositions .movement-summary-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0;
+  width: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(248,198,74,.9), transparent);
+  box-shadow: 0 0 6px rgba(248,198,74,.6);
+  animation: mv473-run 8s linear 2s infinite;
+  pointer-events: none;
+}
+
+/* P2: rows */
+#myPositions .mp-row {
+  --mp-c: 148, 163, 196;
+  position: relative;
+  padding-left: 8px;
+  transition: background-color .2s ease;
+}
+#myPositions .mp-row.has-middle { --mp-c: 86, 195, 255; }
+#myPositions .mp-row.against,
+#myPositions .mp-row.model-against { --mp-c: 255, 88, 120; }
+#myPositions .mp-row::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 4px; bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--mp-c));
+  box-shadow: 0 0 8px rgba(var(--mp-c), .75);
+  opacity: .6;
+  transition: opacity .2s ease;
+  pointer-events: none;
+}
+#myPositions .mp-row:not(.has-middle):not(.against):not(.model-against)::before { box-shadow: none; opacity: .35; }
+#myPositions .mp-row::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(var(--mp-c), .10), transparent 45%);
+  opacity: 0;
+  transition: opacity .25s ease;
+  pointer-events: none;
+}
+#myPositions .mp-row:hover::before { opacity: 1; }
+#myPositions .mp-row:hover::after { opacity: 1; }
+#myPositions .mp-row:hover .mp-name { text-shadow: 0 0 10px rgba(var(--mp-c), .5); }
+
+/* P3: chips */
+#myPositions .mp-dir.over  { text-shadow: 0 0 8px rgba(0,232,122,.55); }
+#myPositions .mp-dir.under { text-shadow: 0 0 8px rgba(255,88,120,.55); }
+#myPositions .mp-middle {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), .55), inset 0 0 6px rgba(var(--lg-accent), .12), 0 0 10px rgba(var(--lg-accent), .25);
+}
+#myPositions .mp-middle.wide {
+  box-shadow: inset 0 0 0 1px rgba(var(--lg-accent), .85), inset 0 0 8px rgba(var(--lg-accent), .18), 0 0 14px rgba(var(--lg-accent), .45);
+}
+#myPositions .mp-middle.wide::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.35) 50%, transparent 100%) no-repeat;
+  background-size: 30% 100%;
+  background-position: -40% 0;
+  animation: mh472-shimmer 4.5s ease-in-out .8s infinite;
+  pointer-events: none;
+}
+#myPositions .mp-model.with     { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), .45), 0 0 10px rgba(var(--lg-pos), .28); }
+#myPositions .mp-model.against  { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), .45), 0 0 10px rgba(var(--lg-neg), .32); }
+#myPositions .mp-model.vintage  { box-shadow: inset 0 0 0 1px rgba(var(--lg-warn), .45), 0 0 10px rgba(var(--lg-warn), .30); }
+
+/* P4: command strip */
+#myPositions .mvs-stat { transition: box-shadow .2s ease, border-color .2s ease; }
+#myPositions .mvs-stat:hover {
+  box-shadow: 0 0 12px rgba(248,198,74,.25);
+  border-color: rgba(248,198,74,.45);
+}
+#myPositions .mvs-stat.mp-c-middle b,
+#myPositions .mvs-stat.mp-c-wide b { text-shadow: 0 0 8px rgba(86,195,255,.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  #myPositions .movement-summary-title,
+  #myPositions .movement-summary-header::after,
+  #myPositions .mp-middle.wide::after { animation: none !important; }
+}
 </style>
 </head>
 <body>
