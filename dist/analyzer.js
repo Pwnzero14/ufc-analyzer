@@ -3802,6 +3802,24 @@ function calcEnhancedFPConfidence(fighterName, lean, score, db, history, line, s
         if (lean === 'under' && Number.isFinite(line) && line >= 90) {
             cands.push({ d: 9, note: `FP under on a 90+ line (${line}) — the book is pricing a comfortable win, and this side has hit 26% (n=42)` });
         }
+        // MODEL v52 — the same rule from the other side: an FP pick AGAINST its own
+        // moneyline. v32 measured OVER + favourite (-120..-249) at 41% (n=32) and left it;
+        // the graded board since then (2026-09-25 backup, 116 FP picks, 11 events) put it
+        // at 33% (n=15), and FP UNDERs on favourites at 43% (n=23) / heavy favourites 41%
+        // (n=17). The aligned cells hold up: OVER + heavy favourite 58% (n=31), UNDER +
+        // underdog 78% across every fighter's lean (n=36). Every-fighter leans agree that
+        // the misaligned cells are coin flips at best (fav OVER 50%, fav UNDER 50%, heavy
+        // fav UNDER 48%), and FP OVER raw confidence runs BACKWARDS (65-71 → 30-33%), so
+        // confidence alone cannot be trusted to sort these out.
+        if (lean === 'over' && ml != null && ml <= -120 && ml > -250) {
+            cands.push({ d: 12, note: 'FP over on a favourite short of -250 — this side has hit 41% (n=32) and 33% on the board since (n=15)' });
+        }
+        if (lean === 'under' && ml != null && ml <= -250) {
+            cands.push({ d: 10, note: 'FP under on a heavy favourite — this side has hit 41% on the board (n=17); a win alone usually clears the line' });
+        }
+        else if (lean === 'under' && ml != null && ml <= -120) {
+            cands.push({ d: 8, note: 'FP under on a favourite — this side has hit 43% on the board (n=23); a win alone often clears the line' });
+        }
         if (cands.length) {
             const worst = cands.reduce((a, c) => (c.d > a.d ? c : a));
             mlGuardDelta = -worst.d;
@@ -24248,7 +24266,10 @@ function gradeSnapshotPick(pick, eventArchiveRows, lineField, platField) {
     const lean = String(pick?.lean || '').toLowerCase();
     const source = String(pick?.source || 'fp');
     const line = finiteLineOrNaN(pick?.[lineField]);
-    const platform = String(pick?.[platField] || '').trim().toLowerCase();
+    // Older board snapshots stored the display label with the line glued on
+    // ("PrizePicks 52.55", "Pick6 101.5"), which never equalled 'prizepicks' — so a PP
+    // FP pick was graded against the Pick6/UD Fantasy row first. First word only.
+    const platform = String(pick?.[platField] || '').trim().toLowerCase().split(/\s+/)[0];
     if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(line))
         return null;
     const mine = eventArchiveRows.filter(r => normalizeName(r.fighter)?.toLowerCase() === fighter && Number.isFinite(Number(r.result)));
