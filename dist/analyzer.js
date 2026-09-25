@@ -24269,7 +24269,7 @@ function gradeSnapshotPick(pick, eventArchiveRows, lineField, platField) {
     // Older board snapshots stored the display label with the line glued on
     // ("PrizePicks 52.55", "Pick6 101.5"), which never equalled 'prizepicks' — so a PP
     // FP pick was graded against the Pick6/UD Fantasy row first. First word only.
-    const platform = String(pick?.[platField] || '').trim().toLowerCase().split(/\s+/)[0].replace(/[\d.]+$/, '');
+    const platform = String(pick?.[platField] || '').trim().toLowerCase().split(/\s+/)[0];
     if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(line))
         return null;
     const mine = eventArchiveRows.filter(r => normalizeName(r.fighter)?.toLowerCase() === fighter && Number.isFinite(Number(r.result)));

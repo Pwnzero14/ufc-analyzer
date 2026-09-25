@@ -119,7 +119,7 @@ const boardFp = [];
 for (const { ek, picks } of board) {
   for (const p of picks) {
     const src = p.source || 'fp';
-    const plat = String(p.platform || '').toLowerCase().split(/\s+/)[0].replace(/[\d.]+$/, '').replace(/^dk$/, 'draftkings_sportsbook');
+    const plat = String(p.platform || '').toLowerCase().split(/\s+/)[0].replace(/^dk$/, 'draftkings_sportsbook');
     const g = grade(ek, p.fighter, src, plat, p.lean, p.line == null ? NaN : Number(p.line));
     if (!g) continue;
     add('BOARD all · source lean', `${src} ${p.lean}`, g.hit);
