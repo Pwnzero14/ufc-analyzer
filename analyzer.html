@@ -44714,13 +44714,130 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
 }
 
 /* L6: passes read quieter */
-.fighter-row .detail-leans-section > .lean-panel.lp-none > .lean-verdict {
-  border-color: rgba(255, 255, 255, 0.22) !important;
-  background: rgba(255, 255, 255, 0.05) !important;
-}
 .fighter-row .detail-leans-section > .lean-panel.lp-none > .lean-verdict > .lp-vhead { font-weight: 700; }
 .lean-panel > .ctrl-noplay { font-size: 8.5px; opacity: 0.85; }
 
+
+
+/* ── GLOW-UP 465 second pass: the lean panels as HUD cards ─────────────────
+   L8   glass panels: a lit top edge fading down, a hairline frame, and corner
+        brackets in the panel's colour (green over, red under, accent pass).
+   L9   a panel with a side glows faintly in its colour and carries the
+        model's confidence as a meter along its top edge (--lp-conf, TS).
+   L10  the stat name reads bright with a gradient hairline after it.
+   L11  badges and book chips are chamfered; the side badge glows.
+   L12  the verdict is a glass readout: a gradient bar on the left, the call
+        lit in the side's colour, the reason beneath it.
+   L13  the factor chips and rationale toggle sit on the same glass. */
+
+.fighter-row .detail-leans-section > .detail-panel.lean-panel {
+  --lp-c: var(--accent);
+  --lp-rgb: 86, 195, 255;
+  position: relative;
+  border-radius: 10px !important;
+  border: 1px solid rgba(var(--lp-rgb), 0.18) !important;
+  background:
+    /* confidence meter */
+    linear-gradient(90deg, var(--lp-c), rgba(var(--lp-rgb), 0.35)) top left / calc(var(--lp-conf, 0) * 1%) 2px no-repeat,
+    /* corner brackets */
+    linear-gradient(var(--lp-c), var(--lp-c)) top 6px left 6px / 12px 1.5px no-repeat,
+    linear-gradient(var(--lp-c), var(--lp-c)) top 6px left 6px / 1.5px 12px no-repeat,
+    linear-gradient(var(--lp-c), var(--lp-c)) bottom 6px right 6px / 12px 1.5px no-repeat,
+    linear-gradient(var(--lp-c), var(--lp-c)) bottom 6px right 6px / 1.5px 12px no-repeat,
+    /* glass */
+    radial-gradient(120% 60% at 0% 0%, rgba(var(--lp-rgb), 0.10), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015) 45%, rgba(255, 255, 255, 0.03)),
+    var(--bg2) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 8px 24px -14px rgba(0, 0, 0, 0.7) !important;
+  padding: 14px 16px 14px !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.fighter-row .detail-leans-section > .detail-panel.lean-panel.lp-over  { --lp-c: var(--green); --lp-rgb: 0, 230, 138; }
+.fighter-row .detail-leans-section > .detail-panel.lean-panel.lp-under { --lp-c: var(--red);   --lp-rgb: 255, 58, 96; }
+.fighter-row .detail-leans-section > .detail-panel.lean-panel.lp-none  { --lp-c: rgba(86, 195, 255, 0.55); }
+
+/* L9 */
+.fighter-row .detail-leans-section > .detail-panel.lean-panel:is(.lp-over, .lp-under) {
+  border-color: rgba(var(--lp-rgb), 0.38) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 3px 0 0 var(--lp-c),
+    0 0 0 1px rgba(var(--lp-rgb), 0.06),
+    0 10px 32px -16px rgba(var(--lp-rgb), 0.55) !important;
+}
+.fighter-row .detail-leans-section > .detail-panel.lean-panel:hover {
+  border-color: rgba(var(--lp-rgb), 0.55) !important;
+  transform: translateY(-1px);
+}
+
+/* L10 */
+.lean-panel > .detail-panel-title::before { background: var(--lp-c) !important; box-shadow: 0 0 8px var(--lp-c); }
+.lean-panel > .detail-panel-title::after {
+  background: linear-gradient(90deg, rgba(var(--lp-rgb), 0.5), transparent) !important;
+}
+.lean-panel > .detail-panel-title > .lp-name {
+  font-size: 11.5px; letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #ffffff, #b9d6ea);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+
+/* one older rule paints the last panel's title with clipped gradient text;
+   its chips inherit the transparent fill unless it is reset here */
+.lean-panel > .detail-panel-title > * { -webkit-text-fill-color: currentColor; }
+.lean-panel > .detail-panel-title > .lp-name { -webkit-text-fill-color: transparent; }
+
+/* L11 */
+.lean-panel .lp-dir,
+.lean-panel .lp-book,
+.lean-panel > .detail-panel-title > .mov-mult {
+  border-radius: 0;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.lean-panel .lp-dir.over  { background: linear-gradient(135deg, rgba(0, 230, 138, 0.28), rgba(0, 230, 138, 0.08)); text-shadow: 0 0 8px rgba(0, 230, 138, 0.7); }
+.lean-panel .lp-dir.under { background: linear-gradient(135deg, rgba(255, 58, 96, 0.28), rgba(255, 58, 96, 0.08)); text-shadow: 0 0 8px rgba(255, 58, 96, 0.7); }
+.lean-panel .lp-dir.none  { border-style: solid; border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.04); }
+.lean-panel .lp-book { background: rgba(86, 195, 255, 0.06); border-color: rgba(86, 195, 255, 0.20); }
+.lean-panel .lp-book > em { text-shadow: 0 0 6px rgba(255, 255, 255, 0.25); }
+
+/* L12 */
+.fighter-row .detail-leans-section > .lean-panel > .lean-verdict {
+  position: relative;
+  border: 1px solid rgba(var(--lp-rgb), 0.22) !important;
+  border-left: 0 !important;
+  border-radius: 8px !important;
+  background:
+    linear-gradient(180deg, var(--lp-c), rgba(var(--lp-rgb), 0.15)) left / 3px 100% no-repeat,
+    linear-gradient(90deg, rgba(var(--lp-rgb), 0.14), rgba(var(--lp-rgb), 0.03) 70%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  padding: 10px 14px 10px 16px !important;
+}
+.fighter-row .detail-leans-section > .lean-panel > .lean-verdict::before,
+.fighter-row .detail-leans-section > .lean-panel > .lean-verdict::after { display: none !important; }
+.lean-panel .lean-verdict > .lp-vhead {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; letter-spacing: 0.04em;
+  color: #fff;
+}
+.lean-panel:is(.lp-over, .lp-under) .lean-verdict > .lp-vhead {
+  color: var(--lp-c);
+  text-shadow: 0 0 10px rgba(var(--lp-rgb), 0.55);
+}
+.lean-panel .lean-verdict > .lp-vdetail { color: var(--text2); opacity: 1; }
+
+/* L13 */
+.lean-panel .lean-factor-chip,
+.lean-panel [class*="factor-chip"] {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(var(--lp-rgb), 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fighter-row .detail-leans-section > .detail-panel.lean-panel { transition: none; }
+  .fighter-row .detail-leans-section > .detail-panel.lean-panel:hover { transform: none; }
+}
 
 </style>
 </head>
