@@ -44433,6 +44433,105 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
   .line-cell > .lc-form { transition: none; }
 }
 
+
+/* ── GLOW-UP 465: the lean panels ─────────────────────────────────────────
+   "Leans, the play" in the expanded card. Display only.
+   L1  book lines are chips, not prose; books with no line are left out, and a
+       book that disagrees with the rest is marked (TS).
+   L2  every panel carries the same direction badge; SS and TD had none (TS).
+   L3  a panel with a side has a green or red edge; a pass is dimmed and sorts
+       after the leans, so the plays are read first.
+   L4  the verdict splits into its call and its reason (TS).
+   L5  the over-only / more-only warnings are one compact line each.
+   L6  NO LEAN verdicts and the no-read notes are muted.
+   L7  short panels no longer stretch to their neighbour's height. */
+
+/* L3 + L7: order and state */
+.detail-leans-section { align-items: start; }
+.detail-leans-section > .detail-section-head,
+.detail-leans-section > .fvl-panel { order: -1; }
+.detail-leans-section > .lean-panel { order: 0; position: relative; }
+.detail-leans-section > .lean-panel.lp-none { order: 1; }
+.detail-leans-section > .lean-panel.lp-over  { box-shadow: inset 3px 0 0 var(--green); }
+.detail-leans-section > .lean-panel.lp-under { box-shadow: inset 3px 0 0 var(--red); }
+.detail-leans-section > .lean-panel.lp-none  { filter: saturate(0.55) brightness(0.82); transition: filter 0.15s ease; }
+.detail-leans-section > .lean-panel.lp-none:hover,
+.detail-leans-section > .lean-panel.lp-none:focus-within { filter: none; }
+
+/* L1: title row */
+.lean-panel > .detail-panel-title { row-gap: 6px; }
+.lean-panel > .detail-panel-title > .lp-name {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.12em;
+  color: var(--text); white-space: nowrap;
+}
+.lp-books { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.lp-book {
+  display: inline-flex; align-items: baseline; gap: 4px;
+  padding: 2px 6px; border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em;
+  color: var(--text3);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap; cursor: help;
+}
+.lp-book > em {
+  font-style: normal; font-size: 10px; letter-spacing: 0;
+  color: var(--text); font-variant-numeric: tabular-nums;
+}
+.lp-book.odd { border-color: rgba(86, 195, 255, 0.55); background: rgba(86, 195, 255, 0.08); }
+.lp-book.odd > em { color: var(--accent); }
+
+/* the Pick6 price on KO / SUB reads as a chip beside the book line */
+.lean-panel > .detail-panel-title > .mov-mult {
+  font-size: 8.5px; letter-spacing: 0.08em;
+  padding: 2px 6px; border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* L2: direction badge */
+.lp-dir {
+  display: inline-flex; align-items: center;
+  padding: 2px 7px; border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+.lp-dir.over  { color: var(--green); background: rgba(0, 230, 138, 0.10); border: 1px solid rgba(0, 230, 138, 0.45); }
+.lp-dir.under { color: var(--red);   background: rgba(255, 58, 96, 0.10); border: 1px solid rgba(255, 58, 96, 0.45); }
+.lp-dir.none  { color: var(--text3); background: transparent; border: 1px dashed rgba(255, 255, 255, 0.18); }
+
+/* L4: verdict call + reason */
+.lean-panel .lean-verdict > .lp-vhead { display: block; font-weight: 800; }
+.lean-panel .lean-verdict > .lp-vdetail {
+  display: block; margin-top: 3px;
+  font-size: 0.86em; font-weight: 500; line-height: 1.45;
+  color: var(--text2); opacity: 0.9;
+}
+
+/* L5: warnings */
+.lean-panel > .ctrl-overonly-note {
+  margin: 2px 0 8px; padding: 3px 8px;
+  font-size: 8.5px; line-height: 1.4;
+  display: block; white-space: nowrap; text-overflow: ellipsis;
+  overflow: hidden;
+  cursor: help;
+}
+
+/* L6: passes read quieter */
+.fighter-row .detail-leans-section > .lean-panel.lp-none > .lean-verdict {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.02) !important;
+  color: var(--text2) !important;
+}
+.fighter-row .detail-leans-section > .lean-panel.lp-none > .lean-verdict > .lp-vhead { font-weight: 700; }
+.lean-panel > .ctrl-noplay { font-size: 8.5px; opacity: 0.85; }
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-leans-section > .lean-panel.lp-none { transition: none; }
+}
+
 </style>
 </head>
 <body>
