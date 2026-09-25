@@ -10740,8 +10740,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
 
   // Every usable candidate the board WEIGHED, per fighter and direction, in the order
   // sortCandidates left them — not only the winners. The snapshot used to record the
-  // board alone, so a selection change (a source bonus, a demotion, the FP crowd-out
-  // below) could only be judged on the picks it kept, never on the ones it passed over.
+  // board alone, so a selection change (a source bonus, a demotion, the same-fight FP crowd-out
+  // in dedupeNegCorrelatedSameFight) could only be judged on the picks it kept, never on the ones it passed over.
   // With this, each graded card replays alternatives against real results. Logging
   // only: nothing here feeds selection.
   const shownKey = new Set<string>();
