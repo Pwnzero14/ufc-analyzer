@@ -13452,7 +13452,7 @@ function buildRankedParlayLeg(
 //
 // SAME INPUTS AS THE LAB. The per-leg probability comes from the same LeanResult
 // the pool reads (f.lean for FP, f.lean_ss for SS, ...), through the same
-// recalibration (parlayLegProb) and the same [0.35, 0.85] clamp, and the joint distribution is
+// leg pricer (parlayLegProb, MODEL v55), and the joint distribution is
 // the same independentHitCounts / correlatedHitCounts. So a slip rebuilt in
 // Parlay Lab from these legs prices at the same number the ledger shows. A
 // second classifier of one fact drifts; this is deliberately not one.
@@ -13558,20 +13558,22 @@ function seededRand(seed: string): () => number {
   };
 }
 
-// MODEL v55 — ONE leg probability for Parlay Lab and the ledger. Both priced a
-// leg on the lean map alone, the number the board stopped showing in v51
-// because it ran ~9 points high on picks the board itself chose (see
-// boardLeanShift). A slip multiplies that overclaim once per leg, so a 4-leg
-// slip read roughly 1.4x its real cash odds and its EV came out positive when
-// it was not. The Lab and the ledger now use the same lean map + board shift as
-// the board's own win probability, then the same [0.35, 0.85] clamp. Until the
-// shift exists (too little graded board history) this is the lean map, exactly
-// as before.
+// MODEL v55 — ONE leg probability for Parlay Lab and the ledger, and a much
+// flatter one. Both priced a leg straight off the lean map. Graded on 172
+// settled legs from real placed slips (dev/parlay_diag.js, 7 cards, each card
+// scored by a fit that never saw it), that map did WORSE than calling every leg
+// 50%: Brier 0.270 vs 0.250. Legs it priced 70%+ hit 45%; legs held against the
+// lean hit 59% while it said 45%. The board's v51 shift (0.263) fixed the level,
+// not the spread. Keeping a quarter of the map's distance from 50 scored 0.252
+// and was the best pricer that still ranks legs; a flat rate scored 0.2495 but
+// ranks nothing. So the lean still orders legs, and a slip's P(cash) stops
+// compounding an overclaim on every leg. Re-grade with parlay_diag.js as slips
+// settle; raise PARLAY_LEG_SPREAD only if the map starts beating flat.
+const PARLAY_LEG_SPREAD = 0.25;
 function parlayLegProb(conf: number, stat: LeanSource): number {
-  const recal = getRecalibratedConfidence(conf, stat);
-  const shift = recal != null ? boardLeanShift() : null;
-  const pct = (recal ?? conf) + (shift ?? 0);
-  return Math.min(0.85, Math.max(0.35, pct / 100));
+  const pct = getRecalibratedConfidence(conf, stat) ?? conf;
+  const p = 0.5 + PARLAY_LEG_SPREAD * (pct / 100 - 0.5);
+  return Math.min(0.85, Math.max(0.35, p));
 }
 
 type LegOdds = { p: number; f: AnalyzerFighter; leg: ParlayLeg; atLine: number | null; agree: boolean; assumed: boolean };
@@ -13612,7 +13614,7 @@ function placedLegOdds(l: PlacedParlayLeg): LegOdds | { why: string } {
     };
     return { p: 0.5, f, leg, atLine, agree: true, assumed: true };
   }
-  // Identical to analyzeSlipLegs (MODEL v55: lean map + board shift, clamped).
+  // Identical to analyzeSlipLegs (MODEL v55: parlayLegProb).
   const pSide = parlayLegProb(lean.conf, stat);
   const agree = dir === lean.lean;
   // The lean's confidence is P(the model's side). Holding the other side is
@@ -31853,7 +31855,7 @@ async function initRecalibrationMap(): Promise<void> {
   if (_recalibrationMap && _recalibrationMap.size >= 2) return; // already populated
   try {
     const [archivePayload, aiSnapshotPayload] = await Promise.all([
-      storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY]),
+      storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]),
       storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY]),
     ]);
     const allRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY])
@@ -31930,10 +31932,6 @@ async function initRecalibrationMap(): Promise<void> {
     _recalibrationMap = newMap;
     _recalibrationByType = newTypeMap;
     if (newMap.size >= 2) debugLog(`Recalibration map initialized: ${newMap.size} buckets`);
-    // MODEL v55: Parlay Lab prices legs with the board shift too (parlayLegProb),
-    // and the Lab can open before Best Picks ever renders and fits it.
-    ensureBoardRecalibration(allRows,
-      Array.isArray(archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY]) ? (archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY] as Array<Record<string, any>>) : []);
 
     // Also derive Bayesian priors from typeB bucket totals. Summed across
     // confidence buckets, typeB[pt] is the lean-direction hit rate for that

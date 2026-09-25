@@ -779,7 +779,10 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      every-fighter leans 11/33, posted line over 17/55 for heavy dogs; other roles 58-77%.
 //  v54 (2026-09-25) FT UNDER −10 in calcFTLean when the fight has no -250+ favourite
 //      (|own ml| < 250). FT unders with a heavy favourite 13/13, without one 4/12.
-export const MODEL_VERSION = 54;
+//  v55 (2026-09-25) Parlay Lab + parlay ledger leg probability = 50% + 0.25 x (lean map - 50%)
+//      (parlayLegProb). On 172 settled placed-slip legs, 7 cards held out one at a time,
+//      the raw lean map scored Brier 0.270 vs 0.250 for a flat 50%; the shrunk map 0.252.
+export const MODEL_VERSION = 55;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */

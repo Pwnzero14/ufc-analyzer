@@ -13126,7 +13126,7 @@ function buildRankedParlayLeg(f, lean, stat) {
 //
 // SAME INPUTS AS THE LAB. The per-leg probability comes from the same LeanResult
 // the pool reads (f.lean for FP, f.lean_ss for SS, ...), through the same
-// recalibration and the same [0.35, 0.85] clamp, and the joint distribution is
+// leg pricer (parlayLegProb, MODEL v55), and the joint distribution is
 // the same independentHitCounts / correlatedHitCounts. So a slip rebuilt in
 // Parlay Lab from these legs prices at the same number the ledger shows. A
 // second classifier of one fact drifts; this is deliberately not one.
@@ -13242,6 +13242,23 @@ function seededRand(seed) {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 }
+// MODEL v55 — ONE leg probability for Parlay Lab and the ledger, and a much
+// flatter one. Both priced a leg straight off the lean map. Graded on 172
+// settled legs from real placed slips (dev/parlay_diag.js, 7 cards, each card
+// scored by a fit that never saw it), that map did WORSE than calling every leg
+// 50%: Brier 0.270 vs 0.250. Legs it priced 70%+ hit 45%; legs held against the
+// lean hit 59% while it said 45%. The board's v51 shift (0.263) fixed the level,
+// not the spread. Keeping a quarter of the map's distance from 50 scored 0.252
+// and was the best pricer that still ranks legs; a flat rate scored 0.2495 but
+// ranks nothing. So the lean still orders legs, and a slip's P(cash) stops
+// compounding an overclaim on every leg. Re-grade with parlay_diag.js as slips
+// settle; raise PARLAY_LEG_SPREAD only if the map starts beating flat.
+const PARLAY_LEG_SPREAD = 0.25;
+function parlayLegProb(conf, stat) {
+    const pct = getRecalibratedConfidence(conf, stat) ?? conf;
+    const p = 0.5 + PARLAY_LEG_SPREAD * (pct / 100 - 0.5);
+    return Math.min(0.85, Math.max(0.35, p));
+}
 // A leg the model cannot price comes back with the REASON, not a bare null.
 // The first cut returned null and 10 of 17 live slips rendered nothing, with
 // no way to tell an off-board fighter from a stat the model simply has no
@@ -13282,9 +13299,8 @@ function placedLegOdds(l) {
         };
         return { p: 0.5, f, leg, atLine, agree: true, assumed: true };
     }
-    // Identical to analyzeSlipLegs: recalibrated when a bucket exists, clamped.
-    const recal = getRecalibratedConfidence(lean.conf, stat);
-    const pSide = Math.min(0.85, Math.max(0.35, (recal ?? lean.conf) / 100));
+    // Identical to analyzeSlipLegs (MODEL v55: parlayLegProb).
+    const pSide = parlayLegProb(lean.conf, stat);
     const agree = dir === lean.lean;
     // The lean's confidence is P(the model's side). Holding the other side is
     // the complement — the model's belief about YOUR leg, not a penalty.
@@ -13740,10 +13756,7 @@ function renderParlayLab(container) {
         const nn = legs.length;
         if (nn < 2)
             return null;
-        const probs = legs.map((l) => {
-            const recal = getRecalibratedConfidence(l.confidence, l.stat);
-            return Math.min(0.85, Math.max(0.35, (recal ?? l.confidence) / 100));
-        });
+        const probs = legs.map((l) => parlayLegProb(l.confidence, l.stat));
         const anyRecal = legs.some((l) => getRecalibratedConfidence(l.confidence, l.stat) != null);
         const rr = Array.from({ length: nn }, () => new Array(nn).fill(0));
         let maxPos = 0;
