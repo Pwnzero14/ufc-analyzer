@@ -119,7 +119,7 @@ const boardFp = [];
 for (const { ek, picks } of board) {
   for (const p of picks) {
     const src = p.source || 'fp';
-    const plat = String(p.platform || '').toLowerCase().replace(/\s+/g, '').replace('dksportsbook', 'draftkings_sportsbook');
+    const plat = String(p.platform || '').toLowerCase().split(/\s+/)[0].replace(/[\d.]+$/, '').replace(/^dk$/, 'draftkings_sportsbook');
     const g = grade(ek, p.fighter, src, plat, p.lean, p.line == null ? NaN : Number(p.line));
     if (!g) continue;
     add('BOARD all · source lean', `${src} ${p.lean}`, g.hit);
@@ -217,6 +217,28 @@ for (const b of boardFp) {
   const m = b.p.lean === 'over' ? b.res - Number(b.p.line) : Number(b.p.line) - b.res;
   const band = m >= 20 ? 'won by 20+' : m > 0 ? 'won by <20' : m > -20 ? 'lost by <20' : 'lost by 20+';
   add('BOARD FP · margin', `${b.p.lean} ${band}`, b.hit);
+}
+
+// ── 6. MODEL v52 rule: FP against its own moneyline ────────────────────────
+// Cells: OVER on -120..-249, UNDER on <= -120. Moneyline recovered from the role tag.
+// Held-out view: v32 (which first measured these cells) shipped before the picks
+// stamped modelVersion >= 32, so those picks never informed the rule's first read.
+const v52Demoted = (lean, role) => (lean === 'over' && role === 'favorite')
+  || (lean === 'under' && (role === 'favorite' || role === 'heavy_favorite'));
+const evOrder = board.map(b => ({ ek: b.ek, t: String(b.snap.date || b.snap.capturedAt || '') })).sort((a, b) => a.t.localeCompare(b.t)).map(x => x.ek);
+const half = Math.ceil(evOrder.length / 2);
+for (const b of boardFp) {
+  const role = tagOf(b.p.memoryTags, 'moneyline');
+  const cell = v52Demoted(b.p.lean, role) ? 'demoted by v52' : 'kept';
+  add('V52 · board FP kept vs demoted', cell, b.hit);
+  add('V52 · by model version at pick time', `${Number(b.p.modelVersion) >= 32 ? 'v32+' : 'pre-v32'} ${cell}`, b.hit);
+  add('V52 · by event half (chronological)', `${evOrder.indexOf(b.ek) < half ? '1st half' : '2nd half'} ${cell}`, b.hit);
+}
+for (const r of fpLines) {
+  if (r.lean !== 'over' && r.lean !== 'under') continue;
+  // every fighter's own FP lean graded at each book it was posted on
+  const hit = r.lean === 'over' ? r.res > r.line : r.res < r.line;
+  add('V52 · every fighter\'s FP lean, per posted line', v52Demoted(r.lean, r.role) ? 'demoted by v52' : 'kept', hit);
 }
 
 console.log(`\nboard events: ${board.length} · ai-lean events: ${ai.length} · FP lines graded: ${fpLines.length}`);
