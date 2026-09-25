@@ -330,6 +330,11 @@ export const NAME_ALIASES = {
     // no record and no history. That is the tell for a missing alias on a
     // book-only line: a duplicate fight card carrying exactly one book's prop.
     'Carlos Diego Ferreira': 'Diego Ferreira',
+    // 2026-09-25 (vs. Melissa Amaya): Underdog lists her under her other name,
+    // "Valesca Machado"; UFCStats + the card use her fight name "Tina Black". No
+    // shared token, so namesMatch can't bridge them: her UD props never attached,
+    // and Amaya's UD rows (opponent "Valesca Machado") risk the stale-opponent guard.
+    'Valesca Machado': 'Tina Black',
 };
 // ── MODEL VERSION ───────────────────────────────────────────────────────
 // Bump on ANY change to lean scoring, tiering, correlation passes, or EV math.
