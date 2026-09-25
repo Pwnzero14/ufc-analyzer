@@ -191,6 +191,31 @@ for (const { ek, picks } of ai) for (const p of picks) {
   const dog = tagOf(p.memoryTags, 'moneyline') === 'heavy_underdog';
   add('V53 · every fighter\'s SS OVER lean by event half', `${halfOf(ek)} ${dog ? 'heavy dog (demoted)' : 'other roles'}`, g.hit);
 }
+// ── MODEL v54 check: FT UNDER with / without a heavy favourite, by event half ──
+const heavyFight = role => role === 'heavy_favorite' || role === 'heavy_underdog';
+for (const { ek, picks } of ai) for (const p of picks) {
+  if ((p.source || 'fp') !== 'ft') continue;
+  const g = grade(ek, p.fighter, 'ft', String(p.activePlatform || '').toLowerCase(), p.lean, p.activeLine == null ? NaN : Number(p.activeLine));
+  if (!g) continue;
+  const role = tagOf(p.memoryTags, 'moneyline');
+  if (role === '?') continue;
+  add('V54 · every fighter\'s FT lean by event half', `${halfOf(ek)} ${p.lean} ${heavyFight(role) ? 'heavy-fav fight' : 'no heavy fav (under demoted)'}`, g.hit);
+}
+for (const { ek, picks } of board) for (const p of picks) {
+  if ((p.source || 'fp') !== 'ft') continue;
+  const plat = String(p.platform || '').toLowerCase().split(/\s+/)[0];
+  const g = grade(ek, p.fighter, 'ft', plat, p.lean, p.line == null ? NaN : Number(p.line));
+  if (!g) continue;
+  const role = tagOf(p.memoryTags, 'moneyline');
+  if (role === '?') continue;
+  add('V54 · board FT picks by event half', `${halfOf(ek)} ${p.lean} ${heavyFight(role) ? 'heavy-fav fight' : 'no heavy fav'}`, g.hit);
+}
+const ftSeen = new Set();
+for (const r of statLines) {
+  if (r.st !== 'ft' || r.role === '?') continue;
+  const k = r.ek + '|' + r.fighter; if (ftSeen.has(k)) continue; ftSeen.add(k);
+  add('V54 · posted FT line went UNDER, by event half', `${halfOf(r.ek)} ${heavyFight(r.role) ? 'heavy-fav fight' : 'no heavy fav'}`, r.res < r.line);
+}
 for (const r of statLines) if (r.st === 'ss' && r.role === 'heavy_underdog') add('V53 · heavy-dog SS line went OVER, by event half', halfOf(r.ek), r.res > r.line);
 console.log(`\nboard events: ${board.length} · ai-lean events: ${ai.length} · stat lines graded: ${statLines.length}`);
 for (const t of tallies.keys()) print(t, t.includes('memory tag') ? 6 : 1);

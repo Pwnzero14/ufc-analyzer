@@ -7308,6 +7308,17 @@ function calcFTLean(
     }
   }
 
+  // MODEL v54 — FT UNDER needs a heavy favourite. A fight ends early when one side is
+  // priced to finish it; between a -120..-249 favourite and his opponent (or a pick'em)
+  // the fight goes long about as often as not. 2026-09-25 backup: FT UNDER leans in
+  // fights with a -250+ favourite 13/13 (board 4/5); without one 4/12 (board 1/5); the
+  // posted FT line went over 30-35% in heavy-favourite fights vs 43-60% in the rest.
+  // Keyed on this fighter's own price — FT is shared, so either side's |ml| reads the fight.
+  if (lean === 'under' && moneyline != null && Number.isFinite(moneyline) && Math.abs(moneyline) < 250) {
+    conf = Math.max(40, conf - 10);
+    reasons.push({ icon: 'neg', text: `FT under without a heavy favourite (${moneyline > 0 ? '+' : ''}${moneyline}) — this side has hit 4/12; close fights go long` });
+  }
+
   const verdict = lean === 'over'
     ? `FT OVER ${line_ft}m (avg ${avgFT.toFixed(1)}m) — ${reasons[0]?.text}`
     : lean === 'under'
