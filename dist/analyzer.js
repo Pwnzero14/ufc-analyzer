@@ -7590,10 +7590,12 @@ function udSideMult(f, source, dir) {
     const v = f[`ud_${source}_${dir}_mult`];
     return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
 }
-function computeDetailedEV(f, el) {
+// MODEL v51 — `surface` picks the calibration map: 'board' prices a Best Picks row
+// with the board's own map (boardWinProb), everything else keeps the lean map.
+function computeDetailedEV(f, el, surface = 'lean') {
     if (el.lean !== 'over' && el.lean !== 'under')
         return null;
-    const { p: winProb, recalibrated } = evWinProb(f, el);
+    const { p: winProb, recalibrated } = surface === 'board' ? boardWinProb(f, el) : evWinProb(f, el);
     if (winProb <= 0)
         return null;
     const isOver = el.lean === 'over';
@@ -9315,6 +9317,8 @@ function renderBestPicks(container, renderSeq = 0) {
         const archivePayload = await storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY]);
         if (mySeq !== bestPicksRenderSeq)
             return; // a newer render started while we awaited storage — bail
+        // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
+        ensureBoardRecalibration(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? archivePayload[STORAGE_PROP_ARCHIVE_KEY] : [], Array.isArray(archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY]) ? archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY] : []);
         // GLOW-UP 170: hydrate placed records for the current event — storage is
         // the source of truth, rebuilt every render so a second analyzer tab or a
         // reload can never show stale placed state.
@@ -9854,8 +9858,10 @@ function renderBestPicks(container, renderSeq = 0) {
         // sets — it has always been 0 − 0.
         //
         // So after the raw sort, the raw winner can be displaced by a same-fighter,
-        // same-direction candidate whose CALIBRATED win (evWinProb — the WIN % the
-        // row shows and EV is priced from) is at least CAL_OVERRIDE_MIN points higher.
+        // same-direction candidate whose CALIBRATED win (evWinProb, the lean-engine
+        // map) is at least CAL_OVERRIDE_MIN points higher. MODEL v51: the row's WIN %
+        // now comes from the board's own map (boardWinProb); selection deliberately
+        // stays on the lean map so v51 changes what the board CLAIMS, not what it picks.
         // Guards, each deliberate:
         //   · both must own their calibration curve (hasOwnRecalibration). CTRL, R1
         //     SS, KD and KO/SUB borrow FP's curve; letting borrowed calibration win
@@ -9929,7 +9935,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 bpTraceRun.rows[cacheKey] = {
                     pick: tag(candidates[0]),
                     cands: candidates.map(c => {
-                        const evd = computeDetailedEV(f, c);
+                        const evd = computeDetailedEV(f, c, 'board');
                         return {
                             src: tag(c),
                             conf: c.conf ?? null,
@@ -10476,7 +10482,7 @@ function renderBestPicks(container, renderSeq = 0) {
         // all read the same values the rows render — no second source of truth.
         const bpViewMetric = (f, dir) => {
             const el = getBestPickLeanForDir(f, dir) || getBestPickLean(f);
-            const evd = computeDetailedEV(f, el);
+            const evd = computeDetailedEV(f, el, 'board');
             // Same line/book resolution the row render uses: stat picks take the
             // best-side book, FP keeps its per-book platform.
             let line = lineForLeanSource(f, el._source, el._platform);
@@ -10831,9 +10837,10 @@ function renderBestPicks(container, renderSeq = 0) {
                 const invTag = inv
                     ? ` <span class="bp-flag bp-flag-inv" title="${inv.name} was cut from this fight at ${inv.conf}% confidence — higher than this pick's. The model still ranked this side first (score includes correlation and duration demotions that confidence doesn't), but the more confident side of the fight is the one you're NOT on.">⇅ ${inv.conf}% CUT</span>`
                     : '';
-                // Calibrated EV under the confidence meter — same evWinProb pipeline as
-                // the fighter rows, so board and picks can never disagree.
-                const evd = computeDetailedEV(f, el);
+                // Calibrated EV under the confidence meter. MODEL v51: priced from the
+                // BOARD's own calibration (boardWinProb), the same number bpViewMetric reads,
+                // so the row's WIN %, EV chip, filters and header roll-up agree.
+                const evd = computeDetailedEV(f, el, 'board');
                 const evTag = evd
                     ? `<div class="bp-ev ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''} · ${evd.isAssumedVig ? 'assumed -110 vig' : 'actual odds'}">${evd.isAssumedVig ? '~' : ''}EV ${evd.ev > 0 ? '+' : ''}${evd.ev}%${evd.recalibrated ? ' ↻' : ''}</div>`
                     : '';
@@ -11384,7 +11391,7 @@ function renderBestPicks(container, renderSeq = 0) {
             (() => {
                 let pos = 0, neg = 0;
                 for (const f of fighters) {
-                    const e = computeDetailedEV(f, getBestPickLean(f));
+                    const e = computeDetailedEV(f, getBestPickLean(f), 'board');
                     if (!e)
                         continue;
                     if (e.ev > 0)
@@ -12302,7 +12309,8 @@ async function persistBestPicksSnapshot(overs, unders) {
                 // Written but not yet read here — the placed ledger still reports raw confidence.
                 // Snapshots are write-once history and cannot be backfilled, so this starts being
                 // recorded now; the ledger can switch to it whenever that panel gets audited.
-                displayedConfidence: displayedConfFor(f, el),
+                // MODEL v51: what the board SHOWED — its own calibration, not the lean map's.
+                displayedConfidence: Math.round(boardWinProb(f, el).p * 100),
                 verdict: el.verdict || '',
                 memoryTags: buildMemoryTagsForFighter(f, source, el),
                 modelVersion: MODEL_VERSION,
@@ -20407,43 +20415,27 @@ async function renderArchivePanel(container) {
     // placed-ledger audit note on that trap), and a grading rule derived twice
     // would drift the moment either side changed.
     const gradePick = (pick, eventArchiveRows, lineField, platField) => {
-        const fighter = normalizeName(String(pick?.fighter || ''))?.toLowerCase();
-        const lean = String(pick?.lean || '').toLowerCase();
         // Readout: grade what was SHOWN, not the raw pre-recalibration number.
         const conf = snapshotDisplayConf(pick);
-        const source = String(pick?.source || 'fp');
-        const line = finiteLineOrNaN(pick?.[lineField]);
-        const platform = String(pick?.[platField] || '').trim().toLowerCase();
-        if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(line))
-            return null;
-        const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FT' : 'FP';
-        const match = eventArchiveRows
-            .filter(r => normalizeName(r.fighter)?.toLowerCase() === fighter &&
-            (String(r.propType) === propType || (propType === 'FP' && (String(r.propType) === 'Fantasy' || String(r.propType) === 'Fantasy_PP')) || (propType === 'FT' && String(r.propType) === 'FightTime')) &&
-            Number.isFinite(Number(r.result)))
-            .sort((a, b) => {
-            const aPP = platform && String(a.platform || '').toLowerCase() === platform ? 0 : 1;
-            const bPP = platform && String(b.platform || '').toLowerCase() === platform ? 0 : 1;
-            if (aPP !== bPP)
-                return aPP - bPP;
-            return Math.abs(Number(a.line ?? line) - line) - Math.abs(Number(b.line ?? line) - line);
-        })[0];
-        if (!match)
-            return null;
-        const result = Number(match.result);
-        // Guard only. Every snapshot pick carries a confidence today, so this drops
-        // nothing — checked against the live archive: 1161 graded picks before and
-        // after. It stays because an unrated pick is not a low-confidence pick, and
-        // the old expression silently filed one as a D. Do not read the D row as
-        // evidence this ever fired.
+        // An unrated pick is not a low-confidence pick — never file one as a D.
         if (!Number.isFinite(conf))
             return null;
+        // MODEL v51: matching lives in gradeSnapshotPick (correct propType per source,
+        // seconds→minutes normalisation). This used to send CTRL / R1 SS / KD / KO / SUB
+        // to the Fantasy rows.
+        const g = gradeSnapshotPick(pick, eventArchiveRows, lineField, platField);
+        if (!g)
+            return null;
+        const STAT_LABEL = {
+            Fantasy: 'FP', Fantasy_PP: 'FP', SS: 'SS', SS_R1: 'R1 SS', TD: 'TD', FightTime: 'FT',
+            ctrl: 'CTRL', Control: 'CTRL', KD: 'KD', KO: 'KO', SUB: 'SUB',
+        };
         return {
             grade: conf >= 80 ? 'A' : conf >= 65 ? 'B' : conf >= 55 ? 'C' : 'D',
-            isHit: (lean === 'over' && result > line) || (lean === 'under' && result < line),
-            edge: result - line,
-            plat: platform || 'unknown',
-            propType,
+            isHit: g.isHit,
+            edge: g.edge,
+            plat: g.plat,
+            propType: STAT_LABEL[g.propType] || g.propType,
             conf,
         };
     };
@@ -20483,26 +20475,15 @@ async function renderArchivePanel(container) {
             // RAW confidence in initRecalibrationMap / the scope below — do not switch those.
             const conf = snapshotDisplayConf(pick);
             const source = String(pick?.source || 'fp');
-            const activeLine = finiteLineOrNaN(pick?.activeLine);
-            const activePlatform = String(pick?.activePlatform || '').trim().toLowerCase();
-            if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(activeLine) || !Number.isFinite(conf) || conf < 50)
+            if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(conf) || conf < 50)
                 continue;
-            const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FightTime' : 'Fantasy';
-            const match = eventArchiveRows
-                .filter(r => normalizeName(r.fighter)?.toLowerCase() === fighter &&
-                String(r.propType) === propType &&
-                Number.isFinite(Number(r.result)))
-                .sort((a, b) => {
-                const aPP = activePlatform && String(a.platform || '').toLowerCase() === activePlatform ? 0 : 1;
-                const bPP = activePlatform && String(b.platform || '').toLowerCase() === activePlatform ? 0 : 1;
-                if (aPP !== bPP)
-                    return aPP - bPP;
-                return Math.abs(Number(a.line ?? activeLine) - activeLine) - Math.abs(Number(b.line ?? activeLine) - activeLine);
-            })[0];
-            if (!match)
+            // MODEL v51: shared grader. Only fp/ss/td/ft own a per-type curve; the rest
+            // count in the global buckets and no longer land in Fantasy's.
+            const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FightTime' : source === 'fp' ? 'Fantasy' : '';
+            const g = gradeSnapshotPick(pick, eventArchiveRows, 'activeLine', 'activePlatform');
+            if (!g)
                 continue;
-            const result = Number(match.result);
-            const isHit = (lean === 'over' && result > activeLine) || (lean === 'under' && result < activeLine);
+            const isHit = g.isHit;
             // Find the right bucket
             const bucketIdx = conf >= 90 ? 8 : conf >= 85 ? 7 : conf >= 80 ? 6 : conf >= 75 ? 5
                 : conf >= 70 ? 4 : conf >= 65 ? 3 : conf >= 60 ? 2 : conf >= 55 ? 1 : 0;
@@ -24229,6 +24210,295 @@ function getRecalibratedConfidence(rawConf, source) {
     }
     return null;
 }
+// ── MODEL v51 · one grader for snapshot picks ───────────────────────────────
+// The calibration map, the calibration panel and the board strip each matched a
+// snapshot pick to its archive row with `source === ss|td|ft ? that : 'Fantasy'`.
+// So a CTRL, R1 SS, KD, KO or SUB pick was graded against the fighter's FANTASY
+// total with the CTRL/R1 line: CTRL OVER 3.5 "hit" on 70 fantasy points every
+// time and R1 SS UNDER 8.5 "missed" every time. Those grades fed the Fantasy
+// curve of _recalibrationMap (FP's own curve carried other stats' coin-flips)
+// and the board's A-B-C-D. FightTime / Control results stored in seconds were
+// also compared raw against minute lines. One grader, correct propTypes, same
+// normalisation as resolveVsArchive.
+/** Archive propType candidates for a snapshot pick, in PRIORITY order — same list
+ *  as the placed ledger's propTypesFor (PrizePicks FP scores by its own rulebook). */
+function snapshotPropTypesFor(source, platform) {
+    switch (source) {
+        case 'fp': return platform === 'prizepicks' ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP'];
+        case 'ss': return ['SS'];
+        case 'ss_r1': return ['SS_R1'];
+        case 'td': return ['TD'];
+        case 'ft': return ['FightTime'];
+        case 'ctrl': return ['ctrl', 'Control'];
+        case 'kd': return ['KD'];
+        case 'ko': return ['KO'];
+        case 'sub': return ['SUB'];
+        default: return [];
+    }
+}
+/** Grade one snapshot pick against its event's archive rows. null = ungradeable
+ *  (no settled row for that stat, no line, or an exact push). The two stores spell
+ *  the fields differently: ai-lean uses activeLine/activePlatform, the board line/platform. */
+function gradeSnapshotPick(pick, eventArchiveRows, lineField, platField) {
+    const fighter = normalizeName(String(pick?.fighter || ''))?.toLowerCase();
+    const lean = String(pick?.lean || '').toLowerCase();
+    const source = String(pick?.source || 'fp');
+    const line = finiteLineOrNaN(pick?.[lineField]);
+    const platform = String(pick?.[platField] || '').trim().toLowerCase();
+    if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(line))
+        return null;
+    const mine = eventArchiveRows.filter(r => normalizeName(r.fighter)?.toLowerCase() === fighter && Number.isFinite(Number(r.result)));
+    if (!mine.length)
+        return null;
+    for (const want of snapshotPropTypesFor(source, platform)) {
+        const match = mine
+            .filter(r => String(r.propType) === want)
+            .sort((a, b) => {
+            const aPP = platform && String(a.platform || '').toLowerCase() === platform ? 0 : 1;
+            const bPP = platform && String(b.platform || '').toLowerCase() === platform ? 0 : 1;
+            if (aPP !== bPP)
+                return aPP - bPP;
+            return Math.abs(Number(a.line ?? line) - line) - Math.abs(Number(b.line ?? line) - line);
+        })[0];
+        if (!match)
+            continue;
+        const result = normalizeArchiveResult(want, Number(match.result));
+        if (result === line)
+            return null; // push: neither a hit nor a miss
+        return {
+            isHit: (lean === 'over' && result > line) || (lean === 'under' && result < line),
+            edge: result - line,
+            plat: platform || 'unknown',
+            propType: want,
+            source,
+            lean,
+        };
+    }
+    return null;
+}
+// ── MODEL v51 · the BOARD's own calibration ─────────────────────────────────
+// _recalibrationMap is fitted on ai_lean_snapshots_v1 (every fighter's effective
+// lean) and was applied to Best Picks too. The board is a different population —
+// the top of a ranking that adds source bonuses, correlation demotions and
+// duration cuts — and GLOW-UP 446/447 measured it hitting ~50% while showing
+// ~15 points more in every bucket. The lean map's shrinkage also pulled thin
+// buckets toward the MODEL'S OWN claim (the bucket midpoint), which is exactly
+// the number that was wrong.
+//
+// So the board gets its own map, fitted on best_picks_snapshots_v1 graded by
+// gradeSnapshotPick, keyed on RAW confidence (snapshot `confidence`, never
+// displayedConfidence — that is this map's output):
+//   · every bucket shrinks toward the board's POOLED hit rate, not its midpoint;
+//   · per-source curves (fp/ss/td/ft/ctrl/ss_r1/kd/ko/sub) shrink toward the
+//     pooled board curve, so a stat with 8 graded picks reads as the board
+//     average and only volume moves it — CTRL no longer borrows FP's history;
+//   · the curve is forced monotone (weighted pool-adjacent-violators). The 447
+//     note refused a board map because it would encode "67% means 33%"; a
+//     monotone fit can't — an inverted middle is pooled flat, so more raw
+//     confidence never reads as LESS likely, it just stops reading as more;
+//   · over and under get a shrunk additive offset (the pooled residual per side).
+// Used only where the board shows or prices a pick (WIN %, EV, the snapshot's
+// displayedConfidence). Pick SELECTION is unchanged.
+const BOARD_RECAL_MIN_N = 40; // graded board picks before the map replaces the lean map
+const BOARD_RECAL_BUCKET_K = 12; // phantom picks at the parent rate per bucket
+const BOARD_RECAL_BASE_K = 20; // phantom picks at 50% for the pooled base rate
+const BOARD_RECAL_SOURCE_MIN_N = 15; // graded picks before a source gets its own curve
+const BOARD_RECAL_DIR_K = 40; // phantom zero-residual picks per direction
+const BOARD_RECAL_DIR_CAP = 8; // |over/under offset| ceiling, points
+const BOARD_RECAL_MIDS = [52, 57, 62, 67, 72, 77, 82, 87, 92];
+const boardBucketIdx = (c) => c >= 90 ? 8 : c >= 85 ? 7 : c >= 80 ? 6 : c >= 75 ? 5 : c >= 70 ? 4 : c >= 65 ? 3 : c >= 60 ? 2 : c >= 55 ? 1 : 0;
+let _boardRecal = null;
+let _boardRecalSig = '';
+let _boardGraded = [];
+function boardEventKey(name) {
+    const m = name.match(/:\s*(.+?)\s+vs\.?\s+(.+)/i);
+    if (!m)
+        return name.toLowerCase().trim();
+    const a = m[1].trim().split(/\s+/).pop().toLowerCase();
+    const b = m[2].trim().split(/\s+/).pop().toLowerCase();
+    return [a, b].sort().join('|');
+}
+/** Weighted pool-adjacent-violators: the closest non-decreasing sequence. */
+function monotoneFit(vals, weights) {
+    const blocks = [];
+    for (let i = 0; i < vals.length; i++) {
+        blocks.push({ v: vals[i], w: weights[i], len: 1 });
+        while (blocks.length > 1 && blocks[blocks.length - 2].v > blocks[blocks.length - 1].v) {
+            const b = blocks.pop(), a = blocks.pop();
+            const w = a.w + b.w;
+            blocks.push({ v: (a.v * a.w + b.v * b.w) / w, w, len: a.len + b.len });
+        }
+    }
+    const out = [];
+    for (const b of blocks)
+        for (let i = 0; i < b.len; i++)
+            out.push(b.v);
+    return out;
+}
+function boardCurveAt(curve, conf) {
+    const pts = curve.points;
+    if (!pts.length)
+        return conf;
+    if (conf <= pts[0][0])
+        return pts[0][1];
+    if (conf >= pts[pts.length - 1][0])
+        return pts[pts.length - 1][1];
+    for (let i = 0; i < pts.length - 1; i++) {
+        const [lo, loV] = pts[i], [hi, hiV] = pts[i + 1];
+        if (conf >= lo && conf <= hi)
+            return loV + ((conf - lo) / (hi - lo)) * (hiV - loV);
+    }
+    return pts[pts.length - 1][1];
+}
+/** One curve from graded picks: buckets shrunk toward `prior(mid)`, then made monotone. */
+function fitBoardCurve(rows, prior) {
+    const hits = BOARD_RECAL_MIDS.map(() => 0), tot = BOARD_RECAL_MIDS.map(() => 0);
+    for (const r of rows) {
+        const i = boardBucketIdx(r.conf);
+        tot[i]++;
+        if (r.isHit)
+            hits[i]++;
+    }
+    const idx = BOARD_RECAL_MIDS.map((_, i) => i).filter(i => tot[i] > 0);
+    const vals = idx.map(i => (hits[i] + BOARD_RECAL_BUCKET_K * prior(BOARD_RECAL_MIDS[i]) / 100) / (tot[i] + BOARD_RECAL_BUCKET_K) * 100);
+    const fitted = monotoneFit(vals, idx.map(i => tot[i] + BOARD_RECAL_BUCKET_K));
+    return { points: idx.map((i, j) => [BOARD_RECAL_MIDS[i], fitted[j]]), n: rows.length };
+}
+/** Fit the board map from graded picks. null below BOARD_RECAL_MIN_N. Pure — the
+ *  console backtest refits it per held-out event. */
+function fitBoardRecal(rows) {
+    if (rows.length < BOARD_RECAL_MIN_N)
+        return null;
+    const hits = rows.filter(r => r.isHit).length;
+    const base = (hits + BOARD_RECAL_BASE_K * 0.5) / (rows.length + BOARD_RECAL_BASE_K) * 100;
+    const global = fitBoardCurve(rows, () => base);
+    const bySource = {};
+    const sources = new Set(rows.map(r => r.source));
+    for (const s of sources) {
+        const mine = rows.filter(r => r.source === s);
+        if (mine.length < BOARD_RECAL_SOURCE_MIN_N)
+            continue;
+        bySource[s] = fitBoardCurve(mine, mid => boardCurveAt(global, mid));
+    }
+    const curveFor = (r) => bySource[r.source] || global;
+    const dirOffset = { over: 0, under: 0 };
+    for (const d of ['over', 'under']) {
+        const mine = rows.filter(r => r.lean === d);
+        const resid = mine.reduce((s, r) => s + ((r.isHit ? 100 : 0) - boardCurveAt(curveFor(r), r.conf)), 0);
+        const off = resid / (mine.length + BOARD_RECAL_DIR_K);
+        dirOffset[d] = Math.max(-BOARD_RECAL_DIR_CAP, Math.min(BOARD_RECAL_DIR_CAP, off));
+    }
+    return { n: rows.length, hits, base, global, bySource, dirOffset };
+}
+function boardRecalAt(map, conf, source, lean) {
+    const curve = map.bySource[source] || map.global;
+    const off = lean === 'over' ? map.dirOffset.over : lean === 'under' ? map.dirOffset.under : 0;
+    return Math.max(1, Math.min(99, boardCurveAt(curve, conf) + off));
+}
+/** Grade every settled Best Picks snapshot pick (latest per event). */
+function gradeBoardHistory(archiveRows, boardSnaps) {
+    const londonTs = Date.parse(UFC_LONDON_CUTOFF_ISO);
+    const rowsFor = makeRowsByEvent(archiveRows.filter(r => {
+        const ts = Date.parse(r.date);
+        return Number.isFinite(ts) && ts >= londonTs && ts <= Date.now();
+    }), boardEventKey);
+    const out = [];
+    for (const snap of collapseSnapshotsByEvent(boardSnaps, boardEventKey, 'latest')) {
+        const eventKey = boardEventKey(String(snap?.event || ''));
+        if (!eventKey)
+            continue;
+        const rows = rowsFor(eventKey);
+        if (!rows.length)
+            continue;
+        for (const pick of (snap?.picks ?? [])) {
+            // RAW — this map's output is displayedConfidence; training on it would compound.
+            const conf = Number(pick?.confidence);
+            if (!Number.isFinite(conf) || conf < 50)
+                continue;
+            const g = gradeSnapshotPick(pick, rows, 'line', 'platform');
+            if (!g)
+                continue;
+            out.push({ conf, source: g.source, lean: g.lean, isHit: g.isHit, eventKey });
+        }
+    }
+    return out;
+}
+/** Refit the board map when the archive or the board history changed. Cheap no-op otherwise. */
+function ensureBoardRecalibration(archiveRows, boardSnaps) {
+    const settled = archiveRows.reduce((n, r) => n + (Number.isFinite(Number(r.result)) ? 1 : 0), 0);
+    const sig = `${archiveRows.length}|${settled}|${boardSnaps.length}|${String(boardSnaps[0]?.key || '')}`;
+    if (sig === _boardRecalSig)
+        return;
+    _boardRecalSig = sig;
+    _boardGraded = gradeBoardHistory(archiveRows, boardSnaps);
+    _boardRecal = fitBoardRecal(_boardGraded);
+    if (_boardRecal)
+        debugLog(`Board recalibration: n=${_boardRecal.n} base=${_boardRecal.base.toFixed(1)}% sources=${Object.keys(_boardRecal.bySource).join(',')}`);
+}
+/** Win probability for a pick AS THE BOARD SHOWS IT — evWinProb's pipeline (CLV
+ *  boost → calibration) with the board's own map in place of the lean map. Falls
+ *  back to evWinProb until the board has BOARD_RECAL_MIN_N graded picks. */
+function boardWinProb(f, el) {
+    if (!_boardRecal || (el.lean !== 'over' && el.lean !== 'under'))
+        return evWinProb(f, el);
+    const raw = el.conf || 0;
+    if (raw <= 0)
+        return { p: 0, recalibrated: false };
+    const clv = getClvBoost(f, el);
+    const boosted = clv ? Math.max(25, Math.min(90, raw + clv.delta)) : raw;
+    return { p: Math.round(boardRecalAt(_boardRecal, boosted, el._source || 'fp', el.lean)) / 100, recalibrated: true };
+}
+/** Console: `__boardCalib()` — measures the board against its graded history.
+ *  Three predictions per graded pick: RAW confidence, the LEAN map (what the board
+ *  showed before v51) and the BOARD map fitted leave-one-event-out (each event is
+ *  scored by a map that never saw it). Lower Brier is better; gap = claimed − hit. */
+window.__boardCalib = () => {
+    const rows = _boardGraded;
+    if (!rows.length)
+        return 'no graded board picks yet — open AI BEST PICKS once, then rerun';
+    const events = Array.from(new Set(rows.map(r => r.eventKey)));
+    const loeo = new Map();
+    for (const ev of events) {
+        const map = fitBoardRecal(rows.filter(r => r.eventKey !== ev));
+        for (const r of rows)
+            if (r.eventKey === ev)
+                loeo.set(r, map ? boardRecalAt(map, r.conf, r.source, r.lean) : r.conf);
+    }
+    const leanOf = (r) => getRecalibratedConfidence(r.conf, r.source) ?? r.conf;
+    const add = (m, k, r) => {
+        const a = m.get(k) || { n: 0, hit: 0, raw: 0, lean: 0, board: 0, bRaw: 0, bLean: 0, bBoard: 0 };
+        const y = r.isHit ? 1 : 0, pr = r.conf / 100, pl = leanOf(r) / 100, pb = loeo.get(r) / 100;
+        a.n++;
+        a.hit += y;
+        a.raw += pr;
+        a.lean += pl;
+        a.board += pb;
+        a.bRaw += (pr - y) ** 2;
+        a.bLean += (pl - y) ** 2;
+        a.bBoard += (pb - y) ** 2;
+        m.set(k, a);
+    };
+    const byBucket = new Map(), bySrc = new Map(), all = new Map();
+    for (const r of rows) {
+        add(byBucket, `${BOARD_RECAL_MIDS[boardBucketIdx(r.conf)]}`, r);
+        add(bySrc, `${r.source} ${r.lean}`, r);
+        add(all, 'ALL', r);
+    }
+    const fmt = (m) => Object.fromEntries(Array.from(m.entries()).sort().map(([k, a]) => [k, {
+            n: a.n, 'hit %': Math.round(a.hit / a.n * 100),
+            'raw %': Math.round(a.raw / a.n * 100), 'lean map %': Math.round(a.lean / a.n * 100), 'board map %': Math.round(a.board / a.n * 100),
+            'brier raw': +(a.bRaw / a.n).toFixed(3), 'brier lean': +(a.bLean / a.n).toFixed(3), 'brier board': +(a.bBoard / a.n).toFixed(3),
+        }]));
+    console.log('Board calibration — by RAW confidence bucket');
+    console.table(fmt(byBucket));
+    console.log('Board calibration — by source and direction');
+    console.table(fmt(bySrc));
+    console.table(fmt(all));
+    if (_boardRecal)
+        console.log('Live board map:', JSON.parse(JSON.stringify(_boardRecal)));
+    const a = all.get('ALL');
+    return `${a.n} graded picks over ${events.length} events · hit ${Math.round(a.hit / a.n * 100)}% · lean map claimed ${Math.round(a.lean / a.n * 100)}% (Brier ${(a.bLean / a.n).toFixed(3)}) · board map ${Math.round(a.board / a.n * 100)}% held-out (Brier ${(a.bBoard / a.n).toFixed(3)})`;
+};
 // ── Calibration Panel (dedicated tab) ────────────────────────────────────────
 async function renderCalibrationPanel(container) {
     container.innerHTML = loadingSkeleton('Loading calibration data…');
@@ -24304,26 +24574,16 @@ async function renderCalibrationPanel(container) {
             // same reason as initRecalibrationMap. See snapshotDisplayConf's doc comment.
             const conf = Number(pick?.confidence);
             const source = String(pick?.source || 'fp');
-            const activeLine = finiteLineOrNaN(pick?.activeLine);
-            const activePlatform = String(pick?.activePlatform || '').trim().toLowerCase();
-            if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(activeLine) || !Number.isFinite(conf) || conf < 50)
+            if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(conf) || conf < 50)
                 continue;
-            const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FightTime' : 'Fantasy';
-            const match = eventArchiveRows
-                .filter(r => normalizeName(r.fighter)?.toLowerCase() === fighter &&
-                String(r.propType) === propType &&
-                Number.isFinite(Number(r.result)))
-                .sort((a, b) => {
-                const aPP = activePlatform && String(a.platform || '').toLowerCase() === activePlatform ? 0 : 1;
-                const bPP = activePlatform && String(b.platform || '').toLowerCase() === activePlatform ? 0 : 1;
-                if (aPP !== bPP)
-                    return aPP - bPP;
-                return Math.abs(Number(a.line ?? activeLine) - activeLine) - Math.abs(Number(b.line ?? activeLine) - activeLine);
-            })[0];
-            if (!match)
+            // MODEL v51: shared grader (see gradeSnapshotPick). Non fp/ss/td/ft sources
+            // count globally only — they used to be graded against FANTASY rows and filed
+            // into the Fantasy curve.
+            const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FightTime' : source === 'fp' ? 'Fantasy' : '';
+            const g = gradeSnapshotPick(pick, eventArchiveRows, 'activeLine', 'activePlatform');
+            if (!g)
                 continue;
-            const result = Number(match.result);
-            const isHit = (lean === 'over' && result > activeLine) || (lean === 'under' && result < activeLine);
+            const isHit = g.isHit;
             // Global buckets
             const bi = bucketIdx(conf);
             calibBuckets[bi].total++;
@@ -31676,14 +31936,16 @@ async function initRecalibrationMap() {
                 // correction every cycle. The readout panels are the ones that switched.
                 const conf = Number(pick?.confidence);
                 const source = String(pick?.source || 'fp');
-                const activeLine = finiteLineOrNaN(pick?.activeLine);
-                if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(activeLine) || !Number.isFinite(conf) || conf < 50)
+                if (!fighter || (lean !== 'over' && lean !== 'under') || !Number.isFinite(conf) || conf < 50)
                     continue;
-                const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FightTime' : 'Fantasy';
-                const match = eventRows.find(r => normalizeName(r.fighter)?.toLowerCase() === fighter && String(r.propType) === propType && Number.isFinite(Number(r.result)));
-                if (!match)
+                // MODEL v51: the same grader as the calibration panel, so the panel and the live
+                // map agree. Was `.find` on the first row of `ss|td|ft|else Fantasy`: CTRL / R1 SS
+                // / KD / KO / SUB picks graded against Fantasy and filed in the Fantasy curve.
+                const propType = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FightTime' : source === 'fp' ? 'Fantasy' : '';
+                const g = gradeSnapshotPick(pick, eventRows, 'activeLine', 'activePlatform');
+                if (!g)
                     continue;
-                const isHit = (lean === 'over' && Number(match.result) > activeLine) || (lean === 'under' && Number(match.result) < activeLine);
+                const isHit = g.isHit;
                 const bi = bIdx(conf);
                 globalB[bi].total++;
                 if (isHit)

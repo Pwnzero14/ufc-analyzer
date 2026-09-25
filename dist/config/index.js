@@ -745,7 +745,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      by a same-direction candidate whose CALIBRATED win is 2+ pts higher, when both
 //      own their calibration curve (fp/ss/td/ft). Raw conf is not one scale across
 //      stat families: TD raw 89 → 64%, SS raw 87 → 78% (Ricky Simon, 2026-09-24).
-export const MODEL_VERSION = 50;
+//  v51 (2026-09-25) Best Picks gets its OWN calibration map (boardWinProb), fitted on
+//      graded board snapshots: shrinks toward the board's pooled hit rate, per-source
+//      curves shrink toward the pooled board curve, monotone fit, over/under offset.
+//      WIN %, EV and the snapshot's displayedConfidence use it; selection does not.
+//      One snapshot grader (gradeSnapshotPick): CTRL / R1 SS / KD / KO / SUB were
+//      graded against FANTASY rows and fed the lean map's Fantasy curve.
+export const MODEL_VERSION = 51;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;
