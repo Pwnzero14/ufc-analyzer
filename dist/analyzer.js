@@ -25154,11 +25154,12 @@ async function renderCalibrationPanel(container) {
         const actualH = Math.round((actualRate / 100) * maxBarH);
         const actualColor = actualRate >= predicted - 3 ? 'var(--green)' : actualRate >= predicted - 12 ? 'var(--amber)' : 'var(--red)';
         const lowN = b.total < CALIB_THIN_N;
-        return `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:42px">
-      <div style="font-size:9px;color:${diffColor};font-weight:700${lowN ? ';opacity:0.5' : ''}">${diffSign}${diff}%</div>
-      <div style="position:relative;width:100%;height:${maxBarH}px;display:flex;align-items:flex-end;justify-content:center">
-        <div style="position:absolute;bottom:0;width:60%;height:${predictedH}px;background:rgba(125,145,190,0.12);border:1px dashed rgba(125,145,190,0.3);border-radius:3px" title="Predicted: ${predicted}%"></div>
-        <div style="position:relative;width:50%;height:${actualH}px;background:${actualColor};opacity:${lowN ? 0.45 : 0.85};border-radius:4px 4px 2px 2px;box-shadow:0 0 10px ${actualColor};z-index:1" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
+        return `<div class="calib-col" style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:42px">
+      <div class="calib-col-diff" style="font-size:9px;color:${diffColor};font-weight:700${lowN ? ';opacity:0.5' : ''}">${diffSign}${diff}%</div>
+      <div class="calib-col-plot" style="position:relative;width:100%;height:${maxBarH}px;display:flex;align-items:flex-end;justify-content:center">
+        <i class="calib-be" style="bottom:${Math.round((52.4 / 100) * maxBarH)}px" title="52.4% breakeven (-110): buckets whose bar clears this line profit"></i>
+        <div class="calib-pred" style="position:absolute;bottom:0;width:60%;height:${predictedH}px;background:rgba(125,145,190,0.12);border:1px dashed rgba(125,145,190,0.3);border-radius:3px" title="Predicted: ${predicted}%"></div>
+        <div class="calib-act" style="--act-c:${actualColor};position:relative;width:50%;height:${actualH}px;background:${actualColor};opacity:${lowN ? 0.45 : 0.85};border-radius:4px 4px 2px 2px;box-shadow:0 0 10px ${actualColor};z-index:1" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
       </div>
       <div style="font-size:10px;font-weight:700;color:var(--text)">${actualRate}%</div>
       <div style="font-size:9px;color:var(--text-muted)">${b.rangeLabel}</div>
@@ -25166,7 +25167,7 @@ async function renderCalibrationPanel(container) {
     </div>`;
     }).filter(Boolean).join('');
     const curveHtml = activeBuckets.length >= 2
-        ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated</div>
+        ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ 52.4% breakeven</span></div>
        <div style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveBarHtml}</div>`
         : `<div class="archive-empty-state"><div class="archive-empty-icon">📊</div><div class="archive-empty-text">Need picks across at least 2 confidence ranges for a meaningful curve.</div></div>`;
     // Per-stat mini row
