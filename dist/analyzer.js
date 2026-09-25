@@ -24300,10 +24300,8 @@ function gradeSnapshotPick(pick, eventArchiveRows, lineField, platField) {
 // Used only where the board shows or prices a pick (WIN %, EV, the snapshot's
 // displayedConfidence). Pick SELECTION is unchanged.
 const BOARD_RECAL_MIN_N = 40; // graded board picks before the map replaces the lean map
-const BOARD_RECAL_BUCKET_K = 12; // phantom picks at the parent rate per bucket
 const BOARD_RECAL_BASE_K = 20; // phantom picks at 50% for the pooled base rate
-const BOARD_RECAL_SOURCE_MIN_N = 15; // graded picks before a source gets its own curve
-const BOARD_RECAL_DIR_K = 40; // phantom zero-residual picks per direction
+const BOARD_RECAL_DEFAULTS = { bucketK: 12, sourceMinN: 15, dirK: 40 };
 const BOARD_RECAL_DIR_CAP = 8; // |over/under offset| ceiling, points
 const BOARD_RECAL_MIDS = [52, 57, 62, 67, 72, 77, 82, 87, 92];
 const boardBucketIdx = (c) => c >= 90 ? 8 : c >= 85 ? 7 : c >= 80 ? 6 : c >= 75 ? 5 : c >= 70 ? 4 : c >= 65 ? 3 : c >= 60 ? 2 : c >= 55 ? 1 : 0;
@@ -24351,7 +24349,7 @@ function boardCurveAt(curve, conf) {
     return pts[pts.length - 1][1];
 }
 /** One curve from graded picks: buckets shrunk toward `prior(mid)`, then made monotone. */
-function fitBoardCurve(rows, prior) {
+function fitBoardCurve(rows, prior, k) {
     const hits = BOARD_RECAL_MIDS.map(() => 0), tot = BOARD_RECAL_MIDS.map(() => 0);
     for (const r of rows) {
         const i = boardBucketIdx(r.conf);
@@ -24360,32 +24358,32 @@ function fitBoardCurve(rows, prior) {
             hits[i]++;
     }
     const idx = BOARD_RECAL_MIDS.map((_, i) => i).filter(i => tot[i] > 0);
-    const vals = idx.map(i => (hits[i] + BOARD_RECAL_BUCKET_K * prior(BOARD_RECAL_MIDS[i]) / 100) / (tot[i] + BOARD_RECAL_BUCKET_K) * 100);
-    const fitted = monotoneFit(vals, idx.map(i => tot[i] + BOARD_RECAL_BUCKET_K));
+    const vals = idx.map(i => (hits[i] + k * prior(BOARD_RECAL_MIDS[i]) / 100) / (tot[i] + k) * 100);
+    const fitted = monotoneFit(vals, idx.map(i => tot[i] + k));
     return { points: idx.map((i, j) => [BOARD_RECAL_MIDS[i], fitted[j]]), n: rows.length };
 }
 /** Fit the board map from graded picks. null below BOARD_RECAL_MIN_N. Pure — the
  *  console backtest refits it per held-out event. */
-function fitBoardRecal(rows) {
+function fitBoardRecal(rows, p = BOARD_RECAL_DEFAULTS) {
     if (rows.length < BOARD_RECAL_MIN_N)
         return null;
     const hits = rows.filter(r => r.isHit).length;
     const base = (hits + BOARD_RECAL_BASE_K * 0.5) / (rows.length + BOARD_RECAL_BASE_K) * 100;
-    const global = fitBoardCurve(rows, () => base);
+    const global = fitBoardCurve(rows, () => base, p.bucketK);
     const bySource = {};
     const sources = new Set(rows.map(r => r.source));
     for (const s of sources) {
         const mine = rows.filter(r => r.source === s);
-        if (mine.length < BOARD_RECAL_SOURCE_MIN_N)
+        if (mine.length < p.sourceMinN)
             continue;
-        bySource[s] = fitBoardCurve(mine, mid => boardCurveAt(global, mid));
+        bySource[s] = fitBoardCurve(mine, mid => boardCurveAt(global, mid), p.bucketK);
     }
     const curveFor = (r) => bySource[r.source] || global;
     const dirOffset = { over: 0, under: 0 };
     for (const d of ['over', 'under']) {
         const mine = rows.filter(r => r.lean === d);
         const resid = mine.reduce((s, r) => s + ((r.isHit ? 100 : 0) - boardCurveAt(curveFor(r), r.conf)), 0);
-        const off = resid / (mine.length + BOARD_RECAL_DIR_K);
+        const off = resid / (mine.length + p.dirK);
         dirOffset[d] = Math.max(-BOARD_RECAL_DIR_CAP, Math.min(BOARD_RECAL_DIR_CAP, off));
     }
     return { n: rows.length, hits, base, global, bySource, dirOffset };
@@ -24448,6 +24446,66 @@ function boardWinProb(f, el) {
     const boosted = clv ? Math.max(25, Math.min(90, raw + clv.delta)) : raw;
     return { p: Math.round(boardRecalAt(_boardRecal, boosted, el._source || 'fp', el.lean)) / 100, recalibrated: true };
 }
+/** Console: `__boardCalibGrid()` — scores alternative settings leave-one-event-out
+ *  on the real history, best Brier first. `lean map` is what shipped before v51;
+ *  `lean map − shift` keeps the lean map's shape and subtracts the board's measured
+ *  overclaim (fitted on the training events only). */
+window.__boardCalibGrid = () => {
+    const rows = _boardGraded;
+    if (!rows.length)
+        return 'no graded board picks yet — open AI BEST PICKS once, then rerun';
+    const events = Array.from(new Set(rows.map(r => r.eventKey)));
+    const leanOf = (r) => getRecalibratedConfidence(r.conf, r.source) ?? r.conf;
+    const score = (name, predictFor) => {
+        let brier = 0, claim = 0, hit = 0, top = 0, topHit = 0, topN = 0;
+        for (const ev of events) {
+            const predict = predictFor(rows.filter(r => r.eventKey !== ev));
+            for (const r of rows)
+                if (r.eventKey === ev) {
+                    const p = Math.max(1, Math.min(99, predict(r))) / 100, y = r.isHit ? 1 : 0;
+                    brier += (p - y) ** 2;
+                    claim += p;
+                    hit += y;
+                    if (r.conf >= 70) {
+                        top += p;
+                        topHit += y;
+                        topN++;
+                    }
+                }
+        }
+        const n = rows.length;
+        return { variant: name, brier: +(brier / n).toFixed(4), 'claimed %': Math.round(claim / n * 100), 'hit %': Math.round(hit / n * 100),
+            'raw70+ claimed %': topN ? Math.round(top / topN * 100) : null, 'raw70+ hit %': topN ? Math.round(topHit / topN * 100) : null };
+    };
+    const out = [
+        score('raw confidence', () => r => r.conf),
+        score('lean map (pre-v51)', () => leanOf),
+        score('lean map − shift', train => {
+            const shift = train.reduce((s, r) => s + (r.isHit ? 100 : 0) - leanOf(r), 0) / Math.max(1, train.length);
+            return r => leanOf(r) + shift;
+        }),
+        score('lean map − shift per side', train => {
+            const sh = {};
+            for (const d of ['over', 'under']) {
+                const m = train.filter(r => r.lean === d);
+                sh[d] = m.reduce((s, r) => s + (r.isHit ? 100 : 0) - leanOf(r), 0) / Math.max(1, m.length + 20);
+            }
+            return r => leanOf(r) + (sh[r.lean] ?? 0);
+        }),
+    ];
+    for (const bucketK of [3, 6, 12])
+        for (const sourceMinN of [15, 9999])
+            for (const dirK of [40, 1e9]) {
+                const p = { bucketK, sourceMinN, dirK };
+                out.push(score(`board K=${bucketK}${sourceMinN > 1000 ? ' no-source' : ''}${dirK > 1e6 ? ' no-side' : ''}${bucketK === BOARD_RECAL_DEFAULTS.bucketK && sourceMinN === BOARD_RECAL_DEFAULTS.sourceMinN && dirK === BOARD_RECAL_DEFAULTS.dirK ? ' (live)' : ''}`, train => {
+                    const map = fitBoardRecal(train, p);
+                    return r => map ? boardRecalAt(map, r.conf, r.source, r.lean) : r.conf;
+                }));
+            }
+    out.sort((a, b) => a.brier - b.brier);
+    console.table(out);
+    return `best: ${out[0].variant} (Brier ${out[0].brier}, claims ${out[0]['claimed %']}% vs ${out[0]['hit %']}% hit) over ${rows.length} picks / ${events.length} events`;
+};
 /** Console: `__boardCalib()` — measures the board against its graded history.
  *  Three predictions per graded pick: RAW confidence, the LEAN map (what the board
  *  showed before v51) and the BOARD map fitted leave-one-event-out (each event is
