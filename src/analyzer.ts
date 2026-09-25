@@ -30153,6 +30153,45 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const anyLine = (...vals: Array<number | null | undefined>): boolean => vals.some(v => v != null);
   const noReadNote = (what: string): string =>
     `<div class="ctrl-noplay">No ${what} read — the model takes no side here, usually for want of the history it scores from. The line is live, so either side can still be queued.</div>`;
+  // ── GLOW-UP 465 · LEAN PANELS ─────────────────────────────────────────────
+  // DISPLAY ONLY. The panel titles spelled every book out as prose — "(P6: 44.5
+  // · UD: 43.5 · PP: — · BT: — · DK: —)" — which wrapped over two lines and
+  // was mostly dashes. The books that post a line are now chips; the ones that
+  // don't are left out; a book that disagrees with the rest is marked, since
+  // that gap is where a better number is. Every panel gets the same direction
+  // badge (SS and TD had none), a state class the stylesheet sorts on (a lean
+  // first, a pass after), and a verdict split into its call and its reason.
+  const lpBooks = (pairs: Array<[string, number | null | undefined]>): string => {
+    const posted = pairs.filter((p): p is [string, number] => p[1] != null && p[1] > 0);
+    if (!posted.length) return '';
+    const counts = new Map<number, number>();
+    posted.forEach(([, v]) => counts.set(v, (counts.get(v) || 0) + 1));
+    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    const common = ranked.length > 1 && ranked[0][1] > ranked[1][1] ? ranked[0][0] : null;
+    return `<span class="lp-books">${posted.map(([k, v]) => {
+      const odd = common != null && v !== common;
+      const tip = odd ? `${k} posts ${v}; the other books post ${common}` : `${k} line`;
+      return `<b class="lp-book${odd ? ' odd' : ''}" title="${tip}">${k}<em>${v}</em></b>`;
+    }).join('')}</span>`;
+  };
+  const lpDir = (dir: 'over' | 'under' | null, conf: number | null | undefined, hasRead: boolean): string =>
+    dir
+      ? `<span class="lp-dir ${dir}" title="The model's side and its confidence: ${conf ?? 0}%"><i class="lp-ring" style="--p:${Math.max(0, Math.min(100, conf ?? 0))}" aria-hidden="true"><b>${conf ?? 0}</b></i>${dir === 'over' ? '▲ OVER' : '▼ UNDER'}</span>`
+      : hasRead ? '<span class="lp-dir none" title="The model read this prop and found no edge either way">NO LEAN</span>' : '';
+  const lpVerdict = (cls: string, verdict: string): string => {
+    const i = verdict.indexOf(' — ');
+    const head = i > 0 ? verdict.slice(0, i) : verdict;
+    const rest = i > 0 ? verdict.slice(i + 3) : '';
+    return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}</div>`;
+  };
+  const lpPanel = (state: 'over' | 'under' | 'none'): string => `detail-panel lean-panel lp-${state}`;
+  // The model's confidence drawn as a meter along the panel's top edge; the
+  // stylesheet reads it from --lp-conf. Passes carry none.
+  const lpConf = (on: boolean, conf: number | null | undefined): string =>
+    on && conf != null ? ` style="--lp-conf:${Math.max(0, Math.min(100, conf))}"` : '';
+  // Decorative layer the stylesheet animates (scan beam, frame sweep). Empty,
+  // hidden from assistive tech, and never hit-tested.
+  const lpFx = '<i class="lp-fx" aria-hidden="true"></i>';
   const ssHasLine = anyLine(f.line_p6_ss, f.line_ud_ss, f.line_pp_ss, f.line_betr_ss, f.line_dk_ss);
   const tdHasLine = anyLine(f.line_p6_td, f.line_ud_td, f.line_pp_td, f.line_betr_td, f.line_dk_td);
   const ftHasLine = anyLine(f.line_p6_ft, f.line_ud_ft, f.line_pp_ft, f.line_betr_ft, f.line_dk_ft);
@@ -30178,21 +30217,21 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     const dir = mlean && mlean.lean === 'over' ? 'over' : null;
     const label = kind === 'ko' ? 'KO' : 'SUB';
     const full = kind === 'ko' ? 'Knockouts' : 'Submissions';
-    return `<div class="detail-panel">
-          <div class="detail-panel-title">${label} ${mlean ? 'Lean' : 'Line'}${dir ? ` <span class="lean-verdict over" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">▲ OVER ${mlean?.conf ?? 0}%</span>` : ''} · P6: ${line ?? '—'}${mult != null ? ` <span class="mov-mult${mult >= 1 ? ' boost' : ''}" title="Pick6's per-pick multiplier — the price of this prop">${mult}x</span>` : assumed ? ` <span class="mov-mult" title="Pick6 posts every fighter at 0.5 on the ${full} tab; the multiplier was not captured on the last fetch, so the price is unknown here — check it on the card before entering.">0.5 assumed · price ?</span>` : ''}${buildBookPlacementControl(f, kind, dir)}</div>
+    return `<div class="${lpPanel(dir ? 'over' : 'none')}"${lpConf(!!dir, mlean?.conf)}>${lpFx}
+          <div class="detail-panel-title"><span class="lp-name">${label} ${mlean ? 'Lean' : 'Line'}</span>${lpDir(dir, mlean?.conf, !!mlean)}${lpBooks([['P6', line]])}${mult != null ? ` <span class="mov-mult${mult >= 1 ? ' boost' : ''}" title="Pick6's per-pick multiplier — the price of this prop">${mult}x</span>` : assumed ? ` <span class="mov-mult" title="Pick6 posts every fighter at 0.5 on the ${full} tab; the multiplier was not captured on the last fetch, so the price is unknown here — check it on the card before entering.">0.5 assumed · price ?</span>` : ''}${buildBookPlacementControl(f, kind, dir)}</div>
           <div class="ctrl-overonly-note" title="Pick6 posts ${full} More-only. The OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; there is no under side to take.">↑ More-only — the OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; the confidence shown is the model's chance of that exact outcome, read against the multiplier.</div>
           ${mlean ? buildLeanFactorBlock(mlean.reasons, mlean.lean) : ''}
-          ${mlean ? `<div class="lean-verdict ${mlean.lean === 'over' ? 'over' : 'none'}">${mlean.verdict}</div>` : noReadNote(`${full.toLowerCase()} (needs 3+ fights of history)`)}
+          ${mlean ? lpVerdict(mlean.lean === 'over' ? 'over' : 'none', mlean.verdict) : noReadNote(`${full.toLowerCase()} (needs 3+ fights of history)`)}
         </div>`;
   };
   const kdPanel = (f.lean_kd || f.line_pp_kd != null)
-    ? `<div class="detail-panel">
-          <div class="detail-panel-title">KD ${f.lean_kd ? 'Lean' : 'Lines'}${kdDir ? ` <span class="lean-verdict ${kdDir}" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">${kdDir === 'over' ? '▲ OVER' : '▼ UNDER'} ${f.lean_kd?.conf ?? 0}%</span>` : ''} · PP: ${f.line_pp_kd ?? '—'}${kdStandard && kdDir ? buildPlacementChip(f, 'kd', kdDir) : ''}${buildSidePicker(f, 'kd', kdDir)}</div>
+    ? `<div class="${lpPanel(kdStandard && kdDir ? kdDir : 'none')}"${lpConf(kdStandard && !!kdDir, f.lean_kd?.conf)}>${lpFx}
+          <div class="detail-panel-title"><span class="lp-name">KD ${f.lean_kd ? 'Lean' : 'Lines'}</span>${lpDir(kdDir, f.lean_kd?.conf, !!f.lean_kd)}${lpBooks([['PP', f.line_pp_kd]])}${kdStandard && kdDir ? buildPlacementChip(f, 'kd', kdDir) : ''}${buildSidePicker(f, 'kd', kdDir)}</div>
           ${kdStandard
             ? ''
             : `<div class="ctrl-overonly-note" title="PrizePicks prices this knockdowns prop More-only (a demon or goblin projection). Those carry non-standard payouts, so neither side is a normal pick-em play and the board keeps KD display-only here — the lean below is information, not a play.">⚠ MORE-ONLY (demon/goblin) — non-standard payout, so neither side is Best-Picks eligible.</div>`}
           ${f.lean_kd ? buildLeanFactorBlock(f.lean_kd.reasons, f.lean_kd.lean) : ''}
-          ${f.lean_kd ? `<div class="lean-verdict ${f.lean_kd.lean}">${f.lean_kd.verdict}</div>` : ''}
+          ${f.lean_kd ? lpVerdict(f.lean_kd.lean, f.lean_kd.verdict) : ''}
           ${!kdStandard
             ? '<div class="ctrl-noplay">Display-only on this card — PrizePicks is More-only here, so this fighter contributes no KD pick.</div>'
             : !kdDir
@@ -30207,14 +30246,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // some other stat, fantasy points had no home in the panel stack and no way to
     // be queued from either side. Minimal by design: per-book FP lines plus a side
     // picker, no factor block — the FP rationale is already the row's main verdict.
-    (f.line_p6 != null || f.line_ud != null || f.line_pp != null || f.line_betr != null) ? `<div class="detail-panel">
-          <div class="detail-panel-title">FP Lines${buildFpBookPickers(f, lean && lean._source === 'fp' ? lean.lean : null)}</div>
+    (f.line_p6 != null || f.line_ud != null || f.line_pp != null || f.line_betr != null) ? `<div class="${lpPanel(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under') ? lean.lean : 'none')} lp-fp"${lpConf(!!(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under')), lean?.conf)}>${lpFx}
+          <div class="detail-panel-title"><span class="lp-name">FP Lines</span>${buildFpBookPickers(f, lean && lean._source === 'fp' ? lean.lean : null)}</div>
         </div>` : '',
-    (f.lean_ss || ssHasLine) ? `<div class="detail-panel">
-          <div class="detail-panel-title">SS ${f.lean_ss ? 'Lean' : 'Lines'} (P6: ${f.line_p6_ss??'—'} · UD: ${f.line_ud_ss??'—'} · PP: ${f.line_pp_ss??'—'} · BT: ${f.line_betr_ss??'—'} · DK: ${f.line_dk_ss??'—'})${buildBookPlacementControl(f, 'ss', ssDir)}</div>
+    (f.lean_ss || ssHasLine) ? `<div class="${lpPanel(ssDir ?? 'none')}"${lpConf(!!ssDir, f.lean_ss?.conf)}>${lpFx}
+          <div class="detail-panel-title"><span class="lp-name">SS ${f.lean_ss ? 'Lean' : 'Lines'}</span>${lpDir(ssDir, f.lean_ss?.conf, !!f.lean_ss)}${lpBooks([['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]])}${buildBookPlacementControl(f, 'ss', ssDir)}</div>
           ${f.lean_ss ? buildLeanFactorBlock(f.lean_ss.reasons, f.lean_ss.lean) : ''}
           ${f.lean_ss
-            ? `<div class="lean-verdict ${f.lean_ss.lean}">${f.lean_ss.verdict}</div>`
+            ? lpVerdict(f.lean_ss.lean, f.lean_ss.verdict)
             : noReadNote('significant strikes')}
         </div>` : '',
     // ── GLOW-UP 224 — the R1 SS panel follows the LINE, not the lean ────────
@@ -30226,36 +30265,36 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // than an edge case: Lucas Fernando held an Underdog R1 SS 16.5 that had
     // already been bet, with nothing on the card to track it against.
     // FP gates on lines and KD gates on `lean || line` — R1 SS now matches.
-    (f.lean_ss_r1 || r1HasLine) ? `<div class="detail-panel">
-          <div class="detail-panel-title">R1 SS ${f.lean_ss_r1 ? 'Lean' : 'Lines'}${r1Dir ? ` <span class="lean-verdict ${r1Dir}" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">${r1Dir === 'over' ? '▲ OVER' : '▼ UNDER'} ${f.lean_ss_r1?.conf ?? 0}%</span>` : ''} (PP: ${f.line_pp_ss_r1||'—'} · UD: ${f.line_ud_ss_r1||'—'} · DK: ${f.line_dk_ss_r1||'—'})${buildBookPlacementControl(f, 'ss_r1', r1Dir)}</div>
+    (f.lean_ss_r1 || r1HasLine) ? `<div class="${lpPanel(r1Dir ?? 'none')}"${lpConf(!!r1Dir, f.lean_ss_r1?.conf)}>${lpFx}
+          <div class="detail-panel-title"><span class="lp-name">R1 SS ${f.lean_ss_r1 ? 'Lean' : 'Lines'}</span>${lpDir(r1Dir, f.lean_ss_r1?.conf, !!f.lean_ss_r1)}${lpBooks([['PP', f.line_pp_ss_r1], ['UD', f.line_ud_ss_r1], ['DK', f.line_dk_ss_r1]])}${buildBookPlacementControl(f, 'ss_r1', r1Dir)}</div>
           ${f.lean_ss_r1 ? buildLeanFactorBlock(f.lean_ss_r1.reasons, f.lean_ss_r1.lean) : ''}
           ${f.lean_ss_r1
-            ? `<div class="lean-verdict ${f.lean_ss_r1.lean}">${f.lean_ss_r1.verdict}</div>`
+            ? lpVerdict(f.lean_ss_r1.lean, f.lean_ss_r1.verdict)
             : '<div class="ctrl-noplay">No round-one read — the model needs round-one history this fighter does not have, so it takes no side. The line is live and either side can still be queued.</div>'}
         </div>` : '',
-    (f.lean_td || tdHasLine) ? `<div class="detail-panel">
-          <div class="detail-panel-title">TD ${f.lean_td ? 'Lean' : 'Lines'} (P6: ${f.line_p6_td??'—'} · UD: ${f.line_ud_td??'—'} · PP: ${f.line_pp_td??'—'} · BT: ${f.line_betr_td??'—'} · DK: ${f.line_dk_td??'—'})${buildBookPlacementControl(f, 'td', tdDir)}</div>
+    (f.lean_td || tdHasLine) ? `<div class="${lpPanel(tdDir ?? 'none')}"${lpConf(!!tdDir, f.lean_td?.conf)}>${lpFx}
+          <div class="detail-panel-title"><span class="lp-name">TD ${f.lean_td ? 'Lean' : 'Lines'}</span>${lpDir(tdDir, f.lean_td?.conf, !!f.lean_td)}${lpBooks([['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]])}${buildBookPlacementControl(f, 'td', tdDir)}</div>
           ${f.lean_td ? buildLeanFactorBlock(f.lean_td.reasons, f.lean_td.lean) : ''}
           ${f.lean_td
-            ? `<div class="lean-verdict ${f.lean_td.lean}">${f.lean_td.verdict}</div>`
+            ? lpVerdict(f.lean_td.lean, f.lean_td.verdict)
             : noReadNote('takedown')}
         </div>` : '',
-    (f.lean_ft || ftHasLine) ? `<div class="detail-panel">
-          <div class="detail-panel-title">FT ${f.lean_ft ? 'Lean' : 'Lines'}${ftDir?` <span class="lean-verdict ${ftDir}" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">${ftDir==='over'?'▲ OVER':'▼ UNDER'} ${f.lean_ft?.conf ?? 0}%</span>`:''} · P6: ${f.line_p6_ft??'—'} · UD: ${f.line_ud_ft??'—'} · PP: ${f.line_pp_ft??'—'} · BT: ${f.line_betr_ft??'—'} · DK: ${f.line_dk_ft??'—'}${buildBookPlacementControl(f, 'ft', ftDir)}</div>
+    (f.lean_ft || ftHasLine) ? `<div class="${lpPanel(ftDir ?? 'none')}"${lpConf(!!ftDir, f.lean_ft?.conf)}>${lpFx}
+          <div class="detail-panel-title"><span class="lp-name">FT ${f.lean_ft ? 'Lean' : 'Lines'}</span>${lpDir(ftDir, f.lean_ft?.conf, !!f.lean_ft)}${lpBooks([['P6', f.line_p6_ft], ['UD', f.line_ud_ft], ['PP', f.line_pp_ft], ['BT', f.line_betr_ft], ['DK', f.line_dk_ft]])}${buildBookPlacementControl(f, 'ft', ftDir)}</div>
           ${f.lean_ft ? buildLeanFactorBlock(f.lean_ft.reasons, f.lean_ft.lean) : ''}
           ${f.lean_ft
-            ? `<div class="lean-verdict ${f.lean_ft.lean}">${f.lean_ft.verdict}</div>`
+            ? lpVerdict(f.lean_ft.lean, f.lean_ft.verdict)
             : noReadNote('fight-time')}
         </div>` : '',
     // CTRL panel (MODEL v16). CTRL had history/opp panels and line cells but no
     // lean panel, so its verdict was computed and never shown. The over-only rule
     // is stated ON the panel rather than left implicit: when the model lands on
     // UNDER, the honest answer is "no play", not a pick you can't enter.
-    (f.lean_ctrl || ctrlHasLine) ? `<div class="detail-panel">
-          <div class="detail-panel-title">CTRL ${f.lean_ctrl ? 'Lean' : 'Lines'}${ctrlDir === 'over' ? ` <span class="lean-verdict over" style="display:inline-block;padding:1px 8px;border-radius:8px;font-size:10px;margin-left:6px">▲ OVER ${f.lean_ctrl?.conf ?? 0}%</span>` : ''} · P6: ${f.line_p6_ctrl??'—'} · UD: ${f.line_ud_ctrl??'—'} · PP: ${f.line_pp_ctrl??'—'} · BT: ${f.line_betr_ctrl??'—'} · DK: ${f.line_dk_ctrl??'—'}${buildBookPlacementControl(f, 'ctrl', ctrlDir)}</div>
+    (f.lean_ctrl || ctrlHasLine) ? `<div class="${lpPanel(ctrlDir === 'over' ? 'over' : 'none')}"${lpConf(ctrlDir === 'over', f.lean_ctrl?.conf)}>${lpFx}
+          <div class="detail-panel-title"><span class="lp-name">CTRL ${f.lean_ctrl ? 'Lean' : 'Lines'}</span>${ctrlDir === 'under' ? `<span class="lp-dir none" title="The model leans UNDER, but the under side is not offered, so there is no play">▼ UNDER · NO PLAY</span>` : lpDir(ctrlDir === 'over' ? 'over' : null, f.lean_ctrl?.conf, !!f.lean_ctrl)}${lpBooks([['P6', f.line_p6_ctrl], ['UD', f.line_ud_ctrl], ['PP', f.line_pp_ctrl], ['BT', f.line_betr_ctrl], ['DK', f.line_dk_ctrl]])}${buildBookPlacementControl(f, 'ctrl', ctrlDir)}</div>
           <div class="ctrl-overonly-note" title="Control-time props are More-only in practice — Pick6 is the primary CTRL book and posts no Less button, and no other book reliably offers the under. So CTRL contributes OVER picks to the board and nothing else; an under lean is information, not a play.">⚠ OVER-ONLY market — the under side isn't offered, so only an OVER can become a pick.</div>
           ${f.lean_ctrl ? buildLeanFactorBlock(f.lean_ctrl.reasons, f.lean_ctrl.lean) : ''}
-          ${f.lean_ctrl ? `<div class="lean-verdict ${f.lean_ctrl.lean}">${f.lean_ctrl.verdict}</div>` : ''}
+          ${f.lean_ctrl ? lpVerdict(f.lean_ctrl.lean, f.lean_ctrl.verdict) : ''}
           ${!f.lean_ctrl
             ? noReadNote('control-time')
             : f.lean_ctrl.lean !== 'over'
@@ -30271,7 +30310,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
 
   _pendingDetailBuilders.set(row, () => `<div class="detail-grid">
         <div class="detail-signal-bar">${leanPanelsHtml ? `<button class="detail-signal-toggle" type="button" data-signal-toggle title="Hide reference panels — show only the actionable leans">⚡ SIGNAL ONLY</button>` : ''}</div>
-        ${leanPanelsHtml ? `<div class="detail-leans-section"><div class="detail-section-head">⚡ Leans — the play</div>${buildFormVsLineHtml(f)}${leanPanelsHtml}</div>` : ''}
+        ${leanPanelsHtml ? `<div class="detail-leans-section"><div class="detail-section-head">⚡ Leans — the play${(() => {
+          const plays = (leanPanelsHtml.match(/lean-panel lp-(?:over|under)/g) || []).length;
+          const passes = (leanPanelsHtml.match(/lean-panel lp-none/g) || []).length;
+          return `<span class="lp-count" title="Panels where the model calls a side, and panels where it passes"><b class="${plays ? 'on' : ''}">${plays} ${plays === 1 ? 'play' : 'plays'}</b><i>${passes} ${passes === 1 ? 'pass' : 'passes'}</i></span>`;
+        })()}</div>${buildFormVsLineHtml(f)}${leanPanelsHtml}</div>` : ''}
         <div class="detail-section-head">📊 Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div>
         <div class="stat-pair">
         <div class="detail-panel"><div class="detail-panel-title">FP History vs Line (${platformLabel})${trendChip(fpTrend,`${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</div>${historyHTML}${synthFor(activeLine, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>`:''}</div>
