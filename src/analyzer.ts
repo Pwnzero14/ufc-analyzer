@@ -13571,6 +13571,13 @@ function seededRand(seed: string): () => number {
 // settle; raise PARLAY_LEG_SPREAD only if the map starts beating flat.
 const PARLAY_LEG_SPREAD = 0.25;
 function parlayLegProb(conf: number, stat: LeanSource): number {
+  // MODEL v56 — method of victory is not a side-confidence. calcMethodLean's conf
+  // IS p(wins by KO / SUB) for the OVER (the under is its complement), usually
+  // 3–30%. Sending it through the lean map — fitted on side confidences >= 50,
+  // and filed under the Fantasy curve for these sources — then shrinking toward
+  // 50 priced a 3% submission OVER at ~50% and its non-existent under at ~56%.
+  // Take the probability as stated, kept off the 0/1 rails.
+  if (stat === 'ko' || stat === 'sub') return Math.min(0.97, Math.max(0.01, conf / 100));
   const pct = getRecalibratedConfidence(conf, stat) ?? conf;
   const p = 0.5 + PARLAY_LEG_SPREAD * (pct / 100 - 0.5);
   return Math.min(0.85, Math.max(0.35, p));
@@ -13901,6 +13908,11 @@ function renderParlayLab(container: HTMLElement): void {
         // take still gets a leg, flagged, because you may hold it anyway. Via
         // bookTakesSide so the non-FP market rules (Pick6 TD More-only, DK chalk)
         // are applied per book instead of being silently skipped.
+        // MODEL v56: a KO / SUB under is not a prop anywhere (Pick6 posts method of
+        // victory More-only and it is the only book that carries it), so there is
+        // nothing to hold. Listing it put 95-97% "UNDER SUB 0.5" rows at the top
+        // of the off-board list as the best-looking legs on the page.
+        if ((stat === 'ko' || stat === 'sub') && dir === 'under') continue;
         const takes = cand.book != null && bookTakesSide(f, stat, dir, cand.book);
         const bb = { book: takes ? cand.book : null, line: cand.line };
         const line = bb.line;
