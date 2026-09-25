@@ -11384,6 +11384,12 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const bpPlatShort = line != null && bpPlatFull.endsWith(` ${line}`)
         ? bpPlatFull.slice(0, -String(line).length).trim()
         : bpPlatFull;
+      // GLOW-UP 457 L1 — the readout set like an instrument: the whole number at
+      // full size, the decimal part smaller (23.5 → 23 + .5). Display only;
+      // nothing reads the readout's text back.
+      const bpLineTxt = line ? String(line) : '—';
+      const bpLineParts = bpLineTxt.match(/^(-?\d+)(\.\d+m?)$/);
+      const bpReadout = bpLineParts ? `${bpLineParts[1]}<small class="bp-dec">${bpLineParts[2]}</small>` : bpLineTxt;
       bpTypeCh = Math.max(bpTypeCh, type.length + (bpStatShort ? 3 + bpStatShort.length : 0));
       bpPlatCh = Math.max(bpPlatCh, bpPlatShort.length);
       return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
@@ -11417,12 +11423,12 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
-            <div class="best-pick-line">${line || '—'}</div>
+            <div class="best-pick-line">${bpReadout}</div>
             <div class="bp-hero-side">
-              <div class="bp-hs" title="Calibrated win probability for this pick — the number EV is priced from"><span class="bp-hs-label">WIN</span><b class="bp-hs-val" style="--p:${Math.round(evd.prob * 100)}">${Math.round(evd.prob * 100)}%</b></div>
-              <div class="bp-hs" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''} · ${evd.isAssumedVig ? 'assumed -110 vig' : 'actual odds'}"><span class="bp-hs-label">EV${evd.recalibrated && Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0)) >= 2 ? '<i class="bp-recal" title="The win probability this EV is priced from was moved ${Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0))} points off the model&#39;s raw ${Number(el.conf) || 0}% — by the CLV boost and then the recalibration engine, which corrects each source-type and confidence bucket against its realized hit rate. Shown only when that adjustment is 2+ points: the engine touches essentially every row, so a mark that fired on all of them would be decoration rather than signal.">&#8635;</i>' : ''}</span><b class="bp-hs-val ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}">${evd.isAssumedVig ? '~' : ''}${evd.ev > 0 ? '+' : ''}${evd.ev}%</b></div>
+              <div class="bp-hs" title="Calibrated win probability for this pick — the number EV is priced from"><span class="bp-hs-label">WIN</span><b class="bp-hs-val" style="--p:${Math.round(evd.prob * 100)}">${Math.round(evd.prob * 100)}<small class="bp-unit">%</small></b></div>
+              <div class="bp-hs" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''} · ${evd.isAssumedVig ? 'assumed -110 vig' : 'actual odds'}"><span class="bp-hs-label">EV${evd.recalibrated && Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0)) >= 2 ? '<i class="bp-recal" title="The win probability this EV is priced from was moved ${Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0))} points off the model&#39;s raw ${Number(el.conf) || 0}% — by the CLV boost and then the recalibration engine, which corrects each source-type and confidence bucket against its realized hit rate. Shown only when that adjustment is 2+ points: the engine touches essentially every row, so a mark that fired on all of them would be decoration rather than signal.">&#8635;</i>' : ''}</span><b class="bp-hs-val ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}${evd.isAssumedVig ? ' bp-assumed' : ''}">${evd.isAssumedVig ? '~' : ''}${evd.ev > 0 ? '+' : ''}${evd.ev}<small class="bp-unit">%</small></b></div>
             </div>
-          </div>` : `<div class="best-pick-line">${line || '—'}</div>`}
+          </div>` : `<div class="best-pick-line">${bpReadout}</div>`}
           ${el.conf ? `<div class="best-pick-conf ${tier.label.toLowerCase()}" title="Model confidence: ${el.conf}%"><i style="width:${Math.min(100, Math.max(8, Number(el.conf) || 0))}%"></i></div>` : ''}
           ${evd ? '' : evTag}${splitNote}${projTag}${durTag}
         </div>

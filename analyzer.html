@@ -43883,6 +43883,55 @@ body.bp-compact .best-picks-grid .bp-badge-more {
    .bp-name-txt's computed background-size first. */
 .best-picks-grid .bp-name-txt { background: linear-gradient(var(--rt), var(--rt)) 0 100% / 22px 1.5px no-repeat; }
 
+/* ═══ GLOW-UP 457 · BEST PICKS HUD VI — instrument type, focus, honest prices ═══
+   Previewed live (alignment guard ✓) and kept whole. L1–L3 are markup from
+   the row builder (bp-dec / bp-unit / bp-assumed); the rest is CSS. */
+
+/* L1 — readout decimals set small (23.5 → 23 + .5). */
+.best-picks-grid .best-pick-line .bp-dec { font-size: 0.62em; opacity: 0.8; margin-left: 1px; }
+
+/* L2 — units set small in WIN / EV so the digits lead. */
+.best-picks-grid .bp-hs-val .bp-unit { font-size: 0.72em; opacity: 0.7; margin-left: 1px; }
+
+/* L3 — an EV priced off the assumed −110 placeholder (the "~" values) is
+   dimmed and dotted-underlined: same number, visibly less trustworthy than
+   one priced off a posted line. */
+.best-picks-grid .bp-hs-val.bp-assumed { opacity: 0.6; text-decoration: underline dotted; text-underline-offset: 2px; }
+
+/* L4 — the reason line fades out at its right edge instead of ending "…". */
+.best-picks-grid .best-pick-reason {
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 44px), transparent);
+          mask: linear-gradient(90deg, #000 calc(100% - 44px), transparent);
+  text-overflow: clip !important;
+}
+
+/* L5 — a direction stripe inside each readout (green over / red under). */
+.best-picks-grid .best-picks-section.over  .best-pick-line { box-shadow: inset 2px 0 0 rgba(38,208,124,0.75); }
+.best-picks-grid .best-picks-section.under .best-pick-line { box-shadow: inset 2px 0 0 rgba(255,91,120,0.75); }
+
+/* L6 — spotlight: hovering a row dims the rest of ITS column only. */
+.best-picks-grid .best-pick-row { transition: opacity 0.18s ease; }
+.best-picks-grid .best-picks-section:hover .best-pick-row:not(:hover) { opacity: 0.55; }
+
+/* L7 — LOW-tier readouts recede, matching their desaturated portraits. */
+.best-picks-grid .best-pick-row.tier-low .best-pick-line { opacity: 0.72; }
+
+/* L8 — column titles in stencil outline. */
+.best-picks-grid .best-picks-title { -webkit-text-stroke: 1px currentColor; -webkit-text-fill-color: transparent; }
+
+/* L9 — holographic ★ badge (static iridescent fill, no animation). */
+.best-picks-grid .bp-top-pick {
+  background: linear-gradient(115deg, rgba(0,240,255,0.28), rgba(248,198,74,0.30) 40%, rgba(255,40,170,0.26) 75%, rgba(0,240,255,0.22)) !important;
+  border-color: rgba(255,255,255,0.45) !important;
+}
+
+/* L10 — ⚠ CHECK LINE chips flash twice when the board draws, then stop. */
+@keyframes bp-hud-flash {
+  0%, 100% { filter: none; }
+  50%      { filter: brightness(1.9) drop-shadow(0 0 4px #f8c64a); }
+}
+.best-picks-grid .bp-edge-suspect { animation: bp-hud-flash 0.45s ease-in-out 2; }
+
 </style>
 </head>
 <body>
