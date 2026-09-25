@@ -46412,6 +46412,419 @@ html::before {
   .toast.show::before, .toast.show { animation: none; }
   .cmd-item.sel::after, .cmd-palette-input-wrap::after, #manualModal .modal-title::after { display: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 478: the Report card, tightened and lit
+   Same rows, same columns, same order. On a wide screen the WHY column took
+   every spare pixel, which left a wide dead gap before CONF and pushed the
+   numbers far from the fighter they belong to. Display only.
+   C1  WHY is sized to fit its chips, and the spare width goes to the SPREAD
+       track (mostly), the name and the pick instead, so the chips sit right
+       next to CONF. CONF gets room for a bar you can actually read.
+   C2  a book that will not take the side (struck-through pill) is readable
+       instead of nearly invisible.
+   C3  CLOSE is the same size as COPY and DOWNLOAD.
+   C4  a NO EDGE row reads as a pass at a glance: no heat, quieter name.
+   L1  each section header (MAIN EVENT, CO-MAIN, ...) runs a light along it.
+   L2  confidence numbers glow in their tier's colour, and the bars light up.
+   L3  the hovered row lights its spine and a light sweeps across it.
+   L4  the TOP PICK tile carries a slow light sweep.
+   All motion stops under reduced motion. */
+
+/* C1 */
+@media (min-width: 1201px) {
+  #reportModal .rc-fighter-row,
+  #reportModal .rc-colhead {
+    grid-template-columns:
+      minmax(186px, 0.45fr) minmax(162px, 0.3fr) 214px minmax(76px, 1fr)
+      204px 84px 58px 54px;
+  }
+}
+#reportModal .rc-conf-bar { width: 100%; }
+#reportModal .rc-conf { justify-content: flex-end; }
+
+/* C2 */
+#reportModal .rc-bk.is-blocked { opacity: 0.72; }
+#reportModal .rc-bk.is-blocked b { text-decoration-color: rgba(255,143,163,0.8); }
+#reportModal .rc-fighter-row.is-blocked { opacity: 0.8; }
+
+/* C3 */
+#reportModal .modal-close-btn {
+  font-size: 11px !important;
+  padding: 5px 10px !important;
+}
+
+/* C4 */
+#reportModal .rc-fighter-row.is-push { background: rgba(255,255,255,0.012); }
+#reportModal .rc-fighter-row.is-push .rc-conf b { color: var(--text3); text-shadow: none; }
+
+/* L1 */
+#reportModal .rc-section-head { position: relative; overflow: hidden; }
+#reportModal .rc-section-head::after {
+  content: '';
+  position: absolute; left: 0; bottom: 0; height: 1px; width: 22%;
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
+  box-shadow: 0 0 6px currentColor;
+  opacity: 0.8;
+  pointer-events: none;
+  animation: g478-run 6s linear infinite;
+}
+#reportModal .rc-section-head.rc-badge-co-main::after   { animation-delay: -1.5s; }
+#reportModal .rc-section-head.rc-badge-main-card::after { animation-delay: -3s; }
+#reportModal .rc-section-head.rc-badge-prelim::after    { animation-delay: -4.5s; }
+@keyframes g478-run {
+  0%   { left: -22%; }
+  100% { left: 100%; }
+}
+
+/* L2 */
+#reportModal .rc-conf.tier-high b { text-shadow: 0 0 10px rgba(38,208,124,0.5); }
+#reportModal .rc-conf.tier-med b  { text-shadow: 0 0 10px rgba(248,198,74,0.45); }
+#reportModal .rc-conf.tier-med .rc-conf-bar u  { box-shadow: 0 0 7px rgba(248,198,74,0.55); }
+
+/* L3 */
+#reportModal .rc-fighter-row { position: relative; overflow: hidden; }
+#reportModal .rc-fighter-row::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255,236,190,0.06), transparent);
+  transform: translateX(-110%);
+  pointer-events: none;
+  opacity: 0;
+}
+#reportModal .rc-fighter-row:hover::after {
+  opacity: 1;
+  animation: g478-row-sweep 1.4s ease-out;
+}
+@keyframes g478-row-sweep {
+  0%   { transform: translateX(-110%); }
+  100% { transform: translateX(360%); }
+}
+#reportModal .rc-fighter-row.tier-high:hover { box-shadow: inset 4px 0 0 #26d07c, inset 22px 0 24px -18px rgba(38,208,124,0.55); }
+#reportModal .rc-fighter-row.tier-med:hover  { box-shadow: inset 4px 0 0 rgba(38,208,124,0.7), inset 22px 0 24px -18px rgba(38,208,124,0.35); }
+
+/* L4 */
+#reportModal .rc-hero-tile.is-top::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255,236,190,0.14), transparent);
+  pointer-events: none;
+  animation: g478-tile-sweep 5s ease-in-out infinite;
+}
+@keyframes g478-tile-sweep {
+  0%, 60% { transform: translateX(-110%) skewX(-18deg); }
+  100%    { transform: translateX(400%) skewX(-18deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #reportModal .rc-section-head::after, #reportModal .rc-fighter-row:hover::after,
+  #reportModal .rc-hero-tile.is-top::after { animation: none; display: none; }
+}
+
+/* ── GLOW-UP 478 v2: cleaner and more futuristic ─────────────────────────────
+   Asked for a cleaner, more futuristic look on top of the pass above. Same
+   rows, same columns, same order, nothing darker; the boxes get lighter and
+   the light does more of the work.
+   V1  a faint HUD grid sits under the whole card.
+   V2  section bars lose their filled slab: the label glows and a lit rule runs
+       out from it to the stats pill.
+   V3  rows become glass: a lit top hairline and a soft sheen, and the heat
+       spine glows instead of sitting flat.
+   V4  the pick cell is a glass chip with a lit edge in the side's colour.
+   V5  the WHY chips drop their fills; only the ✓ and ✗ chips light up.
+   V6  CONF is a segmented HUD meter that glows in its tier colour.
+   V7  the AVG box becomes plain text and the Δ LINE chip gets a lit edge.
+   V8  BOTH UNDER / BOTH OVER is a slim lit tag instead of a full-width slab.
+   V9  the headline tiles get a lit top edge and brighter numbers.
+   V10 the dead band between the column headers and MAIN EVENT closes up. */
+
+/* V1 */
+#reportModal #reportContent {
+  background-image:
+    linear-gradient(rgba(120,180,255,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120,180,255,0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
+}
+
+/* V2 */
+#reportModal .rc-section-head {
+  background: transparent !important;
+  border: none !important;
+  border-left: 2px solid currentColor !important;
+  border-radius: 0 !important;
+  text-shadow: 0 0 12px currentColor;
+  display: flex; align-items: center;
+}
+#reportModal .rc-section-head::before {
+  content: '';
+  order: 1;
+  flex: 1 1 auto;
+  height: 1px;
+  margin: 0 12px;
+  background: linear-gradient(90deg, currentColor, transparent 85%);
+  opacity: 0.45;
+}
+#reportModal .rc-section-head .rc-sec-stat { order: 2; text-shadow: none; }
+
+/* V3 */
+#reportModal .rc-fighter-row {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.012) 60%) !important;
+  border-top: 1px solid rgba(160,200,255,0.10) !important;
+  border-bottom: 1px solid rgba(255,255,255,0.03) !important;
+  border-left-width: 2px !important;
+  border-radius: 10px !important;
+}
+#reportModal .rc-fighter-row.tier-high { box-shadow: inset 10px 0 12px -9px rgba(38,208,124,0.75); background: linear-gradient(90deg, rgba(38,208,124,0.07), rgba(255,255,255,0.015) 30%) !important; }
+#reportModal .rc-fighter-row.tier-med  { box-shadow: inset 10px 0 12px -10px rgba(38,208,124,0.5); }
+#reportModal .rc-fighter-row:has(.rc-rank) { box-shadow: inset 10px 0 12px -9px rgba(248,198,74,0.8); }
+#reportModal .rc-fighter-row:hover {
+  background: linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.025) 60%) !important;
+}
+
+/* V4 */
+#reportModal .rc-pick {
+  background: linear-gradient(90deg, rgba(var(--g478-side, 255,255,255), 0.10), rgba(var(--g478-side, 255,255,255), 0.02)) !important;
+  border: 1px solid rgba(var(--g478-side, 255,255,255), 0.22) !important;
+  box-shadow: inset 2px 0 0 rgba(var(--g478-side, 255,255,255), 0.85), inset 0 1px 0 rgba(255,255,255,0.06);
+  border-radius: 8px !important;
+}
+#reportModal .rc-pick.rc-under { --g478-side: 255, 58, 96; }
+#reportModal .rc-pick.rc-over  { --g478-side: 38, 208, 124; }
+#reportModal .rc-pick.rc-push  { --g478-side: 160, 170, 190; box-shadow: none; border-style: dashed !important; }
+#reportModal .rc-pick .rc-dir  { text-shadow: 0 0 8px rgba(var(--g478-side), 0.6); }
+#reportModal .rc-pick .rc-line { font-size: 11.5px; text-shadow: 0 0 10px rgba(var(--g478-side), 0.35); }
+
+/* V5 */
+#reportModal .rc-fchip {
+  background: transparent !important;
+  border-color: rgba(255,255,255,0.10) !important;
+  color: var(--text3);
+}
+#reportModal .rc-fchip.rc-fchip-sup {
+  color: #8ff0c0 !important;
+  border-color: rgba(38,208,124,0.45) !important;
+  box-shadow: 0 0 8px rgba(38,208,124,0.18), inset 0 0 6px rgba(38,208,124,0.10);
+}
+#reportModal .rc-fchip.rc-fchip-opp {
+  color: #ff8fa3 !important;
+  border-color: rgba(255,58,96,0.45) !important;
+  box-shadow: 0 0 8px rgba(255,58,96,0.18), inset 0 0 6px rgba(255,58,96,0.10);
+}
+
+/* V6 */
+#reportModal .rc-conf-bar {
+  height: 4px !important;
+  background: rgba(255,255,255,0.06) !important;
+  border-radius: 1px !important;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+          mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+}
+#reportModal .rc-conf-bar u { border-radius: 0 !important; }
+#reportModal .rc-conf.tier-high .rc-conf-bar u { background: #26d07c !important; box-shadow: 0 0 8px rgba(38,208,124,0.8); }
+#reportModal .rc-conf.tier-med  .rc-conf-bar u { background: var(--gold) !important; box-shadow: 0 0 8px rgba(248,198,74,0.7); }
+#reportModal .rc-conf.tier-low  .rc-conf-bar u { background: rgba(200,210,230,0.55) !important; }
+#reportModal .rc-conf b { font-size: 12px; }
+
+/* V7 */
+#reportModal .rc-avg {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+#reportModal .rc-delta {
+  border: 1px solid transparent;
+  border-radius: 7px !important;
+}
+#reportModal .rc-delta.pos { border-color: rgba(38,208,124,0.35); box-shadow: 0 0 10px rgba(38,208,124,0.15); text-shadow: 0 0 8px rgba(38,208,124,0.5); }
+#reportModal .rc-delta.neg { border-color: rgba(255,58,96,0.35);  box-shadow: 0 0 10px rgba(255,58,96,0.15);  text-shadow: 0 0 8px rgba(255,58,96,0.5); }
+
+/* V8 */
+#reportModal .rc-fight-note {
+  background: transparent !important;
+  border: none !important;
+  padding-left: 12px !important;
+  position: relative;
+  text-shadow: 0 0 8px currentColor;
+}
+#reportModal .rc-fight-note::before {
+  content: '';
+  position: absolute; left: 3px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+
+/* V9 */
+#reportModal .rc-hero-tile {
+  background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.015)) !important;
+  box-shadow: inset 0 1px 0 rgba(180,210,255,0.16), 0 6px 18px -10px rgba(0,0,0,0.5);
+}
+#reportModal .rc-hero-val { text-shadow: 0 0 16px currentColor; }
+
+/* V10 */
+#reportModal .rc-section-head:first-child,
+#reportModal .rc-sticky-top + .rc-section-head { margin-top: 4px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  #reportModal .rc-fighter-row { transition: none; }
+}
+
+/* ── GLOW-UP 478 v3: further ─────────────────────────────────────────────────
+   Asked to keep going in the same direction. Still the same rows, columns
+   and order, nothing darker.
+   X1  each section bar gets a numbered HUD tag (01, 02, ...), and the
+       travelling light now rides along its rule.
+   X2  the top-3 rank coins become holographic: a ring of light turns around
+       them.
+   X3  the spread track is live: it glows red at the worst book and green at
+       the best (which end depends on OVER or UNDER), and
+       the best book's dot sends out a sonar ring.
+   X4  the book pills are glass with a lit top edge, and the best one glows.
+   X5  the headline tiles get HUD corner ticks and their numbers grow.
+   X6  a scan line sweeps down the card once when it opens.
+   X7  the column headers get a lit underline and tick marks.
+   X8  the hovered row lights its whole outline.
+   All motion stops under reduced motion. */
+
+/* X1 */
+#reportContent { counter-reset: g478-sec; }
+#reportModal .rc-section-head { counter-increment: g478-sec; }
+#reportModal .rc-section-head::after {
+  content: counter(g478-sec, decimal-leading-zero);
+  position: static !important;
+  order: -1;
+  width: auto !important; height: auto !important;
+  margin-right: 10px;
+  padding: 1px 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.08em;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: none !important;
+  box-shadow: 0 0 8px -2px currentColor, inset 0 0 6px -3px currentColor !important;
+  opacity: 0.9;
+  animation: none !important;
+}
+#reportModal .rc-section-head::before {
+  background:
+    linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent) -30% 0 / 22% 100% no-repeat,
+    linear-gradient(90deg, currentColor, transparent 85%);
+  opacity: 0.55;
+  animation: g478-rule-run 6s linear infinite;
+}
+#reportModal .rc-section-head.rc-badge-co-main::before   { animation-delay: -1.5s; }
+#reportModal .rc-section-head.rc-badge-main-card::before { animation-delay: -3s; }
+#reportModal .rc-section-head.rc-badge-prelim::before    { animation-delay: -4.5s; }
+@keyframes g478-rule-run {
+  0%   { background-position: -30% 0, 0 0; }
+  100% { background-position: 130% 0, 0 0; }
+}
+
+/* X2 */
+#reportModal .rc-fighter-row .rc-rank { position: relative; overflow: visible; }
+#reportModal .rc-fighter-row .rc-rank::after {
+  content: '';
+  position: absolute; inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 55%, rgba(255,226,140,0.95) 75%, transparent 95%);
+  -webkit-mask: radial-gradient(circle, transparent 58%, #000 62%);
+          mask: radial-gradient(circle, transparent 58%, #000 62%);
+  animation: g478-spin 2.4s linear infinite;
+  pointer-events: none;
+}
+@keyframes g478-spin { to { transform: rotate(360deg); } }
+
+/* X3 */
+#reportModal .rc-spread-track {
+  background: linear-gradient(90deg, rgba(255,58,96,0.55), rgba(38,208,124,0.9)) !important;
+  box-shadow: 0 0 8px rgba(38,208,124,0.35);
+}
+/* The track runs low to high, so the best end is the right for an UNDER and
+   the left for an OVER. */
+#reportModal .rc-fighter-row:has(.rc-pick.rc-over) .rc-spread-track {
+  background: linear-gradient(270deg, rgba(255,58,96,0.55), rgba(38,208,124,0.9)) !important;
+}
+#reportModal .rc-spread.is-flat .rc-spread-track {
+  background: rgba(160,180,210,0.18) !important;
+  box-shadow: none;
+}
+#reportModal .rc-spread-dot.is-best { overflow: visible; }
+#reportModal .rc-spread-dot.is-best::after {
+  content: '';
+  position: absolute; left: 50%; top: 50%; width: 100%; height: 100%;
+  border-radius: 50%;
+  border: 1px solid rgba(143,240,192,0.85);
+  animation: g478-sonar 2.4s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes g478-sonar {
+  0%   { transform: translate(-50%, -50%) scale(0.8); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; }
+}
+
+/* X4 */
+#reportModal .rc-bk {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+  border-radius: 6px !important;
+}
+#reportModal .rc-bk.is-best {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 0 12px rgba(38,208,124,0.35);
+}
+#reportModal .rc-bk.is-best b { text-shadow: 0 0 8px rgba(38,208,124,0.7); }
+
+/* X5 */
+#reportModal .rc-hero-tile {
+  --g478-tick: rgba(180,215,255,0.55);
+  background:
+    linear-gradient(var(--g478-tick), var(--g478-tick)) top 4px left 4px / 8px 1px no-repeat,
+    linear-gradient(var(--g478-tick), var(--g478-tick)) top 4px left 4px / 1px 8px no-repeat,
+    linear-gradient(var(--g478-tick), var(--g478-tick)) bottom 4px right 4px / 8px 1px no-repeat,
+    linear-gradient(var(--g478-tick), var(--g478-tick)) bottom 4px right 4px / 1px 8px no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.015)) !important;
+}
+#reportModal .rc-hero-tile.is-top { --g478-tick: rgba(248,198,74,0.8); }
+#reportModal .rc-hero-val { font-size: 22px !important; }
+
+/* X6 */
+#reportModal .modal-box::before { z-index: 7 !important; }
+#reportContent { position: relative; }
+#reportContent::before {
+  content: '';
+  position: absolute; left: 0; right: 0; top: 0; height: 90px;
+  background: linear-gradient(180deg, transparent, rgba(120,200,255,0.07) 70%, rgba(160,220,255,0.35) 98%, transparent);
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  animation: g478-scan 1.3s cubic-bezier(0.4, 0, 0.2, 1) 0.25s 1 both;
+}
+@keyframes g478-scan {
+  0%   { transform: translateY(-90px); opacity: 1; }
+  90%  { opacity: 1; }
+  100% { transform: translateY(calc(100vh - 200px)); opacity: 0; }
+}
+
+/* X7 */
+#reportModal .rc-colhead {
+  border-bottom: none !important;
+  background:
+    repeating-linear-gradient(90deg, rgba(160,200,255,0.35) 0 1px, transparent 1px 48px) bottom left / 100% 4px no-repeat,
+    linear-gradient(90deg, rgba(248,198,74,0.55), rgba(44,212,208,0.35) 50%, transparent) bottom left / 100% 1px no-repeat;
+}
+#reportModal .rc-colhead span { text-shadow: 0 0 8px rgba(180,215,255,0.35); }
+
+/* X8 */
+#reportModal .rc-fighter-row:hover {
+  outline: 1px solid rgba(140,200,255,0.28);
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #reportModal .rc-section-head::before, #reportModal .rc-fighter-row .rc-rank::after,
+  #reportModal .rc-spread-dot.is-best::after, #reportContent::before { animation: none; }
+  #reportModal .rc-spread-dot.is-best::after, #reportContent::before { display: none; }
+}
 </style>
 </head>
 <body>
