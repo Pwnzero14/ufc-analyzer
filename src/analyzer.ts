@@ -14063,7 +14063,7 @@ function renderParlayLab(container: HTMLElement): void {
   // GLOW-UP 191 (L4): one analysis used by BOTH the live slip and the suggestion
   // cards, so a suggestion's EV can never disagree with what you'd see after
   // loading it. Mirrors the previous inline slip math exactly.
-  const analyzeSlipLegs = (legs: ParlayLeg[]) => {
+  const analyzeSlipLegsRaw = (legs: ParlayLeg[]) => {
     const nn = legs.length;
     if (nn < 2) return null;
     const probs = legs.map((l) => parlayLegProb(l.confidence, l.stat));
@@ -14154,6 +14154,51 @@ function renderParlayLab(container: HTMLElement): void {
     return { n: nn, combined, evRows, best: evRows[0] || null, anyCorr, maxPosCorr: maxPos, anyRecal,
       byHits, ladder, payingTiers, ladderLabel, ladderEv,
       pProfit: pProfit == null ? null : Math.round(pProfit * 100), breakEvenHits };
+  };
+  // GLOW-UP 467 — one draw per leg set per render. Correlated slips are priced
+  // by an UNSEEDED Monte Carlo (correlatedHitCounts), and this render called it
+  // separately for the deck, the health panel's VALUE chip and (new) the title
+  // readout — measured on a same-fight slip: deck -2%, VALUE -4%, header +1%,
+  // all on screen at once. Caching by leg set makes every readout in a render
+  // quote the same run. The pricing itself is untouched.
+  const _slipMemo = new Map<string, ReturnType<typeof analyzeSlipLegsRaw>>();
+  const analyzeSlipLegs = (legs: ParlayLeg[]) => {
+    const k = legs.map((l) => parlayLegKeyOf(l)).join('\u0001');
+    if (!_slipMemo.has(k)) _slipMemo.set(k, analyzeSlipLegsRaw(legs));
+    return _slipMemo.get(k)!;
+  };
+
+  // ── GLOW-UP 467 L1 · one story on price (DISPLAY ONLY) ─────────────────────
+  // MODEL v55 prices every leg with parlayLegProb (~41–59%), but the pool's CONF
+  // column still printed the raw lean (87%) and PARLAY HEALTH built its score on
+  // that same raw average: one slip read "EXCELLENT — AVG CONF 86%" with a score
+  // of 85 directly above its own ~12% combined and -15% EV. Nothing here changes
+  // which legs are offered, how they are ranked or how a slip is priced — the
+  // raw conf still orders the pool and still feeds analyzeParlayHealth for the
+  // suggestion ranking. What changes is what is SHOWN:
+  //   · a leg's priced win % sits under its conf bar. It is exactly what
+  //     analyzeSlipLegs prices: parlayLegProb(leg.confidence, leg.stat). A leg
+  //     held against the lean already carries the complement in `confidence`
+  //     (the off-board note says so), so no second flip is needed here.
+  //   · the health score's starting term is the average PRICED leg probability
+  //     instead of the raw conf; the other three terms are untouched.
+  //   · the grade that heads the panel cannot read better than FAIR while the
+  //     slip is priced below breakeven, and reads POOR at -25% or worse.
+  const legWinPct = (l: ParlayLeg): number => Math.round(parlayLegProb(l.confidence, l.stat) * 100);
+  const pricedHealthView = (h: ParlayHealth, legs: ParlayLeg[], ev: number | null) => {
+    const priced = legs.length ? legs.reduce((s, l) => s + parlayLegProb(l.confidence, l.stat) * 100, 0) / legs.length : 0;
+    const rawBase = h.breakdown ? h.breakdown.base : h.avgConfidence;
+    const score = Math.max(0, Math.min(100, Math.round(h.score - rawBase + priced)));
+    let grade: ParlayHealth['grade'] = h.grade;
+    if (ev != null && ev < 0) {
+      if (ev <= -25) grade = 'poor';
+      else if (grade === 'excellent' || grade === 'good') grade = 'fair';
+    }
+    return { score, grade, priced, raw: h.avgConfidence };
+  };
+  const confCellHtml = (l: ParlayLeg): string => {
+    const win = legWinPct(l);
+    return `<span class="parlay-leg-conf" title="Model conf ${l.confidence}% — the lean's own confidence, which orders this list (the bar). Priced win ${win}% — what the slip math actually uses for this leg (MODEL v55 parlayLegProb, flattened toward 50% because the raw map over-claimed on settled slips).">${l.confidence}%<i class="plc-bar"><b style="width:${Math.min(100, Math.max(8, l.confidence))}%"></b></i><em class="plc-win">win ${win}%</em></span>`;
   };
 
   // ── GLOW-UP 206 L2 ────────────────────────────────────────────────────────
@@ -14291,7 +14336,7 @@ function renderParlayLab(container: HTMLElement): void {
     <span title="Your own settled record on this stat and side, from the Placed ledger. Informational only.">You</span>
     <span title="Calibrated expected value for the leg on its own">EV</span>
     <span title="What adding the leg would do to slip health, correlation included">Δ</span>
-    <span title="Model confidence in the leg">Conf</span>
+    <span title="GLOW-UP 467: the bar is the model's lean confidence (what the list is ordered by); the small figure under it is the leg's PRICED win % — the number the slip's combined % and EV are built from.">Conf · win</span>
   </div>`;
 
   // GLOW-UP 197 L2 — the row never said who the opponent was, so fight membership was
@@ -14313,10 +14358,13 @@ function renderParlayLab(container: HTMLElement): void {
   // with the legs already selected is accounted for. A high-confidence leg that rides
   // the same fight can still drop slip health. Re-scores the slip with each candidate
   // added (cheap — 19 candidates over a <=5-leg slip) and shows the delta.
-  const baseHealthScore = health ? health.score : null;
+  // GLOW-UP 467 L1: on the same priced scale the PARLAY HEALTH panel prints, so
+  // "from X to Y" in the Δ tooltip names the number actually on screen.
+  const baseHealthScore = health ? pricedHealthView(health, selectedLegs, null).score : null;
   const marginalDelta = (leg: ParlayLeg): number | null => {
     if (baseHealthScore == null) return null; // needs a >=2-leg slip to compare against
-    const withLeg = analyzeParlayHealth([...selectedLegs, leg], visibleFighters);
+    const withLegs = [...selectedLegs, leg];
+    const withLeg = pricedHealthView(analyzeParlayHealth(withLegs, visibleFighters), withLegs, null);
     return withLeg.score - baseHealthScore;
   };
 
@@ -14431,7 +14479,7 @@ function renderParlayLab(container: HTMLElement): void {
       <span class="plr-market"><span class="parlay-leg-line">${a.leg.line}</span>${platChip}</span>
       ${parlayYouTag(a.leg.stat, a.leg.direction)}
       ${evTag}${mTag}
-      <span class="parlay-leg-conf">${a.leg.confidence}%<i class="plc-bar"><b style="width:${Math.min(100, Math.max(8, a.leg.confidence))}%"></b></i></span>
+      ${confCellHtml(a.leg)}
     </div>`;
   };
 
@@ -14516,7 +14564,7 @@ function renderParlayLab(container: HTMLElement): void {
       <span class="plr-market"><span class="plg-books" title="Every book posting this prop. Confidence and EV are the same whichever you take — only the number moves.">${chips}</span></span>
       ${parlayYouTag(head.leg.stat, dir)}
       ${evTag}${offMargTag(rowPick.leg, selected.length > 0)}
-      <span class="parlay-leg-conf">${head.leg.confidence}%<i class="plc-bar"><b style="width:${Math.min(100, Math.max(8, head.leg.confidence))}%"></b></i></span>
+      ${confCellHtml(head.leg)}
     </div>`;
   };
   // ── GLOW-UP 284 — both sides of a prop are ONE prop ──────────────────────
@@ -14574,7 +14622,7 @@ function renderParlayLab(container: HTMLElement): void {
       // already held — while sides taken at their default pick correctly showed
       // nothing. The side is the unit here; which book you took is not.
       + offMargTag(pick.leg, nSel > 0)
-      + `<span class="parlay-leg-conf">${head.leg.confidence}%<i class="plc-bar"><b style="width:${Math.min(100, Math.max(8, head.leg.confidence))}%"></b></i></span>`;
+      + confCellHtml(head.leg);
     // Split, because grid auto-flow places by DOM order and the shared `stat`
     // cell sits BETWEEN the direction column and the market column in the track
     // list. Emitting a side as one blob put stat in the confidence column.
@@ -14965,10 +15013,10 @@ function renderParlayLab(container: HTMLElement): void {
     const deckHtml = (!slipContradiction && best)
       ? `<div class="pss-deck">
           <div class="pss-tile"><span class="pss-t-label">LEGS</span><b class="pss-t-val">${n}</b></div>
-          <div class="pss-tile" title="${anyCorr ? 'Joint P(all hit) — correlation-adjusted for same-fight legs via a duration copula, not the independent product' : 'Product of independent leg probabilities'} (clamped 35-85)"><span class="pss-t-label">COMBINED</span><b class="pss-t-val">~${combined}%</b></div>
+          <div class="pss-tile pss-hero" title="${anyCorr ? 'Joint P(all hit) — correlation-adjusted for same-fight legs via a duration copula, not the independent product' : 'Product of independent leg probabilities'} (clamped 35-85)"><i class="pss-ring" style="--p:${Math.max(0, Math.min(100, combined))}" aria-hidden="true"></i><span class="pss-t-label">COMBINED</span><b class="pss-t-val">~${combined}%</b></div>
           <div class="pss-tile" title="Highest-EV book for this ${n}-leg slip at ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them."><span class="pss-t-label">BEST BOOK</span><b class="pss-t-val">${best.label} <i class="pss-t-mult">${best.mult}x</i></b></div>
           <div class="pss-tile" title="What a $${STAKE} stake returns if ALL ${n} legs hit, at ${best.label}'s ${best.mult}x. This is the payout, not the expected value — the EV tile prices how likely that is."><span class="pss-t-label">$${STAKE} RETURNS</span><b class="pss-t-val money">$${(STAKE * best.mult) % 1 === 0 ? (STAKE * best.mult).toFixed(0) : (STAKE * best.mult).toFixed(2)}</b></div>
-          <div class="pss-tile" title="Expected value at the best book — the payout table weighted by the calibrated chance of each hit-count. Negative means the price doesn't clear the model's probability."><span class="pss-t-label">EV</span><b class="pss-t-val ${best.ev >= 0 ? 'pos' : 'neg'}">${best.ev >= 0 ? '+' : ''}${best.ev}%</b></div>
+          <div class="pss-tile pss-hero pss-hero-ev ${best.ev >= 0 ? 'pos' : 'neg'}" title="Expected value at the best book — the payout table weighted by the calibrated chance of each hit-count. Negative means the price doesn't clear the model's probability."><span class="pss-t-label">EV</span><b class="pss-t-val ${best.ev >= 0 ? 'pos' : 'neg'}">${best.ev >= 0 ? '+' : ''}${best.ev}%</b></div>
         </div>`
       : '';
 
@@ -14995,7 +15043,7 @@ function renderParlayLab(container: HTMLElement): void {
       ${deckHtml}
       ${ladderHtml}
       <div class="pss-strip">
-        <span class="pss-weak" title="Lowest-confidence leg in the slip — the most likely one to sink it">WEAKEST <b>${prettyName(weakest.fighter)} ${weakest.stat === 'ss_r1' ? 'R1 SS' : weakest.stat.toUpperCase()} ${weakest.confidence}%</b><button class="pss-weak-act" data-parlay-drop="${weakestKey}" title="Drop this leg from the slip">✕ drop</button>${swapPlan ? `<button class="pss-weak-act swap" data-parlay-swap="1" title="Swap it for ${swapPlan.toLabel.replace(/"/g, '&quot;')} — the highest-confidence available leg that doesn't conflict with the rest of your slip">⇄ swap</button>` : ''}</span>
+        <span class="pss-weak" title="Lowest-confidence leg in the slip — the most likely one to sink it">WEAKEST <b>${prettyName(weakest.fighter)} ${weakest.stat === 'ss_r1' ? 'R1 SS' : weakest.stat.toUpperCase()} ${weakest.confidence}%</b><i class="pss-win" title="GLOW-UP 467: priced win % for this leg — what the combined % and EV use">win ${legWinPct(weakest)}%</i><button class="pss-weak-act" data-parlay-drop="${weakestKey}" title="Drop this leg from the slip">✕ drop</button>${swapPlan ? `<button class="pss-weak-act swap" data-parlay-swap="1" title="Swap it for ${swapPlan.toLabel.replace(/"/g, '&quot;')} — the highest-confidence available leg that doesn't conflict with the rest of your slip">⇄ swap</button>` : ''}</span>
         ${dragHtml}
         ${maxPosCorr >= 0.5 ? `<span class="pss-corr" title="Same-fight legs here are strongly positively correlated — they mostly hit or miss together, so this slip is closer to ONE bet than ${selectedLegs.length}. The combined % and EV account for it, but you are not diversifying.">🔗 ~1 BET (correlated)</span>` : anyCorr ? `<span class="pss-corr" title="Same-fight legs are correlated — the combined % and EV are the joint probability, not the independent product.">🔗 corr-adjusted</span>` : ''}
         ${payoutHtml}
@@ -15017,8 +15065,11 @@ function renderParlayLab(container: HTMLElement): void {
     // term is now a chip: where the score started (avg leg confidence) and what
     // each adjustment did to it.
     const bd = health.breakdown;
+    // GLOW-UP 467 L1: the starting term is the priced leg average — see pricedHealthView.
+    const hbEarly = analyzeSlipLegs(selectedLegs)?.best ?? null;
+    const hv = pricedHealthView(health, selectedLegs, hbEarly ? hbEarly.ev : null);
     const bdHtml = bd ? `<div class="ph-breakdown">
-      <span class="ph-bd" title="Starting point: the average confidence of your ${health.legCount} legs. Everything else adjusts this.">conf <b>${bd.base.toFixed(0)}</b></span>
+      <span class="ph-bd" title="Starting point: the average PRICED win probability of your ${health.legCount} legs (${hv.priced.toFixed(0)}%) — the same per-leg numbers the combined % and EV are built from. The model's raw lean confidence averages ${Math.round(hv.raw)}%; MODEL v55 flattens it toward 50% because the raw map over-claimed on settled slips. Everything else adjusts this.">win <b>${hv.priced.toFixed(0)}</b></span>
       ${bd.corr !== 0 ? `<span class="ph-bd ${bd.corr > 0 ? 'pos' : 'neg'}" title="Net correlation adjustment across every leg pair. Positive = the legs reinforce each other (synergy); negative = they fight each other or ride the same outcome.">corr <b>${bd.corr > 0 ? '+' : ''}${bd.corr.toFixed(1)}</b></span>` : ''}
       ${bd.legs !== 0 ? `<span class="ph-bd ${bd.legs > 0 ? 'pos' : 'neg'}" title="${bd.legs > 0 ? '2-4 legs is the sweet spot — enough payout without stacking too much that must all land.' : 'Six or more legs is penalised: every extra leg multiplies the ways the slip dies.'}">legs <b>${bd.legs > 0 ? '+' : ''}${bd.legs}</b></span>` : ''}
       ${bd.diversity !== 0 ? `<span class="ph-bd pos" title="Every leg comes from a different fight, so no single fight going wrong takes out more than one leg.">spread <b>+${bd.diversity}</b></span>` : ''}
@@ -15033,7 +15084,7 @@ function renderParlayLab(container: HTMLElement): void {
     // already uses with LEAN ✓ · VALUE ✗.
     // `A` above is scoped to the slip-summary block, so re-derive here. Same
     // pure function, so the two can't disagree.
-    const hb = analyzeSlipLegs(selectedLegs)?.best ?? null;
+    const hb = hbEarly;
     const slipEv = hb ? hb.ev : null;
     const valueHtml = (hb && slipEv != null)
       ? `<span class="ph-value ${slipEv >= 0 ? 'pos' : 'neg'}" title="${slipEv >= 0
@@ -15042,8 +15093,8 @@ function renderParlayLab(container: HTMLElement): void {
       : '';
     healthHtml = `<div class="parlay-health">
       <div class="parlay-health-title">PARLAY HEALTH</div>
-      <span class="parlay-health-score ${health.grade}">${health.score}</span>
-      <span class="parlay-health-label">${health.grade.toUpperCase()} STRUCTURE — ${health.legCount} legs, avg conf ${Math.round(health.avgConfidence)}%</span>
+      <span class="parlay-health-score ${hv.grade}" title="Structure score on PRICED leg probabilities: average priced win % plus the correlation, leg-count and spread terms below.${slipEv != null && slipEv < 0 ? ' The grade is capped because the slip is priced below breakeven — a well-built ticket at a losing price is not excellent.' : ''}">${hv.score}</span>
+      <span class="parlay-health-label">${hv.grade.toUpperCase()}${slipEv != null && slipEv < 0 ? ' — BELOW BREAKEVEN' : ' STRUCTURE'} — ${health.legCount} legs, avg win ${Math.round(hv.priced)}% <i class="ph-raw">model conf ${Math.round(hv.raw)}%</i></span>
       ${valueHtml}
       ${bdHtml}
       ${alertsHtml ? `<div class="parlay-corr-list">${alertsHtml}</div>` : ''}
@@ -15089,11 +15140,14 @@ function renderParlayLab(container: HTMLElement): void {
       // GLOW-UP 206 L2 — the score grades STRUCTURE. Saying "(excellent)" beside
       // a ticket priced at -50% reads as an endorsement of the bet.
       const sNeg = !!sa?.best && sa.best.ev < 0;
-      return `<div class="parlay-suggest-card grade-${s.health.grade}${sNeg ? ' psg-negev' : ''}" data-suggest-legs="${legsDataAttr}" title="Click to load these ${legKeys.length} legs into your slip (replaces the current selection)">
-        <div class="parlay-suggest-label">#${i + 1} — Score: ${s.health.score} (${s.health.grade} structure)${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
+      // GLOW-UP 467 L1: same priced view as the slip's health panel (display only —
+      // the ranking above still runs on the raw health score).
+      const sv = pricedHealthView(s.health, s.legs, sa?.best ? sa.best.ev : null);
+      return `<div class="parlay-suggest-card grade-${sv.grade}${sNeg ? ' psg-negev' : ''}" data-suggest-legs="${legsDataAttr}" title="Click to load these ${legKeys.length} legs into your slip (replaces the current selection)">
+        <div class="parlay-suggest-label">#${i + 1} — Score: ${sv.score} (${sv.grade}${sNeg ? '' : ' structure'})${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
         <div class="parlay-suggest-legs">${legsText}</div>
         <div class="parlay-suggest-meta">${combChip}${evChip}${diffChip}</div>
-        <div class="parlay-suggest-score">Avg confidence: ${Math.round(s.health.avgConfidence)}%${tags ? ` · ${tags}` : ''}</div>
+        <div class="parlay-suggest-score">Avg win: ${Math.round(sv.priced)}% · model conf ${Math.round(s.health.avgConfidence)}%${tags ? ` · ${tags}` : ''}</div>
       </div>`;
     }).join('');
 
@@ -15186,12 +15240,21 @@ function renderParlayLab(container: HTMLElement): void {
   // whole board knows at render time whether a single Δ can exist, so it can
   // drop the track outright rather than paying for the possibility.
   const noDeltaCls = baseHealthScore == null ? ' no-delta' : '';
+  // GLOW-UP 467 L4 — the title card's empty middle carries a one-line readout of
+  // the slip (legs · combined · EV), same analyzeSlipLegs numbers as the deck, so
+  // the verdict is visible before scrolling to the right column. Unboxed text on
+  // a thin lit rule; says nothing until the slip has two legs.
+  const hdrA = selectedLegs.length >= 2 ? analyzeSlipLegs(selectedLegs) : null;
+  const hdrReadout = `<div class="plh-readout" aria-hidden="${hdrA ? 'false' : 'true'}">${hdrA && hdrA.best
+    ? `<span><i>LEGS</i><b>${hdrA.n}</b></span><span><i>HIT</i><b>~${hdrA.combined}%</b></span><span class="${hdrA.best.ev >= 0 ? 'pos' : 'neg'}"><i>EV</i><b>${hdrA.best.ev >= 0 ? '+' : ''}${hdrA.best.ev}%</b></span>`
+    : `<span class="idle"><i>SLIP</i><b>${selectedLegs.length ? `${selectedLegs.length} leg · add one more` : 'standing by'}</b></span>`}</div>`;
   container.innerHTML = `<div class="parlay-lab${noDeltaCls}">
     <div class="parlay-lab-header">
       <div>
         <div class="parlay-lab-title">PARLAY LAB</div>
         <div class="parlay-lab-subtitle">Build multi-leg parlays with correlation analysis · ${availableLegs.length} ranked legs${offBoardLegs.length ? ` · ${offBoardLegs.length} off-board` : ''}</div>
       </div>
+      ${hdrReadout}
       <div class="parlay-selected-chip${selectedLegs.length >= 2 ? ' ready' : ''}">
         ${selectedLegs.length} leg${selectedLegs.length !== 1 ? 's' : ''} selected
       </div>
