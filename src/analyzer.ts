@@ -6306,6 +6306,16 @@ function calcSSLean(
     }
   }
 
+  // MODEL v53 — SS OVER on a heavy underdog (>=+250). A heavy dog's volume depends on
+  // the fight lasting, and the favourite is priced to end it or to control it. Three
+  // views of the 2026-09-25 backup agree: board picks 7/20 (35%), every fighter's SS
+  // lean 11/33 (33%), and the posted line itself went over only 17/55 (31%) for heavy
+  // dogs. Every other role's SS OVER ran 58-77%. Same demote-not-drop idiom as v32.
+  if (lean === 'over' && moneyline != null && Number.isFinite(moneyline) && moneyline >= 250) {
+    conf = Math.max(40, conf - 10);
+    reasons.push({ icon: 'neg', text: `SS over on a heavy underdog (${moneyline > 0 ? '+' : ''}${moneyline}) — this side has hit 33% (n=33); his volume needs the fight to last` });
+  }
+
   const memoryAdjustment = applyConfidenceMemoryAdjustment({
     fighterName: name,
     source: 'ss',

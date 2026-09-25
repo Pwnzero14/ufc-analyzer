@@ -181,6 +181,16 @@ for (const r of statLines) {
   add('MARKET stat · OVER rate by line band', `${r.st} ${statBand(r.st, r.line)}`, over);
   add('MARKET stat · OVER rate by moneyline role', `${r.st} ${r.role}`, over);
 }
-// FT is shared: fight-level over rate by the favourite's price
+// ── MODEL v53 check: SS OVER on a heavy underdog, by chronological event half ──
+const evOrder = ai.map(b => ({ ek: b.ek, t: String(b.snap.date || b.snap.capturedAt || '') })).sort((a, b) => a.t.localeCompare(b.t)).map(x => x.ek);
+const halfOf = ek => (evOrder.indexOf(ek) < Math.ceil(evOrder.length / 2) ? '1st half' : '2nd half');
+for (const { ek, picks } of ai) for (const p of picks) {
+  if ((p.source || 'fp') !== 'ss' || p.lean !== 'over') continue;
+  const g = grade(ek, p.fighter, 'ss', String(p.activePlatform || '').toLowerCase(), 'over', p.activeLine == null ? NaN : Number(p.activeLine));
+  if (!g) continue;
+  const dog = tagOf(p.memoryTags, 'moneyline') === 'heavy_underdog';
+  add('V53 · every fighter\'s SS OVER lean by event half', `${halfOf(ek)} ${dog ? 'heavy dog (demoted)' : 'other roles'}`, g.hit);
+}
+for (const r of statLines) if (r.st === 'ss' && r.role === 'heavy_underdog') add('V53 · heavy-dog SS line went OVER, by event half', halfOf(r.ek), r.res > r.line);
 console.log(`\nboard events: ${board.length} · ai-lean events: ${ai.length} · stat lines graded: ${statLines.length}`);
 for (const t of tallies.keys()) print(t, t.includes('memory tag') ? 6 : 1);

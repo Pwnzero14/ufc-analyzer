@@ -775,7 +775,9 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      (−10) or favourite (−8). Board FP picks hit 43% over / 45% under on 116 graded
 //      picks; the misaligned cells ran 33-43%, the aligned ones 58-78%. Snapshot
 //      grader also reads the book from labels with the line glued on.
-export const MODEL_VERSION = 52;
+//  v53 (2026-09-25) SS OVER on a heavy underdog (>=+250) −10 in calcSSLean. Board 7/20,
+//      every-fighter leans 11/33, posted line over 17/55 for heavy dogs; other roles 58-77%.
+export const MODEL_VERSION = 53;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
