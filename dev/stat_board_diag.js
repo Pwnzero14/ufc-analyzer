@@ -216,6 +216,23 @@ for (const r of statLines) {
   const k = r.ek + '|' + r.fighter; if (ftSeen.has(k)) continue; ftSeen.add(k);
   add('V54 · posted FT line went UNDER, by event half', `${halfOf(r.ek)} ${heavyFight(r.role) ? 'heavy-fav fight' : 'no heavy fav'}`, r.res < r.line);
 }
+// ── Candidate tag cells (small n on the board), board + every fighter's lean, by half ──
+const CANDS = [['fp', 'under', 'career:chaos_brawler'], ['fp', 'over', 'market:cluster'], ['ss', 'under', 'market:cluster'], ['ss', 'over', 'form:down']];
+const candRows = (label, snaps, lineF, platF) => {
+  for (const { ek, picks } of snaps) for (const p of picks) {
+    const src = p.source || 'fp';
+    const plat = String(p[platF] || '').toLowerCase().split(/\s+/)[0];
+    for (const [cs, cl, ct] of CANDS) {
+      if (src !== cs || p.lean !== cl) continue;
+      const g = grade(ek, p.fighter, src, plat, p.lean, p[lineF] == null ? NaN : Number(p[lineF]));
+      if (!g) continue;
+      const has = (p.memoryTags || []).includes(ct);
+      add(`CAND · ${label} ${cs} ${cl} ${ct}`, `${halfOf(ek)} ${has ? 'tagged' : 'rest'}`, g.hit);
+    }
+  }
+};
+candRows('board', board, 'line', 'platform');
+candRows('every lean', ai, 'activeLine', 'activePlatform');
 for (const r of statLines) if (r.st === 'ss' && r.role === 'heavy_underdog') add('V53 · heavy-dog SS line went OVER, by event half', halfOf(r.ek), r.res > r.line);
 console.log(`\nboard events: ${board.length} · ai-lean events: ${ai.length} · stat lines graded: ${statLines.length}`);
 for (const t of tallies.keys()) print(t, t.includes('memory tag') ? 6 : 1);
