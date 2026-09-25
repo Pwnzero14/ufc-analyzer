@@ -44631,6 +44631,336 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
 .cal-key > i.cal-key-actual { background: linear-gradient(180deg, #2fe08c, #1fa865); }
 .cal-key > i.cal-key-be     { height: 0; border-top: 1px dashed rgba(248,198,74,0.9); border-radius: 0; width: 14px; }
 #cardContainer [data-section-id="calibration"] .cal-board-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
+/* ── GLOW-UP 465: the lean panels ─────────────────────────────────────────
+   "Leans, the play" in the expanded card. Display only.
+   L1  book lines are chips, not prose; books with no line are left out, and a
+       book that disagrees with the rest is marked (TS).
+   L2  every panel carries the same direction badge; SS and TD had none (TS).
+   L3  a panel with a side has a green or red edge, and a pass sorts after the
+       leans, so the plays are read first.
+   L4  the verdict splits into its call and its reason (TS).
+   L5  the over-only / more-only warnings are one compact line each.
+   L6  NO LEAN verdicts read quieter than a called side.
+   L7  short panels no longer stretch to their neighbour's height. */
+
+/* L3 + L7: order and state */
+.detail-leans-section { align-items: start; }
+.detail-leans-section > .detail-section-head,
+.detail-leans-section > .fvl-panel { order: -1; }
+.detail-leans-section > .lean-panel { order: 0; position: relative; }
+.detail-leans-section > .lean-panel.lp-none { order: 1; }
+.detail-leans-section > .lean-panel.lp-over  { box-shadow: inset 3px 0 0 var(--green); }
+.detail-leans-section > .lean-panel.lp-under { box-shadow: inset 3px 0 0 var(--red); }
+
+/* L1: title row */
+.lean-panel > .detail-panel-title { row-gap: 6px; }
+.lean-panel > .detail-panel-title > .lp-name {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.12em;
+  color: var(--text); white-space: nowrap;
+}
+.lp-books { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.lp-book {
+  display: inline-flex; align-items: baseline; gap: 4px;
+  padding: 2px 6px; border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em;
+  color: var(--text3);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap; cursor: help;
+}
+.lp-book > em {
+  font-style: normal; font-size: 10px; letter-spacing: 0;
+  color: var(--text); font-variant-numeric: tabular-nums;
+}
+.lp-book.odd { border-color: rgba(86, 195, 255, 0.55); background: rgba(86, 195, 255, 0.08); }
+.lp-book.odd > em { color: var(--accent); }
+
+/* the Pick6 price on KO / SUB reads as a chip beside the book line */
+.lean-panel > .detail-panel-title > .mov-mult {
+  font-size: 8.5px; letter-spacing: 0.08em;
+  padding: 2px 6px; border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* L2: direction badge */
+.lp-dir {
+  display: inline-flex; align-items: center;
+  padding: 2px 7px; border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+.lp-dir.over  { color: var(--green); background: rgba(0, 230, 138, 0.10); border: 1px solid rgba(0, 230, 138, 0.45); }
+.lp-dir.under { color: var(--red);   background: rgba(255, 58, 96, 0.10); border: 1px solid rgba(255, 58, 96, 0.45); }
+.lp-dir.none  { color: var(--text3); background: transparent; border: 1px dashed rgba(255, 255, 255, 0.18); }
+
+/* L4: verdict call + reason */
+.lean-panel .lean-verdict > .lp-vhead { display: block; font-weight: 800; }
+.lean-panel .lean-verdict > .lp-vdetail {
+  display: block; margin-top: 3px;
+  font-size: 0.86em; font-weight: 500; line-height: 1.45;
+  color: var(--text2); opacity: 0.9;
+}
+
+/* L5: warnings */
+.lean-panel > .ctrl-overonly-note {
+  margin: 2px 0 8px; padding: 3px 8px;
+  font-size: 8.5px; line-height: 1.4;
+  display: block; white-space: nowrap; text-overflow: ellipsis;
+  overflow: hidden;
+  cursor: help;
+}
+
+/* L6: passes read quieter */
+.fighter-row .detail-leans-section > .lean-panel.lp-none > .lean-verdict > .lp-vhead { font-weight: 700; }
+.lean-panel > .ctrl-noplay { font-size: 8.5px; opacity: 0.85; }
+
+
+
+/* ── GLOW-UP 465 second pass: the lean panels as HUD cards ─────────────────
+   L8   glass panels: a lit top edge fading down, a hairline frame, and corner
+        brackets in the panel's colour (green over, red under, accent pass).
+   L9   a panel with a side glows faintly in its colour and carries the
+        model's confidence as a meter along its top edge (--lp-conf, TS).
+   L10  the stat name reads bright with a gradient hairline after it.
+   L11  badges and book chips are chamfered; the side badge glows.
+   L12  the verdict is a glass readout: a gradient bar on the left, the call
+        lit in the side's colour, the reason beneath it.
+   L13  the factor chips and rationale toggle sit on the same glass. */
+
+.fighter-row .detail-leans-section > .detail-panel.lean-panel {
+  --lp-c: var(--accent);
+  --lp-rgb: 86, 195, 255;
+  position: relative;
+  border-radius: 10px !important;
+  border: 1px solid rgba(var(--lp-rgb), 0.18) !important;
+  background:
+    /* confidence meter */
+    linear-gradient(90deg, var(--lp-c), rgba(var(--lp-rgb), 0.35)) top left / calc(var(--lp-conf, 0) * 1%) 2px no-repeat,
+    /* corner brackets */
+    linear-gradient(var(--lp-c), var(--lp-c)) top 6px left 6px / 12px 1.5px no-repeat,
+    linear-gradient(var(--lp-c), var(--lp-c)) top 6px left 6px / 1.5px 12px no-repeat,
+    linear-gradient(var(--lp-c), var(--lp-c)) bottom 6px right 6px / 12px 1.5px no-repeat,
+    linear-gradient(var(--lp-c), var(--lp-c)) bottom 6px right 6px / 1.5px 12px no-repeat,
+    /* glass */
+    radial-gradient(120% 60% at 0% 0%, rgba(var(--lp-rgb), 0.10), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015) 45%, rgba(255, 255, 255, 0.03)),
+    var(--bg2) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 8px 24px -14px rgba(0, 0, 0, 0.7) !important;
+  padding: 14px 16px 14px !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.fighter-row .detail-leans-section > .detail-panel.lean-panel.lp-over  { --lp-c: var(--green); --lp-rgb: 0, 230, 138; }
+.fighter-row .detail-leans-section > .detail-panel.lean-panel.lp-under { --lp-c: var(--red);   --lp-rgb: 255, 58, 96; }
+.fighter-row .detail-leans-section > .detail-panel.lean-panel.lp-none  { --lp-c: rgba(86, 195, 255, 0.55); }
+
+/* L9 */
+.fighter-row .detail-leans-section > .detail-panel.lean-panel:is(.lp-over, .lp-under) {
+  border-color: rgba(var(--lp-rgb), 0.38) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 3px 0 0 var(--lp-c),
+    0 0 0 1px rgba(var(--lp-rgb), 0.06),
+    0 10px 32px -16px rgba(var(--lp-rgb), 0.55) !important;
+}
+.fighter-row .detail-leans-section > .detail-panel.lean-panel:hover {
+  border-color: rgba(var(--lp-rgb), 0.55) !important;
+  transform: translateY(-1px);
+}
+
+/* L10 */
+.lean-panel > .detail-panel-title::before { background: var(--lp-c) !important; box-shadow: 0 0 8px var(--lp-c); }
+.lean-panel > .detail-panel-title::after {
+  background: linear-gradient(90deg, rgba(var(--lp-rgb), 0.5), transparent) !important;
+}
+.lean-panel > .detail-panel-title > .lp-name {
+  font-size: 11.5px; letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #ffffff, #b9d6ea);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+
+/* one older rule paints the last panel's title with clipped gradient text;
+   its chips inherit the transparent fill unless it is reset here */
+.lean-panel > .detail-panel-title > * { -webkit-text-fill-color: currentColor; }
+.lean-panel > .detail-panel-title > .lp-name { -webkit-text-fill-color: transparent; }
+
+/* L11 */
+.lean-panel .lp-dir,
+.lean-panel .lp-book,
+.lean-panel > .detail-panel-title > .mov-mult {
+  border-radius: 0;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.lean-panel .lp-dir.over  { background: linear-gradient(135deg, rgba(0, 230, 138, 0.28), rgba(0, 230, 138, 0.08)); text-shadow: 0 0 8px rgba(0, 230, 138, 0.7); }
+.lean-panel .lp-dir.under { background: linear-gradient(135deg, rgba(255, 58, 96, 0.28), rgba(255, 58, 96, 0.08)); text-shadow: 0 0 8px rgba(255, 58, 96, 0.7); }
+.lean-panel .lp-dir.none  { border-style: solid; border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.04); }
+.lean-panel .lp-book { background: rgba(86, 195, 255, 0.06); border-color: rgba(86, 195, 255, 0.20); }
+.lean-panel .lp-book > em { text-shadow: 0 0 6px rgba(255, 255, 255, 0.25); }
+
+/* L12 */
+.fighter-row .detail-leans-section > .lean-panel > .lean-verdict {
+  position: relative;
+  border: 1px solid rgba(var(--lp-rgb), 0.22) !important;
+  border-left: 0 !important;
+  border-radius: 8px !important;
+  background:
+    linear-gradient(180deg, var(--lp-c), rgba(var(--lp-rgb), 0.15)) left / 3px 100% no-repeat,
+    linear-gradient(90deg, rgba(var(--lp-rgb), 0.14), rgba(var(--lp-rgb), 0.03) 70%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  padding: 10px 14px 10px 16px !important;
+}
+.fighter-row .detail-leans-section > .lean-panel > .lean-verdict::before,
+.fighter-row .detail-leans-section > .lean-panel > .lean-verdict::after { display: none !important; }
+.lean-panel .lean-verdict > .lp-vhead {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; letter-spacing: 0.04em;
+  color: #fff;
+}
+.lean-panel:is(.lp-over, .lp-under) .lean-verdict > .lp-vhead {
+  color: var(--lp-c);
+  text-shadow: 0 0 10px rgba(var(--lp-rgb), 0.55);
+}
+.lean-panel .lean-verdict > .lp-vdetail { color: var(--text2); opacity: 1; }
+
+/* L13 */
+.lean-panel .lean-factor-chip,
+.lean-panel [class*="factor-chip"] {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(var(--lp-rgb), 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fighter-row .detail-leans-section > .detail-panel.lean-panel { transition: none; }
+  .fighter-row .detail-leans-section > .detail-panel.lean-panel:hover { transform: none; }
+}
+
+
+/* ── GLOW-UP 465 third pass: the HUD comes alive ──────────────────────────
+   L14  a faint dot-matrix grid behind every panel (the fx layer, TS).
+   L15  a panel that calls a side has a light sweeping round its frame and a
+        scan beam drifting down it, both in the side's colour.
+   L16  the side badge carries a ring gauge of the model's confidence (TS).
+   L17  the section head counts plays and passes (TS) as a HUD readout.
+   L18  the confidence meter shimmers; a disagreeing book pulses.
+   All motion stops under reduced motion. */
+
+/* L14 */
+.lean-panel > .lp-fx {
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+  background-image: radial-gradient(rgba(var(--lp-rgb), 0.16) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 70%);
+          mask-image: linear-gradient(180deg, #000, transparent 70%);
+}
+.lean-panel > :not(.lp-fx) { position: relative; z-index: 1; }
+
+/* L15: frame sweep + scan beam */
+.lean-panel:is(.lp-over, .lp-under) > .lp-fx {
+  -webkit-mask-image: none; mask-image: none;
+  background-image: none;
+}
+.lean-panel:is(.lp-over, .lp-under) > .lp-fx::before {
+  content: '';
+  position: absolute; inset: -60%;
+  background: conic-gradient(from 0deg, transparent 0 78%, rgba(var(--lp-rgb), 0.95) 88%, transparent 96%);
+  animation: lp-orbit 6s linear infinite;
+  /* keep only a 1px ring at the panel's edge */
+  padding: 0;
+}
+.lean-panel:is(.lp-over, .lp-under) > .lp-fx {
+  padding: 1px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.lean-panel:is(.lp-over, .lp-under)::after {
+  content: '' !important;
+  position: absolute !important; left: 0 !important; right: 0 !important; top: 0 !important;
+  height: 40% !important; width: auto !important;
+  background: linear-gradient(180deg, transparent, rgba(var(--lp-rgb), 0.04) 70%, rgba(var(--lp-rgb), 0.12) 100%) !important;
+  border-bottom: 1px solid rgba(var(--lp-rgb), 0.28);
+  pointer-events: none; z-index: 0;
+  border-radius: 0 !important; opacity: 1 !important;
+  animation: lp-scan 5.5s ease-in-out infinite;
+}
+@keyframes lp-orbit { to { transform: rotate(1turn); } }
+@keyframes lp-scan {
+  0%   { transform: translateY(-100%); opacity: 0; }
+  15%  { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { transform: translateY(260%); opacity: 0; }
+}
+
+/* L16: ring gauge */
+.lean-panel .lp-dir { gap: 6px; padding: 2px 8px 2px 3px; }
+.lean-panel .lp-ring {
+  --p: 0;
+  position: relative;
+  width: 20px; height: 20px; flex: none;
+  display: inline-grid; place-items: center;
+}
+.lean-panel .lp-ring::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(currentColor calc(var(--p) * 1%), rgba(255, 255, 255, 0.12) 0);
+  -webkit-mask: radial-gradient(circle, transparent 6.5px, #000 7px);
+          mask: radial-gradient(circle, transparent 6.5px, #000 7px);
+  filter: drop-shadow(0 0 3px currentColor);
+}
+.lean-panel .lp-ring > b {
+  position: relative;
+  font-size: 7.5px; font-weight: 800; letter-spacing: 0;
+  text-shadow: none;
+}
+
+/* L17: plays / passes readout */
+.detail-leans-section > .detail-section-head { align-items: center; }
+.lp-count {
+  margin-left: auto;
+  display: inline-flex; gap: 8px; align-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  cursor: help;
+}
+.lp-count > b {
+  padding: 2px 8px;
+  color: var(--text3);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.lp-count > b.on {
+  color: var(--green);
+  border-color: rgba(0, 230, 138, 0.5);
+  background: rgba(0, 230, 138, 0.10);
+  text-shadow: 0 0 8px rgba(0, 230, 138, 0.6);
+}
+.lp-count > i { font-style: normal; color: var(--text3); }
+.lp-count, .lp-count * { -webkit-text-fill-color: currentColor; background-clip: border-box; -webkit-background-clip: border-box; }
+
+/* L18 */
+.lean-panel .lp-book.odd { animation: lp-pulse 2.4s ease-in-out infinite; }
+@keyframes lp-pulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(86, 195, 255, 0); }
+  50%      { box-shadow: 0 0 10px rgba(86, 195, 255, 0.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lean-panel:is(.lp-over, .lp-under) > .lp-fx::before,
+  .lean-panel:is(.lp-over, .lp-under)::after,
+  .lean-panel .lp-book.odd { animation: none; }
+  .lean-panel:is(.lp-over, .lp-under)::after { display: none !important; }
+}
+
 </style>
 </head>
 <body>
