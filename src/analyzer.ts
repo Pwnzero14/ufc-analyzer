@@ -26295,15 +26295,8 @@ function buildFormTicksHtml(f: AnalyzerFighter, stat: LeanSource, line: number |
 // reveals it.
 function buildFilledSpineWrapper(a: AnalyzerFighter, b: AnalyzerFighter | null): string {
   if (!b || isPlaceholderFighter(a) || isPlaceholderFighter(b)) return '';
-  // GLOW-UP 468: a name header puts the cyan / gold key at the top of the
-  // column instead of only under the trends.
-  const lastA = a.name.split(' ').pop() || a.name;
-  const lastB = b.name.split(' ').pop() || b.name;
   return `
     <div class="fight-spine-filled">
-      <div class="spine-hud-head" aria-hidden="true">
-        <span class="sh-a">${spineEscape(lastA)}</span><i class="sh-vs">VS</i><span class="sh-b">${spineEscape(lastB)}</span>
-      </div>
       ${spineMatchupHTML(a, b)}
       ${spineCommonOppsHTML(a, b)}
       ${spineL5TrendsHTML(a, b)}
