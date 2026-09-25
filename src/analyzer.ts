@@ -18389,6 +18389,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const hit = dir === 'over' ? actual > Number(line) : actual < Number(line);
     return { outcome: hit ? 'hit' : 'miss', actual };
   };
+  // "Most Takedowns" (DK head-to-head): no line, just whose count is higher.
+  // Graded from the same settled TD rows as every other takedown leg, one per
+  // fighter. A tie loses, as DK lists Tie as its own outcome. `actual` is the
+  // backed fighter's count; `oppActual` rides along for the tooltip.
+  const resolveMostVsArchive = (evDk: string, fighterRaw: string, opponentRaw: string | null, candidates: string[]): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; oppActual: number | null } => {
+    if (!opponentRaw) return { outcome: 'pending', actual: null, oppActual: null };
+    const mine = resolveVsArchive(evDk, fighterRaw, candidates, -1, 'over');
+    const theirs = resolveVsArchive(evDk, opponentRaw, candidates, -1, 'over');
+    if (mine.actual == null || theirs.actual == null) return { outcome: 'pending', actual: null, oppActual: null };
+    return { outcome: mine.actual > theirs.actual ? 'hit' : 'miss', actual: mine.actual, oppActual: theirs.actual };
+  };
   // `moneyByEvent` is RETURNED rather than recomputed by the bankroll section:
   // every figure in it depends on a leg's settled outcome, which this render has
   // already resolved against the archive. Recomputing would mean a second
@@ -19458,7 +19469,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const cardI = Math.min(pi, 20);
         const legs = (p.legs || []).map(l => {
           const dir = l.dir === 'OVER' ? 'over' as const : 'under' as const;
-          const res = resolveVsArchive(evDk, l.fighter, propTypesFor(l.stat, l.book), l.line, dir);
+          const res = l.stat === 'td_most'
+            ? resolveMostVsArchive(evDk, l.fighter, l.opponent, propTypesFor('td', l.book))
+            : resolveVsArchive(evDk, l.fighter, propTypesFor(l.stat, l.book), l.line, dir);
           return { l, outcome: res.outcome, actual: res.actual };
         });
         const settledN = legs.filter(x => x.outcome !== 'pending').length;
@@ -19541,7 +19554,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // 363 with nothing able to truncate it.
           // dir/line/stat share .plc-bet with the placed ledger: one class
           // decides how a bet renders in both, so the two cannot drift.
-          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
+          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet">${x.l.stat === 'td_most' ? `<b class="bps-dir ov" title="Most takedowns vs ${prettyName(String(x.l.opponent || 'opponent')).replace(/"/g, '&quot;')}. A tie loses.">MOST</b>` : `<b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>`}${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
         }).join('');
         // Plain-text summary for the confirm dialog — the user should see exactly
         // which slip they are about to drop, not just "this parlay".
@@ -24311,11 +24324,12 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     const actualH = Math.round((actualRate / 100) * maxBarH);
     const actualColor = actualRate >= predicted - 3 ? 'var(--green)' : actualRate >= predicted - 12 ? 'var(--amber)' : 'var(--red)';
     const lowN = b.total < CALIB_THIN_N;
-    return `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:42px">
-      <div style="font-size:9px;color:${diffColor};font-weight:700${lowN ? ';opacity:0.5' : ''}">${diffSign}${diff}%</div>
-      <div style="position:relative;width:100%;height:${maxBarH}px;display:flex;align-items:flex-end;justify-content:center">
-        <div style="position:absolute;bottom:0;width:60%;height:${predictedH}px;background:rgba(125,145,190,0.12);border:1px dashed rgba(125,145,190,0.3);border-radius:3px" title="Predicted: ${predicted}%"></div>
-        <div style="position:relative;width:50%;height:${actualH}px;background:${actualColor};opacity:${lowN ? 0.45 : 0.85};border-radius:4px 4px 2px 2px;box-shadow:0 0 10px ${actualColor};z-index:1" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
+    return `<div class="calib-col" style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:42px">
+      <div class="calib-col-diff" style="font-size:9px;color:${diffColor};font-weight:700${lowN ? ';opacity:0.5' : ''}">${diffSign}${diff}%</div>
+      <div class="calib-col-plot" style="position:relative;width:100%;height:${maxBarH}px;display:flex;align-items:flex-end;justify-content:center">
+        <i class="calib-be" style="bottom:${Math.round((52.4 / 100) * maxBarH)}px" title="52.4% breakeven (-110): buckets whose bar clears this line profit"></i>
+        <div class="calib-pred" style="position:absolute;bottom:0;width:60%;height:${predictedH}px;background:rgba(125,145,190,0.12);border:1px dashed rgba(125,145,190,0.3);border-radius:3px" title="Predicted: ${predicted}%"></div>
+        <div class="calib-act" style="--act-c:${actualColor};position:relative;width:50%;height:${actualH}px;background:${actualColor};opacity:${lowN ? 0.45 : 0.85};border-radius:4px 4px 2px 2px;box-shadow:0 0 10px ${actualColor};z-index:1" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
       </div>
       <div style="font-size:10px;font-weight:700;color:var(--text)">${actualRate}%</div>
       <div style="font-size:9px;color:var(--text-muted)">${b.rangeLabel}</div>
@@ -24324,7 +24338,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   }).filter(Boolean).join('');
 
   const curveHtml = activeBuckets.length >= 2
-    ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated</div>
+    ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ 52.4% breakeven</span></div>
        <div style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveBarHtml}</div>`
     : `<div class="archive-empty-state"><div class="archive-empty-icon">📊</div><div class="archive-empty-text">Need picks across at least 2 confidence ranges for a meaningful curve.</div></div>`;
 
@@ -25949,9 +25963,12 @@ function spineCommonOppsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
       </div>
     `).join('');
   }
+  // GLOW-UP 468: one key line decodes the compact SS·FP·result format.
+  const key = top3.length ? `<div class="spine-cmn-key">SS · FP · result</div>` : '';
   return `
     <div class="spine-section">
       <div class="spine-section-head">COMMON OPPS</div>
+      ${key}
       ${body}
     </div>
   `;
@@ -25994,7 +26011,7 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
     return den ? (num / den) * (n2 - 1) : 0;
   };
   const side = (f: AnalyzerFighter, vals: number[], label: string, src: LeanSource | null, flat: number, color: string, who: 'a' | 'b') => {
-    if (vals.length < 2) return { spark: '<span class="spine-missing">—</span>', val: '', dir: '', tip: '' };
+    if (vals.length < 2) return { spark: '<span class="spine-missing">—</span>', val: '', dir: '', tip: '', trend: '' };
     const line = src ? getSourceActiveLine(f, src) : null;
     const ch = fittedChange(vals);
     const dir = ch >= flat ? 'up' : ch <= -flat ? 'down' : 'flat';
@@ -26011,13 +26028,20 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
       val: `<span class="spine-trend-val tv-${who}">${fmtNum(vals[vals.length - 1])}</span>`,
       dir: `<i class="spine-trend-dir ${dir}" aria-hidden="true">${glyph}</i>`,
       tip,
+      trend: dir,
     };
   };
+  // GLOW-UP 468: tally each side's rising / falling stats for the legend.
+  const tally = { a: { up: 0, down: 0 }, b: { up: 0, down: 0 } };
   const rows = stats.map(({ label, key, src, flat }) => {
     const valsA = histA.map(h => pickStat(h, key)).filter(v => Number.isFinite(v));
     const valsB = histB.map(h => pickStat(h, key)).filter(v => Number.isFinite(v));
     const sa = side(a, valsA, label, src, flat, SPINE_COLOR_A, 'a');
     const sb = side(b, valsB, label, src, flat, SPINE_COLOR_B, 'b');
+    for (const [who, s] of [['a', sa], ['b', sb]] as const) {
+      if (s.trend === 'up') tally[who].up++;
+      else if (s.trend === 'down') tally[who].down++;
+    }
     const attr = (t: string): string => t.replace(/"/g, '&quot;');
     return `
       <div class="spine-trend-row">
@@ -26029,13 +26053,15 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
   }).join('');
   const lastNameA = a.name.split(' ').pop() || a.name;
   const lastNameB = b.name.split(' ').pop() || b.name;
+  const tallyChips = (t: { up: number; down: number }, who: string): string =>
+    `<span class="spine-tally" title="${spineEscape(who)}: ${t.up} of ${stats.length} stats rising, ${t.down} falling over the last ${n} fights"><b class="up${t.up ? ' on' : ''}">▲${t.up}</b><b class="down${t.down ? ' on' : ''}">▼${t.down}</b></span>`;
   return `
     <div class="spine-section">
       <div class="spine-section-head">L${n} TRENDS</div>
       ${rows}
       <div class="spine-trend-legend">
-        <span class="spine-legend-a">${spineEscape(lastNameA)}</span>
-        <span class="spine-legend-b">${spineEscape(lastNameB)}</span>
+        <span class="spine-legend-a">${spineEscape(lastNameA)}${tallyChips(tally.a, lastNameA)}</span>
+        <span class="spine-legend-b">${tallyChips(tally.b, lastNameB)}${spineEscape(lastNameB)}</span>
       </div>
       <div class="spine-trend-key">oldest → newest · <b>┄</b> prop line</div>
     </div>
