@@ -10771,7 +10771,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   // flags, so the CLEAN filter (L2), exposure strip (L3) and BY BOOK plan (L5)
   // all read the same values the rows render — no second source of truth.
   const bpViewMetric = (f: AnalyzerFighter, dir: 'over' | 'under'): {
-    src: string; ev: number | null; conf: number;
+    src: string; ev: number | null; conf: number; win: number;
     book: SourcePlatformKey | null; line: number | null;
     projConflict: boolean; needsRounds: boolean; clean: boolean; caveats: number;
     proj: number | null; edge: number | null;
@@ -10823,6 +10823,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     const resolvedBook = book ?? getSourceActivePlatformKey(f, el._source) ?? null;
     return {
       src: el._source || 'fp', ev, conf: Number(el.conf) || 0,
+      // MODEL v51 — the row's WIN % (board map). `conf` stays RAW for sorting.
+      win: evd ? Math.round(evd.prob * 100) : 0,
       book: resolvedBook,
       line, projConflict, needsRounds, clean, caveats, proj, edge,
       assumedVig: evd ? evd.isAssumedVig : false,
@@ -11072,7 +11074,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       }
       const tier = pickTier(f);
       tierCounts[tier.label] = (tierCounts[tier.label] || 0) + 1;
-      if (el.conf) confVals.push(Number(el.conf) || 0);
+      // MODEL v51: the header average is the BOARD's WIN %, the number each row shows.
+      if (el.conf) confVals.push(Math.round(boardWinProb(f, el).p * 100));
       const archiveNote = getBestPickArchiveNote(f);
       // GLOW-UP 187 (L1): the row's one prose line must say something about THIS
       // fighter. The archive note used to win this slot, but it's keyed by
@@ -11620,7 +11623,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     }${
       tierCounts['Low'] ? `<span class="bps-tally bps-low">${tierCounts['Low']} LOW</span>` : ''
     }${
-      avgConf != null ? `<span class="bph-avg" title="Average model confidence across this column's picks">avg ${avgConf}%</span>` : ''
+      avgConf != null ? `<span class="bph-avg" title="Average WIN % (board-calibrated) across this column's picks">avg ${avgConf}%</span>` : ''
     }${
       // ── GLOW-UP 305 L7 · did this column's lines come TO you or away? ──────
       // L1 gives every row a signed `gain`; aggregated, it answers a question the
@@ -11919,7 +11922,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     if (all.length < 2) return '';
     const evs = all.map(m => m.ev).filter((v): v is number => v != null);
     const avgEv = evs.length ? evs.reduce((s, v) => s + v, 0) / evs.length : null;
-    const avgConf = all.reduce((s, m) => s + m.conf, 0) / all.length;
+    const avgConf = all.reduce((s, m) => s + m.win, 0) / all.length;
     const flagged = all.filter(m => !m.clean).length;
     const negEv = all.filter(m => m.ev != null && m.ev < 0).length;
     const inversions = bpInversion.size;
