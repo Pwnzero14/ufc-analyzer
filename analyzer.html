@@ -45590,6 +45590,29 @@ body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-spli
   #cardContainer:has(> .calib-hero) .calib-trend-dot-halo,
   #cardContainer:has(> .calib-hero) .calib-event-card-fill { animation: none; }
 }
+
+/* ── Stray outline fix: the scroll progress bar and the top vignette ──────
+   Both were drawn on body::before. The later vignette rule set height 120px
+   and a dark fill but kept the progress bar's gold box-shadow and its
+   scroll-driven scaleX, so the page showed a glowing box outline whose right
+   edge crawled across the screen as you scrolled. The progress bar keeps
+   body::before as a 2px gold line; the vignette moves to html::before. */
+body::before {
+  height: 2px !important;
+  bottom: auto !important;
+  background: linear-gradient(90deg, var(--gold), var(--orange)) !important;
+  box-shadow: 0 0 8px rgba(248, 198, 74, 0.5) !important;
+  z-index: 10000 !important;
+}
+html::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 120px;
+  background: linear-gradient(180deg, rgba(6, 7, 16, 0.40), transparent);
+  pointer-events: none;
+  z-index: 999;
+}
 </style>
 </head>
 <body>
