@@ -9229,6 +9229,49 @@ function buildLeanFactorBlock(reasons, leanDir, chipClass = 'lean-factor') {
     return `<div class="lean-factors">${chips}</div>
     <details class="lean-prose"><summary>Full rationale · ${all.length} point${all.length === 1 ? '' : 's'}</summary><div class="lean-reason">${proseRows}</div></details>`;
 }
+{
+    const runs = () => window.__bpTrace || [];
+    const w = window;
+    const rowsFor = (name) => {
+        const needle = String(name || '').toLowerCase();
+        const out = [];
+        for (const r of runs())
+            for (const [k, row] of Object.entries(r.rows)) {
+                if (k.toLowerCase().startsWith(needle))
+                    out.push({ r, k, row });
+            }
+        return out;
+    };
+    w.__bpWhy = (name) => {
+        const hits = rowsFor(name);
+        console.table(hits.map(({ r, k, row }) => ({
+            render: r.seq, at: r.at, key: k, pick: row.pick,
+            candidates: row.cands.map(c => `${c.src} conf ${c.conf}${c.mem ? ` (mem ${c.mem})` : ''}${c.ml ? ` (ml ${c.ml})` : ''} @ ${c.line}`).join('  |  '),
+            hist: row.hist, oppHist: row.oppHist, dbLoaded: row.dbLoaded, oppLoaded: row.oppLoaded,
+        })));
+        return hits.length ? `${hits.length} row(s) across ${runs().length} render(s)` : `no trace for "${name}" — open AI BEST PICKS first`;
+    };
+    w.__bpVerdicts = (name) => {
+        for (const { r, k, row } of rowsFor(name)) {
+            console.log(`render ${r.seq} @ ${r.at} · ${k} → ${row.pick}`);
+            for (const c of row.cands)
+                console.log(`   ${c.src} conf ${c.conf}: ${c.verdict}`);
+        }
+    };
+    w.__bpFlips = () => {
+        const seen = new Map();
+        for (const r of runs())
+            for (const [k, row] of Object.entries(r.rows)) {
+                const sig = `${row.pick} :: ${row.cands.map(c => `${c.src}=${c.conf}`).join(', ')}`;
+                if (!seen.has(k))
+                    seen.set(k, new Set());
+                seen.get(k).add(sig);
+            }
+        const moved = [...seen].filter(([, s]) => s.size > 1).map(([k, s]) => ({ key: k, variants: [...s].join('   ‖   ') }));
+        console.table(moved);
+        return `${moved.length} fighter/direction(s) changed across ${runs().length} render(s)`;
+    };
+}
 function renderBestPicks(container, renderSeq = 0) {
     return (async () => {
         const mySeq = renderSeq;
@@ -9289,6 +9332,23 @@ function renderBestPicks(container, renderSeq = 0) {
         const bestPickReasonCache = new Map();
         const bestPickArchiveMetaCache = new Map();
         const bestPickLeanCache = new Map();
+        // ── TRACE (2026-09-24) · why does a fighter's pick change between renders? ──
+        // Ricky Simon's #1 OVER flipped between SS OVER 23.5 and TD OVER 1.5 across
+        // renders minutes apart, with no refetch in between. Candidate selection
+        // (sortCandidates: raw conf + a fixed source bonus, EV tie-break) is
+        // deterministic, so one candidate's INPUTS must differ between renders. This
+        // records every candidate each render weighs — in memory only, last 12 renders,
+        // never written to storage — so the console can show which number moved:
+        //   __bpWhy('Ricky Simon')   one fighter across renders
+        //   __bpFlips()              every fighter/direction whose pick or confs moved
+        // DIAGNOSTIC: remove once the cause is fixed.
+        const bpTraceRun = {
+            seq: mySeq, at: new Date().toTimeString().slice(0, 8), rows: {},
+        };
+        {
+            const w = window;
+            w.__bpTrace = [...(w.__bpTrace || []), bpTraceRun].slice(-12);
+        }
         // Best Picks lookups can target a specific book via the optional `platform`
         // arg — used when a candidate carries `_platform` (e.g., a PrizePicks-specific
         // FP candidate). Without it, falls back to the user's active-platform priority.
@@ -9793,6 +9853,27 @@ function renderBestPicks(container, renderSeq = 0) {
                 return null;
             sortCandidates(candidates);
             bestPickLeanByDir.set(cacheKey, candidates[0]);
+            {
+                // TRACE (see bpTraceRun): everything that feeds this choice, as the render saw it.
+                const opp = f.opponent ? allFighters.find(o => o.name.toLowerCase() === (f.opponent || '').toLowerCase()) : undefined;
+                const tag = (c) => `${c._source}${c._platform ? '@' + c._platform : ''}`;
+                bpTraceRun.rows[cacheKey] = {
+                    pick: tag(candidates[0]),
+                    cands: candidates.map(c => ({
+                        src: tag(c),
+                        conf: c.conf ?? null,
+                        score: Math.round(((c.conf || 0) + sourceBonus(c._source)) * 10) / 10,
+                        line: lineForLeanSource(f, c._source, c._platform) ?? null,
+                        mem: c.memoryDelta ?? null,
+                        ml: c.mlGuardDelta ?? null,
+                        verdict: String(c.verdict ?? '').slice(0, 120),
+                    })),
+                    hist: f.db?.history?.length ?? null,
+                    dbLoaded: !!f.db?.loaded,
+                    oppHist: opp?.db?.history?.length ?? null,
+                    oppLoaded: !!opp?.db?.loaded,
+                };
+            }
             return candidates[0];
         };
         const formatSideOdds = (odds) => {
