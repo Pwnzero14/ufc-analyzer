@@ -10737,7 +10737,44 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   };
   const overEntries = overs.map((f) => snapshotEntry(f, 'over'));
   const underEntries = unders.map((f) => snapshotEntry(f, 'under'));
-  void persistBestPicksSnapshot(overEntries, underEntries);
+
+  // Every usable candidate the board WEIGHED, per fighter and direction, in the order
+  // sortCandidates left them — not only the winners. The snapshot used to record the
+  // board alone, so a selection change (a source bonus, a demotion, the same-fight FP crowd-out
+  // in dedupeNegCorrelatedSameFight) could only be judged on the picks it kept, never on the ones it passed over.
+  // With this, each graded card replays alternatives against real results. Logging
+  // only: nothing here feeds selection.
+  const shownKey = new Set<string>();
+  for (const [list, dir] of [[overEntries, 'over'], [underEntries, 'under']] as const) {
+    for (const e of list) shownKey.add(`${e.fighter.name}|${dir}|${e.lean?._source || 'fp'}|${e.book ?? ''}`);
+  }
+  const candidateLog: BestPicksCandidateLogEntry[] = [];
+  for (const f of visibleFighters) {
+    for (const dir of ['over', 'under'] as const) {
+      const cands = collectLeanCandidates(f).filter(c => c.lean === dir);
+      if (!cands.length) continue;
+      sortCandidates(f, cands);
+      cands.slice(0, 6).forEach((c, rank) => {
+        const source = c._source || 'fp';
+        const best = bestSideLineForPick(f, source, dir);
+        const book = c._platform ?? best.book ?? null;
+        const line = book ? lineForLeanSource(f, source, book) : (best.line ?? getSourceActiveLine(f, source));
+        candidateLog.push({
+          fighter: f.name,
+          opponent: f.opponent || null,
+          lean: dir,
+          rank,
+          source,
+          book,
+          line: line ?? null,
+          confidence: c.conf || 0,
+          moneyline: f.moneyline ?? null,
+          shown: shownKey.has(`${f.name}|${dir}|${source}|${book ?? ''}`),
+        });
+      });
+    }
+  }
+  void persistBestPicksSnapshot(overEntries, underEntries, candidateLog);
 
   // ── SINCE YOUR LAST BOARD ────────────────────────────────────────────────
   // best_picks_snapshots_v1 keeps one board per card per day (key `event|date`,
@@ -12540,7 +12577,24 @@ type BestPicksSnapshotEntry = {
 
 const BOOK_LABELS: Record<string, string> = { pick6: 'Pick6', underdog: 'Underdog', prizepicks: 'PrizePicks', betr: 'Betr', draftkings_sportsbook: 'DK Sportsbook' };
 
-async function persistBestPicksSnapshot(overs: BestPicksSnapshotEntry[], unders: BestPicksSnapshotEntry[]): Promise<void> {
+/** One candidate the board weighed (see the candidate log in renderBestPicks). */
+interface BestPicksCandidateLogEntry {
+  fighter: string;
+  opponent: string | null;
+  lean: 'over' | 'under';
+  /** 0 = the fighter's winner in this direction, after sortCandidates. */
+  rank: number;
+  source: string;
+  book: string | null;
+  line: number | null;
+  /** RAW confidence, same domain as a snapshot pick's `confidence`. */
+  confidence: number;
+  moneyline: number | null;
+  /** true when this exact candidate (fighter, direction, source, book) is on the board. */
+  shown: boolean;
+}
+
+async function persistBestPicksSnapshot(overs: BestPicksSnapshotEntry[], unders: BestPicksSnapshotEntry[], candidates: BestPicksCandidateLogEntry[] = []): Promise<void> {
   try {
     const resolveOpponentDb = resolveOpponentDbFor;
 
@@ -12638,6 +12692,7 @@ async function persistBestPicksSnapshot(overs: BestPicksSnapshotEntry[], unders:
       overs: overs.length,
       unders: unders.length,
       picks,
+      candidates,
     };
 
     const merged = [snapshot, ...current.filter((x) => String(x?.key || '') !== key)].slice(0, 60);
