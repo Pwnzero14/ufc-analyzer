@@ -26117,7 +26117,7 @@ function spineL5TrendsHTML(a, b) {
     </div>
   `;
 }
-// ── GLOW-UP 461 · FORM vs LINE ─────────────────────────────────────────────
+// ── GLOW-UP 462 · FORM vs LINE ─────────────────────────────────────────────
 // Trends only ever reached the user as 70px sparklines (line movers, the fight
 // spine, the archive) — a shape with no line on it, so "is this fighter
 // clearing today's number lately?" meant scrolling to a separate History panel
