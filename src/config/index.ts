@@ -787,7 +787,10 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //  v55 (2026-09-25) Parlay Lab + parlay ledger leg probability = 50% + 0.25 x (lean map - 50%)
 //      (parlayLegProb). On 172 settled placed-slip legs, 7 cards held out one at a time,
 //      the raw lean map scored Brier 0.270 vs 0.250 for a flat 50%; the shrunk map 0.252.
-export const MODEL_VERSION = 55;
+//  v56 (2026-09-25) parlayLegProb prices KO / SUB legs at their own p(method) (conf / 100)
+//      instead of the lean map + shrink, which read a 3% submission as ~50%. Parlay Lab's
+//      off-board list no longer offers KO / SUB unders (no book posts them).
+export const MODEL_VERSION = 56;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
