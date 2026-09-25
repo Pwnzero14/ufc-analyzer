@@ -44839,6 +44839,128 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
   .fighter-row .detail-leans-section > .detail-panel.lean-panel:hover { transform: none; }
 }
 
+
+/* ── GLOW-UP 465 third pass: the HUD comes alive ──────────────────────────
+   L14  a faint dot-matrix grid behind every panel (the fx layer, TS).
+   L15  a panel that calls a side has a light sweeping round its frame and a
+        scan beam drifting down it, both in the side's colour.
+   L16  the side badge carries a ring gauge of the model's confidence (TS).
+   L17  the section head counts plays and passes (TS) as a HUD readout.
+   L18  the confidence meter shimmers; a disagreeing book pulses.
+   All motion stops under reduced motion. */
+
+/* L14 */
+.lean-panel > .lp-fx {
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+  background-image: radial-gradient(rgba(var(--lp-rgb), 0.16) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 70%);
+          mask-image: linear-gradient(180deg, #000, transparent 70%);
+}
+.lean-panel > :not(.lp-fx) { position: relative; z-index: 1; }
+
+/* L15: frame sweep + scan beam */
+.lean-panel:is(.lp-over, .lp-under) > .lp-fx {
+  -webkit-mask-image: none; mask-image: none;
+  background-image: none;
+}
+.lean-panel:is(.lp-over, .lp-under) > .lp-fx::before {
+  content: '';
+  position: absolute; inset: -60%;
+  background: conic-gradient(from 0deg, transparent 0 78%, rgba(var(--lp-rgb), 0.95) 88%, transparent 96%);
+  animation: lp-orbit 6s linear infinite;
+  /* keep only a 1px ring at the panel's edge */
+  padding: 0;
+}
+.lean-panel:is(.lp-over, .lp-under) > .lp-fx {
+  padding: 1px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.lean-panel:is(.lp-over, .lp-under)::after {
+  content: '' !important;
+  position: absolute !important; left: 0 !important; right: 0 !important; top: 0 !important;
+  height: 40% !important; width: auto !important;
+  background: linear-gradient(180deg, transparent, rgba(var(--lp-rgb), 0.04) 70%, rgba(var(--lp-rgb), 0.12) 100%) !important;
+  border-bottom: 1px solid rgba(var(--lp-rgb), 0.28);
+  pointer-events: none; z-index: 0;
+  border-radius: 0 !important; opacity: 1 !important;
+  animation: lp-scan 5.5s ease-in-out infinite;
+}
+@keyframes lp-orbit { to { transform: rotate(1turn); } }
+@keyframes lp-scan {
+  0%   { transform: translateY(-100%); opacity: 0; }
+  15%  { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { transform: translateY(260%); opacity: 0; }
+}
+
+/* L16: ring gauge */
+.lean-panel .lp-dir { gap: 6px; padding: 2px 8px 2px 3px; }
+.lean-panel .lp-ring {
+  --p: 0;
+  position: relative;
+  width: 20px; height: 20px; flex: none;
+  display: inline-grid; place-items: center;
+}
+.lean-panel .lp-ring::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(currentColor calc(var(--p) * 1%), rgba(255, 255, 255, 0.12) 0);
+  -webkit-mask: radial-gradient(circle, transparent 6.5px, #000 7px);
+          mask: radial-gradient(circle, transparent 6.5px, #000 7px);
+  filter: drop-shadow(0 0 3px currentColor);
+}
+.lean-panel .lp-ring > b {
+  position: relative;
+  font-size: 7.5px; font-weight: 800; letter-spacing: 0;
+  text-shadow: none;
+}
+
+/* L17: plays / passes readout */
+.detail-leans-section > .detail-section-head { align-items: center; }
+.lp-count {
+  margin-left: auto;
+  display: inline-flex; gap: 8px; align-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  cursor: help;
+}
+.lp-count > b {
+  padding: 2px 8px;
+  color: var(--text3);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.lp-count > b.on {
+  color: var(--green);
+  border-color: rgba(0, 230, 138, 0.5);
+  background: rgba(0, 230, 138, 0.10);
+  text-shadow: 0 0 8px rgba(0, 230, 138, 0.6);
+}
+.lp-count > i { font-style: normal; color: var(--text3); }
+.lp-count, .lp-count * { -webkit-text-fill-color: currentColor; background-clip: border-box; -webkit-background-clip: border-box; }
+
+/* L18 */
+.lean-panel .lp-book.odd { animation: lp-pulse 2.4s ease-in-out infinite; }
+@keyframes lp-pulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(86, 195, 255, 0); }
+  50%      { box-shadow: 0 0 10px rgba(86, 195, 255, 0.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lean-panel:is(.lp-over, .lp-under) > .lp-fx::before,
+  .lean-panel:is(.lp-over, .lp-under)::after,
+  .lean-panel .lp-book.odd { animation: none; }
+  .lean-panel:is(.lp-over, .lp-under)::after { display: none !important; }
+}
+
 </style>
 </head>
 <body>
