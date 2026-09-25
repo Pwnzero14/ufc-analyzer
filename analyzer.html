@@ -43442,7 +43442,7 @@ body.bp-focus .bp-since { display: none !important; }
    ⚠N floating. Hence the name is its own span (bp-name-txt) in COMPACT. */
 body.bp-compact .best-pick-row .best-pick-name { display: flex; align-items: center; column-gap: 5px; min-width: 0; }
 body.bp-compact .best-pick-name > .bp-name-txt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body.bp-compact .best-pick-name > .bp-vs { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.bp-compact .best-pick-name > .bp-vs { flex: 1 1 0; order: 9; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.bp-compact .best-pick-name > :is(.bp-top-pick, .bp-badge-extra, .bp-badge-more) { flex-shrink: 0; margin-left: 0; }
 
 /* L2 — the columns use their full cell. A shared rule insets every
@@ -43486,6 +43486,42 @@ body.bp-compact .best-pick-name > :is(.bp-top-pick, .bp-badge-extra, .bp-badge-m
   border-color: transparent; background: none; box-shadow: none;
   padding-left: 2px; padding-right: 2px;
 }
+
+/* ═══ GLOW-UP 450 · BEST PICKS PASS 2 — what the one-line rail shows FIRST ═══
+   Previewed live in the user's Chrome and kept whole. Five levels, not ten: the
+   board was close, and the user was told so rather than handed padding.
+
+   L1 (edited in place above, 449's .bp-vs rule) — `flex: 0 100 auto` was meant
+   to make the opponent shrink first, but on the live board it cut the FIGHTER
+   ("Ricky Sim…", "Vanessa Demopoul…") while "vs Mont…" survived. Now the
+   opponent has a ZERO flex basis — it contributes nothing to the overflow and
+   only fills what is left — and order: 9 moves it after the ⋯N badge. Known
+   remainder: a long name + ★ TOP PICK ⚠N on the #1 row can still ellipsize. */
+
+/* L2 — the rail's order put placeability BEHIND market detail: BOOK ONLY and
+   PLACED rendered after line-move, price and age, so they were the chips the
+   right edge ate. `order` re-ranks without touching the DOM or the builder:
+   side/tier/book (0) · Δ · warnings · ONLY/PLACED · move · price · age · YOU. */
+.best-picks-grid .best-pick-meta > .bp-edge                        { order: 1; }
+.best-picks-grid .best-pick-meta > :is(.bp-edge-suspect, .bp-thin) { order: 2; }
+.best-picks-grid .best-pick-meta > :is(.bp-onlybook, .bp-placed)   { order: 3; }
+.best-picks-grid .best-pick-meta > .bp-vintage                     { order: 4; }
+.best-picks-grid .best-pick-meta > .bp-price                       { order: 5; }
+.best-picks-grid .best-pick-meta > .bp-age                         { order: 6; }
+.best-picks-grid .best-pick-meta > .bp-you                         { order: 7; }
+
+/* L3 — the price chip's vig % ("@ -115 7.0%") is in the chip's tooltip
+   verbatim; on the rail it cost the width of the next chip. */
+.best-picks-grid .best-pick-meta .bp-vig { display: none; }
+
+/* L4 — FIGHTER / LINES / AVG FP · SS · TDS · CONSIST / LEAN labels the ALL
+   FIGHTERS table. Same fix, same marker shape as 273 did for Parlay Lab:
+   `.best-picks-grid` is a direct child of #cardContainer only on this view. */
+body:has(#cardContainer > .best-picks-grid) .fighter-header-row { display: none; }
+
+/* L5 — "Considered but cut" kept the shared --space-6 inset that 449 took off
+   the two columns, so its edges no longer lined up with theirs. */
+.best-picks-section.bp-nearmiss { margin-left: 0; margin-right: 0; }
 
 </style>
 </head>
