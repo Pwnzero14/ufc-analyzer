@@ -44961,6 +44961,140 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
   .lean-panel:is(.lp-over, .lp-under)::after { display: none !important; }
 }
 
+
+/* ── GLOW-UP 466: Best Picks clarity pass ─────────────────────────────────
+   The board's look stays as it is. This pass only fixes what the live board
+   cut off or covered (Abdi's screenshot, 2026-09-25).
+   L1  the reason ran in the name column only, so COMPACT cut it at ~35
+       characters ("Market-anchored: SS pro…") beside a half-empty rail
+       column. The name cell now lays out through the row (.bp-main is
+       display: contents, TS): name and chip rail share the top line and the
+       reason runs under both, about twice as wide.
+   L2  COMPACT's ⚠ warning squares were pinned to the ROW's bottom-right, which
+       is the WIN / EV readout, so they sat on the EV label. They now hang off
+       the left of the line box, at the end of the reason line, and the reason
+       stops short of them. */
+
+/* L1 */
+.best-picks-grid .best-picks-section .best-pick-row:has(> .bp-main) {
+  grid-template-rows: auto auto;
+  row-gap: 1px;
+}
+.best-picks-grid .best-pick-row > .bp-main { display: contents; }
+.best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-rank,
+.best-picks-grid .best-pick-row:has(> .bp-main) > .bp-avatar { grid-row: 1 / -1; align-self: center; }
+.best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-line-wrap { grid-column: 5; grid-row: 1 / -1; align-self: center; }
+.best-picks-grid .best-pick-row > .bp-main > .best-pick-name   { grid-column: 3; grid-row: 1; min-width: 0; align-self: end; }
+.best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-meta { grid-column: 4; grid-row: 1; align-self: end; }
+.best-picks-grid .best-pick-row > .bp-main > .best-pick-reason { grid-column: 3 / 5; grid-row: 2; min-width: 0; align-self: start; }
+.best-picks-grid .best-pick-row > .bp-main > .bp-factors       { grid-column: 3 / 5; grid-row: 3; min-width: 0; }
+
+/* L2 */
+body.bp-compact .best-picks-grid .best-pick-row :is(.bp-proj-split, .bp-dur-split, .bp-ev-split) {
+  bottom: 1px; right: auto;
+}
+body.bp-compact .best-picks-grid .best-pick-row .bp-proj-split { left: -22px; }
+body.bp-compact .best-picks-grid .best-pick-row .bp-dur-split  { left: -41px; }
+body.bp-compact .best-picks-grid .best-pick-row .bp-ev-split   { left: -60px; }
+body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-split, .bp-ev-split) > .bp-main > .best-pick-reason {
+  padding-right: 64px;
+}
+
+/* ── GLOW-UP 466 second half: futuristic touches on the clarity layout ─────
+   Nothing boxes, dims or re-spaces the rows (Abdi rejected that twice).
+   Every addition is a light, a shape or a moment on hover.
+   L3  each column's header rule carries a signal pulse that travels along it.
+   L4  rank badges are chamfered like the fighter card's HUD badges (465).
+   L5  the reason's "›" prompt is lit in the column's colour; on hover it
+       becomes a blinking terminal caret.
+   L6  hovering a row sends one light sweep across it (the fx layer, TS).
+   L7  on hover the name's tier mark draws out under the whole name.
+   L8  on hover the chip rail lights up chip by chip.
+   All motion is one-shot on hover except L3, and all of it stops under
+   reduced motion. */
+
+.best-picks-grid .best-picks-section.over  { --bh-c: var(--green); --bh-rgb: 32, 223, 143; }
+.best-picks-grid .best-picks-section.under { --bh-c: var(--red);   --bh-rgb: 255, 91, 120; }
+
+/* L3 */
+.best-picks-grid > .best-picks-section > .best-picks-header::before {
+  content: '';
+  position: absolute; left: 0; right: 0; top: 38px; height: 4px;
+  pointer-events: none; z-index: 2;
+  background: radial-gradient(closest-side, #fff, rgba(var(--bh-rgb), 0.9) 35%, transparent) no-repeat;
+  background-size: 90px 4px;
+  background-position: -20% 0;
+  filter: drop-shadow(0 0 6px rgba(var(--bh-rgb), 0.9));
+  animation: bh-signal 5s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+.best-picks-grid > .best-picks-section.under > .best-picks-header::before { animation-delay: 2.5s; }
+@keyframes bh-signal {
+  0%   { background-position: -20% 0; opacity: 0; }
+  8%   { opacity: 1; }
+  60%  { background-position: 120% 0; opacity: 1; }
+  61%, 100% { background-position: 120% 0; opacity: 0; }
+}
+
+/* L4 */
+.best-picks-grid > :is(.over, .under) > .best-pick-row .best-pick-rank {
+  border-radius: 0 !important;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+
+/* L5 */
+.best-picks-grid > :is(.over, .under) > .best-pick-row .best-pick-reason::before {
+  color: var(--bh-c) !important;
+  text-shadow: 0 0 6px rgba(var(--bh-rgb), 0.8);
+}
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-reason::before { animation: bh-caret 1s steps(2, jump-none) infinite; }
+@keyframes bh-caret { 50% { opacity: 0.15; } }
+
+/* L6 */
+.best-picks-grid > :is(.over, .under) > .best-pick-row > .bp-fx {
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.best-picks-grid > :is(.over, .under) > .best-pick-row > .bp-fx::before {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 22%;
+  background: linear-gradient(100deg, transparent, rgba(var(--bh-rgb), 0.16) 35%, rgba(255, 255, 255, 0.22) 50%, rgba(var(--bh-rgb), 0.16) 65%, transparent);
+  mix-blend-mode: screen;
+  transform: translateX(-120%);
+  opacity: 0;
+}
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover > .bp-fx::before { animation: bh-row-sweep 0.9s cubic-bezier(.3, .6, .3, 1) 1; }
+@keyframes bh-row-sweep {
+  0%   { transform: translateX(-120%); opacity: 1; }
+  100% { transform: translateX(520%);  opacity: 1; }
+}
+
+/* L7 */
+.best-picks-grid > :is(.over, .under) .bp-name-txt { transition: background-size 0.35s cubic-bezier(.3, .6, .3, 1); }
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover .bp-name-txt { background-size: 100% 1.5px; }
+
+/* L8 */
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-meta > * { animation: bh-chip-lit 0.6s ease-out 1 backwards; }
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-meta > :nth-child(2) { animation-delay: 40ms; }
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-meta > :nth-child(3) { animation-delay: 80ms; }
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-meta > :nth-child(4) { animation-delay: 120ms; }
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-meta > :nth-child(5) { animation-delay: 160ms; }
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-meta > :nth-child(6) { animation-delay: 200ms; }
+.best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-meta > :nth-child(n+7) { animation-delay: 240ms; }
+@keyframes bh-chip-lit {
+  0%   { filter: brightness(1); }
+  35%  { filter: brightness(1.8) drop-shadow(0 0 4px rgba(var(--bh-rgb), 0.9)); }
+  100% { filter: brightness(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .best-picks-grid > .best-picks-section > .best-picks-header::before { animation: none; opacity: 0; }
+  .best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-reason::before,
+  .best-picks-grid > :is(.over, .under) > .best-pick-row:hover > .bp-fx::before,
+  .best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-meta > * { animation: none; }
+  .best-picks-grid > :is(.over, .under) .bp-name-txt { transition: none; }
+}
 </style>
 </head>
 <body>
