@@ -26726,9 +26726,12 @@ function spineCommonOppsHTML(a, b) {
       </div>
     `).join('');
     }
+    // GLOW-UP 468: one key line decodes the compact SS·FP·result format.
+    const key = top3.length ? `<div class="spine-cmn-key">SS · FP · result</div>` : '';
     return `
     <div class="spine-section">
       <div class="spine-section-head">COMMON OPPS</div>
+      ${key}
       ${body}
     </div>
   `;
@@ -26773,7 +26776,7 @@ function spineL5TrendsHTML(a, b) {
     };
     const side = (f, vals, label, src, flat, color, who) => {
         if (vals.length < 2)
-            return { spark: '<span class="spine-missing">—</span>', val: '', dir: '', tip: '' };
+            return { spark: '<span class="spine-missing">—</span>', val: '', dir: '', tip: '', trend: '' };
         const line = src ? getSourceActiveLine(f, src) : null;
         const ch = fittedChange(vals);
         const dir = ch >= flat ? 'up' : ch <= -flat ? 'down' : 'flat';
@@ -26790,13 +26793,22 @@ function spineL5TrendsHTML(a, b) {
             val: `<span class="spine-trend-val tv-${who}">${fmtNum(vals[vals.length - 1])}</span>`,
             dir: `<i class="spine-trend-dir ${dir}" aria-hidden="true">${glyph}</i>`,
             tip,
+            trend: dir,
         };
     };
+    // GLOW-UP 468: tally each side's rising / falling stats for the legend.
+    const tally = { a: { up: 0, down: 0 }, b: { up: 0, down: 0 } };
     const rows = stats.map(({ label, key, src, flat }) => {
         const valsA = histA.map(h => pickStat(h, key)).filter(v => Number.isFinite(v));
         const valsB = histB.map(h => pickStat(h, key)).filter(v => Number.isFinite(v));
         const sa = side(a, valsA, label, src, flat, SPINE_COLOR_A, 'a');
         const sb = side(b, valsB, label, src, flat, SPINE_COLOR_B, 'b');
+        for (const [who, s] of [['a', sa], ['b', sb]]) {
+            if (s.trend === 'up')
+                tally[who].up++;
+            else if (s.trend === 'down')
+                tally[who].down++;
+        }
         const attr = (t) => t.replace(/"/g, '&quot;');
         return `
       <div class="spine-trend-row">
@@ -26808,13 +26820,14 @@ function spineL5TrendsHTML(a, b) {
     }).join('');
     const lastNameA = a.name.split(' ').pop() || a.name;
     const lastNameB = b.name.split(' ').pop() || b.name;
+    const tallyChips = (t, who) => `<span class="spine-tally" title="${spineEscape(who)}: ${t.up} of ${stats.length} stats rising, ${t.down} falling over the last ${n} fights"><b class="up${t.up ? ' on' : ''}">▲${t.up}</b><b class="down${t.down ? ' on' : ''}">▼${t.down}</b></span>`;
     return `
     <div class="spine-section">
       <div class="spine-section-head">L${n} TRENDS</div>
       ${rows}
       <div class="spine-trend-legend">
-        <span class="spine-legend-a">${spineEscape(lastNameA)}</span>
-        <span class="spine-legend-b">${spineEscape(lastNameB)}</span>
+        <span class="spine-legend-a">${spineEscape(lastNameA)}${tallyChips(tally.a, lastNameA)}</span>
+        <span class="spine-legend-b">${tallyChips(tally.b, lastNameB)}${spineEscape(lastNameB)}</span>
       </div>
       <div class="spine-trend-key">oldest → newest · <b>┄</b> prop line</div>
     </div>
@@ -27064,8 +27077,15 @@ function buildFormTicksHtml(f, stat, line, book) {
 function buildFilledSpineWrapper(a, b) {
     if (!b || isPlaceholderFighter(a) || isPlaceholderFighter(b))
         return '';
+    // GLOW-UP 468: a name header puts the cyan / gold key at the top of the
+    // column instead of only under the trends.
+    const lastA = a.name.split(' ').pop() || a.name;
+    const lastB = b.name.split(' ').pop() || b.name;
     return `
     <div class="fight-spine-filled">
+      <div class="spine-hud-head" aria-hidden="true">
+        <span class="sh-a">${spineEscape(lastA)}</span><i class="sh-vs">VS</i><span class="sh-b">${spineEscape(lastB)}</span>
+      </div>
       ${spineMatchupHTML(a, b)}
       ${spineCommonOppsHTML(a, b)}
       ${spineL5TrendsHTML(a, b)}
