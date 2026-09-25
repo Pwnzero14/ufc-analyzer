@@ -43932,6 +43932,84 @@ body.bp-compact .best-picks-grid .bp-badge-more {
 }
 .best-picks-grid .bp-edge-suspect { animation: bp-hud-flash 0.45s ease-in-out 2; }
 
+/* ═══ GLOW-UP 458 · BEST PICKS HUD VII — the boot sequence ═══════════════════
+   Previewed live with a ▶ replay button (so the user judged it REPEATING, not
+   once) and kept whole. Seven one-shots when the board draws + three hover
+   touches; nothing loops. The boot replays on every board re-render (sort,
+   FOCUS/COMPACT, a fetch) — that trade was stated before it was approved.
+
+   All of it sits behind prefers-reduced-motion: no-preference. L1 has to use
+   !important to beat the existing row entrance (g103-pick-enter, ~8734), and
+   that would otherwise also beat the app's own reduced-motion `animation:none`. */
+
+/* L4's gauge needs an animatable number. --p is used ~38 times elsewhere in
+   the app, so it is NOT registered; --bpg is, and mirrors it. The gauge
+   paint below (455 L4's two layers) now reads --bpg, outside the media query,
+   so a reduced-motion board still draws a full ring. */
+@property --bpg { syntax: '<number>'; inherits: true; initial-value: 0; }
+.best-picks-grid .bp-hs:first-child .bp-hs-val { --bpg: var(--p, 0); }
+.best-picks-grid .bp-hs:first-child .bp-hs-val::before {
+  background:
+    conic-gradient(transparent 0 51.6%, rgba(255,255,255,0.95) 51.6% 53.2%, transparent 53.2%),
+    conic-gradient(var(--rt, var(--green, #26d07c)) calc(var(--bpg, 0) * 1%), rgba(255,255,255,0.1) 0) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* L1 — rows wipe in left → right, staggered 45ms down the column
+     (children 1–2 are the header and archive strip, so rows start at 3). */
+  @keyframes bp-boot-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  .best-picks-grid .best-picks-section > .best-pick-row { animation: bp-boot-wipe 0.5s cubic-bezier(.2,.7,.2,1) backwards !important; }
+  .best-picks-grid .best-picks-section > .best-pick-row:nth-child(4)  { animation-delay: 45ms !important; }
+  .best-picks-grid .best-picks-section > .best-pick-row:nth-child(5)  { animation-delay: 90ms !important; }
+  .best-picks-grid .best-picks-section > .best-pick-row:nth-child(6)  { animation-delay: 135ms !important; }
+  .best-picks-grid .best-picks-section > .best-pick-row:nth-child(7)  { animation-delay: 180ms !important; }
+  .best-picks-grid .best-picks-section > .best-pick-row:nth-child(8)  { animation-delay: 225ms !important; }
+  .best-picks-grid .best-picks-section > .best-pick-row:nth-child(9)  { animation-delay: 270ms !important; }
+  .best-picks-grid .best-picks-section > .best-pick-row:nth-child(10) { animation-delay: 315ms !important; }
+
+  /* L2 — the columns power on (brightness flash that settles). */
+  @keyframes bp-boot-power { 0% { filter: brightness(1.8) saturate(1.3); } 100% { filter: none; } }
+  .best-picks-grid > .best-picks-section { animation: bp-boot-power 0.7s ease-out; }
+
+  /* L3 — 454's column frames snap into place. */
+  @keyframes bp-boot-snap { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+  .best-picks-grid .bph-archive::before { animation: bp-boot-snap 0.45s ease-out 0.15s backwards; }
+
+  /* L4 — WIN gauges sweep up from zero to their own %. */
+  @keyframes bp-boot-gauge { from { --bpg: 0; } }
+  .best-picks-grid .bp-hs:first-child .bp-hs-val { animation: bp-boot-gauge 0.9s ease-out 0.2s backwards; }
+
+  /* L5 — confidence meters charge up from zero (the fill's inline width is the target). */
+  @keyframes bp-boot-charge { from { width: 0; } }
+  .best-picks-grid .best-pick-conf > i { animation: bp-boot-charge 0.8s ease-out 0.25s backwards; }
+
+  /* L6 — readouts warm up like a CRT. Not applied to the two #1 readouts, which
+     carry 456 L6's standing breathe animation and would lose it to this one. */
+  @keyframes bp-boot-crt { 0% { opacity: 0; filter: brightness(3); } 55% { opacity: 1; filter: brightness(1.6); } 100% { filter: none; } }
+  .best-picks-grid .bp-row-stats .best-pick-line,
+  .best-picks-grid .best-pick-line-wrap > .best-pick-line { animation: bp-boot-crt 0.6s ease-out 0.1s backwards; }
+
+  /* L7 — the BOARD bar's "⚠ N need review" chip pulses twice. */
+  @keyframes bp-boot-pulse { 0% { box-shadow: 0 0 0 0 rgba(248,198,74,0.7); } 100% { box-shadow: 0 0 0 10px rgba(248,198,74,0); } }
+  .bpv-flag { animation: bp-boot-pulse 1s ease-out 0.6s 2 backwards; }
+
+  /* L8 — hovering a column header glitches its title. */
+  @keyframes bp-hud-glitch {
+    0%   { text-shadow: -2px 0 rgba(0,240,255,0.8), 2px 0 rgba(255,40,170,0.8); transform: translateX(1px); }
+    50%  { text-shadow: 2px 0 rgba(0,240,255,0.8), -2px 0 rgba(255,40,170,0.8); transform: translateX(-1px); }
+    100% { transform: none; }
+  }
+  .best-picks-grid .best-picks-header:hover .best-picks-title { animation: bp-hud-glitch 0.3s steps(2) 2; }
+
+  /* L9 — the portrait zooms in on row hover (inside the avatar's clip). */
+  .best-picks-grid .bp-avatar-img { transition: opacity 0.25s ease, transform 0.25s ease; }
+  .best-picks-grid .best-pick-row:hover .bp-avatar-img { transform: scale(1.12); }
+
+  /* L10 — the WIN gauge spins once on row hover. */
+  @keyframes bp-hud-spin { to { transform: rotate(360deg); } }
+  .best-picks-grid .best-pick-row:hover .bp-hs:first-child .bp-hs-val::before { animation: bp-hud-spin 0.6s ease-out 1; }
+}
+
 </style>
 </head>
 <body>
