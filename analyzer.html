@@ -44962,92 +44962,31 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
 }
 
 
-/* ── GLOW-UP 466: the Best Picks board as a HUD ───────────────────────────
-   Carries the fighter card's lean-panel HUD (465) onto the board's two main
-   columns. Scoped to .best-picks-grid.bp-hud so the Archive and Parlay Lab
+/* ── GLOW-UP 466: two HUD touches on the Best Picks board ──────────────────
+   A lighter retry. The first cut boxed every row as a glass card with
+   brackets and a dot grid; Abdi preferred the board as it was, so the rows,
+   chips and columns keep their existing look and only two things are added.
+   Scoped to .best-picks-grid.bp-hud (TS) so the Archive and Parlay Lab
    tables that reuse .best-pick-row are untouched.
-   L1  each row is a glass card in its side's colour (green over, red under):
-       a lit top edge, a hairline frame, corner brackets.
-   L2  the model's confidence runs along the row's top edge as a meter (TS).
-   L3  a faint dot-matrix grid behind the row (the fx layer, TS).
-   L4  the rank badge, side chip, tier and book chips are chamfered.
-   L5  the column's #1 has a light sweeping round its frame and a scan beam.
-   L6  the column itself gets corner brackets and a lit header rule.
-   L7  hover lifts the row and lights its frame.
-   Kept bright on purpose: nothing here darkens a row. All motion stops
-   under reduced motion. */
+   L1  the model's confidence runs along each row's top edge as a thin meter
+       in the column's colour (--bh-conf, TS).
+   L2  each column's #1 has a light sweeping round its frame (bh-lead, TS).
+   Motion stops under reduced motion. */
 
 .best-picks-grid.bp-hud .best-picks-section.over  { --bh-c: var(--green); --bh-rgb: 32, 223, 143; }
 .best-picks-grid.bp-hud .best-picks-section.under { --bh-c: var(--red);   --bh-rgb: 255, 91, 120; }
 
 /* L1 */
-.best-picks-grid.bp-hud .best-picks-section > .best-pick-row {
-  border: 1px solid rgba(var(--bh-rgb), 0.26) !important;
-  border-radius: 10px !important;
-  margin: 8px 10px !important;
-  background:
-    radial-gradient(120% 70% at 0% 0%, rgba(var(--bh-rgb), 0.11), transparent 60%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.035)) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    inset 3px 0 0 var(--bh-c),
-    0 10px 28px -18px rgba(var(--bh-rgb), 0.6) !important;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-}
-.best-picks-grid.bp-hud .best-picks-section > .best-pick-row::after { border-radius: 10px !important; }
-
-/* L2 + L3: the fx layer holds the meter, the brackets and the grid */
 .best-picks-grid.bp-hud .best-pick-row > .bp-fx {
   position: absolute; inset: 0;
   border-radius: inherit;
   pointer-events: none;
   overflow: hidden;
-  z-index: 0;
-  background:
-    linear-gradient(90deg, var(--bh-c), rgba(var(--bh-rgb), 0.35)) top left / calc(var(--bh-conf, 0) * 1%) 2px no-repeat,
-    linear-gradient(var(--bh-c), var(--bh-c)) top 6px left 6px / 12px 1.5px no-repeat,
-    linear-gradient(var(--bh-c), var(--bh-c)) top 6px left 6px / 1.5px 12px no-repeat,
-    linear-gradient(var(--bh-c), var(--bh-c)) bottom 6px right 6px / 12px 1.5px no-repeat,
-    linear-gradient(var(--bh-c), var(--bh-c)) bottom 6px right 6px / 1.5px 12px no-repeat;
-}
-.best-picks-grid.bp-hud .best-pick-row > .bp-fx::after {
-  content: '';
-  position: absolute; inset: 0;
-  background-image: radial-gradient(rgba(var(--bh-rgb), 0.18) 1px, transparent 1.2px);
-  background-size: 14px 14px;
-  -webkit-mask-image: linear-gradient(100deg, #000, transparent 55%);
-          mask-image: linear-gradient(100deg, #000, transparent 55%);
-}
-.best-picks-grid.bp-hud .best-pick-row > :not(.bp-fx) { position: relative; z-index: 1; }
-.best-picks-grid.bp-hud .best-pick-row > .bp-slate-toggle,
-.best-picks-grid.bp-hud .best-pick-row > .bp-copy { position: absolute; z-index: 2; }
-
-/* L4 */
-.best-picks-grid.bp-hud .best-pick-row .best-pick-rank,
-.best-picks-grid.bp-hud .best-pick-row .best-pick-type,
-.best-picks-grid.bp-hud .best-pick-row .best-pick-tier,
-.best-picks-grid.bp-hud .best-pick-row .best-pick-platform {
-  border-radius: 0 !important;
-  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
-}
-.best-picks-grid.bp-hud .best-pick-row .best-pick-type.over {
-  background: linear-gradient(135deg, rgba(32, 223, 143, 0.28), rgba(32, 223, 143, 0.08)) !important;
-  text-shadow: 0 0 8px rgba(32, 223, 143, 0.7);
-}
-.best-picks-grid.bp-hud .best-pick-row .best-pick-type.under {
-  background: linear-gradient(135deg, rgba(255, 91, 120, 0.28), rgba(255, 91, 120, 0.08)) !important;
-  text-shadow: 0 0 8px rgba(255, 91, 120, 0.7);
+  background: linear-gradient(90deg, rgba(var(--bh-rgb), 0.85), rgba(var(--bh-rgb), 0.25))
+    top left / calc(var(--bh-conf, 0) * 1%) 2px no-repeat;
 }
 
-/* L5: the column's #1 */
-.best-picks-grid.bp-hud .best-pick-row.bh-lead {
-  border-color: rgba(var(--bh-rgb), 0.45) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    inset 3px 0 0 var(--bh-c),
-    0 0 0 1px rgba(var(--bh-rgb), 0.08),
-    0 12px 36px -16px rgba(var(--bh-rgb), 0.7) !important;
-}
+/* L2 */
 .best-picks-grid.bp-hud .best-pick-row.bh-lead > .bp-fx::before {
   content: '';
   position: absolute; inset: 0;
@@ -45061,60 +45000,9 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
 }
 @property --bh-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @keyframes bh-orbit { to { --bh-a: 360deg; } }
-.best-picks-grid.bp-hud .best-pick-row.bh-lead::before {
-  content: '' !important;
-  position: absolute !important; left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important;
-  height: 40% !important; width: auto !important;
-  background: linear-gradient(180deg, transparent, rgba(var(--bh-rgb), 0.04) 70%, rgba(var(--bh-rgb), 0.12)) !important;
-  border-bottom: 1px solid rgba(var(--bh-rgb), 0.3);
-  border-radius: 0 !important; opacity: 1 !important;
-  pointer-events: none; z-index: 0;
-  animation: bh-scan 5.5s ease-in-out infinite !important;
-}
-@keyframes bh-scan {
-  0%   { transform: translateY(-100%); opacity: 0; }
-  15%  { opacity: 1; }
-  70%  { opacity: 1; }
-  100% { transform: translateY(240%); opacity: 0; }
-}
-
-/* L6: the column */
-.best-picks-grid.bp-hud > .best-picks-section {
-  border-color: rgba(var(--bh-rgb), 0.3) !important;
-  background:
-    linear-gradient(var(--bh-c), var(--bh-c)) bottom 8px left 8px / 14px 1.5px no-repeat,
-    linear-gradient(var(--bh-c), var(--bh-c)) bottom 8px left 8px / 1.5px 14px no-repeat,
-    linear-gradient(var(--bh-c), var(--bh-c)) bottom 8px right 8px / 14px 1.5px no-repeat,
-    linear-gradient(var(--bh-c), var(--bh-c)) bottom 8px right 8px / 1.5px 14px no-repeat,
-    linear-gradient(135deg, rgba(16, 26, 52, 0.95), rgba(10, 17, 36, 0.97) 45%, rgba(9, 14, 30, 0.98)) !important;
-  padding-bottom: 12px !important;
-}
-.best-picks-grid.bp-hud > .best-picks-section > .best-picks-header {
-  box-shadow:
-    inset 0 1px 0 rgba(var(--bh-rgb), 0.6),
-    inset 0 -1px 0 rgba(var(--bh-rgb), 0.28),
-    0 -1px 14px -6px rgba(var(--bh-rgb), 0.55) !important;
-}
-.best-picks-grid.bp-hud > .best-picks-section > .best-picks-header .best-picks-title {
-  text-shadow: 0 0 10px rgba(var(--bh-rgb), 0.55);
-}
-.best-picks-grid.bp-hud > .best-picks-section > .best-picks-header .best-picks-count,
-.best-picks-grid.bp-hud > .best-picks-section > .best-picks-header .bps-tally {
-  border-radius: 0 !important;
-  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
-}
-
-/* L7 */
-.best-picks-grid.bp-hud .best-picks-section > .best-pick-row:hover {
-  border-color: rgba(var(--bh-rgb), 0.6) !important;
-  transform: translateY(-1px);
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .best-picks-grid.bp-hud .best-picks-section > .best-pick-row { transition: none; }
-  .best-picks-grid.bp-hud .best-picks-section > .best-pick-row:hover { transform: none; }
   .best-picks-grid.bp-hud .best-pick-row.bh-lead > .bp-fx::before { animation: none; }
-  .best-picks-grid.bp-hud .best-pick-row.bh-lead::before { animation: none !important; display: none !important; }
 }
 </style>
 </head>

@@ -11608,9 +11608,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const bpReadout = bpLineParts ? `${bpLineParts[1]}<small class="bp-dec">${bpLineParts[2]}</small>` : bpLineTxt;
       bpTypeCh = Math.max(bpTypeCh, type.length + (bpStatShort ? 3 + bpStatShort.length : 0));
       bpPlatCh = Math.max(bpPlatCh, bpPlatShort.length);
-      // GLOW-UP 466 L1 — the row carries the model's confidence for the HUD
-      // meter on its top edge, and an empty fx layer for the grid, brackets and
-      // the top pick's frame sweep. Display only; nothing reads either back.
+      // GLOW-UP 466 — the row carries the model's confidence for a thin meter
+      // on its top edge, and an empty fx layer that draws it and the #1 row's
+      // frame sweep. Display only; nothing reads either back.
       const bpHudConf = Math.min(100, Math.max(0, Number(el.conf) || 0));
       return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}${i === 0 ? ' bh-lead' : ''}" data-jump="${f.name}"${fightAttr} style="--bh-conf:${bpHudConf}" title="Open fighter card">
         <span class="bp-fx" aria-hidden="true"></span>
