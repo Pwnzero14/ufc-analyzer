@@ -43752,6 +43752,81 @@ body.bp-compact .bp-top-pick .bp-tp-txt { display: none; }
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 
+/* ═══ GLOW-UP 455 · BEST PICKS HUD IV — portraits, texture, the fixed dividers ═
+   Previewed live with an alignment guard in the panel (both headers 43px, both
+   column tops equal, every level on) and kept whole. Stays out of the two
+   places already at their width limit: the chip rail and the UNDERS header. */
+
+/* L1 — 454's held-back L3, fixed. Dividers go ONLY between the plain-text
+   readouts (never inside the chamfered tally chips, where they read "│ 3 MED"),
+   are 4px narrower, and the title / tallies / count are pinned nowrap +
+   no-shrink so the UNDERS header can no longer wrap its title and drop the
+   column out of line with OVERS (the 454 failure). */
+.best-picks-grid .bph-stats > :is(.bph-avg, .bph-move, .bph-avgd, .bph-ev-split)::before {
+  content: '│'; margin: 0 4px 0 0; color: rgba(255,255,255,0.14); font-weight: 400; text-shadow: none;
+}
+.best-picks-grid :is(.best-picks-title, .bps-tally, .best-picks-count) { white-space: nowrap; flex-shrink: 0; }
+
+/* L2 — a faint blueprint grid across each column (same unpositioned-archive
+   trick as 454 L1, on the ::after that was still free). */
+.best-picks-grid .bph-archive::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px) 0 0 / 100% 18px,
+    linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px) 0 0 / 18px 100%;
+}
+
+/* L3 — holographic chromatic edge on HIGH-tier names. */
+.best-picks-grid .best-pick-row.tier-high .bp-name-txt {
+  text-shadow: -0.7px 0 rgba(0,240,255,0.5), 0.7px 0 rgba(255,40,170,0.45);
+}
+
+/* L4 — the WIN gauge marks 52.4% (the -110 breakeven) with a white tick, so a
+   ring's fill reads against the line that matters. Replaces 452 L9's single
+   layer; the ring mask is unchanged. */
+.best-picks-grid .bp-hs:first-child .bp-hs-val::before {
+  background:
+    conic-gradient(transparent 0 51.6%, rgba(255,255,255,0.95) 51.6% 53.2%, transparent 53.2%),
+    conic-gradient(var(--rt, var(--green, #26d07c)) calc(var(--p, 0) * 1%), rgba(255,255,255,0.1) 0) !important;
+}
+
+/* L5 — the portrait reticle locks solid on row hover. */
+.best-picks-grid .bp-avatar { transition: outline-color 0.18s ease; }
+.best-picks-grid .best-pick-row:hover .bp-avatar { outline-style: solid; outline-color: var(--rt); }
+
+/* L6 — scanlines over the portraits (inside the avatar's own overflow clip). */
+.best-picks-grid .bp-avatar::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.2) 0 1px, transparent 1px 3px);
+}
+
+/* L7 — hover sweeps one scan line down the portrait (transform + opacity,
+   iteration count 1, one row at a time). */
+@keyframes bp-hud-sweep {
+  0%   { transform: translateY(0);    opacity: 1; }
+  100% { transform: translateY(340%); opacity: 0; }
+}
+.best-picks-grid .bp-avatar::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -30%; height: 30%;
+  pointer-events: none; opacity: 0;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--rt) 75%, transparent), transparent);
+}
+.best-picks-grid .best-pick-row:hover .bp-avatar::before { animation: bp-hud-sweep 0.7s ease-out 1; }
+
+/* L8 — beveled rail chips (inset only: 452's chamfer clips any outer glow). */
+.best-picks-grid .best-pick-meta > * { box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.25); }
+
+/* L9 — the BOARD bar's figures glow like readouts. */
+.bp-verdict b { text-shadow: 0 0 8px color-mix(in srgb, currentColor 55%, transparent); }
+
+/* L10 — a terminal cursor after MY SLATE. The one standing animation in the
+   HUD passes: a single glyph, steps(1) opacity — nothing to composite. */
+@keyframes bp-hud-blink { 50% { opacity: 0; } }
+.bp-slate-tray .bps-title::after {
+  content: '█'; margin-left: 4px; font-size: 0.8em;
+  animation: bp-hud-blink 1.1s steps(1) infinite;
+}
+
 </style>
 </head>
 <body>
