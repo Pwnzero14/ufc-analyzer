@@ -25622,34 +25622,63 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
   // oldest → newest left-to-right (with the end-dot landing on the latest fight).
   const histA = histAAll.slice(0, n).reverse();
   const histB = histBAll.slice(0, n).reverse();
-  const stats: Array<{ label: string; key: 'sigStr' | 'fp' | 'td' }> = [
-    { label: 'SS', key: 'sigStr' },
-    { label: 'FP', key: 'fp' },
-    { label: 'TD', key: 'td' },
+  // GLOW-UP 461: `src` names the prop whose line the sparkline draws. FP is left
+  // without one on purpose: h.fp is not scored per book, so a Pick6 or Underdog
+  // FP line drawn across it would compare two different scoring systems.
+  // `flat` is how far the fitted line must move across the window to earn an
+  // arrow, on the same scale calcStatTrend uses for the card chips.
+  const stats: Array<{ label: string; key: 'sigStr' | 'fp' | 'td'; src: LeanSource | null; flat: number }> = [
+    { label: 'SS', key: 'sigStr', src: 'ss', flat: 4 },
+    { label: 'FP', key: 'fp', src: null, flat: 5 },
+    { label: 'TD', key: 'td', src: 'td', flat: 0.5 },
   ];
   const pickStat = (h: FightResult, k: 'sigStr' | 'fp' | 'td'): number => {
     const v = k === 'sigStr' ? h.sigStr : k === 'fp' ? h.fp : h.td;
     return v == null ? NaN : v;
   };
-  const rows = stats.map(({ label, key }) => {
+  const fmtNum = (v: number): string => Number.isInteger(v) ? String(v) : v.toFixed(1);
+  // Least-squares change across the window (oldest to newest). A plain
+  // last-minus-first reads one outlier fight as the whole story.
+  const fittedChange = (vals: number[]): number => {
+    const n2 = vals.length;
+    if (n2 < 2) return 0;
+    const mx = (n2 - 1) / 2;
+    const my = vals.reduce((t, v) => t + v, 0) / n2;
+    let num = 0, den = 0;
+    vals.forEach((v, i) => { num += (i - mx) * (v - my); den += (i - mx) * (i - mx); });
+    return den ? (num / den) * (n2 - 1) : 0;
+  };
+  const side = (f: AnalyzerFighter, vals: number[], label: string, src: LeanSource | null, flat: number, color: string, who: 'a' | 'b') => {
+    if (vals.length < 2) return { spark: '<span class="spine-missing">—</span>', val: '', dir: '', tip: '' };
+    const line = src ? getSourceActiveLine(f, src) : null;
+    const ch = fittedChange(vals);
+    const dir = ch >= flat ? 'up' : ch <= -flat ? 'down' : 'flat';
+    const overs = line != null ? vals.filter(v => v > line).length : null;
+    const lastName = f.name.split(' ').pop() || f.name;
+    const tip = `${lastName} ${label}, last ${vals.length} oldest to newest: ${vals.map(fmtNum).join(' · ')}`
+      + (line != null ? `. Line ${fmtNum(line)}: ${overs}/${vals.length} over` : '')
+      + `. Fitted change ${ch >= 0 ? '+' : ''}${ch.toFixed(1)} across the window`
+      + (dir === 'flat' ? ' (flat)' : dir === 'up' ? ' (rising)' : ' (falling)') + '.';
+    const spark = renderSparkline(vals.map((v, i) => ({ t: i, v })), 'auto', { color, w: 44, h: 22, area: true, glow: true, ref: line, label: tip });
+    const glyph = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '▬';
+    return {
+      spark,
+      val: `<span class="spine-trend-val tv-${who}">${fmtNum(vals[vals.length - 1])}</span>`,
+      dir: `<i class="spine-trend-dir ${dir}" aria-hidden="true">${glyph}</i>`,
+      tip,
+    };
+  };
+  const rows = stats.map(({ label, key, src, flat }) => {
     const valsA = histA.map(h => pickStat(h, key)).filter(v => Number.isFinite(v));
     const valsB = histB.map(h => pickStat(h, key)).filter(v => Number.isFinite(v));
-    const sparkA = valsA.length >= 2
-      ? renderSparkline(valsA.map((v, i) => ({ t: i, v })), 'auto', { color: SPINE_COLOR_A, w: 70, h: 14, area: true, glow: true })
-      : '<span class="spine-missing">—</span>';
-    const sparkB = valsB.length >= 2
-      ? renderSparkline(valsB.map((v, i) => ({ t: i, v })), 'auto', { color: SPINE_COLOR_B, w: 70, h: 14, area: true, glow: true })
-      : '<span class="spine-missing">—</span>';
-    const fmtLast = (vals: number[]): string => {
-      if (!vals.length) return '';
-      const v = vals[vals.length - 1];
-      return Number.isInteger(v) ? String(v) : v.toFixed(1);
-    };
+    const sa = side(a, valsA, label, src, flat, SPINE_COLOR_A, 'a');
+    const sb = side(b, valsB, label, src, flat, SPINE_COLOR_B, 'b');
+    const attr = (t: string): string => t.replace(/"/g, '&quot;');
     return `
       <div class="spine-trend-row">
-        <span class="spine-trend-cell">${sparkA}<span class="spine-trend-val tv-a">${fmtLast(valsA)}</span></span>
+        <span class="spine-trend-cell" title="${attr(sa.tip)}">${sa.spark}<span class="spine-trend-num">${sa.val}${sa.dir}</span></span>
         <span class="spine-trend-label">${label}</span>
-        <span class="spine-trend-cell"><span class="spine-trend-val tv-b">${fmtLast(valsB)}</span>${sparkB}</span>
+        <span class="spine-trend-cell" title="${attr(sb.tip)}"><span class="spine-trend-num">${sb.dir}${sb.val}</span>${sb.spark}</span>
       </div>
     `;
   }).join('');
@@ -25663,6 +25692,7 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
         <span class="spine-legend-a">${spineEscape(lastNameA)}</span>
         <span class="spine-legend-b">${spineEscape(lastNameB)}</span>
       </div>
+      <div class="spine-trend-key">oldest → newest · <b>┄</b> prop line</div>
     </div>
   `;
 }
@@ -28680,6 +28710,18 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
 
     const rowsHTML = recentRows.map(h => rowHtml(h)).join('');
 
+    // GLOW-UP 461: trend strip. The bars below list fights newest first, which
+    // is the right order for reading any single fight but hides the direction.
+    // The same values, oldest to newest, with the line dashed across and each
+    // fight dotted green above it / red at or under it, as the bars are.
+    let trendHTML = '';
+    if (values.length >= 3) {
+      const chrono = values.slice().reverse();
+      const hasLine = line != null && line > 0;
+      const label = `Oldest to newest: ${chrono.map(fmtVal).join(' · ')}${hasLine ? `. Line ${fmtVal(line!)}.` : '.'}`;
+      trendHTML = `<div class="hist-trend"><span class="ht-lbl">TREND</span>${renderSparkline(chrono.map((v, i) => ({ t: i, v })), 'auto', { color: '#8fa3c8', w: 240, h: 24, area: true, ref: hasLine ? line : null, dots: hasLine, label })}<span class="ht-ends"><i>old</i> → <b>${fmtVal(chrono[chrono.length - 1])}</b></span></div>`;
+    }
+
     // GLOW-UP 166 (level-up 4): line-sensitivity strip — same history, every
     // book's line. Highest hit count tints green (softest line for overs),
     // lowest tints red (softest for unders). Needs 2+ distinct lines to say
@@ -28697,7 +28739,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       }
     }
 
-    return metaHTML + sensHTML + rowsHTML;
+    return metaHTML + sensHTML + trendHTML + rowsHTML;
   }
 
   const fights    = db.history    || [];
@@ -29993,11 +30035,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${leanPanelsHtml ? `<div class="detail-leans-section"><div class="detail-section-head">⚡ Leans — the play</div>${buildFormVsLineHtml(f)}${leanPanelsHtml}</div>` : ''}
         <div class="detail-section-head">📊 Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div>
         <div class="stat-pair">
-        <div class="detail-panel"><div class="detail-panel-title">FP History vs Line (${platformLabel})</div>${historyHTML}${synthFor(activeLine, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>`:''}</div>
+        <div class="detail-panel"><div class="detail-panel-title">FP History vs Line (${platformLabel})${trendChip(fpTrend,`${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</div>${historyHTML}${synthFor(activeLine, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>`:''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp FP Scored vs ${f.name}${oppCompareFpLine != null ? ` · ${oppName} line ${oppCompareFpLine}` : ''}</div>${oppFights.length?oppFPHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         <div class="stat-pair">
-        <div class="detail-panel"><div class="detail-panel-title">Sig Strikes History${ssLine != null ? ` vs Line ${ssLine}` : ''}</div>${ssHistoryHTML}${synthFor(ssLine, h => h.sigStr)}${ssLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
+        <div class="detail-panel"><div class="detail-panel-title">Sig Strikes History${ssLine != null ? ` vs Line ${ssLine}` : ''}${trendChip(ssTrend,`SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</div>${ssHistoryHTML}${synthFor(ssLine, h => h.sigStr)}${ssLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
           { tag: 'P6', raw: f.line_p6_ss }, { tag: 'UD', raw: f.line_ud_ss }, { tag: 'PP', raw: f.line_pp_ss }, { tag: 'BT', raw: f.line_betr_ss },
           ...(f.line_dk_ss != null ? [{ tag: 'DK', raw: f.line_dk_ss }] : []),
         ])}</div>` : ''}</div>
@@ -33033,15 +33075,20 @@ function setWatcherVisualState(state: WatcherVisualState, text?: string): void {
 // are fewer than 2 points worth plotting. Pure render — no storage access.
 // opts.color overrides the direction-derived stroke (used by spine L5 trends
 // for per-fighter cyan/yellow). opts.w/h override the default 90×18 box.
+// GLOW-UP 461: opts.ref draws the prop line as a dashed rule (the y-range
+// stretches to keep it in view), opts.dots marks every fight green above /
+// red at-or-under that line, and opts.label makes the chart a labelled image
+// instead of aria-hidden decoration.
 function renderSparkline(
   points: Array<{ t: number; v: number }>,
   direction: 'up' | 'down' | 'auto' = 'auto',
-  opts?: { color?: string; w?: number; h?: number; area?: boolean; glow?: boolean },
+  opts?: { color?: string; w?: number; h?: number; area?: boolean; glow?: boolean; ref?: number | null; dots?: boolean; label?: string },
 ): string {
   if (!points || points.length < 2) return '';
   const w = opts?.w ?? 90, h = opts?.h ?? 18, pad = 2;
   const values = points.map(p => p.v);
-  const min = Math.min(...values), max = Math.max(...values);
+  const ref = opts?.ref != null && Number.isFinite(opts.ref) && opts.ref > 0 ? opts.ref : null;
+  const min = Math.min(...values, ...(ref != null ? [ref] : [])), max = Math.max(...values, ...(ref != null ? [ref] : []));
   const range = max - min || 1;
   const xs: number[] = [];
   const ys: number[] = [];
@@ -33062,12 +33109,23 @@ function renderSparkline(
     ? `<polygon points="${x0},${(h - 1).toFixed(1)} ${coords} ${x1},${(h - 1).toFixed(1)}" fill="${stroke}" opacity="0.1"/>`
     : '';
   const glowHTML = opts?.glow ? `<circle cx="${x1}" cy="${y1}" r="4" fill="${stroke}" opacity="0.22"/>` : '';
-  return `<svg class="line-sparkline" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">`
+  const refY = ref != null ? (pad + (1 - (ref - min) / range) * (h - pad * 2)).toFixed(1) : null;
+  const refHTML = refY != null
+    ? `<line class="spark-ref" x1="0" y1="${refY}" x2="${w}" y2="${refY}" stroke="#c9d2ea" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 2"/>`
+    : '';
+  const dotsHTML = opts?.dots && ref != null
+    ? values.map((v, i) => `<circle class="spark-pt ${v > ref ? 'over' : 'under'}" cx="${xs[i].toFixed(1)}" cy="${ys[i].toFixed(1)}" r="1.9" fill="${v > ref ? '#20df8f' : '#ff5b78'}"/>`).join('')
+    : '';
+  const esc = (x: string): string => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+  const a11y = opts?.label ? `role="img" aria-label="${esc(opts.label)}"` : 'aria-hidden="true"';
+  return `<svg class="line-sparkline" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" ${a11y}>`
+    + (opts?.label ? `<title>${esc(opts.label)}</title>` : '')
+    + refHTML
     + areaHTML
     + `<polyline points="${coords}" stroke="${stroke}" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`
-    + `<circle cx="${x0}" cy="${y0}" r="1.8" fill="#6c7080"/>`
+    + (dotsHTML || `<circle cx="${x0}" cy="${y0}" r="1.8" fill="#6c7080"/>`)
     + glowHTML
-    + `<circle cx="${x1}" cy="${y1}" r="1.8" fill="${stroke}"/>`
+    + (dotsHTML ? '' : `<circle cx="${x1}" cy="${y1}" r="1.8" fill="${stroke}"/>`)
     + `</svg>`;
 }
 
