@@ -18389,6 +18389,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const hit = dir === 'over' ? actual > Number(line) : actual < Number(line);
     return { outcome: hit ? 'hit' : 'miss', actual };
   };
+  // "Most Takedowns" (DK head-to-head): no line, just whose count is higher.
+  // Graded from the same settled TD rows as every other takedown leg, one per
+  // fighter. A tie loses, as DK lists Tie as its own outcome. `actual` is the
+  // backed fighter's count; `oppActual` rides along for the tooltip.
+  const resolveMostVsArchive = (evDk: string, fighterRaw: string, opponentRaw: string | null, candidates: string[]): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; oppActual: number | null } => {
+    if (!opponentRaw) return { outcome: 'pending', actual: null, oppActual: null };
+    const mine = resolveVsArchive(evDk, fighterRaw, candidates, -1, 'over');
+    const theirs = resolveVsArchive(evDk, opponentRaw, candidates, -1, 'over');
+    if (mine.actual == null || theirs.actual == null) return { outcome: 'pending', actual: null, oppActual: null };
+    return { outcome: mine.actual > theirs.actual ? 'hit' : 'miss', actual: mine.actual, oppActual: theirs.actual };
+  };
   // `moneyByEvent` is RETURNED rather than recomputed by the bankroll section:
   // every figure in it depends on a leg's settled outcome, which this render has
   // already resolved against the archive. Recomputing would mean a second
@@ -19458,7 +19469,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const cardI = Math.min(pi, 20);
         const legs = (p.legs || []).map(l => {
           const dir = l.dir === 'OVER' ? 'over' as const : 'under' as const;
-          const res = resolveVsArchive(evDk, l.fighter, propTypesFor(l.stat, l.book), l.line, dir);
+          const res = l.stat === 'td_most'
+            ? resolveMostVsArchive(evDk, l.fighter, l.opponent, propTypesFor('td', l.book))
+            : resolveVsArchive(evDk, l.fighter, propTypesFor(l.stat, l.book), l.line, dir);
           return { l, outcome: res.outcome, actual: res.actual };
         });
         const settledN = legs.filter(x => x.outcome !== 'pending').length;
@@ -19541,7 +19554,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // 363 with nothing able to truncate it.
           // dir/line/stat share .plc-bet with the placed ledger: one class
           // decides how a bet renders in both, so the two cannot drift.
-          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet"><b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
+          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet">${x.l.stat === 'td_most' ? `<b class="bps-dir ov" title="Most takedowns vs ${prettyName(String(x.l.opponent || 'opponent')).replace(/"/g, '&quot;')}. A tie loses.">MOST</b>` : `<b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>`}${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
         }).join('');
         // Plain-text summary for the confirm dialog — the user should see exactly
         // which slip they are about to drop, not just "this parlay".
