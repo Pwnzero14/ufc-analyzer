@@ -15629,7 +15629,10 @@ function ledgerOutcomeStrip(outcomes: Array<'hit' | 'miss' | 'pending'>): string
 // The rail is DERIVED from the DOM after render rather than threaded through
 // both panels' markup, so a section added later joins it for free.
 const DATA_SECTION_GROUPS: Record<string, string> = {
-  predictions: 'Forecast', learning: 'Forecast',
+  // GLOW-UP 464 L1 — line-accuracy and bankroll were missing here, so both fell
+  // into an 'Other' group the rail printed between Forecast and Results.
+  predictions: 'Forecast', learning: 'Forecast', 'line-accuracy': 'Forecast',
+  bankroll: 'My Bets',
   events: 'Results', 'ai-accuracy': 'Results', grading: 'Results',
   'placed-ledger': 'My Bets', 'parlay-ledger': 'My Bets', 'entry-clv': 'My Bets',
   'fp-hitrate': 'Hit Rates', 'ss-hitrate': 'Hit Rates', 'td-hitrate': 'Hit Rates',
@@ -15640,7 +15643,8 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
 // Short rail labels — the section headers themselves are sentence-length by
 // design ("Fantasy Line Hit Rate (Current Roster)") and won't fit a chip.
 const DATA_SECTION_LABELS: Record<string, string> = {
-  predictions: 'Predictions', learning: 'Learning',
+  predictions: 'Predictions', learning: 'Learning', 'line-accuracy': 'vs Lines',
+  bankroll: 'Bankroll',
   events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
@@ -15670,6 +15674,18 @@ function buildDataSubNav(container: HTMLElement): void {
     const group = DATA_SECTION_GROUPS[id] || 'Other';
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group)!.push({ id, label, empty });
+    // GLOW-UP 464 L1 — the section wears its rail group: an accent colour on
+    // the header and a tag reading "04 · RESULTS", numbered in page order.
+    // Sixteen headers in one gold made the page a wall; the group says what
+    // kind of question a section answers before its title is read.
+    sec.dataset.dgrp = group.toLowerCase().replace(/[^a-z]+/g, '-');
+    const head = sec.querySelector<HTMLElement>(':scope > .best-picks-header');
+    if (head && !head.querySelector('.a464-tag')) {
+      const tag = document.createElement('span');
+      tag.className = 'a464-tag';
+      tag.innerHTML = `<b>${String(sections.indexOf(sec) + 1).padStart(2, '0')}</b>${group}`;
+      head.querySelector('.section-chevron')?.before(tag);
+    }
   }
 
   const nav = document.createElement('div');
@@ -15677,7 +15693,7 @@ function buildDataSubNav(container: HTMLElement): void {
   nav.innerHTML = `
     <div class="dsn-rail">
       ${Array.from(groups.entries()).map(([group, items]) => `
-        <div class="dsn-group">
+        <div class="dsn-group" data-dgrp="${group.toLowerCase().replace(/[^a-z]+/g, '-')}">
           <span class="dsn-group-label">${group}</span>
           ${items.map(i => `<button class="dsn-chip${i.empty ? ' dsn-empty' : ''}" data-target="${i.id}" type="button" title="${i.empty ? 'No data in this section yet' : `Jump to ${i.label}`}">${i.label}</button>`).join('')}
         </div>`).join('')}
@@ -17874,6 +17890,7 @@ function renderPredictionsHtml(
         <div class="plbt-bias ${Math.abs(c.bias) < 0.5 ? '' : c.bias > 0 ? 'hi' : 'lo'}" title="Signed mean of (predicted − posted line). Positive means the model consistently lines ABOVE the books; that is a correctable offset, unlike MAE.">bias ${sign}${f(c.bias)}</div>
         <div class="plbt-n">n=${c.n}</div>
         ${vs.n ? `<div class="plbt-vs" title="The metric this panel reported before v40: predicted vs the fighter's realised stat, over ${vs.n} props. Expect it to be far larger — the outcome scatters around the line by design, and no book is trying to predict it.">vs result ${f(vs.mae)}</div>` : ''}
+        ${vs.n && vs.mae > 0 ? `<div class="plbt-scale" title="GLOW-UP 464 L5 — the line error drawn against the outcome's own scatter (vs result ${f(vs.mae)}), so the two numbers above read as one comparison: the shorter the bar, the closer the model sits to the books relative to how far fights land from any line."><span class="plbt-sbar"><i style="width:${Math.max(2, Math.min(100, Math.round((c.mae / vs.mae) * 100)))}%"></i></span><em>${Math.round((c.mae / vs.mae) * 100)}% of result scatter</em></div>` : ''}
       </div>`;
     };
     const cards = ['SS', 'TD', 'FP'].map(k => cell(k, bt.byStat[k], bt.vsResult[k])).join('');
@@ -20327,9 +20344,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             chips.push(`<span class="evr-chip mover" title="Biggest line move of the event">⚡ ${bm.fighter} ${bm.propType} ${bm.openLine}→${bm.line} (${bm.delta > 0 ? '+' : ''}${bm.delta.toFixed(1)})</span>`);
           }
         }
+        // GLOW-UP 464 L4 — the big number is the MARKET's overs share, not a
+        // hit rate, and nothing said so; it read as the card's score while the
+        // actual score (AI %) sat in a small badge. The number now carries its
+        // label, and the AI rate gets a meter against the 50% line.
+        const aiMeter = ai
+          ? `<span class="evr-aimeter ${aiRate! >= 60 ? 'good' : aiRate! >= 45 ? 'mid' : 'bad'}" title="AI lean accuracy ${ai.hits}/${ai.total}. The tick is 50%."><i style="width:${aiRate}%"></i></span>`
+          : '';
         return `<div class="event-row">
-          <div class="event-pct" style="color:${rate === null ? 'var(--text3)' : rate >= 60 ? 'var(--green)' : rate >= 40 ? 'var(--gold)' : 'var(--red)'}">${rate !== null ? rate + '%' : '—'}</div>
-          <div style="flex:1;min-width:0"><div class="best-pick-name" style="font-size:12px">${d.display}${aiBadge}</div><div class="evr-chips">${chips.join('')}</div></div>
+          <div class="event-pct" style="color:${rate === null ? 'var(--text3)' : rate >= 60 ? 'var(--green)' : rate >= 40 ? 'var(--gold)' : 'var(--red)'}">${rate !== null ? rate + '%' : '—'}<span class="evr-pct-k" title="Market overs rate: the share of this card's archived lines that settled OVER">OVERS</span></div>
+          <div style="flex:1;min-width:0"><div class="best-pick-name" style="font-size:12px">${d.display}${aiBadge}${aiMeter}</div><div class="evr-chips">${chips.join('')}</div></div>
           ${deleteBtn(d.display)}
         </div>`;
       }).join('')
@@ -20409,7 +20433,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // ── AI pick accuracy by stat type (lean-direction correct, not raw over rate) ──
   const aiStatBadge = (label: string, propType: string): string => {
     const d = aiAccuracyByType[propType];
-    if (!d?.total) return `<span class="archive-stat-badge archive-stat-empty"><span class="asb-label">${label}</span><span class="asb-val">—</span></span>`;
+    if (!d?.total) return `<span class="archive-stat-badge archive-stat-empty"><span class="asb-label">${label}</span><span class="asb-val">—</span><span class="asb-none">no graded picks yet</span></span>`;
     const pct = Math.round((d.hits / d.total) * 100);
     const lowN = d.total < 5;
     // Don't color-grade until 5+ samples — small samples produce misleading red/green signals
@@ -20454,7 +20478,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const entryClvBadge = (label: string, propType: string): string => {
     const d = entryClvByType[propType];
     if (!d?.picks) {
-      return `<span class="archive-stat-badge archive-stat-empty"><span class="asb-label">${label}</span><span class="asb-val">—</span></span>`;
+      return `<span class="archive-stat-badge archive-stat-empty"><span class="asb-label">${label}</span><span class="asb-val">—</span><span class="asb-none">no closing lines yet</span></span>`;
     }
     const avgClv = d.clvSum / d.picks;
     const beatPct = Math.round((d.clvPosCount / d.picks) * 100);
@@ -20531,7 +20555,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const pct = Math.round((v.hits / v.total) * 100);
           const avgEdge = (v.edgeSum / v.total).toFixed(1);
           const col = pct >= 65 ? 'var(--green)' : pct >= 45 ? 'var(--amber)' : 'var(--red)';
-          return `<span style="font-size:11px;padding:3px 8px;border-radius:5px;background:var(--surface2)">
+          return `<span class="bps-chip" style="font-size:11px;padding:3px 8px;border-radius:5px;background:var(--surface2)">
             <span style="color:var(--text-muted)">${PLAT_LABELS[plat] || plat.toUpperCase()}</span>
             <span style="color:${col};font-weight:700;margin-left:4px">${pct}%</span>
             <span style="color:var(--text-muted);font-size:10px;margin-left:3px">${v.hits}/${v.total} · edge ${Number(avgEdge) > 0 ? '+' : ''}${avgEdge}</span>
@@ -20547,6 +20571,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return Math.abs(b.avgEdge) - Math.abs(a.avgEdge);
   };
   const biasSorted = [...biasRows].sort(sortFn);
+  const biasEdgeScale = new Map<string, number>();
+  for (const b of biasRows) biasEdgeScale.set(b.propType, Math.max(biasEdgeScale.get(b.propType) || 0.1, Math.abs(b.avgEdge)));
   const biasHdr = (label: string, key: string) =>
     `<span data-bias-sort="${key}" style="cursor:pointer;text-decoration:underline dotted;color:${sk === key ? 'var(--text)' : 'var(--text-muted)'}">${label}${sk === key ? ' ▼' : ''}</span>`;
   // Side verdict: translate the signed edge into the actionable read. Edge is
@@ -20578,10 +20604,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // copies of the same book-label map, and adding another is exactly how five
       // happened. Underscores become spaces and the one long vendor prefix
       // shortens, so PICK6 / UNDERDOG / PRIZEPICKS / BETR are untouched.
-      biasSorted.map(x => { const rc = x.hitRate >= 55 ? 'var(--green)' : x.hitRate >= 45 ? 'var(--gold)' : 'var(--red)'; return `<div class="bias-row">
+      biasSorted.map(x => { const rc = x.hitRate >= 55 ? 'var(--green)' : x.hitRate >= 45 ? 'var(--gold)' : 'var(--red)';
+        // GLOW-UP 464 L6 — the edge's sign, drawn: a bar left of centre means
+        // results land BELOW this book's lines (under side), right means above.
+        // Scaled per stat (the chart above explains why units don't mix).
+        const eScale = biasEdgeScale.get(x.propType) || 1;
+        const eW = Math.round(Math.min(1, Math.abs(x.avgEdge) / eScale) * 50);
+        const edgeBar = `<span class="bias-edge" title="Avg edge ${x.avgEdge > 0 ? '+' : ''}${x.avgEdge}, scaled to the widest ${x.propType} edge here (±${eScale.toFixed(1)}). Left of centre = results below the line; right = above."><i class="${x.avgEdge >= 0 ? 'pos' : 'neg'}" style="${x.avgEdge >= 0 ? 'left:50%' : `left:${50 - eW}%`};width:${eW}%"></i></span>`;
+        return `<div class="bias-row">
         <span class="bias-platform" title="${x.platform}">${x.platform.replace(/^draftkings_/, 'dk_').replace(/_/g, ' ').toUpperCase()}</span>
         <div class="bias-main"><div class="bias-prop">${x.propType}${biasVerdict(x.propType, x.avgEdge, x.total)}</div><div class="bias-sub">${x.total} records · avg edge ${x.avgEdge > 0 ? '+' : ''}${x.avgEdge}</div></div>
-        <span class="bias-bar"><span style="width:${Math.max(2, Math.min(100, x.hitRate))}%;background:${rc}"></span></span>
+        ${edgeBar}<span class="bias-bar"><span style="width:${Math.max(2, Math.min(100, x.hitRate))}%;background:${rc}"></span></span>
         <span class="bias-rate" style="color:${rc}">${x.hitRate}%</span>
       </div>`; }).join('')
     : '<div class="inline-empty-msg">No resolved outcomes yet</div>';
@@ -20623,24 +20656,24 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const isPos = avgEdge >= 0;
       const col = isPos ? 'var(--green)' : 'var(--red)';
       const platLabel = PLAT_LABELS[plat] || plat.toUpperCase();
-      return `<div title="${platLabel} · avg edge ${avgEdge > 0 ? '+' : ''}${avgEdge} · n=${total} · bar is scaled within ${label} only (full width = ±${statScale.toFixed(1)}), because ${label} is not measured in the same unit as the stats above and below it" style="display:flex;align-items:center;gap:4px">
+      return `<div class="bcs-bar" title="${platLabel} · avg edge ${avgEdge > 0 ? '+' : ''}${avgEdge} · n=${total} · bar is scaled within ${label} only (full width = ±${statScale.toFixed(1)}), because ${label} is not measured in the same unit as the stats above and below it" style="display:flex;align-items:center;gap:4px">
         <span style="font-size:9px;color:var(--text-muted);min-width:26px;text-align:right">${platLabel}</span>
-        <div style="width:100px;background:var(--surface2);border-radius:2px;height:8px;overflow:hidden">
+        <div class="bcs-track" style="width:100px;background:var(--surface2);border-radius:2px;height:8px;overflow:hidden">
           <div style="height:100%;width:${pctBar}%;background:${col};border-radius:2px;opacity:0.85"></div>
         </div>
         <span style="font-size:9px;color:${col};min-width:30px">${avgEdge > 0 ? '+' : ''}${avgEdge}</span>
       </div>`;
     }).join('');
-    return `<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:6px">
+    return `<div class="bcs-row" style="display:flex;align-items:flex-start;gap:6px;margin-bottom:6px">
       <span class="bcs-stat" title="Bars in this row are scaled to ${label}'s own widest edge (±${statScale.toFixed(1)}). Rows are NOT comparable to each other — each stat is a different unit.">${label}<i class="bcs-scale">±${statScale.toFixed(1)}</i></span>
-      <div style="display:flex;flex-direction:column;gap:2px">${bars}</div>
+      <div class="bcs-bars" style="display:flex;flex-direction:column;gap:2px">${bars}</div>
     </div>`;
   }).join('');
 
   const biasChartHtml = biasByStatHtml
-    ? `<div style="margin:8px 0 10px 0;padding:8px 10px;background:var(--surface2);border-radius:6px">
-        <div style="font-size:9px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">Avg Edge by Stat (+ = result beats line)</div>
-        ${biasByStatHtml}
+    ? `<div class="bcs-wrap" style="margin:8px 0 10px 0;padding:8px 10px;background:var(--surface2);border-radius:6px">
+        <div class="bcs-title" style="font-size:9px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">Avg Edge by Stat (+ = result beats line)</div>
+        <div class="bcs-grid">${biasByStatHtml}</div>
        </div>`
     : '';
 
@@ -21848,11 +21881,112 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // GLOW-UP 439 L12 — the digest times its own render (and bind, below): window.__dgPerf.
   const __dgRender = performance.now() - __dgT0;
 
+  // ── GLOW-UP 464 L2 · ARCHIVE PULSE ──────────────────────────────────────
+  // Every headline number on this tab already existed, each at the top of its
+  // own section and several thousand pixels from the others. The strip lines
+  // them up once, oldest card left, newest right, so the question "is this
+  // getting better?" has an answer before any section is opened. Display only:
+  // every figure here is read from a value the sections below already print,
+  // and each tile jumps to the section that owns it.
+  const archivePulseHtml = ((): string => {
+    const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    // A rate spark sits on a fixed 0-100% ruler with the 50% line drawn, so two
+    // tiles' sparks are comparable. A money spark scales to its own range with
+    // the zero line drawn instead.
+    const spark = (vals: Array<number | null>, kind: 'rate' | 'money'): string => {
+      const pts = vals.map((v, i) => ({ v, i })).filter((p): p is { v: number; i: number } => p.v != null && Number.isFinite(p.v));
+      if (pts.length < 2) return '';
+      const W = 96, H = 26, P = 3;
+      const lo = kind === 'rate' ? 0 : Math.min(0, ...pts.map(p => p.v));
+      const hi = kind === 'rate' ? 1 : Math.max(0, ...pts.map(p => p.v));
+      const span = hi - lo || 1;
+      const x = (i: number): number => P + (vals.length === 1 ? 0 : (i / (vals.length - 1)) * (W - 2 * P));
+      const y = (v: number): number => H - P - ((v - lo) / span) * (H - 2 * P);
+      const ref = kind === 'rate' ? 0.5 : 0;
+      const d = pts.map((p, k) => `${k ? 'L' : 'M'}${x(p.i).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
+      const last = pts[pts.length - 1];
+      const up = last.v >= ref;
+      return `<svg class="apl-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`
+        + `<line x1="${P}" x2="${W - P}" y1="${y(ref).toFixed(1)}" y2="${y(ref).toFixed(1)}" class="apl-ref"/>`
+        + `<path d="${d}" class="apl-line ${up ? 'up' : 'dn'}"/>`
+        + pts.map(p => `<circle cx="${x(p.i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${p === last ? 2.4 : 1.4}" class="apl-dot ${p.v >= ref ? 'up' : 'dn'}"/>`).join('')
+        + `</svg>`;
+    };
+    // Last card against the one before it, in points (rates) or dollars.
+    const delta = (vals: Array<number | null>, kind: 'rate' | 'money'): string => {
+      const v = vals.filter((x): x is number => x != null && Number.isFinite(x));
+      if (v.length < 2) return '';
+      const dv = v[v.length - 1] - v[v.length - 2];
+      const txt = kind === 'rate' ? `${Math.abs(Math.round(dv * 100))}pt` : `$${fmtMoney(Math.abs(dv))}`;
+      if (Math.abs(dv) < (kind === 'rate' ? 0.005 : 0.5)) return `<i class="apl-d flat" title="Same as the card before">= last card</i>`;
+      return `<i class="apl-d ${dv > 0 ? 'up' : 'dn'}" title="Last card against the one before it">${dv > 0 ? '▲' : '▼'} ${txt}</i>`;
+    };
+    const tone = (r: number | null, good = 0.55, bad = 0.45): string => r == null ? '' : r >= good ? 'pos' : r < bad ? 'neg' : 'mid';
+    const tile = (target: string, label: string, value: string, sub: string, cls: string, sp: string, dl: string, title: string): string =>
+      `<button type="button" class="apl-tile ${cls}" data-apl-jump="${target}" title="${esc(title)}">`
+      + `<span class="apl-k">${label}</span><span class="apl-v">${value}</span>`
+      + `<span class="apl-s">${sub}${dl}</span>${sp}</button>`;
+
+    const tiles: string[] = [];
+    // AI leans, per card, oldest → newest (pastEventRows is newest-first).
+    const aiSeries = [...pastEventRows].reverse().map(d => {
+      const a = aiAccuracyMap.get(eventDedupeKey(d.display));
+      return a && a.total ? a.hits / a.total : null;
+    });
+    let aiH = 0, aiN = 0;
+    for (const d of pastEventRows) { const a = aiAccuracyMap.get(eventDedupeKey(d.display)); if (a) { aiH += a.hits; aiN += a.total; } }
+    if (aiN) {
+      const r = aiH / aiN;
+      tiles.push(tile('events', 'AI LEANS', `${Math.round(r * 100)}%`, `${aiH}/${aiN} right`, tone(r), spark(aiSeries, 'rate'), delta(aiSeries, 'rate'),
+        `Lean direction correct across the last ${pastEventRows.length} cards (the AI badge on each Per-Event row). The spark runs oldest card to newest; the faint line is 50%.`));
+    }
+    const byAt = <T extends { at: number }>(a: T[]): T[] => [...a].sort((x, y) => x.at - y.at);
+    const plEv = byAt(placedLedgerData.perEvent.filter(e => e.den > 0));
+    if (placedLedgerData.settled) {
+      const r = placedLedgerData.hits / placedLedgerData.settled;
+      const ser = plEv.map(e => e.num / e.den);
+      tiles.push(tile('placed-ledger', 'MY LEGS', `${Math.round(r * 100)}%`, `${placedLedgerData.hits}/${placedLedgerData.settled} hit`, tone(r), spark(ser, 'rate'), delta(ser, 'rate'),
+        `Settled legs you marked PLACED that hit, across every card. One point per card in the spark.`));
+    }
+    const pzEv = byAt(parlayLedgerData.perEvent.filter(e => e.den > 0));
+    if (parlayLedgerData.settled) {
+      const r = parlayLedgerData.cashed / parlayLedgerData.settled;
+      const ser = pzEv.map(e => e.num / e.den);
+      tiles.push(tile('parlay-ledger', 'PARLAYS', `${parlayLedgerData.cashed}/${parlayLedgerData.settled}`, `cashed${parlayLedgerData.near ? ` · ${parlayLedgerData.near} one-away` : ''}`, tone(r, 0.34, 0.2), spark(ser, 'rate'), delta(ser, 'rate'),
+        `Settled slips that cashed. A parlay's break-even rate is far below 50%, so this tile is graded on its own scale; the spark still draws 50% for reference.`));
+    }
+    // Net, cumulative by card. Straight bets and parlays together, as Bankroll.
+    const netBy = new Map<string, number>();
+    for (const m of [placedLedgerData.moneyByEvent, parlayLedgerData.moneyByEvent]) {
+      for (const [k, v] of m) if (v.settledWagers > 0) netBy.set(k, (netBy.get(k) || 0) + v.net);
+    }
+    if (netBy.size) {
+      const evs = [...netBy.entries()].map(([k, net]) => ({ k, net, at: ledgerEvDate(k) ?? 0 })).sort((a, b) => a.at - b.at);
+      let cum = 0;
+      const ser = evs.map(e => (cum += e.net));
+      const staked = [...placedLedgerData.moneyByEvent.values(), ...parlayLedgerData.moneyByEvent.values()].reduce((a, v) => a + (v.settledWagers > 0 ? v.staked : 0), 0);
+      const roi = staked > 0 ? (cum / staked) * 100 : null;
+      tiles.push(tile('bankroll', 'NET', `${cum >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(cum))}`, roi != null ? `${roi >= 0 ? '+' : '−'}${Math.abs(roi).toFixed(1)}% ROI` : '', cum >= 0 ? 'pos' : 'neg', spark(ser, 'money'), delta(ser, 'money'),
+        `Running profit and loss by card, straight bets and parlays together (same figure as Bankroll). Projected where no actual return was recorded.`));
+    }
+    if (calibScore != null) {
+      tiles.push(tile('calibration', 'CALIBRATION', `${calibScore}<small>/100</small>`, `${calibTotalSamples} graded`, calibScore >= 80 ? 'pos' : calibScore >= 65 ? 'mid' : 'neg', '', '',
+        `How closely stated confidence matched the hit rate (the Calibration Curve's score).`));
+    }
+    const settledRecs = allRows.length - unresolvedCount;
+    tiles.push(tile('events', 'ARCHIVE', `${allRows.length.toLocaleString()}`, unresolvedCount ? `<em class="apl-pend">${unresolvedCount} pending</em>` : 'all settled', unresolvedCount ? 'mid' : 'pos',
+      `<span class="apl-fill"><i style="width:${allRows.length ? Math.round((settledRecs / allRows.length) * 100) : 0}%"></i></span>`, '',
+      `${allRows.length} archived lines, ${settledRecs} settled. The bar is the settled share.`));
+    if (tiles.length < 2) return '';
+    return `<div class="apl" role="group" aria-label="Archive pulse"><span class="apl-title" title="The tab's headline numbers. Each spark runs oldest card (left) to newest (right); click a tile to open its section.">PULSE</span>${tiles.join('')}</div>`;
+  })();
+
   __lap('predictionsSection');
   container.innerHTML = `
     ${pendingBannerHtml}
+    ${archivePulseHtml}
     ${digestHtml}
-    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+    <div class="a464-bar" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
       <button id="archiveSettleBtn" class="btn btn-sm" style="background:var(--accent);color:#fff;padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
         ⚡ Settle from UFCStats
       </button>
@@ -21862,7 +21996,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       <button id="archiveRepairBtn" class="btn btn-sm" title="Recompute every archived result from the local UFCStats cache. Force Backfill only fills rows whose result is MISSING; this one re-derives results that are PRESENT BUT WRONG — which is what the settle parser produced for every decision before 2026-09-06, and what a card can no longer self-correct once the board moves past it. No network: the cached fight history is parsed by the analyzer's own fetcher, which has always read the method correctly." style="background:var(--surface2);color:var(--text);padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
         ⟳ Repair from Cache
       </button>
-      <span style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
+      <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
     ${predictionsHtml}
     ${cSec('events', '', '', 'Per-Event Results', `${resolvedRows.length} resolved`, eventHtml, 'margin-bottom:12px')}
@@ -21883,6 +22017,18 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     ${cSec('backtest', '', '', 'Backtesting Dashboard', `<span style="font-size:10px;color:var(--text3)">${bt ? `${bt.totalEvents} events · ${bt.totalPreds} predictions · ${bt.wf.folds.length} folds` : 'needs fighter history'}</span>`, backtestBody, 'margin-top:12px')}
     ${cSec('grading', '', '', 'Prop Archive Grading', `<span style="font-size:10px;color:var(--text3)">${gradingTotalPicks > 0 ? `${gradingTotalPicks} graded AI picks${gradingDisplayedPicks < gradingTotalPicks ? ` <span style="color:var(--amber)" title="Snapshots taken before displayedConfidence existed carry only the RAW pre-recalibration number and fall back to it. Grades below are a mixed sample until this reads ${gradingTotalPicks}/${gradingTotalPicks}.">· ${gradingDisplayedPicks}/${gradingTotalPicks} on displayed conf</span>` : ''}` : 'needs settled AI picks'}</span>`, gradingBody, 'margin-top:12px')}
   `;
+
+  // GLOW-UP 464 L2 — a pulse tile opens and scrolls to the section it summarises.
+  container.querySelectorAll<HTMLElement>('[data-apl-jump]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sec = container.querySelector<HTMLElement>(`.best-picks-section[data-section-id="${btn.dataset.aplJump}"]`);
+      if (!sec) return;
+      if (sec.classList.contains('collapsed')) sec.querySelector<HTMLElement>('.best-picks-header')?.click();
+      const nav = document.querySelector<HTMLElement>('.data-subnav');
+      const top = sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + (nav?.offsetHeight || 0) + 8);
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    });
+  });
 
   // Shared settle handler — used by both the main button and the pending banner CTA
   const runSettle = async (btn: HTMLButtonElement, resetLabel: string) => {

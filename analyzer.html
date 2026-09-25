@@ -44434,16 +44434,213 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
 }
 
 
+/* ── GLOW-UP 464: the Archive tab ────────────────────────────────────────
+   Display only. Sixteen sections, one pass:
+   L1 group accents — each section wears its rail group (Forecast, Results,
+      My Bets, Hit Rates, Model) as a colour and a numbered tag; empty count
+      pills no longer draw.
+   L2 PULSE — the tab's headline numbers in one strip, each with a per-card
+      spark (oldest left) and the move since the card before.
+   L3 the command bar — settle / backfill / repair as one glass toolbar.
+   L4 Per-Event — the big number says it is the OVERS share; AI accuracy gets
+      a meter against 50%.
+   L5 Predictor vs Posted Lines — line error drawn against the outcome's
+      scatter; the per-book table lines up in columns.
+   L6 Platform Bias — the edge chart uses the width it has; every row draws
+      its edge's sign around a centre line.
+   L7 Hit-rate boards — denser rows.
+   L8 empty stat cards say why they are empty. */
+.best-picks-section[data-dgrp] { --grp: 248,198,74; }
+.best-picks-section[data-dgrp="forecast"],  .dsn-group[data-dgrp="forecast"]  { --grp: 56,217,245; }
+.best-picks-section[data-dgrp="results"],   .dsn-group[data-dgrp="results"]   { --grp: 248,198,74; }
+.best-picks-section[data-dgrp="my-bets"],   .dsn-group[data-dgrp="my-bets"]   { --grp: 122,162,255; }
+.best-picks-section[data-dgrp="hit-rates"], .dsn-group[data-dgrp="hit-rates"] { --grp: 38,208,124; }
+.best-picks-section[data-dgrp="model"],     .dsn-group[data-dgrp="model"]     { --grp: 181,140,255; }
+
+/* L1 — header accent: a lit left edge, the group's tint fading right, and a
+   hairline in the group colour under it. */
+#cardContainer .best-picks-section[data-dgrp] {
+  border-color: rgba(var(--grp),0.20) !important;
+}
+#cardContainer .best-picks-section[data-dgrp] > .best-picks-header {
+  background: linear-gradient(90deg, rgba(var(--grp),0.13), rgba(var(--grp),0.03) 45%, transparent 80%) !important;
+  border-bottom-color: rgba(var(--grp),0.22) !important;
+  box-shadow: inset 3px 0 0 rgb(var(--grp)), inset 0 1px 0 rgba(var(--grp),0.10) !important;
+}
+#cardContainer .best-picks-section[data-dgrp] > .best-picks-header .best-picks-title {
+  color: #eef3ff !important;
+  -webkit-text-stroke: 0 !important; -webkit-text-fill-color: currentColor !important;
+  text-shadow: 0 0 14px rgba(var(--grp),0.35) !important;
+}
+#cardContainer .best-picks-section[data-dgrp] > .best-picks-header::before { background: linear-gradient(rgb(var(--grp)), rgba(var(--grp),0.3)) !important; box-shadow: 0 0 8px rgba(var(--grp),0.6) !important; }
+/* The header is space-between; the tag takes the free space so the chevron stays at the edge. */
+#cardContainer .best-picks-section[data-dgrp] > .best-picks-header .a464-tag ~ .section-chevron { margin-left: 0 !important; }
+#cardContainer .best-picks-section[data-dgrp] > .best-picks-header .best-picks-count:empty { display: none !important; }
+#cardContainer .best-picks-section[data-dgrp] > .best-picks-header .section-chevron { color: rgba(var(--grp),0.8) !important; }
+.a464-tag {
+  margin-left: auto; margin-right: 10px; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: 'JetBrains Mono', monospace; font-size: 8.5px; font-weight: 600;
+  letter-spacing: 0.16em; text-transform: uppercase; color: rgba(var(--grp),0.75);
+}
+.a464-tag b {
+  font-weight: 700; color: rgb(var(--grp)); letter-spacing: 0.04em;
+  border: 1px solid rgba(var(--grp),0.45); border-radius: 3px; padding: 1px 4px;
+  background: rgba(var(--grp),0.08);
+}
+.best-picks-section.collapsed .a464-tag { opacity: 0.7; }
+/* The rail speaks the same colours. */
+.dsn-group[data-dgrp] .dsn-group-label { color: rgba(var(--grp),0.85); }
+.dsn-group[data-dgrp] .dsn-chip.active { color: rgb(var(--grp)); border-color: rgba(var(--grp),0.6); background: rgba(var(--grp),0.12); }
+.dsn-group[data-dgrp] .dsn-chip:not(.active):hover { border-color: rgba(var(--grp),0.45); }
+
+/* L2 — PULSE */
+.apl {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  align-items: stretch; margin: 0 0 14px; padding: 8px;
+  background: linear-gradient(180deg, rgba(20,28,48,0.85), rgba(10,14,26,0.85));
+  border: 1px solid rgba(120,150,220,0.18); border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 24px rgba(0,0,0,0.35);
+}
+.apl-title {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 0.3em;
+  color: #8fb4ff; padding: 2px 4px; border-right: 1px solid rgba(120,150,220,0.18);
+}
+.apl-title i { font-style: normal; font-weight: 500; letter-spacing: 0.08em; font-size: 7.5px; color: var(--text3); }
+.apl-tile {
+  --tone: 150,170,210;
+  position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto auto;
+  column-gap: 8px; text-align: left; cursor: pointer; min-width: 0; flex: 1 1 170px;
+  padding: 8px 10px 7px; border-radius: 9px;
+  background: linear-gradient(180deg, rgba(var(--tone),0.07), rgba(var(--tone),0.02));
+  border: 1px solid rgba(var(--tone),0.22); color: var(--text);
+  transition: border-color 0.15s, transform 0.15s, background 0.15s;
+}
+.apl-tile:hover { border-color: rgba(var(--tone),0.55); transform: translateY(-1px); background: rgba(var(--tone),0.10); }
+.apl-tile:focus-visible { outline: 2px solid rgba(var(--tone),0.8); outline-offset: 1px; }
+.apl-tile.pos { --tone: 38,208,124; }
+.apl-tile.mid { --tone: 248,198,74; }
+.apl-tile.neg { --tone: 255,91,120; }
+.apl-k { grid-column: 1 / -1; font-family: 'JetBrains Mono', monospace; font-size: 8.5px; font-weight: 700; letter-spacing: 0.18em; color: var(--text3); }
+.apl-v {
+  grid-column: 1; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; line-height: 1.15;
+  color: rgb(var(--tone)); text-shadow: 0 0 16px rgba(var(--tone),0.35); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.apl-v small { font-size: 11px; font-weight: 600; color: var(--text3); text-shadow: none; margin-left: 1px; }
+.apl-s { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--text2); }
+.apl-spark, .apl-fill { grid-column: 2; grid-row: 2; align-self: center; width: 96px; height: 26px; }
+.apl-ref { stroke: rgba(255,255,255,0.16); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.apl-line { fill: none; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.apl-line.up { stroke: #6ee7a8; } .apl-line.dn { stroke: #ff8fa3; }
+.apl-dot.up { fill: #6ee7a8; } .apl-dot.dn { fill: #ff8fa3; }
+.apl-fill { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.apl-fill i { display: block; height: 100%; background: linear-gradient(90deg, rgba(var(--tone),0.6), rgb(var(--tone))); border-radius: 3px; }
+.apl-d { font-style: normal; font-weight: 700; font-size: 9px; padding: 0 4px; border-radius: 3px; }
+.apl-d.up { color: #6ee7a8; background: rgba(38,208,124,0.12); }
+.apl-d.dn { color: #ff8fa3; background: rgba(255,91,120,0.12); }
+.apl-d.flat { color: var(--text3); background: rgba(255,255,255,0.05); }
+.apl-pend { font-style: normal; color: var(--amber, #f0b428); }
+@media (max-width: 900px) { .apl-title { writing-mode: horizontal-tb; transform: none; flex-basis: 100%; border-right: 0; } }
+
+/* L3 — command bar */
+#cardContainer .a464-bar {
+  padding: 6px; gap: 6px !important;
+  background: rgba(12,17,30,0.8); border: 1px solid rgba(120,150,220,0.16); border-radius: 10px;
+}
+#cardContainer .a464-bar > button {
+  font-family: 'JetBrains Mono', monospace !important; font-size: 10.5px !important; font-weight: 700 !important;
+  letter-spacing: 0.08em !important; text-transform: uppercase;
+  padding: 6px 12px !important; border-radius: 7px !important;
+  background: rgba(255,255,255,0.04) !important; color: var(--text2) !important;
+  border: 1px solid rgba(255,255,255,0.10) !important; box-shadow: none !important;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+#cardContainer .a464-bar > button:hover:not(:disabled) { color: var(--text) !important; border-color: rgba(143,180,255,0.5) !important; background: rgba(143,180,255,0.08) !important; }
+#cardContainer .a464-bar > #archiveSettleBtn {
+  color: #041018 !important; border-color: transparent !important;
+  background: linear-gradient(135deg, #5fd3ff, #3b82f6) !important; box-shadow: 0 0 16px rgba(80,170,255,0.35) !important;
+}
+#cardContainer .a464-bar > #archiveSettleBtn:hover:not(:disabled) { color: #041018 !important; filter: brightness(1.08); }
+#cardContainer .a464-bar .a464-bar-status {
+  margin-left: auto; padding: 0 8px; font-family: 'JetBrains Mono', monospace; font-size: 10px !important; letter-spacing: 0.04em;
+}
+
+/* L4 — Per-Event */
+.best-picks-section[data-section-id="events"] .event-pct { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.evr-pct-k {
+  font-family: 'JetBrains Mono', monospace; font-size: 7.5px; font-weight: 700; letter-spacing: 0.18em;
+  color: var(--text3); text-shadow: none; margin-top: 2px;
+}
+.evr-aimeter {
+  position: relative; display: inline-block; vertical-align: middle; margin-left: 8px;
+  width: 72px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden;
+}
+.evr-aimeter::after { content: ''; position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: rgba(255,255,255,0.45); }
+.evr-aimeter i { display: block; height: 100%; border-radius: 3px; }
+.evr-aimeter.good i { background: linear-gradient(90deg, rgba(38,208,124,0.5), #26d07c); box-shadow: 0 0 6px rgba(38,208,124,0.5); }
+.evr-aimeter.mid i  { background: linear-gradient(90deg, rgba(248,198,74,0.5), #f8c64a); }
+.evr-aimeter.bad i  { background: linear-gradient(90deg, rgba(255,91,120,0.5), #ff5b78); }
+
+/* L5 — Predictor vs Posted Lines */
+.plbt-scale { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.plbt-sbar { position: relative; flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.plbt-sbar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, rgba(56,217,245,0.5), #38d9f5); box-shadow: 0 0 6px rgba(56,217,245,0.45); }
+.plbt-scale em { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text3); white-space: nowrap; }
+#cardContainer [data-section-id="line-accuracy"] .plbt-brow {
+  display: grid !important; grid-template-columns: 150px repeat(3, 170px) auto; align-items: center; gap: 8px; justify-content: start;
+}
+#cardContainer [data-section-id="line-accuracy"] .plbt-bcell { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+#cardContainer [data-section-id="line-accuracy"] .plbt-brow:hover { background: rgba(56,217,245,0.05); }
+
+/* L6 — Platform Bias */
+#cardContainer .bcs-wrap { background: rgba(255,255,255,0.025) !important; border: 1px solid rgba(181,140,255,0.16); border-radius: 10px !important; padding: 10px 12px !important; }
+.bcs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 18px; }
+#cardContainer .bcs-grid .bcs-row { margin: 0 !important; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,0.18); }
+#cardContainer .bcs-grid .bcs-bars { flex: 1; min-width: 0; }
+#cardContainer .bcs-grid .bcs-track { flex: 1; width: auto !important; }
+#cardContainer [data-section-id="bias"] .bps-chip { border: 1px solid rgba(181,140,255,0.18); background: rgba(181,140,255,0.06) !important; font-family: 'JetBrains Mono', monospace; }
+.bias-edge {
+  position: relative; flex: 0 0 110px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.06); overflow: hidden;
+}
+.bias-edge::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,0.35); }
+.bias-edge i { position: absolute; top: 0; bottom: 0; }
+.bias-edge i.pos { background: #26d07c; border-radius: 0 3px 3px 0; }
+.bias-edge i.neg { background: #ff5b78; border-radius: 3px 0 0 3px; }
+
+/* L7 — hit-rate boards: the row was ~64px tall to carry two lines of text */
+#cardContainer [data-dgrp="hit-rates"] .best-pick-row { padding-top: 6px !important; padding-bottom: 6px !important; min-height: 0 !important; }
+#cardContainer [data-dgrp="hit-rates"] .best-pick-row + .best-pick-row { margin-top: 4px !important; }
+#cardContainer [data-dgrp="hit-rates"] .best-pick-line { font-size: 13px !important; padding: 3px 9px !important; }
+
+/* L8 — an empty stat card states why */
+#cardContainer .archive-stat-badge.archive-stat-empty { border-style: dashed !important; background: transparent !important; opacity: 0.7 !important; }
+.asb-none { font-family: 'JetBrains Mono', monospace; font-size: 8.5px; color: var(--text3); letter-spacing: 0.04em; white-space: nowrap; }
+
+/* L10 — four sections drew their content flush against the section border
+   (the 82/100 score sat 5px from the edge). Same inset as the rest. */
+#cardContainer .best-picks-section:is([data-section-id="line-accuracy"], [data-section-id="calibration"], [data-section-id="bias"], [data-section-id="grading"]) > .section-body { padding: 4px 14px 12px !important; box-sizing: border-box; }
+
+/* L9 — Calibration Curve. The legend's swatches were drawn on .cal-key-*::before
+   while the markup puts those classes on an inner <i>, so the key rendered as
+   three bare words. The board row stretches to the chart's width. */
+#cardContainer .cal-key::before { content: none; }
+.cal-key > i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; }
+.cal-key > i.cal-key-pred   { border: 1px dashed rgba(125,145,190,0.8); }
+.cal-key > i.cal-key-actual { background: linear-gradient(180deg, #2fe08c, #1fa865); }
+.cal-key > i.cal-key-be     { height: 0; border-top: 1px dashed rgba(248,198,74,0.9); border-radius: 0; width: 14px; }
+#cardContainer [data-section-id="calibration"] .cal-board-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
 /* ── GLOW-UP 465: the lean panels ─────────────────────────────────────────
    "Leans, the play" in the expanded card. Display only.
    L1  book lines are chips, not prose; books with no line are left out, and a
        book that disagrees with the rest is marked (TS).
    L2  every panel carries the same direction badge; SS and TD had none (TS).
-   L3  a panel with a side has a green or red edge; a pass is dimmed and sorts
-       after the leans, so the plays are read first.
+   L3  a panel with a side has a green or red edge, and a pass sorts after the
+       leans, so the plays are read first.
    L4  the verdict splits into its call and its reason (TS).
    L5  the over-only / more-only warnings are one compact line each.
-   L6  NO LEAN verdicts and the no-read notes are muted.
+   L6  NO LEAN verdicts read quieter than a called side.
    L7  short panels no longer stretch to their neighbour's height. */
 
 /* L3 + L7: order and state */
@@ -44454,9 +44651,6 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
 .detail-leans-section > .lean-panel.lp-none { order: 1; }
 .detail-leans-section > .lean-panel.lp-over  { box-shadow: inset 3px 0 0 var(--green); }
 .detail-leans-section > .lean-panel.lp-under { box-shadow: inset 3px 0 0 var(--red); }
-.detail-leans-section > .lean-panel.lp-none  { filter: saturate(0.55) brightness(0.82); transition: filter 0.15s ease; }
-.detail-leans-section > .lean-panel.lp-none:hover,
-.detail-leans-section > .lean-panel.lp-none:focus-within { filter: none; }
 
 /* L1: title row */
 .lean-panel > .detail-panel-title { row-gap: 6px; }
@@ -44521,16 +44715,12 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
 
 /* L6: passes read quieter */
 .fighter-row .detail-leans-section > .lean-panel.lp-none > .lean-verdict {
-  border-color: rgba(255, 255, 255, 0.12) !important;
-  background: rgba(255, 255, 255, 0.02) !important;
-  color: var(--text2) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
 }
 .fighter-row .detail-leans-section > .lean-panel.lp-none > .lean-verdict > .lp-vhead { font-weight: 700; }
 .lean-panel > .ctrl-noplay { font-size: 8.5px; opacity: 0.85; }
 
-@media (prefers-reduced-motion: reduce) {
-  .detail-leans-section > .lean-panel.lp-none { transition: none; }
-}
 
 </style>
 </head>
