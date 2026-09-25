@@ -741,7 +741,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 // v49: FP moneyline shade K 25 → 30 with history (debut 50, cap 15 unchanged) — first
 //      v47 card ran favourites 10 FP under underdogs vs the posted line; the replay's
 //      gap crosses zero near 34. See PropLinePredictorService.FP_ML_SHADE_K_HISTORY.
-export const MODEL_VERSION = 49;
+// v50: Best Picks candidate selection — a fighter's raw-conf winner can be displaced
+//      by a same-direction candidate whose CALIBRATED win is 2+ pts higher, when both
+//      own their calibration curve (fp/ss/td/ft). Raw conf is not one scale across
+//      stat families: TD raw 89 → 64%, SS raw 87 → 78% (Ricky Simon, 2026-09-24).
+export const MODEL_VERSION = 50;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;

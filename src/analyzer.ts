@@ -10178,13 +10178,50 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     return usable;
   };
 
-  const sortCandidates = (candidates: EffectiveLean[]): void => {
+  // ── MODEL v50 · choose between a fighter's own candidates on CALIBRATED win ──
+  // The raw sort below compares `conf` ACROSS stat families, but raw conf is not
+  // on one scale: the board's own recalibration turns Ricky Simon's TD 89 into a
+  // 64% WIN and his SS 87 into 78% (EV +28% vs +56%). The raw sort picked TD, and
+  // because the two raw numbers sat within 2 points, live line updates flipped
+  // the #1 OVER between them across reloads (2026-09-24 trace, both states seen
+  // in the same minute). Raoni Barcelos showed the same shape (TD raw 82 → 64%
+  // vs SS raw 77 → 78%). Note the tie-break below reads `ev`, which no lean
+  // sets — it has always been 0 − 0.
+  //
+  // So after the raw sort, the raw winner can be displaced by a same-fighter,
+  // same-direction candidate whose CALIBRATED win (evWinProb — the WIN % the
+  // row shows and EV is priced from) is at least CAL_OVERRIDE_MIN points higher.
+  // Guards, each deliberate:
+  //   · both must own their calibration curve (hasOwnRecalibration). CTRL, R1
+  //     SS, KD and KO/SUB borrow FP's curve; letting borrowed calibration win
+  //     would favour exactly the sources with the least evidence (Brady
+  //     Hiestand's CTRL 80 would have beaten his TD on FP's history).
+  //   · a raw winner WITHOUT its own curve is left alone (no cross-scale call).
+  //   · the 2-point margin keeps near-equal calibrated reads from churning.
+  const CAL_OVERRIDE_MIN = 2;
+  const sortCandidates = (f: AnalyzerFighter, candidates: EffectiveLean[]): void => {
     candidates.sort((a, b) => {
       const bScore = (b.conf || 0) + sourceBonus(b._source);
       const aScore = (a.conf || 0) + sourceBonus(a._source);
       if (bScore !== aScore) return bScore - aScore;
       return (b.ev || 0) - (a.ev || 0);
     });
+    const top = candidates[0];
+    if (!top || !hasOwnRecalibration(top._source)) return;
+    const topP = computeDetailedEV(f, top)?.prob;
+    if (topP == null) return;
+    let best = top;
+    let bestP = topP;
+    for (const c of candidates.slice(1)) {
+      if (!hasOwnRecalibration(c._source)) continue;
+      const p = computeDetailedEV(f, c)?.prob;
+      if (p != null && p > bestP) { best = c; bestP = p; }
+    }
+    if (best !== top && (bestP - topP) * 100 >= CAL_OVERRIDE_MIN) {
+      candidates.splice(candidates.indexOf(best), 1);
+      candidates.unshift(best);
+      debugLog(`Best Picks v50: ${f.name} ${top.lean} — ${best._source} (${Math.round(bestP * 100)}% calibrated) over ${top._source} (raw ${top.conf}, ${Math.round(topP * 100)}% calibrated)`);
+    }
   };
 
   const getBestPickLean = (f: AnalyzerFighter): EffectiveLean => {
@@ -10198,7 +10235,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       return fallback;
     }
 
-    sortCandidates(candidates);
+    sortCandidates(f, candidates);
     const selected = candidates[0];
     bestPickLeanCache.set(f.name, selected);
     return selected;
@@ -10212,7 +10249,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     if (cached) return cached;
     const candidates = collectLeanCandidates(f).filter(c => c.lean === dir);
     if (!candidates.length) return null;
-    sortCandidates(candidates);
+    sortCandidates(f, candidates);
     bestPickLeanByDir.set(cacheKey, candidates[0]);
     {
       // TRACE (see bpTraceRun): everything that feeds this choice, as the render saw it.
@@ -23309,6 +23346,21 @@ function snapshotDisplayConf(pick: Record<string, any>): number {
 function snapshotUsesDisplayedConf(pick: Record<string, any>): boolean {
   const shown = Number(pick?.displayedConfidence);
   return Number.isFinite(shown) && shown > 0;
+}
+
+/** MODEL v50 — true only when `source` is calibrated against ITS OWN settled
+ *  results. getRecalibratedConfidence maps ss/td/ft to their own type curves and
+ *  sends EVERY other source (fp, but also ctrl, ss_r1, kd, ko, sub) to the Fantasy
+ *  curve — so a "recalibrated" CTRL is really FP's history applied to CTRL.
+ *  Comparing calibrated numbers across sources is only fair between sources that
+ *  own their curve: fp (Fantasy is its own), ss, td, ft — and only when that
+ *  curve actually exists (2+ buckets), since a missing type curve falls back to
+ *  the global map. */
+function hasOwnRecalibration(source?: LeanSource): boolean {
+  const typeKey = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FightTime' : source === 'fp' ? 'Fantasy' : null;
+  if (!typeKey || !_recalibrationMap || _recalibrationMap.size < 2) return false;
+  const m = _recalibrationByType[typeKey];
+  return !!m && m.size >= 2;
 }
 
 function getRecalibratedConfidence(rawConf: number, source?: LeanSource): number | null {
