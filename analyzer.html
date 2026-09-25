@@ -43421,6 +43421,72 @@ body.bp-focus .bp-since { display: none !important; }
    its low-n columns, so one convention covers both. */
 .cal-bcell.thin { opacity: 0.55; border-style: dashed; }
 
+/* ═══ GLOW-UP 449 · BEST PICKS TEN-LEVEL PASS — room for the rail (2026-09-24) ═══
+   The user keeps the ONE-LINE rail (448's wrap was reverted on sight), so every
+   level here buys the rail width or stops wasting it, and none adds height.
+   Previewed live as a toggle panel in the user's Chrome at 1707px before any of
+   it was written: all ten on, one line held, Δ / CHECK LINE / price / BOOK ONLY
+   back in view. L3 L4 L5 L7 are in the row builder (src/analyzer.ts). */
+
+/* L1 — the rail gets the name column's slack. Was `26px 34px 1fr auto auto`:
+   the name took every spare pixel after "vs Opponent" while the rail, an
+   `auto` track under overflow, was squeezed to ~200px. Now they split evenly.
+   (0,4,0) over GLOW-UP 5's (0,3,0). */
+.best-picks-grid .best-picks-section .best-pick-row:has(.bp-avatar) {
+  grid-template-columns: 26px 34px minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+.best-picks-grid .best-pick-row:has(.bp-avatar) > div:nth-child(3),
+.best-picks-grid .best-pick-row .best-pick-meta { min-width: 0; }
+/* The narrower name cell must shorten the OPPONENT first, then the name, and
+   never cut into ★ TOP PICK — plain ellipsis clipped the badge and left its
+   ⚠N floating. Hence the name is its own span (bp-name-txt) in COMPACT. */
+body.bp-compact .best-pick-row .best-pick-name { display: flex; align-items: center; column-gap: 5px; min-width: 0; }
+body.bp-compact .best-pick-name > .bp-name-txt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.bp-compact .best-pick-name > .bp-vs { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.bp-compact .best-pick-name > :is(.bp-top-pick, .bp-badge-extra, .bp-badge-more) { flex-shrink: 0; margin-left: 0; }
+
+/* L2 — the columns use their full cell. A shared rule insets every
+   .best-picks-section by --space-6 each side; that is right for the panels
+   below and wrong for the two columns, which already sit in a gapped grid. */
+.best-picks-grid > .best-picks-section { margin-left: 0; margin-right: 0; }
+
+/* L5 — side/book chip floors fitted to the widest label in the column (TS sets
+   --bpt-ch / --bpp-ch). Measured: 9px / 8.5px JetBrains Mono, letter-spacing
+   0.08em / 0.04em, 8px padding + ~0.7px borders → "UNDER · R1 SS" = 96.9px =
+   13 × (1ch + 0.08em) + 17.3px exactly. (0,4,0) over 322's (0,2,0). */
+.best-picks-grid .best-pick-row .best-pick-meta > .best-pick-type     { min-width: calc(var(--bpt-ch, 0) * (1ch + 0.08em) + 18px); }
+.best-picks-grid .best-pick-row .best-pick-meta > .best-pick-platform { min-width: calc(var(--bpp-ch, 0) * (1ch + 0.04em) + 18px); }
+
+/* L6 — a fade at the rail's right edge ONLY while chips are hidden past it.
+   A scroll-driven animation on the rail's own inline scroll: with nothing to
+   scroll the timeline is inactive, --bp-fade stays 0 and the mask is a no-op;
+   scrolled to the end it eases back to 0 so the last chip reads clean. */
+@property --bp-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes bp-rail-fade { from { --bp-fade: 28px; } to { --bp-fade: 0px; } }
+.best-picks-grid .best-pick-row .best-pick-meta {
+  animation: bp-rail-fade linear both;
+  animation-timeline: scroll(self inline);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--bp-fade)), transparent);
+          mask-image: linear-gradient(to right, #000 calc(100% - var(--bp-fade)), transparent);
+}
+
+/* L8 — WIN / EV labels were 6.5px in --text3: present, not readable. */
+.best-picks-grid .best-pick-row .bp-hs-label { font-size: 7.5px; color: var(--text2); }
+
+/* L9 — ranks past the gold top group nearly vanished: --text3 from
+   `:has(.bp-avatar):nth-child(n+5)` (0,5,0) AND opacity 0.55 from
+   `.tier-low .best-pick-rank` (0,4,0), stacked. Same nth-child(n+5) scope at
+   (0,6,0), so the gold top group (nth-child(-n+4)) is never touched. */
+.best-picks-grid .best-picks-section .best-pick-row:has(.bp-avatar):nth-child(n+5) .best-pick-rank { color: var(--text2); opacity: 1; }
+
+/* L10 — the header's secondary readouts (avg %, ⇅ move split, avg Δ) wore the
+   same box as the HIGH/MED/LOW tallies. Boxes off; colour stays, so a warn or
+   opposed avg Δ (excluded here) and a red ⇅ still read as signals. */
+.best-picks-grid .best-picks-header :is(.bph-avg, .bph-move, .bph-avgd:not(.warn):not(.opposed)) {
+  border-color: transparent; background: none; box-shadow: none;
+  padding-left: 2px; padding-right: 2px;
+}
+
 </style>
 </head>
 <body>

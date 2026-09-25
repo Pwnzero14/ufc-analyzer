@@ -10606,6 +10606,12 @@ function renderBestPicks(container, renderSeq = 0) {
             bestPickReasonCache.clear();
             const tierCounts = { High: 0, Med: 0, Low: 0 };
             const confVals = [];
+            // GLOW-UP 449 L5 — the side and book chips held a column with a fixed 104px
+            // floor (322), which left ~60px of empty chip on every FP row and pushed the
+            // rail's own chips out of view. The floor is now the WIDEST label actually in
+            // this column, counted in characters (both chips are JetBrains Mono, so a
+            // character count is a width) and handed to CSS as --bpt-ch / --bpp-ch.
+            let bpTypeCh = 0, bpPlatCh = 0;
             const rows = fighters.map((f, i) => {
                 const el = getBestPickLeanForDir(f, type) || getBestPickLean(f);
                 // For SS/TD/FT/CTRL: override the displayed line with the easiest one
@@ -10692,7 +10698,12 @@ function renderBestPicks(container, renderSeq = 0) {
                     ? `<div class="bp-ev-split" title="${tier.label.toUpperCase()} tier grades signal strength and sample depth; EV prices the calibrated ${Math.round(evd.prob * 100)}% hit probability against the ${evd.isAssumedVig ? 'assumed -110' : 'posted'} odds. Strong directional lean, but the price doesn't clear breakeven — fine as a pick-em leg, not a value play.">LEAN ✓ · VALUE ✗</div>`
                     : '';
                 // Brighten the key numbers in the reason (projection + edge vs line)
+                // GLOW-UP 449 L7 — the reason line opened by repeating the side chip and the
+                // number box ("TD OVER 1.5 (proj 1.4) — Duration-…"), so on a one-line row
+                // the actual reason was cut after a word. The echo is dropped from what is
+                // DRAWN only; `reason` itself (the tooltip, projOpposesLean) is untouched.
                 const reasonHtml = reason
+                    .replace(/^\s*(?:[A-Z0-9_]+\s+)?(?:OVER|UNDER)\s+(?:[A-Z0-9]+\s+)?[\d.]+m?\s+(?=\()/, '')
                     .replace(/\(proj ([\d.]+)\)/, '(proj <b class="bpr-key">$1</b>)')
                     .replace(/\(avg ([\d.]+m?)\)/, '(avg <b class="bpr-key">$1</b>)')
                     .replace(/by ([\d.]+m?)/, 'by <b class="bpr-key">$1</b>')
@@ -11081,10 +11092,21 @@ function renderBestPicks(container, renderSeq = 0) {
                 const edgeChip = (bpEdge != null && bpProj != null)
                     ? `<span class="bp-edge ${bpEdge > 0 ? 'pos' : bpEdge < 0 ? 'neg' : 'flat'}" title="Model projection ${bpProj.toFixed(1)} vs the ${line} line you'd enter — a ${Math.abs(bpEdge).toFixed(1)} gap on the ${bpEdge >= 0 ? (el.lean || '').toUpperCase() : 'opposite'} side. This is how far the model disagrees with the book: a bigger gap is a bigger claimed edge, and also the place the model is furthest from the market.">Δ <b>${bpEdge > 0 ? '+' : ''}${bpEdge.toFixed(1)}</b></span>`
                     : '';
+                // GLOW-UP 449 L3/L4 — the side chip read "OVER (TD line)" and the book chip
+                // "Pick6 1.5" beside a number box already saying 1.5. Now "OVER · TD" and
+                // "Pick6"; the book keeps its line only when it DIFFERS from the box, and
+                // the full label stays in the chip's tooltip.
+                const bpStatShort = (el._label || '').replace(/[()]/g, '').replace(/\s*line\s*$/i, '').trim();
+                const bpPlatFull = formatSourcePlatformLabel(f, el._source, displayPlatform);
+                const bpPlatShort = line != null && bpPlatFull.endsWith(` ${line}`)
+                    ? bpPlatFull.slice(0, -String(line).length).trim()
+                    : bpPlatFull;
+                bpTypeCh = Math.max(bpTypeCh, type.length + (bpStatShort ? 3 + bpStatShort.length : 0));
+                bpPlatCh = Math.max(bpPlatCh, bpPlatShort.length);
                 return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
         <div class="best-pick-rank">#${i + 1}</div>
         <div class="bp-avatar"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></div>
-        <div><div class="best-pick-name">${prettyName(f.name)}${topPickBadge}${vsTag}${(() => {
+        <div><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${(() => {
                     // ── GLOW-UP 309c · the badge stack was 74% of the row ────────────────
                     // MEASURED at 100% zoom on the live board: nameLine averaged 84px of a
                     // 114px row and wrapped on 16 of 16 rows. The earlier reading that said
@@ -11107,9 +11129,9 @@ function renderBestPicks(container, renderSeq = 0) {
                         + `<span class="bp-badge-more" title="${extras.length} more badge${extras.length === 1 ? '' : 's'} on this pick, collapsed by COMPACT to hold the row to one line: ${plain.replace(/"/g, '&quot;')}. Turn COMPACT off to see them inline.">⋯${extras.length}</span>`;
                 })()}</div><div class="best-pick-reason" title="${reason.replace(/"/g, '&quot;')}">${reasonHtml}</div>${factorChips}</div>
         <div class="best-pick-meta">
-          <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}">${type.toUpperCase()}${el._label ? `<i class="bpt-stat">${el._label}</i>` : ''}</span>
+          <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}">${type.toUpperCase()}${bpStatShort ? `<i class="bpt-stat"> · ${bpStatShort}</i>` : ''}</span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}">${formatSourcePlatformLabel(f, el._source, displayPlatform)}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -11223,7 +11245,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 }).join('');
                 return `<div class="bph-archive" title="Confidence adjustments applied to this column from settled archive results">${chips}</div>`;
             })();
-            return `<div class="best-picks-section ${typeClass}"><div class="best-picks-header"><span class="best-picks-title">${icon} ${title}</span>${headerStats}<span class="best-picks-count">${fighters.length} picks</span></div>${archiveChips}${rows}</div>`;
+            return `<div class="best-picks-section ${typeClass}" style="--bpt-ch:${bpTypeCh};--bpp-ch:${bpPlatCh}"><div class="best-picks-header"><span class="best-picks-title">${icon} ${title}</span>${headerStats}<span class="best-picks-count">${fighters.length} picks</span></div>${archiveChips}${rows}</div>`;
         }
         // GLOW-UP 167: controls render whenever the board has picks; the grid draws
         // the filtered view. A filter that empties the view gets its own message
