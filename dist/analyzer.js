@@ -24436,18 +24436,46 @@ function ensureBoardRecalibration(archiveRows, boardSnaps) {
     if (_boardRecal)
         debugLog(`Board recalibration: n=${_boardRecal.n} base=${_boardRecal.base.toFixed(1)}% sources=${Object.keys(_boardRecal.bySource).join(',')}`);
 }
+/** The board's measured overclaim against the lean map, in points: mean over graded
+ *  board picks of (hit ? 100 : 0) − leanMap(raw conf). null until the board has
+ *  BOARD_RECAL_MIN_N graded picks and the lean map is ready. Cached per map/history.
+ *
+ *  WHY A SHIFT AND NOT THE BOARD CURVE (2026-09-25, `__boardCalibGrid()` on 270 graded
+ *  picks / 10 events, each event scored by a fit that never saw it):
+ *      lean map − shift        Brier 0.2471 · claims 48% vs 49% hit · raw70+ 59% vs 61%
+ *      best board-curve fit    Brier 0.2510 · claims 48%            · raw70+ 54% vs 61%
+ *      lean map (pre-v51)      Brier 0.2549 · claims 58%            · raw70+ 69% vs 61%
+ *      flat base rate          ≈0.250
+ *  The board curve fixed the level but flattened the only real signal (raw 72+ hits
+ *  ~61%, everything below ~45%); the lean map's SHAPE is right and its LEVEL is ~9
+ *  points high on the board. Only the shift beats a flat base rate. The per-side shift
+ *  scored 0.2494 — no gain from splitting over/under on this sample. */
+let _boardShiftCache = null;
+function boardLeanShift() {
+    if (_boardShiftCache && _boardShiftCache.map === _recalibrationMap && _boardShiftCache.rows === _boardGraded)
+        return _boardShiftCache.shift;
+    let shift = null;
+    if (_boardGraded.length >= BOARD_RECAL_MIN_N && isRecalibrationReady()) {
+        const sum = _boardGraded.reduce((s, r) => s + (r.isHit ? 100 : 0) - (getRecalibratedConfidence(r.conf, r.source) ?? r.conf), 0);
+        shift = sum / _boardGraded.length;
+    }
+    _boardShiftCache = { map: _recalibrationMap, rows: _boardGraded, shift };
+    return shift;
+}
 /** Win probability for a pick AS THE BOARD SHOWS IT — evWinProb's pipeline (CLV
- *  boost → calibration) with the board's own map in place of the lean map. Falls
- *  back to evWinProb until the board has BOARD_RECAL_MIN_N graded picks. */
+ *  boost → lean-map calibration) plus the board's measured shift (boardLeanShift).
+ *  Falls back to evWinProb until the shift exists. */
 function boardWinProb(f, el) {
-    if (!_boardRecal || (el.lean !== 'over' && el.lean !== 'under'))
+    const shift = boardLeanShift();
+    if (shift == null || (el.lean !== 'over' && el.lean !== 'under'))
         return evWinProb(f, el);
     const raw = el.conf || 0;
     if (raw <= 0)
         return { p: 0, recalibrated: false };
     const clv = getClvBoost(f, el);
     const boosted = clv ? Math.max(25, Math.min(90, raw + clv.delta)) : raw;
-    return { p: Math.round(boardRecalAt(_boardRecal, boosted, el._source || 'fp', el.lean)) / 100, recalibrated: true };
+    const lean = getRecalibratedConfidence(boosted, el._source) ?? boosted;
+    return { p: Math.round(Math.max(1, Math.min(99, lean + shift))) / 100, recalibrated: true };
 }
 /** Console: `__boardCalibGrid()` — scores alternative settings leave-one-event-out
  *  on the real history, best Brier first. `lean map` is what shipped before v51;
@@ -24518,14 +24546,16 @@ window.__boardCalib = () => {
     if (!rows.length)
         return 'no graded board picks yet — open AI BEST PICKS once, then rerun';
     const events = Array.from(new Set(rows.map(r => r.eventKey)));
+    const leanOf = (r) => getRecalibratedConfidence(r.conf, r.source) ?? r.conf;
     const loeo = new Map();
     for (const ev of events) {
-        const map = fitBoardRecal(rows.filter(r => r.eventKey !== ev));
+        // Live method (boardLeanShift), fitted without this event.
+        const train = rows.filter(r => r.eventKey !== ev);
+        const shift = train.reduce((s, r) => s + (r.isHit ? 100 : 0) - leanOf(r), 0) / Math.max(1, train.length);
         for (const r of rows)
             if (r.eventKey === ev)
-                loeo.set(r, map ? boardRecalAt(map, r.conf, r.source, r.lean) : r.conf);
+                loeo.set(r, Math.max(1, Math.min(99, leanOf(r) + shift)));
     }
-    const leanOf = (r) => getRecalibratedConfidence(r.conf, r.source) ?? r.conf;
     const add = (m, k, r) => {
         const a = m.get(k) || { n: 0, hit: 0, raw: 0, lean: 0, board: 0, bRaw: 0, bLean: 0, bBoard: 0 };
         const y = r.isHit ? 1 : 0, pr = r.conf / 100, pl = leanOf(r) / 100, pb = loeo.get(r) / 100;
@@ -24555,10 +24585,9 @@ window.__boardCalib = () => {
     console.log('Board calibration — by source and direction');
     console.table(fmt(bySrc));
     console.table(fmt(all));
-    if (_boardRecal)
-        console.log('Live board map:', JSON.parse(JSON.stringify(_boardRecal)));
+    console.log(`Live board shift: ${boardLeanShift()?.toFixed(1) ?? 'n/a'} pts on the lean map`);
     const a = all.get('ALL');
-    return `${a.n} graded picks over ${events.length} events · hit ${Math.round(a.hit / a.n * 100)}% · lean map claimed ${Math.round(a.lean / a.n * 100)}% (Brier ${(a.bLean / a.n).toFixed(3)}) · board map ${Math.round(a.board / a.n * 100)}% held-out (Brier ${(a.bBoard / a.n).toFixed(3)})`;
+    return `${a.n} graded picks over ${events.length} events · hit ${Math.round(a.hit / a.n * 100)}% · lean map claimed ${Math.round(a.lean / a.n * 100)}% (Brier ${(a.bLean / a.n).toFixed(3)}) · board (lean − shift) ${Math.round(a.board / a.n * 100)}% held-out (Brier ${(a.bBoard / a.n).toFixed(3)})`;
 };
 // ── Calibration Panel (dedicated tab) ────────────────────────────────────────
 async function renderCalibrationPanel(container) {
