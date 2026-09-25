@@ -45761,6 +45761,120 @@ html::before {
   .qa-panel .qa-verdict.qa-verdict-err,
   .learning-diagnostics-strip .ld-drilldown-content::after { animation: none !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 473: Line Movers, lit
+   Display only. Layout, colours and data are unchanged; this layers light
+   and motion on the existing panel.
+   V1 header: title glint and a running light along its bottom edge.
+   V2 rows: the direction rail lights up, a light sweep on hover.
+   V3 delta chips and sparklines: chip glow, line draws in, end point pings.
+   V4 command strip: counts light up on hover, STEAM breathes.
+   ═══════════════════════════════════════════════════════════════════════ */
+#lineMovementSummary .movement-summary-header { position: relative; }
+#lineMovementSummary .movement-summary-title {
+  background: linear-gradient(100deg, rgba(248,198,74,.95) 40%, #fff6d8 50%, rgba(248,198,74,.95) 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(248,198,74,.35));
+  animation: mv473-glint 6s ease-in-out infinite;
+}
+@keyframes mv473-glint {
+  0%, 70% { background-position: 100% 0; }
+  100%    { background-position: 0 0; }
+}
+#lineMovementSummary .movement-summary-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0;
+  width: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(248,198,74,.9), transparent);
+  box-shadow: 0 0 6px rgba(248,198,74,.6);
+  animation: mv473-run 8s linear infinite;
+  pointer-events: none;
+}
+@keyframes mv473-run { from { transform: translateX(-100%); } to { transform: translateX(660%); } }
+
+/* V2: rows */
+#lineMovementSummary .movement-summary-row {
+  --mv-c: 0, 232, 122;
+  position: relative;
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+#lineMovementSummary .movement-summary-row.drop { --mv-c: 255, 88, 120; }
+#lineMovementSummary .movement-summary-row::before {
+  content: '';
+  position: absolute;
+  left: -2px; top: 3px; bottom: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--mv-c));
+  box-shadow: 0 0 8px rgba(var(--mv-c), .75);
+  opacity: .55;
+  transition: opacity .2s ease;
+  pointer-events: none;
+}
+#lineMovementSummary .movement-summary-row::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(var(--mv-c), .10), transparent 45%);
+  opacity: 0;
+  transition: opacity .25s ease;
+  pointer-events: none;
+}
+#lineMovementSummary .movement-summary-row:hover::before { opacity: 1; }
+#lineMovementSummary .movement-summary-row:hover::after { opacity: 1; }
+#lineMovementSummary .movement-summary-row:hover .movement-summary-fighter { color: #fff; text-shadow: 0 0 10px rgba(var(--mv-c), .45); }
+
+/* V3: delta chips and sparklines */
+#lineMovementSummary .movement-summary-delta {
+  box-shadow: 0 0 10px rgba(var(--mv-c), .28), inset 0 0 6px rgba(var(--mv-c), .12);
+  text-shadow: 0 0 8px rgba(var(--mv-c), .55);
+}
+#lineMovementSummary .movement-summary-spark polyline {
+  stroke-dasharray: 140;
+  stroke-dashoffset: 140;
+  filter: drop-shadow(0 0 2px rgba(var(--mv-c), .8));
+  animation: mv473-draw 1.1s cubic-bezier(.2,.8,.2,1) .15s forwards;
+}
+#lineMovementSummary .movement-summary-spark svg { overflow: visible; }
+#lineMovementSummary .movement-summary-spark circle:last-of-type {
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 3px rgba(var(--mv-c), .9));
+  animation: mv473-ping 2.8s ease-out 1.3s infinite;
+}
+@keyframes mv473-draw { to { stroke-dashoffset: 0; } }
+@keyframes mv473-ping {
+  0%   { transform: scale(1); }
+  15%  { transform: scale(1.9); }
+  40%, 100% { transform: scale(1); }
+}
+
+/* V4: command strip */
+#lineMovementSummary .mvs-stat { transition: box-shadow .2s ease, border-color .2s ease; }
+#lineMovementSummary .mvs-stat:not(.none):hover {
+  box-shadow: 0 0 12px rgba(248,198,74,.25);
+  border-color: rgba(248,198,74,.45);
+}
+#lineMovementSummary .mvs-stat.mvs-c-rise b  { text-shadow: 0 0 8px rgba(0,232,122,.55); }
+#lineMovementSummary .mvs-stat.mvs-c-drop b  { text-shadow: 0 0 8px rgba(255,88,120,.55); }
+#lineMovementSummary .mvs-stat.mvs-c-steam:not(.none) { animation: mv473-breathe 3s ease-in-out infinite; }
+@keyframes mv473-breathe {
+  0%, 100% { box-shadow: 0 0 0 rgba(255,122,69,0); }
+  50%      { box-shadow: 0 0 12px rgba(255,122,69,.35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #lineMovementSummary .movement-summary-title,
+  #lineMovementSummary .movement-summary-header::after,
+  #lineMovementSummary .movement-summary-spark circle:last-of-type,
+  #lineMovementSummary .mvs-stat.mvs-c-steam { animation: none !important; }
+  #lineMovementSummary .movement-summary-spark polyline { animation: none !important; stroke-dashoffset: 0; }
+}
 </style>
 </head>
 <body>
