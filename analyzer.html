@@ -43685,6 +43685,73 @@ body.bp-compact .bp-top-pick .bp-tp-txt { display: none; }
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 
+/* ═══ GLOW-UP 454 · BEST PICKS HUD III — frame, glyph, prompt ═════════════════
+   Third HUD set, previewed live. Nine of ten shipped: the tenth (│ dividers
+   between header readouts) widened the UNDERS header past its width on the
+   live board — title wrapped to two lines, tallies stacked, and the whole
+   column dropped ~20px out of line with OVERS. Held back for a fixed preview. */
+
+/* L1 — HUD brackets on each whole column. `.bph-archive` is unpositioned, so
+   its absolute ::before resolves against the section (position: relative),
+   and the column needs no free pseudo of its own. --sc is 452's direction hue. */
+.best-picks-grid .bph-archive::before {
+  content: ''; position: absolute; inset: 3px; pointer-events: none; z-index: 3;
+  background:
+    linear-gradient(var(--sc), var(--sc)) 0 0 / 14px 2px no-repeat,
+    linear-gradient(var(--sc), var(--sc)) 0 0 / 2px 14px no-repeat,
+    linear-gradient(var(--sc), var(--sc)) 100% 0 / 14px 2px no-repeat,
+    linear-gradient(var(--sc), var(--sc)) 100% 0 / 2px 14px no-repeat,
+    linear-gradient(var(--sc), var(--sc)) 0 100% / 14px 2px no-repeat,
+    linear-gradient(var(--sc), var(--sc)) 0 100% / 2px 14px no-repeat,
+    linear-gradient(var(--sc), var(--sc)) 100% 100% / 14px 2px no-repeat,
+    linear-gradient(var(--sc), var(--sc)) 100% 100% / 2px 14px no-repeat;
+}
+
+/* L2 — ▲/▼ leads the side chip. The glyph is two characters wide, so 449's
+   character-count floor takes +2 or the shorter "UNDER" chips fall out of line
+   with "UNDER · SS". Same selector as 449 L5; this one wins on source order. */
+.best-picks-grid .best-pick-type.over::before  { content: '▲ '; font-size: 0.9em; }
+.best-picks-grid .best-pick-type.under::before { content: '▼ '; font-size: 0.9em; }
+.best-picks-grid .best-pick-row .best-pick-meta > .best-pick-type { min-width: calc((var(--bpt-ch, 0) + 2) * (1ch + 0.08em) + 18px); }
+
+/* L4 — WIN / EV labels as inverse micro-tags. */
+.best-picks-grid .bp-hs-label {
+  background: color-mix(in srgb, var(--text2) 16%, transparent);
+  padding: 0 3px; border-radius: 1px; letter-spacing: 0.14em;
+}
+
+/* L5 — a › prompt leads each reason line, in the column's hue. */
+.best-picks-grid .best-pick-reason::before { content: '› '; color: var(--sc, var(--text2)); font-weight: 700; }
+
+/* L6 — the segmented meter charges left → right (a second mask on the fill;
+   452's segment mask sits on the track, so the two compose). */
+.best-picks-grid .best-pick-conf > i {
+  -webkit-mask: linear-gradient(90deg, rgba(0,0,0,0.35), #000);
+          mask: linear-gradient(90deg, rgba(0,0,0,0.35), #000);
+}
+
+/* L7 — rank tag gets a notch in its row's tier colour (452's --rt). */
+.best-picks-grid .best-pick-rank { box-shadow: inset 2px 0 0 var(--rt, var(--text3)) !important; }
+
+/* L8 — the hovered row's chip rail powers up (hover-only filter). */
+.best-picks-grid .best-pick-meta { transition: filter 0.18s ease; }
+.best-picks-grid .best-pick-row:hover .best-pick-meta { filter: brightness(1.3) saturate(1.2); }
+
+/* L9 — ★ fires a lock-on ring twice when the board renders, then stops. Two
+   elements, finite iteration count — not a standing animation. */
+@keyframes bp-hud-lock {
+  0%   { box-shadow: 0 0 0 0 rgba(248,198,74,0.7); }
+  100% { box-shadow: 0 0 0 9px rgba(248,198,74,0); }
+}
+.best-picks-grid .bp-top-pick { animation: bp-hud-lock 0.9s ease-out 2; }
+
+/* L10 — MY SLATE tray and "Considered but cut" chamfered like the BOARD bar. */
+.bp-slate-tray,
+.best-picks-section.bp-nearmiss {
+  border-radius: 0 !important;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
 </style>
 </head>
 <body>
