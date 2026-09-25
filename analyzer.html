@@ -45982,6 +45982,104 @@ html::before {
   #myPositions .movement-summary-header::after,
   #myPositions .mp-middle.wide::after { animation: none !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 475: slate header and fight dividers, lit
+   Display only. Layout and data unchanged; light and motion layered on.
+   S1 slate header: lit top edge, title glint, glowing count and EV,
+      a running light along the bottom, filter chips light on hover.
+   S2 fight dividers: the rules fade into the badge and carry a light
+      travelling toward it; badges get a lit ring in their slot colour
+      (gold main event, cyan co-main, slate main card / prelims).
+   ═══════════════════════════════════════════════════════════════════════ */
+#cardContainer > .slate-cmd-header { position: relative; }
+#cardContainer > .slate-cmd-header::before {
+  content: '';
+  position: absolute;
+  top: -1px; left: 24px; right: 24px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(248,198,74,.85) 30%, rgba(86,195,255,.7) 70%, transparent);
+  box-shadow: 0 0 8px rgba(248,198,74,.45);
+  pointer-events: none;
+}
+#cardContainer > .slate-cmd-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0;
+  width: 16%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(248,198,74,.9), transparent);
+  box-shadow: 0 0 6px rgba(248,198,74,.6);
+  animation: sl475-run 9s linear infinite;
+  pointer-events: none;
+}
+@keyframes sl475-run { from { transform: translateX(-100%); } to { transform: translateX(725%); } }
+.slate-cmd-header .sch-title {
+  background: linear-gradient(100deg, rgba(248,198,74,.95) 40%, #fff6d8 50%, rgba(248,198,74,.95) 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(248,198,74,.35));
+  animation: mv473-glint 6s ease-in-out .5s infinite;
+}
+.slate-cmd-header .sch-count { text-shadow: 0 0 12px rgba(255,255,255,.45); }
+.slate-cmd-header .sch-dir.over  { text-shadow: 0 0 8px rgba(0,232,122,.55); }
+.slate-cmd-header .sch-dir.under { text-shadow: 0 0 8px rgba(255,88,120,.55); }
+.slate-cmd-header .sch-ev.pos { text-shadow: 0 0 10px rgba(0,232,122,.5); }
+.slate-cmd-header .sch-ev.neg { text-shadow: 0 0 10px rgba(255,88,120,.5); }
+.slate-cmd-header .sch-tier.high { box-shadow: 0 0 10px rgba(248,198,74,.35); }
+.slate-cmd-header .sch-filter,
+.slate-cmd-header .sch-compact-toggle { transition: box-shadow .2s ease, border-color .2s ease; }
+.slate-cmd-header .sch-filter:hover,
+.slate-cmd-header .sch-compact-toggle:hover { box-shadow: 0 0 12px rgba(248,198,74,.28); }
+.slate-cmd-header .sch-filter.on { box-shadow: 0 0 12px rgba(248,198,74,.40); }
+.slate-cmd-header .sch-top { box-shadow: 0 0 14px rgba(248,198,74,.30); }
+
+/* S2: fight dividers */
+.fight-group-header { --fg-c: 148, 163, 196; }
+.fight-group-header.fgh-main { --fg-c: 248, 198, 74; }
+.fight-group-header.fgh-co   { --fg-c: 77, 176, 255; }
+.fight-group-header .fight-group-line { position: relative; overflow: hidden; height: 2px !important; }
+.fight-group-header .fight-group-line:first-child {
+  background: linear-gradient(90deg, transparent, rgba(var(--fg-c), .8)) !important;
+}
+.fight-group-header .fight-group-line:last-child {
+  background: linear-gradient(270deg, transparent, rgba(var(--fg-c), .8)) !important;
+}
+.fight-group-header.fgh-card .fight-group-line,
+.fight-group-header.fgh-prelim .fight-group-line { opacity: .7; }
+.fight-group-header .fight-group-line::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 14%;
+  background: linear-gradient(90deg, transparent, rgba(var(--fg-c), 1), transparent);
+  box-shadow: 0 0 8px rgba(var(--fg-c), .9);
+  pointer-events: none;
+}
+.fight-group-header .fight-group-line:first-child::after { left: 0; animation: fg475-in-l 5s ease-in infinite; }
+.fight-group-header .fight-group-line:last-child::after  { right: 0; animation: fg475-in-r 5s ease-in infinite; }
+@keyframes fg475-in-l { 0% { transform: translateX(-100%); opacity: 0; } 15% { opacity: 1; } 70%, 100% { transform: translateX(620%); opacity: 0; } }
+@keyframes fg475-in-r { 0% { transform: translateX(100%); opacity: 0; } 15% { opacity: 1; } 70%, 100% { transform: translateX(-620%); opacity: 0; } }
+.fight-group-header .fight-badge {
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-c), .55), 0 0 14px rgba(var(--fg-c), .28) !important;
+  color: rgb(var(--fg-c)) !important;
+  -webkit-text-fill-color: rgb(var(--fg-c)) !important;
+  text-shadow: 0 0 10px rgba(var(--fg-c), .5);
+}
+.fight-group-header.fgh-card .fight-badge,
+.fight-group-header.fgh-prelim .fight-badge {
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-c), .35), 0 0 8px rgba(var(--fg-c), .12) !important;
+  color: rgba(220,228,245,.85) !important;
+  -webkit-text-fill-color: rgba(220,228,245,.85) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #cardContainer > .slate-cmd-header::after,
+  .slate-cmd-header .sch-title,
+  .fight-group-header .fight-group-line::after { animation: none !important; }
+  .fight-group-header .fight-group-line::after { display: none; }
+}
 </style>
 </head>
 <body>
