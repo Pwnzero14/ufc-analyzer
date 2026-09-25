@@ -11595,6 +11595,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
             </div>
           </div>` : `<div class="best-pick-line">${bpReadout}</div>`}
           ${el.conf ? `<div class="best-pick-conf ${tier.label.toLowerCase()}" title="Model confidence: ${el.conf}%"><i style="width:${Math.min(100, Math.max(8, Number(el.conf) || 0))}%"></i></div>` : ''}
+          ${buildFormTicksHtml(f, (el._source || 'fp') as LeanSource, line ?? null, bpBookKey)}
           ${evd ? '' : evTag}${splitNote}${projTag}${durTag}
         </div>
         ${slateBtn}${copyBtn}
@@ -25328,6 +25329,190 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
   `;
 }
 
+// ── GLOW-UP 461 · FORM vs LINE ─────────────────────────────────────────────
+// Trends only ever reached the user as 70px sparklines (line movers, the fight
+// spine, the archive) — a shape with no line on it, so "is this fighter
+// clearing today's number lately?" meant scrolling to a separate History panel
+// per stat, far below the lean panels where a pick is actually queued. This
+// is that question answered in one block at the top of the card: every stat
+// with a posted line, the last five fights as bars, the line drawn across
+// them, and the count that cleared it.
+//
+// DISPLAY ONLY. It reads db.history and the same active line every other
+// consumer reads (getSourceActiveLine), and nothing reads it back — no lean,
+// confidence, EV or pick path is touched.
+const FVL_N = 5;
+const FVL_BOOK_NAME: Record<string, string> = { pick6: 'Pick6', underdog: 'Underdog', prizepicks: 'PrizePicks', betr: 'Betr', draftkings_sportsbook: 'DK Sportsbook' };
+
+type FvlStat = 'fp' | 'ss' | 'ss_r1' | 'td' | 'ctrl' | 'ft' | 'kd';
+
+const FVL_STATS: Array<{ key: FvlStat; label: string; cssVar: string; clock: boolean }> = [
+  { key: 'fp',    label: 'FP',    cssVar: '--stat-fp',   clock: false },
+  { key: 'ss',    label: 'SS',    cssVar: '--stat-ss',   clock: false },
+  { key: 'ss_r1', label: 'R1 SS', cssVar: '--stat-ss',   clock: false },
+  { key: 'td',    label: 'TD',    cssVar: '--stat-td',   clock: false },
+  { key: 'ctrl',  label: 'CTRL',  cssVar: '--stat-ctrl', clock: true },
+  { key: 'ft',    label: 'FT',    cssVar: '--stat-ft',   clock: true },
+  { key: 'kd',    label: 'KD',    cssVar: '--stat-td',   clock: false },
+];
+
+// FP is scored per book; anything without FP scoring of its own (DK) falls
+// back to Pick6's, the same default the history panels use.
+function fvlFantasyPlatform(book: SourcePlatformKey | null | undefined): 'pick6' | 'underdog' | 'prizepicks' | 'betr' {
+  return book === 'underdog' || book === 'prizepicks' || book === 'betr' ? book : 'pick6';
+}
+
+// One stat's value in one fight, in the SAME units as its line (CTRL and FT
+// lines are minutes; UFCStats stores seconds).
+function fvlValue(h: FightResult, stat: FvlStat, fpBook: SourcePlatformKey | null | undefined): number | null {
+  const n = (v: number | null | undefined): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  switch (stat) {
+    case 'fp': return n(getFightFantasyValueForPlatform(h, fvlFantasyPlatform(fpBook)));
+    case 'ss': return n(h.sigStr);
+    case 'ss_r1': return n(h.sigStrR1);
+    case 'td': return n(h.td);
+    case 'kd': return n(h.kd);
+    case 'ctrl': { const s = n(h.ctrlSecs); return s == null ? null : s / 60; }
+    case 'ft': { const s = n(h.timeSecs); return s == null ? null : s / 60; }
+  }
+}
+
+function fvlFmt(v: number, clock: boolean): string {
+  if (clock) {
+    const t = Math.max(0, Math.round(v * 60));
+    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  }
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+function fvlLeanFor(f: AnalyzerFighter, stat: FvlStat): LeanResult | null | undefined {
+  switch (stat) {
+    case 'fp': return f.lean;
+    case 'ss': return f.lean_ss;
+    case 'ss_r1': return f.lean_ss_r1;
+    case 'td': return f.lean_td;
+    case 'ctrl': return f.lean_ctrl;
+    case 'ft': return f.lean_ft;
+    case 'kd': return f.lean_kd;
+  }
+}
+
+interface FvlPoint { v: number; h: FightResult }
+
+// The last N fights with a value for this stat, oldest → newest (the order a
+// strip reads left to right). Fights with no sample for the stat are skipped
+// rather than drawn empty — an R1 SS strip should not go blank because one
+// fight predates round-by-round data.
+function fvlPoints(f: AnalyzerFighter, stat: FvlStat, fpBook: SourcePlatformKey | null | undefined): FvlPoint[] {
+  const out: FvlPoint[] = [];
+  for (const h of spineHistorySorted(f.db)) {
+    const v = fvlValue(h, stat, fpBook);
+    if (v != null) out.push({ v, h });
+    if (out.length >= FVL_N) break;
+  }
+  return out.reverse();
+}
+
+function fvlFightTip(p: FvlPoint, line: number, clock: boolean, label: string): string {
+  const h = p.h;
+  const res = (h.result || '').toLowerCase();
+  const m = (h.method || '').toUpperCase();
+  const how = m.includes('KO') ? 'KO' : m.includes('SUB') ? 'SUB' : m.includes('DEC') ? 'DEC' : '';
+  const outcome = res === 'win' || res === 'loss'
+    ? `${res === 'win' ? 'W' : 'L'}${how ? ' ' + how : ''}${h.round ? ' R' + h.round : ''}`
+    : '';
+  const d = p.v - line;
+  const dTxt = clock ? `${d < 0 ? '−' : '+'}${fvlFmt(Math.abs(d), true)}` : `${d > 0 ? '+' : d < 0 ? '−' : '±'}${fvlFmt(Math.abs(d), false)}`;
+  const side = p.v > line ? 'OVER' : p.v < line ? 'UNDER' : 'PUSH';
+  return [
+    `${label} ${fvlFmt(p.v, clock)} — ${side} today's ${fvlFmt(line, clock)} by ${dTxt}`,
+    `vs ${prettyName(h.opp || '?')}${h.date ? ' · ' + h.date : ''}${outcome ? ' · ' + outcome : ''}`,
+  ].join('\n').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+}
+
+// Full panel for the fighter card. '' when the fighter has no line posted on
+// any stat, or no history to hold one against.
+function buildFormVsLineHtml(f: AnalyzerFighter): string {
+  if (!f.db?.history?.length) return '';
+  const rows: string[] = [];
+  for (const s of FVL_STATS) {
+    const line = getSourceActiveLine(f, s.key);
+    if (line == null || !(line > 0)) continue;
+    const book = getSourceActivePlatformKey(f, s.key);
+    const pts = fvlPoints(f, s.key, book);
+    const bookAbbr = book ? (BP_SLATE_BOOK_ABBR[book] || '') : '';
+    const bookClass = book ? ` plat-${book}` : '';
+    const head = `<div class="fvl-stat"><b>${s.label}</b><span class="fvl-line${bookClass}" title="Today's ${s.label} line on ${book ? (FVL_BOOK_NAME[book] || book) : 'the active book'} — the same line the lean and Best Picks read">${fvlFmt(line, s.clock)}${bookAbbr ? `<i>${bookAbbr}</i>` : ''}</span></div>`;
+    if (!pts.length) {
+      rows.push(`<div class="fvl-row fvl-row-empty" style="--sc:var(${s.cssVar})">${head}<div class="fvl-none">no ${s.label} in the fight log</div></div>`);
+      continue;
+    }
+    const max = Math.max(line * 1.25, ...pts.map(p => p.v), 0.5);
+    const linePct = Math.min(100, (line / max) * 100);
+    const overs = pts.filter(p => p.v > line).length;
+    const unders = pts.filter(p => p.v < line).length;
+    const avg = pts.reduce((a, p) => a + p.v, 0) / pts.length;
+    const delta = avg - line;
+    const pad = FVL_N - pts.length;
+    const bars = [
+      ...Array.from({ length: pad }, () => `<span class="fvl-bar fvl-empty" title="No earlier fight on record"></span>`),
+      ...pts.map((p, i) => {
+        const side = p.v > line ? 'over' : p.v < line ? 'under' : 'push';
+        const hPct = Math.max(3, Math.min(100, (p.v / max) * 100));
+        const res = (p.h.result || '').toLowerCase();
+        const last = i === pts.length - 1 ? ' fvl-last' : '';
+        return `<span class="fvl-bar ${side}${last}" style="--h:${hPct.toFixed(1)}" title="${fvlFightTip(p, line, s.clock, s.label)}"><em>${fvlFmt(p.v, s.clock)}</em><i class="fvl-res ${res === 'win' ? 'w' : res === 'loss' ? 'l' : ''}"></i></span>`;
+      }),
+    ].join('');
+    const rate = overs / pts.length;
+    const hitCls = rate >= 0.6 ? 'over' : rate <= 0.4 ? 'under' : 'mixed';
+    const lean = fvlLeanFor(f, s.key);
+    const leanDir = lean && (lean.lean === 'over' || lean.lean === 'under') ? lean.lean : null;
+    // Does recent form point the same way as the model? Called only on a clear
+    // majority (4+/5 or its share on a shorter log), so a 3–2 split never reads
+    // as a verdict.
+    const formDir = rate >= 0.6 && overs > unders ? 'over' : (unders / pts.length) >= 0.6 && unders > overs ? 'under' : null;
+    const agree = leanDir && formDir ? (leanDir === formDir ? 'agree' : 'split') : '';
+    const leanChip = leanDir
+      ? `<span class="fvl-lean ${leanDir}${agree ? ' ' + agree : ''}" title="The model leans ${leanDir.toUpperCase()} on ${s.label}${lean?.conf ? ` at ${lean.conf}%` : ''}. ${agree === 'agree' ? 'Recent form points the same way.' : agree === 'split' ? `Recent form points the OTHER way — ${formDir === 'over' ? overs : unders} of the last ${pts.length} landed ${formDir === 'over' ? 'over' : 'under'} this line.` : 'Recent form is split at this line, so it neither backs nor argues with the lean.'} Descriptive only — this panel does not feed the model.">${leanDir === 'over' ? '▲' : '▼'} lean${agree === 'agree' ? ' ✓' : agree === 'split' ? ' ✕' : ''}</span>`
+      : `<span class="fvl-lean none" title="No model lean on ${s.label} for this fighter.">no lean</span>`;
+    const dTxt = s.clock
+      ? `${delta < 0 ? '−' : '+'}${fvlFmt(Math.abs(delta), true)}`
+      : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fvlFmt(Math.abs(delta), false)}`;
+    rows.push(`<div class="fvl-row" style="--sc:var(${s.cssVar})">
+      ${head}
+      <div class="fvl-strip" style="--lp:${linePct.toFixed(1)}">${bars}<span class="fvl-rule" aria-hidden="true"></span></div>
+      <div class="fvl-read">
+        <span class="fvl-hits ${hitCls}" title="${overs} of the last ${pts.length} fights with a ${s.label} sample went OVER today's line${unders !== pts.length - overs ? `, ${pts.length - overs - unders} landed exactly on it` : ''}.">${overs}<small>/${pts.length}</small> <i>over</i></span>
+        <span class="fvl-avg ${delta > 0 ? 'pos' : delta < 0 ? 'neg' : ''}" title="Average of these ${pts.length} fights, and how far it sits from today's line.">avg ${fvlFmt(avg, s.clock)} <i>${dTxt}</i></span>
+      </div>
+      ${leanChip}
+    </div>`);
+  }
+  if (!rows.length) return '';
+  return `<div class="fvl-panel" data-fvl>
+    <div class="fvl-head"><span class="fvl-title">Form vs line</span><span class="fvl-sub">last ${FVL_N} fights, oldest → newest · the dashed rule is today's line · hover a bar for the fight</span></div>
+    ${rows.join('')}
+  </div>`;
+}
+
+// Five-tick strip for one Best Picks row: the same fights and line as the
+// card panel, sized to sit under the line readout without adding a row.
+function buildFormTicksHtml(f: AnalyzerFighter, stat: LeanSource, line: number | null, book: SourcePlatformKey | null | undefined): string {
+  if (line == null || !(line > 0)) return '';
+  if (!FVL_STATS.some(s => s.key === stat)) return '';
+  const s = FVL_STATS.find(x => x.key === stat)!;
+  const pts = fvlPoints(f, s.key, book);
+  if (!pts.length) return '';
+  const overs = pts.filter(p => p.v > line).length;
+  const ticks = [
+    ...Array.from({ length: FVL_N - pts.length }, () => '<i class="fvl-t none"></i>'),
+    ...pts.map(p => `<i class="fvl-t ${p.v > line ? 'over' : p.v < line ? 'under' : 'push'}"></i>`),
+  ].join('');
+  const list = pts.map(p => fvlFmt(p.v, s.clock)).join(', ');
+  return `<div class="bp-form" title="Last ${pts.length} fights, oldest → newest: ${list} against today's ${s.label} ${fvlFmt(line, s.clock)}. ${overs} went over, ${pts.length - overs} did not. Open the fighter card for the full Form vs line panel.">${ticks}<b>${overs}/${pts.length}</b></div>`;
+}
+
 // Built once per fight-pair render. Returns '' for placeholder fighters so
 // the spine stays narrow and only the shared-header chips show. CSS hides
 // the wrapper in default state — `.fight-pair:has(.fighter-row.expanded)`
@@ -29467,7 +29652,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
 
   _pendingDetailBuilders.set(row, () => `<div class="detail-grid">
         <div class="detail-signal-bar">${leanPanelsHtml ? `<button class="detail-signal-toggle" type="button" data-signal-toggle title="Hide reference panels — show only the actionable leans">⚡ SIGNAL ONLY</button>` : ''}</div>
-        ${leanPanelsHtml ? `<div class="detail-leans-section"><div class="detail-section-head">⚡ Leans — the play</div>${leanPanelsHtml}</div>` : ''}
+        ${leanPanelsHtml ? `<div class="detail-leans-section"><div class="detail-section-head">⚡ Leans — the play</div>${buildFormVsLineHtml(f)}${leanPanelsHtml}</div>` : ''}
         <div class="detail-section-head">📊 Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div>
         <div class="stat-pair">
         <div class="detail-panel"><div class="detail-panel-title">FP History vs Line (${platformLabel})</div>${historyHTML}${synthFor(activeLine, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>`:''}</div>

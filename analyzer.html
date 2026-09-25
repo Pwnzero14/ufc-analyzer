@@ -44104,6 +44104,168 @@ body.bp-compact .best-picks-grid .bp-badge-more {
    "83.5" at readout size; the ragged widths were 48–71px. */
 .best-picks-grid .best-pick-row .bp-hero-stats .best-pick-line { min-width: 66px; box-sizing: border-box; }
 
+/* ── GLOW-UP 461 · FORM vs LINE ──────────────────────────────────────────────
+   One block at the top of the fighter card's lean section: every stat with a
+   posted line, the last five fights as bars, today's line as a dashed rule
+   across them. Green cleared it, red did not. Display only. */
+.fvl-panel {
+  grid-column: 1 / -1;
+  position: relative;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, rgba(86,195,255,0.06), transparent 40%),
+    linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.003)),
+    var(--bg2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 10px 26px rgba(0,0,0,0.3);
+}
+.fvl-head {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.fvl-title {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--blue);
+  text-shadow: 0 0 12px rgba(86,195,255,0.35);
+}
+.fvl-sub { font-size: 10px; color: var(--text3); }
+.fvl-row {
+  display: grid;
+  grid-template-columns: 74px minmax(170px, 1fr) 128px 64px;
+  align-items: end; gap: 12px;
+  padding: 6px 0 5px;
+  border-top: 1px solid rgba(255,255,255,0.05);
+}
+.fvl-row:first-of-type { border-top: 0; }
+.fvl-stat { display: flex; flex-direction: column; gap: 2px; align-self: center; }
+.fvl-stat > b {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+  letter-spacing: 0.06em; color: var(--sc, var(--text));
+}
+.fvl-line {
+  font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700;
+  color: var(--text); font-variant-numeric: tabular-nums;
+}
+.fvl-line > i {
+  font-style: normal; font-size: 8px; font-weight: 700; letter-spacing: 0.06em;
+  margin-left: 4px; padding: 1px 3px; border-radius: 3px; vertical-align: 2px;
+  color: var(--text2); background: rgba(255,255,255,0.06);
+}
+.fvl-line.plat-pick6 > i { color: var(--book-p6); }
+.fvl-line.plat-underdog > i { color: var(--book-ud); }
+.fvl-line.plat-prizepicks > i { color: var(--book-pp); }
+.fvl-line.plat-betr > i { color: var(--book-betr); }
+.fvl-line.plat-draftkings_sportsbook > i { color: var(--book-dk); }
+
+.fvl-strip {
+  position: relative;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+  height: 46px; padding-top: 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.fvl-rule {
+  position: absolute; left: -4px; right: -4px;
+  /* --lp is the line's height as a share (0-100) of the 34px bar area */
+  bottom: calc(34px * var(--lp) / 100);
+  height: 0; border-top: 1.5px dashed rgba(244,247,255,0.7);
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px rgba(244,247,255,0.35));
+}
+.fvl-bar {
+  position: relative; align-self: end;
+  height: calc(34px * var(--h, 0) / 100);
+  border-radius: 3px 3px 1px 1px;
+  background: var(--text3);
+}
+.fvl-bar.over {
+  background: linear-gradient(180deg, var(--green), color-mix(in srgb, var(--green) 45%, transparent));
+  box-shadow: 0 0 10px -3px var(--green);
+}
+.fvl-bar.under {
+  background: linear-gradient(180deg, var(--red), color-mix(in srgb, var(--red) 40%, transparent));
+}
+.fvl-bar.push { background: var(--amber); }
+.fvl-bar.fvl-empty {
+  height: 34px; background: none;
+  border: 1px dashed rgba(255,255,255,0.07); border-bottom: 0;
+}
+.fvl-bar > em {
+  position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%);
+  margin-bottom: 1px;
+  font-style: normal; font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px; font-weight: 700; line-height: 1; white-space: nowrap;
+  color: var(--text2); font-variant-numeric: tabular-nums;
+}
+.fvl-bar.over > em { color: #9af5c8; }
+.fvl-bar.under > em { color: #ffb0bf; }
+.fvl-bar.fvl-last { outline: 1px solid rgba(244,247,255,0.35); outline-offset: 1px; }
+.fvl-bar.fvl-last > em { color: var(--text); }
+/* result pip under each bar: win / loss */
+.fvl-res {
+  position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%);
+  width: 4px; height: 4px; border-radius: 50%; background: transparent;
+}
+.fvl-res.w { background: var(--green); opacity: 0.7; }
+.fvl-res.l { background: var(--red); opacity: 0.7; }
+
+.fvl-read { display: flex; flex-direction: column; gap: 3px; align-self: center; }
+.fvl-hits {
+  font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 800;
+  line-height: 1; font-variant-numeric: tabular-nums; color: var(--text2);
+}
+.fvl-hits > small { font-size: 11px; color: var(--text3); font-weight: 700; }
+.fvl-hits > i { font-style: normal; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); }
+.fvl-hits.over { color: var(--green); text-shadow: 0 0 12px color-mix(in srgb, var(--green) 40%, transparent); }
+.fvl-hits.under { color: var(--red); text-shadow: 0 0 12px color-mix(in srgb, var(--red) 35%, transparent); }
+.fvl-avg { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text2); white-space: nowrap; }
+.fvl-avg > i { font-style: normal; font-weight: 700; margin-left: 2px; }
+.fvl-avg.pos > i { color: var(--green); }
+.fvl-avg.neg > i { color: var(--red); }
+
+.fvl-lean {
+  align-self: center; justify-self: start;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 800;
+  letter-spacing: 0.05em; padding: 3px 6px; border-radius: 5px; white-space: nowrap;
+  border: 1px solid var(--border); color: var(--text2); background: var(--bg3);
+}
+.fvl-lean.over { color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+.fvl-lean.under { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.fvl-lean.agree { background: color-mix(in srgb, currentColor 12%, var(--bg3)); }
+.fvl-lean.split { border-style: dashed; color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.fvl-lean.none { color: var(--text3); }
+.fvl-row-empty { grid-template-columns: 74px 1fr; align-items: center; }
+.fvl-none { font-size: 10px; color: var(--text3); font-style: italic; }
+@media (max-width: 700px) {
+  .fvl-row { grid-template-columns: 56px minmax(0, 1fr) 92px; gap: 8px; }
+  .fvl-row > .fvl-lean { grid-column: 3; justify-self: start; }
+}
+
+/* Best Picks row: the same five fights as ticks under the line readout */
+.bp-form {
+  display: flex; align-items: center; gap: 2px;
+  height: 9px; margin-top: 2px;
+}
+.bp-form > .fvl-t {
+  display: block; width: 5px; height: 7px; border-radius: 1px;
+  background: rgba(255,255,255,0.08);
+}
+.bp-form > .fvl-t.over { background: var(--green); box-shadow: 0 0 5px -1px var(--green); }
+.bp-form > .fvl-t.under { background: var(--red); opacity: 0.85; }
+.bp-form > .fvl-t.push { background: var(--amber); }
+.bp-form > b {
+  margin-left: 4px; font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; font-weight: 700; line-height: 1; color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+/* COMPACT holds every row to one line (309d/309g), so the ticks leave the
+   column flow and sit under the line readout, beside the confidence bar —
+   measured +13-15px per row when left in flow. */
+body.bp-compact .best-pick-line-wrap { position: relative; }
+body.bp-compact .bp-form { position: absolute; left: 2px; top: 38px; margin: 0; }
+/* the #1 row's hero readout is taller — hang the ticks off the wrap's foot instead */
+body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom: -3px; }
+
 </style>
 </head>
 <body>
