@@ -43609,6 +43609,82 @@ body.bp-compact .bp-top-pick .bp-tp-txt { display: none; }
 .best-picks-grid > .best-picks-section { border-radius: 6px !important; }
 .best-picks-grid .best-pick-row { border-radius: 4px !important; }
 
+/* ═══ GLOW-UP 453 · BEST PICKS HUD II — lock-on, signal, priority ═════════════
+   Second HUD set, previewed live and kept whole. Same three rules as 452: no
+   blur, no per-row infinite animation, no row-height change. Builds on 452's
+   hooks: the readout brackets (L3/L4), --sc per column (L6), --rt per row. */
+
+/* L1 — the tier chip as signal-strength bars (3/2/1 lit). The word moves to
+   the chip's tooltip (row builder) and stays in the header tallies; the chip
+   narrows from ~34px, which the one-line rail gets back. */
+.best-picks-grid .best-pick-meta > .best-pick-tier {
+  font-size: 0 !important; min-width: 30px !important;
+  display: inline-flex !important; align-items: center; justify-content: center;
+  --b1: currentColor; --b2: currentColor; --b3: currentColor;
+}
+.best-picks-grid .best-pick-meta > .best-pick-tier.med { --b3: rgba(255,255,255,0.14); }
+.best-picks-grid .best-pick-meta > .best-pick-tier.low { --b2: rgba(255,255,255,0.14); --b3: rgba(255,255,255,0.14); }
+.best-picks-grid .best-pick-meta > .best-pick-tier::before {
+  content: ''; display: block; width: 13px; height: 9px;
+  background:
+    linear-gradient(var(--b1), var(--b1)) 0    100% / 3px 40%  no-repeat,
+    linear-gradient(var(--b2), var(--b2)) 5px  100% / 3px 70%  no-repeat,
+    linear-gradient(var(--b3), var(--b3)) 10px 100% / 3px 100% no-repeat;
+}
+
+/* L2 — CRT scanlines in the readout (the box's colour is pinned !important at
+   ~8652, so only the image layer is added). */
+.best-picks-grid .best-pick-line {
+  background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 3px) !important;
+}
+
+/* L3 — target lock: the readout brackets close in on row hover (transition,
+   hover-only — one row animates at a time, never the board). */
+.best-picks-grid .best-pick-line::before,
+.best-picks-grid .best-pick-line::after {
+  transition: width .18s ease, height .18s ease, opacity .18s ease, top .18s ease, left .18s ease, bottom .18s ease, right .18s ease;
+}
+.best-picks-grid .best-pick-row:hover .best-pick-line::before,
+.best-picks-grid .best-pick-row:hover .best-pick-line::after { width: 11px; height: 11px; opacity: 1; }
+.best-picks-grid .best-pick-row:hover .best-pick-line::before { top: -4px; left: -4px; }
+.best-picks-grid .best-pick-row:hover .best-pick-line::after { bottom: -4px; right: -4px; }
+
+/* L4 — each column's #1 stays locked. `.bp-hero-stats` without `.bp-row-stats`
+   exists only on i === 0, so no :has() is needed to find it. */
+.best-picks-grid .bp-hero-stats:not(.bp-row-stats) .best-pick-line::before,
+.best-picks-grid .bp-hero-stats:not(.bp-row-stats) .best-pick-line::after { width: 11px; height: 11px; opacity: 1; border-width: 2px; }
+.best-picks-grid .bp-hero-stats:not(.bp-row-stats) .best-pick-line::before { top: -4px; left: -4px; }
+.best-picks-grid .bp-hero-stats:not(.bp-row-stats) .best-pick-line::after { bottom: -4px; right: -4px; }
+
+/* L5 — header tallies and archive chips chamfered like the rail (452 L4). */
+.best-picks-grid :is(.bps-tally, .bph-arch) {
+  border-radius: 0 !important;
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+
+/* L6 — a power line along the top of each column header, in 452's --sc. */
+.best-picks-grid .best-picks-header { box-shadow: inset 0 1px 0 var(--sc), 0 -1px 14px -6px var(--sc) !important; }
+
+/* L7 — EV value glows by sign (colour already carried it; the glow is weight). */
+.best-picks-grid .bp-hs-val.pos { text-shadow: 0 0 8px color-mix(in srgb, var(--green, #26d07c) 60%, transparent); }
+.best-picks-grid .bp-hs-val.neg { text-shadow: 0 0 8px color-mix(in srgb, var(--red, #ff5b78) 60%, transparent); }
+
+/* L8 — the opponent in mono caps: reads as a data field, not prose. */
+.best-picks-grid .best-pick-name > .bp-vs {
+  font-family: 'JetBrains Mono', monospace !important;
+  text-transform: uppercase; letter-spacing: 0.06em; font-size: 9px !important;
+}
+
+/* L9 — priority targeting: LOW-tier portraits desaturated. A static filter on
+   ≤16 small images — no compositing cost worth measuring. */
+.best-picks-grid .best-pick-row.tier-low .bp-avatar-img { filter: grayscale(0.75) brightness(0.85); }
+
+/* L10 — the BOARD summary bar chamfered to match. */
+.bp-verdict {
+  border-radius: 0 !important;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
 </style>
 </head>
 <body>

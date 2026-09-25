@@ -11130,7 +11130,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 })()}</div><div class="best-pick-reason" title="${reason.replace(/"/g, '&quot;')}">${reasonHtml}</div>${factorChips}</div>
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}">${type.toUpperCase()}${bpStatShort ? `<i class="bpt-stat"> · ${bpStatShort}</i>` : ''}</span>
-          <span class="best-pick-tier ${tier.label.toLowerCase()}">${tier.label}</span>
+          <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
           <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
         </div>
         <div class="best-pick-line-wrap">
