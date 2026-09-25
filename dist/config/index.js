@@ -760,7 +760,9 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      grader also reads the book from labels with the line glued on.
 //  v53 (2026-09-25) SS OVER on a heavy underdog (>=+250) −10 in calcSSLean. Board 7/20,
 //      every-fighter leans 11/33, posted line over 17/55 for heavy dogs; other roles 58-77%.
-export const MODEL_VERSION = 53;
+//  v54 (2026-09-25) FT UNDER −10 in calcFTLean when the fight has no -250+ favourite
+//      (|own ml| < 250). FT unders with a heavy favourite 13/13, without one 4/12.
+export const MODEL_VERSION = 54;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;
