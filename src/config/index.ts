@@ -770,7 +770,12 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      selection does not.
 //      One snapshot grader (gradeSnapshotPick): CTRL / R1 SS / KD / KO / SUB were
 //      graded against FANTASY rows and fed the lean map's Fantasy curve.
-export const MODEL_VERSION = 51;
+//  v52 (2026-09-25) FP picks against their own moneyline are demoted in calcLean's
+//      v32 guard: OVER on a -120..-249 favourite (−12), UNDER on a heavy favourite
+//      (−10) or favourite (−8). Board FP picks hit 43% over / 45% under on 116 graded
+//      picks; the misaligned cells ran 33-43%, the aligned ones 58-78%. Snapshot
+//      grader also reads the book from labels with the line glued on.
+export const MODEL_VERSION = 52;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
