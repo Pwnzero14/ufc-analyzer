@@ -44962,47 +44962,42 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
 }
 
 
-/* ── GLOW-UP 466: two HUD touches on the Best Picks board ──────────────────
-   A lighter retry. The first cut boxed every row as a glass card with
-   brackets and a dot grid; Abdi preferred the board as it was, so the rows,
-   chips and columns keep their existing look and only two things are added.
-   Scoped to .best-picks-grid.bp-hud (TS) so the Archive and Parlay Lab
-   tables that reuse .best-pick-row are untouched.
-   L1  the model's confidence runs along each row's top edge as a thin meter
-       in the column's colour (--bh-conf, TS).
-   L2  each column's #1 has a light sweeping round its frame (bh-lead, TS).
-   Motion stops under reduced motion. */
-
-.best-picks-grid.bp-hud .best-picks-section.over  { --bh-c: var(--green); --bh-rgb: 32, 223, 143; }
-.best-picks-grid.bp-hud .best-picks-section.under { --bh-c: var(--red);   --bh-rgb: 255, 91, 120; }
+/* ── GLOW-UP 466: Best Picks clarity pass ─────────────────────────────────
+   The board's look stays as it is. This pass only fixes what the live board
+   cut off or covered (Abdi's screenshot, 2026-09-25).
+   L1  the reason ran in the name column only, so COMPACT cut it at ~35
+       characters ("Market-anchored: SS pro…") beside a half-empty rail
+       column. The name cell now lays out through the row (.bp-main is
+       display: contents, TS): name and chip rail share the top line and the
+       reason runs under both, about twice as wide.
+   L2  COMPACT's ⚠ warning squares were pinned to the ROW's bottom-right, which
+       is the WIN / EV readout, so they sat on the EV label. They now hang off
+       the left of the line box, at the end of the reason line, and the reason
+       stops short of them. */
 
 /* L1 */
-.best-picks-grid.bp-hud .best-pick-row > .bp-fx {
-  position: absolute; inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  overflow: hidden;
-  background: linear-gradient(90deg, rgba(var(--bh-rgb), 0.85), rgba(var(--bh-rgb), 0.25))
-    top left / calc(var(--bh-conf, 0) * 1%) 2px no-repeat;
+.best-picks-grid .best-picks-section .best-pick-row:has(> .bp-main) {
+  grid-template-rows: auto auto;
+  row-gap: 1px;
 }
+.best-picks-grid .best-pick-row > .bp-main { display: contents; }
+.best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-rank,
+.best-picks-grid .best-pick-row:has(> .bp-main) > .bp-avatar { grid-row: 1 / -1; align-self: center; }
+.best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-line-wrap { grid-column: 5; grid-row: 1 / -1; align-self: center; }
+.best-picks-grid .best-pick-row > .bp-main > .best-pick-name   { grid-column: 3; grid-row: 1; min-width: 0; align-self: end; }
+.best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-meta { grid-column: 4; grid-row: 1; align-self: end; }
+.best-picks-grid .best-pick-row > .bp-main > .best-pick-reason { grid-column: 3 / 5; grid-row: 2; min-width: 0; align-self: start; }
+.best-picks-grid .best-pick-row > .bp-main > .bp-factors       { grid-column: 3 / 5; grid-row: 3; min-width: 0; }
 
 /* L2 */
-.best-picks-grid.bp-hud .best-pick-row.bh-lead > .bp-fx::before {
-  content: '';
-  position: absolute; inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: conic-gradient(from var(--bh-a, 0deg), transparent 0 78%, rgba(var(--bh-rgb), 0.95) 88%, transparent 96%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: bh-orbit 6s linear infinite;
+body.bp-compact .best-picks-grid .best-pick-row :is(.bp-proj-split, .bp-dur-split, .bp-ev-split) {
+  bottom: 1px; right: auto;
 }
-@property --bh-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-@keyframes bh-orbit { to { --bh-a: 360deg; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .best-picks-grid.bp-hud .best-pick-row.bh-lead > .bp-fx::before { animation: none; }
+body.bp-compact .best-picks-grid .best-pick-row .bp-proj-split { left: -22px; }
+body.bp-compact .best-picks-grid .best-pick-row .bp-dur-split  { left: -41px; }
+body.bp-compact .best-picks-grid .best-pick-row .bp-ev-split   { left: -60px; }
+body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-split, .bp-ev-split) > .bp-main > .best-pick-reason {
+  padding-right: 64px;
 }
 </style>
 </head>

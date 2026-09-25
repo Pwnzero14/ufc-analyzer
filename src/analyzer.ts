@@ -11608,15 +11608,10 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const bpReadout = bpLineParts ? `${bpLineParts[1]}<small class="bp-dec">${bpLineParts[2]}</small>` : bpLineTxt;
       bpTypeCh = Math.max(bpTypeCh, type.length + (bpStatShort ? 3 + bpStatShort.length : 0));
       bpPlatCh = Math.max(bpPlatCh, bpPlatShort.length);
-      // GLOW-UP 466 — the row carries the model's confidence for a thin meter
-      // on its top edge, and an empty fx layer that draws it and the #1 row's
-      // frame sweep. Display only; nothing reads either back.
-      const bpHudConf = Math.min(100, Math.max(0, Number(el.conf) || 0));
-      return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}${i === 0 ? ' bh-lead' : ''}" data-jump="${f.name}"${fightAttr} style="--bh-conf:${bpHudConf}" title="Open fighter card">
-        <span class="bp-fx" aria-hidden="true"></span>
+      return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
         <div class="best-pick-rank">#${i+1}</div>
         <div class="bp-avatar"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></div>
-        <div><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${(() => {
+        <div class="bp-main"><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${(() => {
           // ── GLOW-UP 309c · the badge stack was 74% of the row ────────────────
           // MEASURED at 100% zoom on the live board: nameLine averaged 84px of a
           // 114px row and wrapped on 16 of 16 rows. The earlier reading that said
@@ -12107,7 +12102,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   })();
 
   const gridHtml = displayOvers.length + displayUnders.length > 0
-    ? `${verdictHtml}${sinceHtml}${exposureHtml}${fightRollupHtml}${byBookHtml}<div class="best-picks-grid bp-hud">${buildSection(displayOvers, 'over')}${buildSection(displayUnders, 'under')}</div>${nearMissHtml}`
+    ? `${verdictHtml}${sinceHtml}${exposureHtml}${fightRollupHtml}${byBookHtml}<div class="best-picks-grid">${buildSection(displayOvers, 'over')}${buildSection(displayUnders, 'under')}</div>${nearMissHtml}`
     : hasAnyPicks
     ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
     : '';
