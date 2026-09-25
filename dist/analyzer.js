@@ -10425,7 +10425,45 @@ function renderBestPicks(container, renderSeq = 0) {
         };
         const overEntries = overs.map((f) => snapshotEntry(f, 'over'));
         const underEntries = unders.map((f) => snapshotEntry(f, 'under'));
-        void persistBestPicksSnapshot(overEntries, underEntries);
+        // Every usable candidate the board WEIGHED, per fighter and direction, in the order
+        // sortCandidates left them — not only the winners. The snapshot used to record the
+        // board alone, so a selection change (a source bonus, a demotion, the FP crowd-out
+        // below) could only be judged on the picks it kept, never on the ones it passed over.
+        // With this, each graded card replays alternatives against real results. Logging
+        // only: nothing here feeds selection.
+        const shownKey = new Set();
+        for (const [list, dir] of [[overEntries, 'over'], [underEntries, 'under']]) {
+            for (const e of list)
+                shownKey.add(`${e.fighter.name}|${dir}|${e.lean?._source || 'fp'}|${e.book ?? ''}`);
+        }
+        const candidateLog = [];
+        for (const f of visibleFighters) {
+            for (const dir of ['over', 'under']) {
+                const cands = collectLeanCandidates(f).filter(c => c.lean === dir);
+                if (!cands.length)
+                    continue;
+                sortCandidates(f, cands);
+                cands.slice(0, 6).forEach((c, rank) => {
+                    const source = c._source || 'fp';
+                    const best = bestSideLineForPick(f, source, dir);
+                    const book = c._platform ?? best.book ?? null;
+                    const line = book ? lineForLeanSource(f, source, book) : (best.line ?? getSourceActiveLine(f, source));
+                    candidateLog.push({
+                        fighter: f.name,
+                        opponent: f.opponent || null,
+                        lean: dir,
+                        rank,
+                        source,
+                        book,
+                        line: line ?? null,
+                        confidence: c.conf || 0,
+                        moneyline: f.moneyline ?? null,
+                        shown: shownKey.has(`${f.name}|${dir}|${source}|${book ?? ''}`),
+                    });
+                });
+            }
+        }
+        void persistBestPicksSnapshot(overEntries, underEntries, candidateLog);
         // ── SINCE YOUR LAST BOARD ────────────────────────────────────────────────
         // best_picks_snapshots_v1 keeps one board per card per day (key `event|date`,
         // overwritten within the day). The first open of a day therefore has
@@ -12286,7 +12324,7 @@ function memoryTagsForFighter(f, source, el) {
     });
 }
 const BOOK_LABELS = { pick6: 'Pick6', underdog: 'Underdog', prizepicks: 'PrizePicks', betr: 'Betr', draftkings_sportsbook: 'DK Sportsbook' };
-async function persistBestPicksSnapshot(overs, unders) {
+async function persistBestPicksSnapshot(overs, unders, candidates = []) {
     try {
         const resolveOpponentDb = resolveOpponentDbFor;
         const getSourceAverageFromFighter = (f, source) => {
@@ -12379,6 +12417,7 @@ async function persistBestPicksSnapshot(overs, unders) {
             overs: overs.length,
             unders: unders.length,
             picks,
+            candidates,
         };
         const merged = [snapshot, ...current.filter((x) => String(x?.key || '') !== key)].slice(0, 60);
         await storageSet({ [STORAGE_BEST_PICKS_SNAPSHOT_KEY]: merged });

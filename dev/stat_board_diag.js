@@ -216,6 +216,18 @@ for (const r of statLines) {
   const k = r.ek + '|' + r.fighter; if (ftSeen.has(k)) continue; ftSeen.add(k);
   add('V54 · posted FT line went UNDER, by event half', `${halfOf(r.ek)} ${heavyFight(r.role) ? 'heavy-fav fight' : 'no heavy fav'}`, r.res < r.line);
 }
+// ── Candidate log (snapshots from the candidate-log change onward): every option the
+// board weighed, graded. Compares winners with runners-up and shown with not-shown.
+for (const { ek, snap } of board) {
+  for (const c of snap.candidates || []) {
+    const g = grade(ek, c.fighter, c.source, String(c.book || '').toLowerCase(), c.lean, c.line == null ? NaN : Number(c.line));
+    if (!g) continue;
+    add('CANDLOG · by source, winner vs runner-up', `${c.source} ${c.lean} ${c.rank === 0 ? 'winner' : 'runner-up'}`, g.hit);
+    add('CANDLOG · shown on board vs not', `${c.source} ${c.lean} ${c.shown ? 'shown' : 'not shown'}`, g.hit);
+    add('CANDLOG · raw conf', `${c.source} ${c.lean} ${confB(c.confidence)}`, g.hit);
+  }
+}
+
 // ── Candidate tag cells (small n on the board), board + every fighter's lean, by half ──
 const CANDS = [['fp', 'under', 'career:chaos_brawler'], ['fp', 'over', 'market:cluster'], ['ss', 'under', 'market:cluster'], ['ss', 'over', 'form:down']];
 const candRows = (label, snaps, lineF, platF) => {
