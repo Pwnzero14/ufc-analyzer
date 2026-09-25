@@ -11034,7 +11034,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 const topPickBadge = i === 0
                     ? ` <span class="bp-top-pick${topFlags.length ? ' qualified' : ''}" title="${topFlags.length
                         ? `Ranked #1 by the current sort — but that sort is score-and-demotions, not a quality check, so read this before it anchors your slip. ${topFlags.length} thing${topFlags.length === 1 ? '' : 's'} to weigh: ${topFlags.join('; ')}. Being #1 does not mean unqualified.`
-                        : 'Ranked #1 by the current sort, and carrying no caveat: no projection conflict, no rounds dependency, EV above breakeven off a real posted price.'}">★ TOP PICK${topFlags.length ? `<i class="bp-tp-warn">⚠${topFlags.length}</i>` : ''}</span>`
+                        : 'Ranked #1 by the current sort, and carrying no caveat: no projection conflict, no rounds dependency, EV above breakeven off a real posted price.'}">★<span class="bp-tp-txt"> TOP PICK</span>${topFlags.length ? `<i class="bp-tp-warn">⚠${topFlags.length}</i>` : ''}</span>`
                     : '';
                 // ── GLOW-UP 306B · an edge too large to BE an edge ─────────────────────
                 // The COLUMN header has flagged a stretched average delta since GLOW-UP 199

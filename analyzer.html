@@ -43523,6 +43523,14 @@ body:has(#cardContainer > .best-picks-grid) .fighter-header-row { display: none;
    the two columns, so its edges no longer lined up with theirs. */
 .best-picks-section.bp-nearmiss { margin-left: 0; margin-right: 0; }
 
+/* ═══ GLOW-UP 451 · the #1 badge drops its words in COMPACT ══════════════════
+   450's known remainder: on the #1 row "★ TOP PICK ⚠1" + ⋯N left too little of
+   the name cell, so a long name still ellipsized ("John Casta…"). The words are
+   the redundant part — the #1 rank chip and the gold treatment already say it —
+   so COMPACT keeps "★" (and the ⚠N count, which is the information) and the
+   tooltip keeps the full explanation. Non-COMPACT names wrap; it keeps the words. */
+body.bp-compact .bp-top-pick .bp-tp-txt { display: none; }
+
 </style>
 </head>
 <body>
