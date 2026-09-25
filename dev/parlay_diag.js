@@ -165,6 +165,7 @@ const add = (table, key, y, pm, ps) => {
   a.n++; a.y += y; a.pm += pm; a.ps += ps; a.bm += (pm - y) ** 2; a.bs += (ps - y) ** 2;
   t.set(key, a);
 };
+const legRows = [];
 const stats = { slips: 0, voided: 0, legs: 0, noLean: 0, noResult: 0, push: 0 };
 const bookKey = b => String(b || '').toLowerCase().split(/\s+/)[0].replace(/^dk$/, 'draftkings_sportsbook');
 for (const [evName, list] of Object.entries(s.parlay_placed_v1 || {})) {
@@ -197,6 +198,7 @@ for (const [evName, list] of Object.entries(s.parlay_placed_v1 || {})) {
       }
       const y = g.hit ? 1 : 0;
       legs.push({ y, pm, ps });
+      legRows.push({ ek, y, pm, ps, stat, dir, agree, n: (slip.legs || []).length });
       add('LEG · all', 'all', y, pm, ps);
       add('LEG · by stat and side', `${stat} ${dir}`, y, pm, ps);
       add('LEG · with / against the lean', agree == null ? 'push (50%)' : agree ? 'with lean' : 'against lean', y, pm, ps);
@@ -231,3 +233,50 @@ for (const [table, t] of acc) {
   }
 }
 if (stats.staked) console.log(`\nmoney on priced settled slips: staked $${stats.staked.toFixed(0)} · returned $${stats.ret.toFixed(0)} · MAP expected net $${stats.evMap.toFixed(0)} · SHIFT expected net $${stats.evShift.toFixed(0)}`);
+
+// ── VARIANTS: alternative leg pricers, each fitted leave-one-EVENT-out on these legs.
+// flat 50% and the flat base rate are the no-skill references; a pricer that
+// cannot beat them carries no information about which legs hit.
+{
+  const evs = Array.from(new Set(legRows.map(r => r.ek)));
+  const clampP = p => Math.min(0.85, Math.max(0.15, p));
+  const variants = {
+    'MAP (today)': () => r => r.pm,
+    'SHIFT (board shift)': () => r => r.ps,
+    'flat 50%': () => () => 0.5,
+    'flat base rate': tr => { const b = tr.length ? tr.reduce((a, r) => a + r.y, 0) / tr.length : 0.5; return () => b; },
+  };
+  for (const k of [0.25, 0.5, 0.75]) variants[`MAP shrunk ${k} toward 50`] = () => r => clampP(0.5 + k * (r.pm - 0.5));
+  for (const k of [0.25, 0.5]) variants[`MAP shrunk ${k} toward base rate`] = tr => { const b = tr.length ? tr.reduce((a, r) => a + r.y, 0) / tr.length : 0.5; return r => clampP(b + k * (r.pm - 0.5)); };
+  variants['best shrink k fitted'] = tr => {
+    let best = 0, bb = Infinity;
+    for (let k = 0; k <= 1.001; k += 0.05) { const b = tr.reduce((a, r) => a + (clampP(0.5 + k * (r.pm - 0.5)) - r.y) ** 2, 0); if (b < bb) { bb = b; best = k; } }
+    return r => clampP(0.5 + best * (r.pm - 0.5));
+  };
+  console.log(`\n== VARIANTS · ${legRows.length} priced legs over ${evs.length} events, each event scored by a fit that never saw it`);
+  console.log(`  ${'variant'.padEnd(34)} claim  actual  Brier   with-lean c/a   against-lean c/a`);
+  const out = [];
+  for (const [name, fit] of Object.entries(variants)) {
+    let b = 0, c = 0, y = 0; const w = { c: 0, y: 0, n: 0 }, x = { c: 0, y: 0, n: 0 };
+    for (const ev of evs) {
+      const f = fit(legRows.filter(r => r.ek !== ev));
+      for (const r of legRows) if (r.ek === ev) {
+        const p = f(r); b += (p - r.y) ** 2; c += p; y += r.y;
+        const t = r.agree === false ? x : w; t.c += p; t.y += r.y; t.n++;
+      }
+    }
+    const n = legRows.length, pc = v => (v * 100).toFixed(0).padStart(3) + '%';
+    out.push([b / n, `  ${name.padEnd(34)} ${pc(c / n)}  ${pc(y / n)}  ${(b / n).toFixed(4)}   ${pc(w.c / Math.max(1, w.n))}/${pc(w.y / Math.max(1, w.n))}       ${pc(x.c / Math.max(1, x.n))}/${pc(x.y / Math.max(1, x.n))}`]);
+  }
+  out.sort((a, b) => a[0] - b[0]).forEach(o => console.log(o[1]));
+  // Slip-level: P(cash) under each fixed pricer, legs independent, all-legs-priced slips only
+  console.log(`\n== VARIANTS · by event half (does the ranking hold?)`);
+  const when = new Map(ai.map(b => [b.ek, String(b.snap.date || b.snap.capturedAt || '')]));
+  const order = evs.slice().sort((x, y) => String(when.get(x) || '').localeCompare(String(when.get(y) || '')));
+  for (const half of [0, 1]) {
+    const inHalf = r => (order.indexOf(r.ek) < order.length / 2 ? 0 : 1) === half;
+    const rows = legRows.filter(inHalf);
+    const br = f => rows.reduce((a, r) => a + (f(r) - r.y) ** 2, 0) / Math.max(1, rows.length);
+    console.log(`  half ${half + 1} (n=${rows.length}): MAP ${br(r => r.pm).toFixed(4)} · SHIFT ${br(r => r.ps).toFixed(4)} · shrink0.5 ${br(r => clampP(0.5 + 0.5 * (r.pm - 0.5))).toFixed(4)} · flat50 ${br(() => 0.5).toFixed(4)}`);
+  }
+}
