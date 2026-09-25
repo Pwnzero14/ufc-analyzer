@@ -12428,6 +12428,8 @@ async function persistBestPicksSnapshot(overs, unders, candidates = []) {
         debugLog(`snapshot save failed: ${e.message}`);
     }
 }
+/** Stats whose read every ai-lean snapshot pick carries in `leans` (parlay legs can be any of them). */
+const SNAPSHOT_LEAN_STATS = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd', 'ko', 'sub'];
 async function persistAiLeanSnapshot(fighters) {
     try {
         if (!fighters.length)
@@ -12522,6 +12524,17 @@ async function persistAiLeanSnapshot(fighters) {
                     betr: { fp: f.line_betr ?? null, ss: f.line_betr_ss ?? null, td: f.line_betr_td ?? null, ft: f.line_betr_ft ?? null },
                     draftkings_sportsbook: { ss: f.line_dk_ss ?? null, td: f.line_dk_td ?? null, ft: f.line_dk_ft ?? null },
                 },
+                // Every stat's read, not just the headline one above. A snapshot used to keep
+                // ONE lean per fighter (the effective lean), so a placed parlay leg on any other
+                // stat had nothing to be graded against: 161 of 363 placed legs on 2026-09-25.
+                // RAW conf, same domain as `confidence`. Nothing trains on this field yet —
+                // dev/parlay_diag.js reads it; the recalibration map still reads source/confidence.
+                leans: Object.fromEntries(SNAPSHOT_LEAN_STATS.flatMap((st) => {
+                    const l = leanForStat(f, st);
+                    if (!l || !l.lean || (l.lean === 'none' && !(l.conf > 0)))
+                        return [];
+                    return [[st, { lean: l.lean, conf: l.conf || 0, line: getSourceActiveLine(f, st), platform: getSourceActivePlatformKey(f, st) }]];
+                })),
             };
         })
             .filter((pick) => pick.lean !== 'none' && pick.lean !== 'push' && Number.isFinite(Number(pick.activeLine)));
@@ -12530,7 +12543,7 @@ async function persistAiLeanSnapshot(fighters) {
         const keyDate = eventDate || new Date().toISOString().slice(0, 10);
         const key = `${eventName}|${keyDate}`;
         const signature = JSON.stringify(picks
-            .map((pick) => ({ fighter: pick.fighter, lean: pick.lean, source: pick.source, line: pick.activeLine, confidence: pick.confidence }))
+            .map((pick) => ({ fighter: pick.fighter, lean: pick.lean, source: pick.source, line: pick.activeLine, confidence: pick.confidence, leans: pick.leans }))
             .sort((a, b) => a.fighter.localeCompare(b.fighter)));
         const payload = await storageGet([STORAGE_AI_LEAN_SNAPSHOT_KEY]);
         const current = Array.isArray(payload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
