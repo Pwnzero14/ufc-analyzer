@@ -45095,6 +45095,202 @@ body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-spli
   .best-picks-grid > :is(.over, .under) > .best-pick-row:hover .best-pick-meta > * { animation: none; }
   .best-picks-grid > :is(.over, .under) .bp-name-txt { transition: none; }
 }
+
+/* ── GLOW-UP 467: Parlay Lab HUD pass ─────────────────────────────────────
+   Same layout, same sections, same order — nothing boxed, moved or dimmed.
+   HUD touches layered on what is there, readability first (Abdi, 2026-09-25).
+   L1  CONF cell: the bar stays the model's lean conf; the leg's PRICED win %
+       (parlayLegProb, what the slip math uses) sits small under it (TS).
+   L2  the conf readout ran at opacity 0.35 — it is now full strength, and the
+       bar is a crisp lit gauge: bright fill, glowing leading edge, tick track.
+   L3  YOUR PARLAY: COMBINED and EV get a hero treatment (ring gauge on
+       COMBINED), and the deck / ladder / chip strip are separated by thin lit
+       rules and a little air instead of one undifferentiated stack.
+   L4  the title card's hollow middle carries a slip readout on a lit rule,
+       with one slow scan glint along the card's top edge.
+   L5  selected leg rows: a lit left edge with a soft bloom.
+   Motion: the scan glint and the ring's fill-in only; both off under
+   prefers-reduced-motion. */
+
+/* L1 + L2 — conf cell */
+.parlay-leg-conf,
+.parlay-leg-row .parlay-leg-conf,
+.parlay-leg-row:hover .parlay-leg-conf,
+.parlay-leg-row.selected .parlay-leg-conf { opacity: 1; }
+.parlay-leg-row.conf-low .parlay-leg-conf { color: var(--text2); }
+.parlay-leg-conf { gap: 3px; line-height: 1; }
+.plc-bar {
+  position: relative;
+  width: 46px; height: 4px;
+  border-radius: 1px;
+  overflow: visible;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.16) 0 1px, transparent 1px 9.2px),
+    rgba(255,255,255,0.07);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+}
+.plc-bar b {
+  position: relative;
+  border-radius: 1px;
+}
+.plc-bar b::after {
+  content: '';
+  position: absolute; right: -1px; top: -2px; bottom: -2px;
+  width: 2px; border-radius: 1px;
+  background: #fff;
+  box-shadow: 0 0 6px 1px currentColor;
+}
+.parlay-leg-row.conf-high .plc-bar b {
+  color: #1bdc88;
+  background: linear-gradient(90deg, rgba(27,220,136,0.55), #3dffa6);
+  box-shadow: 0 0 8px rgba(27,220,136,0.65);
+}
+.parlay-leg-row.conf-med .plc-bar b {
+  color: var(--gold);
+  background: linear-gradient(90deg, rgba(248,198,74,0.55), #ffd772);
+  box-shadow: 0 0 8px rgba(248,198,74,0.6);
+}
+.parlay-leg-row.conf-low .plc-bar b {
+  color: #b9c6e4;
+  background: linear-gradient(90deg, rgba(185,198,228,0.45), #dfe7fb);
+  box-shadow: 0 0 6px rgba(185,198,228,0.45);
+}
+.plc-win {
+  font-style: normal;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--blue);
+  text-shadow: 0 0 6px rgba(86,195,255,0.35);
+  -webkit-text-fill-color: currentColor;
+}
+
+/* L3 — YOUR PARLAY hierarchy */
+.parlay-slip-summary { row-gap: 10px; }
+.parlay-slip-summary > .pss-deck { margin-bottom: 0; gap: 8px; align-items: stretch; }
+.pss-tile { justify-content: center; }
+.pss-tile.pss-hero {
+  position: relative;
+  border-color: rgba(86,195,255,0.45);
+  background: linear-gradient(160deg, rgba(86,195,255,0.10), rgba(86,195,255,0.02));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 0 12px rgba(86,195,255,0.18);
+}
+.pss-tile.pss-hero .pss-t-val { font-size: 19px; }
+.pss-tile.pss-hero .pss-t-label { color: var(--text2); }
+.pss-tile.pss-hero:not(.pss-hero-ev) { padding-left: 44px; }
+.pss-ring {
+  --p: 0;
+  position: absolute; left: 8px; top: 50%;
+  width: 28px; height: 28px; margin-top: -14px;
+  border-radius: 50%;
+  color: var(--blue);
+  background: conic-gradient(currentColor calc(var(--p) * 1%), rgba(255,255,255,0.13) 0);
+  -webkit-mask: radial-gradient(circle, transparent 10px, #000 10.5px);
+          mask: radial-gradient(circle, transparent 10px, #000 10.5px);
+  filter: drop-shadow(0 0 4px rgba(86,195,255,0.8));
+  animation: g467-ring 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes g467-ring { from { opacity: 0; transform: rotate(-90deg); } to { opacity: 1; transform: rotate(0); } }
+.pss-tile.pss-hero-ev.pos {
+  border-color: rgba(32,223,143,0.5);
+  background: linear-gradient(160deg, rgba(32,223,143,0.12), rgba(32,223,143,0.02));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 0 12px rgba(32,223,143,0.22);
+}
+.pss-tile.pss-hero-ev.neg {
+  border-color: rgba(255,91,120,0.5);
+  background: linear-gradient(160deg, rgba(255,91,120,0.12), rgba(255,91,120,0.02));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 0 12px rgba(255,91,120,0.22);
+}
+.pss-tile.pss-hero-ev .pss-t-val.pos { color: #6ff5b8; text-shadow: 0 0 10px rgba(32,223,143,0.55); }
+.pss-tile.pss-hero-ev .pss-t-val.neg { color: #ff9db0; text-shadow: 0 0 10px rgba(255,91,120,0.55); }
+.pss-t-val { color: #fff; }
+.pss-t-label { color: var(--text2); }
+/* thin lit rules between deck, ladder and chip strip */
+.parlay-slip-summary > .pss-ladder,
+.parlay-slip-summary > .pss-strip {
+  flex-basis: 100%;
+  margin-top: 0;
+  padding-top: 9px;
+  border-top: 0;
+  background: linear-gradient(90deg, rgba(86,195,255,0.55), rgba(86,195,255,0.12) 55%, transparent) top left / 100% 1px no-repeat;
+}
+.psl-label { color: var(--text2); }
+.psl-row .psl-p { opacity: 0.85; }
+.pss-weak b { font-weight: 800; }
+.pss-win {
+  font-style: normal; margin-left: 5px;
+  font-size: 8px; font-weight: 700; color: var(--blue);
+}
+
+/* L1 — priced health headline: the verdict reads first, the raw conf second */
+.parlay-health .parlay-health-label { color: #c9d4ee; opacity: 1; font-weight: 700; }
+.parlay-health-label .ph-raw {
+  font-style: normal; font-weight: 500; margin-left: 6px;
+  color: var(--text2); opacity: 1;
+}
+.ph-breakdown .ph-bd:first-child { color: var(--blue); border-color: rgba(86,195,255,0.4); }
+.ph-breakdown .ph-bd:first-child b { color: #bfe7ff; }
+
+/* L4 — title card readout + scan glint */
+.parlay-lab-header { position: relative; gap: 24px; }
+.plh-readout {
+  flex: 1 1 auto;
+  align-self: stretch;
+  display: flex; align-items: center; justify-content: center; gap: 26px;
+  position: relative;
+  font-family: 'JetBrains Mono', monospace;
+  pointer-events: none;
+}
+.plh-readout::before {
+  content: '';
+  position: absolute; left: 4%; right: 4%; top: 50%; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,165,0,0.45) 18%, rgba(255,210,128,0.7) 50%, rgba(255,165,0,0.45) 82%, transparent);
+  box-shadow: 0 0 6px rgba(255,165,0,0.35);
+}
+.plh-readout > span {
+  position: relative;
+  display: inline-flex; align-items: baseline; gap: 7px;
+  padding: 0 10px;
+  background: linear-gradient(90deg, transparent, var(--bg2) 12%, var(--bg2) 88%, transparent);
+}
+.plh-readout i {
+  font-style: normal; font-size: 8.5px; font-weight: 700; letter-spacing: 0.18em;
+  color: var(--text2);
+}
+.plh-readout b {
+  font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 800;
+  color: #fff; text-shadow: 0 0 10px rgba(255,210,128,0.35);
+}
+.plh-readout .pos b { color: #6ff5b8; text-shadow: 0 0 10px rgba(32,223,143,0.5); }
+.plh-readout .neg b { color: #ff9db0; text-shadow: 0 0 10px rgba(255,91,120,0.5); }
+.plh-readout .idle b { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: var(--text2); text-shadow: none; letter-spacing: 0.08em; }
+.plh-readout::after {
+  content: '';
+  position: absolute; top: calc(50% - 1px); left: 4%; width: 60px; height: 3px;
+  background: radial-gradient(closest-side, rgba(255,230,170,0.95), transparent);
+  filter: blur(0.5px);
+  animation: g467-scan 6s ease-in-out infinite;
+}
+@keyframes g467-scan {
+  0%   { left: 4%;               opacity: 0; }
+  8%   { opacity: 1; }
+  48%  { opacity: 1; }
+  56%  { left: calc(96% - 60px); opacity: 0; }
+  100% { left: calc(96% - 60px); opacity: 0; }
+}
+
+/* L5 — selected rows: lit left edge */
+.parlay-leg-row.selected {
+  box-shadow:
+    inset 3px 0 0 0 var(--gold),
+    inset 14px 0 18px -14px rgba(248,198,74,0.55),
+    -2px 0 10px -2px rgba(248,198,74,0.55),
+    0 0 14px rgba(248,198,74,0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pss-ring, .plh-readout::after { animation: none; }
+  .plh-readout::after { display: none; }
+}
 </style>
 </head>
 <body>
