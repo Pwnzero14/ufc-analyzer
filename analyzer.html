@@ -46079,6 +46079,170 @@ html::before {
   .slate-cmd-header .sch-title,
   .fight-group-header .fight-group-line::after { animation: none !important; }
   .fight-group-header .fight-group-line::after { display: none; }
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 476: the pop-up windows, lit
+   Head-to-Head, Line Shop and the Report card. Keeps each window's look and
+   layers the HUD on top: light, glow and motion only, nothing darker.
+   Display only.
+   W1  each window's edge breathes a soft light in its own colour (cyan and
+       orange for Head-to-Head, gold for Line Shop and Report).
+   W2  HUD corner brackets frame the window and flicker on as it opens.
+   W3  the CLOSE button lights up in the window's colour on hover.
+   H1  the two portrait rings glow in their fighter's colour.
+   H2  the VS badge pulses gold.
+   H3  the side that wins a stat row glows green, and the advantage bars glow
+       in the side's colour.
+   L1  the single biggest edge on the card (the gold take chip) carries a slow
+       light sweep.
+   L2  the best book's dot on each track sends out a sonar ring.
+   L3  a Line Shop row lights its left edge on hover.
+   R1  high-confidence bars on the Report glow green.
+   R2  the top-3 star badges pulse gold.
+   All motion stops under reduced motion. */
+
+#h2hModal .modal-box      { --g476-a: 44, 212, 208; --g476-b: 255, 138, 61; }
+#lineShopModal .modal-box,
+#reportModal .modal-box   { --g476-a: 248, 198, 74; --g476-b: 44, 212, 208; }
+
+/* W1: drawn from inside the edge, since the windows pin their own box-shadow. */
+@keyframes g476-edge {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(var(--g476-a), 0.18), inset 0 0 26px rgba(var(--g476-a), 0.07), inset 0 0 60px rgba(var(--g476-b), 0.03); }
+  50%      { box-shadow: inset 0 0 0 1px rgba(var(--g476-a), 0.42), inset 0 0 34px rgba(var(--g476-a), 0.15), inset 0 0 80px rgba(var(--g476-b), 0.06); }
+}
+
+/* W2 */
+@keyframes g476-power-on {
+  0%   { opacity: 0; }
+  30%  { opacity: 1; }
+  45%  { opacity: 0.25; }
+  60%  { opacity: 1; }
+  100% { opacity: 1; }
+}
+#lineShopModal .modal-box::after,
+#reportModal .modal-box::after,
+#h2hModal .modal-box::after {
+  content: '' !important;
+  position: absolute !important;
+  inset: 0 !important;
+  height: auto !important;
+  border-radius: inherit;
+  pointer-events: none !important;
+  z-index: 6 !important;
+  --g476-c: rgba(var(--g476-a), 0.75);
+  --g476-d: rgba(var(--g476-b), 0.75);
+  background:
+    linear-gradient(var(--g476-c), var(--g476-c)) top 5px left 5px / 18px 1.5px no-repeat,
+    linear-gradient(var(--g476-c), var(--g476-c)) top 5px left 5px / 1.5px 18px no-repeat,
+    linear-gradient(var(--g476-d), var(--g476-d)) top 5px right 5px / 18px 1.5px no-repeat,
+    linear-gradient(var(--g476-d), var(--g476-d)) top 5px right 5px / 1.5px 18px no-repeat,
+    linear-gradient(var(--g476-c), var(--g476-c)) bottom 5px left 5px / 18px 1.5px no-repeat,
+    linear-gradient(var(--g476-c), var(--g476-c)) bottom 5px left 5px / 1.5px 18px no-repeat,
+    linear-gradient(var(--g476-d), var(--g476-d)) bottom 5px right 5px / 18px 1.5px no-repeat,
+    linear-gradient(var(--g476-d), var(--g476-d)) bottom 5px right 5px / 1.5px 18px no-repeat !important;
+  animation: g476-power-on 0.7s linear 0.15s both,
+             g476-edge 5s ease-in-out 0.9s infinite;
+}
+/* The Head-to-Head window already used ::after for a soft cyan wash at the
+   top; it rides along as the brackets' last layer so it is kept. */
+#h2hModal .modal-box::after {
+  background:
+    linear-gradient(var(--g476-c), var(--g476-c)) top 5px left 5px     / 18px 1.5px no-repeat,
+    linear-gradient(var(--g476-c), var(--g476-c)) top 5px left 5px     / 1.5px 18px no-repeat,
+    linear-gradient(var(--g476-d), var(--g476-d)) top 5px right 5px    / 18px 1.5px no-repeat,
+    linear-gradient(var(--g476-d), var(--g476-d)) top 5px right 5px    / 1.5px 18px no-repeat,
+    linear-gradient(var(--g476-c), var(--g476-c)) bottom 5px left 5px  / 18px 1.5px no-repeat,
+    linear-gradient(var(--g476-c), var(--g476-c)) bottom 5px left 5px  / 1.5px 18px no-repeat,
+    linear-gradient(var(--g476-d), var(--g476-d)) bottom 5px right 5px / 18px 1.5px no-repeat,
+    linear-gradient(var(--g476-d), var(--g476-d)) bottom 5px right 5px / 1.5px 18px no-repeat,
+    radial-gradient(ellipse 60% 80px at 50% 0%, rgba(44,212,208,0.06), transparent 70%) top / 100% 120px no-repeat !important;
+}
+
+/* W3 */
+#h2hModal .modal-close-btn:hover,
+#lineShopModal .modal-close-btn:hover,
+#reportModal .modal-close-btn:hover {
+  color: rgb(var(--g476-a)) !important;
+  border-color: rgba(var(--g476-a), 0.6) !important;
+  box-shadow: 0 0 14px rgba(var(--g476-a), 0.35), inset 0 0 8px rgba(var(--g476-a), 0.12) !important;
+  text-shadow: 0 0 8px rgba(var(--g476-a), 0.6);
+}
+
+/* H1 */
+@keyframes g476-ring-a {
+  0%, 100% { filter: drop-shadow(0 0 3px rgba(44,212,208,0.5)); }
+  50%      { filter: drop-shadow(0 0 10px rgba(44,212,208,0.95)) drop-shadow(0 0 22px rgba(44,212,208,0.45)); }
+}
+@keyframes g476-ring-b {
+  0%, 100% { filter: drop-shadow(0 0 3px rgba(255,138,61,0.5)); }
+  50%      { filter: drop-shadow(0 0 10px rgba(255,138,61,0.95)) drop-shadow(0 0 22px rgba(255,138,61,0.45)); }
+}
+#h2hModal .h2h-side-a .h2h-img-wrap { animation: g476-ring-a 3.6s ease-in-out infinite; }
+#h2hModal .h2h-side-b .h2h-img-wrap { animation: g476-ring-b 3.6s ease-in-out -1.8s infinite; }
+
+/* H2 */
+@keyframes g476-vs {
+  0%, 100% { text-shadow: 0 0 6px rgba(248,198,74,0.45); }
+  50%      { text-shadow: 0 0 16px rgba(248,198,74,0.9), 0 0 30px rgba(248,198,74,0.35); }
+}
+#h2hModal .h2h-vs { animation: g476-vs 2.4s ease-in-out infinite; }
+
+/* H3 */
+#h2hModal .h2h-win { text-shadow: 0 0 10px rgba(0,232,122,0.45); }
+#h2hModal .h2h-adv-half.a i { box-shadow: 0 0 8px rgba(44,212,208,0.55); }
+#h2hModal .h2h-adv-half.b i { box-shadow: 0 0 8px rgba(255,138,61,0.55); }
+
+/* L1 */
+@keyframes g476-jewel-sweep {
+  0%, 55% { transform: translateX(-120%) skewX(-20deg); }
+  100%    { transform: translateX(260%) skewX(-20deg); }
+}
+#lineShopModal .ls-take-mini.is-jewel { position: relative; overflow: hidden; }
+#lineShopModal .ls-take-mini.is-jewel::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255,240,200,0.55), transparent);
+  pointer-events: none;
+  animation: g476-jewel-sweep 3.2s ease-in-out infinite;
+}
+
+/* L2 */
+@keyframes g476-sonar {
+  0%   { transform: translate(-50%, -50%) scale(0.6); opacity: 0.8; }
+  100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+}
+#lineShopModal .ls-dot.is-best::after {
+  content: '';
+  position: absolute; left: 50%; top: 50%;
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  border: 1px solid rgba(143,240,192,0.8);
+  pointer-events: none;
+  animation: g476-sonar 2.6s ease-out infinite;
+}
+
+/* L3 */
+#lineShopModal .ls-row td:first-child { transition: box-shadow 0.18s ease; }
+#lineShopModal .ls-row:hover td:first-child {
+  box-shadow: inset 2px 0 0 rgba(248,198,74,0.85), inset 14px 0 18px -12px rgba(248,198,74,0.45);
+}
+
+/* R1 */
+#reportModal .rc-conf.tier-high .rc-conf-bar u { box-shadow: 0 0 8px rgba(38,208,124,0.6); }
+#reportModal .rc-conf.tier-high b { text-shadow: 0 0 10px rgba(38,208,124,0.45); }
+
+/* R2 */
+@keyframes g476-star {
+  0%, 100% { box-shadow: 0 0 6px rgba(248,198,74,0.30); }
+  50%      { box-shadow: 0 0 14px rgba(248,198,74,0.70), 0 0 26px rgba(248,198,74,0.25); }
+}
+#reportModal .rc-fighter-row .rc-rank { animation: g476-star 2.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  #h2hModal .modal-box::after, #lineShopModal .modal-box::after, #reportModal .modal-box::after,
+  #h2hModal .h2h-img-wrap, #h2hModal .h2h-vs,
+  #lineShopModal .ls-take-mini.is-jewel::after, #lineShopModal .ls-dot.is-best::after,
+  #reportModal .rc-fighter-row .rc-rank { animation: none; }
+  #lineShopModal .ls-take-mini.is-jewel::after, #lineShopModal .ls-dot.is-best::after { display: none; }
 }
 </style>
 </head>
