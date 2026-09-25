@@ -9246,7 +9246,7 @@ function buildLeanFactorBlock(reasons, leanDir, chipClass = 'lean-factor') {
         const hits = rowsFor(name);
         console.table(hits.map(({ r, k, row }) => ({
             render: r.seq, at: r.at, key: k, pick: row.pick,
-            candidates: row.cands.map(c => `${c.src} conf ${c.conf}${c.mem ? ` (mem ${c.mem})` : ''}${c.ml ? ` (ml ${c.ml})` : ''} @ ${c.line}`).join('  |  '),
+            candidates: row.cands.map(c => `${c.src} conf ${c.conf} win ${c.prob}% EV ${c.ev}%${c.mem ? ` (mem ${c.mem})` : ''}${c.ml ? ` (ml ${c.ml})` : ''} @ ${c.line}`).join('  |  '),
             hist: row.hist, oppHist: row.oppHist, dbLoaded: row.dbLoaded, oppLoaded: row.oppLoaded,
         })));
         return hits.length ? `${hits.length} row(s) across ${runs().length} render(s)` : `no trace for "${name}" — open AI BEST PICKS first`;
@@ -9270,6 +9270,32 @@ function buildLeanFactorBlock(reasons, leanDir, chipClass = 'lean-factor') {
         const moved = [...seen].filter(([, s]) => s.size > 1).map(([k, s]) => ({ key: k, variants: [...s].join('   ‖   ') }));
         console.table(moved);
         return `${moved.length} fighter/direction(s) changed across ${runs().length} render(s)`;
+    };
+    // Which picks would change if candidates were chosen on CALIBRATED win
+    // probability (the WIN % the row displays) or on EV, instead of raw conf?
+    // Latest render only; lists only fighter/directions with 2+ candidates.
+    w.__bpImpact = () => {
+        const all = runs();
+        const r = all[all.length - 1];
+        if (!r)
+            return 'no trace — open AI BEST PICKS first';
+        const best = (cands, key) => cands.filter(c => c[key] != null).sort((a, b) => b[key] - a[key])[0] ?? null;
+        const fmt = (c) => c ? `${c.src} (conf ${c.conf}, win ${c.prob}%, EV ${c.ev != null && c.ev > 0 ? '+' : ''}${c.ev}%)` : '—';
+        const rows = Object.entries(r.rows)
+            .filter(([, row]) => row.cands.length > 1)
+            .map(([k, row]) => {
+            const now = row.cands[0], byProb = best(row.cands, 'prob'), byEv = best(row.cands, 'ev');
+            return {
+                key: k,
+                'now (raw conf)': fmt(now),
+                'by calibrated WIN': byProb && byProb.src !== now.src ? fmt(byProb) : 'same',
+                'by EV': byEv && byEv.src !== now.src ? fmt(byEv) : 'same',
+            };
+        });
+        console.table(rows);
+        const chP = rows.filter(x => x['by calibrated WIN'] !== 'same').length;
+        const chE = rows.filter(x => x['by EV'] !== 'same').length;
+        return `render #${r.seq}: ${rows.length} fighter/direction(s) with 2+ candidates — ${chP} would change by calibrated WIN, ${chE} by EV`;
     };
 }
 function renderBestPicks(container, renderSeq = 0) {
@@ -9859,15 +9885,20 @@ function renderBestPicks(container, renderSeq = 0) {
                 const tag = (c) => `${c._source}${c._platform ? '@' + c._platform : ''}`;
                 bpTraceRun.rows[cacheKey] = {
                     pick: tag(candidates[0]),
-                    cands: candidates.map(c => ({
-                        src: tag(c),
-                        conf: c.conf ?? null,
-                        score: Math.round(((c.conf || 0) + sourceBonus(c._source)) * 10) / 10,
-                        line: lineForLeanSource(f, c._source, c._platform) ?? null,
-                        mem: c.memoryDelta ?? null,
-                        ml: c.mlGuardDelta ?? null,
-                        verdict: String(c.verdict ?? '').slice(0, 120),
-                    })),
+                    cands: candidates.map(c => {
+                        const evd = computeDetailedEV(f, c);
+                        return {
+                            src: tag(c),
+                            conf: c.conf ?? null,
+                            prob: evd ? Math.round(evd.prob * 1000) / 10 : null,
+                            ev: evd ? evd.ev : null,
+                            score: Math.round(((c.conf || 0) + sourceBonus(c._source)) * 10) / 10,
+                            line: lineForLeanSource(f, c._source, c._platform) ?? null,
+                            mem: c.memoryDelta ?? null,
+                            ml: c.mlGuardDelta ?? null,
+                            verdict: String(c.verdict ?? '').slice(0, 120),
+                        };
+                    }),
                     hist: f.db?.history?.length ?? null,
                     dbLoaded: !!f.db?.loaded,
                     oppHist: opp?.db?.history?.length ?? null,
