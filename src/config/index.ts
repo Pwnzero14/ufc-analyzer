@@ -213,6 +213,12 @@ export const NAME_ALIASES: Record<string, string> = {
   // resolveVsArchive does not — it needs an EXACT event|normalizedName|propType.
   'Heili Alatengheili': 'Alatengheili',
   'Mikey Gall':         'Mickey Gall',
+  // 2026-09-25 (vs. John Castaneda): Underdog, PrizePicks and DK split him into
+  // two words, "Alateng Heili". Nothing mapped that form, so his UD/PP rows never
+  // joined the card, and Castaneda's UD/PP rows (opponent "Alateng Heili") were
+  // dropped by the stale-opponent guard as priced against someone off the card.
+  'Alateng Heili':      'Alatengheili',
+  'Heili Alateng':      'Alatengheili',
   // 2026-09-04 (same card, found by the pre-card audit): THREE more variants on
   // this one board, each holding the ONLY copy of that book's lines. Underdog and
   // PrizePicks carry no canonical record at all for Hooker or Naimov -- their UD/PP
