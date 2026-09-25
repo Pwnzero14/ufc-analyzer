@@ -25526,6 +25526,57 @@ function buildFormVsLineHtml(f: AnalyzerFighter): string {
   </div>`;
 }
 
+// ── GLOW-UP 463 · COLLAPSED CARD FORM ──────────────────────────────────────
+// The card a fight is scanned from, before anything is expanded. DISPLAY ONLY:
+// both helpers read db.history and the line already on the chip; nothing
+// reads them back.
+
+// Last five results, newest first (the order the dots always had). Each dot
+// now carries its letter, so the row reads without colour; a finish is a
+// filled disc and a decision a ring, because "won a decision" and "won in 90
+// seconds" project very differently. The streak the newest fights make
+// follows the dots.
+function buildFormDotsHtml(history: FightResult[]): string {
+  const recent = history.slice(0, 5).filter(h => h.result === 'win' || h.result === 'loss');
+  if (recent.length < 2) return '';
+  const esc = (x: string): string => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+  const dots = recent.map((h, i) => {
+    const m = (h.method || '').toUpperCase();
+    const how = m.includes('KO') ? 'KO' : m.includes('SUB') ? 'SUB' : m.includes('DEC') ? 'DEC' : '';
+    const kind = how === 'DEC' ? 'dec' : how ? 'fin' : '';
+    const tip = `${i === 0 ? 'Latest: ' : ''}${h.result === 'win' ? 'Won' : 'Lost'}${how ? ` by ${how}` : ''}${h.round ? ` in R${h.round}` : ''} vs ${prettyName(h.opp || '?')}${h.date ? ` · ${h.date}` : ''}`;
+    return `<span class="form-dot ${h.result}${kind ? ` ${kind}` : ''}" title="${esc(tip)}">${h.result === 'win' ? 'W' : 'L'}</span>`;
+  }).join('');
+  let run = 1;
+  while (run < recent.length && recent[run].result === recent[0].result) run++;
+  const w = recent[0].result === 'win';
+  // Only the last five are read, so a run that fills all of them may be longer.
+  const more = run === recent.length && history.length > recent.length ? '+' : '';
+  const streak = run >= 2
+    ? `<span class="form-streak ${w ? 'win' : 'loss'}" title="${run}${more ? ' or more' : ''} ${w ? 'wins' : 'losses'} in a row going into this fight">${w ? 'W' : 'L'}${run}${more}</span>`
+    : '';
+  return `<div class="form-dots" title="Last ${recent.length} fights, newest first. A filled disc is a finish, a ring is a decision.">${dots}${streak}</div>`;
+}
+
+// Five segments along the top edge of a line chip: the fighter's last five
+// fights against THAT chip's number (oldest left, newest right, as Form vs
+// line reads). Two books at 44.5 and 43.5 can clear differently, and the
+// chip is where that difference is read.
+function buildChipFormEdge(f: AnalyzerFighter, stat: 'fp' | 'ss' | 'td' | 'ft' | 'ctrl', line: number, book: SourcePlatformKey | undefined): { html: string; tip: string } {
+  if (!(line > 0) || !f.db?.history?.length) return { html: '', tip: '' };
+  const s = FVL_STATS.find(x => x.key === stat);
+  if (!s) return { html: '', tip: '' };
+  const pts = fvlPoints(f, stat, book);
+  if (!pts.length) return { html: '', tip: '' };
+  const overs = pts.filter(p => p.v > line).length;
+  const segs = [
+    ...Array.from({ length: FVL_N - pts.length }, () => '<b class="none"></b>'),
+    ...pts.map(p => `<b class="${p.v > line ? 'over' : p.v < line ? 'under' : 'push'}"></b>`),
+  ].join('');
+  const tip = `Last ${pts.length} fights vs ${fvlFmt(line, s.clock)}, oldest to newest: ${pts.map(p => fvlFmt(p.v, s.clock)).join(', ')}. ${overs} of ${pts.length} went over.`;
+  return { html: `<i class="lc-form" aria-hidden="true">${segs}</i>`, tip };
+}
+
 // Five-tick strip for one Best Picks row: the same fights and line as the
 // card panel, sized to sit under the line readout without adding a row.
 function buildFormTicksHtml(f: AnalyzerFighter, stat: LeanSource, line: number | null, book: SourcePlatformKey | null | undefined): string {
@@ -28168,6 +28219,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     }
     const oneSidedCls = sideMark ? (usableOver !== usableUnder ? ' one-sided' : ' no-side') : '';
     const sparkHtml = buildChipSparkline(f.name, stat, source);
+    const chipForm = buildChipFormEdge(f, stat, value, LINE_SRC_TO_BOOK[source]);
     // Priced line (2026-09-18): Underdog's standard pick pays 1x / 1x; some lines
     // now carry their own per-side multiplier (Steveson FT 2.5 at 0.83x over /
     // 1.13x under on UFC 331). The number alone reads like a free pick'em leg, so
@@ -28185,7 +28237,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         pricedHtml = `<div class="ud-priced" title="Underdog prices this line: Higher pays ${om != null ? `${fm(om)}×` : '—'}, Lower ${um != null ? `${fm(um)}×` : '—'} — not a standard 1× / 1× pick. A side under 1× is UD's juice on the favoured outcome; the EV panel reads these multipliers.">${parts.join(' ')}</div>`;
       }
     }
-    return `<div class="line-cell ${stat} src-${source}${lineClass}${flashClass}${oneSidedCls}${heldHere}${pricedHtml ? ' is-priced' : ''}"><div class="line-platform"><span class="line-source-tag src-${source}">${sourceLabel}</span><span>${stat.toUpperCase()}</span>${sideMark}</div><div class="line-value ${source}">${value}${movementHtml}</div>${pricedHtml}${sparkHtml}${bestBadge}</div>`;
+    return `<div class="line-cell ${stat} src-${source}${lineClass}${flashClass}${oneSidedCls}${heldHere}${pricedHtml ? ' is-priced' : ''}"${chipForm.tip ? ` title="${chipForm.tip}"` : ''}>${chipForm.html}<div class="line-platform"><span class="line-source-tag src-${source}">${sourceLabel}</span><span>${stat.toUpperCase()}</span>${sideMark}</div><div class="line-value ${source}">${value}${movementHtml}</div>${pricedHtml}${sparkHtml}${bestBadge}</div>`;
   };
 
   function platformStatLine(entry: AnalyzerFighter | null, stat: 'ss' | 'td' | 'ft' | 'ctrl' | 'ss_r1'): number | null {
@@ -29373,7 +29425,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div>
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
-          ${(() => { const recent = (db.history || []).slice(0, 5).filter(h => h.result === 'win' || h.result === 'loss'); return recent.length >= 2 ? `<div class="form-dots" title="Last ${recent.length} fights — newest first">${recent.map(h => `<span class="form-dot ${h.result}"></span>`).join('')}</div>` : ''; })()}
+          ${buildFormDotsHtml(db.history || [])}
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}

@@ -44372,6 +44372,67 @@ body.bp-compact .bp-hero-stats:not(.bp-row-stats) ~ .bp-form { top: auto; bottom
   .spine-trend-row:hover .spine-trend-label { filter: none; }
 }
 
+
+/* ── GLOW-UP 463: the collapsed card's form ───────────────────────────────
+   The card a fight is scanned from, before anything is expanded. Display only.
+   L1  form dots carry W / L, so the row reads without colour.
+   L2  a finish is a filled disc, a decision a ring in the same colour.
+   L3  each dot names the fight on hover (method, round, opponent, date) (TS).
+   L4  a streak of two or more follows the dots (W3 / L2).
+   L5  every line chip carries five segments on its top edge: the last five
+       fights against that chip's own number, oldest left, newest right (TS).
+   L6  hovering the chip lists those five values and the over count (TS).
+   L7  the segments thicken on hover, so the edge reads as a meter. */
+
+/* L1 + L2 */
+.fighter-row .form-dots { gap: 3px; margin-top: 5px; }
+.fighter-row .form-dot {
+  width: 13px; height: 13px;
+  display: inline-grid; place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px; font-weight: 800; line-height: 1;
+  color: #07101c;
+  cursor: help;
+}
+.fighter-row .form-dot.dec { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor !important; }
+.fighter-row .form-dot.dec.win  { color: var(--green); }
+.fighter-row .form-dot.dec.loss { color: var(--red); }
+.fighter-row .form-dot.dec.win:first-child { animation: none; }
+.fighter-row:hover .form-dot { transform: none; }
+
+/* L4 */
+.form-streak {
+  margin-left: 3px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+.form-streak.win  { color: var(--green); }
+.form-streak.loss { color: var(--red); }
+
+/* L5 */
+.line-cell > .lc-form {
+  position: absolute; top: 0; left: 3px; right: 3px;
+  height: 2px;
+  display: flex; gap: 2px;
+  pointer-events: none;
+  z-index: 1;
+  transition: height 0.15s ease;
+}
+.line-cell > .lc-form > b { flex: 1; border-radius: 0 0 1px 1px; }
+.line-cell > .lc-form > b.over  { background: var(--green); }
+.line-cell > .lc-form > b.under { background: var(--red); opacity: 0.85; }
+.line-cell > .lc-form > b.push  { background: var(--text3); }
+.line-cell > .lc-form > b.none  { background: rgba(255, 255, 255, 0.08); }
+
+/* L7 */
+.line-cell:hover > .lc-form { height: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .line-cell > .lc-form { transition: none; }
+}
+
 </style>
 </head>
 <body>
