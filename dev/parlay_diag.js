@@ -184,7 +184,11 @@ for (const [evName, list] of Object.entries(s.parlay_placed_v1 || {})) {
       const line = l.line == null ? NaN : Number(l.line);
       const g = grade(ek, l.fighter, stat, bookKey(l.book), dir, line);
       if (!g) { stats.noResult++; pending = true; continue; }
-      const lp = picks.find(p => norm(p.fighter) === norm(l.fighter) && (p.source || 'fp') === stat);
+      // Snapshots from 2026-09-25 on carry every stat's read in p.leans; older ones only
+      // the fighter's headline lean (p.source / p.lean / p.confidence).
+      const fp_ = picks.find(p => norm(p.fighter) === norm(l.fighter));
+      const lp = fp_ && fp_.leans && fp_.leans[stat] ? { lean: fp_.leans[stat].lean, confidence: fp_.leans[stat].conf }
+        : picks.find(p => norm(p.fighter) === norm(l.fighter) && (p.source || 'fp') === stat);
       let pm, ps, agree = null;
       if (!lp || (lp.lean !== 'over' && lp.lean !== 'under')) {
         if (lp && lp.lean === 'push') { stats.push++; pm = ps = 0.5; }
