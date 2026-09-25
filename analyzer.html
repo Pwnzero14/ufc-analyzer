@@ -43421,6 +43421,30 @@ body.bp-focus .bp-since { display: none !important; }
    its low-n columns, so one convention covers both. */
 .cal-bcell.thin { opacity: 0.55; border-style: dashed; }
 
+/* ═══ GLOW-UP 448 · THE META RAIL WRAPS INSTEAD OF HIDING CHIPS (2026-09-24) ═══
+   309f made the rail `nowrap` + `overflow-x:auto` with the scrollbar hidden, and
+   322 gave the side and book chips 104px floors. Measured on the live board
+   (1707px, COMPACT on): 16 of 16 rows clipped, up to 432px hidden per row, and
+   the hidden run included ⚑ UD ONLY and Δ, with nothing to say it was there.
+
+   Four variants were A/B'd in the user's Chrome at that width:
+     now     16 clipped · 432px hidden · 58.1px avg
+     wrap    0 clipped · 73.8px avg (floors force a 7-line stack on busy rows)
+     1-line  16 clipped · 486px — ten chips can't fit one line at any floor
+     wrap + no floors  0 clipped · 70.2px avg · all 16 rows on screen  ← this
+   The 322 floors only aligned line one once rows wrap, and they cost ~240px of a
+   ~300px rail, so they go. Tier keeps its 34px floor (it is small and centred).
+   The rail rule TIES body.bp-compact .best-pick-meta at (0,2,1) and wins on
+   source order — this block must stay below 309f. The floor rule is (0,3,0),
+   over 322's (0,2,0). */
+body .best-pick-row .best-pick-meta {
+  flex-wrap: wrap;
+  overflow: visible;
+  row-gap: 2px;
+}
+.best-pick-row .best-pick-meta > .best-pick-type,
+.best-pick-row .best-pick-meta > .best-pick-platform { min-width: 0; }
+
 </style>
 </head>
 <body>
