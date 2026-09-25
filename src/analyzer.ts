@@ -25949,9 +25949,12 @@ function spineCommonOppsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
       </div>
     `).join('');
   }
+  // GLOW-UP 468: one key line decodes the compact SS·FP·result format.
+  const key = top3.length ? `<div class="spine-cmn-key">SS · FP · result</div>` : '';
   return `
     <div class="spine-section">
       <div class="spine-section-head">COMMON OPPS</div>
+      ${key}
       ${body}
     </div>
   `;
@@ -25994,7 +25997,7 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
     return den ? (num / den) * (n2 - 1) : 0;
   };
   const side = (f: AnalyzerFighter, vals: number[], label: string, src: LeanSource | null, flat: number, color: string, who: 'a' | 'b') => {
-    if (vals.length < 2) return { spark: '<span class="spine-missing">—</span>', val: '', dir: '', tip: '' };
+    if (vals.length < 2) return { spark: '<span class="spine-missing">—</span>', val: '', dir: '', tip: '', trend: '' };
     const line = src ? getSourceActiveLine(f, src) : null;
     const ch = fittedChange(vals);
     const dir = ch >= flat ? 'up' : ch <= -flat ? 'down' : 'flat';
@@ -26011,13 +26014,20 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
       val: `<span class="spine-trend-val tv-${who}">${fmtNum(vals[vals.length - 1])}</span>`,
       dir: `<i class="spine-trend-dir ${dir}" aria-hidden="true">${glyph}</i>`,
       tip,
+      trend: dir,
     };
   };
+  // GLOW-UP 468: tally each side's rising / falling stats for the legend.
+  const tally = { a: { up: 0, down: 0 }, b: { up: 0, down: 0 } };
   const rows = stats.map(({ label, key, src, flat }) => {
     const valsA = histA.map(h => pickStat(h, key)).filter(v => Number.isFinite(v));
     const valsB = histB.map(h => pickStat(h, key)).filter(v => Number.isFinite(v));
     const sa = side(a, valsA, label, src, flat, SPINE_COLOR_A, 'a');
     const sb = side(b, valsB, label, src, flat, SPINE_COLOR_B, 'b');
+    for (const [who, s] of [['a', sa], ['b', sb]] as const) {
+      if (s.trend === 'up') tally[who].up++;
+      else if (s.trend === 'down') tally[who].down++;
+    }
     const attr = (t: string): string => t.replace(/"/g, '&quot;');
     return `
       <div class="spine-trend-row">
@@ -26029,13 +26039,15 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
   }).join('');
   const lastNameA = a.name.split(' ').pop() || a.name;
   const lastNameB = b.name.split(' ').pop() || b.name;
+  const tallyChips = (t: { up: number; down: number }, who: string): string =>
+    `<span class="spine-tally" title="${spineEscape(who)}: ${t.up} of ${stats.length} stats rising, ${t.down} falling over the last ${n} fights"><b class="up${t.up ? ' on' : ''}">▲${t.up}</b><b class="down${t.down ? ' on' : ''}">▼${t.down}</b></span>`;
   return `
     <div class="spine-section">
       <div class="spine-section-head">L${n} TRENDS</div>
       ${rows}
       <div class="spine-trend-legend">
-        <span class="spine-legend-a">${spineEscape(lastNameA)}</span>
-        <span class="spine-legend-b">${spineEscape(lastNameB)}</span>
+        <span class="spine-legend-a">${spineEscape(lastNameA)}${tallyChips(tally.a, lastNameA)}</span>
+        <span class="spine-legend-b">${tallyChips(tally.b, lastNameB)}${spineEscape(lastNameB)}</span>
       </div>
       <div class="spine-trend-key">oldest → newest · <b>┄</b> prop line</div>
     </div>
