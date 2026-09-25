@@ -46412,6 +46412,114 @@ html::before {
   .toast.show::before, .toast.show { animation: none; }
   .cmd-item.sel::after, .cmd-palette-input-wrap::after, #manualModal .modal-title::after { display: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 478: the Report card, tightened and lit
+   Same rows, same columns, same order. On a wide screen the WHY column took
+   every spare pixel, which left a wide dead gap before CONF and pushed the
+   numbers far from the fighter they belong to. Display only.
+   C1  WHY is sized to fit its chips, and the spare width goes to the SPREAD
+       track (mostly), the name and the pick instead, so the chips sit right
+       next to CONF. CONF gets room for a bar you can actually read.
+   C2  a book that will not take the side (struck-through pill) is readable
+       instead of nearly invisible.
+   C3  CLOSE is the same size as COPY and DOWNLOAD.
+   C4  a NO EDGE row reads as a pass at a glance: no heat, quieter name.
+   L1  each section header (MAIN EVENT, CO-MAIN, ...) runs a light along it.
+   L2  confidence numbers glow in their tier's colour, and the bars light up.
+   L3  the hovered row lights its spine and a light sweeps across it.
+   L4  the TOP PICK tile carries a slow light sweep.
+   All motion stops under reduced motion. */
+
+/* C1 */
+@media (min-width: 1201px) {
+  #reportModal .rc-fighter-row,
+  #reportModal .rc-colhead {
+    grid-template-columns:
+      minmax(186px, 0.45fr) minmax(162px, 0.3fr) 214px minmax(76px, 1fr)
+      204px 84px 58px 54px;
+  }
+}
+#reportModal .rc-conf-bar { width: 100%; }
+#reportModal .rc-conf { justify-content: flex-end; }
+
+/* C2 */
+#reportModal .rc-bk.is-blocked { opacity: 0.72; }
+#reportModal .rc-bk.is-blocked b { text-decoration-color: rgba(255,143,163,0.8); }
+#reportModal .rc-fighter-row.is-blocked { opacity: 0.8; }
+
+/* C3 */
+#reportModal .modal-close-btn {
+  font-size: 11px !important;
+  padding: 5px 10px !important;
+}
+
+/* C4 */
+#reportModal .rc-fighter-row.is-push { background: rgba(255,255,255,0.012); }
+#reportModal .rc-fighter-row.is-push .rc-conf b { color: var(--text3); text-shadow: none; }
+
+/* L1 */
+#reportModal .rc-section-head { position: relative; overflow: hidden; }
+#reportModal .rc-section-head::after {
+  content: '';
+  position: absolute; left: 0; bottom: 0; height: 1px; width: 22%;
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
+  box-shadow: 0 0 6px currentColor;
+  opacity: 0.8;
+  pointer-events: none;
+  animation: g478-run 6s linear infinite;
+}
+#reportModal .rc-section-head.rc-badge-co-main::after   { animation-delay: -1.5s; }
+#reportModal .rc-section-head.rc-badge-main-card::after { animation-delay: -3s; }
+#reportModal .rc-section-head.rc-badge-prelim::after    { animation-delay: -4.5s; }
+@keyframes g478-run {
+  0%   { left: -22%; }
+  100% { left: 100%; }
+}
+
+/* L2 */
+#reportModal .rc-conf.tier-high b { text-shadow: 0 0 10px rgba(38,208,124,0.5); }
+#reportModal .rc-conf.tier-med b  { text-shadow: 0 0 10px rgba(248,198,74,0.45); }
+#reportModal .rc-conf.tier-med .rc-conf-bar u  { box-shadow: 0 0 7px rgba(248,198,74,0.55); }
+
+/* L3 */
+#reportModal .rc-fighter-row { position: relative; overflow: hidden; }
+#reportModal .rc-fighter-row::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255,236,190,0.06), transparent);
+  transform: translateX(-110%);
+  pointer-events: none;
+  opacity: 0;
+}
+#reportModal .rc-fighter-row:hover::after {
+  opacity: 1;
+  animation: g478-row-sweep 1.4s ease-out;
+}
+@keyframes g478-row-sweep {
+  0%   { transform: translateX(-110%); }
+  100% { transform: translateX(360%); }
+}
+#reportModal .rc-fighter-row.tier-high:hover { box-shadow: inset 4px 0 0 #26d07c, inset 22px 0 24px -18px rgba(38,208,124,0.55); }
+#reportModal .rc-fighter-row.tier-med:hover  { box-shadow: inset 4px 0 0 rgba(38,208,124,0.7), inset 22px 0 24px -18px rgba(38,208,124,0.35); }
+
+/* L4 */
+#reportModal .rc-hero-tile.is-top::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255,236,190,0.14), transparent);
+  pointer-events: none;
+  animation: g478-tile-sweep 5s ease-in-out infinite;
+}
+@keyframes g478-tile-sweep {
+  0%, 60% { transform: translateX(-110%) skewX(-18deg); }
+  100%    { transform: translateX(400%) skewX(-18deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #reportModal .rc-section-head::after, #reportModal .rc-fighter-row:hover::after,
+  #reportModal .rc-hero-tile.is-top::after { animation: none; display: none; }
+}
 </style>
 </head>
 <body>
