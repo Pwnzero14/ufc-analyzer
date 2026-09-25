@@ -43531,6 +43531,84 @@ body:has(#cardContainer > .best-picks-grid) .fighter-header-row { display: none;
    tooltip keeps the full explanation. Non-COMPACT names wrap; it keeps the words. */
 body.bp-compact .bp-top-pick .bp-tp-txt { display: none; }
 
+/* ═══ GLOW-UP 452 · BEST PICKS HUD PASS — instrument, not web page ═══════════
+   Asked for "evolved and more futuristic". Previewed live as a toggle panel in
+   the user's Chrome and kept whole. Three rules held throughout, all from past
+   board perf/cascade lessons: NO backdrop-filter, NO per-row infinite
+   animation, NO row-height change beyond the meter's +1px. The `!important`s
+   below are the ones the preview carried and was approved with — each sits on
+   a property an older rule already pins, so dropping them risks a silent no-op
+   ([[project_css_silent_failures]]). */
+
+/* L1 — HUD corner brackets on the readout (pseudos were free on this element). */
+.best-picks-grid .best-pick-line { position: relative; }
+.best-picks-grid .best-pick-line::before,
+.best-picks-grid .best-pick-line::after {
+  content: ''; position: absolute; width: 7px; height: 7px; pointer-events: none; opacity: 0.75;
+}
+.best-picks-grid .best-pick-line::before { top: -3px; left: -3px; border-top: 1.5px solid; border-left: 1.5px solid; }
+.best-picks-grid .best-pick-line::after { bottom: -3px; right: -3px; border-bottom: 1.5px solid; border-right: 1.5px solid; }
+
+/* L2 — the confidence bar as a segmented meter (a mask, so the fill width and
+   tier colour underneath are untouched). */
+.best-picks-grid .best-pick-conf {
+  height: 4px !important; border-radius: 0 !important;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+          mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+}
+.best-picks-grid .best-pick-conf > i { border-radius: 0 !important; }
+
+/* L3 — tier-coloured targeting reticle. `outline`, not box-shadow: the avatar's
+   box-shadow is already claimed (with !important on tier-high). --rt is also the
+   L9 gauge colour, so the two always agree. */
+.best-picks-grid .best-pick-row { --rt: var(--text3); }
+.best-picks-grid .best-pick-row.tier-high { --rt: var(--green, #26d07c); }
+.best-picks-grid .best-pick-row.tier-med  { --rt: var(--gold, #e0a33e); }
+.best-picks-grid .bp-avatar { outline: 1px dashed color-mix(in srgb, var(--rt) 60%, transparent); outline-offset: 3px; }
+
+/* L4 — chamfered rail chips. */
+.best-picks-grid .best-pick-meta > * {
+  border-radius: 0 !important;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+
+/* L5 — instrument digits: fixed-width, slashed zero. */
+.best-picks-grid :is(.best-pick-line, .bp-hs-val) {
+  font-variant-numeric: tabular-nums slashed-zero; font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+/* L6 — column titles: wide tracking + own-colour glow. */
+.best-picks-grid .best-picks-title {
+  letter-spacing: 0.24em !important;
+  text-shadow: 0 0 12px color-mix(in srgb, currentColor 55%, transparent) !important;
+}
+
+/* L7 — a scan-line rule under each column's archive strip, direction-coloured. */
+.best-picks-grid .best-picks-section.over  { --sc: color-mix(in srgb, var(--green, #26d07c) 55%, transparent); }
+.best-picks-grid .best-picks-section.under { --sc: color-mix(in srgb, var(--red, #ff5b78) 55%, transparent); }
+.best-picks-grid .bph-archive {
+  border-bottom: 1px solid transparent !important;
+  border-image: linear-gradient(90deg, transparent, var(--sc) 30%, var(--sc) 70%, transparent) 1 !important;
+}
+
+/* L8 — rank rings become squared HUD tags (the #1 row draws its rank in ::before). */
+.best-picks-grid .best-pick-rank { border-radius: 5px !important; font-family: 'JetBrains Mono', monospace; }
+.best-picks-grid .best-pick-rank::before { border-radius: 5px !important; }
+
+/* L9 — WIN gets a radial gauge filled to its own % (--p is written on the
+   value by the row builder; --rt from L3 colours it by tier). */
+.best-picks-grid .bp-hs:first-child .bp-hs-val { display: inline-flex; align-items: center; gap: 4px; }
+.best-picks-grid .bp-hs:first-child .bp-hs-val::before {
+  content: ''; width: 10px; height: 10px; border-radius: 50%; flex: none;
+  background: conic-gradient(var(--rt, var(--green, #26d07c)) calc(var(--p, 0) * 1%), rgba(255,255,255,0.1) 0);
+  -webkit-mask: radial-gradient(circle, transparent 2.6px, #000 3px);
+          mask: radial-gradient(circle, transparent 2.6px, #000 3px);
+}
+
+/* L10 — sharper geometry: columns 6px, rows 4px. */
+.best-picks-grid > .best-picks-section { border-radius: 6px !important; }
+.best-picks-grid .best-pick-row { border-radius: 4px !important; }
+
 </style>
 </head>
 <body>
