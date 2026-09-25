@@ -43827,6 +43827,62 @@ body.bp-compact .bp-top-pick .bp-tp-txt { display: none; }
   animation: bp-hud-blink 1.1s steps(1) infinite;
 }
 
+/* ═══ GLOW-UP 456 · BEST PICKS HUD V — status, depth, weighted signal ═════════
+   Previewed live (alignment guard ✓, headers 43/43) and kept whole. Deliberately
+   new vocabulary rather than more brackets/glows, and three levels carry data:
+   L1 (placed / in-slate state), L4 (edge size), L10 (tier). */
+
+/* L1 — a status LED on each rank tag: green = placed, gold = in My Slate,
+   dim = neither. `.placed` is declared after `.in-slate` so a placed pick that
+   is also in the slate reads as placed. */
+.best-picks-grid .best-pick-rank { position: relative; }
+.best-picks-grid .best-pick-rank::after {
+  content: ''; position: absolute; top: -3px; right: -3px;
+  width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.14);
+}
+.best-picks-grid .best-pick-row.in-slate .best-pick-rank::after { background: var(--gold, #e0a33e); box-shadow: 0 0 6px var(--gold, #e0a33e); }
+.best-picks-grid .best-pick-row.placed .best-pick-rank::after { background: var(--green, #26d07c); box-shadow: 0 0 6px var(--green, #26d07c); }
+
+/* L2 — hover draws a tier-coloured target frame (outline: no layout). */
+.best-picks-grid .best-pick-row:hover { outline: 1px solid color-mix(in srgb, var(--rt) 55%, transparent); outline-offset: -1px; }
+
+/* L3 — hover tilts the row in 3D, keeping the existing 4px slide. */
+.best-picks-grid .best-pick-row:hover { transform: perspective(900px) rotateX(1.5deg) translateX(4px) !important; }
+
+/* L4 — Δ glow scales with the edge's size RELATIVE TO THE LINE. --dm is written
+   by the row builder as min(1, |Δ|/line ÷ EDGE_SUSPECT_RATIO): 0 = no glow, 1 =
+   the size at which ⚠ CHECK LINE fires, so the brightest glow sits exactly
+   where the board already says "re-read this line". */
+.best-picks-grid .bp-edge.pos b { text-shadow: 0 0 calc(var(--dm, 0) * 12px) var(--green, #26d07c); }
+.best-picks-grid .bp-edge.neg b { text-shadow: 0 0 calc(var(--dm, 0) * 12px) var(--red, #ff5b78); }
+
+/* L5 — an inner CRT vignette on each column (outer drop shadow restated). */
+.best-picks-grid > .best-picks-section { box-shadow: inset 0 0 70px rgba(0,0,0,0.45), 0 16px 44px rgba(0,0,0,0.38) !important; }
+
+/* L6 — each column's #1 readout breathes. Two elements, filter-only. */
+@keyframes bp-hud-breathe { 50% { filter: brightness(1.3); } }
+.best-picks-grid .bp-hero-stats:not(.bp-row-stats) .best-pick-line { animation: bp-hud-breathe 3.2s ease-in-out infinite; }
+
+/* L7 — header status band washing in from the left in the column's hue. */
+.best-picks-grid .best-picks-section.over  > .best-picks-header { background-image: linear-gradient(90deg, rgba(38,208,124,0.16), transparent 50%) !important; }
+.best-picks-grid .best-picks-section.under > .best-picks-header { background-image: linear-gradient(90deg, rgba(255,91,120,0.16), transparent 50%) !important; }
+
+/* L8 — the reason line's key numbers take the column's hue. */
+.best-picks-grid .best-picks-section.over  .best-pick-reason .bpr-key { color: #8ff0bf; }
+.best-picks-grid .best-picks-section.under .best-pick-reason .bpr-key { color: #ffadbc; }
+
+/* L9 — the COMPACT ⋯N badge read as "--1" (a minus); dashed, brighter, no fill. */
+body.bp-compact .best-picks-grid .bp-badge-more {
+  border-style: dashed !important; font-size: 8.5px !important; letter-spacing: 0.1em;
+  color: var(--text2) !important; background: transparent !important;
+}
+
+/* L10 — tier-coloured mark under each name. Written as a 22px dash; on the
+   live board it rendered as a full-width underline and was kept AS SEEN.
+   Unexplained at ship time — if it should become the short dash, inspect
+   .bp-name-txt's computed background-size first. */
+.best-picks-grid .bp-name-txt { background: linear-gradient(var(--rt), var(--rt)) 0 100% / 22px 1.5px no-repeat; }
+
 </style>
 </head>
 <body>
