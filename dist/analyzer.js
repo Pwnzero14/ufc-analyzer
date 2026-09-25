@@ -11253,9 +11253,18 @@ function renderBestPicks(container, renderSeq = 0) {
                 // the full label stays in the chip's tooltip.
                 const bpStatShort = (el._label || '').replace(/[()]/g, '').replace(/\s*line\s*$/i, '').trim();
                 const bpPlatFull = formatSourcePlatformLabel(f, el._source, displayPlatform);
-                const bpPlatShort = line != null && bpPlatFull.endsWith(` ${line}`)
-                    ? bpPlatFull.slice(0, -String(line).length).trim()
-                    : bpPlatFull;
+                // GLOW-UP 460 L2 — the book chip reads P6 / UD / BTR / DK (the MY SLATE
+                // tray's abbreviations) now that it wears its book's colour (L1). "Underdog"
+                // set the whole column's chip floor and pushed CHECK LINE / ONLY off the
+                // one-line rail. A line that differs from the box is kept after the name.
+                const bpBookKey = displayPlatform ?? getSourceActivePlatformKey(f, el._source);
+                const bpPlatShort = (() => {
+                    const s = line != null && bpPlatFull.endsWith(` ${line}`)
+                        ? bpPlatFull.slice(0, -String(line).length).trim()
+                        : bpPlatFull;
+                    const abbr = bpBookKey ? BP_SLATE_BOOK_ABBR[bpBookKey] : undefined;
+                    return abbr && s !== '—' ? s.replace(/^\S+/, abbr) : s;
+                })();
                 // GLOW-UP 457 L1 — the readout set like an instrument: the whole number at
                 // full size, the decimal part smaller (23.5 → 23 + .5). Display only;
                 // nothing reads the readout's text back.
@@ -11391,6 +11400,9 @@ function renderBestPicks(container, renderSeq = 0) {
             // (stat, side, book), so it belongs to the column — not stamped on every
             // row. Deduped here, with the sample count exposed: a 3-sample archive
             // check moving confidence is thin, and the row prose never said so.
+            // GLOW-UP 460 L5 — archive chips printed the raw storage key
+            // ("DRAFTKINGS_SPORTSBOOK") and "Fantasy" beside "SS"/"TD". Same
+            // abbreviations as the rail now; the tooltip keeps the full wording.
             const archiveChips = (() => {
                 const seen = new Map();
                 for (const f of fighters) {
@@ -11402,7 +11414,7 @@ function renderBestPicks(container, renderSeq = 0) {
                     return '';
                 const chips = [...seen.values()].map(m => {
                     const thin = m.total < 5;
-                    return `<span class="bph-arch ${m.dir === 'up' ? 'up' : 'down'}${thin ? ' thin' : ''}" title="Archive check: ${m.propType} ${m.lean}s on ${m.platform} hit ${m.pct}% across ${m.total} settled sample${m.total === 1 ? '' : 's'}, so model confidence was ${m.dir === 'up' ? 'boosted' : 'trimmed'} for those picks.${thin ? ' Thin sample — treat this adjustment as weak evidence.' : ''}">${m.dir === 'up' ? '▲' : '▼'} ${m.propType} ${m.lean.toUpperCase()} · ${m.platform.toUpperCase()} ${m.pct}% <i>n=${m.total}</i></span>`;
+                    return `<span class="bph-arch ${m.dir === 'up' ? 'up' : 'down'}${thin ? ' thin' : ''}" title="Archive check: ${m.propType} ${m.lean}s on ${m.platform} hit ${m.pct}% across ${m.total} settled sample${m.total === 1 ? '' : 's'}, so model confidence was ${m.dir === 'up' ? 'boosted' : 'trimmed'} for those picks.${thin ? ' Thin sample — treat this adjustment as weak evidence.' : ''}">${m.dir === 'up' ? '▲' : '▼'} ${m.propType === 'Fantasy' ? 'FP' : m.propType} ${m.lean.toUpperCase()} · ${BP_SLATE_BOOK_ABBR[m.platform] || m.platform.toUpperCase()} ${m.pct}% <i>n=${m.total}</i></span>`;
                 }).join('');
                 return `<div class="bph-archive" title="Confidence adjustments applied to this column from settled archive results">${chips}</div>`;
             })();

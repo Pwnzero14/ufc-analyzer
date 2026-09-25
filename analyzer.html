@@ -44077,6 +44077,33 @@ body.bp-compact .best-picks-grid .bp-badge-more {
 .best-picks-grid .best-pick-name > .bp-vs { opacity: 0.55; transition: opacity 0.18s ease; }
 .best-picks-grid .best-pick-row:hover .best-pick-name > .bp-vs { opacity: 1; }
 
+/* ═══ GLOW-UP 460 · BEST PICKS PASS — colour, width, one of each (2026-09-25) ═══
+   Five small levels, measured on a fixture of the 09-25 01:24 board (real CSS,
+   the row builder's markup) before building. The one-line rail is kept; no
+   level adds height. Fully hidden rail chips 3 → 1, both column headers still
+   42px, first rows still level. L2 and L5 are in src/analyzer.ts. */
+
+/* L1 — the book chip wears its book's colour. The token rule (~20887) set --bk
+   per book, but "Platform chip: refined glass" (~21702) forces colour, fill and
+   border with !important, so every chip rendered the same grey — another dead
+   rule (project_css_silent_failures). Beaten here with the same weapon; plat-none
+   has no --bk and falls back to --text2. */
+.best-picks-grid .best-pick-row .best-pick-meta > .best-pick-platform[class*="plat-"] {
+  color: var(--bk, var(--text2)) !important;
+  background: color-mix(in srgb, var(--bk, var(--text2)) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--bk, var(--text2)) 40%, transparent) !important;
+  text-shadow: 0 0 6px color-mix(in srgb, var(--bk, var(--text2)) 35%, transparent);
+}
+
+/* L3 — "▲ ▲ BEST OVERS": the title's own text carries the glyph (icon + title
+   in the builder) and an older ::before (~16986) added a second. One of each. */
+.best-picks-grid > .best-picks-section > .best-picks-header .best-picks-title::before { content: none; }
+
+/* L4 — the line readouts share one width, so the eight boxes (and their
+   brackets) stack as a column instead of starting 22px apart. 66px holds
+   "83.5" at readout size; the ragged widths were 48–71px. */
+.best-picks-grid .best-pick-row .bp-hero-stats .best-pick-line { min-width: 66px; box-sizing: border-box; }
+
 </style>
 </head>
 <body>
