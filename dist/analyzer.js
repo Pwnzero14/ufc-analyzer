@@ -11320,7 +11320,12 @@ function renderBestPicks(container, renderSeq = 0) {
                 const bpReadout = bpLineParts ? `${bpLineParts[1]}<small class="bp-dec">${bpLineParts[2]}</small>` : bpLineTxt;
                 bpTypeCh = Math.max(bpTypeCh, type.length + (bpStatShort ? 3 + bpStatShort.length : 0));
                 bpPlatCh = Math.max(bpPlatCh, bpPlatShort.length);
-                return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
+                // GLOW-UP 466 L1 — the row carries the model's confidence for the HUD
+                // meter on its top edge, and an empty fx layer for the grid, brackets and
+                // the top pick's frame sweep. Display only; nothing reads either back.
+                const bpHudConf = Math.min(100, Math.max(0, Number(el.conf) || 0));
+                return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}${i === 0 ? ' bh-lead' : ''}" data-jump="${f.name}"${fightAttr} style="--bh-conf:${bpHudConf}" title="Open fighter card">
+        <span class="bp-fx" aria-hidden="true"></span>
         <div class="best-pick-rank">#${i + 1}</div>
         <div class="bp-avatar"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></div>
         <div><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${(() => {
@@ -11843,7 +11848,7 @@ function renderBestPicks(container, renderSeq = 0) {
     </div>`;
         })();
         const gridHtml = displayOvers.length + displayUnders.length > 0
-            ? `${verdictHtml}${sinceHtml}${exposureHtml}${fightRollupHtml}${byBookHtml}<div class="best-picks-grid">${buildSection(displayOvers, 'over')}${buildSection(displayUnders, 'under')}</div>${nearMissHtml}`
+            ? `${verdictHtml}${sinceHtml}${exposureHtml}${fightRollupHtml}${byBookHtml}<div class="best-picks-grid bp-hud">${buildSection(displayOvers, 'over')}${buildSection(displayUnders, 'under')}</div>${nearMissHtml}`
             : hasAnyPicks
                 ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
                 : '';
