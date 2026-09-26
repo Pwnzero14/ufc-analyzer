@@ -26810,7 +26810,7 @@ function spineL5TrendsHTML(a, b) {
         const ch = fittedChange(vals);
         const dir = ch >= flat ? 'up' : ch <= -flat ? 'down' : 'flat';
         const overs = line != null ? vals.filter(v => v > line).length : null;
-        const lastName = f.name.split(' ').pop() || f.name;
+        const lastName = displaySurname(f.name);
         const tip = `${lastName} ${label}, last ${vals.length} oldest to newest: ${vals.map(fmtNum).join(' · ')}`
             + (line != null ? `. Line ${fmtNum(line)}: ${overs}/${vals.length} over` : '')
             + `. Fitted change ${ch >= 0 ? '+' : ''}${ch.toFixed(1)} across the window`
@@ -26847,8 +26847,8 @@ function spineL5TrendsHTML(a, b) {
       </div>
     `;
     }).join('');
-    const lastNameA = a.name.split(' ').pop() || a.name;
-    const lastNameB = b.name.split(' ').pop() || b.name;
+    const lastNameA = displaySurname(a.name);
+    const lastNameB = displaySurname(b.name);
     const tallyChips = (t, who) => `<span class="spine-tally" title="${spineEscape(who)}: ${t.up} of ${stats.length} stats rising, ${t.down} falling over the last ${n} fights"><b class="up${t.up ? ' on' : ''}">▲${t.up}</b><b class="down${t.down ? ' on' : ''}">▼${t.down}</b></span>`;
     return `
     <div class="spine-section">
@@ -28186,7 +28186,7 @@ function buildModelRivalryPanel(lean) {
                     ? 'rgba(255,100,100,0.25)'
                     : 'rgba(125,145,190,0.18)';
         const label = model.lean === 'over' ? '▲ OVER' : model.lean === 'under' ? '▼ UNDER' : '~ PUSH';
-        return `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid ${border};background:${bg}">
+        return `<div class="mr-card is-${model.lean === 'over' ? 'over' : model.lean === 'under' ? 'under' : 'push'}" style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid ${border};background:${bg}">
       <div style="min-width:0">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${tone}">${model.label}</span>
@@ -28266,7 +28266,7 @@ function buildFairValuePanel(lean) {
         const bestTag = perBook.length > 1 && b === perBook[0] && bAbs >= 2
             ? `<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.12);border:1px solid rgba(72,199,142,0.35);color:var(--green);letter-spacing:0.08em;text-transform:uppercase;margin-left:6px">Best</span>`
             : '';
-        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
+        return `<div class="fv-book ${bAbs >= 2 ? (bEdge > 0 ? 'is-over' : 'is-under') : 'is-flat'}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
       <div style="display:flex;align-items:center;gap:6px">
         <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;color:var(--text1)">${b.source}</span>
         <span style="font-size:10px;color:var(--text2)">line ${b.line}</span>
@@ -28291,7 +28291,7 @@ function buildFairValuePanel(lean) {
       <span style="font-size:9px;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">${tierLabel}</span>
     </div>
     <div style="font-size:10px;color:var(--text2);margin-bottom:10px">Confidence-weighted projection from 4 rivalry models vs the book${perBook.length > 1 ? 's' : ''} line.</div>
-    ${modelCells ? `<div style="display:flex;justify-content:space-around;padding:8px 6px;border-radius:10px;background:rgba(125,145,190,0.06);border:1px solid rgba(125,145,190,0.15);margin-bottom:10px">${modelCells}</div>` : ''}
+    ${modelCells ? `<div class="fv-models" style="display:flex;justify-content:space-around;padding:8px 6px;border-radius:10px;background:rgba(125,145,190,0.06);border:1px solid rgba(125,145,190,0.15);margin-bottom:10px">${modelCells}</div>` : ''}
     ${bookRows ? `<div style="display:grid;gap:6px">${bookRows}</div>` : ''}
   </div>`;
 }
@@ -28318,7 +28318,7 @@ function buildPayoutEVPanel(f, lean, evDetail, perBookEv) {
         const bestTag = b.isBest && perBookEv.length > 1
             ? `<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.12);border:1px solid rgba(72,199,142,0.35);color:var(--green);letter-spacing:0.08em;text-transform:uppercase;margin-left:6px">Best</span>`
             : '';
-        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
+        return `<div class="fv-book ${b.ev >= 10 ? 'is-good' : b.ev > 0 ? 'is-flat' : 'is-bad'}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
       <div style="display:flex;align-items:center;gap:6px">
         <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;color:var(--text1)">${b.source}</span>
         <span style="font-size:10px;color:var(--text2)">${lean.lean?.toUpperCase()} @ ${oddsStr}</span>
@@ -31261,7 +31261,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     ], formatMinutesAsClock)}</div>` : ''}</div>
         ${buildFightTimeSummaryPanel(db, oppEntry?.db || null, platformStatLine(f, 'ft'))}
         </div>
-        <div class="detail-section-head">🧠 Matchup Models &amp; Career</div>
+        <div class="detail-section-head dsh-models">🧠 Matchup Models &amp; Career</div>
         <div class="panel-pair">
         ${ssAnalysisHtml}
         ${ctrlAnalysisHtml}
@@ -31526,6 +31526,15 @@ function toggleRow(row) {
 }
 // fetchFighterImageUrl extracted to ./analyzer/fighter-image.ts —
 // re-imported via the import block above.
+// Short display name for tight headers: the last word, unless it is a suffix
+// ("Raul Rosas Jr" reads as "Rosas Jr", not "Jr").
+function displaySurname(name) {
+    const parts = name.trim().split(/\s+/);
+    const last = parts[parts.length - 1] || name;
+    if (parts.length >= 3 && /^(jr|sr|ii|iii|iv)\.?$/i.test(last))
+        return `${parts[parts.length - 2]} ${last}`;
+    return last;
+}
 // ── HEAD-TO-HEAD MODAL ─────────────────────────────────────────────────────
 function renderH2HModal(a, b) {
     const modal = document.getElementById('h2hModal');
@@ -31667,7 +31676,7 @@ function renderH2HModal(a, b) {
     })()}
     <div class="h2h-common">${spineCommonOppsHTML(a, b)}</div>
     <table class="h2h-table">
-      <thead><tr><th class="h2h-side-a">${a.name.split(' ').pop()}</th><th></th><th class="h2h-side-b">${b.name.split(' ').pop()}</th></tr></thead>
+      <thead><tr><th class="h2h-side-a">${displaySurname(a.name)}</th><th></th><th class="h2h-side-b">${displaySurname(b.name)}</th></tr></thead>
       <tbody>
         <tr><td>${da.style || '—'}</td><td class="h2h-label">STYLE</td><td>${db2.style || '—'}</td></tr>
         <tr><td id="h2hCountryA">—</td><td class="h2h-label">COUNTRY</td><td id="h2hCountryB">—</td></tr>
