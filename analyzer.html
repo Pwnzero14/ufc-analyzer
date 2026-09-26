@@ -47212,6 +47212,285 @@ html::before {
   .stat-pair .history-bar-row:hover .history-bar-fill::after { animation: none; display: none !important; }
 }
 
+
+/* ── GLOW-UP 480: the Head-to-Head window, in the Report card's language ───
+   Same rows, same columns, same order, nothing darker. Display only.
+   H1  a faint HUD grid sits under the window, and a scan line sweeps down it
+       once when it opens.
+   H2  each portrait carries a turning ring of light in its fighter's colour.
+   H3  the names glow in their side's colour and the records become slim lit
+       tags.
+   H4  the win-probability and bets-placed bars are segmented, lit gauges, and
+       their captions are slim lit tags.
+   H5  COMMON OPPS is a glass panel with HUD corner ticks and a glowing label.
+   H6  the section labels (LINES, PROJECTIONS, STRIKING, GRAPPLING, LEANS)
+       were invisible: gold gradient text over a background another rule had
+       cleared. They are now glowing labels with a numbered tag and a lit
+       rule on each side, with a light running outward along it.
+   H7  the fighter names over the table get a lit underline with tick marks.
+   H8  stat rows are glass with a lit top hairline; the advantage bars are
+       segmented glowing meters.
+   H9  leans are unfilled glass chips where only the signal lights: green for
+       OVER, red for UNDER; a missing lean reads NO LEAN.
+   H10 hovering a row lights its outline.
+   Above 1200px the window is a little wider so the table breathes.
+   All motion stops under reduced motion. */
+
+/* H1 */
+#h2hContent {
+  position: relative;
+  background-image:
+    linear-gradient(rgba(120,180,255,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120,180,255,0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
+}
+#h2hContent::before {
+  content: '';
+  position: absolute; left: 0; right: 0; top: 0; height: 90px;
+  background: linear-gradient(180deg, transparent, rgba(120,200,255,0.07) 70%, rgba(160,220,255,0.35) 98%, transparent);
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  animation: g480-scan 1.3s cubic-bezier(0.4, 0, 0.2, 1) 0.25s 1 both;
+}
+/* Moves by top, not transform, so the finished sweep never adds scroll. */
+@keyframes g480-scan {
+  0%   { top: 0; opacity: 1; }
+  90%  { opacity: 1; }
+  100% { top: calc(100% - 90px); opacity: 0; }
+}
+@media (min-width: 1200px) {
+  #h2hModal .modal-box { width: 540px !important; max-width: 540px !important; }
+}
+
+/* H2 */
+#h2hModal .h2h-fighter-col { --g480-side: 44, 212, 208; }
+#h2hModal .h2h-fighter-col.h2h-side-b { --g480-side: 255, 138, 61; }
+#h2hModal .h2h-img-wrap { position: relative; overflow: visible !important; }
+#h2hModal .h2h-img { border-radius: 50%; }
+#h2hModal .h2h-img-wrap::after {
+  content: '';
+  position: absolute; inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 55%, rgba(var(--g480-side), 0.95) 78%, transparent 96%);
+  -webkit-mask: radial-gradient(circle, transparent 64%, #000 67%);
+          mask: radial-gradient(circle, transparent 64%, #000 67%);
+  filter: drop-shadow(0 0 4px rgba(var(--g480-side), 0.8));
+  animation: g478-spin 3.2s linear infinite;
+  pointer-events: none;
+}
+#h2hModal .h2h-side-b .h2h-img-wrap::after { animation-direction: reverse; }
+
+/* H3 */
+#h2hModal .h2h-fighter-name { text-shadow: 0 0 14px rgba(var(--g480-side), 0.55); }
+#h2hModal .h2h-fighter-record {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid rgba(var(--g480-side), 0.45);
+  border-radius: 7px;
+  color: rgba(var(--g480-side), 0.95) !important;
+  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 0 8px -2px rgba(var(--g480-side), 0.5);
+  letter-spacing: 0.06em;
+}
+
+/* H4 */
+#h2hModal .h2h-prob-track {
+  background: rgba(255,255,255,0.06) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+}
+#h2hModal .h2h-prob-track i {
+  filter: saturate(1.3) brightness(1.2);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+          mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+}
+#h2hModal .h2h-prob-track i.a { filter: saturate(1.3) brightness(1.2) drop-shadow(0 0 4px rgba(44,212,208,0.8)); }
+#h2hModal .h2h-prob-track i.b { filter: saturate(1.3) brightness(1.2) drop-shadow(0 0 4px rgba(255,138,61,0.8)); }
+#h2hModal .h2h-prob-val { text-shadow: 0 0 10px currentColor; }
+#h2hModal .h2h-prob-label {
+  width: max-content;
+  margin-left: auto !important; margin-right: auto !important;
+  padding: 1px 7px;
+  border: 1px solid rgba(160,200,255,0.2);
+  border-radius: 7px;
+  color: rgba(190,215,255,0.8) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+}
+
+/* H5 */
+#h2hModal .h2h-common {
+  --g480-tick: rgba(180,215,255,0.55);
+  background:
+    linear-gradient(var(--g480-tick), var(--g480-tick)) top 4px left 4px / 8px 1px no-repeat,
+    linear-gradient(var(--g480-tick), var(--g480-tick)) top 4px left 4px / 1px 8px no-repeat,
+    linear-gradient(var(--g480-tick), var(--g480-tick)) top 4px right 4px / 8px 1px no-repeat,
+    linear-gradient(var(--g480-tick), var(--g480-tick)) top 4px right 4px / 1px 8px no-repeat,
+    linear-gradient(var(--g480-tick), var(--g480-tick)) bottom 4px left 4px / 8px 1px no-repeat,
+    linear-gradient(var(--g480-tick), var(--g480-tick)) bottom 4px left 4px / 1px 8px no-repeat,
+    linear-gradient(var(--g480-tick), var(--g480-tick)) bottom 4px right 4px / 8px 1px no-repeat,
+    linear-gradient(var(--g480-tick), var(--g480-tick)) bottom 4px right 4px / 1px 8px no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.015)) !important;
+  border-color: rgba(160,200,255,0.14) !important;
+  box-shadow: inset 0 1px 0 rgba(180,210,255,0.16), 0 6px 18px -10px rgba(0,0,0,0.5) !important;
+}
+#h2hModal .h2h-common .spine-section-head {
+  color: #ffe3a0 !important;
+  text-shadow: 0 0 12px rgba(248,198,74,0.6);
+}
+#h2hModal .h2h-common .spine-cmn-row {
+  border-top: 1px solid rgba(160,200,255,0.10);
+  padding-top: 3px;
+}
+#h2hModal .h2h-common .spine-cmn-name { color: var(--text2) !important; }
+
+/* H6 */
+#h2hModal .h2h-table tbody { counter-reset: g480-sec; }
+#h2hModal .h2h-table td.h2h-section-head {
+  counter-increment: g480-sec;
+  background: none !important;
+  -webkit-text-fill-color: initial !important;
+  filter: none !important;
+  padding-top: 12px !important;
+  padding-bottom: 6px !important;
+}
+#h2hModal .h2h-section-head::before,
+#h2hModal .h2h-section-head::after { display: none !important; }
+#h2hModal .h2h-sec-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 10px; font-weight: 800; letter-spacing: 0.2em;
+  color: #ffe3a0;
+  -webkit-text-fill-color: #ffe3a0;
+  text-shadow: 0 0 12px rgba(248,198,74,0.6);
+  white-space: nowrap;
+}
+#h2hModal .h2h-sec-label::before,
+#h2hModal .h2h-sec-label::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 4px;
+  opacity: 0.6;
+  filter: drop-shadow(0 0 3px rgba(248,198,74,0.8));
+  animation: g480-rule-out 5s linear infinite;
+}
+#h2hModal .h2h-sec-label::before {
+  background:
+    linear-gradient(90deg, transparent, rgba(255,255,255,0.95), transparent) 130% 50% / 22% 1px no-repeat,
+    repeating-linear-gradient(270deg, rgba(248,198,74,0.9) 0 1px, transparent 1px 36px) right center / 100% 4px no-repeat,
+    linear-gradient(270deg, rgba(248,198,74,0.9), transparent 90%) right center / 100% 1px no-repeat;
+  animation-name: g480-rule-in;
+}
+#h2hModal .h2h-sec-label::after {
+  background:
+    linear-gradient(90deg, transparent, rgba(255,255,255,0.95), transparent) -30% 50% / 22% 1px no-repeat,
+    repeating-linear-gradient(90deg, rgba(248,198,74,0.9) 0 1px, transparent 1px 36px) left center / 100% 4px no-repeat,
+    linear-gradient(90deg, rgba(248,198,74,0.9), transparent 90%) left center / 100% 1px no-repeat;
+}
+#h2hModal .h2h-sec-label b {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-weight: 800;
+}
+#h2hModal .h2h-sec-label b::before {
+  content: counter(g480-sec, decimal-leading-zero);
+  padding: 1px 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px; font-weight: 800; letter-spacing: 0.08em;
+  border: 1px solid currentColor; border-radius: 3px;
+  box-shadow: 0 0 8px -2px currentColor, inset 0 0 6px -3px currentColor;
+  text-shadow: none;
+  opacity: 0.85;
+}
+@keyframes g480-rule-out {
+  0%   { background-position: -30% 50%, left center, left center; }
+  100% { background-position: 130% 50%, left center, left center; }
+}
+@keyframes g480-rule-in {
+  0%   { background-position: 130% 50%, right center, right center; }
+  100% { background-position: -30% 50%, right center, right center; }
+}
+
+/* H7 */
+#h2hModal .h2h-table thead th:not(.h2h-side-a):not(.h2h-side-b) { background: none !important; }
+#h2hModal .h2h-table thead th {
+  border-bottom: none !important;
+  padding-bottom: 6px !important;
+  text-shadow: 0 0 12px currentColor;
+}
+#h2hModal .h2h-table thead tr {
+  background:
+    repeating-linear-gradient(90deg, rgba(160,200,255,0.35) 0 1px, transparent 1px 48px) bottom left / 100% 4px no-repeat,
+    linear-gradient(90deg, rgba(44,212,208,0.6), rgba(248,198,74,0.45) 50%, rgba(255,138,61,0.6)) bottom left / 100% 1px no-repeat;
+}
+
+/* H8 */
+/* The glass sits on the row, not the cells, so the dimmed losing value no
+   longer dims its own patch of the row. */
+#h2hModal .h2h-table tbody tr:not(.h2h-bar-row):not(:has(.h2h-section-head)) {
+  background:
+    linear-gradient(rgba(160,200,255,0.10), rgba(160,200,255,0.10)) top left / 100% 1px no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.01) 70%);
+}
+#h2hModal .h2h-table tbody td,
+#h2hModal .h2h-table tbody tr:not(.h2h-bar-row):not(:has(.h2h-section-head)):hover td {
+  background: transparent !important;
+  border-top: none !important;
+  border-bottom: none !important;
+}
+#h2hModal .h2h-table .h2h-label { color: rgba(190,215,255,0.72) !important; }
+#h2hModal .h2h-adv-track {
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+          mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+  filter: brightness(1.25) saturate(1.3);
+}
+#h2hModal .h2h-adv-half.a i { filter: drop-shadow(0 0 3px rgba(44,212,208,0.9)); }
+#h2hModal .h2h-adv-half.b i { filter: drop-shadow(0 0 3px rgba(255,138,61,0.9)); }
+
+/* H9 */
+#h2hModal .h2h-lean {
+  display: inline-block;
+  min-width: 78px;
+  text-align: center;
+  border-radius: 7px !important;
+  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)) !important;
+  border: 1px solid rgba(255,255,255,0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12) !important;
+}
+#h2hModal .h2h-lean.over {
+  color: #8ff0c0 !important;
+  border-color: rgba(38,208,124,0.6) !important;
+  text-shadow: 0 0 8px rgba(38,208,124,0.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 0 10px rgba(38,208,124,0.3) !important;
+}
+#h2hModal .h2h-lean.under {
+  color: #ff9fb0 !important;
+  border-color: rgba(255,58,96,0.6) !important;
+  text-shadow: 0 0 8px rgba(255,58,96,0.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 0 10px rgba(255,58,96,0.3) !important;
+}
+#h2hModal .h2h-lean.none { font-size: 0 !important; color: var(--text3) !important; }
+#h2hModal .h2h-lean.none::before {
+  content: 'NO LEAN';
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px; letter-spacing: 0.1em;
+}
+
+/* H10 */
+#h2hModal .h2h-table tbody tr:not(.h2h-bar-row):not(:has(.h2h-section-head)):hover {
+  background:
+    linear-gradient(rgba(160,210,255,0.3), rgba(160,210,255,0.3)) top left / 100% 1px no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.025) 70%);
+  outline: 1px solid rgba(140,200,255,0.22);
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #h2hContent::before, #h2hModal .h2h-img-wrap::after,
+  #h2hModal .h2h-sec-label::before, #h2hModal .h2h-sec-label::after { animation: none !important; }
+  #h2hContent::before { display: none; }
+}
 </style>
 </head>
 <body>
