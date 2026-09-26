@@ -47492,10 +47492,10 @@ html::before {
   #h2hContent::before { display: none; }
 }
 
-/* ── GLOW-UP 481 v2: My Bets, defogged ──────────────────────────────────────
-   v1 added glow to the Placed Ledger, Parlay Ledger and Bankroll, and the
-   user read it as "foggy glasses". A probe of the three sections showed why,
-   and most of it predates v1: ~3,000 text-shadows on plain data text
+/* ── GLOW-UP 482: My Bets, defogged ─────────────────────────────────────────
+   A first draft added glow to the Placed Ledger, Parlay Ledger and Bankroll
+   just as Abdi called a glow-heavy pass "like when your glasses get foggy".
+   A probe of these three sections found the same fog, most of it older: ~3,000 text-shadows on plain data text
    (numbers, stat tags, book names), ~1,900 chips and dots with a blurred
    glow shadow, radial colour washes on every parlay slip, and secondary text
    dimmed to 45-50% opacity. Blur on top of blur reads as haze.
@@ -47524,9 +47524,9 @@ html::before {
 .best-picks-section[data-section-id="placed-ledger"],
 .best-picks-section[data-section-id="parlay-ledger"],
 .best-picks-section[data-section-id="bankroll"] {
-  --g481: 86,195,255;
-  --g481-tick: rgba(170,215,255,0.75);
-  --g481-edge: rgba(150,190,255,0.16);
+  --g482: 86,195,255;
+  --g482-tick: rgba(170,215,255,0.75);
+  --g482-edge: rgba(150,190,255,0.16);
 }
 
 /* F1 */
@@ -47575,13 +47575,13 @@ html::before {
 .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay,
 .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome] {
   background-image: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01)) !important;
-  border-color: var(--g481-edge) !important;
-  box-shadow: inset 2px 0 0 rgba(var(--g481),0.55) !important;
+  border-color: var(--g482-edge) !important;
+  box-shadow: inset 2px 0 0 rgba(var(--g482),0.55) !important;
 }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="hit"]  { box-shadow: inset 2px 0 0 rgb(32,223,143) !important; }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="miss"] { box-shadow: inset 2px 0 0 rgb(255,91,120) !important; }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:hover { border-color: rgba(150,200,255,0.4) !important; }
-.best-picks-section[data-section-id="parlay-ledger"] .plp-head { box-shadow: inset 0 -1px 0 rgba(var(--g481),0.28); }
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head { box-shadow: inset 0 -1px 0 rgba(var(--g482),0.28); }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-exposure { background-image: none !important; }
 
 /* F5 */
@@ -47604,18 +47604,18 @@ html::before {
 .best-picks-section[data-section-id="placed-ledger"] .plg-selection,
 .best-picks-section[data-section-id="placed-ledger"] .plg-breakdown {
   background:
-    linear-gradient(var(--g481-tick), var(--g481-tick)) top 0 left 0 / 8px 1px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) top 0 left 0 / 1px 8px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) top 0 right 0 / 8px 1px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) top 0 right 0 / 1px 8px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 0 left 0 / 8px 1px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 0 left 0 / 1px 8px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 0 right 0 / 8px 1px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 0 right 0 / 1px 8px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) top 0 left 0 / 8px 1px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) top 0 left 0 / 1px 8px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) top 0 right 0 / 8px 1px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) top 0 right 0 / 1px 8px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) bottom 0 left 0 / 8px 1px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) bottom 0 left 0 / 1px 8px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) bottom 0 right 0 / 8px 1px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) bottom 0 right 0 / 1px 8px no-repeat,
     rgba(10,16,30,0.72) !important;
-  border: 1px solid var(--g481-edge) !important;
+  border: 1px solid var(--g482-edge) !important;
   border-radius: 2px !important;
-  box-shadow: inset 2px 0 0 rgb(var(--g481)) !important;
+  box-shadow: inset 2px 0 0 rgb(var(--g482)) !important;
 }
 .best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell {
   background: rgba(255,255,255,0.025) !important;
@@ -47625,7 +47625,7 @@ html::before {
 /* F8 */
 .best-picks-section[data-section-id="placed-ledger"] .plg-event,
 .best-picks-section[data-section-id="parlay-ledger"] .plg-event {
-  border-color: var(--g481-edge) !important;
+  border-color: var(--g482-edge) !important;
   border-radius: 3px !important;
   box-shadow: none !important;
 }
@@ -47635,12 +47635,12 @@ html::before {
 }
 .best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed),
 .best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) {
-  border-color: rgba(var(--g481),0.55) !important;
-  box-shadow: inset 0 2px 0 rgb(var(--g481)) !important;
+  border-color: rgba(var(--g482),0.55) !important;
+  box-shadow: inset 0 2px 0 rgb(var(--g482)) !important;
 }
 .best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head,
 .best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head {
-  box-shadow: inset 0 -1px 0 rgba(var(--g481),0.4);
+  box-shadow: inset 0 -1px 0 rgba(var(--g482),0.4);
 }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover {
   outline-color: rgba(150,200,255,0.35);
@@ -47651,10 +47651,10 @@ html::before {
   background:
     linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent) -30% 100% / 14% 1px no-repeat,
     repeating-linear-gradient(90deg, rgba(160,200,255,0.45) 0 1px, transparent 1px 48px) left bottom / 100% 4px no-repeat,
-    linear-gradient(90deg, rgba(var(--g481),0.8), rgba(var(--g481),0.2) 70%, transparent) left bottom / 100% 1px no-repeat;
-  animation: g481-rule 7s linear infinite;
+    linear-gradient(90deg, rgba(var(--g482),0.8), rgba(var(--g482),0.2) 70%, transparent) left bottom / 100% 1px no-repeat;
+  animation: g482-rule 7s linear infinite;
 }
-@keyframes g481-rule {
+@keyframes g482-rule {
   0%   { background-position: -30% 100%, left bottom, left bottom; }
   100% { background-position: 130% 100%, left bottom, left bottom; }
 }
@@ -47662,12 +47662,12 @@ html::before {
 /* F10 */
 .best-picks-section[data-section-id="bankroll"] .bkr-tile {
   background:
-    linear-gradient(var(--g481-tick), var(--g481-tick)) top 0 left 0 / 8px 1px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) top 0 left 0 / 1px 8px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 0 right 0 / 8px 1px no-repeat,
-    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 0 right 0 / 1px 8px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) top 0 left 0 / 8px 1px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) top 0 left 0 / 1px 8px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) bottom 0 right 0 / 8px 1px no-repeat,
+    linear-gradient(var(--g482-tick), var(--g482-tick)) bottom 0 right 0 / 1px 8px no-repeat,
     rgba(10,16,30,0.72) !important;
-  box-shadow: inset 0 0 0 1px var(--g481-edge) !important;
+  box-shadow: inset 0 0 0 1px var(--g482-edge) !important;
   border-radius: 2px !important;
 }
 .best-picks-section[data-section-id="bankroll"] .bkr-tv { font-variant-numeric: tabular-nums; }
@@ -47676,7 +47676,7 @@ html::before {
     linear-gradient(rgba(130,180,255,0.06) 1px, transparent 1px) 0 0 / 100% 22px,
     linear-gradient(90deg, rgba(130,180,255,0.06) 1px, transparent 1px) 0 0 / 40px 100%,
     rgba(10,16,30,0.6) !important;
-  box-shadow: inset 0 0 0 1px var(--g481-edge) !important;
+  box-shadow: inset 0 0 0 1px var(--g482-edge) !important;
   border-radius: 2px !important;
 }
 .best-picks-section[data-section-id="bankroll"] .bkr-svg path[fill="none"] { stroke-width: 2; }
