@@ -47491,6 +47491,190 @@ html::before {
   #h2hModal .h2h-sec-label::before, #h2hModal .h2h-sec-label::after { animation: none !important; }
   #h2hContent::before { display: none; }
 }
+
+/* ── GLOW-UP 481: My Bets (Placed Ledger, Parlay Ledger, Bankroll) in the
+   Report card's HUD language ─────────────────────────────────────────────
+   Same rows, same columns, same order; no grid track changes, no pseudo
+   elements taken (every ledger pseudo is already spoken for), no
+   backdrop-filter, no per-row filters. Display only.
+   M1  a faint HUD grid sits under all three bodies.
+   M2  the section titles glow in the ledger's chrome blue.
+   M3  SELECTION and the BY BOOK / STAT / SIDE / TIMING / MIDDLES strips are
+       glass panels with HUD corner ticks; their labels glow.
+   M4  breakdown cells: the value on a good cell glows green, on a bad cell
+       red. The book-colour underline each cell carries is kept.
+   M5  event cards: the head carries a lit hairline underline; the open card
+       gets a lit outline and corner ticks, and its name glows.
+   M6  the result strip's dots are status lights: hit green, miss red,
+       pending gold.
+   M7  the column header gets a ticked lit underline with a light running
+       along it (the only motion in this pass).
+   M8  hovering a leg lights its outline.
+   M9  parlay slips get a lit frame and head hairline (their outcome wash
+       stays); the toolbar's active segment glows.
+   M10 Bankroll: readout tiles with corner ticks and glowing values; the
+       curve sits on a HUD grid and its line and points glow.
+   Motion stops under reduced motion. */
+
+.best-picks-section[data-section-id="placed-ledger"],
+.best-picks-section[data-section-id="parlay-ledger"],
+.best-picks-section[data-section-id="bankroll"] {
+  --g481: 86,195,255;
+  --g481-tick: rgba(180,215,255,0.5);
+}
+
+/* M1 — the grid is added under the layers the body already had. */
+.best-picks-section[data-section-id="placed-ledger"] .section-body,
+.best-picks-section[data-section-id="parlay-ledger"] .section-body,
+.best-picks-section[data-section-id="bankroll"] .section-body {
+  background-image:
+    linear-gradient(rgba(120,180,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120,180,255,0.03) 1px, transparent 1px),
+    radial-gradient(70% 220px at 50% 0%, rgba(86,195,255,0.086), transparent 70%),
+    linear-gradient(rgba(0,0,0,0.3), transparent 90px);
+  background-size: 28px 28px, 28px 28px, auto, auto;
+  background-position: -1px -1px, -1px -1px, 0 0, 0 0;
+}
+
+/* M2 */
+/* 464 sets this title's glow with !important under #cardContainer, so
+   matching it needs the same id and one more attribute. */
+#cardContainer .best-picks-section[data-dgrp][data-section-id="placed-ledger"] > .best-picks-header .best-picks-title,
+#cardContainer .best-picks-section[data-dgrp][data-section-id="parlay-ledger"] > .best-picks-header .best-picks-title,
+#cardContainer .best-picks-section[data-dgrp][data-section-id="bankroll"] > .best-picks-header .best-picks-title {
+  text-shadow: 0 0 14px rgba(122,162,255,0.6), 0 0 2px rgba(160,190,255,0.5) !important;
+}
+
+/* M3 — the corner ticks are four L-shapes drawn as background layers. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-selection,
+.best-picks-section[data-section-id="placed-ledger"] .plg-breakdown {
+  background:
+    linear-gradient(var(--g481-tick), var(--g481-tick)) top 3px left 3px / 7px 1px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) top 3px left 3px / 1px 7px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) top 3px right 3px / 7px 1px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) top 3px right 3px / 1px 7px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px left 3px / 7px 1px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px left 3px / 1px 7px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px right 3px / 7px 1px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px right 3px / 1px 7px no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.012)),
+    linear-gradient(90deg, rgba(var(--g481),0.06), transparent 45%);
+  border-color: rgba(var(--g481),0.18);
+  box-shadow: inset 0 1px 0 rgba(180,210,255,0.14), inset 3px 0 0 rgba(var(--g481),0.45), 0 6px 18px -12px rgba(0,0,0,0.6);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-sel-label {
+  filter: drop-shadow(0 0 4px rgba(var(--g481),0.55));
+}
+
+/* M4 */
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.good b { text-shadow: 0 0 8px rgba(38,208,124,0.75); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell.bad b  { text-shadow: 0 0 8px rgba(255,58,96,0.75); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-bd-cell {
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.008));
+}
+
+/* M5 */
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head {
+  box-shadow: inset 0 -1px 0 rgba(var(--g481),0.16);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) > .plg-ev-head {
+  box-shadow: inset 0 -1px 0 rgba(var(--g481),0.55), 0 1px 10px -4px rgba(var(--g481),0.55);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed),
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) {
+  outline: 1px solid rgba(var(--g481),0.32);
+  outline-offset: -1px;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-name,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-event:not(.ev-collapsed) .plg-ev-name {
+  text-shadow: 0 0 10px rgba(var(--g481),0.7);
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner,
+.best-picks-section[data-section-id="parlay-ledger"] .plg-ev-inner {
+  background:
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px left 3px / 8px 1px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px left 3px / 1px 8px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px right 3px / 8px 1px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px right 3px / 1px 8px no-repeat;
+}
+
+/* M6 */
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-t.hit,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-t.hit { box-shadow: 0 0 4px rgba(38,208,124,0.9); }
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-t.miss,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-t.miss { box-shadow: 0 0 4px rgba(255,58,96,0.8); }
+.best-picks-section[data-section-id="placed-ledger"] .lstrip-t.pending,
+.best-picks-section[data-section-id="parlay-ledger"] .lstrip-t.pending { box-shadow: 0 0 4px rgba(248,198,74,0.7); }
+
+/* M7 — tick layer + running light + the hairline the header already had. */
+.best-picks-section[data-section-id="placed-ledger"] .plg-colhead {
+  background:
+    linear-gradient(90deg, transparent, rgba(255,255,255,0.95), transparent) -30% 100% / 18% 1px no-repeat,
+    repeating-linear-gradient(90deg, rgba(160,200,255,0.4) 0 1px, transparent 1px 48px) left bottom / 100% 4px no-repeat,
+    linear-gradient(90deg, rgba(var(--g481),0.7), rgba(244,247,255,0.12) 55%, transparent) left bottom / 100% 1px no-repeat;
+  animation: g481-rule 6s linear infinite;
+}
+.best-picks-section[data-section-id="placed-ledger"] .plg-colhead > * {
+  text-shadow: 0 0 8px rgba(var(--g481),0.45);
+}
+@keyframes g481-rule {
+  0%   { background-position: -30% 100%, left bottom, left bottom; }
+  100% { background-position: 130% 100%, left bottom, left bottom; }
+}
+
+/* M8 */
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):hover {
+  outline-color: rgba(140,200,255,0.3);
+}
+
+/* M9 — no background here: 368 paints each slip with an outcome wash
+   (cashed green, busted rose, pending accent) by data-outcome, and a
+   background shorthand would erase it. The frame is lit instead. */
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay {
+  border-color: rgba(160,200,255,0.13);
+  box-shadow: inset 0 1px 0 rgba(180,210,255,0.16), 0 6px 16px -10px rgba(0,0,0,0.6);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-head {
+  box-shadow: inset 0 -1px 0 rgba(var(--g481),0.35);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .plp-parlay:hover {
+  border-color: rgba(140,200,255,0.3);
+}
+.best-picks-section[data-section-id="parlay-ledger"] .lgr-seg.on {
+  text-shadow: 0 0 8px rgba(var(--g481),0.8);
+}
+
+/* M10 */
+.best-picks-section[data-section-id="bankroll"] .bkr-tile {
+  background:
+    linear-gradient(var(--g481-tick), var(--g481-tick)) top 3px left 3px / 7px 1px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) top 3px left 3px / 1px 7px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px right 3px / 7px 1px no-repeat,
+    linear-gradient(var(--g481-tick), var(--g481-tick)) bottom 3px right 3px / 1px 7px no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01) 60%),
+    linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.12));
+  box-shadow: inset 0 0 0 1px rgba(var(--g481),0.2), inset 0 1px 0 rgba(180,210,255,0.16), 0 6px 16px -10px rgba(0,0,0,0.6);
+}
+.best-picks-section[data-section-id="bankroll"] .bkr-tv,
+.best-picks-section[data-section-id="bankroll"] .bkr-tv.pos,
+.best-picks-section[data-section-id="bankroll"] .bkr-tv.neg { text-shadow: 0 0 12px currentColor; }
+.best-picks-section[data-section-id="bankroll"] .bkr-svg {
+  background:
+    linear-gradient(rgba(120,180,255,0.05) 1px, transparent 1px) 0 0 / 100% 22px,
+    linear-gradient(90deg, rgba(120,180,255,0.05) 1px, transparent 1px) 0 0 / 40px 100%,
+    linear-gradient(rgba(0,0,0,0.22), transparent);
+  box-shadow: inset 0 0 0 1px rgba(var(--g481),0.18), inset 0 1px 0 rgba(180,210,255,0.12);
+}
+.best-picks-section[data-section-id="bankroll"] .bkr-svg path[stroke="#6ee7a8"] { filter: drop-shadow(0 0 3px rgba(38,208,124,0.9)); }
+.best-picks-section[data-section-id="bankroll"] .bkr-svg path[stroke="#ff8fa3"] { filter: drop-shadow(0 0 3px rgba(255,58,96,0.9)); }
+.best-picks-section[data-section-id="bankroll"] .bkr-svg circle[fill="#6ee7a8"] { filter: drop-shadow(0 0 3px rgba(38,208,124,0.9)); }
+.best-picks-section[data-section-id="bankroll"] .bkr-svg circle[fill="#ff8fa3"] { filter: drop-shadow(0 0 3px rgba(255,58,96,0.9)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .best-picks-section[data-section-id="placed-ledger"] .plg-colhead { animation: none !important; }
+}
 </style>
 </head>
 <body>
