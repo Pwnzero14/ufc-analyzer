@@ -6316,6 +6316,19 @@ function calcSSLean(
     reasons.push({ icon: 'neg', text: `SS over on a heavy underdog (${moneyline > 0 ? '+' : ''}${moneyline}) — this side has hit 33% (n=33); his volume needs the fight to last` });
   }
 
+  // MODEL v57 — SS OVER after a year or more out. Graded on the 2026-09-27 backup
+  // (layoff = days since the last UFC fight before the event): SS OVER fell with the
+  // layoff on both populations — board 64% (<180d) → 40% (180-364d) → 38% (365d+),
+  // every-fighter leans 59% → 50% → 42% — and long-layoff fighters landed ~25% under
+  // their lines overall. Only the 365d+ cell is demoted: 180-364d leans still ran 50%.
+  // FP already carries a layoff term (calcRestCycleFactor); CTRL / TD / unders held up.
+  const lastFightTsSS = history[0]?.date ? new Date(history[0].date).getTime() : NaN;
+  const daysOffSS = Number.isFinite(lastFightTsSS) ? Math.floor((Date.now() - lastFightTsSS) / 86_400_000) : 0;
+  if (lean === 'over' && daysOffSS >= 365) {
+    conf = Math.max(40, conf - 10);
+    reasons.push({ icon: 'neg', text: `SS over after ${daysOffSS} days out — overs on fighters back from a year+ layoff have hit 38-42% (n=20); volume tends to come in low` });
+  }
+
   const memoryAdjustment = applyConfidenceMemoryAdjustment({
     fighterName: name,
     source: 'ss',
@@ -26016,7 +26029,7 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
     const ch = fittedChange(vals);
     const dir = ch >= flat ? 'up' : ch <= -flat ? 'down' : 'flat';
     const overs = line != null ? vals.filter(v => v > line).length : null;
-    const lastName = f.name.split(' ').pop() || f.name;
+    const lastName = displaySurname(f.name);
     const tip = `${lastName} ${label}, last ${vals.length} oldest to newest: ${vals.map(fmtNum).join(' · ')}`
       + (line != null ? `. Line ${fmtNum(line)}: ${overs}/${vals.length} over` : '')
       + `. Fitted change ${ch >= 0 ? '+' : ''}${ch.toFixed(1)} across the window`
@@ -26051,8 +26064,8 @@ function spineL5TrendsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
       </div>
     `;
   }).join('');
-  const lastNameA = a.name.split(' ').pop() || a.name;
-  const lastNameB = b.name.split(' ').pop() || b.name;
+  const lastNameA = displaySurname(a.name);
+  const lastNameB = displaySurname(b.name);
   const tallyChips = (t: { up: number; down: number }, who: string): string =>
     `<span class="spine-tally" title="${spineEscape(who)}: ${t.up} of ${stats.length} stats rising, ${t.down} falling over the last ${n} fights"><b class="up${t.up ? ' on' : ''}">▲${t.up}</b><b class="down${t.down ? ' on' : ''}">▼${t.down}</b></span>`;
   return `
@@ -27292,7 +27305,7 @@ function buildModelRivalryPanel(lean: LeanResult): string {
           ? 'rgba(255,100,100,0.25)'
           : 'rgba(125,145,190,0.18)';
     const label = model.lean === 'over' ? '▲ OVER' : model.lean === 'under' ? '▼ UNDER' : '~ PUSH';
-    return `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid ${border};background:${bg}">
+    return `<div class="mr-card is-${model.lean === 'over' ? 'over' : model.lean === 'under' ? 'under' : 'push'}" style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid ${border};background:${bg}">
       <div style="min-width:0">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${tone}">${model.label}</span>
@@ -27376,7 +27389,7 @@ function buildFairValuePanel(lean: LeanResult): string {
     const bestTag = perBook.length > 1 && b === perBook[0] && bAbs >= 2
       ? `<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.12);border:1px solid rgba(72,199,142,0.35);color:var(--green);letter-spacing:0.08em;text-transform:uppercase;margin-left:6px">Best</span>`
       : '';
-    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
+    return `<div class="fv-book ${bAbs >= 2 ? (bEdge > 0 ? 'is-over' : 'is-under') : 'is-flat'}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
       <div style="display:flex;align-items:center;gap:6px">
         <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;color:var(--text1)">${b.source}</span>
         <span style="font-size:10px;color:var(--text2)">line ${b.line}</span>
@@ -27402,7 +27415,7 @@ function buildFairValuePanel(lean: LeanResult): string {
       <span style="font-size:9px;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">${tierLabel}</span>
     </div>
     <div style="font-size:10px;color:var(--text2);margin-bottom:10px">Confidence-weighted projection from 4 rivalry models vs the book${perBook.length > 1 ? 's' : ''} line.</div>
-    ${modelCells ? `<div style="display:flex;justify-content:space-around;padding:8px 6px;border-radius:10px;background:rgba(125,145,190,0.06);border:1px solid rgba(125,145,190,0.15);margin-bottom:10px">${modelCells}</div>` : ''}
+    ${modelCells ? `<div class="fv-models" style="display:flex;justify-content:space-around;padding:8px 6px;border-radius:10px;background:rgba(125,145,190,0.06);border:1px solid rgba(125,145,190,0.15);margin-bottom:10px">${modelCells}</div>` : ''}
     ${bookRows ? `<div style="display:grid;gap:6px">${bookRows}</div>` : ''}
   </div>`;
 }
@@ -27436,7 +27449,7 @@ function buildPayoutEVPanel(
     const bestTag = b.isBest && perBookEv.length > 1
       ? `<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.12);border:1px solid rgba(72,199,142,0.35);color:var(--green);letter-spacing:0.08em;text-transform:uppercase;margin-left:6px">Best</span>`
       : '';
-    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
+    return `<div class="fv-book ${b.ev >= 10 ? 'is-good' : b.ev > 0 ? 'is-flat' : 'is-bad'}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
       <div style="display:flex;align-items:center;gap:6px">
         <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;color:var(--text1)">${b.source}</span>
         <span style="font-size:10px;color:var(--text2)">${lean.lean?.toUpperCase()} @ ${oddsStr}</span>
@@ -30548,7 +30561,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ], formatMinutesAsClock)}</div>`:''}</div>
         ${buildFightTimeSummaryPanel(db, oppEntry?.db || null, platformStatLine(f, 'ft'))}
         </div>
-        <div class="detail-section-head">🧠 Matchup Models &amp; Career</div>
+        <div class="detail-section-head dsh-models">🧠 Matchup Models &amp; Career</div>
         <div class="panel-pair">
         ${ssAnalysisHtml}
         ${ctrlAnalysisHtml}
@@ -30797,6 +30810,15 @@ function toggleRow(row: HTMLElement): void {
 // fetchFighterImageUrl extracted to ./analyzer/fighter-image.ts —
 // re-imported via the import block above.
 
+// Short display name for tight headers: the last word, unless it is a suffix
+// ("Raul Rosas Jr" reads as "Rosas Jr", not "Jr").
+function displaySurname(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  const last = parts[parts.length - 1] || name;
+  if (parts.length >= 3 && /^(jr|sr|ii|iii|iv)\.?$/i.test(last)) return `${parts[parts.length - 2]} ${last}`;
+  return last;
+}
+
 // ── HEAD-TO-HEAD MODAL ─────────────────────────────────────────────────────
 function renderH2HModal(a: AnalyzerFighter, b: AnalyzerFighter): void {
   const modal = document.getElementById('h2hModal');
@@ -30935,31 +30957,31 @@ function renderH2HModal(a: AnalyzerFighter, b: AnalyzerFighter): void {
     })()}
     <div class="h2h-common">${spineCommonOppsHTML(a, b)}</div>
     <table class="h2h-table">
-      <thead><tr><th class="h2h-side-a">${a.name.split(' ').pop()}</th><th></th><th class="h2h-side-b">${b.name.split(' ').pop()}</th></tr></thead>
+      <thead><tr><th class="h2h-side-a">${displaySurname(a.name)}</th><th></th><th class="h2h-side-b">${displaySurname(b.name)}</th></tr></thead>
       <tbody>
         <tr><td>${da.style||'—'}</td><td class="h2h-label">STYLE</td><td>${db2.style||'—'}</td></tr>
         <tr><td id="h2hCountryA">—</td><td class="h2h-label">COUNTRY</td><td id="h2hCountryB">—</td></tr>
-        <tr><td colspan="3" class="h2h-section-head">LINES</td></tr>
+        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>LINES</b></span></td></tr>
         <tr><td>${lineA != null ? lineA : '—'}</td><td class="h2h-label">FP LINE</td><td>${lineB != null ? lineB : '—'}</td></tr>
         <tr><td>${ssLineA != null ? ssLineA : '—'}</td><td class="h2h-label">SS LINE</td><td>${ssLineB != null ? ssLineB : '—'}</td></tr>
         <tr><td>${tdLineA != null ? tdLineA : '—'}</td><td class="h2h-label">TD LINE</td><td>${tdLineB != null ? tdLineB : '—'}</td></tr>
         <tr><td>${formatML(moneyA)}</td><td class="h2h-label">MONEYLINE</td><td>${formatML(moneyB)}</td></tr>
-        <tr><td colspan="3" class="h2h-section-head">PROJECTIONS</td></tr>
+        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>PROJECTIONS</b></span></td></tr>
         ${statRow('AVG FP (W)', avgFPA != null ? avgFPA.toFixed(1) : null, avgFPB != null ? avgFPB.toFixed(1) : null)}
         ${statRow('FP FLOOR', da.fpFloor != null ? da.fpFloor.toFixed(1) : null, db2.fpFloor != null ? db2.fpFloor.toFixed(1) : null)}
         ${statRow('FP CEILING', da.fpCeiling != null ? da.fpCeiling.toFixed(1) : null, db2.fpCeiling != null ? db2.fpCeiling.toFixed(1) : null)}
         ${statRow('FP STD DEV', da.fpStdDev ?? null, db2.fpStdDev ?? null, false)}
         ${statRow('CONSISTENCY', da.fpConsistency != null ? da.fpConsistency+'%' : null, db2.fpConsistency != null ? db2.fpConsistency+'%' : null)}
-        <tr><td colspan="3" class="h2h-section-head">STRIKING</td></tr>
+        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>STRIKING</b></span></td></tr>
         ${statRow('AVG SIG STR', avgSSA != null ? (avgSSA as number).toFixed(1) : null, avgSSB != null ? (avgSSB as number).toFixed(1) : null)}
         ${statRow('SLpM', da.slpm != null ? da.slpm.toFixed(2) : null, db2.slpm != null ? db2.slpm.toFixed(2) : null)}
         ${statRow('STR ACC %', da.strAcc != null ? da.strAcc+'%' : null, db2.strAcc != null ? db2.strAcc+'%' : null)}
         ${statRow('STR DEF %', da.strDef != null ? da.strDef+'%' : null, db2.strDef != null ? db2.strDef+'%' : null)}
-        <tr><td colspan="3" class="h2h-section-head">GRAPPLING</td></tr>
+        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>GRAPPLING</b></span></td></tr>
         ${statRow('TD AVG/15', da.avgTD != null ? da.avgTD.toFixed(2) : null, db2.avgTD != null ? db2.avgTD.toFixed(2) : null)}
         ${statRow('TD ACC %', da.tdAcc != null ? da.tdAcc+'%' : null, db2.tdAcc != null ? db2.tdAcc+'%' : null)}
         ${statRow('TD DEF %', da.tdDef != null ? da.tdDef+'%' : null, db2.tdDef != null ? db2.tdDef+'%' : null)}
-        <tr><td colspan="3" class="h2h-section-head">LEANS</td></tr>
+        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>LEANS</b></span></td></tr>
         <tr><td>${leanBadge(leanA)}</td><td class="h2h-label">FP LEAN</td><td>${leanBadge(leanB)}</td></tr>
         <tr><td>${ssLeanBadge(a)}</td><td class="h2h-label">SS LEAN</td><td>${ssLeanBadge(b)}</td></tr>
         <tr><td>${tdLeanBadge(a)}</td><td class="h2h-label">TD LEAN</td><td>${tdLeanBadge(b)}</td></tr>
