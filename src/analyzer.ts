@@ -16999,10 +16999,15 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   showToast(`Generating predictions for ${upcomingCardPairs.length} fights...`);
 
   const weights = await PropLinePredictorService.getWeights();
-  const trends = await PropLinePredictorService.getTrends();
   // Load prop archive once — used for per-fighter bookmaker FP priors.
   const archiveRaw = await new Promise<Record<string, any>>(res => chrome.storage.local.get(['prop_archive_v1'], res));
   const propArchive: PropArchiveRecord[] = Array.isArray(archiveRaw.prop_archive_v1) ? archiveRaw.prop_archive_v1 as PropArchiveRecord[] : [];
+  // MODEL v58: trends learned by the old grader could score a fighter against another
+  // card's fight; replay them once from the learning log before they are read.
+  try {
+    if (await PropLinePredictorService.rebuildTrendsOnceV58(propArchive)) debugLog('v58: fighter trends rebuilt from the learning log');
+  } catch (e) { debugLog('v58 trend rebuild skipped: ' + String(e)); }
+  const trends = await PropLinePredictorService.getTrends();
   const predictions: PropPrediction[] = [];
 
   // MODEL v31 — the market anchor needs the posted fantasy line and the learned

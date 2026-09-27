@@ -314,6 +314,78 @@ export declare class PropLinePredictorService {
      * book's, and PrizePicks' scoring-basis gap cannot drag the headline with it.
      */
     static calibrateToBooks(pred: PropPrediction, cal: BookCalibration): PropPrediction;
+    /**
+     * MODEL v58 — the archive rows that belong to ONE card.
+     *
+     * Grading used to search the WHOLE archive by fighter name, so `find` returned
+     * whichever card came first. Replaying the 20 logged events on the 2026-09-27 backup,
+     * 404 of 489 SS actuals were the wrong fight: Ribovics at UFC 330 logged 4 (his Gamrot
+     * night) against a real 63 and carried a −21.5 SS trend into his next card.
+     *
+     * Books name one card several ways ("UFC 330: Makhachev vs. Machado Garry" / "UFC
+     * Fight Night: Ian Machado Garry vs Islam Makhachev"), so the name only finds the
+     * card's DATE (the most common date among name-matched rows) and the date selects the
+     * rows; that also drops a row filed under this card's name for a different night.
+     * With no name match, each fighter takes their EARLIEST dated rows inside [from, to].
+     */
+    static archiveRowsForEvent(archiveRecords: PropArchiveRecord[], event: string, from: number, to: number): PropArchiveRecord[];
+    /** Grade one fighter's stored prediction against ONE card's archive rows. */
+    static gradeFighter(archiveRecords: PropArchiveRecord[], fighter: string, predicted: {
+        ss: number;
+        td: number;
+        fp: number;
+    }): {
+        actual: {
+            ss: number;
+            td: number;
+            fp: number;
+        };
+        delta: {
+            ss: number;
+            td: number;
+            fp: number;
+        };
+        effectiveDelta: {
+            ss: number;
+            td: number;
+            fp: number;
+        };
+        marketTarget: {
+            ss: number;
+            td: number;
+            fp: number;
+        };
+        targetKind: {
+            ss: string;
+            td: string;
+            fp: string;
+        };
+    };
+    /**
+     * Fold one graded card into a fighter's trend.
+     * α = clamp(1 / (n+2), 0.10, 0.50) where n is pre-update sampleCount.
+     * First sample → α=0.50 (absorb half), n=3 → 0.20, n=8+ → 0.10 (stabilize).
+     */
+    static stepTrend(trends: FighterTrend[], fighter: string, effectiveDelta: {
+        ss: number;
+        td: number;
+        fp: number;
+    }, at: number): void;
+    /**
+     * MODEL v58 — re-derive every fighter's trend from the learning log, grading each
+     * logged card against that card's own archive rows. The stored trends were built by
+     * the pre-v58 grader, which could score a fighter against another card's fight, so
+     * they are replayed rather than trusted. Cards replay oldest first with the same
+     * EWMA the live cycle uses. A fighter with no logged card keeps the trend he has
+     * (it cannot be re-graded); the apply-time cap still bounds it.
+     */
+    static rebuildTrendsFromLog(log: LearningResult[], archiveRecords: PropArchiveRecord[], previous: FighterTrend[]): {
+        trends: FighterTrend[];
+        cards: number;
+        fighters: number;
+    };
+    /** Run rebuildTrendsFromLog once per install; the old trends are kept under TRENDS_PRE_V58_KEY. */
+    static rebuildTrendsOnceV58(archiveRecords: PropArchiveRecord[]): Promise<boolean>;
     static runLearningCycle(eventName: string, archiveRecords: PropArchiveRecord[]): Promise<LearningResult | null>;
 }
 //# sourceMappingURL=PropLinePredictorService.d.ts.map

@@ -799,7 +799,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //  v57 (2026-09-27) SS OVER −10 in calcSSLean when the fighter's last UFC fight was
 //      365+ days ago. SS OVER by layoff (<180 / 180-364 / 365+ days): board 64/40/38%,
 //      every-fighter leans 59/50/42%; long-layoff fighters ran ~25% under their lines.
-export const MODEL_VERSION = 57;
+//  v58 (2026-09-27) Prop Line Predictor SS trend bounded: applied at most ±10 strikes,
+//      a sample graded on the raw outcome (no archived line) moves it at most ±12 before
+//      the EWMA, and the learning cycle grades a card only against that card's archive
+//      rows. One card had set Ribovics to −25 (SS 55 → 29.5).
+export const MODEL_VERSION = 58;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
