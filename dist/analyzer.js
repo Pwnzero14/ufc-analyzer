@@ -30162,7 +30162,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     ]);
     const legHistoryHTML = buildHistoryBars(fights, h => h.sigStrLeg, legLine, legLine, null, null, 'ss', null, sensBooks('ss_leg'));
     const tdHistoryHTML = buildHistoryBars(fights, h => h.td, activeLine, ssLine, tdLine, ftLine, 'td', null, sensBooks('td'));
-    // Knockdowns (PrizePicks-only prop) — panel only renders when a KD line exists.
+    // Knockdowns (PrizePicks-only prop). History shows with or without a line (GLOW-UP 485).
     const kdLine = f.line_pp_kd ?? null;
     const kdHistoryHTML = buildHistoryBars(fights, h => h.kd, kdLine, null, kdLine, null, 'td');
     const ftHistoryHTML = buildHistoryBars(fights, h => Number.isFinite(Number(h.timeSecs)) ? Number(h.timeSecs) / 60 : null, activeLine, ssLine, tdLine, ftLine, 'ft', null, sensBooks('ft'));
@@ -30191,6 +30191,12 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     const oppTDHistory = buildHistoryBars(oppFights, h => h.td, oppCompareFpLine, oppCompareSsLine, oppCompareTdLine, null, 'td');
     const oppCompareKdLine = oppEntry?.line_pp_kd ?? null;
     const oppKDHistory = buildHistoryBars(oppFights, h => h.kd, oppCompareKdLine, null, oppCompareKdLine, null, 'td');
+    // GLOW-UP 485 — R1 SS and KD history show like SS/TD/CTRL whether or not a book
+    // has posted the prop, so both can be researched before lines drop. R1 still
+    // needs per-round data in the cached history; KD is on every UFCStats fight.
+    const hasR1Data = (xs) => xs.some((h) => h.sigStrR1 != null);
+    const showR1Pair = ssR1Line != null || oppCompareSsR1Line != null || hasR1Data(fights) || hasR1Data(oppFights);
+    const showKdPair = kdLine != null || oppCompareKdLine != null || fights.length > 0 || oppFights.length > 0;
     const oppCTRLHistory = buildHistoryBars(oppFights, h => Number.isFinite(Number(h.ctrlSecs)) ? Number(h.ctrlSecs) / 60 : null, oppCompareFpLine, oppCompareSsLine, oppCompareTdLine, null, 'ctrl', oppCompareCtrlLine);
     const leanReasons = lean.reasons || [];
     const proReasons = leanReasons.filter((r) => r.icon === 'pos');
@@ -31286,10 +31292,10 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     ])}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp SS Scored vs ${f.name}${oppCompareSsLine != null ? ` · ${oppName} SS line ${oppCompareSsLine}` : ''}</div>${oppFights.length ? oppSSHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
-        ${(ssR1Line != null || oppCompareSsR1Line != null) ? `<div class="stat-pair">` : ''}
-        ${ssR1Line != null ? `<div class="detail-panel"><div class="detail-panel-title">R1 Sig Strikes History vs Line ${ssR1Line} <span class="panel-confidence low">${ssR1Badge}</span></div>${ssR1HistoryHTML}<div class="panel-meta"><div class="panel-meta-line"></div> ${ssR1Meta}</div></div>` : ''}
-        ${oppCompareSsR1Line != null ? `<div class="detail-panel"><div class="detail-panel-title">⚔️ Opp R1 SS Scored vs ${f.name} · ${oppName} R1 SS line ${oppCompareSsR1Line} <span class="panel-confidence low">${oppSsR1Badge}</span></div>${oppFights.length ? oppSSR1History : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>` : ''}
-        ${(ssR1Line != null || oppCompareSsR1Line != null) ? `</div>` : ''}
+        ${showR1Pair ? `<div class="stat-pair">
+        <div class="detail-panel"><div class="detail-panel-title">R1 Sig Strikes History${ssR1Line != null ? ` vs Line ${ssR1Line} <span class="panel-confidence low">${ssR1Badge}</span>` : ''}</div>${ssR1HistoryHTML}${ssR1Line != null ? `<div class="panel-meta"><div class="panel-meta-line"></div> ${ssR1Meta}</div>` : ''}</div>
+        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp R1 SS Scored vs ${f.name}${oppCompareSsR1Line != null ? ` · ${oppName} R1 SS line ${oppCompareSsR1Line} <span class="panel-confidence low">${oppSsR1Badge}</span>` : ''}</div>${oppFights.length ? oppSSR1History : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
+        </div>` : ''}
         ${(bodyLine != null || oppCompareBodyLine != null) ? `<div class="stat-pair">` : ''}
         ${bodyLine != null ? `<div class="detail-panel"><div class="detail-panel-title">Body Sig Strikes History vs Line ${bodyLine} <span class="panel-confidence low">${bodyBadge}</span></div>${bodyHistoryHTML}<div class="panel-meta"><div class="panel-meta-line"></div> ${bodyMeta}</div></div>` : ''}
         ${oppCompareBodyLine != null ? `<div class="detail-panel"><div class="detail-panel-title">⚔️ Opp Body SS Scored vs ${f.name} · ${oppName} Body line ${oppCompareBodyLine} <span class="panel-confidence low">${oppBodyBadge}</span></div>${oppFights.length ? oppBodyHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>` : ''}
@@ -31305,7 +31311,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     ])}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp TDs Scored vs ${f.name}${oppCompareTdLine != null ? ` · ${oppName} TD line ${oppCompareTdLine}` : ''}</div>${oppFights.length ? oppTDHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
-        ${(kdLine != null || oppCompareKdLine != null) ? `<div class="stat-pair">
+        ${showKdPair ? `<div class="stat-pair">
         <div class="detail-panel"><div class="detail-panel-title">Knockdowns History${kdLine != null ? ` vs Line ${kdLine}` : ''}${kdLine != null && f.kd_under_available !== true ? ' <span class="panel-confidence low" title="PrizePicks More-only (demon/goblin) — display only, not Best Picks eligible">MORE-only</span>' : ''}</div>${kdHistoryHTML}${kdLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: 'PP', raw: kdLine }])}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp KDs Scored vs ${f.name}${oppCompareKdLine != null ? ` · ${oppName} KD line ${oppCompareKdLine}` : ''}</div>${oppFights.length ? oppKDHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>` : ''}
