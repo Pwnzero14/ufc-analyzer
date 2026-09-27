@@ -1,4 +1,4 @@
-import type { FighterDB, FighterTrend, LearningResult, PredictionEvent, PredictorWeights, PropArchiveRecord, PredictorLineBacktest, BookCalibration, PropPrediction, StatPrediction, WeightClass } from '../types/index.js';
+import type { FighterDB, FighterTrend, LearningPredictionResult, LearningResult, PredictionEvent, PredictorWeights, PropArchiveRecord, PredictorLineBacktest, BookCalibration, PropPrediction, StatPrediction, WeightClass } from '../types/index.js';
 export declare class PropLinePredictorService {
     static getWeights(): Promise<PredictorWeights>;
     static saveWeights(w: PredictorWeights): Promise<void>;
@@ -314,6 +314,43 @@ export declare class PropLinePredictorService {
      * book's, and PrizePicks' scoring-basis gap cannot drag the headline with it.
      */
     static calibrateToBooks(pred: PropPrediction, cal: BookCalibration): PropPrediction;
+    /**
+     * MODEL v58 — the archive rows that belong to ONE card.
+     *
+     * runLearningCycle used to search the WHOLE archive with `find`, so each fighter was
+     * graded against the first settled row it came across — in archive order, an OLDER
+     * fight. Replaying the 20 logged events showed 404 of 489 SS actuals were the wrong
+     * fight: Ribovics at UFC 330 logged 4 (his Gamrot fight) against a real 63, learned
+     * "43 under" and carried a -21.5 SS trend into his next card. The line target had
+     * the same leak: marketLineFor took the median across every card he ever had posted.
+     *
+     * Books and scrapers name one card several ways ("UFC 330: Makhachev vs. Machado
+     * Garry" / "UFC Fight Night: Ian Machado Garry vs Islam Makhachev"), so the name
+     * alone misses rows. The name finds the card's DATE (the most common date among
+     * name-matched rows), and the date selects the rows — that also drops a row filed
+     * under this card's name for a different night. With no name match at all, each
+     * fighter takes their EARLIEST dated rows inside [from, to].
+     */
+    static eventScopedRows(archiveRecords: PropArchiveRecord[], eventName: string, from: number, to: number): PropArchiveRecord[];
+    /**
+     * Grade one prediction against ONE card's archive rows (eventScopedRows).
+     */
+    static gradePrediction(p: {
+        fighter: string;
+        weightClass?: WeightClass;
+        moneyline?: number | null;
+        predicted: {
+            ss: number;
+            td: number;
+            fp: number;
+        };
+    }, rows: PropArchiveRecord[]): LearningPredictionResult;
+    /**
+     * Update fighter trend with sample-count-adaptive learning rate.
+     * α = clamp(1 / (n+2), 0.10, 0.50) where n is pre-update sampleCount.
+     * First sample → α=0.50 (absorb half), n=3 → 0.20, n=8+ → 0.10 (stabilize).
+     */
+    static applyTrend(trends: FighterTrend[], r: LearningPredictionResult, at: number): void;
     static runLearningCycle(eventName: string, archiveRecords: PropArchiveRecord[]): Promise<LearningResult | null>;
 }
 //# sourceMappingURL=PropLinePredictorService.d.ts.map

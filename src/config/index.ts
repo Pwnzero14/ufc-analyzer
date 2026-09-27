@@ -799,7 +799,15 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //  v57 (2026-09-27) SS OVER −10 in calcSSLean when the fighter's last UFC fight was
 //      365+ days ago. SS OVER by layoff (<180 / 180-364 / 365+ days): board 64/40/38%,
 //      every-fighter leans 59/50/42%; long-layoff fighters ran ~25% under their lines.
-export const MODEL_VERSION = 57;
+//  v58 (2026-09-27) runLearningCycle grades each prediction against ITS OWN card
+//      (eventScopedRows: event name -> card date -> rows on that date). It searched the
+//      whole archive and took the first settled row, i.e. an older fight: replaying the
+//      20 logged events, 404 of 489 SS actuals were the wrong fight (Ribovics UFC 330:
+//      logged 4 from the Gamrot fight vs a real 63 -> SS trend -21.5 on his next card).
+//      The posted-line target and RLM signal were medians over every card too. Existing
+//      trends are NOT rewritten by this change; dev/trend_rebuild_dryrun.js shows what a
+//      re-graded replay of the learning log would produce.
+export const MODEL_VERSION = 58;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */

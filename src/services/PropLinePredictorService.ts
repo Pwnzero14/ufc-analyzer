@@ -1709,24 +1709,67 @@ export class PropLinePredictorService {
     };
   }
 
-  static async runLearningCycle(
-    eventName: string,
+  /**
+   * MODEL v58 — the archive rows that belong to ONE card.
+   *
+   * runLearningCycle used to search the WHOLE archive with `find`, so each fighter was
+   * graded against the first settled row it came across — in archive order, an OLDER
+   * fight. Replaying the 20 logged events showed 404 of 489 SS actuals were the wrong
+   * fight: Ribovics at UFC 330 logged 4 (his Gamrot fight) against a real 63, learned
+   * "43 under" and carried a -21.5 SS trend into his next card. The line target had
+   * the same leak: marketLineFor took the median across every card he ever had posted.
+   *
+   * Books and scrapers name one card several ways ("UFC 330: Makhachev vs. Machado
+   * Garry" / "UFC Fight Night: Ian Machado Garry vs Islam Makhachev"), so the name
+   * alone misses rows. The name finds the card's DATE (the most common date among
+   * name-matched rows), and the date selects the rows — that also drops a row filed
+   * under this card's name for a different night. With no name match at all, each
+   * fighter takes their EARLIEST dated rows inside [from, to].
+   */
+  static eventScopedRows(
     archiveRecords: PropArchiveRecord[],
-  ): Promise<LearningResult | null> {
-    const predictions = await this.getPredictions();
-    // Match ALL unsettled entries for this event — duplicates can occur when
-    // predictions were re-generated under slightly different event-name strings
-    // or auto-corrected after the fact. Learn from the first, mark all settled
-    // so the duplicates don't double-update weights on subsequent clicks.
-    const eventMatches = predictions.filter(p =>
-      !p.settled && normName(p.event).includes(normName(eventName).slice(0, 20))
-    );
-    const eventPred = eventMatches[0];
-    if (!eventPred) return null;
+    eventName: string,
+    from: number,
+    to: number,
+  ): PropArchiveRecord[] {
+    const dayOf = (r: PropArchiveRecord): string | null => {
+      const t = Date.parse(String(r.date || ''));
+      return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null;
+    };
+    const key = normName(eventName).slice(0, 20);
+    const counts = new Map<string, number>();
+    for (const r of archiveRecords) {
+      if (!normName(String(r.event || '')).includes(key)) continue;
+      const d = dayOf(r);
+      if (d) counts.set(d, (counts.get(d) ?? 0) + 1);
+    }
+    let evDay: string | null = null;
+    let best = 0;
+    for (const [d, n] of counts) if (n > best) { best = n; evDay = d; }
+    if (evDay) return archiveRecords.filter(r => dayOf(r) === evDay);
 
-    const weights = await this.getWeights();
-    const trends = await this.getTrends();
-    const results: LearningPredictionResult[] = [];
+    const lo = new Date(from).toISOString().slice(0, 10);
+    const hi = new Date(to).toISOString().slice(0, 10);
+    const inWindow = archiveRecords.filter(r => { const d = dayOf(r); return d != null && d >= lo && d <= hi; });
+    const firstDay = new Map<string, string>();
+    for (const r of inWindow) {
+      const f = normName(String(r.fighter ?? ''));
+      const d = dayOf(r) as string;
+      const cur = firstDay.get(f);
+      if (cur == null || d < cur) firstDay.set(f, d);
+    }
+    return inWindow.filter(r => firstDay.get(normName(String(r.fighter ?? ''))) === dayOf(r));
+  }
+
+  /**
+   * Grade one prediction against ONE card's archive rows (eventScopedRows).
+   */
+  static gradePrediction(
+    p: { fighter: string; weightClass?: WeightClass; moneyline?: number | null; predicted: { ss: number; td: number; fp: number } },
+    rows: PropArchiveRecord[],
+  ): LearningPredictionResult {
+    const key = normName(p.fighter);
+    const own = rows.filter(r => normName(r.fighter) === key);
 
     // RLM-as-calibration: when the closing line moved meaningfully from open
     // on a prop, sharp action says the model was off by the RLM amount. Blend
@@ -1734,10 +1777,8 @@ export class PropLinePredictorService {
     //   effectiveActual = 0.7 × actual + 0.3 × closingLine  (only if |rlm| > threshold)
     // Trend EWMA + per-class weight updates use the resulting effectiveDelta.
     const RLM_FP = 5, RLM_SS = 3, RLM_TD = 0.5;
-    const getMarketSignal = (fighter: string, propType: string): { closingLine: number; rlm: number } | null => {
-      const fkey = normName(fighter);
-      const matching = archiveRecords.filter(r =>
-        normName(r.fighter) === fkey &&
+    const getMarketSignal = (propType: string): { closingLine: number; rlm: number } | null => {
+      const matching = own.filter(r =>
         r.propType === propType &&
         Number.isFinite(Number(r.openLine)) &&
         Number.isFinite(Number(r.line))
@@ -1755,90 +1796,106 @@ export class PropLinePredictorService {
       return 0.7 * raw + 0.3 * market.closingLine;
     };
 
+    const resultOf = (types: string[]): number => {
+      const r = own.find(x => types.includes(String(x.propType)) && Number.isFinite(Number(x.result)));
+      return r ? Number(r.result) : NaN;
+    };
+    const actual = {
+      ss: resultOf(['SS']),
+      td: resultOf(['TD']),
+      fp: resultOf(['Fantasy', 'FP']),
+    };
+    const predicted = p.predicted;
+    const delta = {
+      ss: actual.ss - predicted.ss,
+      td: actual.td - predicted.td,
+      fp: actual.fp - predicted.fp,
+    };
+
+    // ── MODEL v40: learn against the POSTED LINE, not the realised stat ────────
+    // This predictor forecasts a LINE. It was being trained on `result` — the number
+    // the fighter went on to produce — which is a different and far noisier target:
+    // over 149 settled SS props the posted line sat 0.29 from the eventual result on
+    // average, with a mean absolute error of 25.90. Training on the outcome spends the
+    // whole gradient chasing ~26 points of variance no book is trying to price.
+    //
+    // Fallback chain per stat: median opening line -> median closing line (both from
+    // marketLineFor) -> the old RLM-blended result -> the raw result. So a prop with no
+    // archived line behaves exactly as it did before rather than dropping out.
+    const targetFor = (
+      types: string[],
+      rawActual: number,
+      mkt: { closingLine: number; rlm: number } | null,
+      rlmThreshold: number,
+    ): { target: number; kind: string } => {
+      const posted = this.marketLineFor(own, p.fighter, types);
+      if (posted) return { target: posted.line, kind: posted.kind === 'open' ? 'line-open' : 'line-close' };
+      const blended = blendActual(rawActual, mkt, rlmThreshold);
+      return { target: blended, kind: blended === rawActual ? 'result' : 'result-rlm' };
+    };
+    const tSS = targetFor(['SS'], actual.ss, getMarketSignal('SS'), RLM_SS);
+    const tTD = targetFor(['TD'], actual.td, getMarketSignal('TD'), RLM_TD);
+    const tFP = targetFor(['Fantasy', 'FP', 'Fantasy_PP'], actual.fp, getMarketSignal('Fantasy'), RLM_FP);
+
+    const marketTarget = { ss: tSS.target, td: tTD.target, fp: tFP.target };
+    const targetKind = { ss: tSS.kind, td: tTD.kind, fp: tFP.kind };
+    const effectiveDelta = {
+      ss: tSS.target - predicted.ss,
+      td: tTD.target - predicted.td,
+      fp: tFP.target - predicted.fp,
+    };
+    return { fighter: p.fighter, weightClass: p.weightClass, predicted, actual, delta, effectiveDelta, marketTarget, targetKind, moneyline: p.moneyline ?? null };
+  }
+
+  /**
+   * Update fighter trend with sample-count-adaptive learning rate.
+   * α = clamp(1 / (n+2), 0.10, 0.50) where n is pre-update sampleCount.
+   * First sample → α=0.50 (absorb half), n=3 → 0.20, n=8+ → 0.10 (stabilize).
+   */
+  static applyTrend(trends: FighterTrend[], r: LearningPredictionResult, at: number): void {
+    let fighterTrend = this.findTrend(trends, r.fighter);
+    if (!fighterTrend) {
+      fighterTrend = { fighter: r.fighter, ss_trend: 0, td_trend: 0, fp_trend: 0, sampleCount: 0, lastUpdated: 0 };
+      trends.push(fighterTrend);
+    }
+    const effectiveDelta = r.effectiveDelta ?? r.delta;
+    const alpha = clamp(1 / (fighterTrend.sampleCount + 2), 0.10, 0.50);
+    if (Number.isFinite(effectiveDelta.ss)) fighterTrend.ss_trend = fighterTrend.ss_trend * (1 - alpha) + effectiveDelta.ss * alpha;
+    if (Number.isFinite(effectiveDelta.td)) fighterTrend.td_trend = fighterTrend.td_trend * (1 - alpha) + effectiveDelta.td * alpha;
+    if (Number.isFinite(effectiveDelta.fp)) fighterTrend.fp_trend = fighterTrend.fp_trend * (1 - alpha) + effectiveDelta.fp * alpha;
+    fighterTrend.sampleCount++;
+    fighterTrend.lastUpdated = at;
+  }
+
+  static async runLearningCycle(
+    eventName: string,
+    archiveRecords: PropArchiveRecord[],
+  ): Promise<LearningResult | null> {
+    const predictions = await this.getPredictions();
+    // Match ALL unsettled entries for this event — duplicates can occur when
+    // predictions were re-generated under slightly different event-name strings
+    // or auto-corrected after the fact. Learn from the first, mark all settled
+    // so the duplicates don't double-update weights on subsequent clicks.
+    const eventMatches = predictions.filter(p =>
+      !p.settled && normName(p.event).includes(normName(eventName).slice(0, 20))
+    );
+    const eventPred = eventMatches[0];
+    if (!eventPred) return null;
+
+    const weights = await this.getWeights();
+    const trends = await this.getTrends();
+    // MODEL v58: grade against THIS card's rows only (see eventScopedRows).
+    const evRows = this.eventScopedRows(archiveRecords, eventName, (eventPred.generatedAt || Date.now()) - 3 * 86400000, Date.now());
+    const results: LearningPredictionResult[] = [];
     for (const pred of eventPred.predictions) {
-      const key = normName(pred.fighter);
-
-      // Find matching settled archive records
-      const ssActual = archiveRecords.find(r =>
-        normName(r.fighter) === key && r.propType === 'SS' && Number.isFinite(Number(r.result))
-      );
-      const tdActual = archiveRecords.find(r =>
-        normName(r.fighter) === key && r.propType === 'TD' && Number.isFinite(Number(r.result))
-      );
-      const fpActual = archiveRecords.find(r =>
-        normName(r.fighter) === key && (r.propType === 'Fantasy' || r.propType === 'FP') && Number.isFinite(Number(r.result))
-      );
-
-      const actual = {
-        ss: ssActual ? Number(ssActual.result) : NaN,
-        td: tdActual ? Number(tdActual.result) : NaN,
-        fp: fpActual ? Number(fpActual.result) : NaN,
-      };
-      const predicted = { ss: pred.ss.line, td: pred.td.line, fp: pred.fantasy.line };
-      const delta = {
-        ss: actual.ss - predicted.ss,
-        td: actual.td - predicted.td,
-        fp: actual.fp - predicted.fp,
-      };
-
-      const ssMarket = getMarketSignal(pred.fighter, 'SS');
-      const tdMarket = getMarketSignal(pred.fighter, 'TD');
-      const fpMarket = getMarketSignal(pred.fighter, 'Fantasy');
-
-      // ── MODEL v40: learn against the POSTED LINE, not the realised stat ────────
-      // This predictor forecasts a LINE. It was being trained on `result` — the number
-      // the fighter went on to produce — which is a different and far noisier target:
-      // over 149 settled SS props the posted line sat 0.29 from the eventual result on
-      // average, with a mean absolute error of 25.90. Training on the outcome spends the
-      // whole gradient chasing ~26 points of variance no book is trying to price.
-      //
-      // The tuning notes above already give this away — v13 cites MAE 7.9, which is only
-      // reachable against a LINE, never against a result that scatters by 26. The model
-      // was tuned on one target and learned on the other; this reconciles them.
-      //
-      // Fallback chain per stat: median opening line -> median closing line (both from
-      // marketLineFor) -> the old RLM-blended result -> the raw result. So a prop with no
-      // archived line behaves exactly as it did before rather than dropping out.
-      const targetFor = (
-        stat: 'ss' | 'td' | 'fp',
-        types: string[],
-        rawActual: number,
-        mkt: { closingLine: number; rlm: number } | null,
-        rlmThreshold: number,
-      ): { target: number; kind: string } => {
-        const posted = this.marketLineFor(archiveRecords, pred.fighter, types);
-        if (posted) return { target: posted.line, kind: posted.kind === 'open' ? 'line-open' : 'line-close' };
-        const blended = blendActual(rawActual, mkt, rlmThreshold);
-        return { target: blended, kind: blended === rawActual ? 'result' : 'result-rlm' };
-      };
-      const tSS = targetFor('ss', ['SS'], actual.ss, ssMarket, RLM_SS);
-      const tTD = targetFor('td', ['TD'], actual.td, tdMarket, RLM_TD);
-      const tFP = targetFor('fp', ['Fantasy', 'FP', 'Fantasy_PP'], actual.fp, fpMarket, RLM_FP);
-
-      const marketTarget = { ss: tSS.target, td: tTD.target, fp: tFP.target };
-      const targetKind = { ss: tSS.kind, td: tTD.kind, fp: tFP.kind };
-      const effectiveDelta = {
-        ss: tSS.target - predicted.ss,
-        td: tTD.target - predicted.td,
-        fp: tFP.target - predicted.fp,
-      };
-
-      results.push({ fighter: pred.fighter, weightClass: pred.weightClass, predicted, actual, delta, effectiveDelta, marketTarget, targetKind, moneyline: pred.moneyline ?? null });
-
-      // Update fighter trend with sample-count-adaptive learning rate.
-      // α = clamp(1 / (n+2), 0.10, 0.50) where n is pre-update sampleCount.
-      // First sample → α=0.50 (absorb half), n=3 → 0.20, n=8+ → 0.10 (stabilize).
-      let fighterTrend = this.findTrend(trends, pred.fighter);
-      if (!fighterTrend) {
-        fighterTrend = { fighter: pred.fighter, ss_trend: 0, td_trend: 0, fp_trend: 0, sampleCount: 0, lastUpdated: 0 };
-        trends.push(fighterTrend);
-      }
-      const alpha = clamp(1 / (fighterTrend.sampleCount + 2), 0.10, 0.50);
-      if (Number.isFinite(effectiveDelta.ss)) fighterTrend.ss_trend = fighterTrend.ss_trend * (1 - alpha) + effectiveDelta.ss * alpha;
-      if (Number.isFinite(effectiveDelta.td)) fighterTrend.td_trend = fighterTrend.td_trend * (1 - alpha) + effectiveDelta.td * alpha;
-      if (Number.isFinite(effectiveDelta.fp)) fighterTrend.fp_trend = fighterTrend.fp_trend * (1 - alpha) + effectiveDelta.fp * alpha;
-      fighterTrend.sampleCount++;
-      fighterTrend.lastUpdated = Date.now();
+      const r = this.gradePrediction({
+        fighter: pred.fighter,
+        weightClass: pred.weightClass,
+        moneyline: pred.moneyline ?? null,
+        predicted: { ss: pred.ss.line, td: pred.td.line, fp: pred.fantasy.line },
+      }, evRows);
+      results.push(r);
+      this.applyTrend(trends, r, Date.now());
     }
 
     // ── Per-class proportional weight updates ──────────────────────────
