@@ -21760,8 +21760,9 @@ async function renderArchivePanel(container) {
                 ssTally.set(k, c);
             }
             const worst = [...ssTally.values()].filter(c => c.n >= 3).sort((a, b) => (b.miss / b.n) - (a.miss / a.n) || b.miss - a.miss)[0];
+            const joinVal = (l, join) => join === 'f' ? (normalizeName(l.name) || l.name).toLowerCase() : join === 'bk' ? (l.bk || l.book) : join === 'side' ? (l.dir === 'OVER' ? 'over' : 'under') : join === 'stat' ? l.source : join === 'fight' ? l.fight : join === 'board' ? (l.board || 'off') : join === 'timing' ? (l.timing || '') : join === 'clvsz' ? clvSize(l.clv) : join === 'sidestat' ? `${l.dir === 'OVER' ? 'over' : 'under'}|${l.source}` : join === 'k' ? kOf(l) : join === 'clv' ? (l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none') : '';
             const tag = (join, key, html, titleOverride) => { if (titleOverride)
-                return `<span data-join="${join}" data-key="${key.replace(/"/g, '&quot;')}" title="${titleOverride.replace(/"/g, '&quot;')}">${html}</span>`; const who = legs.filter(l => (join === 'f' ? (normalizeName(l.name) || l.name).toLowerCase() : join === 'bk' ? (l.bk || l.book) : join === 'side' ? (l.dir === 'OVER' ? 'over' : 'under') : join === 'stat' ? l.source : join === 'fight' ? l.fight : join === 'board' ? (l.board || 'off') : join === 'timing' ? (l.timing || '') : join === 'clvsz' ? clvSize(l.clv) : join === 'sidestat' ? `${l.dir === 'OVER' ? 'over' : 'under'}|${l.source}` : join === 'k' ? kOf(l) : join === 'clv' ? (l.clv == null ? 'none' : l.clv > 0 ? 'beat' : l.clv < 0 ? 'lost' : 'none') : '') === key); const tt = who.length ? `${who.slice(0, 8).map(l => `${l.outcome === 'hit' ? '✓' : '✗'} ${prettyName(l.name)} ${l.dir === 'OVER' ? '▲' : '▼'}${l.statLabel}`).join(' · ')}${who.length > 8 ? ` · +${who.length - 8}` : ''}. Hover lights, click keeps.` : ''; return `<span data-join="${join}" data-key="${key.replace(/"/g, '&quot;')}"${tt ? ` title="${tt.replace(/"/g, '&quot;')}"` : ''}>${html}</span>`; };
+                return `<span data-join="${join}" data-key="${key.replace(/"/g, '&quot;')}" title="${titleOverride.replace(/"/g, '&quot;')}">${html}</span>`; const who = legs.filter(l => joinVal(l, join) === key); const tt = who.length ? `${who.slice(0, 8).map(l => `${l.outcome === 'hit' ? '✓' : '✗'} ${prettyName(l.name)} ${l.dir === 'OVER' ? '▲' : '▼'}${l.statLabel}`).join(' · ')}${who.length > 8 ? ` · +${who.length - 8}` : ''}. Hover lights, click keeps.` : ''; return `<span data-join="${join}" data-key="${key.replace(/"/g, '&quot;')}"${tt ? ` title="${tt.replace(/"/g, '&quot;')}"` : ''}>${html}</span>`; };
             const kOf = (l) => `${(normalizeName(l.name) || l.name).toLowerCase()}|${`${l.dir === 'OVER' ? 'O' : 'U'} ${l.line ?? '—'} ${l.statLabel}`.toUpperCase()}`;
             if (worst && worst.miss >= 2)
                 hurt.push(tag('sidestat', `${worst.dir}|${worst.source}`, `<b>${worst.label}</b> missed ${worst.miss} of ${worst.n}`));
@@ -22000,6 +22001,39 @@ async function renderArchivePanel(container) {
                 const hAll = allLegs.filter(l => l.outcome === 'hit').length;
                 szn.push(`<b>${nCards}</b> cards · ${hAll}/${allLegs.length} legs · ${Math.round(hAll / allLegs.length * 100)}%`);
             }
+            // GLOW-UP 483 — the money swing on each HURT and WORKED line. A HURT line
+            // carries what its slips would have paid had its legs hit: slips whose only
+            // misses are this line's legs (a slip it busted alongside another miss stays
+            // out). A WORKED line carries what the cashed slips its legs rode in paid,
+            // plus its straight winnings. Lines that already name their money (book,
+            // one-away slips, cashed) keep theirs.
+            const swung = (html, kind) => {
+                const m = /^<span data-join="([^"]+)" data-key="([^"]*)"/.exec(html);
+                if (!m || m[1] === 'ks' || m[1] === 'bk' || m[1] === 'rides' || !html.endsWith('</span>'))
+                    return html;
+                const key = m[2].replace(/&quot;/g, '"');
+                const ls = legs.filter(l => joinVal(l, m[1]) === key && l.outcome === (kind === 'hurt' ? 'miss' : 'hit'));
+                if (!ls.length)
+                    return html;
+                const keys = new Set(ls.map(kOf));
+                const settled = slipRows.filter(r => r.payout != null && r.payout > 0 && (r.outcome === 'hit' || r.outcome === 'miss'));
+                const rs = kind === 'hurt'
+                    ? settled.filter(r => r.outcome === 'miss' && r.legs.some(x => x.outcome === 'miss' && keys.has(x.key)) && r.legs.every(x => x.outcome !== 'miss' || keys.has(x.key)))
+                    : settled.filter(r => r.outcome === 'hit' && r.legs.some(x => keys.has(x.key)));
+                const slipAmt = rs.reduce((a, r) => a + (r.payout || 0), 0);
+                const strAmt = kind === 'worked' ? ls.reduce((a, l) => a + (l.money != null && l.money > 0 ? l.money : 0), 0) : 0;
+                const total = slipAmt + strAmt;
+                if (total < 0.005)
+                    return html;
+                const others = kind === 'hurt' ? slipRows.filter(r => r.outcome === 'miss' && !rs.includes(r) && r.legs.some(x => x.outcome === 'miss' && keys.has(x.key))).length : 0;
+                const parts = rs.length >= 2 && rs.length <= 3 && !strAmt ? ` <em>${rs.slice().sort((a, b) => (b.payout || 0) - (a.payout || 0)).map(r => `$${fmtMoney(r.payout || 0)}`).join(' + ')}</em>` : '';
+                const tt = `${kind === 'hurt' ? 'What these legs cost: the slips they busted alone would have paid' : 'What these legs won: the cashed slips they rode in paid'} $${fmtMoney(slipAmt)}${rs.length ? ` (${rs.slice(0, 6).map(r => `${r.n}-leg ${r.book}${r.stake ? ` $${fmtMoney(r.stake)}` : ''} → $${fmtMoney(r.payout || 0)}`).join(' · ')}${rs.length > 6 ? ` · +${rs.length - 6}` : ''})` : ''}${strAmt ? `, plus $${fmtMoney(strAmt)} won on straights` : ''}.${others ? ` ${others} more bust${others === 1 ? '' : 's'} had another miss too, so ${others === 1 ? 'it stays' : 'they stay'} out.` : ''}`;
+                return `${html.slice(0, -7)}<small class="dg-swing ${kind === 'hurt' ? 'dn' : 'up'}" title="${tt.replace(/"/g, '&quot;')}">${kind === 'hurt' ? '▼' : '▲'} $${fmtMoney(total)}${kind === 'hurt' ? ' missed' : ' won'}${parts}</small></span>`;
+            };
+            for (let i = 0; i < hurt.length; i++)
+                hurt[i] = swung(hurt[i], 'hurt');
+            for (let i = 0; i < worked.length; i++)
+                worked[i] = swung(worked[i], 'worked');
             lines.push(...hurt, ...worked, ...ctx);
             const grp = (label, cls, xs) => xs.length ? `<div class="dg-read-grp ${cls}"><i>${label}<b>${xs.length}</b></i>${xs.map(x => x.startsWith('<span data-join') && x.endsWith('</span>') && x.indexOf('</span>') === x.length - 7 ? x : `<span>${x}</span>`).join('')}</div>` : '';
             return lines.length ? `<div class="dg-read" title="What this card says about itself, from the facets above: what hurt, what worked, the context. Numbers, not advice."><span class="dg-sub">THE READ</span>${grp('HURT', 'hurt', hurt)}${grp('WORKED', 'worked', worked)}${grp('CONTEXT', 'ctx', ctx)}${grp('SEASON', 'szn', szn)}</div>` : '';
