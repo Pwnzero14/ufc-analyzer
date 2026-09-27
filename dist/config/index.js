@@ -779,7 +779,10 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //  v56 (2026-09-25) parlayLegProb prices KO / SUB legs at their own p(method) (conf / 100)
 //      instead of the lean map + shrink, which read a 3% submission as ~50%. Parlay Lab's
 //      off-board list no longer offers KO / SUB unders (no book posts them).
-export const MODEL_VERSION = 56;
+//  v57 (2026-09-27) SS OVER −10 in calcSSLean when the fighter's last UFC fight was
+//      365+ days ago. SS OVER by layoff (<180 / 180-364 / 365+ days): board 64/40/38%,
+//      every-fighter leans 59/50/42%; long-layoff fighters ran ~25% under their lines.
+export const MODEL_VERSION = 57;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;

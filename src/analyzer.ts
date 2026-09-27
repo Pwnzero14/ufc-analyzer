@@ -6316,6 +6316,19 @@ function calcSSLean(
     reasons.push({ icon: 'neg', text: `SS over on a heavy underdog (${moneyline > 0 ? '+' : ''}${moneyline}) — this side has hit 33% (n=33); his volume needs the fight to last` });
   }
 
+  // MODEL v57 — SS OVER after a year or more out. Graded on the 2026-09-27 backup
+  // (layoff = days since the last UFC fight before the event): SS OVER fell with the
+  // layoff on both populations — board 64% (<180d) → 40% (180-364d) → 38% (365d+),
+  // every-fighter leans 59% → 50% → 42% — and long-layoff fighters landed ~25% under
+  // their lines overall. Only the 365d+ cell is demoted: 180-364d leans still ran 50%.
+  // FP already carries a layoff term (calcRestCycleFactor); CTRL / TD / unders held up.
+  const lastFightTsSS = history[0]?.date ? new Date(history[0].date).getTime() : NaN;
+  const daysOffSS = Number.isFinite(lastFightTsSS) ? Math.floor((Date.now() - lastFightTsSS) / 86_400_000) : 0;
+  if (lean === 'over' && daysOffSS >= 365) {
+    conf = Math.max(40, conf - 10);
+    reasons.push({ icon: 'neg', text: `SS over after ${daysOffSS} days out — overs on fighters back from a year+ layoff have hit 38-42% (n=20); volume tends to come in low` });
+  }
+
   const memoryAdjustment = applyConfidenceMemoryAdjustment({
     fighterName: name,
     source: 'ss',
