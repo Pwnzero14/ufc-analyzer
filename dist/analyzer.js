@@ -77,6 +77,11 @@ let currentView = 'all';
 let currentPlatform = 'pick6';
 let trendWindow = 3; // 0 = career (no windowed chip)
 let allFighters = [];
+// GLOW-UP 484 — pre-lines prep board. True while no book has posted a line for
+// the upcoming card and the slate is built straight from the UFCStats card, so
+// each fighter shows history and stats but no lean. Cleared by the first merge.
+let preLinesMode = false;
+let preLinesLoadSeq = 0;
 let _leanCache = null;
 let _fighterByNorm = null;
 // Fighter-level archive accuracy: normName → propType → {hits, total}
@@ -27578,7 +27583,9 @@ function _renderFightersImpl() {
     // when the fragment is committed at the end. Direct container.appendChild
     // per row triggers a layout pass per row (~80 passes for a 26-fighter card).
     const frag = document.createDocumentFragment();
-    if (isSlateView)
+    if (isSlateView && preLinesMode)
+        frag.appendChild(buildPreLinesBanner());
+    else if (isSlateView)
         frag.appendChild(buildSlateViewHeader(activeFighters, _slateTotalBeforeFilter));
     // A filter breaks opponent adjacency, so fall back to the flat list — same
     // reason an active search does.
@@ -30941,7 +30948,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         ${lineCell('dk', 'td', f.line_dk_td)}
         ${lineCell('dk', 'ft', f.line_dk_ft)}
         ${lineCell('dk', 'ctrl', f.line_dk_ctrl)}
-        ${hasAnyVisibleSourceLine(f) ? '' : '<div class="line-value-empty">No visible source lines</div>'}
+        ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? '<div class="line-value-empty">Waiting on lines</div>' : '<div class="line-value-empty">No visible source lines</div>')}
         <!-- Removed spikeEvent and odds badge UI -->
       </div>
       <div class="stats-mini">
@@ -33236,6 +33243,53 @@ function startPeriodicDataReload(intervalMs = 60000) {
         })();
     }, intervalMs);
 }
+// GLOW-UP 484 — build the slate from the upcoming card alone. Rows render at
+// once as placeholders, then fill in as each fighter's UFCStats record loads.
+// Leans stay empty (verdict below), so every lean count, Best Picks and the
+// Parlay Lab read zero until a book posts. If lines land mid-load, the seq
+// check drops this load so it can't overwrite the merged board.
+const PRE_LINES_VERDICT = 'Waiting on lines';
+async function loadPreLinesCard() {
+    const seq = ++preLinesLoadSeq;
+    preLinesMode = true;
+    const roster = [];
+    for (const p of upcomingCardPairs) {
+        roster.push(createPlaceholderAnalyzerFighter(p.f1, p.f2));
+        roster.push(createPlaceholderAnalyzerFighter(p.f2, p.f1));
+    }
+    const alreadyShown = allFighters.length === roster.length
+        && roster.every((f, i) => allFighters[i]?.name === f.name && allFighters[i]?.db?.loaded);
+    if (alreadyShown) {
+        renderFighters();
+        return;
+    }
+    allFighters = roster;
+    renderFighters();
+    const dbs = await Promise.all(roster.map((f) => fetchFighterStats(f.name).catch(() => ({ loaded: false }))));
+    if (seq !== preLinesLoadSeq || !preLinesMode)
+        return;
+    roster.forEach((f, i) => {
+        f.db = dbs[i] || { loaded: false };
+        f.lean = createEmptyLean(PRE_LINES_VERDICT);
+    });
+    renderFighters();
+}
+function buildPreLinesBanner() {
+    const el = document.createElement('div');
+    el.className = 'prelines-banner';
+    const fights = upcomingCardPairs.length;
+    const loaded = allFighters.filter((f) => f.db?.loaded).length;
+    const title = upcomingEventName || 'Upcoming card';
+    const when = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0
+        ? new Date(upcomingEventTs).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+        : '';
+    el.innerHTML = `<span class="prelines-dot"></span>`
+        + `<span class="prelines-tag">PREP MODE</span>`
+        + `<span class="prelines-title">${spineEscape(title)}${when ? ` <i>· ${spineEscape(when)}</i>` : ''}</span>`
+        + `<span class="prelines-meta"><b>${fights}</b> fights · <b>${loaded}</b>/${allFighters.length} fighter records loaded</span>`
+        + `<span class="prelines-note">Lines not posted yet. Open a fighter for history and stats; leans appear once the books post.</span>`;
+    return el;
+}
 async function processData(data) {
     // Snapshot current fighter line values BEFORE mergeAndEnrich overwrites allFighters.
     // This enables inter-refresh delta detection for line movement badges.
@@ -33253,6 +33307,28 @@ async function processData(data) {
     const modelHealth = document.getElementById('modelHealthWidget');
     const learningDash = document.getElementById('learningDiagnosticsWidget');
     if (p6.length === 0 && ud.length === 0 && betr.length === 0 && pp.length === 0 && dk.length === 0) {
+        // GLOW-UP 484 — no lines yet, but the card is known: show the fights anyway
+        // so fighter history can be read before the books post. No leans, no
+        // snapshots, no line history — those all start when real lines merge.
+        if (upcomingCardPairs.length > 0) {
+            if (empty)
+                empty.style.display = 'none';
+            if (container)
+                container.style.display = 'block';
+            if (fhr)
+                fhr.classList.remove('is-hidden');
+            if (sortTrendCtrl)
+                sortTrendCtrl.style.display = 'none';
+            if (densityCtrl)
+                densityCtrl.style.display = '';
+            if (modelHealth)
+                modelHealth.style.display = 'none';
+            if (learningDash)
+                learningDash.style.display = 'none';
+            await loadPreLinesCard();
+            return;
+        }
+        preLinesMode = false;
         if (empty) {
             empty.style.display = 'block';
             // Check archive for settled records to show "ready for next event" instead of default
@@ -33338,6 +33414,8 @@ async function processData(data) {
     if (fhr)
         fhr.classList.remove('is-hidden');
     showToast(`Loading ${p6.length || ud.length || betr.length || pp.length || dk.length} fighters + fetching UFCStats...`);
+    preLinesMode = false;
+    preLinesLoadSeq++;
     await mergeAndEnrich(p6, ud, betr, pp, dk);
     detectAndRecordMovements();
     snapshotOpeningLines();
