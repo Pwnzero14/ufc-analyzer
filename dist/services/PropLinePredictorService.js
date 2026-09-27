@@ -1425,17 +1425,56 @@ export class PropLinePredictorService {
         };
     }
     /**
-     * MODEL v58 — the archive rows that belong to one card. Same event key
-     * backtestVsPostedLines uses. Grading used to search the WHOLE archive by fighter
-     * name, so `find` returned whichever card came first: on UFC 330, 20 of 24 fighters
-     * were graded against a different fight (Ribovics "4 SS", his Gamrot night, for a
-     * card where he landed 63 on Barboza), and those misgrades fed the per-fighter trends.
+     * MODEL v58 — the archive rows that belong to ONE card.
+     *
+     * Grading used to search the WHOLE archive by fighter name, so `find` returned
+     * whichever card came first. Replaying the 20 logged events on the 2026-09-27 backup,
+     * 404 of 489 SS actuals were the wrong fight: Ribovics at UFC 330 logged 4 (his Gamrot
+     * night) against a real 63 and carried a −21.5 SS trend into his next card.
+     *
+     * Books name one card several ways ("UFC 330: Makhachev vs. Machado Garry" / "UFC
+     * Fight Night: Ian Machado Garry vs Islam Makhachev"), so the name only finds the
+     * card's DATE (the most common date among name-matched rows) and the date selects the
+     * rows; that also drops a row filed under this card's name for a different night.
+     * With no name match, each fighter takes their EARLIEST dated rows inside [from, to].
      */
-    static archiveRowsForEvent(archiveRecords, event) {
-        const evKey = normName(event).slice(0, 20);
-        if (!evKey)
-            return [];
-        return archiveRecords.filter(r => normName(String(r.event || '')).includes(evKey));
+    static archiveRowsForEvent(archiveRecords, event, from, to) {
+        const dayOf = (r) => {
+            const t = Date.parse(String(r.date || ''));
+            return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null;
+        };
+        const key = normName(event).slice(0, 20);
+        const counts = new Map();
+        if (key) {
+            for (const r of archiveRecords) {
+                if (!normName(String(r.event || '')).includes(key))
+                    continue;
+                const d = dayOf(r);
+                if (d)
+                    counts.set(d, (counts.get(d) ?? 0) + 1);
+            }
+        }
+        let evDay = null;
+        let best = 0;
+        for (const [d, n] of counts)
+            if (n > best) {
+                best = n;
+                evDay = d;
+            }
+        if (evDay)
+            return archiveRecords.filter(r => dayOf(r) === evDay);
+        const lo = new Date(from).toISOString().slice(0, 10);
+        const hi = new Date(to).toISOString().slice(0, 10);
+        const inWindow = archiveRecords.filter(r => { const d = dayOf(r); return d != null && d >= lo && d <= hi; });
+        const firstDay = new Map();
+        for (const r of inWindow) {
+            const f = normName(String(r.fighter ?? ''));
+            const d = dayOf(r);
+            const cur = firstDay.get(f);
+            if (cur == null || d < cur)
+                firstDay.set(f, d);
+        }
+        return inWindow.filter(r => firstDay.get(normName(String(r.fighter ?? ''))) === dayOf(r));
     }
     /** Grade one fighter's stored prediction against ONE card's archive rows. */
     static gradeFighter(archiveRecords, fighter, predicted) {
@@ -1561,7 +1600,8 @@ export class PropLinePredictorService {
         });
         const rebuilt = [];
         for (const card of cards) {
-            const rows = this.archiveRowsForEvent(archiveRecords, card.event);
+            const at = card.learnedAt || Date.parse(card.date) || Date.now();
+            const rows = this.archiveRowsForEvent(archiveRecords, card.event, at - 14 * 86400000, at);
             if (!rows.length)
                 continue;
             for (const r of card.predictions || []) {
@@ -1605,7 +1645,7 @@ export class PropLinePredictorService {
         const trends = await this.getTrends();
         const results = [];
         // MODEL v58 — grade this card against THIS card's archive rows only.
-        const eventRows = this.archiveRowsForEvent(archiveRecords, eventPred.event);
+        const eventRows = this.archiveRowsForEvent(archiveRecords, eventPred.event, (eventPred.generatedAt || Date.now()) - 3 * 86400000, Date.now());
         for (const pred of eventPred.predictions) {
             const predicted = { ss: pred.ss.line, td: pred.td.line, fp: pred.fantasy.line };
             const { actual, delta, effectiveDelta, marketTarget, targetKind } = this.gradeFighter(eventRows, pred.fighter, predicted);

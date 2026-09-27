@@ -315,13 +315,20 @@ export declare class PropLinePredictorService {
      */
     static calibrateToBooks(pred: PropPrediction, cal: BookCalibration): PropPrediction;
     /**
-     * MODEL v58 — the archive rows that belong to one card. Same event key
-     * backtestVsPostedLines uses. Grading used to search the WHOLE archive by fighter
-     * name, so `find` returned whichever card came first: on UFC 330, 20 of 24 fighters
-     * were graded against a different fight (Ribovics "4 SS", his Gamrot night, for a
-     * card where he landed 63 on Barboza), and those misgrades fed the per-fighter trends.
+     * MODEL v58 — the archive rows that belong to ONE card.
+     *
+     * Grading used to search the WHOLE archive by fighter name, so `find` returned
+     * whichever card came first. Replaying the 20 logged events on the 2026-09-27 backup,
+     * 404 of 489 SS actuals were the wrong fight: Ribovics at UFC 330 logged 4 (his Gamrot
+     * night) against a real 63 and carried a −21.5 SS trend into his next card.
+     *
+     * Books name one card several ways ("UFC 330: Makhachev vs. Machado Garry" / "UFC
+     * Fight Night: Ian Machado Garry vs Islam Makhachev"), so the name only finds the
+     * card's DATE (the most common date among name-matched rows) and the date selects the
+     * rows; that also drops a row filed under this card's name for a different night.
+     * With no name match, each fighter takes their EARLIEST dated rows inside [from, to].
      */
-    static archiveRowsForEvent(archiveRecords: PropArchiveRecord[], event: string): PropArchiveRecord[];
+    static archiveRowsForEvent(archiveRecords: PropArchiveRecord[], event: string, from: number, to: number): PropArchiveRecord[];
     /** Grade one fighter's stored prediction against ONE card's archive rows. */
     static gradeFighter(archiveRecords: PropArchiveRecord[], fighter: string, predicted: {
         ss: number;
