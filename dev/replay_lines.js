@@ -2,7 +2,7 @@
 // lines books posted. Stored predictions come from whatever model version was live that
 // week (v15..v58), so they cannot say how the current model does; this can.
 //
-//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other]
+//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other] [--sweep-ss2]
 //
 // Reads the newest ~/Downloads/ufc-storage-backup-*.json unless a path is given. The
 // predictor code is taken from the compiled dist/ at --ref (default
@@ -199,6 +199,9 @@ function stageDist() {
         p1 = P.applyMoneylineShade(p1, ml1, ml2, db1.history.length);
         p2 = P.applyMoneylineShade(p2, ml2, ml1, db2.history.length);
         for (const [p, name] of [[p1, f1], [p2, f2]]) {
+          // Kept for the --sweep-ss2 what-ifs: the line before the book prior, and the prior.
+          p.__pre = { ss: p.ss.line, r1: p.ss_r1 ? p.ss_r1.line : null, td: p.td.line,
+            pSS: P.computeBookPrior(before, name, ['SS']), pR1: P.computeBookPrior(before, name, ['SS_R1']), pTD: P.computeBookPrior(before, name, ['TD']) };
           p.ss = P.applyBookPrior(p.ss, P.computeBookPrior(before, name, ['SS']), 'SS');
           p.td = P.applyBookPrior(p.td, P.computeBookPrior(before, name, ['TD']), 'TD');
           if (p.ss_r1) p.ss_r1 = P.applyBookPrior(p.ss_r1, P.computeBookPrior(before, name, ['SS_R1']), 'R1 SS');
@@ -208,8 +211,10 @@ function stageDist() {
             p.ss = shaped.ss; p.ss_r1 = shaped.ss_r1;
           }
         }
+        const pre1 = p1.__pre, pre2 = p2.__pre;
         p1 = P.applyDebutMoneylineSplit(p1, ml1, db1.history.length > 0);
         p2 = P.applyDebutMoneylineSplit(p2, ml2, db2.history.length > 0);
+        p1.__pre = pre1; p2.__pre = pre2;
         for (const [p, db, ml, stored, mlSrc, oppMl] of [[p1, db1, ml1, sp, mlSrc1, ml2], [p2, db2, ml2, other, mlSrc2, ml1]]) {
           const app = appCal && appCal.events >= 3 ? P.calibrateToBooks(p, appCal) : p;
           const mine = cardRows.filter(r => norm(r.fighter) === norm(p.fighter));
@@ -224,7 +229,7 @@ function stageDist() {
             const storedLine = stored && stored[st.k] && Number.isFinite(stored[st.k].line) ? stored[st.k].line : null;
             rows.push({ ev: ev.event, day, f: p.fighter, stat: st.label, raw: x.line, app: app[st.k].line, posted,
               stored: storedLine, storedVer: stored && stored.modelVersion, hist: db.history.length, rounds, ml, mlSrc, pWin: ml != null ? (oppMl != null ? P.impliedWinProb(ml) / (P.impliedWinProb(ml) + P.impliedWinProb(oppMl)) : P.impliedWinProb(ml)) : null,
-              cached: caches.has(norm(p.fighter)), why: x.reasons || [] });
+              cached: caches.has(norm(p.fighter)), why: x.reasons || [], pre: p.__pre, before });
           }
         }
       }
@@ -368,6 +373,94 @@ function stageDist() {
         console.log(`    held out ${c.slice(0, 34).padEnd(34)} picked m ${pick.mm} 5R×${pick.ff}  MAE ${mae(a).toFixed(2)} vs today ${mae(b).toFixed(2)} (n=${a.length})`);
       }
       console.log(`  held-out: MAE ${mae(held).toFixed(2)} vs today ${mae(hb).toFixed(2)}; better on ${better}, worse on ${worse} of ${cs.length} cards`);
+    }
+  }
+  if (argv.includes('--sweep-ss2')) {
+    // What-ifs for the two biggest SS / R1 SS miss groups on today's model:
+    //   A. book prior: how much weight, and whether to drop a prior far from the model
+    //   B. rate shrink: K (minutes of league-average pace mixed into a fighter's rate)
+    //   C. no UFC history: scale the component estimate
+    // Each is applied post-hoc to the replayed line and re-calibrated leave-one-card-out.
+    const LEAGUE = 4.55, K_NOW = 36;
+    const m = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN;
+    const blend = (pre, prior, s, t) => {
+      if (!prior || prior.sampleCount < 5 || !Number.isFinite(pre) || pre <= 0) return pre;
+      if (Number.isFinite(t) && Math.abs(prior.median - pre) / pre > t) return pre;
+      const w = Math.max(0.20, Math.min(0.35, 0.10 + prior.sampleCount * 0.02)) * s;
+      return (1 - w) * pre + w * prior.median;
+    };
+    const rateInfo = r => {
+      const why = r.why.join(' | ');
+      const o = why.match(/Output ([\d.]+) SS\/min(?: \(([\d.]+) raw, regressed on (\d+)min\))?/);
+      const opp = why.match(/Opp absorbs ([\d.]+) SS\/min/);
+      if (!o) return null;
+      return { shrunk: Number(o[1]), raw: o[2] ? Number(o[2]) : Number(o[1]), mins: o[3] ? Number(o[3]) : 0, opp: opp ? Number(opp[1]) : 3.9 };
+    };
+    for (const stat of ['SS', 'R1 SS']) {
+      const R = rows.filter(r => r.stat === stat);
+      if (!R.length) continue;
+      const key = stat === 'SS' ? ['ss', 'pSS'] : ['r1', 'pR1'];
+      for (const r of R) { r.ri = rateInfo(r); r.base = blend(r.pre?.[key[0]], r.pre?.[key[1]], 1, Infinity); }
+      const variant = (r, v) => {
+        let x = r.raw;
+        const pre = r.pre?.[key[0]], prior = r.pre?.[key[1]];
+        if (Number.isFinite(pre) && Number.isFinite(r.base) && r.base > 0) {
+          let pre2 = pre;
+          if (r.ri && r.ri.mins > 0 && v.K !== K_NOW) {
+            const r2 = (r.ri.raw * r.ri.mins + v.K * LEAGUE) / (r.ri.mins + v.K);
+            pre2 = pre * ((r2 + r.ri.opp) / 2) / ((r.ri.shrunk + r.ri.opp) / 2);
+          }
+          x = x * blend(pre2, prior, v.s, v.t) / r.base;
+        }
+        if (r.hist === 0) x = x * v.c;
+        return x;
+      };
+      const evalV = v => {
+        const adj = R.map(r => ({ r, x: variant(r, v) }));
+        return adj.map(a => {
+          const o = adj.filter(q => q.r.ev !== a.r.ev);
+          const off = o.length >= 15 ? o.reduce((s2, q) => s2 + (q.x - q.r.posted), 0) / o.length : 0;
+          return { r: a.r, e: (Math.round(a.x - off - 0.5) + 0.5) - a.r.posted };
+        });
+      };
+      const TODAY = { s: 1, t: Infinity, K: K_NOW, c: 1 };
+      const splits = out => {
+        const g = f => { const xs = out.filter(x => f(x.r)).map(x => x.e); return xs.length ? `${mae(xs).toFixed(2)}/${m(xs).toFixed(1)} (${xs.length})` : '—'; };
+        return `all ${mae(out.map(x => x.e)).toFixed(2)} | prior used ${g(r => r.pre?.[key[1]]?.sampleCount >= 5)} | rate 6+ ${g(r => r.ri && r.ri.raw >= 6)} | rate<4 ${g(r => r.ri && r.ri.raw < 4)} | no hist ${g(r => r.hist === 0)}`;
+      };
+      console.log(`\n== ${stat} what-ifs 2 (MAE/bias (n)) ==`);
+      console.log(`  today                 ${splits(evalV(TODAY))}`);
+      const grid = [];
+      for (const s2 of [0, 0.5, 1, 1.5]) for (const t of [Infinity, 0.5, 0.3]) for (const K of [36, 18, 8, 0]) for (const c of [0.7, 0.85, 1]) grid.push({ s: s2, t, K, c });
+      const res = grid.map(v => ({ v, out: evalV(v) }));
+      const lbl = v => `prior×${v.s} drop>${v.t === Infinity ? '∞' : v.t} K${v.K} debut×${v.c}`;
+      for (const x of [...res].sort((a, b) => mae(a.out.map(y => y.e)) - mae(b.out.map(y => y.e))).slice(0, 5)) console.log(`  ${lbl(x.v).padEnd(36)} ${splits(x.out)}`);
+      for (const one of [{ s: 0 }, { s: 0.5 }, { s: 1.5 }, { t: 0.5 }, { t: 0.3 }, { K: 18 }, { K: 8 }, { K: 0 }, { c: 0.85 }, { c: 0.7 }]) {
+        const v = { ...TODAY, ...one };
+        console.log(`  only ${lbl(v).padEnd(31)} ${splits(evalV(v))}`);
+      }
+      const cs = [...new Set(R.map(r => r.ev))];
+      const base = evalV(TODAY);
+      let held = [], hb = [], better = 0, worse = 0;
+      for (const c of cs) {
+        const pick = res.map(x => ({ x, v: mae(x.out.filter(y => y.r.ev !== c).map(y => y.e)) })).sort((a, b) => a.v - b.v)[0].x;
+        const a = pick.out.filter(y => y.r.ev === c).map(y => y.e), b = base.filter(y => y.r.ev === c).map(y => y.e);
+        if (!a.length) continue;
+        held.push(...a); hb.push(...b);
+        if (mae(a) < mae(b) - 0.05) better++; else if (mae(a) > mae(b) + 0.05) worse++;
+        console.log(`    held out ${c.slice(0, 32).padEnd(32)} picked ${lbl(pick.v)}  ${mae(a).toFixed(2)} vs ${mae(b).toFixed(2)}`);
+      }
+      console.log(`  held-out: ${mae(held).toFixed(2)} vs today ${mae(hb).toFixed(2)}; better on ${better}, worse on ${worse} of ${cs.length}`);
+      if (stat === 'SS') {
+        console.log('  book priors furthest from the posted line (prior median vs posted, lines behind the prior):');
+        const far = R.filter(r => r.pre?.pSS?.sampleCount >= 5).map(r => ({ r, gap: r.pre.pSS.median - r.posted })).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)).slice(0, 8);
+        for (const { r, gap } of far) {
+          const cut = Date.parse(r.day) - 730 * 86400000;
+          const lines = r.before.filter(q => norm(q.fighter) === norm(r.f) && q.propType === 'SS' && Number(q.line) > 0 && !(Date.parse(q.date) < cut));
+          console.log(`    ${r.f.padEnd(22)} prior ${r.pre.pSS.median} (n=${r.pre.pSS.sampleCount}) posted ${r.posted} gap ${gap > 0 ? '+' : ''}${gap.toFixed(1)}  ${r.ev.slice(0, 28)}`);
+          console.log(`      ${lines.slice(0, 14).map(q => `${q.line}@${String(q.platform || '?').slice(0, 5)} ${String(q.date).slice(0, 10)} ${norm(q.event).slice(0, 18)}`).join(' | ')}`);
+        }
+      }
     }
   }
   if (WHY) {
