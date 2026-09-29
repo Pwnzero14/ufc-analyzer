@@ -668,10 +668,24 @@ export class PropLinePredictorService {
    * K=43 tie (14.03 / 13.97). 30 takes the half of the evidence both reads share and
    * leaves the rest for a second v47+ card. The debut end (50) and the cap (15) do not
    * move; the ramp now runs 50 → 30 over the first three fights.
+   *
+   * MODEL v59 (2026-09-29) — K 60 for everyone, cap 25. The fits above scored STORED
+   * predictions, which were made by whatever model was live that week (v15..v49), so the
+   * shade was tuned against other versions' errors. dev/replay_lines.js reruns TODAY's
+   * model on each past card (history cut at the card date) and scores it against the
+   * posted FP line; on the 2026-09-29 backup (10 cards, 210 priced rows):
+   *     K=30 cap 15 (v58)  MAE 10.70  fav−dog gap −11.8
+   *     K=50 cap 25        MAE  9.47  gap −5.1
+   *     K=60 cap 25        MAE  9.26  gap −1.5
+   *     K=75 cap 25        MAE  9.19  gap +4.3
+   * Picking K on nine cards and scoring the tenth: 9.45 vs 10.70, better on 7 of 9. The
+   * record does not carry the price the way v47 assumed (favourites still ran 7-8 under
+   * books with it), so K no longer halves with history; 60 is the scoring table's ~50 × p
+   * plus the underdog's lost finish upside. 60 over 75 because the gap crosses zero there.
    */
-  static readonly FP_ML_SHADE_K_HISTORY = 30;
-  static readonly FP_ML_SHADE_K_DEBUT = 50;
-  static readonly FP_ML_SHADE_CAP = 15;
+  static readonly FP_ML_SHADE_K_HISTORY = 60;
+  static readonly FP_ML_SHADE_K_DEBUT = 60;
+  static readonly FP_ML_SHADE_CAP = 25;
 
   static impliedWinProb(ml: number): number {
     return ml < 0 ? Math.abs(ml) / (Math.abs(ml) + 100) : 100 / (ml + 100);
@@ -701,7 +715,8 @@ export class PropLinePredictorService {
     if (after === before) return { ...pred, moneyline: ml };
     const role = ml < 0 ? 'favourite' : 'underdog';
     const fmtMl = (v: number): string => `${v > 0 ? '+' : ''}${v}`;
-    const weight = n === 0 ? 'no history, full weight' : n < 3 ? `${n} fight${n === 1 ? '' : 's'} of history, partial weight` : 'history carries about half of this already, so half weight';
+    const weight = k === this.FP_ML_SHADE_K_DEBUT ? 'same weight with or without history'
+      : n === 0 ? 'no history, full weight' : n < 3 ? `${n} fight${n === 1 ? '' : 's'} of history, partial weight` : 'history carries part of this already, so reduced weight';
     const reason = `Moneyline shade ${shade >= 0 ? '+' : ''}${shade.toFixed(1)}: ${role} at ${fmtMl(ml)}` +
       `${opp != null ? ` vs ${fmtMl(oppMl)}` : ''} → ${(p * 100).toFixed(0)}% to win (pair-normalised). ` +
       `Books price the win bonus at that probability; ${weight} (K=${k.toFixed(0)} × (p − 0.5)). ` +

@@ -803,7 +803,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      a sample graded on the raw outcome (no archived line) moves it at most ±12 before
 //      the EWMA, and the learning cycle grades a card only against that card's archive
 //      rows. One card had set Ribovics to −25 (SS 55 → 29.5).
-export const MODEL_VERSION = 58;
+//  v59 (2026-09-29) Prop Line Predictor FP moneyline shade K 30/50 → 60 (flat, history or
+//      not), cap 15 → 25. Replaying the current model on 10 cards against posted FP lines:
+//      MAE 10.70 → 9.26, favourite/underdog gap −11.8 → −1.5; held out a card at a time,
+//      9.45 vs 10.70 and better on 7 of 9 cards.
+export const MODEL_VERSION = 59;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
