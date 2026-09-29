@@ -520,6 +520,35 @@ export class PropLinePredictorService {
             fantasy: { ...sp, line: after, reasons: [...sp.reasons, reason] },
         };
     }
+    static applyStrikeShape(pred, moneyline, opponentMoneyline, scheduledRounds) {
+        const ml = Number(moneyline);
+        const oppMl = Number(opponentMoneyline);
+        const own = Number.isFinite(ml) && ml !== 0 ? this.impliedWinProb(ml) : null;
+        const opp = Number.isFinite(oppMl) && oppMl !== 0 ? this.impliedWinProb(oppMl) : null;
+        const p = own != null ? (opp != null ? own / (own + opp) : own) : null;
+        const five = scheduledRounds === 5;
+        const shape = (sp, m, f, label) => {
+            if (!sp || !Number.isFinite(sp.line))
+                return sp;
+            const priceF = p != null ? 1 + m * (p - 0.5) : 1;
+            const lenF = five ? f : 1;
+            const before = sp.line;
+            const after = round1(Math.max(0.5, before * priceF * lenF));
+            if (after === before)
+                return sp;
+            const parts = [];
+            if (p != null && priceF !== 1)
+                parts.push(`${(p * 100).toFixed(0)}% to win → ×${priceF.toFixed(3)} (favourites land more, underdogs get finished sooner)`);
+            if (lenF !== 1)
+                parts.push(`5-round fight ×${lenF} (books post 5-rounders lower than rate × minutes)`);
+            return { ...sp, line: after, reasons: [...sp.reasons, `${label} shape: ${parts.join('; ')} → ${before.toFixed(1)}→${after.toFixed(1)}`] };
+        };
+        return {
+            ...pred,
+            ss: shape(pred.ss, this.SS_ML_SCALE, this.SS_FIVE_ROUND_SCALE, 'SS'),
+            ss_r1: shape(pred.ss_r1, this.SS_R1_ML_SCALE, this.SS_R1_FIVE_ROUND_SCALE, 'R1 SS'),
+        };
+    }
     static computeBookPriorFP(archive, fighter) {
         const MIN_BOOK_SAMPLES = 5;
         const RECENCY_DAYS = 730;
@@ -1920,4 +1949,21 @@ PropLinePredictorService.DEBUT_ML_GAP = { ss: 13.4, ss_r1: 4.7 };
 PropLinePredictorService.FP_ML_SHADE_K_HISTORY = 60;
 PropLinePredictorService.FP_ML_SHADE_K_DEBUT = 60;
 PropLinePredictorService.FP_ML_SHADE_CAP = 25;
+/**
+ * MODEL v60 (2026-09-29) — SS and R1 SS take the price and the fight length the way
+ * books do. Replaying the v59 model on 10 cards against posted lines (dev/replay_lines.js
+ * --sweep-other, backup 2026-09-29), both stats ran low on favourites and high on
+ * underdogs (SS −2.6 / +2.0, R1 SS −2.0 / +2.1), and 5-round lines ran high
+ * (SS +4.4, R1 SS +1.8). Scaling the line by (1 + m × (p − 0.5)), p the pair-normalised
+ * win probability, and 5-round lines by 0.9:
+ *     SS     MAE 9.02 → 8.55 (5R 14.3 → 12.8), held out a card at a time 8.78, better on 6 of 10
+ *     R1 SS  MAE 3.72 → 3.27, held out 3.34, better on 8 of 9
+ * A favourite lands more strikes and fights longer; an underdog gets finished sooner.
+ * TD showed no price or length pattern (held out it only got worse), so it is untouched.
+ * Multiplicative rather than FP's additive K because SS lines run from ~10 to ~100.
+ */
+PropLinePredictorService.SS_ML_SCALE = 0.3;
+PropLinePredictorService.SS_R1_ML_SCALE = 0.6;
+PropLinePredictorService.SS_FIVE_ROUND_SCALE = 0.9;
+PropLinePredictorService.SS_R1_FIVE_ROUND_SCALE = 0.9;
 //# sourceMappingURL=PropLinePredictorService.js.map

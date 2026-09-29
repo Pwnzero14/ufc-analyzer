@@ -16988,6 +16988,7 @@ const FACTOR_SHORT: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   // title, and the FP cell beside it already shows where the number landed.
   [/^Book calibration: ([\d.]+) → ([\d.]+)/,
     m => `BCAL ${m[1]!.replace(/\.0$/, '')}→${m[2]!.replace(/\.0$/, '')}`],
+  [/^(?:R1 )?SS shape: .*→ ([\d.]+)→([\d.]+)$/, m => `SHAPE ${m[1]!.replace(/\.0$/, '')}→${m[2]!.replace(/\.0$/, '')}`],
   [/^Trend(?: adj)?:\s*([+-][\d.]+)/,           m => `TREND ${m[1]}`],
   [/^Duration adj:.*\(×([\d.]+)\)/,             m => `DUR ×${m[1]}`],
   [/^High P\(finish\) (\d+)%/,                  m => `FIN ${m[1]}%`],
@@ -17221,11 +17222,15 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     // below the posted line, and the two rows with the strongest historical OVER case
     // (Hooker 67%, Peek 100%) were pushed to the UNDER side.
     const anchorShift = (stat: string): number => (bookCal?.global?.[stat] ?? 0);
-    for (const [p, name] of [[p1, pair.f1], [p2, pair.f2]] as Array<[PropPrediction, string]>) {
+    for (const [p, name, ml, oppMl] of [[p1, pair.f1, ml1, ml2], [p2, pair.f2, ml2, ml1]] as Array<[PropPrediction, string, number | null, number | null]>) {
       const entry = allFighters.find(x => namesMatch(normalizeName(x.name) || '', normalizeName(name) || ''));
       p.ss = PropLinePredictorService.applyBookPrior(p.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS');
       p.td = PropLinePredictorService.applyBookPrior(p.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
       if (p.ss_r1) p.ss_r1 = PropLinePredictorService.applyBookPrior(p.ss_r1, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS_R1']), 'R1 SS');
+      // MODEL v60: price and fight length on SS / R1 SS, before the anchor bounds them.
+      const shaped = PropLinePredictorService.applyStrikeShape(p, ml, oppMl, rounds);
+      p.ss = shaped.ss;
+      p.ss_r1 = shaped.ss_r1;
       p.ss = PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6);
       p.td = PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5);
       if (p.ss_r1) p.ss_r1 = PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3);
