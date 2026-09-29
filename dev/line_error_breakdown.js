@@ -4,7 +4,7 @@
 // Target = median posted OPENING line on that card (close if no opener), card rows
 // selected by date like the v58 learner. FP uses shared-scoring books only
 // (PrizePicks FP is its own scale). Prints MAE / bias (pred - posted) per stat,
-// split by rounds, price role, volume, book prior, trend size, and the worst misses.
+// split by model version, rounds, price role, volume, book prior, trend size, and the worst misses.
 const fs = require('fs');
 const path = require('path');
 function newestBackup() {
@@ -60,7 +60,7 @@ for (const ev of s.prop_predictions_v1 || []) {
       const out = why.match(/Output ([\d.]+) SS\/min(?: \(([\d.]+) raw)?/);
       const trend = why.match(/Trend(?: adj)?:\s*([+-]?[\d.]+)/);
       rows.push({
-        ev: ev.event, f: p.fighter, stat: st.label, pred: sp.line, posted, err: sp.line - posted,
+        ev: ev.event, f: p.fighter, stat: st.label, ver: Number(p.modelVersion) || 0, pred: sp.line, posted, err: sp.line - posted,
         rounds: p.scheduledRounds || 3, ml: Number.isFinite(p.moneyline) ? p.moneyline : null,
         rate: out ? Number(out[2] || out[1]) : null, bookPrior: /Book prior/.test(why),
         trend: trend ? Math.abs(Number(trend[1])) : 0, noHistory: /No history/i.test(why),
@@ -89,6 +89,8 @@ for (const st of STATS) {
     ['book prior used', R.filter(r => r.bookPrior)], ['no book prior', R.filter(r => !r.bookPrior)],
     ['trend |x| >= 5', R.filter(r => r.trend >= 5)],
     ['no history', R.filter(r => r.noHistory)],
+    ...[...new Set(R.map(r => r.ver))].sort((a, b) => a - b).map(v => [`model v${v || '?'}`, R.filter(r => r.ver === v)]),
+    ['no history, v50+', R.filter(r => r.noHistory && r.ver >= 50)],
   ];
   if (st.label === 'SS') splits.push(
     ['rate < 4 SS/min', R.filter(r => r.rate != null && r.rate < 4)],
@@ -104,7 +106,7 @@ for (const st of STATS) {
 if (WHY) {
   console.log(`\n== reasons for the ${WHY.n} worst ${WHY.stat} misses ==`);
   for (const r of rows.filter(r => r.stat === WHY.stat).sort((a, b) => Math.abs(b.err) - Math.abs(a.err)).slice(0, WHY.n)) {
-    console.log(`\n${r.f} (${r.ev.slice(0, 40)}): pred ${r.pred} posted ${r.posted}, ${r.rounds}R, ml ${r.ml ?? '—'}`);
+    console.log(`\n${r.f} (${r.ev.slice(0, 40)}): pred ${r.pred} posted ${r.posted}, ${r.rounds}R, ml ${r.ml ?? '—'}, model v${r.ver || '?'}`);
     console.log('  ' + r.why.split(' | ').join('\n  '));
   }
 }
