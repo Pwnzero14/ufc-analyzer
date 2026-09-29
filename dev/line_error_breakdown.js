@@ -13,7 +13,11 @@ function newestBackup() {
   if (!f) throw new Error('no ufc-storage-backup-*.json in ' + dir);
   return path.join(dir, f);
 }
-const file = process.argv[2] || newestBackup();
+const argFile = process.argv.slice(2).find(a => a.endsWith('.json'));
+const file = argFile || newestBackup();
+// --why <STAT> [n]: also print the stored reasons for that stat's n worst misses.
+const whyIdx = process.argv.indexOf('--why');
+const WHY = whyIdx >= 0 ? { stat: process.argv[whyIdx + 1], n: Number(process.argv[whyIdx + 2]) || 10 } : null;
 const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
 const s = raw.storage || raw;
 console.log(`backup: ${path.basename(file)}`);
@@ -60,7 +64,8 @@ for (const ev of s.prop_predictions_v1 || []) {
         rounds: p.scheduledRounds || 3, ml: Number.isFinite(p.moneyline) ? p.moneyline : null,
         rate: out ? Number(out[2] || out[1]) : null, bookPrior: /Book prior/.test(why),
         trend: trend ? Math.abs(Number(trend[1])) : 0, noHistory: /No history/i.test(why),
-        anchored: /Anchored to market/.test(why),
+        anchored: /Anchored to market/.test(why), why,
+        hist: (s['ufcstats_v51_' + norm(p.fighter)] || {}).fightHistory?.length ?? null,
       });
     }
   }
@@ -94,5 +99,12 @@ for (const st of STATS) {
   console.log('  worst misses:');
   for (const r of [...R].sort((a, b) => Math.abs(b.err) - Math.abs(a.err)).slice(0, 8)) {
     console.log(`    ${r.f.padEnd(24)} pred ${String(r.pred).padStart(6)} posted ${String(r.posted).padStart(6)} (${r.err > 0 ? '+' : ''}${r.err.toFixed(1)})  ${r.rounds}R ml ${r.ml ?? '—'}  ${r.ev.slice(0, 34)}`);
+  }
+}
+if (WHY) {
+  console.log(`\n== reasons for the ${WHY.n} worst ${WHY.stat} misses ==`);
+  for (const r of rows.filter(r => r.stat === WHY.stat).sort((a, b) => Math.abs(b.err) - Math.abs(a.err)).slice(0, WHY.n)) {
+    console.log(`\n${r.f} (${r.ev.slice(0, 40)}): pred ${r.pred} posted ${r.posted}, ${r.rounds}R, ml ${r.ml ?? '—'}`);
+    console.log('  ' + r.why.split(' | ').join('\n  '));
   }
 }
