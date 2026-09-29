@@ -251,6 +251,9 @@ function stageDist() {
       ['no UFC history', R.filter(r => r.hist === 0)], ['1-2 fights', R.filter(r => r.hist >= 1 && r.hist <= 2)], ['3+ fights', R.filter(r => r.hist >= 3)],
       ['fav (ml <= -200)', R.filter(r => r.ml != null && r.ml <= -200)], ['close (-200..+200)', R.filter(r => r.ml != null && r.ml > -200 && r.ml < 200)],
       ['dog (ml >= +200)', R.filter(r => r.ml != null && r.ml >= 200)],
+      ['exact price', R.filter(r => ['pred', 'log', 'snap'].includes(r.mlSrc))], ['band/mirror price', R.filter(r => ['band', 'mirror'].includes(r.mlSrc))],
+      ['exact price fav <= -150', R.filter(r => ['pred', 'log', 'snap'].includes(r.mlSrc) && r.ml <= -150)],
+      ['exact price dog >= +150', R.filter(r => ['pred', 'log', 'snap'].includes(r.mlSrc) && r.ml >= 150)],
     ];
     for (const [lbl, xs] of splits) if (xs.length) {
       const sx = xs.filter(r => r.stored != null);
