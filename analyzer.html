@@ -48002,6 +48002,108 @@ html::before {
 .prelines-meta b { color: #5eead4; }
 .prelines-note { flex-basis: 100%; color: var(--text3, #7d8aa3); font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .prelines-banner::after, .prelines-dot { animation: none; } }
+
+/* ═══ GLOW-UP 486 · BEST PICKS — the side chip says the stat, not the side ═══
+   "OVER · TD" was the widest chip on the one-line rail (86px) and the only one
+   repeating what the row already says: the column is BEST OVERS, green, and the
+   chip carries ▲. It now reads "▲ TD" / "▼ FP" (the builder labels FP rows,
+   which had no stat). OVER/UNDER stays in the DOM as .bpt-dir and in the tooltip.
+   Measured on the fixture: rail chips cut or hidden at 1707px 8 → 0 (both
+   ⚠ CHECK LINEs whole), fully hidden at 1440px 19 → 3. Tried and dropped: a
+   0.8fr/1.2fr name/rail split under 1600px, which ellipsized 11 of 16 names. */
+.best-picks-grid .best-pick-type .bpt-dir { display: none; }
+
+
+/* ═══ GLOW-UP 487 · THE BETWEEN-EVENTS SCREEN — lit, and telling the truth ═══
+   Since 484 this only shows with no lines AND no known card: after CLEAR LINES,
+   or after a settle ("Ready for Next Event"). It was the one screen left out of
+   the HUD passes — centred prose and a flat green button — and it said AUTO-FETCH
+   "opens Pick6 + Underdog" when it fetches all five books. Markup in the body
+   (#emptyState); the Next Event variant's button class is in src/analyzer.ts. */
+.empty-state { padding: 64px 24px 80px; }
+.empty-panel {
+  --eg: var(--gold, #f8c64a);
+  position: relative; max-width: 620px; margin: 0 auto; padding: 30px 40px 32px;
+  border: 1px solid color-mix(in srgb, var(--eg) 20%, transparent);
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 0%, color-mix(in srgb, var(--eg) 9%, transparent), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 4px),
+    rgba(8, 12, 22, 0.6);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+}
+/* HUD corner brackets, drawn inside the chamfer. */
+.empty-panel::before {
+  content: ''; position: absolute; inset: 6px; pointer-events: none;
+  --bl: 18px; --bc: color-mix(in srgb, var(--eg) 70%, transparent);
+  background:
+    linear-gradient(var(--bc), var(--bc)) right top / var(--bl) 1.5px no-repeat,
+    linear-gradient(var(--bc), var(--bc)) right top / 1.5px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) left bottom / var(--bl) 1.5px no-repeat,
+    linear-gradient(var(--bc), var(--bc)) left bottom / 1.5px var(--bl) no-repeat;
+}
+.empty-kicker {
+  display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.28em;
+  color: color-mix(in srgb, var(--eg) 75%, var(--text3));
+}
+.empty-led {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--eg);
+  box-shadow: 0 0 8px var(--eg);
+}
+.empty-state .empty-icon {
+  width: 76px; height: 76px; margin: 0 auto 14px; display: grid; place-items: center;
+  font-size: 34px; line-height: 1; border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--eg) 40%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--eg) 5%, transparent), inset 0 0 18px color-mix(in srgb, var(--eg) 12%, transparent);
+}
+.empty-state .empty-title { font-size: 26px; margin-bottom: 16px; }
+/* The Next Event variant swaps ⚡ for a text ✓, which took --text3 grey. */
+.empty-state .empty-icon { color: var(--green); }
+.empty-books {
+  display: flex; justify-content: center; align-items: center; gap: 6px; margin-bottom: 18px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.empty-books-label { font-size: 8.5px; letter-spacing: 0.24em; color: var(--text3); margin-right: 4px; }
+.empty-book {
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; padding: 3px 9px;
+  color: var(--bk); border: 1px solid color-mix(in srgb, var(--bk) 40%, transparent);
+  background: color-mix(in srgb, var(--bk) 10%, transparent);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--bk) 35%, transparent);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.empty-book.eb-p6   { --bk: var(--book-p6); }
+.empty-book.eb-ud   { --bk: var(--book-ud); }
+.empty-book.eb-pp   { --bk: var(--book-pp); }
+.empty-book.eb-betr { --bk: var(--book-betr); }
+.empty-book.eb-dk   { --bk: var(--book-dk); }
+.empty-state .empty-steps { line-height: 1.9; color: var(--text2); }
+.empty-seq { list-style: none; margin: 0 auto; padding: 0; width: fit-content; max-width: 100%; text-align: left; }
+.empty-seq li { display: flex; gap: 10px; }
+.empty-seq b { color: var(--eg); font-weight: 700; letter-spacing: 0.06em; flex-shrink: 0; }
+.empty-seq strong, .empty-state .empty-steps strong { color: var(--text); }
+.empty-state .empty-autofetch-btn,
+.empty-state .empty-predict-btn {
+  margin-top: 22px; padding: 11px 28px; border: none; cursor: pointer;
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-weight: 700; letter-spacing: 0.16em;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+.empty-state .empty-autofetch-btn {
+  color: #03140c; background: linear-gradient(180deg, color-mix(in srgb, var(--green) 85%, #fff), var(--green));
+  box-shadow: 0 0 22px color-mix(in srgb, var(--green) 35%, transparent);
+}
+.empty-state .empty-predict-btn {
+  margin-top: 8px; padding: 7px 18px; font-size: 11px; letter-spacing: 0.12em;
+  color: var(--stat-fp); background: color-mix(in srgb, var(--stat-fp) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--stat-fp) 45%, transparent);
+}
+.empty-state :is(.empty-autofetch-btn, .empty-predict-btn):hover { filter: brightness(1.15); transform: translateY(-1px); }
+/* The chamfer's clip-path would clip an outline, so focus is an inset ring. */
+.empty-state :is(.empty-autofetch-btn, .empty-predict-btn):focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--text); }
+@media (prefers-reduced-motion: reduce) {
+  .empty-state :is(.empty-autofetch-btn, .empty-predict-btn):hover { transform: none; }
+}
 </style>
 </head>
 <body>
@@ -48412,14 +48514,27 @@ html::before {
 </div>
 
   <div class="empty-state" id="emptyState">
-    <div class="empty-icon">⚡</div>
-    <div class="empty-title">Ready to Auto-Fetch Lines</div>
-    <div class="empty-steps">
-      <strong class="empty-opt1">Option 1 (Recommended):</strong> Click <strong>⚡ AUTO-FETCH LINES</strong> above — automatically opens Pick6 + Underdog, scrapes lines, and loads everything.<br><br>
-      <strong class="empty-opt2">Option 2 (Manual):</strong> Open pick6.draftkings.com → UFC picks, then underdogfantasy.com → UFC picks, then click <strong>Refresh</strong>.<br><br>
-      <em class="empty-note">Make sure you're logged in to both platforms before auto-fetching.</em>
+    <!-- GLOW-UP 487 — the between-events screen in the HUD language. The
+         .empty-icon / .empty-title / .empty-steps / #emptyStateAutoFetchBtn hooks
+         are rewritten by src/analyzer.ts (the "Ready for Next Event" variant), so
+         they keep their names; the kicker and the book row sit outside them. -->
+    <div class="empty-panel">
+      <div class="empty-kicker"><i class="empty-led"></i>NO LINES LOADED · STANDING BY</div>
+      <div class="empty-icon">⚡</div>
+      <div class="empty-title">Ready to Auto-Fetch Lines</div>
+      <div class="empty-books" title="AUTO-FETCH pulls every book at once: Pick6, Underdog, PrizePicks and DK Sportsbook open in background tabs; Betr is fetched without one.">
+        <span class="empty-books-label">FETCHES</span>
+        <span class="empty-book eb-p6">P6</span><span class="empty-book eb-ud">UD</span><span class="empty-book eb-pp">PP</span><span class="empty-book eb-betr">BTR</span><span class="empty-book eb-dk">DK</span>
+      </div>
+      <div class="empty-steps">
+        <ol class="empty-seq">
+          <li><b>01</b>Log in to your books in this browser</li>
+          <li><b>02</b>Click <strong>⚡ AUTO-FETCH LINES</strong> — every book is fetched and loaded at once</li>
+          <li><b>03</b>Or open a book's UFC page yourself, then click <strong>↻ Refresh</strong></li>
+        </ol>
+      </div>
+      <button id="emptyStateAutoFetchBtn" class="empty-autofetch-btn">⚡ AUTO-FETCH LINES NOW</button>
     </div>
-    <button id="emptyStateAutoFetchBtn" class="empty-autofetch-btn">⚡ AUTO-FETCH LINES NOW</button>
   </div>
   <div id="cardContainer" class="card-container-hidden"></div>
 </div>

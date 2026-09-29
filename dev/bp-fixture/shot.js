@@ -25,6 +25,15 @@ const [out, cssFile, w] = process.argv.slice(2);
     document.body.classList.add('bp-compact');
     const c = document.getElementById('cardContainer');
     c.innerHTML = html;
+    // The app re-renders #cardContainer on its own timers (484's pre-line card,
+    // data refreshes) and would wipe the fixture. Freeze it: later innerHTML
+    // writes and child swaps on this element become no-ops for this page.
+    Object.defineProperty(c, 'innerHTML', { configurable: true, get() { return Element.prototype.__lookupGetter__('innerHTML').call(this); }, set() {} });
+    for (const m of ['replaceChildren', 'appendChild', 'insertAdjacentHTML', 'append', 'prepend']) c[m] = () => {};
+    // No lines loaded → the app hides #cardContainer and shows #emptyState.
+    const pin = document.createElement('style');
+    pin.textContent = '#cardContainer{display:block!important}#emptyState{display:none!important}';
+    document.head.appendChild(pin);
     if (css) { const s = document.createElement('style'); s.id = 'g460'; s.textContent = css; document.head.appendChild(s); }
     document.querySelectorAll('.best-pick-row').forEach(r => r.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} }));
   }, { html, css });

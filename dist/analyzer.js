@@ -11391,7 +11391,12 @@ function renderBestPicks(container, renderSeq = 0) {
                 const bpLineTxt = line ? String(line) : '—';
                 const bpLineParts = bpLineTxt.match(/^(-?\d+)(\.\d+m?)$/);
                 const bpReadout = bpLineParts ? `${bpLineParts[1]}<small class="bp-dec">${bpLineParts[2]}</small>` : bpLineTxt;
-                bpTypeCh = Math.max(bpTypeCh, type.length + (bpStatShort ? 3 + bpStatShort.length : 0));
+                // GLOW-UP 486 — the side chip drops OVER/UNDER on the board (the column,
+                // its colour and the chip's ▲/▼ already say it) and keeps the stat; FP
+                // rows, which had no stat label, now say FP. The word stays in the DOM
+                // (.bpt-dir, hidden by CSS) and in the chip's tooltip.
+                const bpStatTxt = bpStatShort || 'FP';
+                bpTypeCh = Math.max(bpTypeCh, bpStatTxt.length);
                 bpPlatCh = Math.max(bpPlatCh, bpPlatShort.length);
                 // GLOW-UP 466 — an empty fx layer carries the row's hover sweep. Display only.
                 return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
@@ -11421,7 +11426,7 @@ function renderBestPicks(container, renderSeq = 0) {
                         + `<span class="bp-badge-more" title="${extras.length} more badge${extras.length === 1 ? '' : 's'} on this pick, collapsed by COMPACT to hold the row to one line: ${plain.replace(/"/g, '&quot;')}. Turn COMPACT off to see them inline.">⋯${extras.length}</span>`;
                 })()}</div><div class="best-pick-reason" title="${reason.replace(/"/g, '&quot;')}">${reasonHtml}</div>${factorChips}</div>
         <div class="best-pick-meta">
-          <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}">${type.toUpperCase()}${bpStatShort ? `<i class="bpt-stat"> · ${bpStatShort}</i>` : ''}</span>
+          <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
           <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
         </div>
@@ -33391,6 +33396,9 @@ function buildPreLinesBanner() {
         + `<span class="prelines-note">Lines not posted yet. Open a fighter for history and stats; leans appear once the books post.</span>`;
     return el;
 }
+// GLOW-UP 487 — #emptyState's default steps, saved before the "Ready for Next
+// Event" variant overwrites them so they can be restored.
+let emptyStepsDefault = null;
 async function processData(data) {
     // Snapshot current fighter line values BEFORE mergeAndEnrich overwrites allFighters.
     // This enables inter-refresh delta detection for line movement badges.
@@ -33447,10 +33455,14 @@ async function processData(data) {
                         icon.textContent = '✓';
                     if (title)
                         title.textContent = 'Ready for Next Event';
+                    // GLOW-UP 487 — keep the default steps so the lines-arrive reset below
+                    // can put them back (it restored icon + title but never the steps).
+                    if (steps && !emptyStepsDefault)
+                        emptyStepsDefault = steps.innerHTML;
                     if (steps)
-                        steps.innerHTML = `<span style="color:var(--green);font-weight:600">${resolved} records settled</span> across your archive.<br><br>
-            When the next UFC card's lines go live on Pick6, Underdog, or Betr — click <strong>⚡ AUTO-FETCH LINES</strong> or drop Betr screenshots to get started.<br><br>
-            <button id="emptyStatePredictBtn" style="background:var(--accent);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-size:12px;font-weight:600;cursor:pointer;font-family:'JetBrains Mono',monospace">⚡ Generate Line Predictions</button>`;
+                        steps.innerHTML = `<span style="color:var(--green);font-weight:600">${resolved} record${resolved === 1 ? '' : 's'} settled</span> across your archive.<br>
+            When the next card's lines go live on any of your books, click <strong>⚡ AUTO-FETCH LINES</strong> or drop Betr screenshots to get started.<br>
+            <button id="emptyStatePredictBtn" class="empty-predict-btn">⚡ Generate Line Predictions</button>`;
                     if (btn)
                         btn.textContent = '⚡ AUTO-FETCH LINES';
                     // Wire up predict button right after creating it
@@ -33498,6 +33510,9 @@ async function processData(data) {
             icon.textContent = '⚡';
         if (title)
             title.textContent = 'Ready to Auto-Fetch Lines';
+        const steps = empty.querySelector('.empty-steps');
+        if (steps && emptyStepsDefault)
+            steps.innerHTML = emptyStepsDefault;
     }
     // Restore hidden elements when lines arrive
     if (sortTrendCtrl)

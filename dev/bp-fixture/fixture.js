@@ -63,7 +63,7 @@ function row(r, i, type) {
         <div class="bp-avatar"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${r.n}" alt="" /></div>
         <div><div class="best-pick-name"><span class="bp-name-txt">${r.n}</span>${top}${vs}${extraHtml}</div><div class="best-pick-reason" title="x">${r.reason}</div>${factorsHtml}</div>
         <div class="best-pick-meta">
-          <span class="best-pick-type ${typeClass} bpt-${r.src}">${type.toUpperCase()}${r.stat ? `<i class="bpt-stat"> · ${r.stat}</i>` : ''}</span>
+          <span class="best-pick-type ${typeClass} bpt-${r.src}" title="${type.toUpperCase()} · ${r.stat || 'FP'}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${r.stat || 'FP'}</i></span>
           <span class="best-pick-tier ${t}" title="x">${r.tier}</span>
           <span class="best-pick-platform plat-${r.plat}" title="x">${r.pl}</span>${edge}${check}${thin}${vin}${price}${only}
         </div>
@@ -86,7 +86,7 @@ function section(list, type) {
   const counts = { High: 0, Med: 0, Low: 0 };
   list.forEach(r => counts[r.tier]++);
   const avg = Math.round(list.reduce((s, r) => s + r.w, 0) / list.length);
-  const tc = Math.max(...list.map(r => type.length + (r.stat ? 3 + r.stat.length : 0)));
+  const tc = Math.max(...list.map(r => (r.stat || 'FP').length));
   const pc = Math.max(...list.map(r => r.pl.length));
   const pos = list.filter(r => r.ev > 0).length, neg = list.filter(r => r.ev < 0).length;
   const stats = `<span class="bph-stats">${['High', 'Med', 'Low'].filter(k => counts[k]).map(k => `<span class="bps-tally bps-${k.toLowerCase()}">${counts[k]} ${k.toUpperCase()}</span>`).join('')}<span class="bph-avg">avg ${avg}%</span><span class="bph-move pos">⇅ ${type === 'over' ? '0↑/2↓' : '1↑/2↓'} <i>of ${type === 'over' ? 2 : 3}</i></span><span class="bph-avgd">avg Δ +${type === 'over' ? '0.5' : '8.5'}</span><span class="bph-ev-split"><b class="bps-evpos">${pos} +EV</b> · <b class="bps-evneg">${neg} −EV</b></span></span>`;
