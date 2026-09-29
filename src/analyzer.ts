@@ -32665,6 +32665,10 @@ function buildPreLinesBanner(): HTMLElement {
   return el;
 }
 
+// GLOW-UP 487 — #emptyState's default steps, saved before the "Ready for Next
+// Event" variant overwrites them so they can be restored.
+let emptyStepsDefault: string | null = null;
+
 async function processData(data: AnalyzerDataPayload): Promise<void> {
   // Snapshot current fighter line values BEFORE mergeAndEnrich overwrites allFighters.
   // This enables inter-refresh delta detection for line movement badges.
@@ -32713,9 +32717,12 @@ async function processData(data: AnalyzerDataPayload): Promise<void> {
           const btn = empty.querySelector('#emptyStateAutoFetchBtn') as HTMLElement | null;
           if (icon) icon.textContent = '✓';
           if (title) title.textContent = 'Ready for Next Event';
-          if (steps) steps.innerHTML = `<span style="color:var(--green);font-weight:600">${resolved} records settled</span> across your archive.<br><br>
-            When the next UFC card's lines go live on Pick6, Underdog, or Betr — click <strong>⚡ AUTO-FETCH LINES</strong> or drop Betr screenshots to get started.<br><br>
-            <button id="emptyStatePredictBtn" style="background:var(--accent);color:#fff;border:none;border-radius:6px;padding:6px 16px;font-size:12px;font-weight:600;cursor:pointer;font-family:'JetBrains Mono',monospace">⚡ Generate Line Predictions</button>`;
+          // GLOW-UP 487 — keep the default steps so the lines-arrive reset below
+          // can put them back (it restored icon + title but never the steps).
+          if (steps && !emptyStepsDefault) emptyStepsDefault = steps.innerHTML;
+          if (steps) steps.innerHTML = `<span style="color:var(--green);font-weight:600">${resolved} record${resolved === 1 ? '' : 's'} settled</span> across your archive.<br>
+            When the next card's lines go live on any of your books, click <strong>⚡ AUTO-FETCH LINES</strong> or drop Betr screenshots to get started.<br>
+            <button id="emptyStatePredictBtn" class="empty-predict-btn">⚡ Generate Line Predictions</button>`;
           if (btn) btn.textContent = '⚡ AUTO-FETCH LINES';
           // Wire up predict button right after creating it
           document.getElementById('emptyStatePredictBtn')?.addEventListener('click', async () => {
@@ -32751,6 +32758,8 @@ async function processData(data: AnalyzerDataPayload): Promise<void> {
     const title = empty.querySelector('.empty-title');
     if (icon) icon.textContent = '⚡';
     if (title) title.textContent = 'Ready to Auto-Fetch Lines';
+    const steps = empty.querySelector('.empty-steps');
+    if (steps && emptyStepsDefault) steps.innerHTML = emptyStepsDefault;
   }
   // Restore hidden elements when lines arrive
   if (sortTrendCtrl) sortTrendCtrl.style.display = '';
