@@ -401,9 +401,28 @@ function stageDist() {
       if (!R.length) continue;
       const key = stat === 'SS' ? ['ss', 'pSS'] : ['r1', 'pR1'];
       for (const r of R) { r.ri = rateInfo(r); r.base = blend(r.pre?.[key[0]], r.pre?.[key[1]], 1, Infinity); }
+      // Alternative priors built from the same lines: one median per card DAY (the same card
+      // is often archived under two names, which double-counts it), then the median of days.
+      const ptype = stat === 'SS' ? 'SS' : 'SS_R1';
+      for (const r of R) {
+        const cut = Date.parse(r.day) - 730 * 86400000;
+        const byDay = new Map();
+        for (const q of r.before) {
+          if (norm(q.fighter) !== norm(r.f) || q.propType !== ptype || !(Number(q.line) > 0) || Date.parse(q.date) < cut) continue;
+          const d = dayOf(q); if (!d) continue;
+          (byDay.get(d) || byDay.set(d, []).get(d)).push(Number(q.line));
+        }
+        const days = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([d, xs]) => med(xs));
+        const nLines = [...byDay.values()].reduce((a, xs) => a + xs.length, 0);
+        r.altPrior = {
+          dayMed: days.length && nLines >= 5 ? { median: med(days), sampleCount: nLines } : null,
+          multiDay: days.length >= 2 && nLines >= 5 ? { median: med(days), sampleCount: nLines } : null,
+          lastDay: days.length && nLines >= 5 ? { median: days[days.length - 1], sampleCount: nLines } : null,
+        };
+      }
       const variant = (r, v) => {
         let x = r.raw;
-        const pre = r.pre?.[key[0]], prior = r.pre?.[key[1]];
+        const pre = r.pre?.[key[0]], prior = v.alt ? r.altPrior?.[v.alt] : r.pre?.[key[1]];
         if (Number.isFinite(pre) && Number.isFinite(r.base) && r.base > 0) {
           let pre2 = pre;
           if (r.ri && r.ri.mins > 0 && v.K !== K_NOW) {
@@ -431,11 +450,11 @@ function stageDist() {
       console.log(`\n== ${stat} what-ifs 2 (MAE/bias (n)) ==`);
       console.log(`  today                 ${splits(evalV(TODAY))}`);
       const grid = [];
-      for (const s2 of [0, 0.5, 1, 1.5]) for (const t of [Infinity, 0.5, 0.3]) for (const K of [36, 18, 8, 0]) for (const c of [0.7, 0.85, 1]) grid.push({ s: s2, t, K, c });
+      for (const s2 of [0, 0.5, 1, 1.5]) for (const t of [Infinity, 0.5, 0.3]) for (const K of [36, 18, 8, 0]) for (const c of [0.7, 0.85, 1]) for (const alt of [null, 'dayMed', 'lastDay']) grid.push({ s: s2, t, K, c, alt });
       const res = grid.map(v => ({ v, out: evalV(v) }));
-      const lbl = v => `prior×${v.s} drop>${v.t === Infinity ? '∞' : v.t} K${v.K} debut×${v.c}`;
+      const lbl = v => `prior×${v.s}${v.alt ? ' ' + v.alt : ''} drop>${v.t === Infinity ? '∞' : v.t} K${v.K} debut×${v.c}`;
       for (const x of [...res].sort((a, b) => mae(a.out.map(y => y.e)) - mae(b.out.map(y => y.e))).slice(0, 5)) console.log(`  ${lbl(x.v).padEnd(36)} ${splits(x.out)}`);
-      for (const one of [{ s: 0 }, { s: 0.5 }, { s: 1.5 }, { t: 0.5 }, { t: 0.3 }, { K: 18 }, { K: 8 }, { K: 0 }, { c: 0.85 }, { c: 0.7 }]) {
+      for (const one of [{ s: 0 }, { s: 0.5 }, { s: 1.5 }, { t: 0.5 }, { t: 0.3 }, { K: 18 }, { K: 8 }, { K: 0 }, { c: 0.85 }, { c: 0.7 }, { alt: 'dayMed' }, { alt: 'multiDay' }, { alt: 'lastDay' }]) {
         const v = { ...TODAY, ...one };
         console.log(`  only ${lbl(v).padEnd(31)} ${splits(evalV(v))}`);
       }
