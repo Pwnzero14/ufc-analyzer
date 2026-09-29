@@ -1,0 +1,48 @@
+// usage (with `node dev/preview-server.js` running on :8123):
+//   node dev/bp-fixture/shot.js <out.png> [extraCssFile] [width=1707]
+//   PROBE='<js expression>' node dev/bp-fixture/shot.js ...   also prints its value
+// Loads the real analyzer.html through the preview server, opens Best Picks,
+// swaps #cardContainer for the fixture (COMPACT on), optionally injects a CSS
+// file (preview a level before writing it into analyzer.html), screenshots the
+// board and prints the alignment guard: both column header heights, both first
+// row tops, row height range, and how many rail chips sit wholly past the edge.
+// Playwright is global in the cloud container; NODE_PATH or the fallback finds it.
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
+const fs = require('fs');
+const html = require('./fixture.js');
+const [out, cssFile, w] = process.argv.slice(2);
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: Number(w) || 1707, height: 1100 }, deviceScaleFactor: 1 });
+  p.on('pageerror', () => {});
+  await p.goto('http://localhost:8123/analyzer.html', { waitUntil: 'load' });
+  await p.waitForTimeout(2500);
+  await p.evaluate(() => (document.querySelector('.tab-btn[data-view="bestpicks"]') || {}).click?.());
+  await p.waitForTimeout(800);
+  const css = cssFile ? fs.readFileSync(cssFile, 'utf8') : '';
+  await p.evaluate(({ html, css }) => {
+    document.body.classList.add('bp-compact');
+    const c = document.getElementById('cardContainer');
+    c.innerHTML = html;
+    if (css) { const s = document.createElement('style'); s.id = 'g460'; s.textContent = css; document.head.appendChild(s); }
+    document.querySelectorAll('.best-pick-row').forEach(r => r.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} }));
+  }, { html, css });
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelectorAll('*').forEach(e => e.getAnimations && e.getAnimations().forEach(a => { try { a.finish(); } catch {} })));
+  const m = await p.evaluate(() => {
+    const secs = [...document.querySelectorAll('.best-picks-grid > .best-picks-section')];
+    const hdr = secs.map(s => Math.round(s.querySelector('.best-picks-header').getBoundingClientRect().height));
+    const firstRowTop = secs.map(s => Math.round(s.querySelector('.best-pick-row').getBoundingClientRect().top));
+    const rows = [...document.querySelectorAll('.best-picks-grid .best-pick-row')];
+    const rowH = rows.map(r => Math.round(r.getBoundingClientRect().height));
+    const metaLines = rows.map(r => { const m = r.querySelector('.best-pick-meta'); const ch = [...m.children]; const tops = new Set(ch.map(c => Math.round(c.getBoundingClientRect().top))); return tops.size; });
+    const hidden = rows.map(r => { const m = r.querySelector('.best-pick-meta'); const mr = m.getBoundingClientRect().right; return [...m.children].filter(c => c.getBoundingClientRect().left >= mr - 2).length; });
+    return { hdr, firstRowTop, rowH: [Math.min(...rowH), Math.max(...rowH)], metaLineMax: Math.max(...metaLines), hiddenChips: hidden.reduce((a, b) => a + b, 0) };
+  });
+  console.log(JSON.stringify(m));
+  if (process.env.PROBE) console.log(await p.evaluate(process.env.PROBE));
+  const g = await p.$('#cardContainer');
+  await g.screenshot({ path: out });
+  await b.close();
+})();

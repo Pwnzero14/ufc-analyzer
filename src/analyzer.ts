@@ -116,7 +116,7 @@ interface EffectiveLean extends LeanResult {
    *  it as actionable. */
   _unplaceable?: boolean;
 }
-interface UFCStatsData { name: string; fetchedAt: number; careerStats: CareerStats; fightHistory: UFCFightHistory[]; detailUrl: string }
+interface UFCStatsData { name: string; fetchedAt: number; careerStats: CareerStats; fightHistory: UFCFightHistory[]; detailUrl: string; partial?: boolean }
 interface NameCandidate { char: string; first: string; last: string }
 interface AnalyzerFighter { name: string; line_p6?: number|null; line_p6_ss?: number|null; line_p6_td?: number|null; line_p6_ft?: number|null; line_p6_ctrl?: number|null; line_p6_ko?: number|null; p6_ko_mult?: number|null; ko_under_available?: boolean|null; p6_ko_assumed?: boolean; line_p6_sub?: number|null; p6_sub_mult?: number|null; sub_under_available?: boolean|null; p6_sub_assumed?: boolean; line_ud?: number|null; line_ud_ss?: number|null; line_ud_ss_r1?: number|null; line_ud_ss_body?: number|null; line_ud_ss_leg?: number|null; line_ud_td?: number|null; line_ud_ft?: number|null; line_ud_ctrl?: number|null; line_betr?: number|null; line_betr_ss?: number|null; line_betr_td?: number|null; line_betr_ft?: number|null; line_betr_ctrl?: number|null; line_pp?: number|null; line_pp_ss?: number|null; line_pp_ss_r1?: number|null; line_pp_ss_body?: number|null; line_pp_ss_leg?: number|null; line_pp_td?: number|null; line_pp_ft?: number|null; line_pp_ctrl?: number|null; line_pp_kd?: number|null; kd_under_available?: boolean|null; line_dk_ss?: number|null; line_dk_ss_r1?: number|null; line_dk_td?: number|null; line_dk_ft?: number|null; line_dk_ctrl?: number|null; ss_over_odds?: number|null; ss_under_odds?: number|null; ss_r1_over_odds?: number|null; ss_r1_under_odds?: number|null; td_over_odds?: number|null; td_under_odds?: number|null; ft_over_odds?: number|null; ft_under_odds?: number|null; ctrl_over_odds?: number|null; ctrl_under_odds?: number|null; ctrl_under_available?: boolean|null; ss_under_available?: boolean|null; td_under_available?: boolean|null; fp_under_available?: boolean|null; ud_ss_over_avail?: boolean|null; ud_ss_under_avail?: boolean|null; ud_td_over_avail?: boolean|null; ud_td_under_avail?: boolean|null; ud_ft_over_avail?: boolean|null; ud_ft_under_avail?: boolean|null; ud_ss_over_mult?: number|null; ud_ss_under_mult?: number|null; ud_td_over_mult?: number|null; ud_td_under_mult?: number|null; ud_ft_over_mult?: number|null; ud_ft_under_mult?: number|null; betr_fp_over_avail?: boolean|null; betr_fp_under_avail?: boolean|null; betr_ss_over_avail?: boolean|null; betr_ss_under_avail?: boolean|null; betr_td_over_avail?: boolean|null; betr_td_under_avail?: boolean|null; betr_ft_over_avail?: boolean|null; betr_ft_under_avail?: boolean|null; moneyline?: number|null; opponent?: string|null; db: FighterDB; lean: LeanResult; lean_ss?: LeanResult|null; lean_ss_r1?: LeanResult|null; lean_td?: LeanResult|null; lean_ft?: LeanResult|null; lean_ctrl?: LeanResult|null; lean_kd?: LeanResult|null; lean_ko?: LeanResult|null; lean_sub?: LeanResult|null }
 
@@ -193,6 +193,11 @@ let currentView = 'all';
 let currentPlatform = 'pick6';
 let trendWindow: 3 | 5 | 0 = 3; // 0 = career (no windowed chip)
 let allFighters: AnalyzerFighter[] = [];
+// GLOW-UP 484 — pre-lines prep board. True while no book has posted a line for
+// the upcoming card and the slate is built straight from the UFCStats card, so
+// each fighter shows history and stats but no lean. Cleared by the first merge.
+let preLinesMode = false;
+let preLinesLoadSeq = 0;
 let _leanCache: Map<string, EffectiveLean> | null = null;
 let _fighterByNorm: Map<string, AnalyzerFighter> | null = null;
 // Fighter-level archive accuracy: normName → propType → {hits, total}
@@ -1817,7 +1822,19 @@ async function loadCardResultStamps(): Promise<Map<string, _CompletedCardStamp>>
   return map;
 }
 
+// Why the last fetchFromUFCStats call for a name came back the way it did. Generate
+// Predictions reads this to retry the transient failures (UFCStats rate-limits or
+// re-challenges under load) and to name the fighters that still could not load,
+// instead of quietly building their lines from no history. Keyed by the name the
+// caller passed, lowercased, before any alias is applied.
+type UFCStatsOutcome = 'ok' | 'partial' | 'not_found' | 'failed';
+const _ufcstatsOutcome = new Map<string, UFCStatsOutcome>();
+// A copy with some fight pages missing is kept only this long, so the next read
+// fills the gaps instead of serving holes for a day.
+const UFCSTATS_PARTIAL_TTL_MS = 20 * 60 * 1000;
+
 async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
+  const outcomeKey = name.trim().toLowerCase();
   const aliased = UFCSTATS_NAME_ALIASES[name.trim().toLowerCase()];
   if (aliased && aliased !== name) {
     debugLog(`Alias: ${name} → ${aliased}`);
@@ -1826,14 +1843,17 @@ async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
   const cacheKey = `ufcstats_v51_${name.toLowerCase().replace(/\s+/g,'_')}`;
   if (typeof chrome !== 'undefined' && chrome.storage) {
     const cached = await storageGet<Record<string, UFCStatsData | undefined>>([cacheKey]);
-    if (cached[cacheKey] && (Date.now() - cached[cacheKey].fetchedAt < ufcstatsCacheTtlMs(name))) {
+    const hit = cached[cacheKey];
+    const hitTtl = hit?.partial ? UFCSTATS_PARTIAL_TTL_MS : ufcstatsCacheTtlMs(name);
+    if (hit && (Date.now() - hit.fetchedAt < hitTtl)) {
       // Within the TTL, but did this fighter compete since we cached them?
       const stamp = (await loadCardResultStamps()).get((normalizeName(name) || name).toLowerCase());
       if (stamp && cached[cacheKey]!.fetchedAt < stamp.resultsAt) {
         debugLog(`Cache STALE-BY-EVENT: ${name} — cached ${new Date(cached[cacheKey]!.fetchedAt).toISOString()} predates results for ${stamp.event}; re-fetching`);
       } else {
         debugLog(`Cache hit: ${name}`);
-        return cached[cacheKey];
+        _ufcstatsOutcome.set(outcomeKey, hit.partial ? 'partial' : 'ok');
+        return hit;
       }
     }
   }
@@ -1972,10 +1992,16 @@ async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
       }
     }
 
-    if (!detailUrl) { debugLog(`✗ NOT FOUND: ${name}`); return null; }
+    if (!detailUrl) {
+      debugLog(`✗ NOT FOUND: ${name}`);
+      // An alpha page that never loaded is a fetch failure, not a missing fighter.
+      const pagesLoaded = candidates.every(c => pageCache[c.char] != null);
+      _ufcstatsOutcome.set(outcomeKey, pinnedId || pagesLoaded ? 'not_found' : 'failed');
+      return null;
+    }
 
     const detailHtml = await ufcstatsFetchText(detailUrl);
-    if (!detailHtml) { debugLog(`Detail fetch failed for ${name}`); return null; }
+    if (!detailHtml) { debugLog(`Detail fetch failed for ${name}`); _ufcstatsOutcome.set(outcomeKey, 'failed'); return null; }
 
     const careerStats = parseCareerStats(detailHtml);
     const fightLinks  = parseFightHistoryLinks(detailHtml);
@@ -1987,6 +2013,7 @@ async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
     // Fetch all fight detail pages in parallel batches of 5
     const BATCH_SIZE = 5;
     const fightHistory: UFCFightHistory[] = new Array(fightLinks.length);
+    let failedFights = 0;
     for (let b = 0; b < fightLinks.length; b += BATCH_SIZE) {
       const batch = fightLinks.slice(b, b + BATCH_SIZE);
       const results = await Promise.allSettled(batch.map(async (fight) => {
@@ -2009,16 +2036,20 @@ async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
         } else {
           debugLog(`  fight fetch error ${fight.fightUrl}: ${(settled.reason as Error).message}`);
           fightHistory[idx] = { ...fight, fightUrl: undefined };
+          failedFights++;
         }
       }
     }
 
     const result: UFCStatsData = { name, fetchedAt: Date.now(), careerStats, fightHistory, detailUrl };
+    if (failedFights > 0) result.partial = true;
     if (typeof chrome !== 'undefined' && chrome.storage) chrome.storage.local.set({ [cacheKey]: result });
-    debugLog(`✓ ${name}: stored ${fightHistory.length} fights with stats`);
+    debugLog(`✓ ${name}: stored ${fightHistory.length} fights with stats${failedFights ? ` (${failedFights} fight page(s) failed — short cache)` : ''}`);
+    _ufcstatsOutcome.set(outcomeKey, failedFights > 0 ? 'partial' : 'ok');
     return result;
   } catch (e: unknown) {
     debugLog(`✗ ERROR ${name}: ${(e as Error).name}: ${(e as Error).message}`);
+    _ufcstatsOutcome.set(outcomeKey, 'failed');
     return null;
   }
 }
@@ -16957,6 +16988,7 @@ const FACTOR_SHORT: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   // title, and the FP cell beside it already shows where the number landed.
   [/^Book calibration: ([\d.]+) → ([\d.]+)/,
     m => `BCAL ${m[1]!.replace(/\.0$/, '')}→${m[2]!.replace(/\.0$/, '')}`],
+  [/^(?:R1 )?SS shape: .*→ ([\d.]+)→([\d.]+)$/, m => `SHAPE ${m[1]!.replace(/\.0$/, '')}→${m[2]!.replace(/\.0$/, '')}`],
   [/^Trend(?: adj)?:\s*([+-][\d.]+)/,           m => `TREND ${m[1]}`],
   [/^Duration adj:.*\(×([\d.]+)\)/,             m => `DUR ×${m[1]}`],
   [/^High P\(finish\) (\d+)%/,                  m => `FIN ${m[1]}%`],
@@ -16987,22 +17019,117 @@ let _cachedLearningLog: LearningResult[] | null = null;
 // next to the posted one. See computeMarketFpShift for the measurement.
 let _marketFpShift: { shift: number; sampleCount: number } | null = null;
 
+// ── ONE CLICK, ONE RUN ──────────────────────────────────────────────────────
+// Generate used to take several clicks and a refresh or two. Three things did it:
+//   1. The Archive panel re-renders under a running generate (the auto-settle it
+//      fires on open, ARCHIVE_SETTLED, a lines reload). Each re-render drew a fresh,
+//      enabled "Generate Predictions" button, so a run still working looked finished
+//      or dead, and the next click started a second run on top of it.
+//   2. The button said "Fetching fighter data..." for the whole run, a few minutes on
+//      a cold cache, with nothing moving, which reads as stuck.
+//   3. A fighter UFCStats rate-limited or re-challenged came back null and was
+//      predicted from no history without a word; clicking again "fixed" it only
+//      because the second pass happened to get through.
+// So the run lives here, not in the button: a re-render redraws the button from
+// this state, a click while it runs is ignored, and the button counts fighters as
+// they load. Fetch failures are retried before anything is built, and anything
+// that still fails is named at the end.
+interface PredGenState { label: string; done: number; total: number }
+let _predGenRun: Promise<void> | null = null;
+let _predGenState: PredGenState | null = null;
+const PRED_GEN_IDLE_LABEL = '⚡ Generate Predictions';
+
+function predGenButtonLabel(): string {
+  const st = _predGenState;
+  if (!st) return PRED_GEN_IDLE_LABEL;
+  return st.total > 0 ? `⏳ ${st.label} ${st.done}/${st.total}` : `⏳ ${st.label}`;
+}
+
+function paintPredGenButtons(): void {
+  const running = _predGenRun != null;
+  document.querySelectorAll<HTMLButtonElement>('#predictorGenerateBtn').forEach(btn => {
+    btn.disabled = running;
+    btn.classList.toggle('is-running', running);
+    btn.textContent = predGenButtonLabel();
+  });
+}
+
+function setPredGenState(label: string, done = 0, total = 0): void {
+  _predGenState = { label, done, total };
+  paintPredGenButtons();
+}
+
+function startGeneratePredictions(container: HTMLElement): void {
+  if (_predGenRun) return;
+  setPredGenState('Finding upcoming card...');
+  _predGenRun = generatePredictions(container)
+    .catch(err => { showToast('Prediction error — ' + (err instanceof Error ? err.message : String(err))); })
+    .finally(() => { _predGenRun = null; _predGenState = null; paintPredGenButtons(); });
+  paintPredGenButtons();
+}
+
 async function generatePredictions(container: HTMLElement): Promise<void> {
-  // Always force-refresh to get the nearest upcoming event (not a stale cached card)
-  showToast('Fetching upcoming card...');
-  await syncUpcomingCardContext(true);
+  // Always force-refresh to get the nearest upcoming event (not a stale cached card).
+  // The background fetch walks several UFCStats pages and gives up on the first one
+  // that fails, so a rate-limited moment reads as "no card". Retry before believing it.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      setPredGenState(`Retrying card lookup (${attempt + 1}/3)...`);
+      await new Promise<void>(r => setTimeout(r, 2000 * attempt));
+    }
+    await syncUpcomingCardContext(true);
+    if (upcomingCardPairs.length) break;
+  }
   if (!upcomingCardPairs.length) {
-    showToast('No upcoming card detected — no events found on UFCStats');
+    showToast('No upcoming card found — UFCStats did not return an upcoming event after 3 tries. Check that ufcstats.com loads, then click again.');
     return;
   }
 
-  showToast(`Generating predictions for ${upcomingCardPairs.length} fights...`);
+  // Load every fighter up front, a few at a time (ufcstats-fetch caps the requests
+  // in flight either way), then retry the ones that failed or came back with fight
+  // pages missing. Building starts only once the data is as complete as it will get.
+  const cardNames = [...new Set(upcomingCardPairs.flatMap(p => [p.f1, p.f2]))];
+  const statsByName = new Map<string, UFCStatsData | null>();
+  const needsRetry = (n: string): boolean => {
+    const o = _ufcstatsOutcome.get(n.trim().toLowerCase());
+    return o === 'failed' || o === 'partial';
+  };
+  const loadAll = async (names: string[], label: string): Promise<void> => {
+    let done = 0;
+    setPredGenState(label, 0, names.length);
+    const queue = [...names];
+    const worker = async (): Promise<void> => {
+      for (let n = queue.shift(); n != null; n = queue.shift()) {
+        statsByName.set(n, await fetchFromUFCStats(n));
+        setPredGenState(label, ++done, names.length);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  };
+  await loadAll(cardNames, 'Loading fighters');
+  for (let round = 1; round <= 2; round++) {
+    const retry = cardNames.filter(needsRetry);
+    if (!retry.length) break;
+    debugLog(`Generate: retrying ${retry.length} fighter(s) — ${retry.join(', ')}`);
+    setPredGenState(`UFCStats is busy, retrying ${retry.length}`);
+    await new Promise<void>(r => setTimeout(r, 4000 * round));
+    await loadAll(retry, `Retrying fighters (${round}/2)`);
+  }
+  const stillFailed = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'failed');
+  const stillPartial = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'partial');
+
+  setPredGenState('Building predictions...');
 
   const weights = await PropLinePredictorService.getWeights();
-  const trends = await PropLinePredictorService.getTrends();
   // Load prop archive once — used for per-fighter bookmaker FP priors.
   const archiveRaw = await new Promise<Record<string, any>>(res => chrome.storage.local.get(['prop_archive_v1'], res));
   const propArchive: PropArchiveRecord[] = Array.isArray(archiveRaw.prop_archive_v1) ? archiveRaw.prop_archive_v1 as PropArchiveRecord[] : [];
+  // MODEL v58: trends learned by the old grader could score a fighter against another
+  // card's fight; replay them once from the learning log before they are read.
+  try {
+    if (await PropLinePredictorService.rebuildTrendsOnceV58(propArchive)) debugLog('v58: fighter trends rebuilt from the learning log');
+  } catch (e) { debugLog('v58 trend rebuild skipped: ' + String(e)); }
+  const trends = await PropLinePredictorService.getTrends();
   const predictions: PropPrediction[] = [];
 
   // MODEL v31 — the market anchor needs the posted fantasy line and the learned
@@ -17025,11 +17152,9 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     const isMainEvent = headliner != null && headliner.f1 === pair.f1 && headliner.f2 === pair.f2;
     const rounds = isMainEvent ? 5 : 3;
 
-    // Fetch UFCStats data for both fighters (uses 24h cache)
-    const [f1Stats, f2Stats] = await Promise.all([
-      fetchFromUFCStats(pair.f1),
-      fetchFromUFCStats(pair.f2),
-    ]);
+    // Loaded (and retried) above.
+    const f1Stats = statsByName.get(pair.f1) ?? null;
+    const f2Stats = statsByName.get(pair.f2) ?? null;
 
     const f1DB = buildFighterDB(pair.f1, f1Stats);
     const f2DB = buildFighterDB(pair.f2, f2Stats);
@@ -17097,11 +17222,15 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     // below the posted line, and the two rows with the strongest historical OVER case
     // (Hooker 67%, Peek 100%) were pushed to the UNDER side.
     const anchorShift = (stat: string): number => (bookCal?.global?.[stat] ?? 0);
-    for (const [p, name] of [[p1, pair.f1], [p2, pair.f2]] as Array<[PropPrediction, string]>) {
+    for (const [p, name, ml, oppMl] of [[p1, pair.f1, ml1, ml2], [p2, pair.f2, ml2, ml1]] as Array<[PropPrediction, string, number | null, number | null]>) {
       const entry = allFighters.find(x => namesMatch(normalizeName(x.name) || '', normalizeName(name) || ''));
       p.ss = PropLinePredictorService.applyBookPrior(p.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS');
       p.td = PropLinePredictorService.applyBookPrior(p.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
       if (p.ss_r1) p.ss_r1 = PropLinePredictorService.applyBookPrior(p.ss_r1, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS_R1']), 'R1 SS');
+      // MODEL v60: price and fight length on SS / R1 SS, before the anchor bounds them.
+      const shaped = PropLinePredictorService.applyStrikeShape(p, ml, oppMl, rounds);
+      p.ss = shaped.ss;
+      p.ss_r1 = shaped.ss_r1;
       p.ss = PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6);
       p.td = PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5);
       if (p.ss_r1) p.ss_r1 = PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3);
@@ -17155,8 +17284,17 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   await PropLinePredictorService.savePredictions(existing);
   _cachedPredictions = null;
 
-  showToast(`✓ ${predictions.length} predictions generated for ${eventName}`);
-  void renderArchivePanel(container);
+  // Only speak up about what genuinely would not load, and say who.
+  const listNames = (xs: string[]): string => xs.length <= 4 ? xs.join(', ') : `${xs.slice(0, 4).join(', ')} +${xs.length - 4} more`;
+  if (stillFailed.length) {
+    showToast(`✓ ${predictions.length} predictions for ${eventName}, but UFCStats would not load ${listNames(stillFailed)}, so those lines have no fight history behind them. Click Generate again to retry them.`);
+  } else if (stillPartial.length) {
+    showToast(`✓ ${predictions.length} predictions for ${eventName}. A few past fights for ${listNames(stillPartial)} did not load; clicking Generate again fills them in.`);
+  } else {
+    showToast(`✓ ${predictions.length} predictions generated for ${eventName}`);
+  }
+  // Moved to another tab while it ran: the saved board shows next time Archive opens.
+  if (currentView === 'archive') void renderArchivePanel(container);
 }
 
 function renderPredictionsHtml(
@@ -23106,20 +23244,12 @@ Save anyway?`)) return;
   });
 
   // Predictor: Generate Predictions button
+  // The run's state lives outside the panel (see startGeneratePredictions), so a
+  // re-render mid-run redraws the button as busy instead of as a fresh one.
   container.querySelectorAll<HTMLButtonElement>('#predictorGenerateBtn').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      btn.textContent = '⏳ Fetching fighter data...';
-      try {
-        await generatePredictions(container);
-      } catch (err) {
-        showToast('Prediction error — ' + (err instanceof Error ? err.message : String(err)));
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '⚡ Generate Predictions';
-      }
-    });
+    btn.addEventListener('click', () => startGeneratePredictions(container));
   });
+  paintPredGenButtons();
 
   // Predictor: Run Learning Cycle button
   container.querySelector<HTMLButtonElement>('#predictorLearnBtn')?.addEventListener('click', async (e) => {
@@ -26720,7 +26850,8 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
   // per row triggers a layout pass per row (~80 passes for a 26-fighter card).
   const frag = document.createDocumentFragment();
 
-  if (isSlateView) frag.appendChild(buildSlateViewHeader(activeFighters, _slateTotalBeforeFilter));
+  if (isSlateView && preLinesMode) frag.appendChild(buildPreLinesBanner());
+  else if (isSlateView) frag.appendChild(buildSlateViewHeader(activeFighters, _slateTotalBeforeFilter));
 
   // A filter breaks opponent adjacency, so fall back to the flat list — same
   // reason an active search does.
@@ -29392,7 +29523,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   ]);
   const legHistoryHTML = buildHistoryBars(fights, h => h.sigStrLeg, legLine, legLine, null, null, 'ss', null, sensBooks('ss_leg'));
   const tdHistoryHTML = buildHistoryBars(fights, h => h.td,     activeLine, ssLine, tdLine, ftLine, 'td', null, sensBooks('td'));
-  // Knockdowns (PrizePicks-only prop) — panel only renders when a KD line exists.
+  // Knockdowns (PrizePicks-only prop). History shows with or without a line (GLOW-UP 485).
   const kdLine = f.line_pp_kd ?? null;
   const kdHistoryHTML = buildHistoryBars(fights, h => h.kd, kdLine, null, kdLine, null, 'td');
   const ftHistoryHTML = buildHistoryBars(
@@ -29440,6 +29571,12 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const oppTDHistory   = buildHistoryBars(oppFights, h => h.td,     oppCompareFpLine, oppCompareSsLine, oppCompareTdLine, null, 'td');
   const oppCompareKdLine = oppEntry?.line_pp_kd ?? null;
   const oppKDHistory   = buildHistoryBars(oppFights, h => h.kd, oppCompareKdLine, null, oppCompareKdLine, null, 'td');
+  // GLOW-UP 485 — R1 SS and KD history show like SS/TD/CTRL whether or not a book
+  // has posted the prop, so both can be researched before lines drop. R1 still
+  // needs per-round data in the cached history; KD is on every UFCStats fight.
+  const hasR1Data = (xs: Array<{ sigStrR1?: number | null }>): boolean => xs.some((h) => h.sigStrR1 != null);
+  const showR1Pair = ssR1Line != null || oppCompareSsR1Line != null || hasR1Data(fights) || hasR1Data(oppFights);
+  const showKdPair = kdLine != null || oppCompareKdLine != null || fights.length > 0 || oppFights.length > 0;
   const oppCTRLHistory = buildHistoryBars(
     oppFights,
     h => Number.isFinite(Number(h.ctrlSecs)) ? Number(h.ctrlSecs) / 60 : null,
@@ -30219,7 +30356,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${lineCell('dk', 'td', f.line_dk_td)}
         ${lineCell('dk', 'ft', f.line_dk_ft)}
         ${lineCell('dk', 'ctrl', f.line_dk_ctrl)}
-        ${hasAnyVisibleSourceLine(f) ? '' : '<div class="line-value-empty">No visible source lines</div>'}
+        ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? '<div class="line-value-empty">Waiting on lines</div>' : '<div class="line-value-empty">No visible source lines</div>')}
         <!-- Removed spikeEvent and odds badge UI -->
       </div>
       <div class="stats-mini">
@@ -30553,10 +30690,10 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ])}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp SS Scored vs ${f.name}${oppCompareSsLine != null ? ` · ${oppName} SS line ${oppCompareSsLine}` : ''}</div>${oppFights.length?oppSSHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
-        ${(ssR1Line != null || oppCompareSsR1Line != null) ? `<div class="stat-pair">` : ''}
-        ${ssR1Line != null ? `<div class="detail-panel"><div class="detail-panel-title">R1 Sig Strikes History vs Line ${ssR1Line} <span class="panel-confidence low">${ssR1Badge}</span></div>${ssR1HistoryHTML}<div class="panel-meta"><div class="panel-meta-line"></div> ${ssR1Meta}</div></div>` : ''}
-        ${oppCompareSsR1Line != null ? `<div class="detail-panel"><div class="detail-panel-title">⚔️ Opp R1 SS Scored vs ${f.name} · ${oppName} R1 SS line ${oppCompareSsR1Line} <span class="panel-confidence low">${oppSsR1Badge}</span></div>${oppFights.length?oppSSR1History:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>` : ''}
-        ${(ssR1Line != null || oppCompareSsR1Line != null) ? `</div>` : ''}
+        ${showR1Pair ? `<div class="stat-pair">
+        <div class="detail-panel"><div class="detail-panel-title">R1 Sig Strikes History${ssR1Line != null ? ` vs Line ${ssR1Line} <span class="panel-confidence low">${ssR1Badge}</span>` : ''}</div>${ssR1HistoryHTML}${ssR1Line != null ? `<div class="panel-meta"><div class="panel-meta-line"></div> ${ssR1Meta}</div>` : ''}</div>
+        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp R1 SS Scored vs ${f.name}${oppCompareSsR1Line != null ? ` · ${oppName} R1 SS line ${oppCompareSsR1Line} <span class="panel-confidence low">${oppSsR1Badge}</span>` : ''}</div>${oppFights.length?oppSSR1History:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
+        </div>` : ''}
         ${(bodyLine != null || oppCompareBodyLine != null) ? `<div class="stat-pair">` : ''}
         ${bodyLine != null ? `<div class="detail-panel"><div class="detail-panel-title">Body Sig Strikes History vs Line ${bodyLine} <span class="panel-confidence low">${bodyBadge}</span></div>${bodyHistoryHTML}<div class="panel-meta"><div class="panel-meta-line"></div> ${bodyMeta}</div></div>` : ''}
         ${oppCompareBodyLine != null ? `<div class="detail-panel"><div class="detail-panel-title">⚔️ Opp Body SS Scored vs ${f.name} · ${oppName} Body line ${oppCompareBodyLine} <span class="panel-confidence low">${oppBodyBadge}</span></div>${oppFights.length?oppBodyHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>` : ''}
@@ -30572,7 +30709,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ])}</div>`:''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp TDs Scored vs ${f.name}${oppCompareTdLine != null ? ` · ${oppName} TD line ${oppCompareTdLine}` : ''}</div>${oppFights.length?oppTDHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
-        ${(kdLine != null || oppCompareKdLine != null) ? `<div class="stat-pair">
+        ${showKdPair ? `<div class="stat-pair">
         <div class="detail-panel"><div class="detail-panel-title">Knockdowns History${kdLine!=null?` vs Line ${kdLine}`:''}${kdLine!=null && f.kd_under_available !== true ? ' <span class="panel-confidence low" title="PrizePicks More-only (demon/goblin) — display only, not Best Picks eligible">MORE-only</span>' : ''}</div>${kdHistoryHTML}${kdLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: 'PP', raw: kdLine }])}</div>`:''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp KDs Scored vs ${f.name}${oppCompareKdLine != null ? ` · ${oppName} KD line ${oppCompareKdLine}` : ''}</div>${oppFights.length?oppKDHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>` : ''}
@@ -32477,6 +32614,52 @@ function startPeriodicDataReload(intervalMs = 60000): void {
   }, intervalMs);
 }
 
+// GLOW-UP 484 — build the slate from the upcoming card alone. Rows render at
+// once as placeholders, then fill in as each fighter's UFCStats record loads.
+// Leans stay empty (verdict below), so every lean count, Best Picks and the
+// Parlay Lab read zero until a book posts. If lines land mid-load, the seq
+// check drops this load so it can't overwrite the merged board.
+const PRE_LINES_VERDICT = 'Waiting on lines';
+async function loadPreLinesCard(): Promise<void> {
+  const seq = ++preLinesLoadSeq;
+  preLinesMode = true;
+  const roster: AnalyzerFighter[] = [];
+  for (const p of upcomingCardPairs) {
+    roster.push(createPlaceholderAnalyzerFighter(p.f1, p.f2));
+    roster.push(createPlaceholderAnalyzerFighter(p.f2, p.f1));
+  }
+  const alreadyShown = allFighters.length === roster.length
+    && roster.every((f, i) => allFighters[i]?.name === f.name && allFighters[i]?.db?.loaded);
+  if (alreadyShown) { renderFighters(); return; }
+  allFighters = roster;
+  renderFighters();
+  const dbs = await Promise.all(roster.map((f) =>
+    fetchFighterStats(f.name).catch(() => ({ loaded: false }) as FighterDB)));
+  if (seq !== preLinesLoadSeq || !preLinesMode) return;
+  roster.forEach((f, i) => {
+    f.db = dbs[i] || ({ loaded: false } as FighterDB);
+    f.lean = createEmptyLean(PRE_LINES_VERDICT);
+  });
+  renderFighters();
+}
+
+function buildPreLinesBanner(): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'prelines-banner';
+  const fights = upcomingCardPairs.length;
+  const loaded = allFighters.filter((f) => f.db?.loaded).length;
+  const title = upcomingEventName || 'Upcoming card';
+  const when = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0
+    ? new Date(upcomingEventTs).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+    : '';
+  el.innerHTML = `<span class="prelines-dot"></span>`
+    + `<span class="prelines-tag">PREP MODE</span>`
+    + `<span class="prelines-title">${spineEscape(title)}${when ? ` <i>· ${spineEscape(when)}</i>` : ''}</span>`
+    + `<span class="prelines-meta"><b>${fights}</b> fights · <b>${loaded}</b>/${allFighters.length} fighter records loaded</span>`
+    + `<span class="prelines-note">Lines not posted yet. Open a fighter for history and stats; leans appear once the books post.</span>`;
+  return el;
+}
+
 async function processData(data: AnalyzerDataPayload): Promise<void> {
   // Snapshot current fighter line values BEFORE mergeAndEnrich overwrites allFighters.
   // This enables inter-refresh delta detection for line movement badges.
@@ -32495,6 +32678,21 @@ async function processData(data: AnalyzerDataPayload): Promise<void> {
   const learningDash = document.getElementById('learningDiagnosticsWidget');
 
   if (p6.length === 0 && ud.length === 0 && betr.length === 0 && pp.length === 0 && dk.length === 0) {
+    // GLOW-UP 484 — no lines yet, but the card is known: show the fights anyway
+    // so fighter history can be read before the books post. No leans, no
+    // snapshots, no line history — those all start when real lines merge.
+    if (upcomingCardPairs.length > 0) {
+      if (empty) empty.style.display = 'none';
+      if (container) container.style.display = 'block';
+      if (fhr) fhr.classList.remove('is-hidden');
+      if (sortTrendCtrl) sortTrendCtrl.style.display = 'none';
+      if (densityCtrl) densityCtrl.style.display = '';
+      if (modelHealth) modelHealth.style.display = 'none';
+      if (learningDash) learningDash.style.display = 'none';
+      await loadPreLinesCard();
+      return;
+    }
+    preLinesMode = false;
     if (empty) {
       empty.style.display = 'block';
       // Check archive for settled records to show "ready for next event" instead of default
@@ -32558,6 +32756,8 @@ async function processData(data: AnalyzerDataPayload): Promise<void> {
   if (container) container.style.display = 'block';
   if (fhr) fhr.classList.remove('is-hidden');
   showToast(`Loading ${p6.length || ud.length || betr.length || pp.length || dk.length} fighters + fetching UFCStats...`);
+  preLinesMode = false;
+  preLinesLoadSeq++;
   await mergeAndEnrich(p6, ud, betr, pp, dk);
   detectAndRecordMovements();
   snapshotOpeningLines();

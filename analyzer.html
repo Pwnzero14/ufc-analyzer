@@ -31058,6 +31058,11 @@ button.ls-cell-val.plat-draftkings_sportsbook:hover { box-shadow: 0 0 0 1px rgba
   box-shadow: 0 2px 10px -2px var(--accent);
 }
 .pred-gen:hover { filter: brightness(1.12); }
+/* Generate running: stays lit (never greyed) with a slow pulse, and the label
+   counts fighters as they load, so a working run never reads as a dead button. */
+#predictorGenerateBtn.is-running { cursor: progress; opacity: 1 !important; animation: predGenPulse 1.6s ease-in-out infinite; font-variant-numeric: tabular-nums; }
+@keyframes predGenPulse { 0%, 100% { box-shadow: 0 2px 10px -2px var(--accent); } 50% { box-shadow: 0 0 18px 1px var(--accent); } }
+@media (prefers-reduced-motion: reduce) { #predictorGenerateBtn.is-running { animation: none; } }
 .pred-age { font-size: 10px; color: var(--text4); font-family: 'JetBrains Mono', monospace; }
 
 .pred-sortbar { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -47972,6 +47977,31 @@ html::before {
 .dg-read-grp > span > small.dg-swing.up { color: rgb(var(--lg-pos)); background: linear-gradient(90deg, rgba(var(--lg-pos), 0.16), rgba(var(--lg-pos), 0.04)); box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.38), 0 0 8px rgba(var(--lg-pos), 0.22); text-shadow: 0 0 6px rgba(var(--lg-pos), 0.45); }
 .dg-read-grp > span:hover > small.dg-swing.dn { box-shadow: inset 0 0 0 1px rgba(var(--lg-neg), 0.6), 0 0 12px rgba(var(--lg-neg), 0.4); }
 .dg-read-grp > span:hover > small.dg-swing.up { box-shadow: inset 0 0 0 1px rgba(var(--lg-pos), 0.6), 0 0 12px rgba(var(--lg-pos), 0.4); }
+
+/* ── GLOW-UP 484 · pre-lines prep banner ─────────────────────────────────── */
+.prelines-banner {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  margin: 0 0 14px; padding: 12px 16px; border-radius: 10px;
+  background: linear-gradient(180deg, rgba(20,30,52,.92), rgba(12,18,34,.92));
+  border: 1px solid rgba(94,234,212,.28);
+  box-shadow: inset 0 1px 0 rgba(94,234,212,.35), 0 0 18px rgba(94,234,212,.08);
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text2, #b8c4d8);
+  overflow: hidden;
+}
+.prelines-banner::after {
+  content: ''; position: absolute; top: 0; left: -30%; width: 30%; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(94,234,212,.9), transparent);
+  animation: prelinesScan 5s linear infinite;
+}
+@keyframes prelinesScan { to { left: 100%; } }
+.prelines-dot { width: 8px; height: 8px; border-radius: 50%; background: #5eead4; box-shadow: 0 0 8px #5eead4; animation: prelinesPulse 1.8s ease-in-out infinite; }
+@keyframes prelinesPulse { 50% { opacity: .35; } }
+.prelines-tag { padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(94,234,212,.5); color: #5eead4; font-weight: 700; letter-spacing: .12em; font-size: 10px; }
+.prelines-title { color: var(--text1, #e8eef8); font-weight: 700; letter-spacing: .04em; }
+.prelines-title i { color: var(--text3, #7d8aa3); font-style: normal; font-weight: 400; }
+.prelines-meta b { color: #5eead4; }
+.prelines-note { flex-basis: 100%; color: var(--text3, #7d8aa3); font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .prelines-banner::after, .prelines-dot { animation: none; } }
 </style>
 </head>
 <body>

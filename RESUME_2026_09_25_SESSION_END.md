@@ -23,12 +23,18 @@ Sunday plan, the Vieira FP OVER "do not place", and the Sunday trace removal all
 - **Known open:** `⚠ CHECK LINE` still clipped ~15px on TD rows. Offered `⚠ LINE`;
   user hasn't decided.
 
-## CLOUD SESSIONS — how UI previews work without the user's Chrome
-- No `~/Downloads` backup in the container, so the harness renders empty. Instead: load
-  the real `analyzer.html` via `dev/preview-server.js`, click the Best Picks tab, replace
-  `#cardContainer` with fixture markup copied from the row builder (~11551), and add
-  `body.bp-compact`. Playwright is global: `/opt/node22/lib/node_modules/playwright`.
-  Layout numbers are real (the browser isn't hidden).
-- `npm ci` needs `PUPPETEER_SKIP_DOWNLOAD=1`.
-- This session could push only to its `claude/*` branch; merges to feature/master were
-  done on the user's explicit ask.
+## CLOUD SESSIONS — set up so each one starts ready
+- **SessionStart hook** (`.claude/hooks/session-start.sh`, registered in
+  `.claude/settings.json`): cloud-only, runs `PUPPETEER_SKIP_DOWNLOAD=1 npm install`,
+  so `npm run build` works from the first turn. Local sessions skip it.
+- **Best Picks preview without the user's data** — `dev/bp-fixture/`:
+  `node dev/preview-server.js &` then `node dev/bp-fixture/shot.js out.png [level.css] [width]`.
+  It loads the real `analyzer.html`, swaps in fixture rows built like the row builder
+  (~11551) from the 09-25 board, screenshots, and prints the alignment guard (header
+  heights, first-row tops, row heights, rail chips fully hidden). Pass a CSS file to
+  preview a level before writing it. `PROBE='<js>'` prints any computed value.
+  Keep `fixture.js` in step with the builder when row markup changes.
+- The layout numbers are real (the browser isn't hidden). Data-driven work (audit,
+  settle, calibration) still needs a backup from the user.
+- The cloud session pushes to its own `claude/*` branch; merge to feature/master only
+  when the user asks.

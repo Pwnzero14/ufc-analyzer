@@ -193,12 +193,44 @@ export declare class PropLinePredictorService {
      * K=43 tie (14.03 / 13.97). 30 takes the half of the evidence both reads share and
      * leaves the rest for a second v47+ card. The debut end (50) and the cap (15) do not
      * move; the ramp now runs 50 → 30 over the first three fights.
+     *
+     * MODEL v59 (2026-09-29) — K 60 for everyone, cap 25. The fits above scored STORED
+     * predictions, which were made by whatever model was live that week (v15..v49), so the
+     * shade was tuned against other versions' errors. dev/replay_lines.js reruns TODAY's
+     * model on each past card (history cut at the card date) and scores it against the
+     * posted FP line; on the 2026-09-29 backup (10 cards, 210 priced rows):
+     *     K=30 cap 15 (v58)  MAE 10.70  fav−dog gap −11.8
+     *     K=50 cap 25        MAE  9.47  gap −5.1
+     *     K=60 cap 25        MAE  9.26  gap −1.5
+     *     K=75 cap 25        MAE  9.19  gap +4.3
+     * Picking K on nine cards and scoring the tenth: 9.45 vs 10.70, better on 7 of 9. The
+     * record does not carry the price the way v47 assumed (favourites still ran 7-8 under
+     * books with it), so K no longer halves with history; 60 is the scoring table's ~50 × p
+     * plus the underdog's lost finish upside. 60 over 75 because the gap crosses zero there.
      */
-    static readonly FP_ML_SHADE_K_HISTORY = 30;
-    static readonly FP_ML_SHADE_K_DEBUT = 50;
-    static readonly FP_ML_SHADE_CAP = 15;
+    static readonly FP_ML_SHADE_K_HISTORY = 60;
+    static readonly FP_ML_SHADE_K_DEBUT = 60;
+    static readonly FP_ML_SHADE_CAP = 25;
     static impliedWinProb(ml: number): number;
     static applyMoneylineShade(pred: PropPrediction, moneyline: number | null | undefined, opponentMoneyline: number | null | undefined, historyCount: number): PropPrediction;
+    /**
+     * MODEL v60 (2026-09-29) — SS and R1 SS take the price and the fight length the way
+     * books do. Replaying the v59 model on 10 cards against posted lines (dev/replay_lines.js
+     * --sweep-other, backup 2026-09-29), both stats ran low on favourites and high on
+     * underdogs (SS −2.6 / +2.0, R1 SS −2.0 / +2.1), and 5-round lines ran high
+     * (SS +4.4, R1 SS +1.8). Scaling the line by (1 + m × (p − 0.5)), p the pair-normalised
+     * win probability, and 5-round lines by 0.9:
+     *     SS     MAE 9.02 → 8.55 (5R 14.3 → 12.8), held out a card at a time 8.78, better on 6 of 10
+     *     R1 SS  MAE 3.72 → 3.27, held out 3.34, better on 8 of 9
+     * A favourite lands more strikes and fights longer; an underdog gets finished sooner.
+     * TD showed no price or length pattern (held out it only got worse), so it is untouched.
+     * Multiplicative rather than FP's additive K because SS lines run from ~10 to ~100.
+     */
+    static readonly SS_ML_SCALE = 0.3;
+    static readonly SS_R1_ML_SCALE = 0.6;
+    static readonly SS_FIVE_ROUND_SCALE = 0.9;
+    static readonly SS_R1_FIVE_ROUND_SCALE = 0.9;
+    static applyStrikeShape(pred: PropPrediction, moneyline: number | null | undefined, opponentMoneyline: number | null | undefined, scheduledRounds: number): PropPrediction;
     static computeBookPriorFP(archive: PropArchiveRecord[], fighter: string): {
         median: number;
         sampleCount: number;
@@ -314,6 +346,78 @@ export declare class PropLinePredictorService {
      * book's, and PrizePicks' scoring-basis gap cannot drag the headline with it.
      */
     static calibrateToBooks(pred: PropPrediction, cal: BookCalibration): PropPrediction;
+    /**
+     * MODEL v58 — the archive rows that belong to ONE card.
+     *
+     * Grading used to search the WHOLE archive by fighter name, so `find` returned
+     * whichever card came first. Replaying the 20 logged events on the 2026-09-27 backup,
+     * 404 of 489 SS actuals were the wrong fight: Ribovics at UFC 330 logged 4 (his Gamrot
+     * night) against a real 63 and carried a −21.5 SS trend into his next card.
+     *
+     * Books name one card several ways ("UFC 330: Makhachev vs. Machado Garry" / "UFC
+     * Fight Night: Ian Machado Garry vs Islam Makhachev"), so the name only finds the
+     * card's DATE (the most common date among name-matched rows) and the date selects the
+     * rows; that also drops a row filed under this card's name for a different night.
+     * With no name match, each fighter takes their EARLIEST dated rows inside [from, to].
+     */
+    static archiveRowsForEvent(archiveRecords: PropArchiveRecord[], event: string, from: number, to: number): PropArchiveRecord[];
+    /** Grade one fighter's stored prediction against ONE card's archive rows. */
+    static gradeFighter(archiveRecords: PropArchiveRecord[], fighter: string, predicted: {
+        ss: number;
+        td: number;
+        fp: number;
+    }): {
+        actual: {
+            ss: number;
+            td: number;
+            fp: number;
+        };
+        delta: {
+            ss: number;
+            td: number;
+            fp: number;
+        };
+        effectiveDelta: {
+            ss: number;
+            td: number;
+            fp: number;
+        };
+        marketTarget: {
+            ss: number;
+            td: number;
+            fp: number;
+        };
+        targetKind: {
+            ss: string;
+            td: string;
+            fp: string;
+        };
+    };
+    /**
+     * Fold one graded card into a fighter's trend.
+     * α = clamp(1 / (n+2), 0.10, 0.50) where n is pre-update sampleCount.
+     * First sample → α=0.50 (absorb half), n=3 → 0.20, n=8+ → 0.10 (stabilize).
+     */
+    static stepTrend(trends: FighterTrend[], fighter: string, effectiveDelta: {
+        ss: number;
+        td: number;
+        fp: number;
+    }, at: number): void;
+    /**
+     * MODEL v58 — re-derive every fighter's trend from the learning log, grading each
+     * logged card against that card's own archive rows. The stored trends were built by
+     * the pre-v58 grader, which could score a fighter against another card's fight, so
+     * they are replayed rather than trusted. Cards replay oldest first with the same
+     * EWMA the live cycle uses. A fighter with no logged card keeps the trend he has
+     * (it cannot be re-graded); the apply-time cap still bounds it.
+     */
+    static rebuildTrendsFromLog(log: LearningResult[], archiveRecords: PropArchiveRecord[], previous: FighterTrend[]): {
+        trends: FighterTrend[];
+        cards: number;
+        fighters: number;
+    };
+    /** Run rebuildTrendsFromLog once per install; the old trends are kept under TRENDS_PRE_V58_KEY. */
+    static rebuildTrendsOnceV58(archiveRecords: PropArchiveRecord[]): Promise<boolean>;
     static runLearningCycle(eventName: string, archiveRecords: PropArchiveRecord[]): Promise<LearningResult | null>;
 }
 //# sourceMappingURL=PropLinePredictorService.d.ts.map
