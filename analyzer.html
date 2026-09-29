@@ -48002,6 +48002,17 @@ html::before {
 .prelines-meta b { color: #5eead4; }
 .prelines-note { flex-basis: 100%; color: var(--text3, #7d8aa3); font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .prelines-banner::after, .prelines-dot { animation: none; } }
+
+/* ═══ GLOW-UP 486 · BEST PICKS — the side chip says the stat, not the side ═══
+   "OVER · TD" was the widest chip on the one-line rail (86px) and the only one
+   repeating what the row already says: the column is BEST OVERS, green, and the
+   chip carries ▲. It now reads "▲ TD" / "▼ FP" (the builder labels FP rows,
+   which had no stat). OVER/UNDER stays in the DOM as .bpt-dir and in the tooltip.
+   Measured on the fixture: rail chips cut or hidden at 1707px 8 → 0 (both
+   ⚠ CHECK LINEs whole), fully hidden at 1440px 19 → 3. Tried and dropped: a
+   0.8fr/1.2fr name/rail split under 1600px, which ellipsized 11 of 16 names. */
+.best-picks-grid .best-pick-type .bpt-dir { display: none; }
+
 </style>
 </head>
 <body>
