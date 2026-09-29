@@ -2,7 +2,7 @@
 // lines books posted. Stored predictions come from whatever model version was live that
 // week (v15..v58), so they cannot say how the current model does; this can.
 //
-//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--trends] [--why FP 10] [--sweep-fp-ml]
+//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other]
 //
 // Reads the newest ~/Downloads/ufc-storage-backup-*.json unless a path is given. The
 // predictor code is taken from the compiled dist/ at --ref (default
@@ -202,10 +202,15 @@ function stageDist() {
           p.ss = P.applyBookPrior(p.ss, P.computeBookPrior(before, name, ['SS']), 'SS');
           p.td = P.applyBookPrior(p.td, P.computeBookPrior(before, name, ['TD']), 'TD');
           if (p.ss_r1) p.ss_r1 = P.applyBookPrior(p.ss_r1, P.computeBookPrior(before, name, ['SS_R1']), 'R1 SS');
+          if (typeof P.applyStrikeShape === 'function') {   // MODEL v60+
+            const [ml, oppMl] = p === p1 ? [ml1, ml2] : [ml2, ml1];
+            const shaped = P.applyStrikeShape(p, ml, oppMl, rounds);
+            p.ss = shaped.ss; p.ss_r1 = shaped.ss_r1;
+          }
         }
         p1 = P.applyDebutMoneylineSplit(p1, ml1, db1.history.length > 0);
         p2 = P.applyDebutMoneylineSplit(p2, ml2, db2.history.length > 0);
-        for (const [p, db, ml, stored, mlSrc] of [[p1, db1, ml1, sp, mlSrc1], [p2, db2, ml2, other, mlSrc2]]) {
+        for (const [p, db, ml, stored, mlSrc, oppMl] of [[p1, db1, ml1, sp, mlSrc1, ml2], [p2, db2, ml2, other, mlSrc2, ml1]]) {
           const app = appCal && appCal.events >= 3 ? P.calibrateToBooks(p, appCal) : p;
           const mine = cardRows.filter(r => norm(r.fighter) === norm(p.fighter));
           for (const st of STATS) {
@@ -218,7 +223,7 @@ function stageDist() {
             if (!Number.isFinite(posted)) continue;
             const storedLine = stored && stored[st.k] && Number.isFinite(stored[st.k].line) ? stored[st.k].line : null;
             rows.push({ ev: ev.event, day, f: p.fighter, stat: st.label, raw: x.line, app: app[st.k].line, posted,
-              stored: storedLine, storedVer: stored && stored.modelVersion, hist: db.history.length, rounds, ml, mlSrc,
+              stored: storedLine, storedVer: stored && stored.modelVersion, hist: db.history.length, rounds, ml, mlSrc, pWin: ml != null ? (oppMl != null ? P.impliedWinProb(ml) / (P.impliedWinProb(ml) + P.impliedWinProb(oppMl)) : P.impliedWinProb(ml)) : null,
               cached: caches.has(norm(p.fighter)), why: x.reasons || [] });
           }
         }
@@ -308,6 +313,62 @@ function stageDist() {
       console.log(`    held out ${c.slice(0, 36).padEnd(36)} picked K ${pick.g.h}/cap ${pick.g.c}  MAE ${mae(a).toFixed(2)} vs live ${mae(b).toFixed(2)} (n=${a.length})`);
     }
     console.log(`  held-out priced rows: MAE ${mae(held).toFixed(2)} vs live ${mae(heldBase).toFixed(2)}; better on ${better}, worse on ${worse} of ${cs.length} cards`);
+  }
+  if (argv.includes('--sweep-other')) {
+    // Post-hoc what-ifs for SS / R1 SS / TD on the replayed raw line, re-calibrated
+    // leave-one-card-out exactly like LOO above:
+    //   price: line × (1 + m × (p − 0.5)), p = pair-normalised win probability
+    //   5R:    5-round lines × f
+    // K is picked on nine cards and scored on the tenth.
+    const m = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN;
+    const evalRows = (R, fn) => {
+      const adj = R.map(r => ({ r, v: fn(r) }));
+      const out = [];
+      for (const a of adj) {
+        const o = adj.filter(q => q.r.ev !== a.r.ev);
+        const off = o.length >= 15 ? o.reduce((s2, q) => s2 + (q.v - q.r.posted), 0) / o.length : 0;
+        out.push({ r: a.r, e: (Math.round(a.v - off - 0.5) + 0.5) - a.r.posted });
+      }
+      return out;
+    };
+    const GRIDS = {
+      'SS': { m: [0, 0.1, 0.2, 0.3, 0.4, 0.6], f: [0.8, 0.85, 0.9, 0.95, 1.0, 1.05] },
+      'R1 SS': { m: [0, 0.1, 0.2, 0.3, 0.4, 0.6], f: [0.85, 0.9, 0.95, 1.0, 1.05, 1.1] },
+      'TD': { m: [0, 0.2, 0.4, 0.6, 0.8], f: [0.8, 0.9, 1.0, 1.1] },
+    };
+    for (const [stat, g] of Object.entries(GRIDS)) {
+      const R = rows.filter(r => r.stat === stat);
+      if (!R.length) continue;
+      const res = [];
+      for (const mm of g.m) for (const ff of g.f) {
+        const out = evalRows(R, r => r.raw * (1 + (r.pWin != null ? mm * (r.pWin - 0.5) : 0)) * (r.rounds === 5 ? ff : 1));
+        res.push({ mm, ff, out });
+      }
+      const summ = out => {
+        const e = out.map(x => x.e);
+        const fav = out.filter(x => x.r.pWin != null && x.r.pWin >= 0.6).map(x => x.e), dog = out.filter(x => x.r.pWin != null && x.r.pWin <= 0.4).map(x => x.e);
+        const r5 = out.filter(x => x.r.rounds === 5).map(x => x.e);
+        return `MAE ${mae(e).toFixed(2).padStart(6)}  fav ${m(fav).toFixed(2).padStart(6)} dog ${m(dog).toFixed(2).padStart(6)}  5R MAE ${mae(r5).toFixed(2).padStart(6)} bias ${m(r5).toFixed(2).padStart(6)}`;
+      };
+      console.log(`\n== ${stat} what-ifs (n=${R.length}, priced ${R.filter(r => r.pWin != null).length}, 5R ${R.filter(r => r.rounds === 5).length}) ==`);
+      const base = res.find(x => x.mm === 0 && x.ff === 1);
+      console.log(`  today            ${summ(base.out)}`);
+      const sorted = [...res].sort((a, b) => mae(a.out.map(x => x.e)) - mae(b.out.map(x => x.e)));
+      for (const x of sorted.slice(0, 6)) console.log(`  m=${String(x.mm).padEnd(4)} 5R×${String(x.ff).padEnd(5)} ${summ(x.out)}`);
+      for (const mm of g.m) { const x = res.find(y => y.mm === mm && y.ff === 1); console.log(`  price only m=${String(mm).padEnd(4)} ${summ(x.out)}`); }
+      for (const ff of g.f) { const x = res.find(y => y.mm === 0 && y.ff === ff); console.log(`  5R only ×${String(ff).padEnd(5)}   ${summ(x.out)}`); }
+      const cs = [...new Set(R.map(r => r.ev))];
+      let held = [], hb = [], better = 0, worse = 0;
+      for (const c of cs) {
+        const pick = res.map(x => ({ x, v: mae(x.out.filter(y => y.r.ev !== c).map(y => y.e)) })).sort((a, b) => a.v - b.v)[0].x;
+        const a = pick.out.filter(y => y.r.ev === c).map(y => y.e), b = base.out.filter(y => y.r.ev === c).map(y => y.e);
+        if (!a.length) continue;
+        held.push(...a); hb.push(...b);
+        if (mae(a) < mae(b) - 0.05) better++; else if (mae(a) > mae(b) + 0.05) worse++;
+        console.log(`    held out ${c.slice(0, 34).padEnd(34)} picked m ${pick.mm} 5R×${pick.ff}  MAE ${mae(a).toFixed(2)} vs today ${mae(b).toFixed(2)} (n=${a.length})`);
+      }
+      console.log(`  held-out: MAE ${mae(held).toFixed(2)} vs today ${mae(hb).toFixed(2)}; better on ${better}, worse on ${worse} of ${cs.length} cards`);
+    }
   }
   if (WHY) {
     console.log(`\n== reasons for the ${WHY.n} worst ${WHY.stat} misses (RAW) ==`);

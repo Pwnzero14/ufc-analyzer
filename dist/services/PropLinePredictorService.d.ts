@@ -213,6 +213,24 @@ export declare class PropLinePredictorService {
     static readonly FP_ML_SHADE_CAP = 25;
     static impliedWinProb(ml: number): number;
     static applyMoneylineShade(pred: PropPrediction, moneyline: number | null | undefined, opponentMoneyline: number | null | undefined, historyCount: number): PropPrediction;
+    /**
+     * MODEL v60 (2026-09-29) — SS and R1 SS take the price and the fight length the way
+     * books do. Replaying the v59 model on 10 cards against posted lines (dev/replay_lines.js
+     * --sweep-other, backup 2026-09-29), both stats ran low on favourites and high on
+     * underdogs (SS −2.6 / +2.0, R1 SS −2.0 / +2.1), and 5-round lines ran high
+     * (SS +4.4, R1 SS +1.8). Scaling the line by (1 + m × (p − 0.5)), p the pair-normalised
+     * win probability, and 5-round lines by 0.9:
+     *     SS     MAE 9.02 → 8.55 (5R 14.3 → 12.8), held out a card at a time 8.78, better on 6 of 10
+     *     R1 SS  MAE 3.72 → 3.27, held out 3.34, better on 8 of 9
+     * A favourite lands more strikes and fights longer; an underdog gets finished sooner.
+     * TD showed no price or length pattern (held out it only got worse), so it is untouched.
+     * Multiplicative rather than FP's additive K because SS lines run from ~10 to ~100.
+     */
+    static readonly SS_ML_SCALE = 0.3;
+    static readonly SS_R1_ML_SCALE = 0.6;
+    static readonly SS_FIVE_ROUND_SCALE = 0.9;
+    static readonly SS_R1_FIVE_ROUND_SCALE = 0.9;
+    static applyStrikeShape(pred: PropPrediction, moneyline: number | null | undefined, opponentMoneyline: number | null | undefined, scheduledRounds: number): PropPrediction;
     static computeBookPriorFP(archive: PropArchiveRecord[], fighter: string): {
         median: number;
         sampleCount: number;
