@@ -2,7 +2,7 @@
 // lines books posted. Stored predictions come from whatever model version was live that
 // week (v15..v58), so they cannot say how the current model does; this can.
 //
-//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--trends] [--why FP 10]
+//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--trends] [--why FP 10] [--sweep-fp-ml]
 //
 // Reads the newest ~/Downloads/ufc-storage-backup-*.json unless a path is given. The
 // predictor code is taken from the compiled dist/ at --ref (default
@@ -140,6 +140,34 @@ function stageDist() {
   try { appCal = P.bookCalibration(s.prop_predictions_v1 || [], archive); } catch { appCal = null; }
   const realNow = Date.now;
 
+  // Moneylines for past cards: the stored prediction, the learning log, then the board
+  // snapshots (an exact candidate price, else the band its moneyline:* tag names).
+  const BAND_ML = { heavy_favorite: -350, favorite: -170, pickem: -110, underdog: 160, heavy_underdog: 300 };
+  const mlBook = [];   // { key: event prefix, f: fighter, ml, src }
+  const addMl = (event, fighter, ml, src) => { if (event && fighter && Number.isFinite(Number(ml)) && Number(ml) !== 0) mlBook.push({ key: norm(event).slice(0, 20), f: norm(fighter), ml: Number(ml), src }); };
+  for (const ev of s.prop_predictions_v1 || []) for (const p of ev.predictions || []) addMl(ev.event, p.fighter, p.moneyline, 'pred');
+  for (const ev of s.prop_predictor_learning_log_v1 || []) for (const p of ev.predictions || []) addMl(ev.event, p.fighter, p.moneyline, 'log');
+  for (const store of [s.best_picks_snapshots_v1, s.ai_lean_snapshots_v1]) {
+    const list = Array.isArray(store) ? store : Object.values(store || {});
+    for (const snap of list) {
+      if (!snap || typeof snap !== 'object') continue;
+      for (const c of [...(snap.candidates || []), ...(snap.picks || [])]) {
+        const f = c && (c.fighter || c.name);
+        if (!f) continue;
+        if (Number.isFinite(Number(c.moneyline)) && c.moneyline !== null) addMl(snap.event, f, c.moneyline, 'snap');
+        const t = (c.memoryTags || []).find(x => typeof x === 'string' && x.startsWith('moneyline:'));
+        if (t && BAND_ML[t.slice(10)] != null) addMl(snap.event, f, BAND_ML[t.slice(10)], 'band');
+      }
+    }
+  }
+  const SRC_RANK = { pred: 0, log: 1, snap: 2, band: 3 };
+  const mlFor = (event, fighter) => {
+    const key = norm(event).slice(0, 20), f = norm(fighter);
+    const hit = mlBook.filter(m => m.f === f && (m.key.includes(key) || key.includes(m.key))).sort((a, b) => SRC_RANK[a.src] - SRC_RANK[b.src])[0];
+    return hit ? hit : null;
+  };
+
+  function replay() {
   const rows = [];
   for (const ev of s.prop_predictions_v1 || []) {
     const key = norm(ev.event).slice(0, 20);
@@ -164,7 +192,10 @@ function stageDist() {
         const t1 = USE_TRENDS ? P.findTrend(trends, f1) : null, t2 = USE_TRENDS ? P.findTrend(trends, f2) : null;
         let p1 = P.predictFighter(f1, f2, db1, db2, rounds, weights, t1, sp.weightClass || null, P.computeBookPriorFP(before, f1), null, null);
         let p2 = P.predictFighter(f2, f1, db2, db1, rounds, weights, t2, sp.weightClass || other.weightClass || null, P.computeBookPriorFP(before, f2), null, null);
-        const ml1 = Number.isFinite(sp.moneyline) ? sp.moneyline : null, ml2 = Number.isFinite(other.moneyline) ? other.moneyline : null;
+        const m1 = mlFor(ev.event, f1), m2 = mlFor(ev.event, f2);
+        // One side priced: give the other the mirror price so the pair still normalises.
+        const ml1 = m1 ? m1.ml : m2 ? -m2.ml : null, ml2 = m2 ? m2.ml : m1 ? -m1.ml : null;
+        const mlSrc1 = m1 ? m1.src : m2 ? 'mirror' : null, mlSrc2 = m2 ? m2.src : m1 ? 'mirror' : null;
         p1 = P.applyMoneylineShade(p1, ml1, ml2, db1.history.length);
         p2 = P.applyMoneylineShade(p2, ml2, ml1, db2.history.length);
         for (const [p, name] of [[p1, f1], [p2, f2]]) {
@@ -174,7 +205,7 @@ function stageDist() {
         }
         p1 = P.applyDebutMoneylineSplit(p1, ml1, db1.history.length > 0);
         p2 = P.applyDebutMoneylineSplit(p2, ml2, db2.history.length > 0);
-        for (const [p, db, ml, stored] of [[p1, db1, ml1, sp], [p2, db2, ml2, other]]) {
+        for (const [p, db, ml, stored, mlSrc] of [[p1, db1, ml1, sp, mlSrc1], [p2, db2, ml2, other, mlSrc2]]) {
           const app = appCal && appCal.events >= 3 ? P.calibrateToBooks(p, appCal) : p;
           const mine = cardRows.filter(r => norm(r.fighter) === norm(p.fighter));
           for (const st of STATS) {
@@ -187,13 +218,16 @@ function stageDist() {
             if (!Number.isFinite(posted)) continue;
             const storedLine = stored && stored[st.k] && Number.isFinite(stored[st.k].line) ? stored[st.k].line : null;
             rows.push({ ev: ev.event, day, f: p.fighter, stat: st.label, raw: x.line, app: app[st.k].line, posted,
-              stored: storedLine, storedVer: stored && stored.modelVersion, hist: db.history.length, rounds, ml,
+              stored: storedLine, storedVer: stored && stored.modelVersion, hist: db.history.length, rounds, ml, mlSrc,
               cached: caches.has(norm(p.fighter)), why: x.reasons || [] });
           }
         }
       }
     } finally { Date.now = realNow; }
   }
+  return rows;
+  }
+  const rows = replay();
 
   // LOO: per-stat offset = mean(raw - posted) on the OTHER cards, snapped to .5.
   const cards = [...new Set(rows.map(r => r.ev))];
@@ -233,6 +267,44 @@ function stageDist() {
     for (const r of [...R].sort((a, b) => Math.abs(b.loo - b.posted) - Math.abs(a.loo - a.posted)).slice(0, 8)) {
       console.log(`    ${r.f.padEnd(24)} raw ${String(r.raw).padStart(6)} loo ${String(r.loo).padStart(6)} posted ${String(r.posted).padStart(6)}  hist ${r.hist}  ${r.rounds}R ml ${r.ml ?? '—'}  ${r.ev.slice(0, 30)}`);
     }
+  }
+  if (argv.includes('--sweep-fp-ml')) {
+    // FP moneyline shade strength: K (history) / K (debut) / cap. Held out a card at a
+    // time: K is picked on the other cards (by LOO-calibrated MAE) and scored on this one.
+    const base = { h: P.FP_ML_SHADE_K_HISTORY, d: P.FP_ML_SHADE_K_DEBUT, c: P.FP_ML_SHADE_CAP };
+    const grid = [];
+    for (const h of [0, 20, 30, 40, 50, 60, 75]) for (const c of [15, 25, 35]) grid.push({ h, d: Math.max(h, 50) + (h > 50 ? 0 : 0), c });
+    const fpOf = rs => rs.filter(r => r.stat === 'FP');
+    const withLoo = rs => { const cs = [...new Set(rs.map(r => r.ev))]; for (const r of rs) { const o = rs.filter(q => q.ev !== r.ev); const off = o.length >= 15 ? o.reduce((a, q) => a + (q.raw - q.posted), 0) / o.length : 0; r.loo = Math.round(r.raw - off - 0.5) + 0.5; } return cs; };
+    const res = [];
+    for (const g of grid) {
+      P.FP_ML_SHADE_K_HISTORY = g.h; P.FP_ML_SHADE_K_DEBUT = g.d; P.FP_ML_SHADE_CAP = g.c;
+      const rs = fpOf(replay()); withLoo(rs); res.push({ g, rs });
+    }
+    P.FP_ML_SHADE_K_HISTORY = base.h; P.FP_ML_SHADE_K_DEBUT = base.d; P.FP_ML_SHADE_CAP = base.c;
+    const priced = r => r.ml != null;
+    const m = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN;
+    console.log(`\n== FP moneyline shade sweep (live: K ${base.h}/${base.d}, cap ${base.c}) ==`);
+    const src = {}; for (const r of res[0].rs) src[r.mlSrc || 'none'] = (src[r.mlSrc || 'none'] || 0) + 1;
+    console.log(`  FP rows by price source: ${Object.entries(src).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    console.log('  K hist/debut  cap |  priced rows: MAE   bias  fav-dog gap |  all rows MAE (LOO cal)');
+    for (const { g, rs } of res) {
+      const pr = rs.filter(priced);
+      const fav = pr.filter(r => r.ml <= -150).map(r => r.loo - r.posted), dog = pr.filter(r => r.ml >= 150).map(r => r.loo - r.posted);
+      console.log(`  ${String(g.h).padStart(3)}/${String(g.d).padEnd(3)}    ${String(g.c).padStart(3)} |  n=${pr.length} ${mae(pr.map(r => r.loo - r.posted)).toFixed(2).padStart(6)} ${bias(pr.map(r => r.loo - r.posted)).toFixed(2).padStart(6)} ${(m(fav) - m(dog)).toFixed(1).padStart(6)} (${fav.length}/${dog.length}) |  ${mae(rs.map(r => r.loo - r.posted)).toFixed(2)}`);
+    }
+    const cs = [...new Set(res[0].rs.map(r => r.ev))];
+    let held = [], heldBase = [], better = 0, worse = 0;
+    const baseRes = res.find(x => x.g.h === base.h && x.g.c === base.c) || res[0];
+    for (const c of cs) {
+      const pick = res.map(x => ({ x, v: mae(x.rs.filter(r => r.ev !== c && priced(r)).map(r => r.loo - r.posted)) })).sort((a, b) => a.v - b.v)[0].x;
+      const a = pick.rs.filter(r => r.ev === c && priced(r)).map(r => r.loo - r.posted), b = baseRes.rs.filter(r => r.ev === c && priced(r)).map(r => r.loo - r.posted);
+      if (!a.length) continue;
+      held.push(...a); heldBase.push(...b);
+      if (mae(a) < mae(b) - 0.05) better++; else if (mae(a) > mae(b) + 0.05) worse++;
+      console.log(`    held out ${c.slice(0, 36).padEnd(36)} picked K ${pick.g.h}/cap ${pick.g.c}  MAE ${mae(a).toFixed(2)} vs live ${mae(b).toFixed(2)} (n=${a.length})`);
+    }
+    console.log(`  held-out priced rows: MAE ${mae(held).toFixed(2)} vs live ${mae(heldBase).toFixed(2)}; better on ${better}, worse on ${worse} of ${cs.length} cards`);
   }
   if (WHY) {
     console.log(`\n== reasons for the ${WHY.n} worst ${WHY.stat} misses (RAW) ==`);
