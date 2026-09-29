@@ -31058,6 +31058,11 @@ button.ls-cell-val.plat-draftkings_sportsbook:hover { box-shadow: 0 0 0 1px rgba
   box-shadow: 0 2px 10px -2px var(--accent);
 }
 .pred-gen:hover { filter: brightness(1.12); }
+/* Generate running: stays lit (never greyed) with a slow pulse, and the label
+   counts fighters as they load, so a working run never reads as a dead button. */
+#predictorGenerateBtn.is-running { cursor: progress; opacity: 1 !important; animation: predGenPulse 1.6s ease-in-out infinite; font-variant-numeric: tabular-nums; }
+@keyframes predGenPulse { 0%, 100% { box-shadow: 0 2px 10px -2px var(--accent); } 50% { box-shadow: 0 0 18px 1px var(--accent); } }
+@media (prefers-reduced-motion: reduce) { #predictorGenerateBtn.is-running { animation: none; } }
 .pred-age { font-size: 10px; color: var(--text4); font-family: 'JetBrains Mono', monospace; }
 
 .pred-sortbar { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }

@@ -1657,7 +1657,12 @@ async function loadCardResultStamps() {
     _cardResultStamps = map;
     return map;
 }
+const _ufcstatsOutcome = new Map();
+// A copy with some fight pages missing is kept only this long, so the next read
+// fills the gaps instead of serving holes for a day.
+const UFCSTATS_PARTIAL_TTL_MS = 20 * 60 * 1000;
 async function fetchFromUFCStats(name) {
+    const outcomeKey = name.trim().toLowerCase();
     const aliased = UFCSTATS_NAME_ALIASES[name.trim().toLowerCase()];
     if (aliased && aliased !== name) {
         debugLog(`Alias: ${name} → ${aliased}`);
@@ -1666,7 +1671,9 @@ async function fetchFromUFCStats(name) {
     const cacheKey = `ufcstats_v51_${name.toLowerCase().replace(/\s+/g, '_')}`;
     if (typeof chrome !== 'undefined' && chrome.storage) {
         const cached = await storageGet([cacheKey]);
-        if (cached[cacheKey] && (Date.now() - cached[cacheKey].fetchedAt < ufcstatsCacheTtlMs(name))) {
+        const hit = cached[cacheKey];
+        const hitTtl = hit?.partial ? UFCSTATS_PARTIAL_TTL_MS : ufcstatsCacheTtlMs(name);
+        if (hit && (Date.now() - hit.fetchedAt < hitTtl)) {
             // Within the TTL, but did this fighter compete since we cached them?
             const stamp = (await loadCardResultStamps()).get((normalizeName(name) || name).toLowerCase());
             if (stamp && cached[cacheKey].fetchedAt < stamp.resultsAt) {
@@ -1674,7 +1681,8 @@ async function fetchFromUFCStats(name) {
             }
             else {
                 debugLog(`Cache hit: ${name}`);
-                return cached[cacheKey];
+                _ufcstatsOutcome.set(outcomeKey, hit.partial ? 'partial' : 'ok');
+                return hit;
             }
         }
     }
@@ -1819,11 +1827,15 @@ async function fetchFromUFCStats(name) {
         }
         if (!detailUrl) {
             debugLog(`✗ NOT FOUND: ${name}`);
+            // An alpha page that never loaded is a fetch failure, not a missing fighter.
+            const pagesLoaded = candidates.every(c => pageCache[c.char] != null);
+            _ufcstatsOutcome.set(outcomeKey, pinnedId || pagesLoaded ? 'not_found' : 'failed');
             return null;
         }
         const detailHtml = await ufcstatsFetchText(detailUrl);
         if (!detailHtml) {
             debugLog(`Detail fetch failed for ${name}`);
+            _ufcstatsOutcome.set(outcomeKey, 'failed');
             return null;
         }
         const careerStats = parseCareerStats(detailHtml);
@@ -1834,6 +1846,7 @@ async function fetchFromUFCStats(name) {
         // Fetch all fight detail pages in parallel batches of 5
         const BATCH_SIZE = 5;
         const fightHistory = new Array(fightLinks.length);
+        let failedFights = 0;
         for (let b = 0; b < fightLinks.length; b += BATCH_SIZE) {
             const batch = fightLinks.slice(b, b + BATCH_SIZE);
             const results = await Promise.allSettled(batch.map(async (fight) => {
@@ -1858,17 +1871,22 @@ async function fetchFromUFCStats(name) {
                 else {
                     debugLog(`  fight fetch error ${fight.fightUrl}: ${settled.reason.message}`);
                     fightHistory[idx] = { ...fight, fightUrl: undefined };
+                    failedFights++;
                 }
             }
         }
         const result = { name, fetchedAt: Date.now(), careerStats, fightHistory, detailUrl };
+        if (failedFights > 0)
+            result.partial = true;
         if (typeof chrome !== 'undefined' && chrome.storage)
             chrome.storage.local.set({ [cacheKey]: result });
-        debugLog(`✓ ${name}: stored ${fightHistory.length} fights with stats`);
+        debugLog(`✓ ${name}: stored ${fightHistory.length} fights with stats${failedFights ? ` (${failedFights} fight page(s) failed — short cache)` : ''}`);
+        _ufcstatsOutcome.set(outcomeKey, failedFights > 0 ? 'partial' : 'ok');
         return result;
     }
     catch (e) {
         debugLog(`✗ ERROR ${name}: ${e.name}: ${e.message}`);
+        _ufcstatsOutcome.set(outcomeKey, 'failed');
         return null;
     }
 }
@@ -16708,15 +16726,87 @@ let _cachedLearningLog = null;
 // archive. Loaded alongside the predictions so the board can show a FAIR line
 // next to the posted one. See computeMarketFpShift for the measurement.
 let _marketFpShift = null;
+let _predGenRun = null;
+let _predGenState = null;
+const PRED_GEN_IDLE_LABEL = '⚡ Generate Predictions';
+function predGenButtonLabel() {
+    const st = _predGenState;
+    if (!st)
+        return PRED_GEN_IDLE_LABEL;
+    return st.total > 0 ? `⏳ ${st.label} ${st.done}/${st.total}` : `⏳ ${st.label}`;
+}
+function paintPredGenButtons() {
+    const running = _predGenRun != null;
+    document.querySelectorAll('#predictorGenerateBtn').forEach(btn => {
+        btn.disabled = running;
+        btn.classList.toggle('is-running', running);
+        btn.textContent = predGenButtonLabel();
+    });
+}
+function setPredGenState(label, done = 0, total = 0) {
+    _predGenState = { label, done, total };
+    paintPredGenButtons();
+}
+function startGeneratePredictions(container) {
+    if (_predGenRun)
+        return;
+    setPredGenState('Finding upcoming card...');
+    _predGenRun = generatePredictions(container)
+        .catch(err => { showToast('Prediction error — ' + (err instanceof Error ? err.message : String(err))); })
+        .finally(() => { _predGenRun = null; _predGenState = null; paintPredGenButtons(); });
+    paintPredGenButtons();
+}
 async function generatePredictions(container) {
-    // Always force-refresh to get the nearest upcoming event (not a stale cached card)
-    showToast('Fetching upcoming card...');
-    await syncUpcomingCardContext(true);
+    // Always force-refresh to get the nearest upcoming event (not a stale cached card).
+    // The background fetch walks several UFCStats pages and gives up on the first one
+    // that fails, so a rate-limited moment reads as "no card". Retry before believing it.
+    for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+            setPredGenState(`Retrying card lookup (${attempt + 1}/3)...`);
+            await new Promise(r => setTimeout(r, 2000 * attempt));
+        }
+        await syncUpcomingCardContext(true);
+        if (upcomingCardPairs.length)
+            break;
+    }
     if (!upcomingCardPairs.length) {
-        showToast('No upcoming card detected — no events found on UFCStats');
+        showToast('No upcoming card found — UFCStats did not return an upcoming event after 3 tries. Check that ufcstats.com loads, then click again.');
         return;
     }
-    showToast(`Generating predictions for ${upcomingCardPairs.length} fights...`);
+    // Load every fighter up front, a few at a time (ufcstats-fetch caps the requests
+    // in flight either way), then retry the ones that failed or came back with fight
+    // pages missing. Building starts only once the data is as complete as it will get.
+    const cardNames = [...new Set(upcomingCardPairs.flatMap(p => [p.f1, p.f2]))];
+    const statsByName = new Map();
+    const needsRetry = (n) => {
+        const o = _ufcstatsOutcome.get(n.trim().toLowerCase());
+        return o === 'failed' || o === 'partial';
+    };
+    const loadAll = async (names, label) => {
+        let done = 0;
+        setPredGenState(label, 0, names.length);
+        const queue = [...names];
+        const worker = async () => {
+            for (let n = queue.shift(); n != null; n = queue.shift()) {
+                statsByName.set(n, await fetchFromUFCStats(n));
+                setPredGenState(label, ++done, names.length);
+            }
+        };
+        await Promise.all([worker(), worker(), worker()]);
+    };
+    await loadAll(cardNames, 'Loading fighters');
+    for (let round = 1; round <= 2; round++) {
+        const retry = cardNames.filter(needsRetry);
+        if (!retry.length)
+            break;
+        debugLog(`Generate: retrying ${retry.length} fighter(s) — ${retry.join(', ')}`);
+        setPredGenState(`UFCStats is busy, retrying ${retry.length}`);
+        await new Promise(r => setTimeout(r, 4000 * round));
+        await loadAll(retry, `Retrying fighters (${round}/2)`);
+    }
+    const stillFailed = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'failed');
+    const stillPartial = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'partial');
+    setPredGenState('Building predictions...');
     const weights = await PropLinePredictorService.getWeights();
     // Load prop archive once — used for per-fighter bookmaker FP priors.
     const archiveRaw = await new Promise(res => chrome.storage.local.get(['prop_archive_v1'], res));
@@ -16754,11 +16844,9 @@ async function generatePredictions(container) {
     for (const pair of upcomingCardPairs) {
         const isMainEvent = headliner != null && headliner.f1 === pair.f1 && headliner.f2 === pair.f2;
         const rounds = isMainEvent ? 5 : 3;
-        // Fetch UFCStats data for both fighters (uses 24h cache)
-        const [f1Stats, f2Stats] = await Promise.all([
-            fetchFromUFCStats(pair.f1),
-            fetchFromUFCStats(pair.f2),
-        ]);
+        // Loaded (and retried) above.
+        const f1Stats = statsByName.get(pair.f1) ?? null;
+        const f2Stats = statsByName.get(pair.f2) ?? null;
         const f1DB = buildFighterDB(pair.f1, f1Stats);
         const f2DB = buildFighterDB(pair.f2, f2Stats);
         const f1Trend = PropLinePredictorService.findTrend(trends, pair.f1);
@@ -16874,8 +16962,20 @@ async function generatePredictions(container) {
         existing.push(predEvent);
     await PropLinePredictorService.savePredictions(existing);
     _cachedPredictions = null;
-    showToast(`✓ ${predictions.length} predictions generated for ${eventName}`);
-    void renderArchivePanel(container);
+    // Only speak up about what genuinely would not load, and say who.
+    const listNames = (xs) => xs.length <= 4 ? xs.join(', ') : `${xs.slice(0, 4).join(', ')} +${xs.length - 4} more`;
+    if (stillFailed.length) {
+        showToast(`✓ ${predictions.length} predictions for ${eventName}, but UFCStats would not load ${listNames(stillFailed)}, so those lines have no fight history behind them. Click Generate again to retry them.`);
+    }
+    else if (stillPartial.length) {
+        showToast(`✓ ${predictions.length} predictions for ${eventName}. A few past fights for ${listNames(stillPartial)} did not load; clicking Generate again fills them in.`);
+    }
+    else {
+        showToast(`✓ ${predictions.length} predictions generated for ${eventName}`);
+    }
+    // Moved to another tab while it ran: the saved board shows next time Archive opens.
+    if (currentView === 'archive')
+        void renderArchivePanel(container);
 }
 function renderPredictionsHtml(archiveRows, cSec, 
 // E1: the current card's placed legs, PASSED IN by the archive panel from
@@ -23913,22 +24013,12 @@ Save anyway?`))
         });
     });
     // Predictor: Generate Predictions button
+    // The run's state lives outside the panel (see startGeneratePredictions), so a
+    // re-render mid-run redraws the button as busy instead of as a fresh one.
     container.querySelectorAll('#predictorGenerateBtn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            btn.disabled = true;
-            btn.textContent = '⏳ Fetching fighter data...';
-            try {
-                await generatePredictions(container);
-            }
-            catch (err) {
-                showToast('Prediction error — ' + (err instanceof Error ? err.message : String(err)));
-            }
-            finally {
-                btn.disabled = false;
-                btn.textContent = '⚡ Generate Predictions';
-            }
-        });
+        btn.addEventListener('click', () => startGeneratePredictions(container));
     });
+    paintPredGenButtons();
     // Predictor: Run Learning Cycle button
     container.querySelector('#predictorLearnBtn')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;
