@@ -60,6 +60,7 @@ for (const ev of s.prop_predictions_v1 || []) {
         rounds: p.scheduledRounds || 3, ml: Number.isFinite(p.moneyline) ? p.moneyline : null,
         rate: out ? Number(out[2] || out[1]) : null, bookPrior: /Book prior/.test(why),
         trend: trend ? Math.abs(Number(trend[1])) : 0, noHistory: /No history/i.test(why),
+        anchored: /Anchored to market/.test(why),
       });
     }
   }
@@ -74,6 +75,7 @@ for (const st of STATS) {
   console.log(`\n== ${st.label} ==`);
   const splits = [
     ['all', R],
+    ['generated before lines', R.filter(r => !r.anchored)], ['anchored to posted line', R.filter(r => r.anchored)],
     ['3 rounds', R.filter(r => r.rounds === 3)], ['5 rounds', R.filter(r => r.rounds === 5)],
     ['fav (ml <= -200)', R.filter(r => r.ml != null && r.ml <= -200)],
     ['slight fav/dog', R.filter(r => r.ml != null && r.ml > -200 && r.ml < 200)],
