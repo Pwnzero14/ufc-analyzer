@@ -48164,6 +48164,8 @@ html::before {
    half ("+18% health · avg 64%" with no legs above it). Two shadow layers on
    top of its own two: a solid --bg band filling the gap above, and a short
    --bg fade below so cards emerge from a soft edge instead of a cut.
+   The fade is ~60px (491): at 22px a card half under the slip still showed
+   its lower half as a cut-off fragment on the live board (09-30 13:44).
    Both need !important: "Parlay builder" (~21176) sets its box-shadow AND its
    background shorthand with !important — the shorthand also resets
    background-color, so 489's solid fill under the gradient never applied
@@ -48175,7 +48177,8 @@ html::before {
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.06),
       0 -10px 0 0 var(--bg, #070a14),
-      0 22px 14px -2px var(--bg, #070a14),
+      0 20px 10px 0 var(--bg, #070a14),
+      0 52px 34px -6px color-mix(in srgb, var(--bg, #070a14) 88%, transparent),
       0 16px 48px rgba(0, 0, 0, 0.4) !important;
   }
 }
