@@ -10,7 +10,9 @@
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
 const fs = require('fs');
-const html = require('./fixture.js');
+// FIXTURE=parlay VIEW=parlaylab renders dev/bp-fixture/parlay.js on Parlay Lab.
+const html = require(process.env.FIXTURE ? `./${process.env.FIXTURE}.js` : './fixture.js');
+const VIEW = process.env.VIEW || 'bestpicks';
 const [out, cssFile, w] = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch();
@@ -18,11 +20,11 @@ const [out, cssFile, w] = process.argv.slice(2);
   p.on('pageerror', () => {});
   await p.goto('http://localhost:8123/analyzer.html', { waitUntil: 'load' });
   await p.waitForTimeout(2500);
-  await p.evaluate(() => (document.querySelector('.tab-btn[data-view="bestpicks"]') || {}).click?.());
+  await p.evaluate((v) => (document.querySelector(`.tab-btn[data-view="${v}"]`) || {}).click?.(), VIEW);
   await p.waitForTimeout(800);
   const css = cssFile ? fs.readFileSync(cssFile, 'utf8') : '';
-  await p.evaluate(({ html, css }) => {
-    document.body.classList.add('bp-compact');
+  await p.evaluate(({ html, css, VIEW }) => {
+    if (VIEW === 'bestpicks') document.body.classList.add('bp-compact');
     const c = document.getElementById('cardContainer');
     c.innerHTML = html;
     // The app re-renders #cardContainer on its own timers (484's pre-line card,
@@ -36,10 +38,10 @@ const [out, cssFile, w] = process.argv.slice(2);
     document.head.appendChild(pin);
     if (css) { const s = document.createElement('style'); s.id = 'g460'; s.textContent = css; document.head.appendChild(s); }
     document.querySelectorAll('.best-pick-row').forEach(r => r.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} }));
-  }, { html, css });
+  }, { html, css, VIEW });
   await p.waitForTimeout(1500);
   await p.evaluate(() => document.querySelectorAll('*').forEach(e => e.getAnimations && e.getAnimations().forEach(a => { try { a.finish(); } catch {} })));
-  const m = await p.evaluate(() => {
+  const m = VIEW !== 'bestpicks' ? null : await p.evaluate(() => {
     const secs = [...document.querySelectorAll('.best-picks-grid > .best-picks-section')];
     const hdr = secs.map(s => Math.round(s.querySelector('.best-picks-header').getBoundingClientRect().height));
     const firstRowTop = secs.map(s => Math.round(s.querySelector('.best-pick-row').getBoundingClientRect().top));
@@ -49,9 +51,8 @@ const [out, cssFile, w] = process.argv.slice(2);
     const hidden = rows.map(r => { const m = r.querySelector('.best-pick-meta'); const mr = m.getBoundingClientRect().right; return [...m.children].filter(c => c.getBoundingClientRect().left >= mr - 2).length; });
     return { hdr, firstRowTop, rowH: [Math.min(...rowH), Math.max(...rowH)], metaLineMax: Math.max(...metaLines), hiddenChips: hidden.reduce((a, b) => a + b, 0) };
   });
-  console.log(JSON.stringify(m));
+  if (m) console.log(JSON.stringify(m));
   if (process.env.PROBE) console.log(await p.evaluate(process.env.PROBE));
-  const g = await p.$('#cardContainer');
-  await g.screenshot({ path: out });
+  if (out !== '/dev/null') await (await p.$('#cardContainer')).screenshot({ path: out });
   await b.close();
 })();
