@@ -34,6 +34,9 @@ const extraPool = [
 ];
 const factorsHtml = '<div class="bp-factors"><span class="bp-factor bp-factor-sup">✓ Volume</span><span class="bp-factor bp-factor-sup">✓ Opponent</span><span class="bp-factor bp-factor-opp">✗ Duration</span></div>';
 
+// ALL_ONLY=1: every pick placeable on UD only, as on the 09-29 card; renders
+// what the 488 builder does then (BOARD note, grid class, row chips kept).
+if (process.env.ALL_ONLY) [...O, ...U].forEach(r => { r.only = 'UD'; });
 const SHORT = { Pick6: 'P6', Underdog: 'UD', Betr: 'BTR', DK: 'DK' };
 [...O, ...U].forEach(r => { r.pl = SHORT[r.pl]; });
 function row(r, i, type) {
@@ -59,9 +62,10 @@ function row(r, i, type) {
   const assumed = r.assumed ? ' bp-assumed' : '';
   const recal = Math.abs(r.w - 60) >= 2 ? '<i class="bp-recal" title="x">&#8635;</i>' : '';
   return `<div class="best-pick-row tier-${t} ${typeClass}${evClass}" data-jump="${r.n}" data-fightkey="${[r.n, r.vs].sort().join('|').toLowerCase()}" title="Open fighter card">
+        <span class="bp-fx" aria-hidden="true"></span>
         <div class="best-pick-rank">#${i + 1}</div>
         <div class="bp-avatar"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${r.n}" alt="" /></div>
-        <div><div class="best-pick-name"><span class="bp-name-txt">${r.n}</span>${top}${vs}${extraHtml}</div><div class="best-pick-reason" title="x">${r.reason}</div>${factorsHtml}</div>
+        <div class="bp-main"><div class="best-pick-name"><span class="bp-name-txt">${r.n}</span>${top}${vs}${extraHtml}</div><div class="best-pick-reason" title="x">${r.reason}</div>${factorsHtml}</div>
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${r.src}" title="${type.toUpperCase()} · ${r.stat || 'FP'}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${r.stat || 'FP'}</i></span>
           <span class="best-pick-tier ${t}" title="x">${r.tier}</span>
@@ -93,6 +97,10 @@ function section(list, type) {
   let arch = type === 'over'
     ? '<div class="bph-archive"><span class="bph-arch down">▼ SS OVER · PICK6 33% <i>n=15</i></span><span class="bph-arch down">▼ TD OVER · DRAFTKINGS_SPORTSBOOK 33% <i>n=6</i></span><span class="bph-arch up thin">▲ TD OVER · PICK6 100% <i>n=3</i></span><span class="bph-arch down">▼ Fantasy OVER · PICK6 14% <i>n=14</i></span></div>'
     : '<div class="bph-archive"><span class="bph-arch up">▲ Fantasy UNDER · PICK6 86% <i>n=14</i></span><span class="bph-arch down thin">▼ TD UNDER · PICK6 0% <i>n=3</i></span></div>';
+  // ARCH_UNDER=none reproduces the pre-488 builder on a column with no archive
+  // notes (row #1 lands at nth-child(2)); ARCH_UNDER=empty is the 488 builder.
+  if (type === 'under' && process.env.ARCH_UNDER === 'none') arch = '';
+  if (type === 'under' && process.env.ARCH_UNDER === 'empty') arch = '<div class="bph-archive bph-archive-empty" aria-hidden="true"></div>';
   arch = arch.replace('DRAFTKINGS_SPORTSBOOK', 'DK').replace(/PICK6/g, 'P6').replace(/Fantasy /g, 'FP ');
   const icon = type === 'over' ? '▲' : '▼';
   const title = type === 'over' ? 'Best Overs' : 'Best Unders';
@@ -100,8 +108,8 @@ function section(list, type) {
 }
 
 const controls = `<div class="bp-controls"><span class="bpc-group bpc-chrome"><button class="bpc-btn bpc-focus" data-bp-focus="1">⚠ FOCUS</button><button class="bpc-btn bpc-compact on" data-bp-compact="1">⊟ COMPACT</button></span></div>`;
-const verdict = `<div class="bp-verdict bpv-strong"><span class="bpv-label">BOARD</span><span class="bpv-picks">16 picks</span><span class="bpv-conf">avg conf <b>69%</b></span><span class="bpv-ev pos">avg EV <b>+18.4%</b></span><span class="bpv-sep"></span><button class="bpv-flag" data-bp-flaggedonly="1">⚠ 4 need review</button><span class="bpv-neg">2 −EV</span><span class="bpv-inv">⇅ 1 inversion</span></div>`;
+const verdict = `<div class="bp-verdict bpv-strong"><span class="bpv-label">BOARD</span><span class="bpv-picks">16 picks</span><span class="bpv-conf">avg conf <b>69%</b></span><span class="bpv-ev pos">avg EV <b>+18.4%</b></span>${process.env.ALL_ONLY ? '<span class="bpv-only" title="x">⚑ all UD only</span>' : ''}<span class="bpv-sep"></span><button class="bpv-flag" data-bp-flaggedonly="1">⚠ 4 need review</button><span class="bpv-neg">2 −EV</span><span class="bpv-inv">⇅ 1 inversion</span></div>`;
 const nearMiss = `<div class="best-picks-section bp-nearmiss collapsed"><div class="best-picks-header bpnm-head"><span class="best-picks-title">Considered but cut</span><span class="best-picks-count">6</span><span class="bpnm-summary"><span class="bpnm-s">5 same-fight</span><span class="bpnm-s">1 below bar</span></span><span class="section-chevron">▼</span></div><div class="section-body"></div></div>`;
 const tray = `<div class="bp-slate-tray"><div class="bps-head"><span class="bps-title">MY SLATE</span><span class="bps-count">19 legs</span></div></div>`;
 
-module.exports = controls + verdict + `<div class="best-picks-grid">${section(O, 'over')}${section(U, 'under')}</div>` + nearMiss + tray;
+module.exports = controls + verdict + `<div class="best-picks-grid${process.env.ALL_ONLY ? ' bp-only-all' : ''}">${section(O, 'over')}${section(U, 'under')}</div>` + nearMiss + tray;
