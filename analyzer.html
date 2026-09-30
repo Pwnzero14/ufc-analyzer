@@ -48104,6 +48104,27 @@ html::before {
 @media (prefers-reduced-motion: reduce) {
   .empty-state :is(.empty-autofetch-btn, .empty-predict-btn):hover { transform: none; }
 }
+
+/* ═══ GLOW-UP 488 · BEST PICKS — one #1 look, one ONLY note ═══════════════
+   L1 Both columns' #1 rows look the same. Old #1 rules key on
+      .best-pick-row:nth-child(2), which only matched a column WITHOUT archive
+      chips (they sit between header and row #1). On the 09-29 board the unders
+      #1 took a bigger name, bigger avatar and a 👑 drawn over "#1" while the
+      overs #1 didn't. The builder now always emits the archive slot (empty
+      when there are no chips), so #1 is always nth-child(3) — the shape every
+      pass since 449 was built and approved on. The slot stays rendered: 454's
+      column brackets and grid texture hang off .bph-archive's pseudos, so a
+      chip-less column had lost those too. When the other column has chips it
+      holds their one-line height (21px measured), so the rows start level.
+   L2 A board where every pick has the same single placeable book says so once
+      in the BOARD strip ("⚑ all UD only") and hides the per-row chips (still
+      in the DOM with their tooltips). Mixed cards render as before. */
+.best-picks-grid:has(.bph-archive:not(.bph-archive-empty)) .bph-archive-empty { min-height: 21px; box-sizing: border-box; }
+.best-picks-grid.bp-only-all .best-pick-meta > .bp-onlybook { display: none; }
+.bpv-only {
+  font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 5px; cursor: help;
+  color: #ffd9a0; background: rgba(255,170,60,0.09); border: 1px solid rgba(255,170,60,0.30);
+}
 </style>
 </head>
 <body>

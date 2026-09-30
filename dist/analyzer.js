@@ -10863,6 +10863,9 @@ function renderBestPicks(container, renderSeq = 0) {
                 confidence: 0, tier: '', platform: '',
             };
         };
+        // GLOW-UP 488 — each row's single placeable book (or null), across both
+        // columns, so a card where EVERY pick is "⚑ UD ONLY" can say it once.
+        const bpOnlyAbbrs = [];
         function buildSection(fighters, type) {
             if (!fighters.length)
                 return '';
@@ -11104,6 +11107,7 @@ function renderBestPicks(container, renderSeq = 0) {
                     });
                 })();
                 const BOOK_ABBR = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK' };
+                bpOnlyAbbrs.push(placeableBooks.length === 1 ? BOOK_ABBR[placeableBooks[0]] : null);
                 const onlyBookTag = placeableBooks.length === 1
                     ? `<span class="bp-onlybook" title="This side is only placeable on ${BOOK_ABBR[placeableBooks[0]]} for this fighter — no alternative book to shop or fall back to if the line moves or fills">⚑ ${BOOK_ABBR[placeableBooks[0]]} ONLY</span>`
                     : '';
@@ -11538,8 +11542,17 @@ function renderBestPicks(container, renderSeq = 0) {
                     if (m)
                         seen.set(`${m.propType}|${m.lean}|${m.platform}|${m.dir}`, m);
                 }
+                // GLOW-UP 488 — an empty archive slot keeps the column's shape fixed.
+                // Old #1-pick rules (GLOW-UP 6 and after) select
+                // .best-pick-row:nth-child(2), i.e. "right after the header". A column
+                // WITH archive chips pushes #1 to nth-child(3), so those rules fired only
+                // on columns without them: one #1 got a bigger name, avatar and a crown
+                // drawn over "#1", the other didn't, week to week. Every Best Picks pass
+                // since 449 was built on the with-chips shape, so that is the one pinned.
+                // It is a real (empty) element, not hidden: 454's column brackets and
+                // grid texture are drawn by .bph-archive's own pseudo-elements.
                 if (!seen.size)
-                    return '';
+                    return '<div class="bph-archive bph-archive-empty" aria-hidden="true"></div>';
                 const chips = [...seen.values()].map(m => {
                     const thin = m.total < 5;
                     return `<span class="bph-arch ${m.dir === 'up' ? 'up' : 'down'}${thin ? ' thin' : ''}" title="Archive check: ${m.propType} ${m.lean}s on ${m.platform} hit ${m.pct}% across ${m.total} settled sample${m.total === 1 ? '' : 's'}, so model confidence was ${m.dir === 'up' ? 'boosted' : 'trimmed'} for those picks.${thin ? ' Thin sample — treat this adjustment as weak evidence.' : ''}">${m.dir === 'up' ? '▲' : '▼'} ${m.propType === 'Fantasy' ? 'FP' : m.propType} ${m.lean.toUpperCase()} · ${BP_SLATE_BOOK_ABBR[m.platform] || m.platform.toUpperCase()} ${m.pct}% <i>n=${m.total}</i></span>`;
@@ -11923,7 +11936,20 @@ function renderBestPicks(container, renderSeq = 0) {
     </div>`;
         })();
         const gridHtml = displayOvers.length + displayUnders.length > 0
-            ? `${verdictHtml}${sinceHtml}${exposureHtml}${fightRollupHtml}${byBookHtml}<div class="best-picks-grid">${buildSection(displayOvers, 'over')}${buildSection(displayUnders, 'under')}</div>${nearMissHtml}`
+            ? (() => {
+                const oversHtml = buildSection(displayOvers, 'over');
+                const undersHtml = buildSection(displayUnders, 'under');
+                // GLOW-UP 488 — when every pick on the board has the same single
+                // placeable book, the per-row "⚑ UD ONLY" chip says nothing its
+                // neighbours don't and costs ~70px of each one-line rail. Say it once in
+                // the BOARD strip; the row chips stay in the DOM (hidden) with their
+                // tooltips. A mixed card renders exactly as before.
+                const onlyAll = bpOnlyAbbrs.length >= 2 && bpOnlyAbbrs.every(a => a != null && a === bpOnlyAbbrs[0]) ? bpOnlyAbbrs[0] : null;
+                const verdict = onlyAll
+                    ? verdictHtml.replace('<span class="bpv-sep"></span>', `<span class="bpv-only" title="Every pick on this board (${bpOnlyAbbrs.length}) is placeable only on ${onlyAll} — no second book to shop or fall back to on any leg. The per-row ⚑ ${onlyAll} ONLY chips are hidden while that holds.">⚑ all ${onlyAll} only</span><span class="bpv-sep"></span>`)
+                    : verdictHtml;
+                return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
+            })()
             : hasAnyPicks
                 ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
                 : '';
