@@ -48157,6 +48157,28 @@ html::before {
     background-color: #080c1a;
   }
 }
+/* ═══ GLOW-UP 490 · the pinned slip's edges ═══════════════════════════════════
+   489's sticky slip, on the live board (09-30 13:29): the 10px between the
+   chrome and the slip showed whatever was scrolling beneath ("#3 — Score: 63"
+   sliding past), and synergy cards came out from under its bottom edge cut in
+   half ("+18% health · avg 64%" with no legs above it). Two shadow layers on
+   top of its own two: a solid --bg band filling the gap above, and a short
+   --bg fade below so cards emerge from a soft edge instead of a cut.
+   Both need !important: "Parlay builder" (~21176) sets its box-shadow AND its
+   background shorthand with !important — the shorthand also resets
+   background-color, so 489's solid fill under the gradient never applied
+   either. Re-stated here so it does. */
+@media (min-width: 1651px) {
+  .parlay-lab-cols > div:last-child > .parlay-builder,
+  .parlay-lab-cols > div:last-child > .parlay-builder:hover {
+    background-color: #080c1a !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 -10px 0 0 var(--bg, #070a14),
+      0 22px 14px -2px var(--bg, #070a14),
+      0 16px 48px rgba(0, 0, 0, 0.4) !important;
+  }
+}
 /* L2 — above 1100px only, so the narrow track list (~32110) still wins there. */
 @media (min-width: 1101px) {
   .parlay-lab {
