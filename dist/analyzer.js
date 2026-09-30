@@ -13581,7 +13581,9 @@ function renderParlayLab(container) {
         if (!r || r.total < 2)
             return '<span class="bp-you plr-empty"></span>';
         const lbl = stat === 'ss_r1' ? 'R1 SS' : stat.toUpperCase();
-        return `<span class="bp-you ${r.hits * 2 >= r.total ? 'good' : 'bad'}" title="Your settled record on ${lbl} ${dir.toUpperCase()} legs you placed (from My Placed Ledger) — informational only, does not affect model confidence or health">YOU ${r.hits}/${r.total}</span>`;
+        // GLOW-UP 489 L5 — "YOU" sits in its own <i> so the pool can drop it: the
+        // column header already says YOU, and it was printed on every row.
+        return `<span class="bp-you ${r.hits * 2 >= r.total ? 'good' : 'bad'}" title="Your settled record on ${lbl} ${dir.toUpperCase()} legs you placed (from My Placed Ledger) — informational only, does not affect model confidence or health"><i class="plr-you-k">YOU </i>${r.hits}/${r.total}</span>`;
     };
     // Build available legs
     const availableLegs = [];
@@ -15041,6 +15043,19 @@ function renderParlayLab(container) {
     // whole board knows at render time whether a single Δ can exist, so it can
     // drop the track outright rather than paying for the possibility.
     const noDeltaCls = baseHealthScore == null ? ' no-delta' : '';
+    // GLOW-UP 489 L2 — the line column only has to hold the widest book rail on
+    // THIS board: the most books posting any one off-board side (chips measured
+    // 50px + 4px gap; 56 leaves room for a 3-digit line), and never less than a
+    // ranked row's line + book chip (~80px). Emitted as --plr-mk for the CSS floor.
+    const plMaxBooks = (() => {
+        const n = new Map();
+        for (const a of offBoardLegs) {
+            const k = `${a.leg.fighter}|${a.leg.stat}|${a.leg.direction}`;
+            n.set(k, (n.get(k) || 0) + 1);
+        }
+        return n.size ? Math.max(...n.values()) : 1;
+    })();
+    const plMarketFloor = Math.max(96, plMaxBooks * 56);
     // GLOW-UP 467 L4 — the title card's empty middle carries a one-line readout of
     // the slip (legs · combined · EV), same analyzeSlipLegs numbers as the deck, so
     // the verdict is visible before scrolling to the right column. Unboxed text on
@@ -15049,7 +15064,7 @@ function renderParlayLab(container) {
     const hdrReadout = `<div class="plh-readout" aria-hidden="${hdrA ? 'false' : 'true'}">${hdrA && hdrA.best
         ? `<span><i>LEGS</i><b>${hdrA.n}</b></span><span><i>HIT</i><b>~${hdrA.combined}%</b></span><span class="${hdrA.best.ev >= 0 ? 'pos' : 'neg'}"><i>EV</i><b>${hdrA.best.ev >= 0 ? '+' : ''}${hdrA.best.ev}%</b></span>`
         : `<span class="idle"><i>SLIP</i><b>${selectedLegs.length ? `${selectedLegs.length} leg · add one more` : 'standing by'}</b></span>`}</div>`;
-    container.innerHTML = `<div class="parlay-lab${noDeltaCls}">
+    container.innerHTML = `<div class="parlay-lab${noDeltaCls}" style="--plr-mk:${plMarketFloor}px">
     <div class="parlay-lab-header">
       <div>
         <div class="parlay-lab-title">PARLAY LAB</div>

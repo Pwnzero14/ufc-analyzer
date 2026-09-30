@@ -48125,6 +48125,55 @@ html::before {
   font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 5px; cursor: help;
   color: #ffd9a0; background: rgba(255,170,60,0.09); border: 1px solid rgba(255,170,60,0.30);
 }
+
+/* ═══ GLOW-UP 489 · PARLAY LAB — the slip stays, the numbers sit together ═══
+   Targeted pass from the 09-30 board (180 legs, 84 off-board props). Measured
+   on dev/bp-fixture/parlay.js at 1707px before building.
+   L1 YOUR PARLAY stays in view. Scrolling a 180-row pool carried the slip off
+      the top and left the right half of the screen empty, so every leg added
+      meant scrolling back up to see what it did. It now sticks under the
+      chrome (--chrome-h, measured) and scrolls inside itself if it outgrows
+      the screen. Only where the slip sits BESIDE the pool (≥1651px; below
+      that the columns stack and a sticky slip would sit on the list).
+      The fill under its 90–95% gradient is solid so rows passing beneath
+      don't show through.
+   L2 The line column held 79px (ranked) / ≤103px (off-board) of a 273px
+      track, so SIDE · STAT · LINE sat ~180px away from YOU · EV · CONF on
+      every row. It now takes 0.3 of a share, floored at --plr-mk: the
+      widest book rail on THIS board, computed by the builder (most books on
+      any one off-board side × 56px, min 96px), so a four-book card still
+      never wraps its rail. The room goes to the fighter cell instead.
+   L3 The off-board note was the one line in Sora and capped at 327px, so it
+      wrapped under the head like stray body copy. Mono, the section's width.
+   L4 Off-board OVER/UNDER labels were 13px on a 21px box beside the ranked
+      rows' 10px / 17px. Same size now. (The paired row's height is set by its
+      two stacked confidence bars, so it does not change.)
+   L5 "YOU" was printed on every row under a column headed YOU. The pool
+      shows the record alone (the word stays in the tooltip). */
+@media (min-width: 1651px) {
+  .parlay-lab-cols > div:last-child > .parlay-builder {
+    position: sticky; top: calc(var(--chrome-h, 41px) + 10px); z-index: 6;
+    max-height: calc(100vh - var(--chrome-h, 41px) - 20px); overflow-y: auto;
+    background-color: #080c1a;
+  }
+}
+/* L2 — above 1100px only, so the narrow track list (~32110) still wins there. */
+@media (min-width: 1101px) {
+  .parlay-lab {
+    --plr-tracks: 20px minmax(180px, 1fr) 52px 48px minmax(var(--plr-mk, 210px), 0.3fr) 50px 44px 48px 62px;
+  }
+  .parlay-lab.no-delta {
+    --plr-tracks: 20px minmax(180px, 1fr) 52px 48px minmax(var(--plr-mk, 210px), 0.3fr) 50px 44px 62px;
+  }
+}
+.parlay-lab .parlay-offboard-note {
+  font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 0.02em;
+  max-width: none;
+}
+.parlay-lab .parlay-leg-row .parlay-leg-dir.plr-side {
+  font-size: 10px; line-height: 1; padding-top: 3px; padding-bottom: 3px;
+}
+.parlay-lab .parlay-leg-row .plr-you-k { display: none; }
 </style>
 </head>
 <body>
