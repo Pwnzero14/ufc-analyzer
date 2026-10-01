@@ -105,14 +105,14 @@ export function ratesFor(hist, oppAllowed, league) {
 // ── probabilities ───────────────────────────────────────────────────────────
 /** P(count > line) for a volume stat, mixed over the length distribution.
  *  Mean pace·t; variance = Poisson noise + (cv·mean)² pace uncertainty. */
-export function probOverVolume(d, r, line, r1 = false) {
+export function probOverVolume(d, r, line, r1 = false, sdMul = 1) {
     let p = 0, mean = 0;
     const cut = Math.floor(line) + 0.5; // a .5 line: over means ≥ ceil(line)
     for (const x of d.pts) {
         const t = r1 ? Math.min(5, x.t) : x.t;
         const m = r.perMin * t;
         mean += x.p * m;
-        const sd = Math.sqrt(m + (r.cv * m) ** 2) || 1e-6;
+        const sd = (Math.sqrt(m + (r.cv * m) ** 2) || 1e-6) * sdMul;
         p += x.p * (1 - normCdf((cut - m) / sd));
     }
     return { pOver: Math.max(0, Math.min(1, p)), mean };
