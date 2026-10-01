@@ -35133,7 +35133,7 @@ function renderMyPositions() {
       ${against ? chip('mp-c-against', 'against', String(against), 'Positions where at least one book moved past the number you hold — the side you took is now the worse side of that number') : ''}
       ${flatCount ? chip('mp-c-flat', 'unmoved', String(flatCount), 'Positions still at your entry number on every book that posts them (or with no line on today’s board)') : ''}
       ${(() => { const n = rows.filter(r => { const o = r.middle || r.hedge; return o && r.f && bestPicksSlate.has(`${r.f.name}|${r.pos.dir === 'over' ? 'under' : 'over'}|${r.pos.source}`); }).length; return n ? chip('mp-c-staged', 'staged', String(n), 'Other sides from this panel now sitting in My Slate — place them from Best Picks') : ''; })()}
-      ${(modelWith || modelAgainst || modelVintage) ? chip('mp-c-model', `model ${modelWith} with · ${modelAgainst} against${modelVintage ? ` · ${modelVintage} vintage` : ''}`, '', 'The board’s current sub-lean on each stat you hold: WITH = same side as you; AGAINST = the other side at today’s line with the projection past your number too; VINTAGE = the lean flipped only because the line moved past your entry — the projection is still on your side of the number you hold') : ''}
+      ${(modelWith || modelAgainst || modelVintage) ? chip('mp-c-model', `model <i class="w">${modelWith}</i> with · <i class="a">${modelAgainst}</i> against${modelVintage ? ` · <i class="v">${modelVintage}</i> vintage` : ''}`, '', 'The board’s current sub-lean on each stat you hold: WITH = same side as you; AGAINST = the other side at today’s line with the projection past your number too; VINTAGE = the lean flipped only because the line moved past your entry — the projection is still on your side of the number you hold') : ''}
     </div>
     <div class="mvs-filters">
       ${[
@@ -35148,8 +35148,18 @@ function renderMyPositions() {
   </div>`;
     const filterName = { all: '', middle: 'has a middle open', wide: 'has a wide middle', for: 'moved your way', against: 'moved against you', model: 'the board now leans the other side' };
     const emptyHtml = `<div class="mvs-empty">No position ${filterName[_positionFilter]} — ${rows.length} held overall.</div>`;
-    body.innerHTML = headerHtml + (listed.length === 0 ? emptyHtml : listed.map(r => {
+    // 497 — the list is already ordered middles → moved against → the rest; a
+    // label opens each run so the order reads as groups.
+    const posGroup = (r) => r.middle ? 0 : r.worst > 0 ? 1 : 2;
+    const groupCount = [0, 0, 0];
+    listed.forEach(r => { groupCount[posGroup(r)]++; });
+    const groupHead = ['MIDDLES OPEN', 'MOVED AGAINST', 'HOLDING'];
+    body.innerHTML = headerHtml + (listed.length === 0 ? emptyHtml : listed.map((r, i) => {
         const { pos } = r;
+        const g = posGroup(r);
+        const sectionHtml = i === 0 || posGroup(listed[i - 1]) !== g
+            ? `<div class="movement-summary-section-header mp-sec mp-sec-${g}">${groupHead[g]} <span class="movement-summary-section-count">${groupCount[g]}</span></div>`
+            : '';
         const label = POSITION_STAT_LABEL[pos.source];
         const heldHtml = r.moves.map(m => {
             const h = m.h;
@@ -35282,7 +35292,7 @@ function renderMyPositions() {
         </div>`;
             }
         }
-        return `<div class="mp-row${r.middle ? ' has-middle' : ''}${r.worst > 0 ? ' against' : ''}${r.model ? ` model-${r.model.state}` : ''}" data-jump="${pos.name.replace(/"/g, '&quot;')}">
+        return `${sectionHtml}<div class="mp-row${r.middle ? ' has-middle' : ''}${r.worst > 0 ? ' against' : ''}${r.model ? ` model-${r.model.state}` : ''}" data-jump="${pos.name.replace(/"/g, '&quot;')}">
       <span class="mp-name">${pos.pretty}</span>
       <span class="mp-bet"><b class="mp-dir ${pos.dir}">${pos.dir === 'over' ? '▲' : '▼'} ${pos.dir.toUpperCase()}</b><i class="mp-stat src-${pos.source}">${label}</i></span>
       <span class="mp-heldset">${heldHtml}</span>
@@ -35679,7 +35689,7 @@ function renderLineMovementSummary() {
       <span class="movement-summary-delta ${cls}">${arrow}${Math.abs(e.delta)}</span>
       ${sparkHtml}${ageTag}${leadTag}
       <span class="movement-summary-platforms">${platChips}</span>
-      ${heldTag}${priceTag}${shopTag}${steamTag}${rlmTag}${slipBtn}
+      <span class="mvs-tags">${heldTag}${priceTag}${shopTag}${steamTag}${rlmTag}</span>${slipBtn}
     </div>`;
     };
     const sectionHtml = (label, dirClass, list) => {
