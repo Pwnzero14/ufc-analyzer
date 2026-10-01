@@ -27,7 +27,8 @@ const [out, cssFile, w] = process.argv.slice(2);
     if (VIEW === 'bestpicks') document.body.classList.add('bp-compact');
     // A fixture may export { target, cls, html } to fill another element
     // (slate.js fills #qaPanel); a plain string fills #cardContainer.
-    const spec = typeof html === 'string' ? { target: '#cardContainer', html } : html;
+    const specs = typeof html === 'string' ? [{ target: '#cardContainer', html }] : [].concat(html);
+    for (const spec of specs) {
     const c = document.querySelector(spec.target);
     if (spec.cls) c.className = spec.cls;
     c.style.display = '';
@@ -37,6 +38,7 @@ const [out, cssFile, w] = process.argv.slice(2);
     // writes and child swaps on this element become no-ops for this page.
     Object.defineProperty(c, 'innerHTML', { configurable: true, get() { return Element.prototype.__lookupGetter__('innerHTML').call(this); }, set() {} });
     for (const m of ['replaceChildren', 'appendChild', 'insertAdjacentHTML', 'append', 'prepend']) c[m] = () => {};
+    }
     // No lines loaded → the app hides #cardContainer and shows #emptyState.
     const pin = document.createElement('style');
     pin.textContent = '#cardContainer{display:block!important}#emptyState{display:none!important}';
@@ -58,6 +60,8 @@ const [out, cssFile, w] = process.argv.slice(2);
   });
   if (m) console.log(JSON.stringify(m));
   if (process.env.PROBE) console.log(await p.evaluate(process.env.PROBE));
-  if (out !== '/dev/null') await (await p.$(typeof html === 'string' ? '#cardContainer' : html.target)).screenshot({ path: out });
+  // An array fixture (movers.js) writes one shot per target: out-0.png, out-1.png.
+  const targets = typeof html === 'string' ? ['#cardContainer'] : [].concat(html).map(s => s.target);
+  if (out !== '/dev/null') for (const [i, t] of targets.entries()) await (await p.$(t)).screenshot({ path: targets.length > 1 ? out.replace(/\.png$/, `-${i}.png`) : out });
   await b.close();
 })();
