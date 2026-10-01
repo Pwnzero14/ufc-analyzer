@@ -279,6 +279,14 @@ function publishChromeHeight() {
     if (root.style.getPropertyValue('--chrome-h') !== `${h}px`) {
         root.style.setProperty('--chrome-h', `${h}px`);
     }
+    // GLOW-UP 496 — the column-header row (FIGHTER · LINES · AVG FP …) pins
+    // flush under the bar on the fighter views. Its measured height, or 0 when
+    // hidden, as --fhr-h: the expanded fight's middle column sticks below both.
+    const fhr = document.getElementById('fighterHeaderRow');
+    const fh = fhr && pinned && getComputedStyle(fhr).display !== 'none' ? Math.round(fhr.getBoundingClientRect().height) : 0;
+    if (root.style.getPropertyValue('--fhr-h') !== `${fh}px`) {
+        root.style.setProperty('--fhr-h', `${fh}px`);
+    }
 }
 let _chromeObserver = null;
 function watchChromeHeight() {
@@ -287,6 +295,11 @@ function watchChromeHeight() {
         return;
     _chromeObserver = new ResizeObserver(() => publishChromeHeight());
     _chromeObserver.observe(bar);
+    // GLOW-UP 496 — the header row shows/hides per view (display:none → a size
+    // change the observer reports), so watch it for --fhr-h too.
+    const fhrEl = document.getElementById('fighterHeaderRow');
+    if (fhrEl)
+        _chromeObserver.observe(fhrEl);
     // The 1100px breakpoint flips the bar between sticky and static. That changes
     // `position`, which a ResizeObserver does not report on its own, so listen for
     // the width change too.
