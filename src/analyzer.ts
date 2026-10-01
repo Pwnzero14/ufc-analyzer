@@ -18668,7 +18668,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return out;
   })();
 
-  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; hedges: number; digest: { evKey: string; at: number; legs: Array<{ name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; opp: string; }>; prev: { evKey: string; facets: Record<string, { hit: number; n: number }> } | null } | null; digests: Array<{ evKey: string; at: number; legs: Array<{ name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; opp: string; }>; prev: { evKey: string; facets: Record<string, { hit: number; n: number }> } | null }> } => {
+  const placedLedgerData = ((): { html: string; settled: number; hits: number; total: number; boardSettled: number; boardHits: number; updates: PlacedOutcomeUpdate[]; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; hedges: number; digest: { evKey: string; at: number; legs: Array<{ name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; boardConf?: number | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; opp: string; }>; prev: { evKey: string; facets: Record<string, { hit: number; n: number }> } | null } | null; digests: Array<{ evKey: string; at: number; legs: Array<{ name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; boardConf?: number | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; opp: string; }>; prev: { evKey: string; facets: Record<string, { hit: number; n: number }> } | null }> } => {
     const moneyByEvent = new Map<string, EvMoney>();
     const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
     const placedAll: Record<string, Record<string, PlacedLedgerRec>> =
@@ -18807,7 +18807,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // carries every fact the digest needs - outcome, margin, your entry vs the
     // close, and whether the closing board was on your side - so the digest
     // composes what the ledger already derived instead of deriving it twice.
-    type DigestLeg = { name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; opp: string; };
+    type DigestLeg = { name: string; dir: string; source: string; statLabel: string; line: number | null; actual: number | null; margin: number | null; outcome: 'hit' | 'miss'; book: string; bk: string; clv: number | null; board: 'with' | 'against' | null; boardConf?: number | null; timing: string | null; timingLabel: string | null; fight: string; fightLabel: string; money: number | null; opp: string; };
     type DigestPrev = { evKey: string; facets: Record<string, { hit: number; n: number }> } | null;
     type DigestCard = { evKey: string; at: number; legs: DigestLeg[]; prev: DigestPrev };
     // GLOW-UP 414 L7 — every settled card is a digest card, newest first; each
@@ -18821,10 +18821,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const evDk = eventDedupeKey(e.evKey);
       const snap = latestSnapByDk.get(evDk);
       const boardSide = new Map<string, string>();
-      for (const pk of (snap?.picks || []) as Array<{ fighter?: string; lean?: string; source?: string }>) {
+      // GLOW-UP 504 — the board's displayed confidence on that lean, for the
+      // Season-by-bucket confidence rows. Read from the same snapshot.
+      const boardConfOf = new Map<string, number>();
+      for (const pk of (snap?.picks || []) as Array<{ fighter?: string; lean?: string; source?: string; displayedConfidence?: number }>) {
         const lean = String(pk?.lean || '');
         if (lean !== 'over' && lean !== 'under') continue;
-        boardSide.set(`${normalizeName(String(pk.fighter || ''))?.toLowerCase() || String(pk.fighter || '').toLowerCase()}|${String(pk.source || 'fp')}`, lean);
+        const k = `${normalizeName(String(pk.fighter || ''))?.toLowerCase() || String(pk.fighter || '').toLowerCase()}|${String(pk.source || 'fp')}`;
+        boardSide.set(k, lean);
+        const dc = Number(pk.displayedConfidence);
+        if (Number.isFinite(dc) && dc > 0) boardConfOf.set(k, dc);
       }
       return e.legs.map(l => {
         const r = l.rec;
@@ -18839,6 +18845,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         }
         const bs = boardSide.get(`${normalizeName(r.name)?.toLowerCase() || r.name.toLowerCase()}|${r.source}`);
         const board: DigestLeg['board'] = !bs ? null : bs === String(r.dir).toLowerCase() ? 'with' : 'against';
+        const boardConf = board === 'with' ? boardConfOf.get(`${normalizeName(r.name)?.toLowerCase() || r.name.toLowerCase()}|${r.source}`) ?? null : null;
         const tc = timingCohort(e.evKey, Number(r.placedAt) || 0);
         const me = (normalizeName(r.name) || r.name).toLowerCase();
         const opp = r.opponent ? (normalizeName(r.opponent) || r.opponent).toLowerCase() : '';
@@ -18849,7 +18856,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // beats payout (what the book actually paid), a miss is the stake gone.
         const stake = Number.isFinite(Number(r.stake)) && Number(r.stake) > 0 ? Number(r.stake) : null;
         const money = stake == null ? null : l.outcome === 'miss' ? -stake : Number.isFinite(Number(r.returned)) ? Number(r.returned) - stake : Number.isFinite(Number(r.payout)) && Number(r.payout) > 0 ? Number(r.payout) - stake : null;
-        return { name: r.name, dir: String(r.dir).toUpperCase(), source: String(r.source), statLabel: String(r.statLabel || r.source).toUpperCase(), line, actual, margin, outcome: l.outcome as 'hit' | 'miss', book: String(r.bookLabel || r.book || ''), bk: ledgerBookClass(String(r.book || r.bookLabel || '')), clv, board, timing: tc?.key ?? null, timingLabel: tc?.label ?? null, fight: pair.join('|'), fightLabel: opp ? `${surname(pair[0])}–${surname(pair[1])}` : prettyName(r.name), money, opp: r.opponent ? surname(r.opponent) : '' };
+        return { name: r.name, dir: String(r.dir).toUpperCase(), source: String(r.source), statLabel: String(r.statLabel || r.source).toUpperCase(), line, actual, margin, outcome: l.outcome as 'hit' | 'miss', book: String(r.bookLabel || r.book || ''), bk: ledgerBookClass(String(r.book || r.bookLabel || '')), clv, board, boardConf, timing: tc?.key ?? null, timingLabel: tc?.label ?? null, fight: pair.join('|'), fightLabel: opp ? `${surname(pair[0])}–${surname(pair[1])}` : prettyName(r.name), money, opp: r.opponent ? surname(r.opponent) : '' };
       });
       };
       const legsByIdx = dated.map(x => legsOf(x.e));
@@ -21717,6 +21724,62 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     </div>`;
   };
 
+  // ── GLOW-UP 504 · SEASON BY BUCKET ─────────────────────────────────────────
+  // Every settled placed leg on every card, cut six ways: stat, side, book, the
+  // board's confidence on your side, when you placed it, and closing-line value.
+  // Hit rate and money per bucket, so where you win and where you leak reads in
+  // one table. Same legs the Placed Ledger digest draws (one per placed leg; a
+  // leg that rides in a slip counts here but carries no money of its own).
+  const bucketsHtml = ((): { html: string; n: number } => {
+    const legs = placedLedgerData.digests.flatMap(d => d.legs);
+    if (!legs.length) return { html: '<div class="sbk-empty">No settled placed legs yet — buckets fill in as cards settle.</div>', n: 0 };
+    type Acc = { label: string; n: number; hit: number; money: number; staked: number; mPct: number; mN: number };
+    const dims: Array<{ id: string; title: string; note: string; key: (l: typeof legs[number]) => string | null; label: (k: string) => string; order?: string[] }> = [
+      { id: 'stat', title: 'STAT', note: 'the stat you bet', key: l => l.source, label: k => (EFFECTIVE_LEAN_STAT_LABEL[k] || k.toUpperCase()) },
+      { id: 'side', title: 'SIDE', note: 'over or under', key: l => l.dir === 'OVER' ? 'over' : 'under', label: k => k === 'over' ? '▲ OVER' : '▼ UNDER', order: ['over', 'under'] },
+      { id: 'book', title: 'BOOK', note: 'where you placed it', key: l => l.book || '—', label: k => k },
+      { id: 'conf', title: 'BOARD CONFIDENCE', note: "the board's displayed confidence on your side when it was snapshotted", key: l => l.board === 'against' ? 'against' : l.board == null ? 'off' : l.boardConf == null ? 'with' : l.boardConf >= 72 ? 'high' : l.boardConf >= 58 ? 'med' : 'low',
+        label: k => ({ high: 'HIGH ≥72%', med: 'MED 58–71%', low: 'LOW <58%', with: 'with board · no %', against: 'against the board', off: 'board had no lean' } as Record<string, string>)[k] || k, order: ['high', 'med', 'low', 'with', 'against', 'off'] },
+      { id: 'timing', title: 'WHEN PLACED', note: 'how long before the card', key: l => l.timingLabel || null, label: k => k.toLowerCase() },
+      { id: 'clv', title: 'CLOSING LINE', note: 'did the number move your way after you placed', key: l => l.clv == null ? 'none' : l.clv > 0 ? 'beat' : 'lost', label: k => ({ beat: 'beat the close', lost: 'lost to the close', none: 'no move / no close' } as Record<string, string>)[k] || k, order: ['beat', 'lost', 'none'] },
+    ];
+    const tot = { n: legs.length, hit: legs.filter(l => l.outcome === 'hit').length };
+    const totRate = tot.hit / tot.n;
+    const money = (v: number): string => `${v >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(v))}`;
+    const cards = dims.map(d => {
+      const m = new Map<string, Acc>();
+      for (const l of legs) {
+        const k = d.key(l);
+        if (k == null) continue;
+        const a = m.get(k) || { label: d.label(k), n: 0, hit: 0, money: 0, staked: 0, mPct: 0, mN: 0 };
+        a.n++;
+        if (l.outcome === 'hit') a.hit++;
+        if (l.money != null) { a.money += l.money; a.staked++; }
+        if (l.margin != null && l.line) { a.mPct += l.margin / l.line; a.mN++; }
+        m.set(k, a);
+      }
+      const rows = [...m.entries()].sort((x, y) => d.order ? d.order.indexOf(x[0]) - d.order.indexOf(y[0]) : y[1].n - x[1].n);
+      const big = rows.filter(([, a]) => a.n >= 5);
+      const best = big.length >= 2 ? big.reduce((p, c) => c[1].hit / c[1].n > p[1].hit / p[1].n ? c : p)[0] : null;
+      const worst = big.length >= 2 ? big.reduce((p, c) => c[1].hit / c[1].n < p[1].hit / p[1].n ? c : p)[0] : null;
+      const body = rows.map(([k, a]) => {
+        const r = a.hit / a.n;
+        const cls = a.n < 5 ? ' thin' : k === best ? ' best' : k === worst ? ' worst' : '';
+        const mp = a.mN ? Math.round((a.mPct / a.mN) * 100) : null;
+        return `<div class="sbk-row${cls}" title="${a.label}: ${a.hit} of ${a.n} legs hit (${Math.round(r * 100)}%)${a.n < 5 ? ' — under 5 legs, too few to read' : ''}. ${a.staked ? `Money on the ${a.staked} leg${a.staked === 1 ? '' : 's'} with a recorded stake: ${money(a.money)}.` : 'No leg here has its own recorded stake.'}${mp != null ? ` Average result against your line: ${mp >= 0 ? '+' : ''}${mp}% of the line.` : ''}">
+          <span class="sbk-l">${a.label}</span>
+          <span class="sbk-n">${a.hit}/${a.n}</span>
+          <span class="sbk-bar" style="--r:${r.toFixed(3)};--t:${totRate.toFixed(3)}"><i></i></span>
+          <span class="sbk-pct ${r >= 0.55 ? 'pos' : r < 0.45 ? 'neg' : ''}">${Math.round(r * 100)}%</span>
+          <span class="sbk-m ${a.staked ? (a.money >= 0 ? 'pos' : 'neg') : 'none'}">${a.staked ? money(a.money) : '—'}</span>
+          <span class="sbk-mg ${mp == null ? '' : mp >= 0 ? 'pos' : 'neg'}">${mp == null ? '—' : `${mp >= 0 ? '+' : ''}${mp}%`}</span>
+        </div>`;
+      }).join('');
+      return `<div class="sbk-card" data-dim="${d.id}"><div class="sbk-head"><b>${d.title}</b><small>${d.note}</small></div><div class="sbk-cols"><span>bucket</span><span>hit</span><span></span><span>rate</span><span title="Net on legs with their own recorded stake">net $</span><span title="Average result against your line, as % of the line">vs line</span></div>${body}</div>`;
+    }).join('');
+    return { n: tot.n, html: `<div class="sbk-sum">${tot.hit}/${tot.n} legs hit across ${placedLedgerData.digests.length} settled card${placedLedgerData.digests.length === 1 ? '' : 's'} · <b>${Math.round(totRate * 100)}%</b>. The tick on each bar is that season rate; green / red rows are the best and worst bucket with 5+ legs, faded rows have fewer than 5.</div><div class="sbk-grid">${cards}</div>` };
+  })();
+
   __lap('gradingDash');
   // ── Load prediction data for the Predictions section ──
   // PERF (2026-09-17): the predictions and the archive were BOTH read from storage
@@ -22413,6 +22476,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     ${cSec('events', '', '', 'Per-Event Results', `${resolvedRows.length} resolved`, eventHtml, 'margin-bottom:12px')}
     ${cSec('ai-accuracy', '', '', 'AI Pick Accuracy by Stat Type', `<span style="font-size:10px;color:var(--text-muted)">lean direction correct (over + under)</span>`, statSummaryHtml, 'margin-bottom:12px')}
     ${cSec('entry-clv', '', '', 'Board CLV (model line → close)', `<span style="font-size:10px;color:var(--text-muted)" title="Measured from the line the BOARD held when each lean was snapshotted, not from the line you entered at — those differ on 62% of placed legs. Your own entry-vs-close is on each row of the Placed Ledger below.">avg Δ from the board's line · positive = the board's number beat the close · <b>not your entries</b></span>`, entryClvHtml, 'margin-bottom:12px')}
+    ${cSec('season-buckets', '', '', 'Season by Bucket', `<span style="font-size:10px;color:var(--text-muted)">${bucketsHtml.n} settled placed legs · stat · side · book · confidence · timing · CLV</span>`, bucketsHtml.html, 'margin-bottom:12px')}
     ${cSec('placed-ledger', '', '', 'My Placed Ledger', placedLedgerSummary, placedLedgerData.html, 'margin-bottom:12px')}
     ${cSec('parlay-ledger', '', '', 'My Parlay Ledger', parlayLedgerSummary, parlayLedgerData.html, 'margin-bottom:12px')}
     ${cSec('bankroll', '', '', 'Bankroll', bankrollData.summary, bankrollData.html, 'margin-bottom:12px')}

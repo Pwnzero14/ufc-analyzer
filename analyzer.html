@@ -48792,6 +48792,59 @@ html::before {
    (Chrome promotes during the transition and drops it after).
    ═══════════════════════════════════════════════════════════════════════ */
 .fighter-card, .btn, .line-cell { will-change: auto; }
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 504: Season by Bucket (Archive)
+   New section above My Placed Ledger: every settled placed leg, cut by
+   stat · side · book · board confidence · when placed · closing line.
+   Each row: hits/legs, a rate bar with a tick at the season rate, the rate,
+   net $ on legs with their own stake, and the average result against your
+   line as % of the line. Best / worst bucket (5+ legs) in green / red;
+   buckets under 5 legs faded.
+   ═══════════════════════════════════════════════════════════════════════ */
+.sbk-sum { padding: 0 4px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text3); margin: 2px 0 10px; }
+.sbk-sum b { color: var(--text); }
+.sbk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 10px; padding: 0 2px; }
+.sbk-card {
+  padding: 9px 11px 7px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.025);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.07);
+}
+.sbk-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.sbk-head b { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .12em; color: var(--gold, #f8c64a); }
+.sbk-head small { font-size: 9px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbk-cols, .sbk-row {
+  display: grid;
+  grid-template-columns: minmax(118px, 1fr) 48px minmax(50px, 80px) 36px 56px 46px;
+  align-items: center;
+  column-gap: 8px;
+}
+.sbk-cols { font-family: 'JetBrains Mono', monospace; font-size: 7.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--text3); opacity: .7; padding-bottom: 3px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.sbk-cols span:nth-child(n+2), .sbk-row > :nth-child(n+2) { text-align: right; }
+.sbk-row {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255,255,255,.04);
+  cursor: help;
+}
+.sbk-row:last-child { border-bottom: none; }
+.sbk-row:hover { background: rgba(255,255,255,.03); }
+.sbk-l { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbk-n { color: var(--text2); }
+.sbk-bar { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.06); }
+.sbk-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--r) * 100%); border-radius: 3px; background: rgba(148,163,196,.55); }
+.sbk-bar::after { content: ''; position: absolute; top: -2px; bottom: -2px; left: calc(var(--t) * 100%); width: 1px; background: rgba(255,255,255,.55); }
+.sbk-pct.pos, .sbk-m.pos, .sbk-mg.pos { color: var(--green); }
+.sbk-pct.neg, .sbk-m.neg, .sbk-mg.neg { color: var(--red); }
+.sbk-m.none, .sbk-mg:not(.pos):not(.neg) { color: var(--text3); }
+.sbk-row.best { box-shadow: inset 2px 0 0 var(--green); padding-left: 6px; }
+.sbk-row.best .sbk-bar i { background: var(--green); }
+.sbk-row.worst { box-shadow: inset 2px 0 0 var(--red); padding-left: 6px; }
+.sbk-row.worst .sbk-bar i { background: var(--red); }
+.sbk-row.thin { opacity: .45; }
+.sbk-empty { font-size: 11px; color: var(--text3); padding: 8px 0; }
 </style>
 </head>
 <body>
