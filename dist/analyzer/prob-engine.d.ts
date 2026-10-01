@@ -1,0 +1,93 @@
+import type { FightResult, OppFightResult } from '../types/index.js';
+import { type HistoricalScoringPlatform } from './fantasy-scoring.js';
+/** One point of the fight-length distribution: the fight ends at minute `t`
+ *  with probability `p`; `dec` marks the decision mass at the full length. */
+export type LenPoint = {
+    t: number;
+    p: number;
+    dec: boolean;
+};
+export type LenDist = {
+    maxMin: number;
+    pts: LenPoint[];
+    source: 'dk-minute' | 'dk-ladder' | 'history';
+};
+/** A per-minute rate with how far one fight's pace strays from it (cv) and how
+ *  many fights it rests on. */
+export type Rate = {
+    perMin: number;
+    cv: number;
+    n: number;
+};
+export type FighterRates = {
+    ss: Rate;
+    ssR1: Rate;
+    td: Rate;
+    kd: Rate;
+    ctrlSecPerMin: number;
+    nonSigPerMin: number;
+    subPerMin: number;
+};
+export type League = {
+    ss: number;
+    ssR1: number;
+    td: number;
+    kd: number;
+};
+export declare const normCdf: (z: number) => number;
+/** P(N ≥ k) for N ~ Poisson(λ). */
+export declare function poissonAtLeast(lambda: number, k: number): number;
+/** From DK's Time-of-Finish minute buckets (conditional on a finish) and P(decision). */
+export declare function lenFromMinuteBuckets(shape: Array<{
+    start: number;
+    p: number;
+}>, pDecision: number, maxRounds: number): LenDist;
+/** From DK's round-start ladder: P(reach round r) for r = 1..maxRounds, finishes
+ *  spread uniformly over each round (half-minute steps), decision at full length. */
+export declare function lenFromLadder(reach: number[], pDecision: number, maxRounds: number): LenDist;
+/** Fallback: both fighters' past fight lengths, pooled. A fight that ran its full
+ *  scheduled length counts as a decision at this card's full length. */
+export declare function lenFromHistory(minutes: number[], maxRounds: number): LenDist | null;
+export declare const expectedMinutes: (d: LenDist) => number;
+export declare const pDecisionOf: (d: LenDist) => number;
+/** The fighter's own rates, adjusted by what this opponent allows: the
+ *  opponent's allowed pace relative to the league, square-rooted (half the
+ *  opponent's effect — both records are noisy). */
+export declare function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | null, league: League): FighterRates;
+/** P(count > line) for a volume stat, mixed over the length distribution.
+ *  Mean pace·t; variance = Poisson noise + (cv·mean)² pace uncertainty. */
+export declare function probOverVolume(d: LenDist, r: Rate, line: number, r1?: boolean): {
+    pOver: number;
+    mean: number;
+};
+/** P(count ≥ k) for TD / KD, Poisson mixed over the length distribution. */
+export declare function probAtLeastCount(d: LenDist, r: Rate, k: number): {
+    p: number;
+    mean: number;
+};
+export declare function seedOf(s: string): number;
+export type FpSim = {
+    platform: HistoricalScoringPlatform;
+    line: number;
+    pOver: number;
+    median: number;
+    p10: number;
+    p90: number;
+};
+/** Simulate `n` fights: length from `d`; the fighter wins with `pWin`; a finish
+ *  before the full length is the winner's KO or SUB (the fighter's own finish
+ *  mix when he wins); stats accrue at a pace scaled by one shared per-fight
+ *  factor (a fast fight is fast across stats). Each book's FP rules score it. */
+export declare function simulateFP(opts: {
+    d: LenDist;
+    r: FighterRates;
+    pWin: number;
+    koShare: number;
+    lines: Array<{
+        platform: HistoricalScoringPlatform;
+        line: number;
+    }>;
+    seed: number;
+    n?: number;
+}): FpSim[];
+//# sourceMappingURL=prob-engine.d.ts.map
