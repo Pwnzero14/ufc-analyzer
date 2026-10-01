@@ -49324,6 +49324,43 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .bt-row.head .bt-raw { display: none; }
 .pe-unproven { font-style: normal; font-size: 7px; font-weight: 800; letter-spacing: .12em; color: var(--text3); margin-left: 5px; padding: 0 4px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); vertical-align: 1px; }
 .pe-trusted { font-style: normal; font-size: 9px; color: var(--green); margin-left: 4px; }
+/* GLOW-UP 512 — Engine vs DraftKings (panel strip + Forecast list) */
+.dke-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 2px 0; }
+.dke-lab { font-family: 'JetBrains Mono', monospace; font-size: 8px; font-weight: 800; letter-spacing: .14em; color: var(--text3); margin-right: 2px; }
+.dke-chip { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 10px; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--text2); background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); cursor: help; }
+.dke-chip i { font-style: normal; color: var(--text3); }
+.dke-chip .dke-mk { color: var(--text); font-weight: 700; }
+.dke-chip.hot { box-shadow: inset 0 0 0 1px rgba(46,204,113,.55), 0 0 10px rgba(46,204,113,.12); background: rgba(46,204,113,.06); }
+.dke-chip.unproven { opacity: .6; }
+.dke-side { font-weight: 800; letter-spacing: .04em; }
+.dke-side.over { color: var(--green); }
+.dke-side.under { color: var(--red); }
+.dke-side b { color: var(--text); }
+.dke-ev.pos { color: var(--green); font-weight: 700; }
+.dke-ev.neg { color: var(--text3); }
+.dke-list { display: flex; flex-direction: column; margin: 0 2px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.dke-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1px solid rgba(255,255,255,.04); }
+.dke-row:last-child { border-bottom: none; }
+.dke-row.dim { opacity: .5; }
+.dke-row .dke-chip { justify-self: start; }
+.dke-name { font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dke-empty { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text3); padding: 10px 6px; }
+/* GLOW-UP 512 — Parlay Lab same-fight engine check */
+.psf-strip { display: flex; flex-wrap: wrap; width: 100%; box-sizing: border-box; flex-basis: 100%; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 7px 10px; border-radius: 8px; background: rgba(255,255,255,.02); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); font-family: 'JetBrains Mono', monospace; font-size: 10px; font-variant-numeric: tabular-nums; }
+.psf-lab { font-size: 8px; font-weight: 800; letter-spacing: .14em; color: var(--text3); }
+.psf-chip { display: inline-flex; align-items: center; gap: 7px; padding: 2px 9px; border-radius: 9px; color: var(--text); background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); cursor: help; }
+.psf-chip b { font-weight: 800; }
+.psf-chip i { font-style: normal; font-size: 9px; color: var(--text3); }
+.psf-chip.with b { color: var(--green); }
+.psf-chip.with { box-shadow: inset 0 0 0 1px rgba(46,204,113,.45); }
+.psf-chip.against b { color: var(--red); }
+.psf-chip.against { box-shadow: inset 0 0 0 1px rgba(255,90,90,.45); }
+.psf-sum { margin-left: auto; color: var(--text2); cursor: help; }
+.psf-sum b { color: var(--text); }
+.psf-sum b.pos { color: var(--green); }
+.psf-sum b.neg { color: var(--red); }
+.psf-sum i { font-style: normal; color: var(--text3); margin-left: 6px; }
+.psf-skip { font-size: 9px; color: var(--text3); cursor: help; }
 </style>
 </head>
 <body>
