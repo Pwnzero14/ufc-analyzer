@@ -10,7 +10,7 @@ export type LenPoint = {
 export type LenDist = {
     maxMin: number;
     pts: LenPoint[];
-    source: 'dk-minute' | 'dk-ladder' | 'history';
+    source: 'dk-minute' | 'dk-ladder' | 'dk-markets' | 'history';
 };
 /** A per-minute rate with how far one fight's pace strays from it (cv) and how
  *  many fights it rests on. */
@@ -22,6 +22,7 @@ export type Rate = {
 export type FighterRates = {
     ss: Rate;
     ssR1: Rate;
+    ssLate: Rate;
     td: Rate;
     kd: Rate;
     ctrlSecPerMin: number;
@@ -45,6 +46,19 @@ export declare function lenFromMinuteBuckets(shape: Array<{
 /** From DK's round-start ladder: P(reach round r) for r = 1..maxRounds, finishes
  *  spread uniformly over each round (half-minute steps), decision at full length. */
 export declare function lenFromLadder(reach: number[], pDecision: number, maxRounds: number): LenDist;
+/** GLOW-UP 518 — every DK fight-length market at once. `anchors` are points on
+ *  the survival curve: P(fight still going at t minutes) — start-round N at
+ *  t = 5(N−1), Total Rounds over N.5 at t = 5·N.5 — plus P(decision) at full
+ *  length. Made monotone, then the finish mass between neighbouring anchors is
+ *  spread over that stretch: by DK's Time-of-Finish shape when it is posted,
+ *  evenly otherwise. */
+export declare function lenFromSurvival(anchors: Array<{
+    t: number;
+    s: number;
+}>, pDecision: number, maxRounds: number, shape?: Array<{
+    start: number;
+    p: number;
+}> | null): LenDist;
 /** Fallback: both fighters' past fight lengths, pooled. A fight that ran its full
  *  scheduled length counts as a decision at this card's full length. */
 export declare function lenFromHistory(minutes: number[], maxRounds: number): LenDist | null;
@@ -58,15 +72,23 @@ export type EngineTune = {
     halfLife: number;
     oppExp: number;
     shrinkK: number;
+    r1Split?: number;
+    standAdj?: number;
 };
 export declare const DEFAULT_TUNE: EngineTune;
+/** GLOW-UP 520 — how much of THIS fight should be spent in control (either way)
+ *  against how much of this fighter's past fights were. Both fighters' own
+ *  control rates set this fight's expectation; his record (his control plus
+ *  control against him) sets his baseline. More standing time = more striking
+ *  minutes. Bounded 0.8–1.25. */
+export declare function standingFactor(own: FightResult[], oppOwn: FightResult[] | null): number;
 /** The fighter's own rates, adjusted by what this opponent allows: the
  *  opponent's allowed pace relative to the league, square-rooted (half the
  *  opponent's effect — both records are noisy). */
-export declare function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | null, league: League, tune?: EngineTune): FighterRates;
+export declare function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | null, league: League, tune?: EngineTune, oppOwn?: FightResult[] | null): FighterRates;
 /** P(count > line) for a volume stat, mixed over the length distribution.
  *  Mean pace·t; variance = Poisson noise + (cv·mean)² pace uncertainty. */
-export declare function probOverVolume(d: LenDist, r: Rate, line: number, r1?: boolean, sdMul?: number): {
+export declare function probOverVolume(d: LenDist, r: Rate, line: number, r1?: boolean, sdMul?: number, late?: Rate): {
     pOver: number;
     mean: number;
 };
