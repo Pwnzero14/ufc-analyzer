@@ -7213,14 +7213,14 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
   const body = rows.map(x => {
     const lean = x.pOver >= 0.56 ? 'over' : x.pOver <= 0.44 ? 'under' : '';
     return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
-      <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln">${x.line}</span><span class="pe-mean">${fmt(x.mean)}</span>
+      <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance` : 'No lean: between 44% and 56%'} · model expects ${fmt(x.mean)}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(x.mean)}</i></span><span class="pe-mean">${pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
       <span class="pe-bar" style="--p:${x.pOver.toFixed(3)}"><i></i></span><span class="pe-p over">${pct(x.pOver)}</span><span class="pe-p under">${pct(1 - x.pOver)}</span>
       <span class="pe-read">${lean === 'over' ? '▲ OVER' : lean === 'under' ? '▼ UNDER' : '—'}</span></div>`;
   }).join('');
   return `<div class="pe-panel">
     <div class="pe-head"><b>🎲 PROBABILITY ENGINE</b><em>second opinion</em><span class="pe-src" title="Where the fight-length distribution comes from. Every probability below is mixed over it.">fight length: ${srcLabel} · ~${expectedMinutes(d).toFixed(1)} min · decision ${pct(pDecisionOf(d))}</span></div>
     <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution">TD ≥1 <b>${pct(tdNo.p)}</b> · ≥2 <b>${pct(td2.p)}</b> <i>exp ${tdNo.mean.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution">KD ≥1 <b>${pct(kd1.p)}</b> <i>exp ${kd1.mean.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
-    ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line</span><span>exp</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
+    ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line · read · exp</span><span>chance</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
     <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. Not yet backtested on settled cards.</div>
   </div>`;
 }
