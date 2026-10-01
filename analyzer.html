@@ -48316,6 +48316,56 @@ html::before {
 @media (max-width: 1499px) {
   .best-picks-grid .best-pick-row .best-pick-meta > .best-pick-tier { display: none !important; }
 }
+
+/* ═══ GLOW-UP 495 · ALL FIGHTERS — the expanded fight, first pass ═══════════════
+   From the 10-01 screenshots of Figueiredo vs Talbott expanded. Most panels
+   here already had passes (465 leans, 468 matchup column, 469 history, 480
+   H2H, 481 Matchup Models); these are the gaps that showed.
+   L1  CTRL / SS Matchup Analyzer with no usable line + history for EITHER
+       fighter (~450px of "Unavailable" rows each) collapse to one line that
+       still names what each side has. TS (maEmptyHtml).
+   L2  Line Movement Timeline: a stat where no book has moved is one line —
+       its current lines and "no movement since …" — instead of four flat
+       dashed rows in a ~300px panel. TS (lm-flat).
+   L3  History rows cut opponent names mid-letter ("Brandon Morenc",
+       "Reyes Cortez :" = "Jr." cut through the J): `.history-opp` was pinned
+       at 90px !important with no ellipsis. 118px, and an ellipsis.
+   L4  Style Matchup sat in one third of the 3-column detail grid with the
+       rest empty. It spans the row, like the timeline above it.
+   L5  The middle column's matchup / common opps / L5 trends were made sticky
+       by 468 but never stuck: 468 also set `overflow: hidden` on .fight-spine,
+       which makes the spine its own scroll container (the GLOW-UP 274
+       mechanism). `overflow: clip` clips the same without that, and the stick
+       point is the measured chrome height rather than a fixed 76px. */
+/* L1 */
+.detail-panel.ma-panel.ma-empty .ma-empty-note {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.6;
+  color: var(--text3); padding: 2px 2px 0;
+}
+.detail-panel.ma-panel.ma-empty .ma-empty-note span { display: block; color: var(--text2); }
+/* L2 */
+.line-timeline-panel .line-timeline-stat.lm-flat .line-timeline-stat-header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 0;
+}
+.line-timeline-panel .lm-flat-vals { display: inline-flex; gap: 6px; }
+.line-timeline-panel .lm-flat-val {
+  font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; color: var(--text);
+  padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--plat-color, #888) 40%, transparent);
+  background: color-mix(in srgb, var(--plat-color, #888) 8%, transparent);
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+.line-timeline-panel .lm-flat-val i { font-style: normal; font-weight: 600; margin-right: 5px; color: var(--plat-color, #888); }
+.line-timeline-panel .lm-flat-note { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.06em; color: var(--text3); margin-left: auto; }
+/* L3 */
+.history-bar-row .history-opp {
+  width: 118px !important; flex-shrink: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* L4 */
+.detail-grid > .style-matchup-panel { grid-column: 1 / -1; }
+/* L5 */
+.fight-pair:has(.fighter-row.expanded) .fight-spine { overflow: clip; }
+.fight-pair:has(.fighter-row.expanded) .fight-spine-filled { top: calc(var(--chrome-h, 41px) + 10px); }
 </style>
 </head>
 <body>

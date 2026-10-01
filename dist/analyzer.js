@@ -29081,6 +29081,10 @@ function buildLineTimelinePanel(f) {
         }
         // Per-platform sparkline rows
         let rowsHtml = '';
+        // GLOW-UP 495 L2 — a stat where no book has moved renders as one line
+        // (current lines + "no movement since …") instead of four flat dashed rows.
+        let anyMoved = false;
+        const flatVals = [];
         for (const plat of activePlats) {
             const color = platColors[plat] || '#888';
             const pLabel = platLabels[plat] || plat;
@@ -29128,6 +29132,9 @@ function buildLineTimelinePanel(f) {
                 sparkPath += `<circle cx="${pts[pts.length - 1].x.toFixed(1)}" cy="${pts[pts.length - 1].y.toFixed(1)}" r="3.5" fill="${color}" stroke="rgba(10,14,24,0.6)" stroke-width="1"/>`;
             }
             const changeCount = vals.reduce((c, v, i) => i > 0 && v.v !== vals[i - 1].v ? c + 1 : c, 0);
+            if (changeCount > 0)
+                anyMoved = true;
+            flatVals.push(`<span class="lm-flat-val" style="--plat-color:${color}"><i>${pLabel}</i>${currentVal}</span>`);
             rowsHtml += `
         <div class="lm-plat-row" style="--plat-color:${color}">
           <span class="lm-plat-label">${pLabel}</span>
@@ -29143,6 +29150,18 @@ function buildLineTimelinePanel(f) {
         const timeFirst = new Date(tMin).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         const timeLast = new Date(tMax).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         const dateFirst = new Date(tMin).toLocaleDateString([], { month: 'short', day: 'numeric' });
+        if (!anyMoved) {
+            chartsHtml += `
+      <div class="line-timeline-stat lm-flat" title="Every book has held this line since ${dateFirst} ${timeFirst} (last check ${timeLast}).">
+        <div class="line-timeline-stat-header">
+          <span class="line-tl-stat-label">${label}</span>
+          ${openVal != null ? `<span class="lm-open-badge">Open: ${openVal}</span>` : ''}
+          <span class="lm-flat-vals">${flatVals.join('')}</span>
+          <span class="lm-flat-note">no movement since ${dateFirst} · ${timeFirst}</span>
+        </div>
+      </div>`;
+            continue;
+        }
         chartsHtml += `
       <div class="line-timeline-stat">
         <div class="line-timeline-stat-header">
@@ -30875,7 +30894,17 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         <div class="ma-row"><span class="ma-label">Matchup notes</span><span class="ma-value">${maVal(a.matchupNotes)}</span></div>
         <div class="ma-row"><span class="ma-label">Verdict</span><span class="ma-value">${maVerdictChip(a.verdictText)}</span></div>
         <div class="ma-row"><span class="ma-label">Confidence</span><span class="ma-value">${maConfBar(a.confidence)}</span></div>`;
-    const ctrlAnalysisHtml = `
+    // GLOW-UP 495 L1 — when NEITHER fighter has a usable line + history, the
+    // analyzer was ~450px of "Unavailable" rows; it collapses to one line that
+    // still says what each side has.
+    const maEmptyHtml = (title, kind, stat, a, b) => `
+    <div class="detail-panel ma-panel ma-${kind} ma-empty">
+      <div class="detail-panel-title">${title}</div>
+      <div class="ma-empty-note">No ${stat} line with fight history for either fighter — nothing to analyze. <span>${prettyName(a.name)}: ${a.currentLineText} · ${prettyName(b.name)}: ${b.currentLineText}</span></div>
+    </div>`;
+    const ctrlAnalysisHtml = (!fighterCtrlAnalysis.available && !opponentCtrlAnalysis.available)
+        ? maEmptyHtml('CTRL Matchup Analyzer', 'ctrl', 'CTRL', fighterCtrlAnalysis, opponentCtrlAnalysis)
+        : `
     <div class="detail-panel ma-panel ma-ctrl">
       <div class="detail-panel-title">CTRL Matchup Analyzer</div>
       <div class="lean-reason ma-analysis">
@@ -30887,7 +30916,9 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         <div class="ma-row"><span class="ma-label">Recommended</span><span class="ma-value">${ctrlRecommendedLeans.length ? ctrlRecommendedLeans.join(' | ') : 'No CTRL lean above confidence threshold'}</span></div>
       </div>
     </div>`;
-    const ssAnalysisHtml = `
+    const ssAnalysisHtml = (!fighterSsAnalysis.available && !opponentSsAnalysis.available)
+        ? maEmptyHtml('SS Matchup Analyzer', 'ss', 'SS', fighterSsAnalysis, opponentSsAnalysis)
+        : `
     <div class="detail-panel ma-panel ma-ss">
       <div class="detail-panel-title">SS Matchup Analyzer</div>
       <div class="lean-reason ma-analysis">
