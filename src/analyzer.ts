@@ -7180,7 +7180,7 @@ function leagueRates(): League {
 }
 /** The second-opinion panel: every posted SS / R1 SS / TD / KD / FP line with the
  *  model's P(over), plus TD and KD P(≥1)/P(≥2). Display only. */
-type PeRow = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string; at?: (scale: number) => number; atS?: (scale: number, sd: number) => number; spread?: number; raw?: number; trusted?: boolean | null; rawMean?: number };
+type PeRow = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string; at?: (scale: number) => number; atS?: (scale: number, sd: number) => number; spread?: number; raw?: number; trusted?: boolean | null; rawMean?: number; mixSide?: 'over' | 'under'; mixExp?: number; mixHit?: number; mixN?: number };
 const peScale = (x: Rate, k: number): Rate => (k === 1 ? x : { ...x, perMin: x.perMin * k });
 // 511b — the pace multiplier at which the model's own P(over) equals the
 // calibrated chance, so the shown expectation agrees with the read.
@@ -7254,6 +7254,20 @@ function engineModel(f: AnalyzerFighter, opp: AnalyzerFighter | null, withFp = t
     }
     x.pOver = c.p;
   }
+  // 517 — side on every line from the stat's cutoff; the projection shown is
+  // the engine's with its bias removed, so it sits on the same side as the read.
+  for (const x of rows) {
+    const c = _peCalib?.[x.market];
+    if (c?.tau == null) continue;
+    const raw = x.raw ?? x.pOver;
+    x.mixSide = raw > c.tau ? 'over' : 'under';
+    try {
+      if (x.at) x.mixExp = x.line / peSolveScale(x.at, Math.min(0.97, Math.max(0.03, c.tau)));
+      else if (x.spread) x.mixExp = x.line + Math.max(1, x.spread) * (invNorm(Math.min(0.99, Math.max(0.01, raw))) - invNorm(Math.min(0.99, Math.max(0.01, c.tau))));
+    } catch { /* keep the engine's own number */ }
+    if (x.mixExp != null && (x.mixSide === 'over') !== (x.mixExp > x.line)) x.mixExp = undefined;
+    if (c.mix) { const n = x.mixSide === 'over' ? c.mix.oN : c.mix.uN; const h = x.mixSide === 'over' ? c.mix.oH : c.mix.uH; if (n) { x.mixN = n; x.mixHit = h / n; } }
+  }
   return { d, r, rows, pWin, koShare };
 }
 
@@ -7276,18 +7290,20 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
     const raw = (x as Row & { raw?: number }).raw ?? x.pOver;
     // Only a TRUSTED stat (held-out skill above 0) gets a read once the backtest
     // has run; before any calibration exists every stat reads as before.
-    const lean = tr === false ? '' : x.pOver >= 0.56 ? 'over' : x.pOver <= 0.44 ? 'under' : '';
+    // 517 — every line gets a side once the backtest has set the cutoff.
+    const lean = x.mixSide ?? (tr === false ? '' : x.pOver >= 0.56 ? 'over' : x.pOver <= 0.44 ? 'under' : '');
+    const shownMean = x.mixSide && x.mixExp != null ? x.mixExp : x.mean;
     return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}${(x as Row & { rawMean?: number }).rawMean != null && Math.abs((x as Row & { rawMean?: number }).rawMean! - x.mean) > 0.05 ? ` after calibration (raw ${fmt((x as Row & { rawMean?: number }).rawMean!)})` : ''}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
-      <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance` : 'No lean: between 44% and 56%'} · model expects ${fmt(x.mean)}${(x as Row & { rawMean?: number }).rawMean != null && Math.abs((x as Row & { rawMean?: number }).rawMean! - x.mean) > 0.05 ? ` after calibration (raw ${fmt((x as Row & { rawMean?: number }).rawMean!)})` : ''}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(x.mean)}</i></span><span class="pe-mean">${pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
+      <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance` : 'No lean: between 44% and 56%'} · model expects ${fmt(x.mean)}${(x as Row & { rawMean?: number }).rawMean != null && Math.abs((x as Row & { rawMean?: number }).rawMean! - x.mean) > 0.05 ? ` after calibration (raw ${fmt((x as Row & { rawMean?: number }).rawMean!)})` : ''}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(shownMean)}</i></span><span class="pe-mean" title="${x.mixSide && x.mixHit != null ? `How often ${x.market} ${lean} calls like this hit in the Engine Backtest (held-out)` : `Chance of the ${lean || 'over'} side`}">${x.mixSide && x.mixHit != null ? pct(x.mixHit) : pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
       <span class="pe-bar" style="--p:${x.pOver.toFixed(3)}"><i></i></span><span class="pe-p over">${pct(x.pOver)}</span><span class="pe-p under">${pct(1 - x.pOver)}</span>
-      <span class="pe-read">${tr === false ? `<em class="pe-unproven" title="In the Engine Backtest this stat did not beat simply guessing its usual over-rate on held-out settled lines, so it gets no read. The chance and projection shown are the engine's own, uncorrected — information, not a pick.">NO EDGE</em>` : lean === 'over' ? '▲ OVER' : lean === 'under' ? '▼ UNDER' : '—'}${tr === true ? ' <em class="pe-trusted" title="Beat a coin flip on held-out settled lines in the Engine Backtest">✓</em>' : ''}</span></div>`;
+      <span class="pe-read">${x.mixSide ? `${lean === 'over' ? '▲ OVER' : '▼ UNDER'}${x.mixHit != null ? ` <i class="pe-hist ${x.mixHit >= 0.55 ? 'good' : x.mixHit >= 0.5 ? 'ok' : 'weak'}" title="In the Engine Backtest, ${x.market} ${lean === 'over' ? 'overs' : 'unders'} called this way hit ${Math.round(x.mixHit * 100)}% of ${x.mixN} held-out lines.${tr === false ? ' This stat has NO EDGE over its base rate overall — treat it as a lean, not a lock.' : ''}">${Math.round(x.mixHit * 100)}%</i>` : ''}${tr === true ? ' <em class="pe-trusted" title="Beat its base rate on held-out settled lines in the Engine Backtest">✓</em>' : ''}` : tr === false ? `<em class="pe-unproven" title="In the Engine Backtest this stat did not beat simply guessing its usual over-rate on held-out settled lines, so it gets no read. The chance and projection shown are the engine's own, uncorrected — information, not a pick.">NO EDGE</em>` : lean === 'over' ? '▲ OVER' : lean === 'under' ? '▼ UNDER' : '—'}${!x.mixSide && tr === true ? ' <em class="pe-trusted" title="Beat its base rate on held-out settled lines in the Engine Backtest">✓</em>' : ''}</span></div>`;
   }).join('');
   return `<div class="pe-panel">
     <div class="pe-head"><b>🎲 PROBABILITY ENGINE</b><em>second opinion</em><span class="pe-src" title="Where the fight-length distribution comes from. Every probability below is mixed over it.">fight length: ${srcLabel} · ~${expectedMinutes(d).toFixed(1)} min · decision ${pct(pDecisionOf(d))}</span></div>
     <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution${tdC.trusted != null ? ', corrected by the backtest calibration' : ''}">TD ≥1 <b>${pct(tdC.p)}</b> · ≥2 <b>${pct(td2C.p)}</b> <i>exp ${tdExp.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution${kdC.trusted != null ? ', corrected by the backtest calibration' : ''}">KD ≥1 <b>${pct(kdC.p)}</b> <i>exp ${kdExp.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
     ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line · read · exp</span><span>chance</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
     ${(() => { const es = rows.map(x => dkEdgeFor(f, x)).filter((e): e is DkEdge => !!e); return es.length ? `<div class="dke-strip"><span class="dke-lab" title="DraftKings' price on this fighter's SS / R1 SS / TD lines, de-vigged, against the engine's calibrated chance">vs DK</span>${es.map(dkEdgeChip).join('')}</div>` : ''; })()}
-    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Trusted stats (✓) are corrected by the Engine Backtest and get a read; NO EDGE stats did not beat their own base over-rate there, so they show the engine's uncorrected number and no read.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
+    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Every line gets a side: over when the engine's chance clears that stat's cutoff from the Engine Backtest, which is set so the share of overs matches how often that stat's lines go over. The % beside each read is how often that stat's calls on that side hit on held-out settled lines; ✓ marks stats that beat their base rate overall.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
   </div>`;
 }
 
@@ -7367,7 +7383,7 @@ function engineVsDkHtml(): { n: number; hot: number; html: string } {
 // lengths, every fight is treated as 3 rounds, and FP's win probability is a
 // log5 of the two prior win rates — the backtest is a floor on the live engine.
 type BtBin = { n: number; pSum: number; over: number };
-type BtCal = { a: number; b: number; skill: number; edge?: number; base?: number; tune?: EngineTune; fwd?: number | null; fwdDefault?: number | null; reads: number; readHits: number; readPSum: number; bins: BtBin[]; kind?: 'platt' | 'struct'; k?: number; s?: number; skillPlatt?: number; skillStruct?: number };
+type BtCal = { a: number; b: number; skill: number; edge?: number; base?: number; tau?: number; mix?: PeMix; tune?: EngineTune; fwd?: number | null; fwdDefault?: number | null; reads: number; readHits: number; readPSum: number; bins: BtBin[]; kind?: 'platt' | 'struct'; k?: number; s?: number; skillPlatt?: number; skillStruct?: number };
 // GLOW-UP 514 — what a structural correction needs to re-price one backtest line:
 // the volume model's own pieces (SS / R1 SS) or the FP simulation's centre and spread.
 type StructIng = { kind: 'vol'; d: LenDist; r: Rate; line: number; r1: boolean } | { kind: 'fp'; med: number; spread: number; line: number };
@@ -7406,7 +7422,9 @@ const PE_CALIB_KEY = 'prob_engine_calib_v1';
 // 515 — `edge`: held-out Brier improvement over ALWAYS predicting the stat's base
 // over-rate (not over a coin flip: on a stat whose lines go under 58% of the time,
 // "always under" already beats a coin flip with zero information).
-type PeCalib = Record<string, { a: number; b: number; skill: number; n: number; ran: number; kind?: 'platt' | 'struct'; k?: number; s?: number; edge?: number; base?: number; auc?: number | null; tune?: EngineTune; fwd?: number | null }>;
+type PeCalib = Record<string, { a: number; b: number; skill: number; n: number; ran: number; kind?: 'platt' | 'struct'; k?: number; s?: number; edge?: number; base?: number; auc?: number | null; tune?: { halfLife: number; oppExp: number; shrinkK: number }; fwd?: number | null; tau?: number; mix?: PeMix }>;
+// 517 — the side-on-every-line rule's held-out record, per side.
+type PeMix = { oN: number; oH: number; uN: number; uH: number };
 const PE_EDGE_MIN = 0.01;
 // 516 — and, where a forward check exists (tuned on older cards, scored on the
 // newest), it must not lose to the base rate there either.
@@ -7613,9 +7631,22 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
     cal.edge = 1 - ((1 - cal.skill) * 0.25) / baseBrier;
     if (useStruct) { const fs = fitStruct(pr.map((x, i) => ({ g: ingAll[i]!, y: x[1] }))); cal.k = fs.k; cal.s = fs.s; }
     st.cal = cal;
+    // 517 — a side on EVERY line: over when the engine's own chance clears this
+    // stat's cutoff, set so the share of overs matches how often its lines go
+    // over. Scored held-out per side, so each read can show its real record.
+    const quant = (vals: number[], q: number): number => { const v = [...vals].sort((x, z) => x - z); return v[Math.min(v.length - 1, Math.max(0, Math.floor(q * (v.length - 1))))]; };
+    const mix: PeMix = { oN: 0, oH: 0, uN: 0, uH: 0 };
+    for (let f = 0; f < 2; f++) {
+      const tr = folds[1 - f].map(i => pr[i]);
+      const rTr = tr.filter(x => x[1] === 1).length / Math.max(1, tr.length);
+      const tauF = quant(tr.map(x => x[0]), 1 - rTr);
+      for (const i of folds[f]) { const [p0, yy] = pr[i]; if (p0 > tauF) { mix.oN++; if (yy === 1) mix.oH++; } else { mix.uN++; if (yy === 0) mix.uH++; } }
+    }
+    cal.tau = quant(pr.map(x => x[0]), 1 - baseR);
+    cal.mix = mix;
     const ti = tuneInfo[st.stat];
     cal.tune = ti?.tune; cal.fwd = ti?.fwd ?? null; cal.fwdDefault = ti?.fwdDefault ?? null;
-    calib[st.stat] = { a: allP.a, b: allP.b, skill: cal.skill, n: pr.length, ran, kind: cal.kind, k: cal.k, s: cal.s, edge: cal.edge, base: baseR, auc: st.auc ?? null, tune: ti ? { halfLife: Number.isFinite(ti.tune.halfLife) ? ti.tune.halfLife : -1, oppExp: ti.tune.oppExp, shrinkK: ti.tune.shrinkK } : undefined, fwd: ti?.fwd ?? null };
+    calib[st.stat] = { a: allP.a, b: allP.b, skill: cal.skill, n: pr.length, ran, kind: cal.kind, k: cal.k, s: cal.s, edge: cal.edge, base: baseR, auc: st.auc ?? null, tune: ti ? { halfLife: Number.isFinite(ti.tune.halfLife) ? ti.tune.halfLife : -1, oppExp: ti.tune.oppExp, shrinkK: ti.tune.shrinkK } : undefined, fwd: ti?.fwd ?? null, tau: cal.tau, mix };
     delete st.pairs; delete st.ing;
   }
   for (const st of stats.values()) { delete st.pairs; delete st.ing; }
@@ -7639,7 +7670,7 @@ function engineBacktestHtml(rep: BtReport | null): string {
     const calCell = c ? `<span class="${tr ? 'pos' : (edge ?? 0) < 0 ? 'neg' : ''}" title="Edge over the base rate, measured on lines the correction was NOT fitted on (2-fold): how much better the corrected chances are than ALWAYS saying ${pct(c.base ?? 0.5)} over (this stat's own over-rate). Beating a coin flip is not enough — on a stat that goes under most of the time, 'always under' beats a coin flip with no information at all. TRUSTED needs more than +${(PE_EDGE_MIN * 100).toFixed(0)}%. Against a coin flip it scores ${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}%. ${c.reads ? `Corrected reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No corrected reads.'}">${edge != null ? `${edge >= 0 ? '+' : ''}${(edge * 100).toFixed(1)}%` : `${(c.skill * 100).toFixed(1)}%`} <em class="bt-trust ${tr ? 'yes' : 'no'}">${tr ? 'TRUSTED' : 'NO EDGE'}</em><small class="bt-sub" title="${c.kind === 'struct' ? `Projection scaled ×${c.k?.toFixed(3)} and its spread widened ×${c.s}, then each line re-priced — chosen because it beat the shift-and-stretch correction on held-out lines (${((c.skillStruct ?? 0) * 100).toFixed(1)}% vs ${((c.skillPlatt ?? 0) * 100).toFixed(1)}%).` : `Shift-and-stretch on the chance${c.skillStruct != null ? ` — beat the projection-scaling correction on held-out lines (${((c.skillPlatt ?? 0) * 100).toFixed(1)}% vs ${(c.skillStruct * 100).toFixed(1)}%)` : ''}.`}">${c.kind === 'struct' ? `pace ×${c.k?.toFixed(2)} · spread ×${c.s}` : `shift ${c.a >= 0 ? '+' : ''}${c.a.toFixed(2)} · stretch ×${c.b.toFixed(2)}`}</small>${c.tune ? `<small class="bt-sub" title="Pace settings the backtest chose for this stat on the OLDER 60% of cards (recency half-life in fights, how much of the opponent's allowed rate counts, how many league-average fights are mixed in), then scored FORWARD on the newest 40% against guessing the base rate.${c.fwdDefault != null ? ` The untuned engine scored ${(c.fwdDefault * 100).toFixed(1)}% on the same newest cards.` : ''}">tuned: ${Number.isFinite(c.tune.halfLife) ? `recency ½ per ${c.tune.halfLife} fights` : 'whole record'} · opp ×${c.tune.oppExp} · shrink ${c.tune.shrinkK}${c.fwd != null ? ` · forward <b class="${c.fwd > 0 ? 'pos' : 'neg'}">${c.fwd >= 0 ? '+' : ''}${(c.fwd * 100).toFixed(1)}%</b>` : ''}</small>` : ''}</span>` : '<span title="Under 40 lines — not calibrated">—</span>';
     const calReads = c && c.reads ? `<b class="${c.readHits / c.reads >= 0.55 ? 'pos' : c.readHits / c.reads < 0.5 ? 'neg' : ''}">${pct(c.readHits / c.reads)}</b> of ${c.reads} <i>claimed ${pct(c.readPSum / c.reads)}</i>` : '—';
     const calBins = c ? c.bins.map((b, i) => b.n ? `<span class="bt-bin" title="After calibration the engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} on ${b.n} held-out lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('') : '';
-    return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span class="bt-auc" title="Ranking power (AUC): pick one line that went over and one that went under at random — how often did the engine give the over the higher chance? 50% = it cannot tell them apart at all; 55%+ = real signal. Base rate: how often this stat's archived lines went over.">rank <b class="${(st.auc ?? 0.5) >= 0.55 ? 'pos' : (st.auc ?? 0.5) < 0.52 ? 'neg' : ''}">${st.auc != null ? `${Math.round(st.auc * 100)}%` : '—'}</b> · ${pct(st.overRate ?? 0)} went over</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate! >= 0.55 ? 'pos' : readRate! < 0.5 ? 'neg' : ''}">${pct(readRate!)}</b> of ${st.reads} <i>claimed ${pct(readExp!)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
+    return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}${c?.mix && c.mix.oN + c.mix.uN ? `<small class="bt-sub" title="Side-on-every-line rule (what the live panel reads): over when the engine's own chance clears ${pct(c.tau ?? 0.5)}, under otherwise — held-out hit rate per side.">every line: <b class="${c.mix.oN && c.mix.oH / c.mix.oN >= 0.5 ? 'pos' : 'neg'}">▲ ${c.mix.oN ? pct(c.mix.oH / c.mix.oN) : '—'}</b> of ${c.mix.oN} · <b class="${c.mix.uN && c.mix.uH / c.mix.uN >= 0.5 ? 'pos' : 'neg'}">▼ ${c.mix.uN ? pct(c.mix.uH / c.mix.uN) : '—'}</b> of ${c.mix.uN}</small>` : ''}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span class="bt-auc" title="Ranking power (AUC): pick one line that went over and one that went under at random — how often did the engine give the over the higher chance? 50% = it cannot tell them apart at all; 55%+ = real signal. Base rate: how often this stat's archived lines went over.">rank <b class="${(st.auc ?? 0.5) >= 0.55 ? 'pos' : (st.auc ?? 0.5) < 0.52 ? 'neg' : ''}">${st.auc != null ? `${Math.round(st.auc * 100)}%` : '—'}</b> · ${pct(st.overRate ?? 0)} went over</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate! >= 0.55 ? 'pos' : readRate! < 0.5 ? 'neg' : ''}">${pct(readRate!)}</b> of ${st.reads} <i>claimed ${pct(readExp!)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
   }).join('');
   return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
     <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>edge over base rate (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
