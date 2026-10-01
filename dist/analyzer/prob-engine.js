@@ -1,0 +1,194 @@
+import { calcFPForPlatform } from './fantasy-scoring.js';
+// ── maths ───────────────────────────────────────────────────────────────────
+function erf(x) {
+    // Abramowitz–Stegun 7.1.26 (|error| < 1.5e-7)
+    const s = x < 0 ? -1 : 1;
+    const a = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * a);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
+    return s * y;
+}
+export const normCdf = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
+/** P(N ≥ k) for N ~ Poisson(λ). */
+export function poissonAtLeast(lambda, k) {
+    if (k <= 0)
+        return 1;
+    if (!(lambda > 0))
+        return 0;
+    let term = Math.exp(-lambda), cdf = term;
+    for (let i = 1; i < k; i++) {
+        term *= lambda / i;
+        cdf += term;
+    }
+    return Math.max(0, Math.min(1, 1 - cdf));
+}
+// ── fight length ────────────────────────────────────────────────────────────
+/** From DK's Time-of-Finish minute buckets (conditional on a finish) and P(decision). */
+export function lenFromMinuteBuckets(shape, pDecision, maxRounds) {
+    const maxMin = maxRounds * 5;
+    const pts = shape.filter(b => b.start < maxMin).map(b => ({ t: Math.min(maxMin, b.start + 0.5), p: b.p * (1 - pDecision), dec: false }));
+    pts.push({ t: maxMin, p: pDecision, dec: true });
+    return normalise({ maxMin, pts, source: 'dk-minute' });
+}
+/** From DK's round-start ladder: P(reach round r) for r = 1..maxRounds, finishes
+ *  spread uniformly over each round (half-minute steps), decision at full length. */
+export function lenFromLadder(reach, pDecision, maxRounds) {
+    const maxMin = maxRounds * 5;
+    const pts = [];
+    for (let r = 1; r <= maxRounds; r++) {
+        const next = r < maxRounds ? reach[r] : pDecision;
+        const inRound = Math.max(0, reach[r - 1] - next);
+        for (let k = 0; k < 10; k++)
+            pts.push({ t: (r - 1) * 5 + 0.25 + k * 0.5, p: inRound / 10, dec: false });
+    }
+    pts.push({ t: maxMin, p: pDecision, dec: true });
+    return normalise({ maxMin, pts, source: 'dk-ladder' });
+}
+/** Fallback: both fighters' past fight lengths, pooled. A fight that ran its full
+ *  scheduled length counts as a decision at this card's full length. */
+export function lenFromHistory(minutes, maxRounds) {
+    const maxMin = maxRounds * 5;
+    const ok = minutes.filter(m => Number.isFinite(m) && m > 0);
+    if (ok.length < 4)
+        return null;
+    const pts = ok.map(m => (m >= 14.95 ? { t: maxMin, p: 1, dec: true } : { t: Math.min(m, maxMin), p: 1, dec: false }));
+    return normalise({ maxMin, pts, source: 'history' });
+}
+function normalise(d) {
+    const s = d.pts.reduce((a, x) => a + x.p, 0);
+    return s > 0 ? { ...d, pts: d.pts.map(x => ({ ...x, p: x.p / s })) } : d;
+}
+export const expectedMinutes = (d) => d.pts.reduce((a, x) => a + x.p * x.t, 0);
+export const pDecisionOf = (d) => d.pts.filter(x => x.dec).reduce((a, x) => a + x.p, 0);
+/** Shrunk per-minute rate: the fighter's total over total minutes, with `k`
+ *  average-length fights of league pace mixed in so a thin record cannot claim
+ *  its extremes. cv from the spread of single-fight paces, shrunk toward 0.45. */
+function shrunkRate(samples, league, k = 3, avgMin = 11) {
+    const used = samples.filter(s => s.min >= 1 && Number.isFinite(s.v) && s.v >= 0);
+    const tot = used.reduce((a, s) => a + s.v, 0), mins = used.reduce((a, s) => a + s.min, 0);
+    const perMin = (tot + k * avgMin * league) / (mins + k * avgMin);
+    const paces = used.filter(s => s.min >= 3).map(s => s.v / s.min);
+    let cv = 0.45;
+    if (paces.length >= 3 && perMin > 0) {
+        const m = paces.reduce((a, x) => a + x, 0) / paces.length;
+        const sd = Math.sqrt(paces.reduce((a, x) => a + (x - m) ** 2, 0) / (paces.length - 1));
+        const raw = m > 0 ? sd / m : 0.45;
+        cv = Math.min(0.9, Math.max(0.2, (raw * paces.length + 0.45 * 3) / (paces.length + 3)));
+    }
+    return { perMin, cv, n: used.length };
+}
+const mins = (secs) => (Number(secs) > 0 ? Number(secs) / 60 : 0);
+/** The fighter's own rates, adjusted by what this opponent allows: the
+ *  opponent's allowed pace relative to the league, square-rooted (half the
+ *  opponent's effect — both records are noisy). */
+export function ratesFor(hist, oppAllowed, league) {
+    const h = hist.filter(x => mins(x.timeSecs) > 0);
+    const ss = shrunkRate(h.map(x => ({ v: Number(x.sigStr) || 0, min: mins(x.timeSecs) })), league.ss);
+    const ssR1 = shrunkRate(h.filter(x => x.sigStrR1 != null).map(x => ({ v: Number(x.sigStrR1) || 0, min: Math.min(5, mins(x.timeSecs)) })), league.ssR1, 3, 5);
+    const td = shrunkRate(h.map(x => ({ v: Number(x.td) || 0, min: mins(x.timeSecs) })), league.td);
+    const kd = shrunkRate(h.map(x => ({ v: Number(x.kd) || 0, min: mins(x.timeSecs) })), league.kd, 5);
+    const totMin = h.reduce((a, x) => a + mins(x.timeSecs), 0) || 1;
+    const ctrlSecPerMin = h.reduce((a, x) => a + (Number(x.ctrlSecs) || 0), 0) / totMin;
+    const nonSigPerMin = h.reduce((a, x) => a + Math.max(0, (Number(x.totStr) || 0) - (Number(x.sigStr) || 0)), 0) / totMin;
+    const subPerMin = h.reduce((a, x) => a + (Number(x.sub) || 0), 0) / totMin;
+    if (oppAllowed && oppAllowed.length) {
+        const o = oppAllowed.filter(x => mins(x.timeSecs) > 0);
+        const om = (x) => mins(x.timeSecs);
+        const adj = (r, allowed, lg) => (lg > 0 && allowed.n >= 2 ? { ...r, perMin: r.perMin * Math.sqrt(allowed.perMin / lg) } : r);
+        Object.assign(ss, adj(ss, shrunkRate(o.map(x => ({ v: Number(x.sigStr) || 0, min: om(x) })), league.ss), league.ss));
+        Object.assign(ssR1, adj(ssR1, shrunkRate(o.filter(x => x.sigStrR1 != null).map(x => ({ v: Number(x.sigStrR1) || 0, min: Math.min(5, om(x)) })), league.ssR1, 3, 5), league.ssR1));
+        Object.assign(td, adj(td, shrunkRate(o.map(x => ({ v: Number(x.td) || 0, min: om(x) })), league.td), league.td));
+        Object.assign(kd, adj(kd, shrunkRate(o.map(x => ({ v: Number(x.kd) || 0, min: om(x) })), league.kd, 5), league.kd));
+    }
+    return { ss, ssR1, td, kd, ctrlSecPerMin, nonSigPerMin, subPerMin };
+}
+// ── probabilities ───────────────────────────────────────────────────────────
+/** P(count > line) for a volume stat, mixed over the length distribution.
+ *  Mean pace·t; variance = Poisson noise + (cv·mean)² pace uncertainty. */
+export function probOverVolume(d, r, line, r1 = false) {
+    let p = 0, mean = 0;
+    const cut = Math.floor(line) + 0.5; // a .5 line: over means ≥ ceil(line)
+    for (const x of d.pts) {
+        const t = r1 ? Math.min(5, x.t) : x.t;
+        const m = r.perMin * t;
+        mean += x.p * m;
+        const sd = Math.sqrt(m + (r.cv * m) ** 2) || 1e-6;
+        p += x.p * (1 - normCdf((cut - m) / sd));
+    }
+    return { pOver: Math.max(0, Math.min(1, p)), mean };
+}
+/** P(count ≥ k) for TD / KD, Poisson mixed over the length distribution. */
+export function probAtLeastCount(d, r, k) {
+    let p = 0, mean = 0;
+    for (const x of d.pts) {
+        const lam = r.perMin * x.t;
+        mean += x.p * lam;
+        p += x.p * poissonAtLeast(lam, k);
+    }
+    return { p: Math.max(0, Math.min(1, p)), mean };
+}
+// ── FP simulation ───────────────────────────────────────────────────────────
+function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+export function seedOf(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+} return h >>> 0; }
+function poissonDraw(lam, rnd) {
+    if (!(lam > 0))
+        return 0;
+    if (lam > 30)
+        return Math.max(0, Math.round(lam + Math.sqrt(lam) * gauss(rnd)));
+    const L = Math.exp(-lam);
+    let k = 0, p = 1;
+    do {
+        k++;
+        p *= rnd();
+    } while (p > L);
+    return k - 1;
+}
+function gauss(rnd) { const u = Math.max(1e-12, rnd()), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+/** Simulate `n` fights: length from `d`; the fighter wins with `pWin`; a finish
+ *  before the full length is the winner's KO or SUB (the fighter's own finish
+ *  mix when he wins); stats accrue at a pace scaled by one shared per-fight
+ *  factor (a fast fight is fast across stats). Each book's FP rules score it. */
+export function simulateFP(opts) {
+    const n = opts.n ?? 4000;
+    const rnd = mulberry32(opts.seed);
+    const cum = [];
+    let c = 0;
+    for (const x of opts.d.pts) {
+        c += x.p;
+        cum.push(c);
+    }
+    const scores = new Map(opts.lines.map(l => [l.platform, []]));
+    for (let i = 0; i < n; i++) {
+        const u = rnd() * c;
+        let j = 0;
+        while (j < cum.length - 1 && cum[j] < u)
+            j++;
+        const pt = opts.d.pts[j];
+        const t = pt.t;
+        const won = rnd() < opts.pWin;
+        const method = pt.dec ? 'U-DEC' : (won ? (rnd() < opts.koShare ? 'KO/TKO' : 'SUB') : 'KO/TKO');
+        const round = pt.dec ? Math.round(opts.d.maxMin / 5) : Math.max(1, Math.ceil(t / 5));
+        const g = Math.exp(gauss(rnd) * opts.r.ss.cv - (opts.r.ss.cv ** 2) / 2); // shared pace factor, mean 1
+        const ss = poissonDraw(opts.r.ss.perMin * t * g, rnd);
+        const nonSig = poissonDraw(opts.r.nonSigPerMin * t * g, rnd);
+        const td = poissonDraw(opts.r.td.perMin * t * g, rnd);
+        const kd = poissonDraw(opts.r.kd.perMin * t * g, rnd) + (won && method === 'KO/TKO' && rnd() < 0.5 ? 1 : 0);
+        const sub = poissonDraw(opts.r.subPerMin * t * g, rnd);
+        const ctrl = Math.max(0, opts.r.ctrlSecPerMin * t * g);
+        for (const l of opts.lines) {
+            scores.get(l.platform).push(calcFPForPlatform(l.platform, ss, ss + nonSig, ctrl, t * 60, kd, td, 0, sub, won, method, round));
+        }
+    }
+    return opts.lines.map(l => {
+        const s = scores.get(l.platform).slice().sort((a, b) => a - b);
+        const q = (f) => s[Math.min(s.length - 1, Math.floor(f * s.length))];
+        return { platform: l.platform, line: l.line, pOver: s.filter(v => v > l.line).length / s.length, median: q(0.5), p10: q(0.1), p90: q(0.9) };
+    });
+}
+//# sourceMappingURL=prob-engine.js.map

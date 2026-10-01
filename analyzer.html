@@ -49195,6 +49195,55 @@ html::before {
    ═══════════════════════════════════════════════════════════════════════ */
 body.bp-focus .bp-controls .bpc-group:not(.bpc-chrome) { display: flex !important; }
 body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 509: Probability Engine panel (expanded fighter card)
+   A second opinion under the leans: fight-length source, TD/KD count
+   odds, and every posted SS / R1 SS / TD / KD / FP line with the model's
+   P(over) / P(under). The bar fills to P(over) with a tick at 50%.
+   ═══════════════════════════════════════════════════════════════════════ */
+.pe-panel {
+  margin: 10px 0 14px;
+  padding: 10px 12px 8px;
+  border-radius: 10px;
+  background: linear-gradient(165deg, rgba(20,28,48,.92), rgba(9,13,25,.96));
+  box-shadow: inset 0 0 0 1px rgba(94,229,224,.12), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.pe-panel .detail-section-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+.pe-src { font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 500; letter-spacing: .04em; color: var(--text3); text-transform: none; cursor: help; }
+.pe-counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; }
+.pe-counts span {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text2);
+  padding: 3px 9px; border-radius: 9px; cursor: help;
+  background: rgba(255,255,255,.035); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.pe-counts b { color: var(--text); }
+.pe-counts i { font-style: normal; color: var(--text3); margin-left: 4px; }
+.pe-table { border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.pe-row {
+  display: grid;
+  grid-template-columns: 54px 70px 64px 52px minmax(90px, 240px) 46px 46px 70px minmax(0, 1fr);
+  align-items: center; column-gap: 10px; padding: 5px 10px;
+  font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid rgba(255,255,255,.04); cursor: help;
+}
+.pe-row:last-child { border-bottom: none; }
+.pe-row.head { font-size: 7.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); background: rgba(255,255,255,.025); cursor: default; }
+.pe-row:not(.head):hover { background: rgba(94,229,224,.05); }
+.pe-mk { color: var(--gold, #f8c64a); font-weight: 700; letter-spacing: .06em; }
+.pe-bk { color: var(--text3); }
+.pe-ln, .pe-mean { text-align: right; color: var(--text); }
+.pe-mean { color: var(--text2); }
+.pe-bar { position: relative; height: 6px; border-radius: 3px; background: rgba(255,91,120,.22); overflow: hidden; }
+.pe-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); background: rgba(0,232,122,.6); }
+.pe-bar::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,.7); }
+.pe-p { text-align: right; color: var(--text3); }
+.pe-row.over .pe-p.over { color: var(--green); font-weight: 700; }
+.pe-row.under .pe-p.under { color: var(--red); font-weight: 700; }
+.pe-read { text-align: right; font-weight: 700; font-size: 9.5px; letter-spacing: .06em; color: var(--text3); }
+.pe-row.over .pe-read { color: var(--green); }
+.pe-row.under .pe-read { color: var(--red); }
+.pe-empty { font-size: 10px; color: var(--text3); padding: 6px 2px; }
+.pe-foot { font-size: 9px; color: var(--text3); margin-top: 7px; line-height: 1.45; opacity: .85; }
 </style>
 </head>
 <body>
