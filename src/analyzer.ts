@@ -21930,8 +21930,16 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         const ft = ftRaw != null && Number.isFinite(ftRaw) ? normalizeArchiveResult('FightTime', ftRaw) : null;
         const tags: string[] = [];
         const over = l.dir === 'OVER';
-        if ((over && l.source === 'ft') || (over && VOL.has(l.source) && ft != null && ft < (l.source === 'ss_r1' ? 5 : 10))) tags.push('early');
-        if (!over && VOL.has(l.source) && ft != null && ft >= 14.9) tags.push('long');
+        // Pace checks keep these honest. EARLY needs the leg to have been on pace:
+        // the output scaled to a full 15 minutes reaches 80% of the line (a 21.6 FP
+        // in 9 minutes was never getting to 88.5). DISTANCE needs the output scaled
+        // to an average 10-minute fight to sit under the line (113 SS in 21.6
+        // minutes is a pace miss, not the extra rounds).
+        const act = l.actual;
+        const onPace = act != null && ft != null && ft > 0 && l.line != null && act * (15 / ft) >= 0.8 * l.line;
+        const slowPace = act != null && ft != null && ft > 0 && l.line != null && act * (10 / ft) <= l.line;
+        if ((over && l.source === 'ft') || (over && VOL.has(l.source) && ft != null && ft < (l.source === 'ss_r1' ? 5 : 10) && (l.source === 'ss_r1' || onPace))) tags.push('early');
+        if (!over && VOL.has(l.source) && ft != null && ft >= 14.9 && slowPace) tags.push('long');
         if (!over && l.source === 'ft') tags.push('long');
         if (l.margin != null && l.line != null && l.margin >= -(l.line < 3 ? 1 : Math.max(1, l.line * 0.08))) tags.push('near');
         if (l.clv != null && l.clv < 0) tags.push('market');
@@ -21944,8 +21952,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     if (!misses.length) return { html: '<div class="sbk-empty">No settled misses yet.</div>', n: 0 };
     const ORDER = ['early', 'long', 'near', 'market', 'against', 'model', 'clear'];
     const META: Record<string, { label: string; group: 'variance' | 'process' | 'read'; note: string }> = {
-      early: { label: 'EARLY FINISH', group: 'variance', note: 'An OVER on a volume stat where the fight ended inside 10 minutes (5 for R1 SS), or an FT OVER — the clock ran out on the bet.' },
-      long: { label: 'WENT THE DISTANCE', group: 'variance', note: 'An UNDER on a volume stat where the fight went the full 15, or an FT UNDER — the extra rounds added the output.' },
+      early: { label: 'EARLY FINISH', group: 'variance', note: 'An OVER on a volume stat where the fight ended inside 10 minutes (5 for R1 SS) while the leg was on pace (output scaled to 15 minutes reaches 80% of the line), or an FT OVER — the clock ran out on the bet.' },
+      long: { label: 'WENT THE DISTANCE', group: 'variance', note: 'An UNDER on a volume stat where the fight went the full 15 and the pace would have stayed under in an average 10-minute fight, or an FT UNDER — the extra rounds added the output.' },
       near: { label: 'NEAR MISS', group: 'variance', note: 'Missed by one unit on a small line, or by 8% of the line or less.' },
       market: { label: 'MARKET MOVED AGAINST', group: 'process', note: 'The closing line moved away from your side after you placed — the market read it the other way.' },
       against: { label: 'AGAINST THE BOARD', group: 'process', note: 'You took the side the board leaned against.' },
