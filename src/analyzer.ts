@@ -28297,6 +28297,10 @@ function buildLineTimelinePanel(f: AnalyzerFighter): string {
 
     // Per-platform sparkline rows
     let rowsHtml = '';
+    // GLOW-UP 495 L2 — a stat where no book has moved renders as one line
+    // (current lines + "no movement since …") instead of four flat dashed rows.
+    let anyMoved = false;
+    const flatVals: string[] = [];
     for (const plat of activePlats) {
       const color = platColors[plat] || '#888';
       const pLabel = platLabels[plat] || plat;
@@ -28346,6 +28350,8 @@ function buildLineTimelinePanel(f: AnalyzerFighter): string {
       }
 
       const changeCount = vals.reduce((c, v, i) => i > 0 && v.v !== vals[i - 1].v ? c + 1 : c, 0);
+      if (changeCount > 0) anyMoved = true;
+      flatVals.push(`<span class="lm-flat-val" style="--plat-color:${color}"><i>${pLabel}</i>${currentVal}</span>`);
 
       rowsHtml += `
         <div class="lm-plat-row" style="--plat-color:${color}">
@@ -28363,6 +28369,19 @@ function buildLineTimelinePanel(f: AnalyzerFighter): string {
     const timeFirst = new Date(tMin).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const timeLast = new Date(tMax).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const dateFirst = new Date(tMin).toLocaleDateString([], { month: 'short', day: 'numeric' });
+
+    if (!anyMoved) {
+      chartsHtml += `
+      <div class="line-timeline-stat lm-flat" title="Every book has held this line since ${dateFirst} ${timeFirst} (last check ${timeLast}).">
+        <div class="line-timeline-stat-header">
+          <span class="line-tl-stat-label">${label}</span>
+          ${openVal != null ? `<span class="lm-open-badge">Open: ${openVal}</span>` : ''}
+          <span class="lm-flat-vals">${flatVals.join('')}</span>
+          <span class="lm-flat-note">no movement since ${dateFirst} · ${timeFirst}</span>
+        </div>
+      </div>`;
+      continue;
+    }
 
     chartsHtml += `
       <div class="line-timeline-stat">
@@ -30207,7 +30226,17 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div class="ma-row"><span class="ma-label">Verdict</span><span class="ma-value">${maVerdictChip(a.verdictText)}</span></div>
         <div class="ma-row"><span class="ma-label">Confidence</span><span class="ma-value">${maConfBar(a.confidence)}</span></div>`;
 
-  const ctrlAnalysisHtml = `
+  // GLOW-UP 495 L1 — when NEITHER fighter has a usable line + history, the
+  // analyzer was ~450px of "Unavailable" rows; it collapses to one line that
+  // still says what each side has.
+  const maEmptyHtml = (title: string, kind: string, stat: string, a: { name: string; currentLineText: string }, b: { name: string; currentLineText: string }): string => `
+    <div class="detail-panel ma-panel ma-${kind} ma-empty">
+      <div class="detail-panel-title">${title}</div>
+      <div class="ma-empty-note">No ${stat} line with fight history for either fighter — nothing to analyze. <span>${prettyName(a.name)}: ${a.currentLineText} · ${prettyName(b.name)}: ${b.currentLineText}</span></div>
+    </div>`;
+  const ctrlAnalysisHtml = (!fighterCtrlAnalysis.available && !opponentCtrlAnalysis.available)
+    ? maEmptyHtml('CTRL Matchup Analyzer', 'ctrl', 'CTRL', fighterCtrlAnalysis, opponentCtrlAnalysis)
+    : `
     <div class="detail-panel ma-panel ma-ctrl">
       <div class="detail-panel-title">CTRL Matchup Analyzer</div>
       <div class="lean-reason ma-analysis">
@@ -30220,7 +30249,9 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       </div>
     </div>`;
 
-  const ssAnalysisHtml = `
+  const ssAnalysisHtml = (!fighterSsAnalysis.available && !opponentSsAnalysis.available)
+    ? maEmptyHtml('SS Matchup Analyzer', 'ss', 'SS', fighterSsAnalysis, opponentSsAnalysis)
+    : `
     <div class="detail-panel ma-panel ma-ss">
       <div class="detail-panel-title">SS Matchup Analyzer</div>
       <div class="lean-reason ma-analysis">
