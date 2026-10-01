@@ -6775,7 +6775,9 @@ function engineModel(f, opp, withFp = true) {
         if (sc?.kind === 'struct' && sc.k && sc.s && (x.market === 'SS' || x.market === 'R1 SS' || x.market === 'FP')) {
             x.raw = x.pOver;
             x.rawMean = x.mean;
-            x.trusted = sc.skill > 0.005;
+            x.trusted = peTrusted(sc);
+            if (!x.trusted)
+                continue;
             if (x.market === 'FP')
                 x.pOver = 1 - normCdf((x.line - sc.k * x.mean) / (sc.s * Math.max(1, x.spread ?? 1)));
             else if (x.atS)
@@ -6821,14 +6823,14 @@ function buildProbEngineHtml(f, opp) {
         return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}${x.rawMean != null && Math.abs(x.rawMean - x.mean) > 0.05 ? ` after calibration (raw ${fmt(x.rawMean)})` : ''}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
       <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance` : 'No lean: between 44% and 56%'} · model expects ${fmt(x.mean)}${x.rawMean != null && Math.abs(x.rawMean - x.mean) > 0.05 ? ` after calibration (raw ${fmt(x.rawMean)})` : ''}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(x.mean)}</i></span><span class="pe-mean">${pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
       <span class="pe-bar" style="--p:${x.pOver.toFixed(3)}"><i></i></span><span class="pe-p over">${pct(x.pOver)}</span><span class="pe-p under">${pct(1 - x.pOver)}</span>
-      <span class="pe-read">${tr === false ? `<em class="pe-unproven" title="This stat lost to a coin flip on held-out settled lines in the Engine Backtest, so it gets no read. Raw ${pct(raw)} → corrected ${pct(x.pOver)}.">UNPROVEN</em>` : lean === 'over' ? '▲ OVER' : lean === 'under' ? '▼ UNDER' : '—'}${tr === true ? ' <em class="pe-trusted" title="Beat a coin flip on held-out settled lines in the Engine Backtest">✓</em>' : ''}</span></div>`;
+      <span class="pe-read">${tr === false ? `<em class="pe-unproven" title="In the Engine Backtest this stat did not beat simply guessing its usual over-rate on held-out settled lines, so it gets no read. The chance and projection shown are the engine's own, uncorrected — information, not a pick.">NO EDGE</em>` : lean === 'over' ? '▲ OVER' : lean === 'under' ? '▼ UNDER' : '—'}${tr === true ? ' <em class="pe-trusted" title="Beat a coin flip on held-out settled lines in the Engine Backtest">✓</em>' : ''}</span></div>`;
     }).join('');
     return `<div class="pe-panel">
     <div class="pe-head"><b>🎲 PROBABILITY ENGINE</b><em>second opinion</em><span class="pe-src" title="Where the fight-length distribution comes from. Every probability below is mixed over it.">fight length: ${srcLabel} · ~${expectedMinutes(d).toFixed(1)} min · decision ${pct(pDecisionOf(d))}</span></div>
     <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution${tdC.trusted != null ? ', corrected by the backtest calibration' : ''}">TD ≥1 <b>${pct(tdC.p)}</b> · ≥2 <b>${pct(td2C.p)}</b> <i>exp ${tdExp.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution${kdC.trusted != null ? ', corrected by the backtest calibration' : ''}">KD ≥1 <b>${pct(kdC.p)}</b> <i>exp ${kdExp.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
     ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line · read · exp</span><span>chance</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
     ${(() => { const es = rows.map(x => dkEdgeFor(f, x)).filter((e) => !!e); return es.length ? `<div class="dke-strip"><span class="dke-lab" title="DraftKings' price on this fighter's SS / R1 SS / TD lines, de-vigged, against the engine's calibrated chance">vs DK</span>${es.map(dkEdgeChip).join('')}</div>` : ''; })()}
-    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Chances are corrected by the Engine Backtest calibration; ✓ marks stats that beat a coin flip on held-out settled lines, UNPROVEN ones get no read.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
+    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Trusted stats (✓) are corrected by the Engine Backtest and get a read; NO EDGE stats did not beat their own base over-rate there, so they show the engine's uncorrected number and no read.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
   </div>`;
 }
 const amImp = (a) => (a < 0 ? -a / (-a + 100) : 100 / (a + 100));
@@ -6867,8 +6869,8 @@ function dkEdgeChip(e) {
     const pct = (p) => `${Math.round(p * 100)}%`;
     const pts = Math.round(e.edge * 100);
     const strong = e.trusted !== false && pts >= 5 && (e.ev ?? 0) > 0;
-    const tip = `DraftKings ${e.market} ${e.line}: over ${fmtAm(e.overOdds)} / under ${fmtAm(e.underOdds)}${e.twoSided ? '' : ' (one side posted — 4.5% hold assumed)'}. De-vigged fair chance of the over ${pct(e.fairOver)}; engine ${pct(e.pOver)}. Best side ${e.side.toUpperCase()}: engine ${pct(e.pSide)} vs DK fair ${pct(e.fairSide)} = ${pts >= 0 ? '+' : ''}${pts} points${e.ev != null ? `; EV at DK's ${fmtAm(e.side === 'over' ? e.overOdds : e.underOdds)} is ${e.ev >= 0 ? '+' : ''}${Math.round(e.ev * 100)}% per $1` : ''}.${e.trusted === false ? ' This stat is UNPROVEN in the Engine Backtest — treat the gap as noise.' : ''}`;
-    return `<span class="dke-chip${strong ? ' hot' : ''}${e.trusted === false ? ' unproven' : ''}" title="${tip}"><b class="dke-mk">DK ${e.market} ${e.line}</b><i>${fmtAm(e.overOdds)}/${fmtAm(e.underOdds)}</i><i>fair ${pct(e.fairOver)}</i><i>engine ${pct(e.pOver)}</i><span class="dke-side ${e.side}">${e.side === 'over' ? '▲' : '▼'} ${e.side.toUpperCase()} <b>${pts >= 0 ? '+' : ''}${pts}</b> pts</span>${e.ev != null ? `<span class="dke-ev ${e.ev >= 0 ? 'pos' : 'neg'}">EV ${e.ev >= 0 ? '+' : ''}${Math.round(e.ev * 100)}%</span>` : ''}${e.trusted === false ? '<em class="pe-unproven">UNPROVEN</em>' : ''}</span>`;
+    const tip = `DraftKings ${e.market} ${e.line}: over ${fmtAm(e.overOdds)} / under ${fmtAm(e.underOdds)}${e.twoSided ? '' : ' (one side posted — 4.5% hold assumed)'}. De-vigged fair chance of the over ${pct(e.fairOver)}; engine ${pct(e.pOver)}. Best side ${e.side.toUpperCase()}: engine ${pct(e.pSide)} vs DK fair ${pct(e.fairSide)} = ${pts >= 0 ? '+' : ''}${pts} points${e.ev != null ? `; EV at DK's ${fmtAm(e.side === 'over' ? e.overOdds : e.underOdds)} is ${e.ev >= 0 ? '+' : ''}${Math.round(e.ev * 100)}% per $1` : ''}.${e.trusted === false ? ' This stat has NO EDGE over its base rate in the Engine Backtest — treat the gap as noise.' : ''}`;
+    return `<span class="dke-chip${strong ? ' hot' : ''}${e.trusted === false ? ' unproven' : ''}" title="${tip}"><b class="dke-mk">DK ${e.market} ${e.line}</b><i>${fmtAm(e.overOdds)}/${fmtAm(e.underOdds)}</i><i>fair ${pct(e.fairOver)}</i><i>engine ${pct(e.pOver)}</i><span class="dke-side ${e.side}">${e.side === 'over' ? '▲' : '▼'} ${e.side.toUpperCase()} <b>${pts >= 0 ? '+' : ''}${pts}</b> pts</span>${e.ev != null ? `<span class="dke-ev ${e.ev >= 0 ? 'pos' : 'neg'}">EV ${e.ev >= 0 ? '+' : ''}${Math.round(e.ev * 100)}%</span>` : ''}${e.trusted === false ? '<em class="pe-unproven">NO EDGE</em>' : ''}</span>`;
 }
 function opponentEntryOf(f) {
     // The UFCStats card is authoritative; the platform's opponent text is the fallback.
@@ -6912,7 +6914,7 @@ function engineVsDkHtml() {
     out.sort((a, b) => rank(b.e) - rank(a.e));
     const hot = out.filter(x => x.e.trusted !== false && x.e.edge >= 0.05 && (x.e.ev ?? 0) > 0).length;
     const rows = out.map(({ f, e }) => `<div class="dke-row${e.trusted !== false && e.edge >= 0.05 && (e.ev ?? 0) > 0 ? ' hot' : e.edge < 0.03 || e.trusted === false ? ' dim' : ''}"><span class="dke-name">${prettyName(f.name)}</span>${dkEdgeChip(e)}</div>`).join('');
-    return { n: out.length, hot, html: `<div class="dke-list">${rows}</div><div class="bt-foot">DraftKings' price on each line with the bookmaker's cut removed (both sides posted: proportional; one side: a 4.5% hold assumed), against the 🎲 engine's calibrated chance at the same line. Sorted by the gap on the better side; highlighted at +5 points with positive EV at DK's actual price. UNPROVEN stats sink to the bottom. The engine is a second opinion — a big gap can also mean it is missing something the market knows (injury, camp, weight cut).</div>` };
+    return { n: out.length, hot, html: `<div class="dke-list">${rows}</div><div class="bt-foot">DraftKings' price on each line with the bookmaker's cut removed (both sides posted: proportional; one side: a 4.5% hold assumed), against the 🎲 engine's calibrated chance at the same line. Sorted by the gap on the better side; highlighted at +5 points with positive EV at DK's actual price. NO EDGE stats sink to the bottom. The engine is a second opinion — a big gap can also mean it is missing something the market knows (injury, camp, weight cut).</div>` };
 }
 function structP(g, k, sd) {
     if (g.kind === 'vol')
@@ -6963,6 +6965,8 @@ function aucOf(pr) {
 // live use, saved so the panel applies it every session. `skill` is the
 // held-out skill vs always-50%: a stat is TRUSTED only when it is above 0.
 const PE_CALIB_KEY = 'prob_engine_calib_v1';
+const PE_EDGE_MIN = 0.01;
+const peTrusted = (c) => (c.edge != null ? c.edge > PE_EDGE_MIN : c.skill > 0.005);
 let _peCalib = null;
 let _peCalibLoaded = false;
 async function loadPeCalib() {
@@ -7023,7 +7027,11 @@ function peCalibrate(stat, p) {
     const c = _peCalib?.[stat];
     if (!c)
         return { p, trusted: null };
-    return { p: sigmoid(c.a + c.b * logit(p)), trusted: c.skill > 0.005 };
+    // An unproven stat keeps the engine's own number: its correction is the base
+    // rate in disguise and would print the same under on every line.
+    if (!peTrusted(c))
+        return { p, trusted: false };
+    return { p: sigmoid(c.a + c.b * logit(p)), trusted: true };
 }
 let _btRows = [];
 let _btReport = null;
@@ -7166,6 +7174,8 @@ async function runEngineBacktest(rows) {
             }
         }
         const skillOf = (q) => 1 - (pr.reduce((a, x, i) => a + (q[i] - x[1]) ** 2, 0) / pr.length) / 0.25;
+        const baseR = st.overRate ?? 0.5;
+        const baseBrier = Math.max(1e-6, baseR * (1 - baseR));
         const skillPlatt = skillOf(qP), skillStruct = canStruct ? skillOf(qS) : null;
         const useStruct = skillStruct != null && skillStruct > skillPlatt;
         const qs = useStruct ? qS : qP;
@@ -7189,13 +7199,15 @@ async function runEngineBacktest(rows) {
         const allP = fitPlatt(pr);
         cal.a = allP.a;
         cal.b = allP.b;
+        cal.base = baseR;
+        cal.edge = 1 - ((1 - cal.skill) * 0.25) / baseBrier;
         if (useStruct) {
             const fs = fitStruct(pr.map((x, i) => ({ g: ingAll[i], y: x[1] })));
             cal.k = fs.k;
             cal.s = fs.s;
         }
         st.cal = cal;
-        calib[st.stat] = { a: allP.a, b: allP.b, skill: cal.skill, n: pr.length, ran, kind: cal.kind, k: cal.k, s: cal.s };
+        calib[st.stat] = { a: allP.a, b: allP.b, skill: cal.skill, n: pr.length, ran, kind: cal.kind, k: cal.k, s: cal.s, edge: cal.edge, base: baseR, auc: st.auc ?? null };
         delete st.pairs;
         delete st.ing;
     }
@@ -7223,14 +7235,16 @@ function engineBacktestHtml(rep) {
         const readExp = st.reads ? st.readPSum / st.reads : null;
         const bins = st.bins.map((b, i) => b.n ? `<span class="bt-bin" title="Engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} over on ${b.n} lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('');
         const c = st.cal;
-        const calCell = c ? `<span class="${c.skill > 0.005 ? 'pos' : c.skill < -0.005 ? 'neg' : ''}" title="Skill after calibration, measured on lines the correction was NOT fitted on (2-fold). Correction: q = σ(${c.a.toFixed(2)} + ${c.b.toFixed(2)}·logit p). ${c.reads ? `Calibrated reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No calibrated reads.'}">${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}% <em class="bt-trust ${c.skill > 0.005 ? 'yes' : 'no'}">${c.skill > 0.005 ? 'TRUSTED' : 'UNPROVEN'}</em><small class="bt-sub" title="${c.kind === 'struct' ? `Projection scaled ×${c.k?.toFixed(3)} and its spread widened ×${c.s}, then each line re-priced — chosen because it beat the shift-and-stretch correction on held-out lines (${((c.skillStruct ?? 0) * 100).toFixed(1)}% vs ${((c.skillPlatt ?? 0) * 100).toFixed(1)}%).` : `Shift-and-stretch on the chance${c.skillStruct != null ? ` — beat the projection-scaling correction on held-out lines (${((c.skillPlatt ?? 0) * 100).toFixed(1)}% vs ${(c.skillStruct * 100).toFixed(1)}%)` : ''}.`}">${c.kind === 'struct' ? `pace ×${c.k?.toFixed(2)} · spread ×${c.s}` : `shift ${c.a >= 0 ? '+' : ''}${c.a.toFixed(2)} · stretch ×${c.b.toFixed(2)}`}</small></span>` : '<span title="Under 40 lines — not calibrated">—</span>';
+        const edge = c?.edge ?? null;
+        const tr = c ? peTrusted(c) : false;
+        const calCell = c ? `<span class="${tr ? 'pos' : (edge ?? 0) < 0 ? 'neg' : ''}" title="Edge over the base rate, measured on lines the correction was NOT fitted on (2-fold): how much better the corrected chances are than ALWAYS saying ${pct(c.base ?? 0.5)} over (this stat's own over-rate). Beating a coin flip is not enough — on a stat that goes under most of the time, 'always under' beats a coin flip with no information at all. TRUSTED needs more than +${(PE_EDGE_MIN * 100).toFixed(0)}%. Against a coin flip it scores ${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}%. ${c.reads ? `Corrected reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No corrected reads.'}">${edge != null ? `${edge >= 0 ? '+' : ''}${(edge * 100).toFixed(1)}%` : `${(c.skill * 100).toFixed(1)}%`} <em class="bt-trust ${tr ? 'yes' : 'no'}">${tr ? 'TRUSTED' : 'NO EDGE'}</em><small class="bt-sub" title="${c.kind === 'struct' ? `Projection scaled ×${c.k?.toFixed(3)} and its spread widened ×${c.s}, then each line re-priced — chosen because it beat the shift-and-stretch correction on held-out lines (${((c.skillStruct ?? 0) * 100).toFixed(1)}% vs ${((c.skillPlatt ?? 0) * 100).toFixed(1)}%).` : `Shift-and-stretch on the chance${c.skillStruct != null ? ` — beat the projection-scaling correction on held-out lines (${((c.skillPlatt ?? 0) * 100).toFixed(1)}% vs ${(c.skillStruct * 100).toFixed(1)}%)` : ''}.`}">${c.kind === 'struct' ? `pace ×${c.k?.toFixed(2)} · spread ×${c.s}` : `shift ${c.a >= 0 ? '+' : ''}${c.a.toFixed(2)} · stretch ×${c.b.toFixed(2)}`}</small></span>` : '<span title="Under 40 lines — not calibrated">—</span>';
         const calReads = c && c.reads ? `<b class="${c.readHits / c.reads >= 0.55 ? 'pos' : c.readHits / c.reads < 0.5 ? 'neg' : ''}">${pct(c.readHits / c.reads)}</b> of ${c.reads} <i>claimed ${pct(c.readPSum / c.reads)}</i>` : '—';
         const calBins = c ? c.bins.map((b, i) => b.n ? `<span class="bt-bin" title="After calibration the engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} on ${b.n} held-out lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('') : '';
         return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span class="bt-auc" title="Ranking power (AUC): pick one line that went over and one that went under at random — how often did the engine give the over the higher chance? 50% = it cannot tell them apart at all; 55%+ = real signal. Base rate: how often this stat's archived lines went over.">rank <b class="${(st.auc ?? 0.5) >= 0.55 ? 'pos' : (st.auc ?? 0.5) < 0.52 ? 'neg' : ''}">${st.auc != null ? `${Math.round(st.auc * 100)}%` : '—'}</b> · ${pct(st.overRate ?? 0)} went over</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate >= 0.55 ? 'pos' : readRate < 0.5 ? 'neg' : ''}">${pct(readRate)}</b> of ${st.reads} <i>claimed ${pct(readExp)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
     }).join('');
     return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
-    <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>calibrated skill (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
-    <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and FP's win chance is a log5 of prior win rates — the live engine uses DK's markets and moneyline. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said. Each run refits a per-stat correction and saves it: the live 🎲 panel shows corrected percentages, and only TRUSTED stats (held-out skill above 0) get a ▲ / ▼ read.</div>`;
+    <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>edge over base rate (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
+    <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and FP's win chance is a log5 of prior win rates — the live engine uses DK's markets and moneyline. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said. Each run refits a per-stat correction and saves it. A stat is TRUSTED only when its corrected chances beat always guessing its own over-rate on held-out lines by more than 1% — only those are corrected and get a ▲ / ▼ read on the live 🎲 panel; NO EDGE stats show the engine's uncorrected number.</div>`;
 }
 document.addEventListener('click', (e) => {
     const btn = e.target?.closest?.('[data-engine-bt]');
