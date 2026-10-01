@@ -50,10 +50,20 @@ export declare function lenFromLadder(reach: number[], pDecision: number, maxRou
 export declare function lenFromHistory(minutes: number[], maxRounds: number): LenDist | null;
 export declare const expectedMinutes: (d: LenDist) => number;
 export declare const pDecisionOf: (d: LenDist) => number;
+/** GLOW-UP 516 — tunables the Engine Backtest searches per stat.
+ *  halfLife: fights until a result counts half (Infinity = whole record equal).
+ *  oppExp: how much of the opponent's allowed-vs-league ratio is applied (0.5 = sqrt).
+ *  shrinkK: league-pace fights mixed in (higher = more pull to the league). */
+export type EngineTune = {
+    halfLife: number;
+    oppExp: number;
+    shrinkK: number;
+};
+export declare const DEFAULT_TUNE: EngineTune;
 /** The fighter's own rates, adjusted by what this opponent allows: the
  *  opponent's allowed pace relative to the league, square-rooted (half the
  *  opponent's effect — both records are noisy). */
-export declare function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | null, league: League): FighterRates;
+export declare function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | null, league: League, tune?: EngineTune): FighterRates;
 /** P(count > line) for a volume stat, mixed over the length distribution.
  *  Mean pace·t; variance = Poisson noise + (cv·mean)² pace uncertainty. */
 export declare function probOverVolume(d: LenDist, r: Rate, line: number, r1?: boolean, sdMul?: number): {
