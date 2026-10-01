@@ -7209,20 +7209,29 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
     const ab: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT' };
     for (const sm of sims) rows.push({ market: 'FP', books: [ab[sm.platform]], line: sm.line, mean: sm.median, pOver: sm.pOver, note: `middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(pWin)}` });
   }
+  void loadPeCalib();
   const tdNo = probAtLeastCount(d, r.td, 1), td2 = probAtLeastCount(d, r.td, 2), kd1 = probAtLeastCount(d, r.kd, 1);
+  // 511 — calibrated chances (when the backtest has fitted this stat) and trust.
+  for (const x of rows) { const c = peCalibrate(x.market, x.pOver); (x as Row & { raw?: number; trusted?: boolean | null }).raw = x.pOver; x.pOver = c.p; (x as Row & { trusted?: boolean | null }).trusted = c.trusted; }
+  const tdC = peCalibrate('TD', tdNo.p), td2C = peCalibrate('TD', td2.p), kdC = peCalibrate('KD', kd1.p);
+  const anyCal = !!_peCalib && Object.keys(_peCalib).length > 0;
   const srcLabel = d.source === 'dk-minute' ? 'DK time-of-finish market' : d.source === 'dk-ladder' ? 'DK round ladder + distance' : "both fighters' fight lengths (no DK market)";
   const body = rows.map(x => {
-    const lean = x.pOver >= 0.56 ? 'over' : x.pOver <= 0.44 ? 'under' : '';
+    const tr = (x as Row & { trusted?: boolean | null }).trusted;
+    const raw = (x as Row & { raw?: number }).raw ?? x.pOver;
+    // Only a TRUSTED stat (held-out skill above 0) gets a read once the backtest
+    // has run; before any calibration exists every stat reads as before.
+    const lean = tr === false ? '' : x.pOver >= 0.56 ? 'over' : x.pOver <= 0.44 ? 'under' : '';
     return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
       <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance` : 'No lean: between 44% and 56%'} · model expects ${fmt(x.mean)}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(x.mean)}</i></span><span class="pe-mean">${pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
       <span class="pe-bar" style="--p:${x.pOver.toFixed(3)}"><i></i></span><span class="pe-p over">${pct(x.pOver)}</span><span class="pe-p under">${pct(1 - x.pOver)}</span>
-      <span class="pe-read">${lean === 'over' ? '▲ OVER' : lean === 'under' ? '▼ UNDER' : '—'}</span></div>`;
+      <span class="pe-read">${tr === false ? `<em class="pe-unproven" title="This stat lost to a coin flip on held-out settled lines in the Engine Backtest, so it gets no read. Raw ${pct(raw)} → corrected ${pct(x.pOver)}.">UNPROVEN</em>` : lean === 'over' ? '▲ OVER' : lean === 'under' ? '▼ UNDER' : '—'}${tr === true ? ' <em class="pe-trusted" title="Beat a coin flip on held-out settled lines in the Engine Backtest">✓</em>' : ''}</span></div>`;
   }).join('');
   return `<div class="pe-panel">
     <div class="pe-head"><b>🎲 PROBABILITY ENGINE</b><em>second opinion</em><span class="pe-src" title="Where the fight-length distribution comes from. Every probability below is mixed over it.">fight length: ${srcLabel} · ~${expectedMinutes(d).toFixed(1)} min · decision ${pct(pDecisionOf(d))}</span></div>
-    <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution">TD ≥1 <b>${pct(tdNo.p)}</b> · ≥2 <b>${pct(td2.p)}</b> <i>exp ${tdNo.mean.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution">KD ≥1 <b>${pct(kd1.p)}</b> <i>exp ${kd1.mean.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
+    <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution${tdC.trusted != null ? ', corrected by the backtest calibration' : ''}">TD ≥1 <b>${pct(tdC.p)}</b> · ≥2 <b>${pct(td2C.p)}</b> <i>exp ${tdNo.mean.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution${kdC.trusted != null ? ', corrected by the backtest calibration' : ''}">KD ≥1 <b>${pct(kdC.p)}</b> <i>exp ${kd1.mean.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
     ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line · read · exp</span><span>chance</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
-    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. Not yet backtested on settled cards.</div>
+    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Chances are corrected by the Engine Backtest calibration; ✓ marks stats that beat a coin flip on held-out settled lines, UNPROVEN ones get no read.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
   </div>`;
 }
 
@@ -7234,7 +7243,46 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
 // lengths, every fight is treated as 3 rounds, and FP's win probability is a
 // log5 of the two prior win rates — the backtest is a floor on the live engine.
 type BtBin = { n: number; pSum: number; over: number };
-type BtStat = { stat: string; n: number; brier: number; reads: number; readHits: number; readPSum: number; bins: BtBin[] };
+type BtCal = { a: number; b: number; skill: number; reads: number; readHits: number; readPSum: number; bins: BtBin[] };
+type BtStat = { stat: string; n: number; brier: number; reads: number; readHits: number; readPSum: number; bins: BtBin[]; pairs?: Array<[number, number]>; cal?: BtCal };
+// GLOW-UP 511 — per-stat calibration fitted from the backtest (Platt scaling:
+// q = σ(a + b·logit p)). Measured on held-out lines (2-fold), fitted on all for
+// live use, saved so the panel applies it every session. `skill` is the
+// held-out skill vs always-50%: a stat is TRUSTED only when it is above 0.
+const PE_CALIB_KEY = 'prob_engine_calib_v1';
+type PeCalib = Record<string, { a: number; b: number; skill: number; n: number; ran: number }>;
+let _peCalib: PeCalib | null = null;
+let _peCalibLoaded = false;
+async function loadPeCalib(): Promise<void> {
+  if (_peCalibLoaded) return;
+  _peCalibLoaded = true;
+  try { const got = await storageGet<Record<string, unknown>>([PE_CALIB_KEY]); const v = got[PE_CALIB_KEY]; if (v && typeof v === 'object') { _peCalib = v as PeCalib; renderFighters(); } } catch { /* panel falls back to raw */ }
+}
+const logit = (p: number): number => { const q = Math.min(0.99, Math.max(0.01, p)); return Math.log(q / (1 - q)); };
+const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));
+/** Fit q = σ(a + b·logit p) by Newton's method on log-loss, ridge-pulled toward
+ *  the identity (a 0, b 1) so a thin stat cannot fit noise. */
+function fitPlatt(pairs: Array<[number, number]>): { a: number; b: number } {
+  let a = 0, b = 1;
+  const lam = 2;
+  for (let it = 0; it < 30; it++) {
+    let ga = lam * a, gb = lam * (b - 1), haa = lam, hab = 0, hbb = lam;
+    for (const [p, y] of pairs) { const x = logit(p); const q = sigmoid(a + b * x); const w = q * (1 - q); ga += q - y; gb += (q - y) * x; haa += w; hab += w * x; hbb += w * x * x; }
+    const det = haa * hbb - hab * hab;
+    if (!(Math.abs(det) > 1e-9)) break;
+    const da = (hbb * ga - hab * gb) / det, db = (haa * gb - hab * ga) / det;
+    a -= da; b -= db;
+    if (Math.abs(da) + Math.abs(db) < 1e-7) break;
+  }
+  return { a, b };
+}
+/** The live panel's view of a raw P(over): calibrated when this stat has been
+ *  fitted, and whether that stat earned trust (held-out skill above 0). */
+function peCalibrate(stat: string, p: number): { p: number; trusted: boolean | null } {
+  const c = _peCalib?.[stat];
+  if (!c) return { p, trusted: null };
+  return { p: sigmoid(c.a + c.b * logit(p)), trusted: c.skill > 0.005 };
+}
 type BtReport = { rows: number; tested: number; skipped: number; fighters: number; stats: BtStat[]; ran: number };
 let _btRows: PropArchiveRecord[] = [];
 let _btReport: BtReport | null = null;
@@ -7292,7 +7340,8 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
       p = simulateFP({ d, r: rates, pWin, koShare: (ko + 1.4) / (ko + sb + 2), lines: [{ platform: plat, line }], seed: seedOf(dedupe), n: 500 })[0].pOver;
     }
     const y = res > line ? 1 : 0;
-    const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })) };
+    const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), pairs: [] };
+    st.pairs!.push([p, y]);
     st.n++; st.brier += (p - y) ** 2;
     if (p >= 0.56 || p <= 0.44) { st.reads++; const side = p >= 0.56 ? 1 : 0; if (y === side) st.readHits++; st.readPSum += side ? p : 1 - p; }
     const bi = BT_BIN_EDGES.findIndex((e, i) => p >= e && p < BT_BIN_EDGES[i + 1]);
@@ -7302,7 +7351,37 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
     tested++;
   }
   const order = ['SS', 'R1 SS', 'TD', 'KD', 'FP'];
-  return { rows: considered, tested, skipped, fighters: fightersUsed.size, stats: [...stats.values()].sort((a, b) => order.indexOf(a.stat) - order.indexOf(b.stat)), ran: Date.now() };
+  // 511 — calibrate each stat: 2-fold held-out measurement, then fit on all.
+  const calib: PeCalib = {};
+  const ran = Date.now();
+  for (const st of stats.values()) {
+    const pr = st.pairs || [];
+    if (pr.length < 40) continue;
+    const folds = [pr.filter((_, i) => i % 2 === 0), pr.filter((_, i) => i % 2 === 1)];
+    const cal: BtCal = { a: 0, b: 1, skill: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })) };
+    let brier = 0, n = 0;
+    for (let k = 0; k < 2; k++) {
+      const fit = fitPlatt(folds[1 - k]);
+      for (const [p0, y] of folds[k]) {
+        const q = sigmoid(fit.a + fit.b * logit(p0));
+        brier += (q - y) ** 2; n++;
+        if (q >= 0.56 || q <= 0.44) { cal.reads++; const side = q >= 0.56 ? 1 : 0; if (y === side) cal.readHits++; cal.readPSum += side ? q : 1 - q; }
+        const bi = BT_BIN_EDGES.findIndex((e, i) => q >= e && q < BT_BIN_EDGES[i + 1]);
+        if (bi >= 0) { cal.bins[bi].n++; cal.bins[bi].pSum += q; cal.bins[bi].over += y; }
+      }
+    }
+    cal.skill = 1 - (brier / n) / 0.25;
+    const all = fitPlatt(pr);
+    cal.a = all.a; cal.b = all.b;
+    st.cal = cal;
+    calib[st.stat] = { a: all.a, b: all.b, skill: cal.skill, n: pr.length, ran };
+    delete st.pairs;
+  }
+  for (const st of stats.values()) delete st.pairs;
+  _peCalib = calib;
+  try { await storageSet({ [PE_CALIB_KEY]: calib }); } catch { /* live panel still has it this session */ }
+  if (allFighters.length) renderFighters();
+  return { rows: considered, tested, skipped, fighters: fightersUsed.size, stats: [...stats.values()].sort((a, b) => order.indexOf(a.stat) - order.indexOf(b.stat)), ran };
 }
 function engineBacktestHtml(rep: BtReport | null): string {
   if (!rep) return `<div class="bt-intro">Replays the 🎲 Probability Engine on every settled SS, R1 SS, TD, KD and FP line in the archive, using only fights dated <b>before</b> each card, and grades its P(over) against the result. Takes a few seconds.<button class="bt-run" data-engine-bt="1">▶ RUN BACKTEST</button></div>`;
@@ -7313,11 +7392,15 @@ function engineBacktestHtml(rep: BtReport | null): string {
     const readRate = st.reads ? st.readHits / st.reads : null;
     const readExp = st.reads ? st.readPSum / st.reads : null;
     const bins = st.bins.map((b, i) => b.n ? `<span class="bt-bin" title="Engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} over on ${b.n} lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})."><i>${pct(b.pSum / b.n)}</i>→<b class="${Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('');
-    return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate! >= 0.55 ? 'pos' : readRate! < 0.5 ? 'neg' : ''}">${pct(readRate!)}</b> of ${st.reads} <i>claimed ${pct(readExp!)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></div>`;
+    const c = st.cal;
+    const calCell = c ? `<span class="${c.skill > 0.005 ? 'pos' : c.skill < -0.005 ? 'neg' : ''}" title="Skill after calibration, measured on lines the correction was NOT fitted on (2-fold). Correction: q = σ(${c.a.toFixed(2)} + ${c.b.toFixed(2)}·logit p). ${c.reads ? `Calibrated reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No calibrated reads.'}">${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}% <em class="bt-trust ${c.skill > 0.005 ? 'yes' : 'no'}">${c.skill > 0.005 ? 'TRUSTED' : 'UNPROVEN'}</em></span>` : '<span title="Under 40 lines — not calibrated">—</span>';
+    const calReads = c && c.reads ? `<b class="${c.readHits / c.reads >= 0.55 ? 'pos' : c.readHits / c.reads < 0.5 ? 'neg' : ''}">${pct(c.readHits / c.reads)}</b> of ${c.reads} <i>claimed ${pct(c.readPSum / c.reads)}</i>` : '—';
+    const calBins = c ? c.bins.map((b, i) => b.n ? `<span class="bt-bin" title="After calibration the engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} on ${b.n} held-out lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})."><i>${pct(b.pSum / b.n)}</i>→<b class="${Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('') : '';
+    return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate! >= 0.55 ? 'pos' : readRate! < 0.5 ? 'neg' : ''}">${pct(readRate!)}</b> of ${st.reads} <i>claimed ${pct(readExp!)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
   }).join('');
   return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
-    <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>skill vs 50%</span><span>reads hit</span><span>calibration: engine said → went over (lines)</span></div>${rows}</div>
-    <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and FP's win chance is a log5 of prior win rates — the live engine uses DK's markets and moneyline. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said.</div>`;
+    <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>calibrated skill (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
+    <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and FP's win chance is a log5 of prior win rates — the live engine uses DK's markets and moneyline. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said. Each run refits a per-stat correction and saves it: the live 🎲 panel shows corrected percentages, and only TRUSTED stats (held-out skill above 0) get a ▲ / ▼ read.</div>`;
 }
 document.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement | null)?.closest?.('[data-engine-bt]') as HTMLElement | null;
@@ -32866,6 +32949,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
   void initPlatformBiasCache();
   void loadBayesianPriors();
   void loadPlacedHistory();
+  void loadPeCalib();
   renderFighters();
   renderLineMovementSummary();
   void persistAiLeanSnapshot(allFighters);
