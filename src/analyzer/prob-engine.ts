@@ -82,13 +82,19 @@ export const expectedMinutes = (d: LenDist): number => d.pts.reduce((a, x) => a 
 export const pDecisionOf = (d: LenDist): number => d.pts.filter(x => x.dec).reduce((a, x) => a + x.p, 0);
 
 // ── rates ───────────────────────────────────────────────────────────────────
-type PaceSample = { v: number; min: number };
+type PaceSample = { v: number; min: number; w?: number };
+/** GLOW-UP 516 — tunables the Engine Backtest searches per stat.
+ *  halfLife: fights until a result counts half (Infinity = whole record equal).
+ *  oppExp: how much of the opponent's allowed-vs-league ratio is applied (0.5 = sqrt).
+ *  shrinkK: league-pace fights mixed in (higher = more pull to the league). */
+export type EngineTune = { halfLife: number; oppExp: number; shrinkK: number };
+export const DEFAULT_TUNE: EngineTune = { halfLife: Infinity, oppExp: 0.5, shrinkK: 3 };
 /** Shrunk per-minute rate: the fighter's total over total minutes, with `k`
  *  average-length fights of league pace mixed in so a thin record cannot claim
  *  its extremes. cv from the spread of single-fight paces, shrunk toward 0.45. */
 function shrunkRate(samples: PaceSample[], league: number, k = 3, avgMin = 11): Rate {
   const used = samples.filter(s => s.min >= 1 && Number.isFinite(s.v) && s.v >= 0);
-  const tot = used.reduce((a, s) => a + s.v, 0), mins = used.reduce((a, s) => a + s.min, 0);
+  const tot = used.reduce((a, s) => a + s.v * (s.w ?? 1), 0), mins = used.reduce((a, s) => a + s.min * (s.w ?? 1), 0);
   const perMin = (tot + k * avgMin * league) / (mins + k * avgMin);
   const paces = used.filter(s => s.min >= 3).map(s => s.v / s.min);
   let cv = 0.45;
@@ -105,10 +111,14 @@ const mins = (secs: number | null | undefined): number => (Number(secs) > 0 ? Nu
 /** The fighter's own rates, adjusted by what this opponent allows: the
  *  opponent's allowed pace relative to the league, square-rooted (half the
  *  opponent's effect — both records are noisy). */
-export function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | null, league: League): FighterRates {
-  const h = hist.filter(x => mins(x.timeSecs) > 0);
-  const ss = shrunkRate(h.map(x => ({ v: Number(x.sigStr) || 0, min: mins(x.timeSecs) })), league.ss);
-  const ssR1 = shrunkRate(h.filter(x => x.sigStrR1 != null).map(x => ({ v: Number(x.sigStrR1) || 0, min: Math.min(5, mins(x.timeSecs)) })), league.ssR1, 3, 5);
+export function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | null, league: League, tune: EngineTune = DEFAULT_TUNE): FighterRates {
+  const dOf = (x: FightResult): number => { const t = Date.parse(String((x as { date?: string | null }).date ?? '').replace(/\./g, '')); return Number.isFinite(t) ? t : 0; };
+  // Newest first, so index = fights ago for the recency weight.
+  const h = hist.filter(x => mins(x.timeSecs) > 0).slice().sort((a, b) => dOf(b) - dOf(a));
+  const wOf = (i: number): number => (Number.isFinite(tune.halfLife) ? Math.pow(0.5, i / tune.halfLife) : 1);
+  const K = tune.shrinkK;
+  const ss = shrunkRate(h.map((x, i) => ({ v: Number(x.sigStr) || 0, min: mins(x.timeSecs), w: wOf(i) })), league.ss, K);
+  const ssR1 = shrunkRate(h.map((x, i) => ({ x, i })).filter(o => o.x.sigStrR1 != null).map(o => ({ v: Number(o.x.sigStrR1) || 0, min: Math.min(5, mins(o.x.timeSecs)), w: wOf(o.i) })), league.ssR1, K, 5);
   const td = shrunkRate(h.map(x => ({ v: Number(x.td) || 0, min: mins(x.timeSecs) })), league.td);
   const kd = shrunkRate(h.map(x => ({ v: Number(x.kd) || 0, min: mins(x.timeSecs) })), league.kd, 5);
   const totMin = h.reduce((a, x) => a + mins(x.timeSecs), 0) || 1;
@@ -118,7 +128,7 @@ export function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | nul
   if (oppAllowed && oppAllowed.length) {
     const o = oppAllowed.filter(x => mins((x as { timeSecs?: number | null }).timeSecs) > 0);
     const om = (x: OppFightResult): number => mins((x as { timeSecs?: number | null }).timeSecs);
-    const adj = (r: Rate, allowed: Rate, lg: number): Rate => (lg > 0 && allowed.n >= 2 ? { ...r, perMin: r.perMin * Math.sqrt(allowed.perMin / lg) } : r);
+    const adj = (r: Rate, allowed: Rate, lg: number): Rate => (lg > 0 && allowed.n >= 2 ? { ...r, perMin: r.perMin * Math.pow(allowed.perMin / lg, tune.oppExp) } : r);
     Object.assign(ss, adj(ss, shrunkRate(o.map(x => ({ v: Number(x.sigStr) || 0, min: om(x) })), league.ss), league.ss));
     Object.assign(ssR1, adj(ssR1, shrunkRate(o.filter(x => x.sigStrR1 != null).map(x => ({ v: Number(x.sigStrR1) || 0, min: Math.min(5, om(x)) })), league.ssR1, 3, 5), league.ssR1));
     Object.assign(td, adj(td, shrunkRate(o.map(x => ({ v: Number(x.td) || 0, min: om(x) })), league.td), league.td));
