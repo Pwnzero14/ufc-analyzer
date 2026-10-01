@@ -6,6 +6,7 @@ import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews,
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
+import { lenFromMinuteBuckets, lenFromLadder, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
 import { detectStreak, calcWeightedAvgFP, calcFPStats, calcPerRoundFP, } from './analyzer/analytics-helpers.js';
@@ -6654,6 +6655,115 @@ function marketFtUnderProb(name, line, schedRounds) {
     const endsInRoundR = Math.max(0, rr - rr1); // finishes during round r (uniform within round)
     const p = endedBeforeRoundR + endsInRoundR * (offset / 5);
     return Math.min(1, Math.max(0, p));
+}
+// ── GLOW-UP 509 · PROBABILITY ENGINE wiring ─────────────────────────────────
+// Fight-length distribution from the markets (DK minute buckets, then the round
+// ladder), else both fighters' own fight lengths. Same de-vig helpers the FT
+// lean uses, so the two read the same market.
+function fightLengthDist(name, oppName, oppDb, ownDb) {
+    const rounds = getScheduledRoundsContext(name).rounds || 3;
+    const pDec = resolveDistanceDecisionProb(name);
+    const shape = finishHistogramConditional(name);
+    if (shape && pDec != null)
+        return lenFromMinuteBuckets(shape, pDec, rounds);
+    const ladder = resolveRoundStartFromMap(name);
+    if (ladder && pDec != null) {
+        const reach = [1];
+        for (let r = 2; r <= rounds; r++) {
+            const prev = reach[reach.length - 1];
+            const raw = devigReachRound(ladder[String(r)]);
+            reach.push(Math.min(prev, Math.max(pDec, raw ?? prev)));
+        }
+        return lenFromLadder(reach, pDec, rounds);
+    }
+    void oppName;
+    const minsOf = (db) => (db?.history || []).map(h => Number(h.timeSecs) / 60).filter(m => Number.isFinite(m) && m > 0);
+    return lenFromHistory([...minsOf(ownDb), ...minsOf(oppDb)], rounds);
+}
+// League per-minute baselines, pooled across every fighter on the card (cached
+// per roster size): the yardstick an opponent's allowed pace is measured against.
+let _leagueCache = null;
+function leagueRates() {
+    if (_leagueCache && _leagueCache.n === allFighters.length)
+        return _leagueCache.lg;
+    let ss = 0, ssR1 = 0, td = 0, kd = 0, m = 0, m1 = 0;
+    for (const f of allFighters)
+        for (const h of f.db?.history || []) {
+            const t = Number(h.timeSecs) / 60;
+            if (!(t > 0))
+                continue;
+            m += t;
+            ss += Number(h.sigStr) || 0;
+            td += Number(h.td) || 0;
+            kd += Number(h.kd) || 0;
+            if (h.sigStrR1 != null) {
+                m1 += Math.min(5, t);
+                ssR1 += Number(h.sigStrR1) || 0;
+            }
+        }
+    const lg = m > 0 ? { ss: ss / m, ssR1: m1 > 0 ? ssR1 / m1 : ss / m, td: td / m, kd: kd / m } : { ss: 4, ssR1: 4.5, td: 0.12, kd: 0.03 };
+    _leagueCache = { n: allFighters.length, lg };
+    return lg;
+}
+/** The second-opinion panel: every posted SS / R1 SS / TD / KD / FP line with the
+ *  model's P(over), plus TD and KD P(≥1)/P(≥2). Display only. */
+function buildProbEngineHtml(f, opp) {
+    const db = f.db;
+    if (!db?.history?.length)
+        return '';
+    const d = fightLengthDist(f.name, opp?.name ?? null, opp?.db ?? null, db);
+    if (!d)
+        return '';
+    const r = ratesFor(db.history, opp?.db?.oppHistory ?? null, leagueRates());
+    const pct = (p) => `${Math.round(p * 100)}%`;
+    const fmt = (v) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
+    const rows = [];
+    const addLines = (market, entries, calc, note) => {
+        const by = new Map();
+        for (const [bk, v] of entries)
+            if (typeof v === 'number' && Number.isFinite(v) && v > 0)
+                by.set(v, [...(by.get(v) || []), bk]);
+        for (const [line, books] of [...by.entries()].sort((a, b) => a[0] - b[0])) {
+            const c = calc(line);
+            rows.push({ market, books, line, mean: c.mean, pOver: c.pOver, note });
+        }
+    };
+    addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], line => probOverVolume(d, r.ss, line));
+    addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], line => probOverVolume(d, r.ssR1, line, true));
+    addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], line => { const x = probAtLeastCount(d, r.td, Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
+    addLines('KD', [['PP', f.line_pp_kd]], line => { const x = probAtLeastCount(d, r.kd, Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
+    // FP: one simulation, scored per book.
+    const fpLines = [['pick6', f.line_p6], ['underdog', f.line_ud], ['prizepicks', f.line_pp], ['betr', f.line_betr]]
+        .filter((x) => typeof x[1] === 'number' && Number.isFinite(x[1]) && x[1] > 0)
+        .map(([platform, line]) => ({ platform, line }));
+    if (fpLines.length) {
+        const tp = resolveFromDkMap(dkTrueProbByName, f.name);
+        const ml = f.moneyline ?? null, oml = opp?.moneyline ?? null;
+        const imp = (a) => (a < 0 ? -a / (-a + 100) : 100 / (a + 100));
+        const pWin = tp != null && tp > 0 && tp < 1 ? tp : ml != null && oml != null ? imp(ml) / (imp(ml) + imp(oml)) : 0.5;
+        const wins = db.history.filter(h => /win/i.test(String(h.result || '')));
+        const ko = wins.filter(h => /KO|TKO/i.test(String(h.method || ''))).length, sub = wins.filter(h => /SUB/i.test(String(h.method || ''))).length;
+        const koShare = (ko + 1.4) / (ko + sub + 2);
+        const sims = simulateFP({ d, r, pWin, koShare, lines: fpLines, seed: seedOf(`${f.name}|${d.source}`) });
+        const ab = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT' };
+        for (const sm of sims)
+            rows.push({ market: 'FP', books: [ab[sm.platform]], line: sm.line, mean: sm.median, pOver: sm.pOver, note: `middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(pWin)}` });
+    }
+    const tdNo = probAtLeastCount(d, r.td, 1), td2 = probAtLeastCount(d, r.td, 2), kd1 = probAtLeastCount(d, r.kd, 1);
+    const srcLabel = d.source === 'dk-minute' ? 'DK time-of-finish market' : d.source === 'dk-ladder' ? 'DK round ladder + distance' : "both fighters' fight lengths (no DK market)";
+    const body = rows.map(x => {
+        const lean = x.pOver >= 0.56 ? 'over' : x.pOver <= 0.44 ? 'under' : '';
+        return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
+      <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln">${x.line}</span><span class="pe-mean">${fmt(x.mean)}</span>
+      <span class="pe-bar" style="--p:${x.pOver.toFixed(3)}"><i></i></span><span class="pe-p over">${pct(x.pOver)}</span><span class="pe-p under">${pct(1 - x.pOver)}</span>
+      <span class="pe-read">${lean === 'over' ? '▲ OVER' : lean === 'under' ? '▼ UNDER' : '—'}</span></div>`;
+    }).join('');
+    return `<div class="pe-panel">
+    <div class="detail-section-head">🎲 Probability Engine — second opinion <span class="pe-src" title="Where the fight-length distribution comes from. Every probability below is mixed over it.">fight length: ${srcLabel} · ~${expectedMinutes(d).toFixed(1)} min · decision ${pct(pDecisionOf(d))}</span></div>
+    <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution">TD ≥1 <b>${pct(tdNo.p)}</b> · ≥2 <b>${pct(td2.p)}</b> <i>exp ${tdNo.mean.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution">KD ≥1 <b>${pct(kd1.p)}</b> <i>exp ${kd1.mean.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
+    ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line</span><span>exp</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
+    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. Not yet backtested on settled cards.</div>
+  </div>`;
 }
 // Fighter's average fight duration (minutes) from UFCStats history.
 function avgFightMinutes(db) {
@@ -31900,6 +32010,12 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         const passes = (leanPanelsHtml.match(/lean-panel lp-none/g) || []).length;
         return `<span class="lp-count" title="Panels where the model calls a side, and panels where it passes"><b class="${plays ? 'on' : ''}">${plays} ${plays === 1 ? 'play' : 'plays'}</b><i>${passes} ${passes === 1 ? 'pass' : 'passes'}</i></span>`;
     })()}</div>${buildFormVsLineHtml(f)}${leanPanelsHtml}</div>` : ''}
+        ${(() => { try {
+        return buildProbEngineHtml(f, oppEntry);
+    }
+    catch {
+        return '';
+    } })()}
         <div class="detail-section-head">📊 Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div>
         <div class="stat-pair">
         <div class="detail-panel"><div class="detail-panel-title">FP History vs Line (${platformLabel})${trendChip(fpTrend, `${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</div>${historyHTML}${synthFor(activeLine, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>` : ''}</div>
