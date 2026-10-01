@@ -49256,6 +49256,23 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .pe-panel .pe-head b { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--gold, #f8c64a); text-shadow: 0 0 10px rgba(248,198,74,.3); }
 .pe-panel .pe-head em { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); }
 .pe-panel .pe-foot { max-width: 900px; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 509c: the read sits on the line
+   Each line now carries its read and the model's expected number beside
+   it — 82.99 ▼ 76 — so it reads without hovering and even when the panel
+   is narrow. The next column is the chance of that read (or of the over
+   when there is no read). Green ▲ over, red ▼ under, grey • no read.
+   ═══════════════════════════════════════════════════════════════════════ */
+.pe-row { grid-template-columns: 54px 70px minmax(120px, auto) 52px minmax(90px, 240px) 46px 46px 70px minmax(0, 1fr); }
+.pe-ln { display: inline-flex; align-items: baseline; justify-content: flex-start; gap: 8px; white-space: nowrap; text-align: left; }
+.pe-ln b { color: var(--text); font-weight: 600; }
+.pe-arr { font-style: normal; font-weight: 800; font-size: 11px; padding: 0 6px; border-radius: 9px; cursor: help; }
+.pe-arr.over { color: var(--green); background: rgba(0,232,122,.10); box-shadow: inset 0 0 0 1px rgba(0,232,122,.35); }
+.pe-arr.under { color: var(--red); background: rgba(255,91,120,.10); box-shadow: inset 0 0 0 1px rgba(255,91,120,.35); }
+.pe-arr.flat { color: var(--text3); background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.pe-row.over .pe-mean { color: var(--green); font-weight: 700; }
+.pe-row.under .pe-mean { color: var(--red); font-weight: 700; }
 </style>
 </head>
 <body>
