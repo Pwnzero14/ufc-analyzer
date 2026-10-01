@@ -18649,6 +18649,58 @@ async function renderArchivePanel(container) {
         ${alphaChip}${confNote}
       </div>` };
         })();
+        // ── GLOW-UP 506 · YOU VS THE BOARD, card by card ─────────────────────────
+        const vsBoard = (() => {
+            const out = [];
+            const z = () => ({ n: 0, hit: 0, money: 0, staked: 0 });
+            for (const e of events) {
+                const settled = e.legs.filter(l => l.outcome !== 'pending');
+                if (!settled.length)
+                    continue;
+                const evDk = eventDedupeKey(e.evKey);
+                const snap = latestSnapByDk.get(evDk);
+                const boardKeys = new Set();
+                const card = { evKey: e.evKey, at: ledgerEvDate(e.evKey) ?? e.newest, you: z(), board: z(), own: z(), taken: z(), skipped: z() };
+                const placedKeys = new Set(e.legs.map(l => `${normalizeName(l.rec.name)?.toLowerCase() || l.rec.name.toLowerCase()}|${l.rec.dir.toLowerCase()}|${l.rec.source}`));
+                for (const p of (snap?.picks || [])) {
+                    const lean = String(p?.lean || '');
+                    if (lean !== 'over' && lean !== 'under')
+                        continue;
+                    const fighter = String(p.fighter || '');
+                    const source = String(p.source || 'fp');
+                    const key = `${normalizeName(fighter)?.toLowerCase() || fighter.toLowerCase()}|${lean}|${source}`;
+                    boardKeys.add(key);
+                    const res = resolveVsArchive(evDk, fighter, boardPropTypesFor(source, String(p.platform || '')), p.line ?? null, lean);
+                    if (res.outcome === 'pending')
+                        continue;
+                    card.board.n++;
+                    if (res.outcome === 'hit')
+                        card.board.hit++;
+                    if (!placedKeys.has(key)) {
+                        card.skipped.n++;
+                        if (res.outcome === 'hit')
+                            card.skipped.hit++;
+                    }
+                }
+                for (const l of settled) {
+                    const r = l.rec;
+                    const key = `${normalizeName(r.name)?.toLowerCase() || r.name.toLowerCase()}|${r.dir.toLowerCase()}|${r.source}`;
+                    const stake = Number.isFinite(Number(r.stake)) && Number(r.stake) > 0 ? Number(r.stake) : null;
+                    const money = stake == null ? null : l.outcome === 'miss' ? -stake : Number.isFinite(Number(r.returned)) ? Number(r.returned) - stake : Number.isFinite(Number(r.payout)) && Number(r.payout) > 0 ? Number(r.payout) - stake : null;
+                    for (const t of [card.you, boardKeys.has(key) ? card.taken : card.own]) {
+                        t.n++;
+                        if (l.outcome === 'hit')
+                            t.hit++;
+                        if (money != null) {
+                            t.money += money;
+                            t.staked++;
+                        }
+                    }
+                }
+                out.push(card);
+            }
+            return out.sort((a, b) => a.at - b.at);
+        })();
         // ── GLOW-UP 358 · WHERE the record comes from, by book and by stat ────────
         // The ledger could tell you your rate and the board's, but never which BOOK
         // or which STAT that rate is made of — and those are the two cuts you can
@@ -19231,7 +19283,7 @@ async function renderArchivePanel(container) {
             };
             return `<div class="plg-breakdown plg-middles"><span class="plg-sel-label" title="Every two-sided pair the ledger marks on a prop (OVER and UNDER held on the same fighter and stat), graded once both legs settle. MIDDLE both-cashed is the number that says whether taking the second side has earned its stake.">MIDDLES</span>${cell('middle')}${cell('reverse')}${cell('hedge')}</div>`;
         })();
-        return { html: selection.html + breakdown.html + middlesHtml + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, digest, digests };
+        return { html: selection.html + breakdown.html + middlesHtml + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.length - settled }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, vsBoard, digest, digests };
     })();
     // GLOW-UP 174: write freshly settled outcomes back onto the placed records
     // — read-modify-write of the full store, fire-and-forget (a failed write
@@ -21559,6 +21611,139 @@ async function renderArchivePanel(container) {
     </div>`;
         return { n: tot.n, html: `${hero}<div class="sbk-sum">${tot.hit}/${tot.n} legs hit across ${placedLedgerData.digests.length} settled card${placedLedgerData.digests.length === 1 ? '' : 's'} · <b>${Math.round(totRate * 100)}%</b>. The tick on each bar is that season rate; BEST / LEAK mark the best and worst bucket with 5+ legs when it sits 5+ points off the season rate; faded rows have fewer than 5.</div><div class="sbk-grid">${cards}</div>` };
     })();
+    // ── GLOW-UP 506 · YOU VS THE BOARD ─────────────────────────────────────────
+    // Card by card: every settled leg you placed against the board's closing
+    // shortlist (≤8 OVER + ≤8 UNDER, one per fight), with your legs split into the
+    // picks the board did not have (OWN) and the board picks you took (TAKEN), and
+    // the board picks you passed on (SKIPPED). Line colours validated (dataviz).
+    const vsBoardHtml = (() => {
+        const cards = (placedLedgerData.vsBoard || []).filter(c => c.you.n > 0);
+        if (!cards.length)
+            return { html: '<div class="sbk-empty">No settled cards with placed legs yet.</div>', n: 0 };
+        const sum = (k) => cards.reduce((a, c) => ({ n: a.n + c[k].n, hit: a.hit + c[k].hit, money: a.money + c[k].money, staked: a.staked + c[k].staked }), { n: 0, hit: 0, money: 0, staked: 0 });
+        const T = { you: sum('you'), board: sum('board'), own: sum('own'), taken: sum('taken'), skipped: sum('skipped') };
+        const pct = (t) => t.n ? t.hit / t.n : null;
+        const pf = (v) => v == null ? '—' : `${Math.round(v * 100)}%`;
+        const money = (v) => `${v >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(v))}`;
+        const gap = pct(T.you) != null && pct(T.board) != null ? Math.round((pct(T.you) - pct(T.board)) * 100) : null;
+        const tile = (cls, label, t, note, showMoney) => `<div class="vsb-tile ${cls}" title="${note}"><span>${label}</span><b>${pf(pct(t))}</b><em>${t.hit}/${t.n}${showMoney && t.staked ? ` · <i class="${t.money >= 0 ? 'pos' : 'neg'}">${money(t.money)}</i>` : ''}</em></div>`;
+        const tiles = `<div class="vsb-tiles">
+      ${tile('you', 'YOU', T.you, 'Every settled leg you placed, graded at your number.', true)}
+      ${tile('board', 'BOARD', T.board, "The board's closing shortlist on the same cards (≤8 OVER + ≤8 UNDER, one per fight), graded at the board's line. A smaller, higher-conviction set than your legs, so the two rates are not the same population.", false)}
+      <div class="vsb-gap ${gap == null ? '' : gap >= 0 ? 'pos' : 'neg'}" title="YOU minus BOARD, in points. Different populations (see BOARD), so read it as a direction, not a verdict."><span>gap</span><b>${gap == null ? '—' : `${gap >= 0 ? '+' : ''}${gap}`}<small>pts</small></b></div>
+      ${tile('own', 'YOUR OWN', T.own, 'Your legs the board did not shortlist — your own reads.', true)}
+      ${tile('taken', 'TAKEN', T.taken, 'Board shortlist picks you placed, graded at your number.', true)}
+      ${tile('skipped', 'SKIPPED', T.skipped, 'Board shortlist picks you passed on, graded at the board line.', false)}
+    </div>`;
+        // Chart: per-card hit rate, YOU vs BOARD, one % axis, 50% reference.
+        const W = 1000, H = 200, padL = 40, padR = 90, padT = 12, padB = 26;
+        const xs = (i) => cards.length === 1 ? padL + (W - padL - padR) / 2 : padL + (i / (cards.length - 1)) * (W - padL - padR);
+        const ys = (v) => padT + (1 - v) * (H - padT - padB);
+        const series = (k) => cards.map((c, i) => ({ i, v: pct(c[k]) })).filter(p => p.v != null);
+        const path = (pts) => pts.map((p, j) => `${j ? 'L' : 'M'}${xs(p.i).toFixed(1)},${ys(p.v).toFixed(1)}`).join(' ');
+        const sy = series('you'), sb = series('board');
+        const label = (evKey) => ledgerJumpLabel(evKey).replace(/^(\d+) · /, '$1 · ');
+        const grid = [0, 0.25, 0.5, 0.75, 1].map(v => `<line class="vsb-grid${v === 0.5 ? ' mid' : ''}" x1="${padL}" x2="${W - padR}" y1="${ys(v).toFixed(1)}" y2="${ys(v).toFixed(1)}"/><text class="vsb-ax" x="${padL - 6}" y="${(ys(v) + 3).toFixed(1)}" text-anchor="end">${v * 100}%</text>`).join('');
+        const cols = cards.map((c, i) => {
+            const x0 = cards.length === 1 ? padL : xs(i) - (W - padL - padR) / (2 * Math.max(1, cards.length - 1));
+            const w = cards.length === 1 ? W - padL - padR : (W - padL - padR) / Math.max(1, cards.length - 1);
+            return `<g class="vsb-col"><rect x="${Math.max(padL, x0).toFixed(1)}" y="${padT}" width="${w.toFixed(1)}" height="${H - padT - padB}"/><line x1="${xs(i).toFixed(1)}" x2="${xs(i).toFixed(1)}" y1="${padT}" y2="${H - padB}"/><title>${label(c.evKey)}
+YOU ${c.you.hit}/${c.you.n} (${pf(pct(c.you))}) · BOARD ${c.board.n ? `${c.board.hit}/${c.board.n} (${pf(pct(c.board))})` : 'no snapshot'}
+your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped ${c.skipped.hit}/${c.skipped.n}</title></g>`;
+        }).join('');
+        const dots = (pts, cls) => pts.map(p => `<circle class="vsb-dot ${cls}" cx="${xs(p.i).toFixed(1)}" cy="${ys(p.v).toFixed(1)}" r="4"/>`).join('');
+        // Direct end labels; when the two last points sit within 12px the board's
+        // label steps below the YOU label so they never print on top of each other.
+        const lastY = (pts) => pts.length ? ys(pts[pts.length - 1].v) : null;
+        const yY = lastY(sy), yB = lastY(sb);
+        const clash = yY != null && yB != null && Math.abs(yY - yB) < 12;
+        const end = (pts, cls, txt, dy = 0) => pts.length ? `<text class="vsb-end ${cls}" x="${(xs(pts[pts.length - 1].i) + 10).toFixed(1)}" y="${(ys(pts[pts.length - 1].v) + 3 + dy).toFixed(1)}">${txt} ${pf(pts[pts.length - 1].v)}</text>` : '';
+        const xl = cards.map((c, i) => (cards.length <= 8 || i % Math.ceil(cards.length / 8) === 0) ? `<text class="vsb-ax x" x="${xs(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${label(c.evKey).split(' · ')[0].slice(0, 10)}</text>` : '').join('');
+        const chart = `<div class="vsb-chart"><div class="vsb-legend"><span class="you"><i></i>YOU</span><span class="board"><i></i>BOARD shortlist</span><small>hit rate per card · hover a card for the split</small></div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hit rate per card, you versus the board">${grid}${cols}<path class="vsb-line board" d="${path(sb)}"/><path class="vsb-line you" d="${path(sy)}"/>${dots(sb, 'board')}${dots(sy, 'you')}${end(sy, 'you', 'YOU', clash ? -6 : 0)}${end(sb, 'board', 'BOARD', clash ? 7 : 0)}${xl}</svg></div>`;
+        // Table view of the same numbers (newest first).
+        const cell = (t) => t.n ? `<b>${t.hit}/${t.n}</b><i>${pf(pct(t))}</i>` : '<i>—</i>';
+        const rows = cards.slice().reverse().map(c => {
+            const g = pct(c.you) != null && pct(c.board) != null ? Math.round((pct(c.you) - pct(c.board)) * 100) : null;
+            return `<div class="vsb-row"><span class="vsb-ev">${label(c.evKey)}</span><span>${cell(c.you)}</span><span>${cell(c.board)}</span><span class="vsb-g ${g == null ? '' : g >= 0 ? 'pos' : 'neg'}">${g == null ? '—' : `${g >= 0 ? '+' : ''}${g}`}</span><span>${cell(c.own)}</span><span>${cell(c.taken)}</span><span>${cell(c.skipped)}</span><span class="vsb-m ${c.you.staked ? (c.you.money >= 0 ? 'pos' : 'neg') : ''}">${c.you.staked ? money(c.you.money) : '—'}</span></div>`;
+        }).join('');
+        const table = `<div class="vsb-table"><div class="vsb-row head"><span>card</span><span>you</span><span>board</span><span>gap</span><span>your own</span><span>taken</span><span>skipped</span><span>net $</span></div>${rows}</div>`;
+        return { n: cards.length, html: tiles + chart + table };
+    })();
+    // ── GLOW-UP 506 · MISS AUTOPSY ─────────────────────────────────────────────
+    // Every settled leg that missed gets one primary cause, first match wins:
+    // the fight's length (from the settled FightTime row), how close it was, what
+    // the market did after you placed, and whether the board agreed. Grouped as
+    // VARIANCE (the fight did it), PROCESS (the entry decision) and READ (the
+    // projection was wrong). Every tag a miss qualifies for is kept for the list.
+    const autopsyHtml = (() => {
+        const VOL = new Set(['fp', 'ss', 'ss_r1', 'td', 'ctrl', 'kd']);
+        const misses = [];
+        let settledN = 0;
+        for (const d of placedLedgerData.digests) {
+            const evDk = eventDedupeKey(d.evKey);
+            for (const l of d.legs) {
+                settledN++;
+                if (l.outcome !== 'miss')
+                    continue;
+                const ftRaw = resolveVsArchive(evDk, l.name, ['FightTime'], 0, 'over').actual;
+                const ft = ftRaw != null && Number.isFinite(ftRaw) ? normalizeArchiveResult('FightTime', ftRaw) : null;
+                const tags = [];
+                const over = l.dir === 'OVER';
+                if ((over && l.source === 'ft') || (over && VOL.has(l.source) && ft != null && ft < (l.source === 'ss_r1' ? 5 : 10)))
+                    tags.push('early');
+                if (!over && VOL.has(l.source) && ft != null && ft >= 14.9)
+                    tags.push('long');
+                if (!over && l.source === 'ft')
+                    tags.push('long');
+                if (l.margin != null && l.line != null && l.margin >= -(l.line < 3 ? 1 : Math.max(1, l.line * 0.08)))
+                    tags.push('near');
+                if (l.clv != null && l.clv < 0)
+                    tags.push('market');
+                if (l.board === 'against')
+                    tags.push('against');
+                if (l.board === 'with')
+                    tags.push('model');
+                if (!tags.length)
+                    tags.push('clear');
+                misses.push({ name: l.name, dir: l.dir, statLabel: l.statLabel, source: l.source, line: l.line, actual: l.actual, margin: l.margin, money: l.money, ft, tags, evKey: d.evKey });
+            }
+        }
+        if (!misses.length)
+            return { html: '<div class="sbk-empty">No settled misses yet.</div>', n: 0 };
+        const ORDER = ['early', 'long', 'near', 'market', 'against', 'model', 'clear'];
+        const META = {
+            early: { label: 'EARLY FINISH', group: 'variance', note: 'An OVER on a volume stat where the fight ended inside 10 minutes (5 for R1 SS), or an FT OVER — the clock ran out on the bet.' },
+            long: { label: 'WENT THE DISTANCE', group: 'variance', note: 'An UNDER on a volume stat where the fight went the full 15, or an FT UNDER — the extra rounds added the output.' },
+            near: { label: 'NEAR MISS', group: 'variance', note: 'Missed by one unit on a small line, or by 8% of the line or less.' },
+            market: { label: 'MARKET MOVED AGAINST', group: 'process', note: 'The closing line moved away from your side after you placed — the market read it the other way.' },
+            against: { label: 'AGAINST THE BOARD', group: 'process', note: 'You took the side the board leaned against.' },
+            model: { label: 'MODEL MISSED TOO', group: 'read', note: 'The board leaned your way and the result still went the other way — the projection was wrong.' },
+            clear: { label: 'CLEAR MISS', group: 'read', note: 'None of the above: a full fight, not close, the market did not move against you and the board had no lean on it — your read was simply wrong.' },
+        };
+        const primary = (m) => ORDER.find(t => m.tags.includes(t)) || 'clear';
+        const by = new Map();
+        for (const m of misses) {
+            const k = primary(m);
+            by.set(k, [...(by.get(k) || []), m]);
+        }
+        const money = (v) => `${v >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(v))}`;
+        const groupN = (g) => misses.filter(m => META[primary(m)].group === g).length;
+        const max = Math.max(...ORDER.map(k => (by.get(k) || []).length), 1);
+        const rows = ORDER.filter(k => by.has(k)).map(k => {
+            const list = by.get(k);
+            const staked = list.filter(m => m.money != null);
+            const lost = staked.reduce((a, m) => a + m.money, 0);
+            const ex = list.slice(0, 3).map(m => `${prettyName(m.name).split(' ').slice(-1)[0]} ${m.dir === 'OVER' ? '▲' : '▼'}${m.statLabel}`).join(' · ');
+            return `<div class="mau-row ${META[k].group}" title="${META[k].note}"><span class="mau-l"><i class="mau-g ${META[k].group}">${META[k].group}</i>${META[k].label}</span><span class="mau-bar"><i style="--w:${(list.length / max).toFixed(3)}"></i></span><span class="mau-n">${list.length}</span><span class="mau-pct">${Math.round((list.length / misses.length) * 100)}%</span><span class="mau-m ${staked.length ? 'neg' : 'none'}">${staked.length ? money(lost) : '—'}</span><span class="mau-ex">${ex}</span></div>`;
+        }).join('');
+        const v = groupN('variance'), pr = groupN('process'), rd = groupN('read');
+        const head = `<div class="mau-sum"><b>${misses.length}</b> misses of ${settledN} settled legs. <span class="variance">${v} variance (${Math.round(v / misses.length * 100)}%)</span> — the fight's length or a hair; <span class="process">${pr} process (${Math.round(pr / misses.length * 100)}%)</span> — the entry decision; <span class="read">${rd} read (${Math.round(rd / misses.length * 100)}%)</span> — the projection was wrong.</div>`;
+        const TAGTXT = { early: 'early finish', long: 'distance', near: 'near', market: 'market vs', against: 'vs board', model: 'model too', clear: 'clear' };
+        const latestEv = placedLedgerData.digests[0]?.evKey;
+        const recent = misses.filter(m => m.evKey === latestEv).map(m => `<div class="mau-miss"><b>${prettyName(m.name)}</b><span>${m.dir === 'OVER' ? '▲' : '▼'} ${m.statLabel} ${m.line ?? '—'} → ${m.actual ?? '—'}${m.ft != null ? ` · ${m.ft.toFixed(1)}m fight` : ''}</span>${m.tags.map(t => `<em class="mau-tag ${META[t].group}">${TAGTXT[t]}</em>`).join('')}</div>`).join('');
+        return { n: misses.length, html: `${head}<div class="mau-table"><div class="mau-row head"><span>primary cause</span><span></span><span>misses</span><span>share</span><span>lost $</span><span>e.g.</span></div>${rows}</div>${recent ? `<div class="mau-recent"><div class="mau-recent-h">LAST CARD · ${ledgerJumpLabel(latestEv || '')} — every tag each miss qualifies for</div>${recent}</div>` : ''}` };
+    })();
     __lap('gradingDash');
     // ── Load prediction data for the Predictions section ──
     // PERF (2026-09-17): the predictions and the archive were BOTH read from storage
@@ -22527,6 +22712,8 @@ async function renderArchivePanel(container) {
     ${cSec('ai-accuracy', '', '', 'AI Pick Accuracy by Stat Type', `<span style="font-size:10px;color:var(--text-muted)">lean direction correct (over + under)</span>`, statSummaryHtml, 'margin-bottom:12px')}
     ${cSec('entry-clv', '', '', 'Board CLV (model line → close)', `<span style="font-size:10px;color:var(--text-muted)" title="Measured from the line the BOARD held when each lean was snapshotted, not from the line you entered at — those differ on 62% of placed legs. Your own entry-vs-close is on each row of the Placed Ledger below.">avg Δ from the board's line · positive = the board's number beat the close · <b>not your entries</b></span>`, entryClvHtml, 'margin-bottom:12px')}
     ${cSec('season-buckets', '', '', 'Season by Bucket', `<span style="font-size:10px;color:var(--text-muted)">${bucketsHtml.n} settled placed legs · stat · side · book · confidence · timing · CLV</span>`, bucketsHtml.html, 'margin-bottom:12px')}
+    ${cSec('vs-board', '', '', 'You vs the Board', `<span style="font-size:10px;color:var(--text-muted)">${vsBoardHtml.n} settled cards · your legs against the board's closing shortlist</span>`, vsBoardHtml.html, 'margin-bottom:12px')}
+    ${cSec('miss-autopsy', '', '', 'Miss Autopsy', `<span style="font-size:10px;color:var(--text-muted)">${autopsyHtml.n} misses · why each one missed</span>`, autopsyHtml.html, 'margin-bottom:12px')}
     ${cSec('placed-ledger', '', '', 'My Placed Ledger', placedLedgerSummary, placedLedgerData.html, 'margin-bottom:12px')}
     ${cSec('parlay-ledger', '', '', 'My Parlay Ledger', parlayLedgerSummary, parlayLedgerData.html, 'margin-bottom:12px')}
     ${cSec('bankroll', '', '', 'Bankroll', bankrollData.summary, bankrollData.html, 'margin-bottom:12px')}
