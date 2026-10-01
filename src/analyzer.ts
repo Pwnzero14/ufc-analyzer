@@ -26156,8 +26156,13 @@ function spineMatchupHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
 }
 
 function spineCommonOppsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
-  const histA = spineHistorySorted(a.db).slice(0, 8);
-  const histB = spineHistorySorted(b.db).slice(0, 8);
+  // GLOW-UP 501: the whole stored history on both sides, and every shared
+  // opponent listed. It was the last 8 fights and the top 3, which dropped real
+  // shared opponents (King Green fought Haqparast 13 fights back; Ribovics in
+  // his last 8). Each row carries the year of the OLDER of the two fights so an
+  // old comparison reads as old. A rematch keeps each side's latest meeting.
+  const histA = spineHistorySorted(a.db);
+  const histB = spineHistorySorted(b.db);
   // Build normalized opp → fight map for side A so we can intersect in O(N).
   const mapA = new Map<string, FightResult>();
   for (const fight of histA) {
@@ -26179,14 +26184,19 @@ function spineCommonOppsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
     });
   }
   shared.sort((x, y) => y.recency - x.recency);
-  const top3 = shared.slice(0, 3);
+  const yearTag = (s: { fA: FightResult; fB: FightResult }): string => {
+    const ts = [spineFightTime(s.fA), spineFightTime(s.fB)].filter(t => t > 0);
+    if (!ts.length) return '';
+    const yr = new Date(Math.min(...ts)).getFullYear();
+    return ` <i class="spine-cmn-yr" title="The older of the two fights was in ${yr}">'${String(yr).slice(-2)}</i>`;
+  };
   let body: string;
-  if (top3.length === 0) {
-    body = `<div class="spine-cmn-empty">none in past 8 fights</div>`;
+  if (shared.length === 0) {
+    body = `<div class="spine-cmn-empty">none in either record</div>`;
   } else {
-    body = top3.map(s => `
+    body = shared.map(s => `
       <div class="spine-cmn-row">
-        <div class="spine-cmn-name">${spineEscape(s.nameDisp)}</div>
+        <div class="spine-cmn-name">${spineEscape(s.nameDisp)}${yearTag(s)}</div>
         <div class="spine-cmn-stats">
           ${spineFighterStatLine(s.fA, SPINE_COLOR_A)}
           <span class="spine-cmn-sep">·</span>
@@ -26196,10 +26206,10 @@ function spineCommonOppsHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
     `).join('');
   }
   // GLOW-UP 468: one key line decodes the compact SS·FP·result format.
-  const key = top3.length ? `<div class="spine-cmn-key">SS · FP · result</div>` : '';
+  const key = shared.length ? `<div class="spine-cmn-key">SS · FP · result</div>` : '';
   return `
     <div class="spine-section">
-      <div class="spine-section-head">COMMON OPPS</div>
+      <div class="spine-section-head">COMMON OPPS${shared.length ? ` <span class="spine-cmn-count">${shared.length}</span>` : ''}</div>
       ${key}
       ${body}
     </div>

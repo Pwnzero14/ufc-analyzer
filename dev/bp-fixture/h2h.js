@@ -19,9 +19,9 @@ const row = (label, a, b, hb = true) => {
 const sec = (t) => { cur = t; secEdge[t] = { a: 0, b: 0 }; return `<tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>${t}</b></span>%%SEC:${t}%%</td></tr>`; };
 const plain = (label, a, b) => `<tr><td>${a}</td><td class="h2h-label">${label}</td><td>${b}</td></tr>`;
 const lean = (d, c) => d === 'over' ? `<span class="h2h-lean over">▲ OVER ${c}%</span>` : d === 'under' ? `<span class="h2h-lean under">▼ UNDER ${c}%</span>` : '<span class="h2h-lean none">—</span>';
-const cmn = (n, a, b) => `
+const cmn = (n, a, b, yr) => `
       <div class="spine-cmn-row">
-        <div class="spine-cmn-name">${n}</div>
+        <div class="spine-cmn-name">${n} <i class="spine-cmn-yr" title="x">'${yr}</i></div>
         <div class="spine-cmn-stats">
           <span class="spine-cmn-stat" style="color:#5ee5e0" title="x">${a[0]}·${a[1]}·<b class="cmn-res cmn-res-${a[2] === 'W' ? 'w' : 'l'}">${a[2]}/${a[3]}</b></span>
           <span class="spine-cmn-sep">·</span>
@@ -57,10 +57,11 @@ const raw = `
     %%EDGE%%
     <div class="h2h-common">
     <div class="spine-section">
-      <div class="spine-section-head">COMMON OPPS</div>
+      <div class="spine-section-head">COMMON OPPS <span class="spine-cmn-count">3</span></div>
       <div class="spine-cmn-key">SS · FP · result</div>
-      ${cmn('Jennifer Maia', [88, 72, 'W', 'DEC'], [61, 58, 'W', 'DEC'])}
-      ${cmn('Viviane Araujo', [74, 66, 'W', 'DEC'], [40, 31, 'L', 'DEC'])}
+      ${cmn('Jennifer Maia', [88, 72, 'W', 'DEC'], [61, 58, 'W', 'DEC'], 25)}
+      ${cmn('Viviane Araujo', [74, 66, 'W', 'DEC'], [40, 31, 'L', 'DEC'], 24)}
+      ${cmn('Nasrat Haqparast', [76, 70, 'L', 'DEC'], [188, 120, 'W', 'DEC'], 22)}
     </div></div>
     <table class="h2h-table">
       <thead><tr><th class="h2h-side-a">Silva</th><th></th><th class="h2h-side-b">Wang</th></tr></thead>
