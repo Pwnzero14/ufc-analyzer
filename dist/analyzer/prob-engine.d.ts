@@ -56,7 +56,7 @@ export declare const pDecisionOf: (d: LenDist) => number;
 export declare function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | null, league: League): FighterRates;
 /** P(count > line) for a volume stat, mixed over the length distribution.
  *  Mean pace·t; variance = Poisson noise + (cv·mean)² pace uncertainty. */
-export declare function probOverVolume(d: LenDist, r: Rate, line: number, r1?: boolean): {
+export declare function probOverVolume(d: LenDist, r: Rate, line: number, r1?: boolean, sdMul?: number): {
     pOver: number;
     mean: number;
 };

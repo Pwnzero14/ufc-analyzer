@@ -6742,11 +6742,11 @@ function engineModel(f, opp, withFp = true) {
                 by.set(v, [...(by.get(v) || []), bk]);
         for (const [line, books] of [...by.entries()].sort((a, b) => a[0] - b[0])) {
             const c = calc(line);
-            rows.push({ market, books, line, mean: c.mean, pOver: c.pOver, note, at: k => calc(line, k).pOver });
+            rows.push({ market, books, line, mean: c.mean, pOver: c.pOver, note, at: k => calc(line, k).pOver, atS: (k, sd) => calc(line, k, sd).pOver });
         }
     };
-    addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1) => probOverVolume(d, peScale(r.ss, k), line));
-    addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1) => probOverVolume(d, peScale(r.ssR1, k), line, true));
+    addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1, sd = 1) => probOverVolume(d, peScale(r.ss, k), line, false, sd));
+    addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1, sd = 1) => probOverVolume(d, peScale(r.ssR1, k), line, true, sd));
     addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.td, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
     addLines('KD', [['PP', f.line_pp_kd]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.kd, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
     // FP: one simulation, scored per book.
@@ -6769,6 +6769,20 @@ function engineModel(f, opp, withFp = true) {
     void loadPeCalib();
     // 511 — calibrated chances (when the backtest has fitted this stat) and trust.
     for (const x of rows) {
+        // 514 — structural correction: re-price the line at the corrected pace and
+        // spread, so each fighter keeps his own distance from the line.
+        const sc = _peCalib?.[x.market];
+        if (sc?.kind === 'struct' && sc.k && sc.s && (x.market === 'SS' || x.market === 'R1 SS' || x.market === 'FP')) {
+            x.raw = x.pOver;
+            x.rawMean = x.mean;
+            x.trusted = sc.skill > 0.005;
+            if (x.market === 'FP')
+                x.pOver = 1 - normCdf((x.line - sc.k * x.mean) / (sc.s * Math.max(1, x.spread ?? 1)));
+            else if (x.atS)
+                x.pOver = x.atS(sc.k, sc.s);
+            x.mean *= sc.k;
+            continue;
+        }
         const c = peCalibrate(x.market, x.pOver);
         const xr = x;
         xr.raw = x.pOver;
@@ -6899,6 +6913,50 @@ function engineVsDkHtml() {
     const hot = out.filter(x => x.e.trusted !== false && x.e.edge >= 0.05 && (x.e.ev ?? 0) > 0).length;
     const rows = out.map(({ f, e }) => `<div class="dke-row${e.trusted !== false && e.edge >= 0.05 && (e.ev ?? 0) > 0 ? ' hot' : e.edge < 0.03 || e.trusted === false ? ' dim' : ''}"><span class="dke-name">${prettyName(f.name)}</span>${dkEdgeChip(e)}</div>`).join('');
     return { n: out.length, hot, html: `<div class="dke-list">${rows}</div><div class="bt-foot">DraftKings' price on each line with the bookmaker's cut removed (both sides posted: proportional; one side: a 4.5% hold assumed), against the 🎲 engine's calibrated chance at the same line. Sorted by the gap on the better side; highlighted at +5 points with positive EV at DK's actual price. UNPROVEN stats sink to the bottom. The engine is a second opinion — a big gap can also mean it is missing something the market knows (injury, camp, weight cut).</div>` };
+}
+function structP(g, k, sd) {
+    if (g.kind === 'vol')
+        return probOverVolume(g.d, { ...g.r, perMin: g.r.perMin * k }, g.line, g.r1, sd).pOver;
+    return 1 - normCdf((g.line - k * g.med) / (sd * Math.max(1, g.spread)));
+}
+const STRUCT_K = Array.from({ length: 33 }, (_, i) => 0.6 + i * 0.025);
+const STRUCT_S = [1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+/** Grid-fit pace multiplier k and spread multiplier s by log-loss. */
+function fitStruct(xs) {
+    let best = { k: 1, s: 1 }, bestL = Infinity;
+    for (const k of STRUCT_K)
+        for (const sd of STRUCT_S) {
+            let L = 0;
+            for (const x of xs) {
+                const q = Math.min(0.99, Math.max(0.01, structP(x.g, k, sd)));
+                L -= x.y ? Math.log(q) : Math.log(1 - q);
+            }
+            if (L < bestL) {
+                bestL = L;
+                best = { k, s: sd };
+            }
+        }
+    return best;
+}
+/** Ranking power: chance a random line that went over got a higher P(over)
+ *  than a random line that went under. 0.5 = no ranking at all. */
+function aucOf(pr) {
+    const pos = pr.filter(x => x[1] === 1).map(x => x[0]), neg = pr.filter(x => x[1] === 0).map(x => x[0]);
+    if (!pos.length || !neg.length)
+        return null;
+    const all = [...pr].sort((a, b) => a[0] - b[0]);
+    let rankSum = 0, i = 0;
+    while (i < all.length) {
+        let j = i;
+        while (j + 1 < all.length && all[j + 1][0] === all[i][0])
+            j++;
+        const avgRank = (i + j) / 2 + 1;
+        for (let t = i; t <= j; t++)
+            if (all[t][1] === 1)
+                rankSum += avgRank;
+        i = j + 1;
+    }
+    return (rankSum - pos.length * (pos.length + 1) / 2) / (pos.length * neg.length);
 }
 // GLOW-UP 511 — per-stat calibration fitted from the backtest (Platt scaling:
 // q = σ(a + b·logit p)). Measured on held-out lines (2-fold), fitted on all for
@@ -7033,10 +7091,15 @@ async function runEngineBacktest(rows) {
         }
         const rates = ratesFor(own, oppAllowed.length ? oppAllowed : null, league);
         let p;
-        if (stat === 'SS')
+        let ing = null;
+        if (stat === 'SS') {
             p = probOverVolume(d, rates.ss, line).pOver;
-        else if (stat === 'R1 SS')
+            ing = { kind: 'vol', d, r: rates.ss, line, r1: false };
+        }
+        else if (stat === 'R1 SS') {
             p = probOverVolume(d, rates.ssR1, line, true).pOver;
+            ing = { kind: 'vol', d, r: rates.ssR1, line, r1: true };
+        }
         else if (stat === 'TD' || stat === 'KD')
             p = probAtLeastCount(d, (stat === 'TD' ? rates.td : rates.kd), Math.floor(line) + 1).p;
         else {
@@ -7046,11 +7109,14 @@ async function runEngineBacktest(rows) {
             const wins = own.filter(h => /win/i.test(h.result));
             const ko = wins.filter(h => /KO|TKO/i.test(h.method)).length, sb = wins.filter(h => /SUB/i.test(h.method)).length;
             const plat = r.propType === 'Fantasy_PP' ? 'prizepicks' : (['pick6', 'underdog', 'betr'].includes(String(r.platform)) ? String(r.platform) : 'underdog');
-            p = simulateFP({ d, r: rates, pWin, koShare: (ko + 1.4) / (ko + sb + 2), lines: [{ platform: plat, line }], seed: seedOf(dedupe), n: 500 })[0].pOver;
+            const sm = simulateFP({ d, r: rates, pWin, koShare: (ko + 1.4) / (ko + sb + 2), lines: [{ platform: plat, line }], seed: seedOf(dedupe), n: 500 })[0];
+            p = sm.pOver;
+            ing = { kind: 'fp', med: sm.median, spread: (sm.p90 - sm.p10) / 2.563, line };
         }
         const y = res > line ? 1 : 0;
-        const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), pairs: [] };
+        const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), pairs: [], ing: [] };
         st.pairs.push([p, y]);
+        st.ing.push(ing);
         st.n++;
         st.brier += (p - y) ** 2;
         if (p >= 0.56 || p <= 0.44) {
@@ -7076,42 +7142,67 @@ async function runEngineBacktest(rows) {
     const ran = Date.now();
     for (const st of stats.values()) {
         const pr = st.pairs || [];
+        const ingAll = st.ing || [];
+        st.auc = aucOf(pr);
+        st.overRate = pr.length ? pr.filter(x => x[1] === 1).length / pr.length : 0;
         if (pr.length < 40)
             continue;
-        const folds = [pr.filter((_, i) => i % 2 === 0), pr.filter((_, i) => i % 2 === 1)];
-        const cal = { a: 0, b: 1, skill: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })) };
-        let brier = 0, n = 0;
-        for (let k = 0; k < 2; k++) {
-            const fit = fitPlatt(folds[1 - k]);
-            for (const [p0, y] of folds[k]) {
-                const q = sigmoid(fit.a + fit.b * logit(p0));
-                brier += (q - y) ** 2;
-                n++;
-                if (q >= 0.56 || q <= 0.44) {
-                    cal.reads++;
-                    const side = q >= 0.56 ? 1 : 0;
-                    if (y === side)
-                        cal.readHits++;
-                    cal.readPSum += side ? q : 1 - q;
-                }
-                const bi = BT_BIN_EDGES.findIndex((e, i) => q >= e && q < BT_BIN_EDGES[i + 1]);
-                if (bi >= 0) {
-                    cal.bins[bi].n++;
-                    cal.bins[bi].pSum += q;
-                    cal.bins[bi].over += y;
-                }
+        const idx = pr.map((_, i) => i);
+        const folds = [idx.filter(i => i % 2 === 0), idx.filter(i => i % 2 === 1)];
+        // 514 — two candidate corrections, each scored on the fold it was NOT fitted on:
+        // Platt (shift + stretch the chance) and, for SS / R1 SS / FP, structural
+        // (scale the projection by k, widen its spread by s, re-price the line).
+        const canStruct = st.stat !== 'TD' && st.stat !== 'KD' && ingAll.every(g => g != null);
+        const qP = new Array(pr.length), qS = new Array(pr.length);
+        for (let f = 0; f < 2; f++) {
+            const train = folds[1 - f], test = folds[f];
+            const fp = fitPlatt(train.map(i => pr[i]));
+            for (const i of test)
+                qP[i] = sigmoid(fp.a + fp.b * logit(pr[i][0]));
+            if (canStruct) {
+                const fs = fitStruct(train.map(i => ({ g: ingAll[i], y: pr[i][1] })));
+                for (const i of test)
+                    qS[i] = structP(ingAll[i], fs.k, fs.s);
             }
         }
-        cal.skill = 1 - (brier / n) / 0.25;
-        const all = fitPlatt(pr);
-        cal.a = all.a;
-        cal.b = all.b;
+        const skillOf = (q) => 1 - (pr.reduce((a, x, i) => a + (q[i] - x[1]) ** 2, 0) / pr.length) / 0.25;
+        const skillPlatt = skillOf(qP), skillStruct = canStruct ? skillOf(qS) : null;
+        const useStruct = skillStruct != null && skillStruct > skillPlatt;
+        const qs = useStruct ? qS : qP;
+        const cal = { a: 0, b: 1, skill: useStruct ? skillStruct : skillPlatt, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), kind: useStruct ? 'struct' : 'platt', skillPlatt, skillStruct: skillStruct ?? undefined };
+        pr.forEach(([, y], i) => {
+            const q = qs[i];
+            if (q >= 0.56 || q <= 0.44) {
+                cal.reads++;
+                const side = q >= 0.56 ? 1 : 0;
+                if (y === side)
+                    cal.readHits++;
+                cal.readPSum += side ? q : 1 - q;
+            }
+            const bi = BT_BIN_EDGES.findIndex((e, j) => q >= e && q < BT_BIN_EDGES[j + 1]);
+            if (bi >= 0) {
+                cal.bins[bi].n++;
+                cal.bins[bi].pSum += q;
+                cal.bins[bi].over += y;
+            }
+        });
+        const allP = fitPlatt(pr);
+        cal.a = allP.a;
+        cal.b = allP.b;
+        if (useStruct) {
+            const fs = fitStruct(pr.map((x, i) => ({ g: ingAll[i], y: x[1] })));
+            cal.k = fs.k;
+            cal.s = fs.s;
+        }
         st.cal = cal;
-        calib[st.stat] = { a: all.a, b: all.b, skill: cal.skill, n: pr.length, ran };
+        calib[st.stat] = { a: allP.a, b: allP.b, skill: cal.skill, n: pr.length, ran, kind: cal.kind, k: cal.k, s: cal.s };
         delete st.pairs;
+        delete st.ing;
     }
-    for (const st of stats.values())
+    for (const st of stats.values()) {
         delete st.pairs;
+        delete st.ing;
+    }
     _peCalib = calib;
     try {
         await storageSet({ [PE_CALIB_KEY]: calib });
@@ -7132,10 +7223,10 @@ function engineBacktestHtml(rep) {
         const readExp = st.reads ? st.readPSum / st.reads : null;
         const bins = st.bins.map((b, i) => b.n ? `<span class="bt-bin" title="Engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} over on ${b.n} lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('');
         const c = st.cal;
-        const calCell = c ? `<span class="${c.skill > 0.005 ? 'pos' : c.skill < -0.005 ? 'neg' : ''}" title="Skill after calibration, measured on lines the correction was NOT fitted on (2-fold). Correction: q = σ(${c.a.toFixed(2)} + ${c.b.toFixed(2)}·logit p). ${c.reads ? `Calibrated reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No calibrated reads.'}">${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}% <em class="bt-trust ${c.skill > 0.005 ? 'yes' : 'no'}">${c.skill > 0.005 ? 'TRUSTED' : 'UNPROVEN'}</em></span>` : '<span title="Under 40 lines — not calibrated">—</span>';
+        const calCell = c ? `<span class="${c.skill > 0.005 ? 'pos' : c.skill < -0.005 ? 'neg' : ''}" title="Skill after calibration, measured on lines the correction was NOT fitted on (2-fold). Correction: q = σ(${c.a.toFixed(2)} + ${c.b.toFixed(2)}·logit p). ${c.reads ? `Calibrated reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No calibrated reads.'}">${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}% <em class="bt-trust ${c.skill > 0.005 ? 'yes' : 'no'}">${c.skill > 0.005 ? 'TRUSTED' : 'UNPROVEN'}</em><small class="bt-sub" title="${c.kind === 'struct' ? `Projection scaled ×${c.k?.toFixed(3)} and its spread widened ×${c.s}, then each line re-priced — chosen because it beat the shift-and-stretch correction on held-out lines (${((c.skillStruct ?? 0) * 100).toFixed(1)}% vs ${((c.skillPlatt ?? 0) * 100).toFixed(1)}%).` : `Shift-and-stretch on the chance${c.skillStruct != null ? ` — beat the projection-scaling correction on held-out lines (${((c.skillPlatt ?? 0) * 100).toFixed(1)}% vs ${(c.skillStruct * 100).toFixed(1)}%)` : ''}.`}">${c.kind === 'struct' ? `pace ×${c.k?.toFixed(2)} · spread ×${c.s}` : `shift ${c.a >= 0 ? '+' : ''}${c.a.toFixed(2)} · stretch ×${c.b.toFixed(2)}`}</small></span>` : '<span title="Under 40 lines — not calibrated">—</span>';
         const calReads = c && c.reads ? `<b class="${c.readHits / c.reads >= 0.55 ? 'pos' : c.readHits / c.reads < 0.5 ? 'neg' : ''}">${pct(c.readHits / c.reads)}</b> of ${c.reads} <i>claimed ${pct(c.readPSum / c.reads)}</i>` : '—';
         const calBins = c ? c.bins.map((b, i) => b.n ? `<span class="bt-bin" title="After calibration the engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} on ${b.n} held-out lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('') : '';
-        return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate >= 0.55 ? 'pos' : readRate < 0.5 ? 'neg' : ''}">${pct(readRate)}</b> of ${st.reads} <i>claimed ${pct(readExp)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
+        return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span class="bt-auc" title="Ranking power (AUC): pick one line that went over and one that went under at random — how often did the engine give the over the higher chance? 50% = it cannot tell them apart at all; 55%+ = real signal. Base rate: how often this stat's archived lines went over.">rank <b class="${(st.auc ?? 0.5) >= 0.55 ? 'pos' : (st.auc ?? 0.5) < 0.52 ? 'neg' : ''}">${st.auc != null ? `${Math.round(st.auc * 100)}%` : '—'}</b> · ${pct(st.overRate ?? 0)} went over</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate >= 0.55 ? 'pos' : readRate < 0.5 ? 'neg' : ''}">${pct(readRate)}</b> of ${st.reads} <i>claimed ${pct(readExp)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
     }).join('');
     return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
     <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>calibrated skill (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
