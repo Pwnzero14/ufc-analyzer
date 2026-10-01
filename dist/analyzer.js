@@ -21516,8 +21516,13 @@ async function renderArchivePanel(container) {
             }
             const rows = [...m.entries()].sort((x, y) => d.order ? d.order.indexOf(x[0]) - d.order.indexOf(y[0]) : y[1].n - x[1].n);
             const big = rows.filter(([, a]) => a.n >= 5);
-            const best = big.length >= 2 ? big.reduce((p, c) => c[1].hit / c[1].n > p[1].hit / p[1].n ? c : p)[0] : null;
-            const worst = big.length >= 2 ? big.reduce((p, c) => c[1].hit / c[1].n < p[1].hit / p[1].n ? c : p)[0] : null;
+            // BEST / LEAK only when the bucket sits 5+ points off the season rate: with
+            // two buckets one is always "worst", and a 56% OVER on a 59% season that
+            // made money is not a leak.
+            const bestE = big.length >= 2 ? big.reduce((p, c) => c[1].hit / c[1].n > p[1].hit / p[1].n ? c : p) : null;
+            const worstE = big.length >= 2 ? big.reduce((p, c) => c[1].hit / c[1].n < p[1].hit / p[1].n ? c : p) : null;
+            const best = bestE && bestE[1].hit / bestE[1].n >= totRate + 0.05 ? bestE[0] : null;
+            const worst = worstE && worstE[1].hit / worstE[1].n <= totRate - 0.05 ? worstE[0] : null;
             const body = rows.map(([k, a]) => {
                 const r = a.hit / a.n;
                 const cls = a.n < 5 ? ' thin' : k === best ? ' best' : k === worst ? ' worst' : '';
@@ -21552,7 +21557,7 @@ async function renderArchivePanel(container) {
       ${top ? `<div class="sbk-call best" title="Highest hit rate among buckets with 10+ legs"><span>strongest</span><b>${top.label}</b><em>${top.dim.toLowerCase()} · ${top.hit}/${top.n} · ${Math.round(top.r * 100)}%</em></div>` : ''}
       ${low && low !== top ? `<div class="sbk-call worst" title="Lowest hit rate among buckets with 10+ legs"><span>weakest</span><b>${low.label}</b><em>${low.dim.toLowerCase()} · ${low.hit}/${low.n} · ${Math.round(low.r * 100)}%</em></div>` : ''}
     </div>`;
-        return { n: tot.n, html: `${hero}<div class="sbk-sum">${tot.hit}/${tot.n} legs hit across ${placedLedgerData.digests.length} settled card${placedLedgerData.digests.length === 1 ? '' : 's'} · <b>${Math.round(totRate * 100)}%</b>. The tick on each bar is that season rate; green / red rows are the best and worst bucket with 5+ legs, faded rows have fewer than 5.</div><div class="sbk-grid">${cards}</div>` };
+        return { n: tot.n, html: `${hero}<div class="sbk-sum">${tot.hit}/${tot.n} legs hit across ${placedLedgerData.digests.length} settled card${placedLedgerData.digests.length === 1 ? '' : 's'} · <b>${Math.round(totRate * 100)}%</b>. The tick on each bar is that season rate; BEST / LEAK mark the best and worst bucket with 5+ legs when it sits 5+ points off the season rate; faded rows have fewer than 5.</div><div class="sbk-grid">${cards}</div>` };
     })();
     __lap('gradingDash');
     // ── Load prediction data for the Predictions section ──
