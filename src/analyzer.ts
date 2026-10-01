@@ -31115,6 +31115,18 @@ function renderH2HModal(a: AnalyzerFighter, b: AnalyzerFighter): void {
     return `<span class="h2h-lean under">▼ UNDER ${l.conf}%</span>`;
   }
 
+  // GLOW-UP 500 — stat edges: who wins each compared row, overall and per
+  // section. Counted as the rows render; the strip and the section heads are
+  // written as tokens and filled in once the table string is complete.
+  const edge = { a: 0, b: 0 };
+  const secEdge: Record<string, { a: number; b: number }> = {};
+  let curSec = '';
+  const secHead = (title: string): string => {
+    curSec = title;
+    secEdge[title] = { a: 0, b: 0 };
+    return `<tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>${title}</b></span>%%H2HSEC:${title}%%</td></tr>`;
+  };
+
   // prettier-ignore
   function statRow(label: string, valA: string | number | null | undefined, valB: string | number | null | undefined, higherBetter = true): string {
     // parseFloat (vs Number) so '48%'-style values still compare + render bars
@@ -31127,19 +31139,25 @@ function renderH2HModal(a: AnalyzerFighter, b: AnalyzerFighter): void {
         const aBetter = higherBetter ? na > nb : na < nb;
         clsA = aBetter ? 'h2h-win' : 'h2h-lose';
         clsB = aBetter ? 'h2h-lose' : 'h2h-win';
+        const side = aBetter ? 'a' : 'b';
+        edge[side]++;
+        if (secEdge[curSec]) secEdge[curSec][side]++;
       }
       // GLOW-UP 33: center-out advantage bar (dominant side fills to 100%)
       const absA = Math.abs(na), absB = Math.abs(nb);
-      const maxV = Math.max(absA, absB);
+      const maxV = Math.max(absA, absB), minV = Math.min(absA, absB);
       if (maxV > 0) {
-        const wA = Math.round((absA / maxV) * 100);
-        const wB = Math.round((absB / maxV) * 100);
+        // 500: on a lower-is-better row the SMALLER number is the dominant side,
+        // so it fills to 100% and the other side by min/value.
+        const wA = higherBetter ? Math.round((absA / maxV) * 100) : absA > 0 ? Math.round((minV / absA) * 100) : 100;
+        const wB = higherBetter ? Math.round((absB / maxV) * 100) : absB > 0 ? Math.round((minV / absB) * 100) : 100;
         barHtml = `<tr class="h2h-bar-row"><td colspan="3"><div class="h2h-adv-track"><div class="h2h-adv-half a"><i style="width:${wA}%"></i></div><div class="h2h-adv-half b"><i style="width:${wB}%"></i></div></div></td></tr>`;
       }
     }
     const dispA = valA == null ? '—' : String(valA);
     const dispB = valB == null ? '—' : String(valB);
-    return `<tr><td class="${clsA}">${dispA}</td><td class="h2h-label">${label}</td><td class="${clsB}">${dispB}</td></tr>${barHtml}`;
+    const lowMark = higherBetter ? '' : ' <i class="h2h-lo" title="Lower is better">↓</i>';
+    return `<tr><td class="${clsA}">${dispA}</td><td class="h2h-label">${label}${lowMark}</td><td class="${clsB}">${dispB}</td></tr>${barHtml}`;
   }
 
 
@@ -31160,7 +31178,11 @@ function renderH2HModal(a: AnalyzerFighter, b: AnalyzerFighter): void {
     return ml > 0 ? `+${ml}` : String(ml);
   }
 
-  content.innerHTML = `
+  // 500: the favourite's moneyline is marked (the shorter price).
+  const favSide = moneyA != null && moneyB != null && Number.isFinite(moneyA) && Number.isFinite(moneyB) && moneyA !== moneyB
+    ? (moneyA < moneyB ? 'a' : 'b') : null;
+
+  const html = `
     <div class="h2h-fighters">
       <div class="h2h-fighter-col h2h-side-a">
         <div class="h2h-img-wrap"><img id="h2hImgA" class="h2h-img" src="" alt="${a.name}" /></div>
@@ -31212,39 +31234,53 @@ function renderH2HModal(a: AnalyzerFighter, b: AnalyzerFighter): void {
       </div>
       <div class="h2h-prob-label">% OF BETS PLACED · DK public money</div>`;
     })()}
+    %%H2HEDGE%%
     <div class="h2h-common">${spineCommonOppsHTML(a, b)}</div>
     <table class="h2h-table">
       <thead><tr><th class="h2h-side-a">${displaySurname(a.name)}</th><th></th><th class="h2h-side-b">${displaySurname(b.name)}</th></tr></thead>
       <tbody>
         <tr><td>${da.style||'—'}</td><td class="h2h-label">STYLE</td><td>${db2.style||'—'}</td></tr>
         <tr><td id="h2hCountryA">—</td><td class="h2h-label">COUNTRY</td><td id="h2hCountryB">—</td></tr>
-        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>LINES</b></span></td></tr>
+        ${secHead('LINES')}
         <tr><td>${lineA != null ? lineA : '—'}</td><td class="h2h-label">FP LINE</td><td>${lineB != null ? lineB : '—'}</td></tr>
         <tr><td>${ssLineA != null ? ssLineA : '—'}</td><td class="h2h-label">SS LINE</td><td>${ssLineB != null ? ssLineB : '—'}</td></tr>
         <tr><td>${tdLineA != null ? tdLineA : '—'}</td><td class="h2h-label">TD LINE</td><td>${tdLineB != null ? tdLineB : '—'}</td></tr>
-        <tr><td>${formatML(moneyA)}</td><td class="h2h-label">MONEYLINE</td><td>${formatML(moneyB)}</td></tr>
-        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>PROJECTIONS</b></span></td></tr>
+        <tr><td${favSide === 'a' ? ' class="h2h-fav"' : ''}>${formatML(moneyA)}</td><td class="h2h-label">MONEYLINE</td><td${favSide === 'b' ? ' class="h2h-fav"' : ''}>${formatML(moneyB)}</td></tr>
+        ${secHead('PROJECTIONS')}
         ${statRow('AVG FP (W)', avgFPA != null ? avgFPA.toFixed(1) : null, avgFPB != null ? avgFPB.toFixed(1) : null)}
         ${statRow('FP FLOOR', da.fpFloor != null ? da.fpFloor.toFixed(1) : null, db2.fpFloor != null ? db2.fpFloor.toFixed(1) : null)}
         ${statRow('FP CEILING', da.fpCeiling != null ? da.fpCeiling.toFixed(1) : null, db2.fpCeiling != null ? db2.fpCeiling.toFixed(1) : null)}
         ${statRow('FP STD DEV', da.fpStdDev ?? null, db2.fpStdDev ?? null, false)}
         ${statRow('CONSISTENCY', da.fpConsistency != null ? da.fpConsistency+'%' : null, db2.fpConsistency != null ? db2.fpConsistency+'%' : null)}
-        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>STRIKING</b></span></td></tr>
+        ${da.finishRate != null || db2.finishRate != null ? statRow('FINISH RATE', da.finishRate != null ? Math.round(da.finishRate*100)+'%' : null, db2.finishRate != null ? Math.round(db2.finishRate*100)+'%' : null) : ''}
+        ${secHead('STRIKING')}
         ${statRow('AVG SIG STR', avgSSA != null ? (avgSSA as number).toFixed(1) : null, avgSSB != null ? (avgSSB as number).toFixed(1) : null)}
         ${statRow('SLpM', da.slpm != null ? da.slpm.toFixed(2) : null, db2.slpm != null ? db2.slpm.toFixed(2) : null)}
         ${statRow('STR ACC %', da.strAcc != null ? da.strAcc+'%' : null, db2.strAcc != null ? db2.strAcc+'%' : null)}
         ${statRow('STR DEF %', da.strDef != null ? da.strDef+'%' : null, db2.strDef != null ? db2.strDef+'%' : null)}
-        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>GRAPPLING</b></span></td></tr>
+        ${secHead('GRAPPLING')}
         ${statRow('TD AVG/15', da.avgTD != null ? da.avgTD.toFixed(2) : null, db2.avgTD != null ? db2.avgTD.toFixed(2) : null)}
         ${statRow('TD ACC %', da.tdAcc != null ? da.tdAcc+'%' : null, db2.tdAcc != null ? db2.tdAcc+'%' : null)}
         ${statRow('TD DEF %', da.tdDef != null ? da.tdDef+'%' : null, db2.tdDef != null ? db2.tdDef+'%' : null)}
-        <tr><td colspan="3" class="h2h-section-head"><span class="h2h-sec-label"><b>LEANS</b></span></td></tr>
+        ${secHead('LEANS')}
         <tr><td>${leanBadge(leanA)}</td><td class="h2h-label">FP LEAN</td><td>${leanBadge(leanB)}</td></tr>
         <tr><td>${ssLeanBadge(a)}</td><td class="h2h-label">SS LEAN</td><td>${ssLeanBadge(b)}</td></tr>
         <tr><td>${tdLeanBadge(a)}</td><td class="h2h-label">TD LEAN</td><td>${tdLeanBadge(b)}</td></tr>
-        ${da.finishRate != null || db2.finishRate != null ? statRow('FINISH RATE', da.finishRate != null ? Math.round(da.finishRate*100)+'%' : null, db2.finishRate != null ? Math.round(db2.finishRate*100)+'%' : null) : ''}
       </tbody>
     </table>`;
+  const edgeTotal = edge.a + edge.b;
+  const edgeHtml = edgeTotal === 0 ? '' : `<div class="h2h-prob-strip h2h-edge-strip" title="Compared stat rows each fighter wins (projections, striking, grappling, finish rate). A count of rows, not a weighting: it says who has more of the edges, not by how much.">
+      <span class="h2h-prob-val h2h-edge-n a${edge.a > edge.b ? ' lead' : ''}">${edge.a}</span>
+      <div class="h2h-prob-track h2h-edge-track"><i class="a" style="width:${Math.round((edge.a / edgeTotal) * 100)}%"></i><i class="b" style="width:${100 - Math.round((edge.a / edgeTotal) * 100)}%"></i></div>
+      <span class="h2h-prob-val h2h-edge-n b${edge.b > edge.a ? ' lead' : ''}">${edge.b}</span>
+    </div>
+    <div class="h2h-prob-label">STAT EDGES · rows won of ${edgeTotal}</div>`;
+  content.innerHTML = html
+    .replace('%%H2HEDGE%%', edgeHtml)
+    .replace(/%%H2HSEC:([A-Z]+)%%/g, (_m, t: string) => {
+      const e = secEdge[t];
+      return e && e.a + e.b > 0 ? `<span class="h2h-sec-edge" title="Rows won in ${t.toLowerCase()}: ${displaySurname(a.name)} ${e.a}, ${displaySurname(b.name)} ${e.b}"><i class="a">${e.a}</i>–<i class="b">${e.b}</i></span>` : '';
+    });
 
   modal.classList.remove('is-hidden');
 
