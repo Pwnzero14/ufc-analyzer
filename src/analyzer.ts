@@ -1,4 +1,5 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
+import type { OppFightResult } from './types/index.js';
 import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatType } from './types/index.js';
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
@@ -28,7 +29,7 @@ import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import type { VenueFactorEntry } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf } from './analyzer/prob-engine.js';
-import type { LenDist, League } from './analyzer/prob-engine.js';
+import type { LenDist, League, Rate } from './analyzer/prob-engine.js';
 import {
   styleMatchupEdge,
   calcOpponentDefenseScore,
@@ -7224,6 +7225,111 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
     <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. Not yet backtested on settled cards.</div>
   </div>`;
 }
+
+// ── GLOW-UP 510 · ENGINE BACKTEST ───────────────────────────────────────────
+// Replays the Probability Engine on every settled archive line (SS, R1 SS, TD,
+// KD, FP) using ONLY fights dated before that card, from the per-fighter
+// UFCStats cache, and grades P(over) against what happened. No DK fight-length
+// markets exist for past cards, so length comes from both fighters' prior fight
+// lengths, every fight is treated as 3 rounds, and FP's win probability is a
+// log5 of the two prior win rates — the backtest is a floor on the live engine.
+type BtBin = { n: number; pSum: number; over: number };
+type BtStat = { stat: string; n: number; brier: number; reads: number; readHits: number; readPSum: number; bins: BtBin[] };
+type BtReport = { rows: number; tested: number; skipped: number; fighters: number; stats: BtStat[]; ran: number };
+let _btRows: PropArchiveRecord[] = [];
+let _btReport: BtReport | null = null;
+const BT_BIN_EDGES = [0, 0.3, 0.44, 0.56, 0.7, 1.0001];
+async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
+  const all = await storageGetAll<Record<string, unknown>>();
+  type H = { result: string; method: string; date: string | null; timeSecs?: number | null; sigStr?: number | null; sigStrR1?: number | null; totStr?: number | null; td?: number | null; kd?: number | null; sub?: number | null; ctrlSecs?: number | null; oppStats?: { sigStr?: number | null; sigStrR1?: number | null; td?: number | null; kd?: number | null } | null; at: number };
+  const cache = new Map<string, H[]>();
+  for (const [k, v] of Object.entries(all)) {
+    if (!k.startsWith('ufcstats_v51_') || !v || typeof v !== 'object') continue;
+    const d = v as { name?: string; fightHistory?: Array<Omit<H, 'at'>> };
+    const key = (normalizeName(d.name || k.slice(13).replace(/_/g, ' ')) || '').toLowerCase();
+    if (!key || !Array.isArray(d.fightHistory)) continue;
+    cache.set(key, d.fightHistory.map(h => ({ ...h, at: h.date ? Date.parse(String(h.date).replace(/\./g, '')) : NaN })).filter(h => Number.isFinite(h.at)));
+  }
+  // League pace pooled across the cache.
+  let lm = 0, lss = 0, lm1 = 0, lr1 = 0, ltd = 0, lkd = 0;
+  for (const hs of cache.values()) for (const h of hs) { const t = Number(h.timeSecs) / 60; if (!(t > 0)) continue; lm += t; lss += Number(h.sigStr) || 0; ltd += Number(h.td) || 0; lkd += Number(h.kd) || 0; if (h.sigStrR1 != null) { lm1 += Math.min(5, t); lr1 += Number(h.sigStrR1) || 0; } }
+  const league: League = lm > 0 ? { ss: lss / lm, ssR1: lm1 > 0 ? lr1 / lm1 : lss / lm, td: ltd / lm, kd: lkd / lm } : { ss: 4, ssR1: 4.5, td: 0.12, kd: 0.03 };
+  const STAT: Record<string, string> = { SS: 'SS', SS_R1: 'R1 SS', TD: 'TD', KD: 'KD', Fantasy: 'FP', Fantasy_PP: 'FP' };
+  const stats = new Map<string, BtStat>();
+  const seen = new Set<string>();
+  const fightersUsed = new Set<string>();
+  let tested = 0, skipped = 0, considered = 0;
+  for (const r of rows) {
+    const stat = STAT[String(r.propType)];
+    if (!stat || isDismissedRow(r)) continue;
+    const line = Number(r.line), res = Number(r.result);
+    if (!Number.isFinite(line) || line <= 0 || !Number.isFinite(res) || res === line) continue;
+    const fk = (normalizeName(r.fighter) || r.fighter || '').toLowerCase();
+    const dedupe = `${fk}|${String(r.event || '').toLowerCase().trim()}|${String(r.date || '').slice(0, 10)}|${r.propType}|${line}`;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    considered++;
+    const at = Date.parse(String(r.date));
+    const own = (cache.get(fk) || []).filter(h => h.at < at - 86400000);
+    if (!Number.isFinite(at) || own.filter(h => Number(h.timeSecs) > 0).length < 3) { skipped++; continue; }
+    const ok = (normalizeName(r.opponent) || r.opponent || '').toLowerCase();
+    const opp = (cache.get(ok) || []).filter(h => h.at < at - 86400000);
+    const oppAllowed = opp.filter(h => h.oppStats && Number(h.timeSecs) > 0).map(h => ({ opp: null, fp: null, totStr: null, ctrlSecs: null, sigStr: h.oppStats!.sigStr ?? null, sigStrR1: h.oppStats!.sigStrR1 ?? null, td: h.oppStats!.td ?? null, kd: h.oppStats!.kd ?? null, timeSecs: h.timeSecs ?? null }));
+    const d = lenFromHistory([...own, ...opp].map(h => Number(h.timeSecs) / 60), 3);
+    if (!d) { skipped++; continue; }
+    const rates = ratesFor(own as unknown as FightResult[], oppAllowed.length ? (oppAllowed as unknown as OppFightResult[]) : null, league);
+    let p: number;
+    if (stat === 'SS') p = probOverVolume(d, rates.ss, line).pOver;
+    else if (stat === 'R1 SS') p = probOverVolume(d, rates.ssR1, line, true).pOver;
+    else if (stat === 'TD' || stat === 'KD') p = probAtLeastCount(d, (stat === 'TD' ? rates.td : rates.kd) as Rate, Math.floor(line) + 1).p;
+    else {
+      const wr = (hs: H[]): number => (hs.filter(h => /win/i.test(h.result)).length + 1) / (hs.length + 2);
+      const a = wr(own), b = opp.length ? wr(opp) : 0.5;
+      const pWin = (a * (1 - b)) / (a * (1 - b) + b * (1 - a));
+      const wins = own.filter(h => /win/i.test(h.result));
+      const ko = wins.filter(h => /KO|TKO/i.test(h.method)).length, sb = wins.filter(h => /SUB/i.test(h.method)).length;
+      const plat: HistoricalScoringPlatform = r.propType === 'Fantasy_PP' ? 'prizepicks' : (['pick6', 'underdog', 'betr'].includes(String(r.platform)) ? String(r.platform) as HistoricalScoringPlatform : 'underdog');
+      p = simulateFP({ d, r: rates, pWin, koShare: (ko + 1.4) / (ko + sb + 2), lines: [{ platform: plat, line }], seed: seedOf(dedupe), n: 500 })[0].pOver;
+    }
+    const y = res > line ? 1 : 0;
+    const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })) };
+    st.n++; st.brier += (p - y) ** 2;
+    if (p >= 0.56 || p <= 0.44) { st.reads++; const side = p >= 0.56 ? 1 : 0; if (y === side) st.readHits++; st.readPSum += side ? p : 1 - p; }
+    const bi = BT_BIN_EDGES.findIndex((e, i) => p >= e && p < BT_BIN_EDGES[i + 1]);
+    if (bi >= 0) { st.bins[bi].n++; st.bins[bi].pSum += p; st.bins[bi].over += y; }
+    stats.set(stat, st);
+    fightersUsed.add(fk);
+    tested++;
+  }
+  const order = ['SS', 'R1 SS', 'TD', 'KD', 'FP'];
+  return { rows: considered, tested, skipped, fighters: fightersUsed.size, stats: [...stats.values()].sort((a, b) => order.indexOf(a.stat) - order.indexOf(b.stat)), ran: Date.now() };
+}
+function engineBacktestHtml(rep: BtReport | null): string {
+  if (!rep) return `<div class="bt-intro">Replays the 🎲 Probability Engine on every settled SS, R1 SS, TD, KD and FP line in the archive, using only fights dated <b>before</b> each card, and grades its P(over) against the result. Takes a few seconds.<button class="bt-run" data-engine-bt="1">▶ RUN BACKTEST</button></div>`;
+  const pct = (v: number): string => `${Math.round(v * 100)}%`;
+  const rows = rep.stats.map(st => {
+    const brier = st.brier / st.n;
+    const skill = 1 - brier / 0.25;
+    const readRate = st.reads ? st.readHits / st.reads : null;
+    const readExp = st.reads ? st.readPSum / st.reads : null;
+    const bins = st.bins.map((b, i) => b.n ? `<span class="bt-bin" title="Engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} over on ${b.n} lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})."><i>${pct(b.pSum / b.n)}</i>→<b class="${Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('');
+    return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate! >= 0.55 ? 'pos' : readRate! < 0.5 ? 'neg' : ''}">${pct(readRate!)}</b> of ${st.reads} <i>claimed ${pct(readExp!)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></div>`;
+  }).join('');
+  return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
+    <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>skill vs 50%</span><span>reads hit</span><span>calibration: engine said → went over (lines)</span></div>${rows}</div>
+    <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and FP's win chance is a log5 of prior win rates — the live engine uses DK's markets and moneyline. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said.</div>`;
+}
+document.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement | null)?.closest?.('[data-engine-bt]') as HTMLElement | null;
+  if (!btn) return;
+  e.stopPropagation();
+  const host = btn.closest('.bt-host') as HTMLElement | null;
+  btn.textContent = '… RUNNING';
+  (btn as HTMLButtonElement).disabled = true;
+  setTimeout(() => {
+    void runEngineBacktest(_btRows).then(rep => { _btReport = rep; if (host) host.innerHTML = engineBacktestHtml(rep); }).catch(() => { btn.textContent = '⚠ FAILED — retry'; (btn as HTMLButtonElement).disabled = false; });
+  }, 30);
+});
 
 // Fighter's average fight duration (minutes) from UFCStats history.
 function avgFightMinutes(db: FighterDB | null): number | null {
@@ -18515,6 +18621,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   __lap('storage');
   const allRowsRaw = result[STORAGE_PROP_ARCHIVE_KEY];
   const allRows = Array.isArray(allRowsRaw) ? (allRowsRaw as PropArchiveRecord[]) : [];
+  _btRows = allRows; // 510 — the engine backtest replays these on demand
   const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
   __lap('rowsByEvent');
 
@@ -22841,6 +22948,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${cSec('entry-clv', '', '', 'Board CLV (model line → close)', `<span style="font-size:10px;color:var(--text-muted)" title="Measured from the line the BOARD held when each lean was snapshotted, not from the line you entered at — those differ on 62% of placed legs. Your own entry-vs-close is on each row of the Placed Ledger below.">avg Δ from the board's line · positive = the board's number beat the close · <b>not your entries</b></span>`, entryClvHtml, 'margin-bottom:12px')}
     ${cSec('season-buckets', '', '', 'Season by Bucket', `<span style="font-size:10px;color:var(--text-muted)">${bucketsHtml.n} settled placed legs · stat · side · book · confidence · timing · CLV</span>`, bucketsHtml.html, 'margin-bottom:12px')}
     ${cSec('vs-board', '', '', 'You vs the Board', `<span style="font-size:10px;color:var(--text-muted)">${vsBoardHtml.n} settled cards · your legs against the board's closing shortlist</span>`, vsBoardHtml.html, 'margin-bottom:12px')}
+    ${cSec('engine-backtest', '', '', 'Engine Backtest', `<span style="font-size:10px;color:var(--text-muted)">the 🎲 Probability Engine replayed on settled lines</span>`, `<div class="bt-host">${engineBacktestHtml(_btReport)}</div>`, 'margin-bottom:12px')}
     ${cSec('miss-autopsy', '', '', 'Miss Autopsy', `<span style="font-size:10px;color:var(--text-muted)">${autopsyHtml.n} misses · why each one missed</span>`, autopsyHtml.html, 'margin-bottom:12px')}
     ${cSec('placed-ledger', '', '', 'My Placed Ledger', placedLedgerSummary, placedLedgerData.html, 'margin-bottom:12px')}
     ${cSec('parlay-ledger', '', '', 'My Parlay Ledger', parlayLedgerSummary, parlayLedgerData.html, 'margin-bottom:12px')}
