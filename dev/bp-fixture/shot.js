@@ -25,8 +25,13 @@ const [out, cssFile, w] = process.argv.slice(2);
   const css = cssFile ? fs.readFileSync(cssFile, 'utf8') : '';
   await p.evaluate(({ html, css, VIEW }) => {
     if (VIEW === 'bestpicks') document.body.classList.add('bp-compact');
-    const c = document.getElementById('cardContainer');
-    c.innerHTML = html;
+    // A fixture may export { target, cls, html } to fill another element
+    // (slate.js fills #qaPanel); a plain string fills #cardContainer.
+    const spec = typeof html === 'string' ? { target: '#cardContainer', html } : html;
+    const c = document.querySelector(spec.target);
+    if (spec.cls) c.className = spec.cls;
+    c.style.display = '';
+    c.innerHTML = spec.html;
     // The app re-renders #cardContainer on its own timers (484's pre-line card,
     // data refreshes) and would wipe the fixture. Freeze it: later innerHTML
     // writes and child swaps on this element become no-ops for this page.
@@ -53,6 +58,6 @@ const [out, cssFile, w] = process.argv.slice(2);
   });
   if (m) console.log(JSON.stringify(m));
   if (process.env.PROBE) console.log(await p.evaluate(process.env.PROBE));
-  if (out !== '/dev/null') await (await p.$('#cardContainer')).screenshot({ path: out });
+  if (out !== '/dev/null') await (await p.$(typeof html === 'string' ? '#cardContainer' : html.target)).screenshot({ path: out });
   await b.close();
 })();
