@@ -199,3 +199,53 @@ export function simulateFP(opts: { d: LenDist; r: FighterRates; pWin: number; ko
     return { platform: l.platform, line: l.line, pOver: s.filter(v => v > l.line).length / s.length, median: q(0.5), p10: q(0.1), p90: q(0.9) };
   });
 }
+
+// ── GLOW-UP 512 · same-fight joint simulation ───────────────────────────────
+// Both fighters of ONE fight played out together: one length, one winner, one
+// method, and a shared fight-pace factor (each fighter's pace = 60% fight, 80%
+// own noise in log space, variance kept at cv²). Each leg is graded off the same
+// simulated fight, so legs tied through length or the winner move together.
+export type JointLeg = { who: 0 | 1; stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' | 'ft' | 'ko' | 'sub'; dir: 'over' | 'under'; line: number; platform?: HistoricalScoringPlatform };
+export function simulateFightJoint(opts: { d: LenDist; r: [FighterRates, FighterRates]; pWinA: number; koShare: [number, number]; legs: JointLeg[]; seed: number; n?: number }): { joint: number; marg: number[] } {
+  const n = opts.n ?? 6000;
+  const rnd = mulberry32(opts.seed);
+  const cum: number[] = []; let c = 0;
+  for (const x of opts.d.pts) { c += x.p; cum.push(c); }
+  const hits = new Array<number>(opts.legs.length).fill(0);
+  let joint = 0;
+  for (let i = 0; i < n; i++) {
+    const u = rnd() * c; let j = 0; while (j < cum.length - 1 && cum[j] < u) j++;
+    const pt = opts.d.pts[j];
+    const t = pt.t;
+    const winner: 0 | 1 = rnd() < opts.pWinA ? 0 : 1;
+    const method = pt.dec ? 'U-DEC' : (rnd() < opts.koShare[winner] ? 'KO/TKO' : 'SUB');
+    const round = pt.dec ? Math.round(opts.d.maxMin / 5) : Math.max(1, Math.ceil(t / 5));
+    const z0 = gauss(rnd);
+    const st = [0, 1].map(w => {
+      const r = opts.r[w];
+      const cv = r.ss.cv;
+      const g = Math.exp(cv * (0.6 * z0 + 0.8 * gauss(rnd)) - (cv * cv) / 2);
+      const won = winner === w;
+      const r1 = poissonDraw(r.ssR1.perMin * Math.min(5, t) * g, rnd);
+      const ss = r1 + poissonDraw(r.ss.perMin * Math.max(0, t - 5) * g, rnd);
+      const nonSig = poissonDraw(r.nonSigPerMin * t * g, rnd);
+      const td = poissonDraw(r.td.perMin * t * g, rnd);
+      const kd = poissonDraw(r.kd.perMin * t * g, rnd) + (won && method === 'KO/TKO' && rnd() < 0.5 ? 1 : 0);
+      const sub = poissonDraw(r.subPerMin * t * g, rnd);
+      const ctrl = Math.max(0, r.ctrlSecPerMin * t * g);
+      return { won, r1, ss, nonSig, td, kd, sub, ctrl };
+    });
+    let all = true;
+    opts.legs.forEach((l, k) => {
+      const s = st[l.who];
+      const v = l.stat === 'fp' ? calcFPForPlatform(l.platform ?? 'pick6', s.ss, s.ss + s.nonSig, s.ctrl, t * 60, s.kd, s.td, 0, s.sub, s.won, method, round)
+        : l.stat === 'ss' ? s.ss : l.stat === 'ss_r1' ? s.r1 : l.stat === 'td' ? s.td : l.stat === 'kd' ? s.kd
+        : l.stat === 'ft' ? t
+        : l.stat === 'ko' ? (s.won && method === 'KO/TKO' ? 1 : 0) : (s.won && method === 'SUB' ? 1 : 0);
+      const hit = l.dir === 'over' ? v > l.line : v < l.line;
+      if (hit) hits[k]++; else all = false;
+    });
+    if (all) joint++;
+  }
+  return { joint: joint / n, marg: hits.map(h => h / n) };
+}

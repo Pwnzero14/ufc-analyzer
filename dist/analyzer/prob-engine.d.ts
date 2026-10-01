@@ -90,4 +90,23 @@ export declare function simulateFP(opts: {
     seed: number;
     n?: number;
 }): FpSim[];
+export type JointLeg = {
+    who: 0 | 1;
+    stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' | 'ft' | 'ko' | 'sub';
+    dir: 'over' | 'under';
+    line: number;
+    platform?: HistoricalScoringPlatform;
+};
+export declare function simulateFightJoint(opts: {
+    d: LenDist;
+    r: [FighterRates, FighterRates];
+    pWinA: number;
+    koShare: [number, number];
+    legs: JointLeg[];
+    seed: number;
+    n?: number;
+}): {
+    joint: number;
+    marg: number[];
+};
 //# sourceMappingURL=prob-engine.d.ts.map
