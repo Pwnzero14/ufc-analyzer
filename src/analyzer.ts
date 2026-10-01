@@ -28,7 +28,7 @@ import type { HistoricalScoringPlatform } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import type { VenueFactorEntry } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
-import { lenFromMinuteBuckets, lenFromLadder, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf } from './analyzer/prob-engine.js';
+import { lenFromMinuteBuckets, lenFromLadder, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf } from './analyzer/prob-engine.js';
 import type { LenDist, League, Rate } from './analyzer/prob-engine.js';
 import {
   styleMatchupEdge,
@@ -7182,17 +7182,25 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
   const r = ratesFor(db.history, opp?.db?.oppHistory ?? null, leagueRates());
   const pct = (p: number): string => `${Math.round(p * 100)}%`;
   const fmt = (v: number): string => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
-  type Row = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string };
+  type Row = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string; at?: (scale: number) => number; spread?: number };
   const rows: Row[] = [];
-  const addLines = (market: string, entries: Array<[string, number | null | undefined]>, calc: (line: number) => { pOver: number; mean: number }, note?: string): void => {
+  const sc = (x: Rate, k: number): Rate => (k === 1 ? x : { ...x, perMin: x.perMin * k });
+  // 511b — the pace multiplier at which the model's own P(over) equals the
+  // calibrated chance, so the shown expectation agrees with the read.
+  const solveScale = (at: (k: number) => number, q: number): number => {
+    let lo = Math.log(0.05), hi = Math.log(20);
+    for (let i = 0; i < 28; i++) { const mid = (lo + hi) / 2; if (at(Math.exp(mid)) < q) lo = mid; else hi = mid; }
+    return Math.exp((lo + hi) / 2);
+  };
+  const addLines = (market: string, entries: Array<[string, number | null | undefined]>, calc: (line: number, scale?: number) => { pOver: number; mean: number }, note?: string): void => {
     const by = new Map<number, string[]>();
     for (const [bk, v] of entries) if (typeof v === 'number' && Number.isFinite(v) && v > 0) by.set(v, [...(by.get(v) || []), bk]);
-    for (const [line, books] of [...by.entries()].sort((a, b) => a[0] - b[0])) { const c = calc(line); rows.push({ market, books, line, mean: c.mean, pOver: c.pOver, note }); }
+    for (const [line, books] of [...by.entries()].sort((a, b) => a[0] - b[0])) { const c = calc(line); rows.push({ market, books, line, mean: c.mean, pOver: c.pOver, note, at: k => calc(line, k).pOver }); }
   };
-  addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], line => probOverVolume(d, r.ss, line));
-  addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], line => probOverVolume(d, r.ssR1, line, true));
-  addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], line => { const x = probAtLeastCount(d, r.td, Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
-  addLines('KD', [['PP', f.line_pp_kd]], line => { const x = probAtLeastCount(d, r.kd, Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
+  addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1) => probOverVolume(d, sc(r.ss, k), line));
+  addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1) => probOverVolume(d, sc(r.ssR1, k), line, true));
+  addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], (line, k = 1) => { const x = probAtLeastCount(d, sc(r.td, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
+  addLines('KD', [['PP', f.line_pp_kd]], (line, k = 1) => { const x = probAtLeastCount(d, sc(r.kd, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
   // FP: one simulation, scored per book.
   const fpLines = ([['pick6', f.line_p6], ['underdog', f.line_ud], ['prizepicks', f.line_pp], ['betr', f.line_betr]] as Array<[HistoricalScoringPlatform, number | null | undefined]>)
     .filter((x): x is [HistoricalScoringPlatform, number] => typeof x[1] === 'number' && Number.isFinite(x[1]) && x[1] > 0)
@@ -7207,13 +7215,24 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
     const koShare = (ko + 1.4) / (ko + sub + 2);
     const sims = simulateFP({ d, r, pWin, koShare, lines: fpLines, seed: seedOf(`${f.name}|${d.source}`) });
     const ab: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT' };
-    for (const sm of sims) rows.push({ market: 'FP', books: [ab[sm.platform]], line: sm.line, mean: sm.median, pOver: sm.pOver, note: `middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(pWin)}` });
+    for (const sm of sims) rows.push({ market: 'FP', books: [ab[sm.platform]], line: sm.line, mean: sm.median, pOver: sm.pOver, spread: (sm.p90 - sm.p10) / 2.563, note: `middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(pWin)}` });
   }
   void loadPeCalib();
   const tdNo = probAtLeastCount(d, r.td, 1), td2 = probAtLeastCount(d, r.td, 2), kd1 = probAtLeastCount(d, r.kd, 1);
   // 511 — calibrated chances (when the backtest has fitted this stat) and trust.
-  for (const x of rows) { const c = peCalibrate(x.market, x.pOver); (x as Row & { raw?: number; trusted?: boolean | null }).raw = x.pOver; x.pOver = c.p; (x as Row & { trusted?: boolean | null }).trusted = c.trusted; }
+  for (const x of rows) {
+    const c = peCalibrate(x.market, x.pOver);
+    const xr = x as Row & { raw?: number; trusted?: boolean | null; rawMean?: number };
+    xr.raw = x.pOver; xr.trusted = c.trusted; xr.rawMean = x.mean;
+    if (c.trusted != null && Math.abs(c.p - x.pOver) > 0.005) {
+      if (x.at) x.mean *= solveScale(x.at, c.p);
+      else if (x.spread && x.spread > 0) x.mean = x.line + x.spread * invNorm(c.p);
+    }
+    x.pOver = c.p;
+  }
   const tdC = peCalibrate('TD', tdNo.p), td2C = peCalibrate('TD', td2.p), kdC = peCalibrate('KD', kd1.p);
+  const tdExp = tdC.trusted != null ? tdNo.mean * solveScale(k => probAtLeastCount(d, sc(r.td, k), 1).p, tdC.p) : tdNo.mean;
+  const kdExp = kdC.trusted != null ? kd1.mean * solveScale(k => probAtLeastCount(d, sc(r.kd, k), 1).p, kdC.p) : kd1.mean;
   const anyCal = !!_peCalib && Object.keys(_peCalib).length > 0;
   const srcLabel = d.source === 'dk-minute' ? 'DK time-of-finish market' : d.source === 'dk-ladder' ? 'DK round ladder + distance' : "both fighters' fight lengths (no DK market)";
   const body = rows.map(x => {
@@ -7222,14 +7241,14 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
     // Only a TRUSTED stat (held-out skill above 0) gets a read once the backtest
     // has run; before any calibration exists every stat reads as before.
     const lean = tr === false ? '' : x.pOver >= 0.56 ? 'over' : x.pOver <= 0.44 ? 'under' : '';
-    return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
-      <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance` : 'No lean: between 44% and 56%'} · model expects ${fmt(x.mean)}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(x.mean)}</i></span><span class="pe-mean">${pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
+    return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}${(x as Row & { rawMean?: number }).rawMean != null && Math.abs((x as Row & { rawMean?: number }).rawMean! - x.mean) > 0.05 ? ` after calibration (raw ${fmt((x as Row & { rawMean?: number }).rawMean!)})` : ''}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
+      <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance` : 'No lean: between 44% and 56%'} · model expects ${fmt(x.mean)}${(x as Row & { rawMean?: number }).rawMean != null && Math.abs((x as Row & { rawMean?: number }).rawMean! - x.mean) > 0.05 ? ` after calibration (raw ${fmt((x as Row & { rawMean?: number }).rawMean!)})` : ''}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(x.mean)}</i></span><span class="pe-mean">${pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
       <span class="pe-bar" style="--p:${x.pOver.toFixed(3)}"><i></i></span><span class="pe-p over">${pct(x.pOver)}</span><span class="pe-p under">${pct(1 - x.pOver)}</span>
       <span class="pe-read">${tr === false ? `<em class="pe-unproven" title="This stat lost to a coin flip on held-out settled lines in the Engine Backtest, so it gets no read. Raw ${pct(raw)} → corrected ${pct(x.pOver)}.">UNPROVEN</em>` : lean === 'over' ? '▲ OVER' : lean === 'under' ? '▼ UNDER' : '—'}${tr === true ? ' <em class="pe-trusted" title="Beat a coin flip on held-out settled lines in the Engine Backtest">✓</em>' : ''}</span></div>`;
   }).join('');
   return `<div class="pe-panel">
     <div class="pe-head"><b>🎲 PROBABILITY ENGINE</b><em>second opinion</em><span class="pe-src" title="Where the fight-length distribution comes from. Every probability below is mixed over it.">fight length: ${srcLabel} · ~${expectedMinutes(d).toFixed(1)} min · decision ${pct(pDecisionOf(d))}</span></div>
-    <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution${tdC.trusted != null ? ', corrected by the backtest calibration' : ''}">TD ≥1 <b>${pct(tdC.p)}</b> · ≥2 <b>${pct(td2C.p)}</b> <i>exp ${tdNo.mean.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution${kdC.trusted != null ? ', corrected by the backtest calibration' : ''}">KD ≥1 <b>${pct(kdC.p)}</b> <i>exp ${kd1.mean.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
+    <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution${tdC.trusted != null ? ', corrected by the backtest calibration' : ''}">TD ≥1 <b>${pct(tdC.p)}</b> · ≥2 <b>${pct(td2C.p)}</b> <i>exp ${tdExp.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution${kdC.trusted != null ? ', corrected by the backtest calibration' : ''}">KD ≥1 <b>${pct(kdC.p)}</b> <i>exp ${kdExp.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
     ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line · read · exp</span><span>chance</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
     <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Chances are corrected by the Engine Backtest calibration; ✓ marks stats that beat a coin flip on held-out settled lines, UNPROVEN ones get no read.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
   </div>`;
@@ -7260,6 +7279,8 @@ async function loadPeCalib(): Promise<void> {
 }
 const logit = (p: number): number => { const q = Math.min(0.99, Math.max(0.01, p)); return Math.log(q / (1 - q)); };
 const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));
+/** Inverse standard normal CDF by bisection — only used for a handful of rows. */
+function invNorm(q: number): number { let lo = -6, hi = 6; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (normCdf(m) < q) lo = m; else hi = m; } return (lo + hi) / 2; }
 /** Fit q = σ(a + b·logit p) by Newton's method on log-loss, ridge-pulled toward
  *  the identity (a 0, b 1) so a thin stat cannot fit noise. */
 function fitPlatt(pairs: Array<[number, number]>): { a: number; b: number } {
@@ -7391,11 +7412,11 @@ function engineBacktestHtml(rep: BtReport | null): string {
     const skill = 1 - brier / 0.25;
     const readRate = st.reads ? st.readHits / st.reads : null;
     const readExp = st.reads ? st.readPSum / st.reads : null;
-    const bins = st.bins.map((b, i) => b.n ? `<span class="bt-bin" title="Engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} over on ${b.n} lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})."><i>${pct(b.pSum / b.n)}</i>→<b class="${Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('');
+    const bins = st.bins.map((b, i) => b.n ? `<span class="bt-bin" title="Engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} over on ${b.n} lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('');
     const c = st.cal;
     const calCell = c ? `<span class="${c.skill > 0.005 ? 'pos' : c.skill < -0.005 ? 'neg' : ''}" title="Skill after calibration, measured on lines the correction was NOT fitted on (2-fold). Correction: q = σ(${c.a.toFixed(2)} + ${c.b.toFixed(2)}·logit p). ${c.reads ? `Calibrated reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No calibrated reads.'}">${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}% <em class="bt-trust ${c.skill > 0.005 ? 'yes' : 'no'}">${c.skill > 0.005 ? 'TRUSTED' : 'UNPROVEN'}</em></span>` : '<span title="Under 40 lines — not calibrated">—</span>';
     const calReads = c && c.reads ? `<b class="${c.readHits / c.reads >= 0.55 ? 'pos' : c.readHits / c.reads < 0.5 ? 'neg' : ''}">${pct(c.readHits / c.reads)}</b> of ${c.reads} <i>claimed ${pct(c.readPSum / c.reads)}</i>` : '—';
-    const calBins = c ? c.bins.map((b, i) => b.n ? `<span class="bt-bin" title="After calibration the engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} on ${b.n} held-out lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})."><i>${pct(b.pSum / b.n)}</i>→<b class="${Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('') : '';
+    const calBins = c ? c.bins.map((b, i) => b.n ? `<span class="bt-bin" title="After calibration the engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} on ${b.n} held-out lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('') : '';
     return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate! >= 0.55 ? 'pos' : readRate! < 0.5 ? 'neg' : ''}">${pct(readRate!)}</b> of ${st.reads} <i>claimed ${pct(readExp!)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
   }).join('');
   return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
