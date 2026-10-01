@@ -48199,6 +48199,95 @@ html::before {
   font-size: 10px; line-height: 1; padding-top: 3px; padding-bottom: 3px;
 }
 .parlay-lab .parlay-leg-row .plr-you-k { display: none; }
+
+/* ═══ GLOW-UP 492 · SLATE CHECK — a ten-level pass ═══════════════════════════
+   From the 10-01 board (1 blocker, 4 warnings, 93%). Built on a fixture of the
+   panel (dev/bp-fixture/slate.js) and measured before writing. 472's title
+   glint and breathing NOT READY verdict are kept; the panel's ::before (top
+   light) is untouched. --qa-c is the verdict colour (blocker red, warning
+   amber, ready green) and drives L1 / L10.
+   L1  HUD corner brackets on the panel, in the verdict colour.
+   L2  The two unlabelled strips are labelled BOOKS and STATS, and all four
+       strip labels share a 78px gutter, so every strip's chips start at one x
+       (measured 133–134px; they started at 4 different x before).
+   L3  Book chips carry a coverage fill: n of the card's fighters (TS --cov).
+   L4  Stat chips carry the same fill, from the best single book (TS --cov).
+       TD 3/28 now LOOKS nearly empty beside SS 26/28.
+   L5  The readiness line becomes a 20-segment meter (5% a segment), 6px.
+   L6  NEXT is a directive: a gold rail and wash, and a ▸ prompt on its tag.
+   L7  Issue rows in mono, like every other line in the panel (they were the
+       only Sora text in it).
+   L8  The count in each issue is bold — "P6: 4 of 28" — red on a blocker (TS
+       wraps it at render; the issue text itself, used in tooltips, is plain).
+   L9  ACK / BETR / FETCH in the rows are chamfered like the board's chips;
+       ACK lights green on hover.
+   L10 An expanded fighter list hangs off a dashed rail in the verdict colour,
+       and its chips are chamfered. */
+.qa-panel { --qa-c: 125, 145, 190; }
+.qa-panel.qa-err  { --qa-c: 255, 91, 120; }
+.qa-panel.qa-warn { --qa-c: 248, 198, 74; }
+.qa-panel.qa-ok   { --qa-c: 32, 223, 143; }
+/* L1 */
+.qa-panel::after {
+  content: ''; position: absolute; inset: 5px; pointer-events: none; z-index: 2;
+  --bl: 16px; --bc: rgba(var(--qa-c), 0.75);
+  background:
+    linear-gradient(var(--bc), var(--bc)) 0 0 / var(--bl) 1.5px no-repeat,
+    linear-gradient(var(--bc), var(--bc)) 0 0 / 1.5px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) 100% 0 / var(--bl) 1.5px no-repeat,
+    linear-gradient(var(--bc), var(--bc)) 100% 0 / 1.5px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) 0 100% / var(--bl) 1.5px no-repeat,
+    linear-gradient(var(--bc), var(--bc)) 0 100% / 1.5px var(--bl) no-repeat,
+    linear-gradient(var(--bc), var(--bc)) 100% 100% / var(--bl) 1.5px no-repeat,
+    linear-gradient(var(--bc), var(--bc)) 100% 100% / 1.5px var(--bl) no-repeat;
+}
+/* L2 */
+.qa-panel .qa-cov-strip::before,
+.qa-panel .qa-stat-strip::before {
+  font-family: 'JetBrains Mono', monospace; font-size: 8px; letter-spacing: 0.18em;
+  color: var(--text3); align-self: center;
+}
+.qa-panel .qa-cov-strip::before  { content: 'BOOKS'; }
+.qa-panel .qa-stat-strip::before { content: 'STATS'; }
+.qa-panel :is(.qa-cov-strip, .qa-stat-strip)::before,
+.qa-panel :is(.qa-drop, .qa-bookgaps) > .qa-drop-label { flex: 0 0 78px; width: 78px; margin-right: 0; }
+/* L3 / L4 */
+.qa-panel :is(.qa-cov, .qa-stat) { position: relative; overflow: hidden; }
+.qa-panel :is(.qa-cov, .qa-stat)::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 2px;
+  width: calc(var(--cov, 0) * 100%);
+  background: currentColor; opacity: 0.6; pointer-events: none;
+}
+/* L5 */
+.qa-panel .qa-readiness {
+  height: 6px; background: rgba(255, 255, 255, 0.06);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 2px), transparent calc(5% - 2px) 5%);
+          mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 2px), transparent calc(5% - 2px) 5%);
+}
+/* L6 */
+.qa-panel .qa-next {
+  border-left: 2px solid rgba(248, 198, 74, 0.7); padding-left: 8px;
+  background: linear-gradient(90deg, rgba(248, 198, 74, 0.07), transparent 45%);
+}
+.qa-panel .qa-next-label::before { content: '▸ '; }
+/* L7 / L8 */
+.qa-panel .qa-issues .qa-issue-text { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 0.01em; }
+.qa-panel .qa-issues .qa-issue-text b { color: var(--text); font-weight: 800; }
+.qa-panel .qa-issues li.qa-issue-err .qa-issue-text b { color: #ff8fa3; }
+/* L9 */
+.qa-panel .qa-issues :is(.qa-ack, .qa-fix) {
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  border-radius: 0;
+}
+.qa-panel .qa-issues .qa-ack:hover { color: var(--green); border-color: rgba(32, 223, 143, 0.5); background: rgba(32, 223, 143, 0.08); }
+/* L10 */
+.qa-panel .qa-issues li.qa-open .qa-missing-list {
+  border-left: 1px dashed rgba(var(--qa-c), 0.45); padding-left: 10px; margin-left: 22px;
+}
+.qa-panel .qa-missing-chip {
+  border-radius: 0;
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
 </style>
 </head>
 <body>

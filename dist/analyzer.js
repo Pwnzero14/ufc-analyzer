@@ -8252,7 +8252,8 @@ async function renderQAPanel() {
         const covTip = nonePosted
             ? `captured ${ageLabel} ago and returned NOTHING for this card — the book has not posted these props yet, so another fetch will not help.${p.manual ? ' Manual book: enter rows when it posts.' : ' Check the book itself before suspecting the scraper.'}`
             : `captured ${ageLabel} ago · ${covered}/${totalFighters} fighters with lines${p.manual ? ' · manual entry (no auto-scrape)' : ''}${isDk ? ' · DK partial coverage is normal' : ''} — NOTE this counts a fighter as covered if they have ANY of FP/SS/TD/FT, so it does NOT see R1 SS, CTRL or KD. The STILL TO DROP row below measures per stat.`;
-        return `<span class="qa-cov qa-cov-${state}" title="${p.label}: ${covTip}"><b>${p.label}</b><span class="qa-cov-age">${ageLabel}</span><span class="qa-cov-n">${nonePosted ? 'none posted' : `${covered}/${totalFighters}`}</span>${covDelta(p.label)}</span>`;
+        // GLOW-UP 492 L3 — --cov drives the chip's coverage fill (CSS).
+        return `<span class="qa-cov qa-cov-${state}" style="--cov:${(covered / (totalFighters || 1)).toFixed(3)}" title="${p.label}: ${covTip}"><b>${p.label}</b><span class="qa-cov-age">${ageLabel}</span><span class="qa-cov-n">${nonePosted ? 'none posted' : `${covered}/${totalFighters}`}</span>${covDelta(p.label)}</span>`;
     }).join('');
     const covStrip = `<div class="qa-cov-strip">${covChips}</div>`;
     // ── GLOW-UP 308 L1 · the panel measured 4 of 7 stat types ─────────────────
@@ -8309,7 +8310,8 @@ async function renderQAPanel() {
         const detail = [...per.entries()].filter(([, n]) => n > 0)
             .map(([plat, n]) => `${PLAT_LABEL[plat] || plat} ${n}/${totalFighters}`).join(' · ') || 'nothing posted';
         const capableTxt = [...capable].map(pl => PLAT_LABEL[pl] || pl).join(', ');
-        return `<span class="qa-stat qa-stat-${cls}" title="${label}: ${detail}. Books that CAN post this stat: ${capableTxt}. A stat reads as complete only when at least one book covers all ${totalFighters} fighters — that is when it becomes usable for a lean, not merely when it exists somewhere. The per-book chips above count a fighter as covered if they have ANY of fp/ss/td/ft, so they cannot see this."><b>${label}</b><i>${best > 0 ? `${best}/${totalFighters}` : 'none'}</i>${have.length ? `<em>${have.join('')}</em>` : ''}</span>`;
+        // GLOW-UP 492 L4 — --cov: the best single book's share of the card.
+        return `<span class="qa-stat qa-stat-${cls}" style="--cov:${(best / (totalFighters || 1)).toFixed(3)}" title="${label}: ${detail}. Books that CAN post this stat: ${capableTxt}. A stat reads as complete only when at least one book covers all ${totalFighters} fighters — that is when it becomes usable for a lean, not merely when it exists somewhere. The per-book chips above count a fighter as covered if they have ANY of fp/ss/td/ft, so they cannot see this."><b>${label}</b><i>${best > 0 ? `${best}/${totalFighters}` : 'none'}</i>${have.length ? `<em>${have.join('')}</em>` : ''}</span>`;
     }).filter(Boolean).join('');
     // ── GLOW-UP 308 L2 · the question this panel is actually asked ────────────
     // "Is it worth auditing yet?" Today that is answered by eyeballing five book
@@ -8524,7 +8526,7 @@ async function renderQAPanel() {
         ? `<button class="qa-ack" data-ack="${i.ackKey}" title="Acknowledge as a known gap (e.g. short-notice fight whose props post late) — mutes this issue for the current event; resets automatically when the slate flips">✓ ACK</button>`
         : '';
     const issuesHtml = (!chipMode && activeIssues.length)
-        ? `<ul class="qa-issues">${activeIssues.map(i => `<li class="qa-issue-${i.level}${i.fighters?.length ? ' qa-expandable' : ''}"${i.fighters?.length ? ' title="Click to show which fighters"' : ''}><span class="qa-issue-icon" aria-hidden="true">${i.level === 'err' ? '✕' : '!'}</span><span class="qa-issue-text">${i.text}</span>${fixBtnHtml(i)}${ackBtnHtml(i)}${caretHtml(i)}${missingListHtml(i)}</li>`).join('')}</ul>`
+        ? `<ul class="qa-issues">${activeIssues.map(i => `<li class="qa-issue-${i.level}${i.fighters?.length ? ' qa-expandable' : ''}"${i.fighters?.length ? ' title="Click to show which fighters"' : ''}><span class="qa-issue-icon" aria-hidden="true">${i.level === 'err' ? '✕' : '!'}</span><span class="qa-issue-text">${i.text.replace(/^([^:]*: )?(\d+)( of \d+| fighters?)/, (_m, pre, n, rest) => `${pre || ''}<b>${n}</b>${rest}`)}</span>${fixBtnHtml(i)}${ackBtnHtml(i)}${caretHtml(i)}${missingListHtml(i)}</li>`).join('')}</ul>`
         : '';
     const ackedHtml = ackedIssues.length
         ? `<div class="qa-acked-row"><span class="qa-acked-note">✓ ${ackedIssues.length} acknowledged known gap${ackedIssues.length === 1 ? '' : 's'} · ${ackedIssues.map(i => i.chip).join(' · ')}</span><button id="qaAckUndo" class="qa-ack-undo" title="Restore acknowledged issues to the checklist">restore</button></div>`
