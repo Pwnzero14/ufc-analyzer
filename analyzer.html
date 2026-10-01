@@ -48366,6 +48366,18 @@ html::before {
 /* L5 */
 .fight-pair:has(.fighter-row.expanded) .fight-spine { overflow: clip; }
 .fight-pair:has(.fighter-row.expanded) .fight-spine-filled { top: calc(var(--chrome-h, 41px) + 10px); }
+
+/* ═══ GLOW-UP 496 · the expanded fight, two fixes from the live board ════════
+   L1  495 made the middle column stick, but at --chrome-h + 10px, which on
+       the fighter views is UNDER the pinned column-header row (FIGHTER ·
+       LINES · AVG FP …): the MATCHUP head and its first row hid behind it.
+       The header row's height is now measured too (--fhr-h, 0 when hidden,
+       published beside --chrome-h) and the column sticks below both.
+   L2  495's collapsed CTRL / SS analyzer sits in a panel pair beside the full
+       analyzer, and the grid stretched it to the same ~450px: a short note
+       in a tall empty box. It now keeps its own height. */
+.fight-pair:has(.fighter-row.expanded) .fight-spine-filled { top: calc(var(--chrome-h, 41px) + var(--fhr-h, 0px) + 8px); }
+.detail-panel.ma-panel.ma-empty { align-self: start; }
 </style>
 </head>
 <body>
