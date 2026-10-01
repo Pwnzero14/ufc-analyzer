@@ -48510,6 +48510,21 @@ html::before {
   #myPositionsBody .mp-name { max-width: 190px; }
   #myPositionsBody .mp-heldset { max-width: 340px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 499: sticky section labels paint on re-render
+   Display only. After a My Positions filter click the MIDDLES OPEN label
+   came back as an empty band. The label carries backdrop-filter (an older
+   glass rule) and, since 497, position: sticky; Chrome can skip painting
+   a sticky element with a backdrop filter until something forces a
+   repaint. 497 already gives it an opaque fill, so the blur adds nothing:
+   drop it on the sticky labels in both panels.
+   ═══════════════════════════════════════════════════════════════════════ */
+#movementSummaryBody .movement-summary-section-header,
+#myPositionsBody .movement-summary-section-header {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 </style>
 </head>
 <body>
