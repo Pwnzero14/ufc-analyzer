@@ -48525,6 +48525,107 @@ html::before {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 500: Head-to-Head window, ten levels
+   Display only; no stat, lean or probability changes.
+   H1 STAT EDGES strip under the money strips: compared rows each fighter
+      wins, drawn in the same strip as win probability and bets placed.
+   H2 each section head carries its own tally (5–1) at the right end,
+      cyan for the left fighter, orange for the right.
+   H3 lower-is-better rows (FP STD DEV): the smaller number's bar is the
+      full one now, and the label carries a ↓.
+   H4 FINISH RATE sits in PROJECTIONS, not under LEANS.
+   H5 the favourite's moneyline is marked FAV.
+   H6 COMMON OPPS mirrors the table: left fighter's line · opponent ·
+      right fighter's line, one row per opponent.
+   H7 NO LEAN chips readable (they were near-invisible).
+   H8 the window keeps its height: H1 costs a strip, H6 gives it back.
+   H9 hovering a stat row lights its advantage bar.
+   H10 fixed column widths, so every value lines up row to row.
+   ═══════════════════════════════════════════════════════════════════════ */
+/* H1 */
+#h2hModal .h2h-edge-strip .h2h-prob-val { font-variant-numeric: tabular-nums; opacity: .7; }
+#h2hModal .h2h-edge-strip .h2h-prob-val.lead { opacity: 1; }
+
+/* H2 */
+#h2hModal .h2h-table td.h2h-section-head { position: relative; }
+#h2hModal .h2h-sec-edge {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  -webkit-text-fill-color: rgba(255,255,255,.35);
+  color: rgba(255,255,255,.35);
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: rgba(255,255,255,.04);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+  filter: none;
+}
+#h2hModal .h2h-sec-edge i { font-style: normal; }
+#h2hModal .h2h-sec-edge i.a { -webkit-text-fill-color: #5ee5e0; color: #5ee5e0; }
+#h2hModal .h2h-sec-edge i.b { -webkit-text-fill-color: #ffa36b; color: #ffa36b; }
+
+/* H3 */
+#h2hModal .h2h-lo {
+  font-style: normal;
+  color: rgba(255,255,255,.45);
+  cursor: help;
+}
+
+/* H5 */
+#h2hModal .h2h-table td.h2h-fav { color: var(--text) !important; font-weight: 700; }
+#h2hModal .h2h-table td.h2h-fav::before,
+#h2hModal .h2h-table td.h2h-fav::after {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--gold, #f8c64a);
+  vertical-align: 2px;
+}
+#h2hModal .h2h-table td.h2h-fav:first-child::before { content: 'FAV  '; }
+#h2hModal .h2h-table td.h2h-fav:last-child::after   { content: '  FAV'; }
+
+/* H6 + H8 */
+#h2hModal .h2h-common .spine-cmn-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  column-gap: 12px;
+  padding: 3px 0 2px;
+}
+#h2hModal .h2h-common .spine-cmn-stats { display: contents; }
+#h2hModal .h2h-common .spine-cmn-sep { display: none; }
+#h2hModal .h2h-common .spine-cmn-stat:first-of-type { grid-column: 1; grid-row: 1; justify-self: end; }
+#h2hModal .h2h-common .spine-cmn-name {
+  grid-column: 2; grid-row: 1;
+  text-align: center;
+  font-size: 9.5px;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+#h2hModal .h2h-common .spine-cmn-stat:last-of-type { grid-column: 3; grid-row: 1; justify-self: start; }
+#h2hModal .h2h-common .spine-cmn-key { text-align: center; }
+
+/* H7 */
+#h2hModal .h2h-lean.none { opacity: .75 !important; }
+#h2hModal .h2h-lean.none::before { color: rgba(255,255,255,.55); }
+
+/* H9 */
+#h2hModal .h2h-table .h2h-adv-track { transition: filter .15s ease, opacity .15s ease; }
+#h2hModal .h2h-table tbody tr:not(.h2h-bar-row):hover + tr.h2h-bar-row .h2h-adv-track {
+  filter: brightness(1.6) saturate(1.2);
+}
+
+/* H10 */
+#h2hModal .h2h-table { table-layout: fixed; width: 100%; }
+#h2hModal .h2h-table thead th:nth-child(2) { width: 32%; }
+#h2hModal .h2h-table td { font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>

@@ -31,6 +31,8 @@ const [out, cssFile, w] = process.argv.slice(2);
     for (const spec of specs) {
     const c = document.querySelector(spec.target);
     if (spec.cls) c.className = spec.cls;
+    // h2h.js: the fixture lives inside a hidden modal; `unhide` opens it.
+    if (spec.unhide) document.querySelector(spec.unhide).classList.remove('is-hidden');
     c.style.display = '';
     c.innerHTML = spec.html;
     // The app re-renders #cardContainer on its own timers (484's pre-line card,
@@ -61,7 +63,7 @@ const [out, cssFile, w] = process.argv.slice(2);
   if (m) console.log(JSON.stringify(m));
   if (process.env.PROBE) console.log(await p.evaluate(process.env.PROBE));
   // An array fixture (movers.js) writes one shot per target: out-0.png, out-1.png.
-  const targets = typeof html === 'string' ? ['#cardContainer'] : [].concat(html).map(s => s.target);
+  const targets = typeof html === 'string' ? ['#cardContainer'] : [].concat(html).map(s => s.shoot || s.target);
   if (out !== '/dev/null') for (const [i, t] of targets.entries()) await (await p.$(t)).screenshot({ path: targets.length > 1 ? out.replace(/\.png$/, `-${i}.png`) : out });
   await b.close();
 })();
