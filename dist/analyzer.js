@@ -6,7 +6,7 @@ import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews,
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
-import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE } from './analyzer/prob-engine.js';
+import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
 import { detectStreak, calcWeightedAvgFP, calcFPStats, calcPerRoundFP, } from './analyzer/analytics-helpers.js';
@@ -6784,6 +6784,7 @@ function engineModel(f, opp, withFp = true) {
     const r = { ...rBase, ss: rSS.ss, ssLate: rSS.ssLate, ssR1: ratesFor(...rateArgs, peTuneOf('R1 SS'), oppOwnH).ssR1 };
     const ssSplitR1 = tSS.r1Split ? rSS.ssR1 : null;
     const rFp = ratesFor(...rateArgs, peTuneOf('FP'), oppOwnH);
+    const standF = standingFactor(db.history, oppOwnH);
     const pct = (p) => `${Math.round(p * 100)}%`;
     const fmt = (v) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
     const rows = [];
@@ -6822,11 +6823,32 @@ function engineModel(f, opp, withFp = true) {
     // 511 — calibrated chances (when the backtest has fitted this stat) and trust.
     for (const x of rows) {
         // 519 — the fighter's record at similar lines (before today).
-        const hf = histFeatureFights(db.history, x.market, x.line, x.market === 'FP' ? { P6: 'pick6', UD: 'underdog', PP: 'prizepicks', BT: 'betr' }[x.books[0]] : undefined);
+        const plat = x.market === 'FP' ? { P6: 'pick6', UD: 'underdog', PP: 'prizepicks', BT: 'betr' }[x.books[0]] : undefined;
+        const hf = histFeatureFights(db.history, x.market, x.line, plat);
         x.hx = hf.x;
         x.histN = hf.n;
         x.histHits = hf.hits;
+        // 523 — the learning layer's eight factors for this line.
+        try {
+            x.feats = peFeatures(x.market, x.pOver, d, db.history, x.line, x.market === 'FP' ? rFp : r, standF, plat);
+        }
+        catch {
+            x.feats = undefined;
+        }
         const hcal = _peCalib?.[x.market];
+        if (hcal?.kind === 'learn' && hcal.lw && x.feats) {
+            x.raw = x.pOver;
+            x.rawMean = x.mean;
+            x.trusted = peTrusted(hcal);
+            if (x.trusted) {
+                x.pOver = sigmoid(peDot(hcal.lw, x.feats));
+                if (x.at)
+                    x.mean *= peSolveScale(x.at, x.pOver);
+                else if (x.spread)
+                    x.mean = x.line + Math.max(1, x.spread) * invNorm(Math.min(0.99, Math.max(0.01, x.pOver)));
+            }
+            continue;
+        }
         if (hcal?.kind === 'hist' && hcal.hb != null && hcal.hc != null && hcal.ha != null) {
             x.raw = x.pOver;
             x.rawMean = x.mean;
@@ -6879,9 +6901,14 @@ function engineModel(f, opp, withFp = true) {
         // 519 — with the history input on, the side comes from the combined score;
         // pNeutral is the engine chance at which this fighter's score sits exactly
         // on the cutoff, so the shown projection still lands on the read's side.
-        const histMode = c.mixMode === 'hist' && c.tauS != null && c.hb != null && c.hc != null && Math.abs(c.hb) > 0.02;
-        const pNeutral = histMode ? sigmoid((c.tauS - c.hc * (x.hx ?? 0)) / c.hb) : c.tau;
-        x.mixSide = histMode ? (c.hb * logit(raw) + c.hc * (x.hx ?? 0) > c.tauS ? 'over' : 'under') : (raw > c.tau ? 'over' : 'under');
+        const learnMode = c.mixMode === 'learn' && c.lw && c.tauL != null && x.feats != null;
+        const histMode = !learnMode && c.mixMode === 'hist' && c.tauS != null && c.hb != null && c.hc != null && Math.abs(c.hb) > 0.02;
+        const lScore = learnMode ? peDot(c.lw, x.feats) - c.lw[0] : 0;
+        const w1 = learnMode ? c.lw[1] : 0;
+        const pNeutral = learnMode
+            ? (Math.abs(w1) > 0.02 ? sigmoid((c.tauL - (lScore - w1 * x.feats[0])) / w1) : (lScore > c.tauL ? 0.03 : 0.97))
+            : histMode ? sigmoid((c.tauS - c.hc * (x.hx ?? 0)) / c.hb) : c.tau;
+        x.mixSide = learnMode ? (lScore > c.tauL ? 'over' : 'under') : histMode ? (c.hb * logit(raw) + c.hc * (x.hx ?? 0) > c.tauS ? 'over' : 'under') : (raw > c.tau ? 'over' : 'under');
         try {
             if (x.at)
                 x.mixExp = x.line / peSolveScale(x.at, Math.min(0.97, Math.max(0.03, pNeutral)));
@@ -6893,7 +6920,7 @@ function engineModel(f, opp, withFp = true) {
             x.mixExp = undefined;
         // 522 — strength: how far this line's score sits from the cutoff.
         if (c.mix?.tiers) {
-            const dist = histMode ? Math.abs(c.hb * logit(raw) + c.hc * (x.hx ?? 0) - c.tauS) : Math.abs(logit(Math.min(0.99, Math.max(0.01, raw))) - logit(Math.min(0.99, Math.max(0.01, c.tau))));
+            const dist = learnMode ? Math.abs(lScore - c.tauL) : histMode ? Math.abs(c.hb * logit(raw) + c.hc * (x.hx ?? 0) - c.tauS) : Math.abs(logit(Math.min(0.99, Math.max(0.01, raw))) - logit(Math.min(0.99, Math.max(0.01, c.tau))));
             const t = (dist < c.mix.tiers.cuts[0] ? 0 : dist < c.mix.tiers.cuts[1] ? 1 : 2);
             const cc = c.mix.tiers.cnt[t][x.mixSide === 'over' ? 0 : 1];
             x.tier = t;
@@ -6943,7 +6970,7 @@ function buildProbEngineHtml(f, opp) {
         // engine's raw number (which runs high on SS / FP) is named as raw.
         const rawExp = x.rawMean ?? x.mean;
         const expTip = x.mixSide && x.mixExp != null
-            ? `Leans ${lean.toUpperCase()}: expects ${fmt(shownMean)}${x.market === 'FP' ? ' (median)' : ''} against the ${x.line} line, after removing the engine's usual ${x.market} bias — its raw number is ${fmt(rawExp)}, but on settled lines the engine runs ${rawExp > shownMean ? 'high' : 'low'} by about that much${x.histN ? `. His past fights over this line: ${x.histHits}/${x.histN}${_peCalib?.[x.market]?.mixMode === 'hist' ? ' — counted in this read' : ' — not used for this stat (did not help in the backtest)'}` : ''}${x.tier != null && x.tierHit != null ? `. ${['SLIGHT', 'LEAN', 'STRONG'][x.tier]} read — ${['SLIGHT', 'LEAN', 'STRONG'][x.tier]} ${x.market} ${lean}s hit ${pct(x.tierHit)} of ${x.tierN} held-out lines` : x.mixHit != null ? `. ${x.market} ${lean}s called this way hit ${pct(x.mixHit)} of ${x.mixN} held-out lines` : ''}`
+            ? `Leans ${lean.toUpperCase()}: expects ${fmt(shownMean)}${x.market === 'FP' ? ' (median)' : ''} against the ${x.line} line, after removing the engine's usual ${x.market} bias — its raw number is ${fmt(rawExp)}, but on settled lines the engine runs ${rawExp > shownMean ? 'high' : 'low'} by about that much${x.histN ? `. His past fights over this line: ${x.histHits}/${x.histN}${_peCalib?.[x.market]?.mixMode === 'hist' ? ' — counted in this read' : ' — not used for this stat (did not help in the backtest)'}` : ''}${_peCalib?.[x.market]?.mixMode === 'learn' && _peCalib?.[x.market]?.lw && x.feats ? (() => { const w = _peCalib[x.market].lw; const parts = x.feats.map((fv, i) => ({ i, v: w[i + 1] * fv })).filter(o => o.i > 0 && Math.abs(o.v) > 0.03).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3); return parts.length ? `. Learned factors: ${parts.map(o => `${PE_FEAT_NAMES[o.i]} ${o.v > 0 ? '→ over' : '→ under'}`).join(', ')}` : ''; })() : ''}${x.tier != null && x.tierHit != null ? `. ${['SLIGHT', 'LEAN', 'STRONG'][x.tier]} read — ${['SLIGHT', 'LEAN', 'STRONG'][x.tier]} ${x.market} ${lean}s hit ${pct(x.tierHit)} of ${x.tierN} held-out lines` : x.mixHit != null ? `. ${x.market} ${lean}s called this way hit ${pct(x.mixHit)} of ${x.mixN} held-out lines` : ''}`
             : `${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance · ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}${x.rawMean != null && Math.abs(x.rawMean - x.mean) > 0.05 ? ` after calibration (raw ${fmt(x.rawMean)})` : ''}`;
         return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}${expTip}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
       <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${expTip}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(shownMean)}</i></span><span class="pe-mean" title="${x.mixSide && x.mixHit != null ? `How often ${x.market} ${lean} calls like this hit in the Engine Backtest (held-out)` : `Chance of the ${lean || 'over'} side`}">${x.mixSide && (x.tierHit ?? x.mixHit) != null ? pct((x.tierHit ?? x.mixHit)) : pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
@@ -7179,6 +7206,85 @@ function histFeatureFights(hist, stat, line, platform) {
     const hh = (hits + 3 * 0.45) / (n + 3);
     return { x: n ? logit(hh) - logit(0.45) : 0, n, hits };
 }
+// ── GLOW-UP 523 · the learning layer ─────────────────────────────────────────
+// Eight factors per line; per stat the backtest learns how much each matters
+// (ridge-logistic, held-out), so the engine can call an over when the pattern
+// that makes overs hit is there — not just when pace × minutes clears the line.
+const PE_FEAT_NAMES = ['engine chance', 'his fights over the line', 'fight minutes', 'decision chance', 'round-1 front-load', 'standing time', 'line vs his average', 'recent form'];
+const PE_NF = PE_FEAT_NAMES.length;
+function peStatVal(h, stat, platform) {
+    const v = stat === 'SS' ? h.sigStr : stat === 'R1 SS' ? h.sigStrR1 : stat === 'TD' ? h.td : stat === 'KD' ? h.kd
+        : stat === 'FP' ? (platform === 'pick6' ? (h.fp_p6 ?? h.fp) : platform === 'underdog' ? (h.fp_ud ?? h.fp) : h.fp) : null;
+    return v == null || !Number.isFinite(Number(v)) ? null : Number(v);
+}
+function peFeatures(stat, rawP, d, hist, line, rates, standF, platform) {
+    const dOf = (x) => { const t = Date.parse(String(x.date ?? '').replace(/\./g, '')); return Number.isFinite(t) ? t : 0; };
+    const vals = hist.filter(h => Number(h.timeSecs) > 0).slice().sort((a, b) => dOf(b) - dOf(a)).map(h => peStatVal(h, stat, platform)).filter((v) => v != null);
+    const avg = vals.length ? vals.reduce((a, v) => a + v, 0) / vals.length : 0;
+    const rec = vals.slice(0, 3);
+    const recent = rec.length ? rec.reduce((a, v) => a + v, 0) / rec.length : avg;
+    const clampL = (v) => Math.max(-2, Math.min(2, v));
+    return [
+        logit(Math.min(0.99, Math.max(0.01, rawP))),
+        histFeatureFights(hist, stat, line, platform).x,
+        (expectedMinutes(d) - 10) / 5,
+        pDecisionOf(d) - 0.5,
+        clampL(Math.log(Math.max(0.2, rates.ssR1.perMin) / Math.max(0.2, rates.ssLate.perMin))),
+        clampL(Math.log(Math.max(0.5, standF))),
+        vals.length ? clampL(Math.log((line + 1) / (avg + 1))) : 0,
+        vals.length >= 4 ? clampL(Math.log((recent + 1) / (avg + 1))) : 0,
+    ];
+}
+const peDot = (w, f) => w.reduce((a, wi, i) => a + wi * (i === 0 ? 1 : f[i - 1]), 0);
+/** Ridge-logistic, weights [intercept, ...features], pulled toward
+ *  intercept 0 · engine chance 1 · everything else 0. */
+function fitLogitN(X, y, lam = 3) {
+    const n = X[0]?.length ?? 0, k = n + 1;
+    const prior = Array.from({ length: k }, (_, i) => (i === 1 ? 1 : 0));
+    const w = prior.slice();
+    for (let it = 0; it < 40; it++) {
+        const g = w.map((wi, i) => lam * (wi - prior[i]));
+        const H = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => (i === j ? lam : 0)));
+        for (let r = 0; r < X.length; r++) {
+            const v = [1, ...X[r]], q = sigmoid(v.reduce((a, vi, i) => a + vi * w[i], 0)), wt = q * (1 - q);
+            for (let i = 0; i < k; i++) {
+                g[i] += (q - y[r]) * v[i];
+                for (let j = 0; j < k; j++)
+                    H[i][j] += wt * v[i] * v[j];
+            }
+        }
+        const M = H.map((row, i) => [...row, g[i]]);
+        let ok = true;
+        for (let col = 0; col < k && ok; col++) {
+            let piv = col;
+            for (let r = col + 1; r < k; r++)
+                if (Math.abs(M[r][col]) > Math.abs(M[piv][col]))
+                    piv = r;
+            [M[col], M[piv]] = [M[piv], M[col]];
+            if (Math.abs(M[col][col]) < 1e-12) {
+                ok = false;
+                break;
+            }
+            for (let r = 0; r < k; r++)
+                if (r !== col) {
+                    const fct = M[r][col] / M[col][col];
+                    for (let c2 = col; c2 <= k; c2++)
+                        M[r][c2] -= fct * M[col][c2];
+                }
+        }
+        if (!ok)
+            break;
+        let step = 0;
+        for (let i = 0; i < k; i++) {
+            const di = M[i][k] / M[i][i];
+            w[i] -= di;
+            step += Math.abs(di);
+        }
+        if (step < 1e-7)
+            break;
+    }
+    return w;
+}
 /** q = σ(a + b·logit p + c·x), Newton on log-loss, ridge toward (0, 1, 0). */
 function fitPlatt3(rows) {
     let a = 0, b = 1, c = 0;
@@ -7270,8 +7376,9 @@ async function runEngineBacktest(rows) {
     const fightersUsed = new Set();
     let tested = 0, skipped = 0, considered = 0;
     const cases = [];
-    const addPair = (stat, p, y, ing, hx, atMs) => {
-        const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), pairs: [], ing: [], hx: [], atArr: [] };
+    const addPair = (stat, p, y, ing, hx, atMs, feats = null) => {
+        const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), pairs: [], ing: [], hx: [], atArr: [], feats: [] };
+        st.feats.push(feats);
         st.pairs.push([p, y]);
         st.ing.push(ing);
         st.hx.push(hx);
@@ -7324,7 +7431,9 @@ async function runEngineBacktest(rows) {
         const y = res > line ? 1 : 0;
         if (stat === 'TD' || stat === 'KD') {
             const rates = ratesFor(own, oppA, league);
-            addPair(stat, probAtLeastCount(d, (stat === 'TD' ? rates.td : rates.kd), Math.floor(line) + 1).p, y, null, histFeatureFights(own, stat, line).x, at);
+            const pTk = probAtLeastCount(d, (stat === 'TD' ? rates.td : rates.kd), Math.floor(line) + 1).p;
+            const ownF = own;
+            addPair(stat, pTk, y, null, histFeatureFights(ownF, stat, line).x, at, peFeatures(stat, pTk, d, ownF, line, rates, standingFactor(ownF, opp.length ? opp : null)));
         }
         else {
             let fp;
@@ -7344,6 +7453,9 @@ async function runEngineBacktest(rows) {
     // SS and R1 SS on the OLDER 60% of cards, check it forward on the newest 40%.
     const priceCase = (c, t) => {
         const rates = ratesFor(c.own, c.oppA, league, t, c.oppOwn);
+        return { ...priceCaseInner(c, rates, t), rates };
+    };
+    const priceCaseInner = (c, rates, t) => {
         if (c.stat === 'SS' && t.r1Split)
             return { p: probOverVolume(c.d, rates.ssR1, c.line, false, 1, rates.ssLate).pOver, ing: { kind: 'vol', d: c.d, r: rates.ssR1, line: c.line, r1: false, late: rates.ssLate } };
         if (c.stat === 'SS')
@@ -7407,7 +7519,7 @@ async function runEngineBacktest(rows) {
         tuneInfo[stat] = { tune: best, fwd: fwdEdge(pairsWith(best, older), pairsWith(best, newer)), fwdDefault: best === DEFAULT_TUNE ? null : fwdEdge(pairsWith(DEFAULT_TUNE, older), pairsWith(DEFAULT_TUNE, newer)) };
         for (const c of cs) {
             const pc = priceCase(c, best);
-            addPair(stat, pc.p, c.y, pc.ing, c.hx, c.at);
+            addPair(stat, pc.p, c.y, pc.ing, c.hx, c.at, peFeatures(stat, pc.p, c.d, c.own, c.line, pc.rates, standingFactor(c.own, c.oppOwn), c.fp?.plat));
         }
     }
     const order = ['SS', 'R1 SS', 'TD', 'KD', 'FP'];
@@ -7460,11 +7572,28 @@ async function runEngineBacktest(rows) {
             }
         }
         const skillHist = fits3.length ? skillOf(q3) : null;
-        const bestOther = Math.max(skillPlatt, skillStruct ?? -Infinity);
-        const useHist = skillHist != null && skillHist > bestOther;
+        // 523 — the learning layer, same folds.
+        const FA = st.feats || [];
+        const haveF = FA.length === pr.length && FA.every(fv => fv && fv.length === PE_NF);
+        const qL = new Array(pr.length);
+        const fitsL = [];
+        if (haveF && pr.length >= 60) {
+            for (let f = 0; f < 2; f++) {
+                const tr = folds[1 - f];
+                const w = fitLogitN(tr.map(i => FA[i]), tr.map(i => pr[i][1]));
+                fitsL[f] = w;
+                for (const i of folds[f])
+                    qL[i] = sigmoid(peDot(w, FA[i]));
+            }
+        }
+        const skillLearn = fitsL.length ? skillOf(qL) : null;
+        const bestOther0 = Math.max(skillPlatt, skillStruct ?? -Infinity);
+        const useLearn = skillLearn != null && skillLearn > Math.max(bestOther0, skillHist ?? -Infinity);
+        const bestOther = bestOther0;
+        const useHist = !useLearn && skillHist != null && skillHist > bestOther;
         const useStruct = !useHist && skillStruct != null && skillStruct > skillPlatt;
-        const qs = useHist ? q3 : useStruct ? qS : qP;
-        const cal = { a: 0, b: 1, skill: useHist ? skillHist : useStruct ? skillStruct : skillPlatt, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), kind: useHist ? 'hist' : useStruct ? 'struct' : 'platt', skillPlatt, skillStruct: skillStruct ?? undefined };
+        const qs = useLearn ? qL : useHist ? q3 : useStruct ? qS : qP;
+        const cal = { a: 0, b: 1, skill: useLearn ? skillLearn : useHist ? skillHist : useStruct ? skillStruct : skillPlatt, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), kind: useLearn ? 'learn' : useHist ? 'hist' : useStruct ? 'struct' : 'platt', skillPlatt, skillStruct: skillStruct ?? undefined };
         pr.forEach(([, y], i) => {
             const q = qs[i];
             if (q >= 0.56 || q <= 0.44) {
@@ -7539,30 +7668,62 @@ async function runEngineBacktest(rows) {
         const mixRaw = mixRun((i) => logit(pr[i][0]));
         // The hist score for a TRAINING line uses that fold's fit — fold f's fit
         // was trained on the other fold, so fold 1-f's own lines score with fits3[1-f].
-        const mixHist = fits3.length ? mixRun((i, f) => { const ft = folds[f].includes(i) ? fits3[f] : fits3[1 - f]; return ft.b * logit(pr[i][0]) + ft.c * hxA[i]; }) : null;
+        // Each fold's cutoff and its test lines are scored by that fold's model,
+        // which never saw the test fold.
+        const mixHist = fits3.length ? mixRun((i, f) => fits3[f].b * logit(pr[i][0]) + fits3[f].c * hxA[i]) : null;
+        const mixLearn = fitsL.length ? mixRun((i, f) => peDot(fitsL[f], FA[i]) - fitsL[f][0]) : null;
+        // Forward check for the learner: fit on the older 60% of cards, judge the
+        // newest 40% against the plain cutoff rule on the same lines.
+        const atA = st.atArr || [];
+        let fwdAccL = null, fwdAccR = null;
+        if (fitsL.length && atA.length === pr.length) {
+            const ord = pr.map((_, i) => i).sort((a, b) => atA[a] - atA[b]);
+            const cutI = Math.floor(ord.length * 0.6);
+            const old = ord.slice(0, cutI), nw = ord.slice(cutI);
+            if (old.length >= 60 && nw.length >= 30) {
+                const wO = fitLogitN(old.map(i => FA[i]), old.map(i => pr[i][1]));
+                const rO = old.filter(i => pr[i][1] === 1).length / old.length;
+                const accFwd = (sc) => { const tauO = quant(old.map(sc), 1 - rO); return nw.filter(i => (sc(i) > tauO) === (pr[i][1] === 1)).length / nw.length; };
+                fwdAccL = accFwd(i => peDot(wO, FA[i]) - wO[0]);
+                fwdAccR = accFwd(i => logit(pr[i][0]));
+            }
+        }
         const histMix = mixHist != null && accOf(mixHist) > accOf(mixRaw) + 0.005;
-        const mix = histMix ? mixHist : mixRaw;
+        const learnMix = mixLearn != null && accOf(mixLearn) > Math.max(accOf(mixRaw), mixHist ? accOf(mixHist) : 0) + 0.005 && (fwdAccL == null || fwdAccR == null || fwdAccL >= fwdAccR);
+        const mix = learnMix ? mixLearn : histMix ? mixHist : mixRaw;
         cal.tau = quant(pr.map(x => x[0]), 1 - baseR);
         cal.mix = mix;
         if (fits3.length) {
             const all3 = fitPlatt3(pr.map((x, i) => [x[0], x[1], hxA[i]]));
-            cal.hist = { ha: all3.a, hb: all3.b, hc: all3.c, tauS: quant(pr.map((x, i) => all3.b * logit(x[0]) + all3.c * hxA[i]), 1 - baseR), mixMode: histMix ? 'hist' : 'raw', skillHist: skillHist, mixAccRaw: accOf(mixRaw), mixAccHist: mixHist ? accOf(mixHist) : null, covered };
+            cal.hist = { ha: all3.a, hb: all3.b, hc: all3.c, tauS: quant(pr.map((x, i) => all3.b * logit(x[0]) + all3.c * hxA[i]), 1 - baseR), mixMode: learnMix ? 'learn' : histMix ? 'hist' : 'raw', skillHist: skillHist, mixAccRaw: accOf(mixRaw), mixAccHist: mixHist ? accOf(mixHist) : null, covered };
+        }
+        if (fitsL.length) {
+            const wAll = fitLogitN(FA.map(fv => fv), pr.map(x => x[1]));
+            cal.learn = { lw: wAll, skill: skillLearn, acc: mixLearn ? accOf(mixLearn) : 0, accRaw: accOf(mixRaw), fwdAcc: fwdAccL, fwdAccRaw: fwdAccR, used: useLearn || learnMix };
+            if (!cal.hist)
+                cal.hist = { ha: 0, hb: 1, hc: 0, mixMode: learnMix ? 'learn' : 'raw', skillHist: skillLearn, mixAccRaw: accOf(mixRaw), mixAccHist: null, covered: 0 };
+            cal.hist.lw = wAll;
+            cal.hist.tauL = quant(FA.map(fv => peDot(wAll, fv) - wAll[0]), 1 - baseR);
+            if (learnMix)
+                cal.hist.mixMode = 'learn';
         }
         const ti = tuneInfo[st.stat];
         cal.tune = ti?.tune;
         cal.fwd = ti?.fwd ?? null;
         cal.fwdDefault = ti?.fwdDefault ?? null;
-        calib[st.stat] = { a: allP.a, b: allP.b, skill: cal.skill, n: pr.length, ran, kind: cal.kind, k: cal.k, s: cal.s, edge: cal.edge, base: baseR, auc: st.auc ?? null, tune: ti ? { halfLife: Number.isFinite(ti.tune.halfLife) ? ti.tune.halfLife : -1, oppExp: ti.tune.oppExp, shrinkK: ti.tune.shrinkK, r1Split: ti.tune.r1Split ?? 0, standAdj: ti.tune.standAdj ?? 0, oppMin: ti.tune.oppMin ?? 0 } : undefined, fwd: ti?.fwd ?? null, tau: cal.tau, mix, ...(cal.hist ? { ha: cal.hist.ha, hb: cal.hist.hb, hc: cal.hist.hc, tauS: cal.hist.tauS, mixMode: cal.hist.mixMode } : {}) };
+        calib[st.stat] = { a: allP.a, b: allP.b, skill: cal.skill, n: pr.length, ran, kind: cal.kind, k: cal.k, s: cal.s, edge: cal.edge, base: baseR, auc: st.auc ?? null, tune: ti ? { halfLife: Number.isFinite(ti.tune.halfLife) ? ti.tune.halfLife : -1, oppExp: ti.tune.oppExp, shrinkK: ti.tune.shrinkK, r1Split: ti.tune.r1Split ?? 0, standAdj: ti.tune.standAdj ?? 0, oppMin: ti.tune.oppMin ?? 0 } : undefined, fwd: ti?.fwd ?? null, tau: cal.tau, mix, ...(cal.hist ? { ha: cal.hist.ha, hb: cal.hist.hb, hc: cal.hist.hc, tauS: cal.hist.tauS, mixMode: cal.hist.mixMode, lw: cal.hist.lw, tauL: cal.hist.tauL } : {}) };
         delete st.pairs;
         delete st.ing;
         delete st.hx;
         delete st.atArr;
+        delete st.feats;
     }
     for (const st of stats.values()) {
         delete st.pairs;
         delete st.ing;
         delete st.hx;
         delete st.atArr;
+        delete st.feats;
     }
     _peCalib = calib;
     try {
@@ -7586,10 +7747,10 @@ function engineBacktestHtml(rep) {
         const c = st.cal;
         const edge = c?.edge ?? null;
         const tr = c ? peTrusted(c) : false;
-        const calCell = c ? `<span class="${tr ? 'pos' : (edge ?? 0) < 0 ? 'neg' : ''}" title="Edge over the base rate, measured on lines the correction was NOT fitted on (2-fold): how much better the corrected chances are than ALWAYS saying ${pct(c.base ?? 0.5)} over (this stat's own over-rate). Beating a coin flip is not enough — on a stat that goes under most of the time, 'always under' beats a coin flip with no information at all. TRUSTED needs more than +${(PE_EDGE_MIN * 100).toFixed(0)}%. Against a coin flip it scores ${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}%. ${c.reads ? `Corrected reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No corrected reads.'}">${edge != null ? `${edge >= 0 ? '+' : ''}${(edge * 100).toFixed(1)}%` : `${(c.skill * 100).toFixed(1)}%`} <em class="bt-trust ${tr ? 'yes' : 'no'}">${tr ? 'TRUSTED' : 'NO EDGE'}</em><small class="bt-sub" title="${c.kind === 'struct' ? `Projection scaled ×${c.k?.toFixed(3)} and its spread widened ×${c.s}, then each line re-priced — chosen because it beat the shift-and-stretch correction on held-out lines (${((c.skillStruct ?? 0) * 100).toFixed(1)}% vs ${((c.skillPlatt ?? 0) * 100).toFixed(1)}%).` : `Shift-and-stretch on the chance${c.skillStruct != null ? ` — beat the projection-scaling correction on held-out lines (${((c.skillPlatt ?? 0) * 100).toFixed(1)}% vs ${(c.skillStruct * 100).toFixed(1)}%)` : ''}.`}">${c.kind === 'struct' ? `pace ×${c.k?.toFixed(2)} · spread ×${c.s}` : `shift ${c.a >= 0 ? '+' : ''}${c.a.toFixed(2)} · stretch ×${c.b.toFixed(2)}`}</small>${c.hist ? `<small class="bt-sub" title="How many of the fighter's past fights (before each card) cleared the line, tried as a third input on ${c.hist.covered} lines that had one. Held-out: chance accuracy ${(c.hist.skillHist * 100).toFixed(1)}% vs ${(Math.max(c.skillPlatt ?? -1, c.skillStruct ?? -1) * 100).toFixed(1)}% without; side-on-every-line accuracy ${(c.hist.mixAccRaw * 100).toFixed(1)}% without${c.hist.mixAccHist != null ? ` vs ${(c.hist.mixAccHist * 100).toFixed(1)}% with` : ''}. Weight ${c.hist.hc.toFixed(2)}.">his fights over the line: <b class="${c.hist.mixMode === 'hist' || c.kind === 'hist' ? 'pos' : ''}">${c.hist.mixMode === 'hist' || c.kind === 'hist' ? 'USED' : 'no help'}</b> · weight ${c.hist.hc.toFixed(2)}</small>` : ''}${c.tune ? `<small class="bt-sub" title="Pace settings the backtest chose for this stat on the OLDER 60% of cards (recency half-life in fights, how much of the opponent's allowed rate counts, how many league-average fights are mixed in), then scored FORWARD on the newest 40% against guessing the base rate.${c.fwdDefault != null ? ` The untuned engine scored ${(c.fwdDefault * 100).toFixed(1)}% on the same newest cards.` : ''}">tuned: ${Number.isFinite(c.tune.halfLife) ? `recency ½ per ${c.tune.halfLife} fights` : 'whole record'} · opp ×${c.tune.oppExp} · shrink ${c.tune.shrinkK}${c.tune.r1Split ? ' · R1 + later split' : ''}${c.tune.standAdj ? ' · standing-time adj' : ''}${c.tune.oppMin ? ' · opp defence from 5+ min fights' : ''}${c.fwd != null ? ` · forward <b class="${c.fwd > 0 ? 'pos' : 'neg'}">${c.fwd >= 0 ? '+' : ''}${(c.fwd * 100).toFixed(1)}%</b>` : ''}</small>` : ''}</span>` : '<span title="Under 40 lines — not calibrated">—</span>';
+        const calCell = c ? `<span class="${tr ? 'pos' : (edge ?? 0) < 0 ? 'neg' : ''}" title="Edge over the base rate, measured on lines the correction was NOT fitted on (2-fold): how much better the corrected chances are than ALWAYS saying ${pct(c.base ?? 0.5)} over (this stat's own over-rate). Beating a coin flip is not enough — on a stat that goes under most of the time, 'always under' beats a coin flip with no information at all. TRUSTED needs more than +${(PE_EDGE_MIN * 100).toFixed(0)}%. Against a coin flip it scores ${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}%. ${c.reads ? `Corrected reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No corrected reads.'}">${edge != null ? `${edge >= 0 ? '+' : ''}${(edge * 100).toFixed(1)}%` : `${(c.skill * 100).toFixed(1)}%`} <em class="bt-trust ${tr ? 'yes' : 'no'}">${tr ? 'TRUSTED' : 'NO EDGE'}</em><small class="bt-sub" title="${c.kind === 'struct' ? `Projection scaled ×${c.k?.toFixed(3)} and its spread widened ×${c.s}, then each line re-priced — chosen because it beat the shift-and-stretch correction on held-out lines (${((c.skillStruct ?? 0) * 100).toFixed(1)}% vs ${((c.skillPlatt ?? 0) * 100).toFixed(1)}%).` : `Shift-and-stretch on the chance${c.skillStruct != null ? ` — beat the projection-scaling correction on held-out lines (${((c.skillPlatt ?? 0) * 100).toFixed(1)}% vs ${(c.skillStruct * 100).toFixed(1)}%)` : ''}.`}">${c.kind === 'struct' ? `pace ×${c.k?.toFixed(2)} · spread ×${c.s}` : `shift ${c.a >= 0 ? '+' : ''}${c.a.toFixed(2)} · stretch ×${c.b.toFixed(2)}`}</small>${c.hist ? `<small class="bt-sub" title="How many of the fighter's past fights (before each card) cleared the line, tried as a third input on ${c.hist.covered} lines that had one. Held-out: chance accuracy ${(c.hist.skillHist * 100).toFixed(1)}% vs ${(Math.max(c.skillPlatt ?? -1, c.skillStruct ?? -1) * 100).toFixed(1)}% without; side-on-every-line accuracy ${(c.hist.mixAccRaw * 100).toFixed(1)}% without${c.hist.mixAccHist != null ? ` vs ${(c.hist.mixAccHist * 100).toFixed(1)}% with` : ''}. Weight ${c.hist.hc.toFixed(2)}.">his fights over the line: <b class="${c.hist.mixMode === 'hist' || c.kind === 'hist' ? 'pos' : ''}">${c.hist.mixMode === 'hist' || c.kind === 'hist' ? 'USED' : 'no help'}</b> · weight ${c.hist.hc.toFixed(2)}</small>` : ''}${c.learn ? `<small class="bt-sub" title="Learning layer: per-stat weights on ${PE_FEAT_NAMES.join(', ')}, fitted on held-out folds. Side-on-every-line accuracy ${(c.learn.acc * 100).toFixed(1)}% vs ${(c.learn.accRaw * 100).toFixed(1)}% for the plain cutoff${c.learn.fwdAcc != null ? `; on the newest 40% of cards (trained on the older 60%) ${(c.learn.fwdAcc * 100).toFixed(1)}% vs ${((c.learn.fwdAccRaw ?? 0) * 100).toFixed(1)}%` : ''}. Weights: ${PE_FEAT_NAMES.map((nm, i) => `${nm} ${c.learn.lw[i + 1] >= 0 ? '+' : ''}${c.learn.lw[i + 1].toFixed(2)}`).join(' · ')}.">learner: <b class="${c.learn.used ? 'pos' : ''}">${c.learn.used ? 'USED' : 'no help'}</b> · ${(c.learn.acc * 100).toFixed(1)}% vs ${(c.learn.accRaw * 100).toFixed(1)}%${c.learn.fwdAcc != null ? ` · fwd ${(c.learn.fwdAcc * 100).toFixed(1)}% vs ${((c.learn.fwdAccRaw ?? 0) * 100).toFixed(1)}%` : ''}</small>` : ''}${c.tune ? `<small class="bt-sub" title="Pace settings the backtest chose for this stat on the OLDER 60% of cards (recency half-life in fights, how much of the opponent's allowed rate counts, how many league-average fights are mixed in), then scored FORWARD on the newest 40% against guessing the base rate.${c.fwdDefault != null ? ` The untuned engine scored ${(c.fwdDefault * 100).toFixed(1)}% on the same newest cards.` : ''}">tuned: ${Number.isFinite(c.tune.halfLife) ? `recency ½ per ${c.tune.halfLife} fights` : 'whole record'} · opp ×${c.tune.oppExp} · shrink ${c.tune.shrinkK}${c.tune.r1Split ? ' · R1 + later split' : ''}${c.tune.standAdj ? ' · standing-time adj' : ''}${c.tune.oppMin ? ' · opp defence from 5+ min fights' : ''}${c.fwd != null ? ` · forward <b class="${c.fwd > 0 ? 'pos' : 'neg'}">${c.fwd >= 0 ? '+' : ''}${(c.fwd * 100).toFixed(1)}%</b>` : ''}</small>` : ''}</span>` : '<span title="Under 40 lines — not calibrated">—</span>';
         const calReads = c && c.reads ? `<b class="${c.readHits / c.reads >= 0.55 ? 'pos' : c.readHits / c.reads < 0.5 ? 'neg' : ''}">${pct(c.readHits / c.reads)}</b> of ${c.reads} <i>claimed ${pct(c.readPSum / c.reads)}</i>` : '—';
         const calBins = c ? c.bins.map((b, i) => b.n ? `<span class="bt-bin" title="After calibration the engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} on ${b.n} held-out lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('') : '';
-        return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}${c?.mix && c.mix.oN + c.mix.uN ? `<small class="bt-sub" title="Side-on-every-line rule (what the live panel reads): over when the engine's own chance clears ${pct(c.tau ?? 0.5)}, under otherwise — held-out hit rate per side.">every line${c.hist?.mixMode === 'hist' ? ' (+ his fights over the line)' : ''}: <b class="${c.mix.oN && c.mix.oH / c.mix.oN >= 0.5 ? 'pos' : 'neg'}">▲ ${c.mix.oN ? pct(c.mix.oH / c.mix.oN) : '—'}</b> of ${c.mix.oN} · <b class="${c.mix.uN && c.mix.uH / c.mix.uN >= 0.5 ? 'pos' : 'neg'}">▼ ${c.mix.uN ? pct(c.mix.uH / c.mix.uN) : '—'}</b> of ${c.mix.uN}</small>${c.mix.tiers ? `<small class="bt-sub" title="Held-out hit rate by read strength (thirds of distance from the cutoff), overs ▲ / unders ▼.">${['slight', 'lean', 'strong'].map((nm, t) => { const o = c.mix.tiers.cnt[t][0], u = c.mix.tiers.cnt[t][1]; return `${nm} ▲${o[0] ? pct(o[1] / o[0]) : '—'}<i>${o[0]}</i> ▼${u[0] ? pct(u[1] / u[0]) : '—'}<i>${u[0]}</i>`; }).join(' · ')}</small>` : ''}` : ''}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span class="bt-auc" title="Ranking power (AUC): pick one line that went over and one that went under at random — how often did the engine give the over the higher chance? 50% = it cannot tell them apart at all; 55%+ = real signal. Base rate: how often this stat's archived lines went over.">rank <b class="${(st.auc ?? 0.5) >= 0.55 ? 'pos' : (st.auc ?? 0.5) < 0.52 ? 'neg' : ''}">${st.auc != null ? `${Math.round(st.auc * 100)}%` : '—'}</b> · ${pct(st.overRate ?? 0)} went over</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate >= 0.55 ? 'pos' : readRate < 0.5 ? 'neg' : ''}">${pct(readRate)}</b> of ${st.reads} <i>claimed ${pct(readExp)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
+        return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}${c?.mix && c.mix.oN + c.mix.uN ? `<small class="bt-sub" title="Side-on-every-line rule (what the live panel reads): over when the engine's own chance clears ${pct(c.tau ?? 0.5)}, under otherwise — held-out hit rate per side.">every line${c.hist?.mixMode === 'learn' ? ' (learner)' : c.hist?.mixMode === 'hist' ? ' (+ his fights over the line)' : ''}: <b class="${c.mix.oN && c.mix.oH / c.mix.oN >= 0.5 ? 'pos' : 'neg'}">▲ ${c.mix.oN ? pct(c.mix.oH / c.mix.oN) : '—'}</b> of ${c.mix.oN} · <b class="${c.mix.uN && c.mix.uH / c.mix.uN >= 0.5 ? 'pos' : 'neg'}">▼ ${c.mix.uN ? pct(c.mix.uH / c.mix.uN) : '—'}</b> of ${c.mix.uN}</small>${c.mix.tiers ? `<small class="bt-sub" title="Held-out hit rate by read strength (thirds of distance from the cutoff), overs ▲ / unders ▼.">${['slight', 'lean', 'strong'].map((nm, t) => { const o = c.mix.tiers.cnt[t][0], u = c.mix.tiers.cnt[t][1]; return `${nm} ▲${o[0] ? pct(o[1] / o[0]) : '—'}<i>${o[0]}</i> ▼${u[0] ? pct(u[1] / u[0]) : '—'}<i>${u[0]}</i>`; }).join(' · ')}</small>` : ''}` : ''}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span class="bt-auc" title="Ranking power (AUC): pick one line that went over and one that went under at random — how often did the engine give the over the higher chance? 50% = it cannot tell them apart at all; 55%+ = real signal. Base rate: how often this stat's archived lines went over.">rank <b class="${(st.auc ?? 0.5) >= 0.55 ? 'pos' : (st.auc ?? 0.5) < 0.52 ? 'neg' : ''}">${st.auc != null ? `${Math.round(st.auc * 100)}%` : '—'}</b> · ${pct(st.overRate ?? 0)} went over</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate >= 0.55 ? 'pos' : readRate < 0.5 ? 'neg' : ''}">${pct(readRate)}</b> of ${st.reads} <i>claimed ${pct(readExp)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
     }).join('');
     return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
     <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>edge over base rate (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
