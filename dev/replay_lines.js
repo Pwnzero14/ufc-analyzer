@@ -2,7 +2,10 @@
 // lines books posted. Stored predictions come from whatever model version was live that
 // week (v15..v58), so they cannot say how the current model does; this can.
 //
-//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other] [--sweep-ss2]
+//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other] [--sweep-ss2] [--book dk]
+//
+// --book <regex> scores only against lines from matching platforms (e.g. dk matches
+// draftkings_sportsbook; pick6, underdog, prizepicks). Default: median of every book.
 //
 // Reads the newest ~/Downloads/ufc-storage-backup-*.json unless a path is given. The
 // predictor code is taken from the compiled dist/ at --ref (default
@@ -36,6 +39,7 @@ const file = argv.find(a => a.endsWith('.json')) || newestBackup();
 const REF = opt('--ref') || 'origin/claude/project-thread-e6voxd';
 const DIST = opt('--dist');
 const USE_TRENDS = argv.includes('--trends');
+const BOOK = opt('--book') ? new RegExp(opt('--book') === 'dk' ? '^(dk|draftkings)' : opt('--book'), 'i') : null;
 const WHY = argv.includes('--why') ? { stat: opt('--why'), n: Number(argv[argv.indexOf('--why') + 2]) || 10 } : null;
 
 const MODULES = ['services/PropLinePredictorService.js', 'config/index.js', 'analyzer/fantasy-scoring.js', 'analyzer/analytics-helpers.js'];
@@ -221,7 +225,7 @@ function stageDist() {
           for (const st of STATS) {
             const x = p[st.k];
             if (!x || !Number.isFinite(x.line)) continue;
-            const rr = mine.filter(r => st.types.includes(String(r.propType)) && !(st.skipBook && st.skipBook(String(r.platform || ''))));
+            const rr = mine.filter(r => st.types.includes(String(r.propType)) && !(st.skipBook && st.skipBook(String(r.platform || ''))) && (!BOOK || BOOK.test(String(r.platform || ''))));
             const opens = rr.map(r => Number(r.openLine)).filter(v => Number.isFinite(v) && v > 0);
             const closes = rr.map(r => Number(r.line)).filter(v => Number.isFinite(v) && v > 0);
             const posted = opens.length ? med(opens) : closes.length ? med(closes) : NaN;
