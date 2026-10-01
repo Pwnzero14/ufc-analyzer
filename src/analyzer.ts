@@ -619,7 +619,7 @@ interface PlacedParlayLeg { fighter: string; opponent: string | null; dir: strin
 // chance the deck (rule-based copula) and the 🎲 engine (simulated fight) gave
 // at placement, plus the unrelated product. Graded on settlement to decide
 // which one should price same-fight legs. Keys match the ledger's legKeyOf.
-type SameFightSnap = { keys: string[]; deck: number; engine: number; indep: number };
+type SameFightSnap = { keys: string[]; deck: number; engine: number; indep: number; late?: boolean };
 interface PlacedParlay { id: string; placedAt: number; legs: PlacedParlayLeg[]; stake?: number; payout?: number; returned?: number; voidedAt?: number; voidReason?: string; sameFight?: SameFightSnap[]; }
 /**
  * Set (or clear) a single placed LEG's stake and payout — for straight bets.
@@ -14035,7 +14035,7 @@ function sameFightEngineCheck(legs: ParlayLeg[], fighterFor: (l: ParlayLeg) => A
 }
 
 // ── GLOW-UP 513 · SAME-FIGHT SCORECARD ──────────────────────────────────────
-type SfGrade = { deck: number; engine: number; indep: number; hit: boolean; ev: string; label: string };
+type SfGrade = { deck: number; engine: number; indep: number; hit: boolean; ev: string; label: string; late?: boolean };
 function surnameOf(n: string): string {
   const parts = prettyName(n).split(' ').filter(p => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(p));
   return parts[parts.length - 1] || prettyName(n);
@@ -14053,8 +14053,50 @@ function sameFightScorecardHtml(g: SfGrade[]): { n: number; html: string } {
     : Math.abs(bD - bE) < 0.005 ? '<span class="sfs-wait">dead heat so far — keep both</span>'
     : bE < bD ? '<span class="sfs-win eng">🎲 engine is closer — ready to price same-fight legs</span>' : '<span class="sfs-win deck">deck rule is closer — keep it</span>';
   const col = (lab: string, p: number, b: number, cls: string): string => `<div class="sfs-col ${cls}${b === best ? ' best' : ''}"><span class="sfs-k">${lab}</span><b>${pct(p)}</b><i title="Brier score: mean squared gap between the stated chance and what happened (1 hit, 0 miss). Lower is better.">brier ${b.toFixed(3)}</i></div>`;
-  const rows = g.slice(-12).reverse().map(x => `<div class="sfs-row"><span class="sfs-lab">${x.label}</span><span>deck ${pct(x.deck)}</span><span>engine ${pct(x.engine)}</span><span class="${x.hit ? 'pos' : 'neg'}">${x.hit ? '✓ all hit' : '✗ missed'}</span></div>`).join('');
+  const rows = g.slice(-12).reverse().map(x => `<div class="sfs-row"><span class="sfs-lab">${x.label}${x.late ? ' <i class="sfs-late" title="Placed before the scorecard existed — both chances were priced from the board afterwards, before the fight, not at the moment you placed it.">late</i>' : ''}</span><span>deck ${pct(x.deck)}</span><span>engine ${pct(x.engine)}</span><span class="${x.hit ? 'pos' : 'neg'}">${x.hit ? '✓ all hit' : '✗ missed'}</span></div>`).join('');
   return { n, html: `<div class="sfs-head"><div class="sfs-col actual"><span class="sfs-k">actually hit</span><b>${pct(hits / n)}</b><i>${hits} of ${n} groups</i></div>${col('deck said', avg(x => x.deck), bD, 'deck')}${col('🎲 engine said', avg(x => x.engine), bE, 'eng')}${col('unrelated', avg(x => x.indep), bI, 'ind')}${verdict}</div><div class="sfs-list">${rows}</div><div class="bt-foot">Each row is one group of legs from the same fight inside a placed parlay, graded only when every leg in the group has settled. The deck prices those groups with a rule-based correlation; the engine plays the fight out. The lower Brier wins; with few groups one result swings it, so wait for ~8.</div>` };
+}
+
+// GLOW-UP 513b — slips placed BEFORE 513 carry no snapshot. On the live card,
+// price their same-fight groups once from the current board and save them,
+// flagged `late` (priced after placement, not at it). An empty array marks a
+// slip as checked so it is not re-priced every render.
+let _sfBackfillDone = false;
+async function backfillSameFightSnaps(): Promise<void> {
+  if (_sfBackfillDone || !allFighters.length || !_fighterByNorm) return;
+  _sfBackfillDone = true;
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_PARLAY_PLACED_KEY]);
+    const raw = payload[STORAGE_PARLAY_PLACED_KEY];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    const all = { ...(raw as Record<string, PlacedParlay[]>) };
+    const ev = bestPicksEventKey();
+    const list = Array.isArray(all[ev]) ? all[ev] : [];
+    let changed = false;
+    const next = list.map((p) => {
+      if (!p || p.voidedAt || Array.isArray(p.sameFight) || !Array.isArray(p.legs) || p.legs.length < 2) return p;
+      const priced = p.legs.map(l => ({ l, o: placedLegOdds(l) }))
+        .filter((x): x is { l: PlacedParlayLeg; o: LegOdds } => !('why' in x.o));
+      const legOf = new Map<ParlayLeg, { l: PlacedParlayLeg; o: LegOdds }>();
+      const pls = priced.map(x => { const leg = { ...x.o.leg, bookKey: x.l.book ?? null }; legOf.set(leg, x); return leg; });
+      let snaps: SameFightSnap[] = [];
+      try {
+        const sf = sameFightEngineCheck(pls, (l) => legOf.get(l)?.o.f);
+        snaps = sf.groups.map((g) => {
+          const gx = pls.filter(l => g.pair.includes(parlayLegKeyOf(l))).map(l => legOf.get(l)!);
+          const probs = gx.map(x => x.o.p);
+          const indep = probs.reduce((a, q) => a * q, 1);
+          const deck = slipCashOdds(gx.map(x => x.l))?.p ?? indep;
+          return { keys: gx.map(x => `${String(x.l.fighter).toLowerCase()}|${x.l.dir}|${x.l.line}|${x.l.stat}`), deck, engine: Math.min(Math.min(...probs), indep * g.lift), indep, late: true };
+        }).filter(x => x.keys.length >= 2);
+      } catch { snaps = []; }
+      changed = true;
+      return { ...p, sameFight: snaps };
+    });
+    if (!changed) return;
+    all[ev] = next;
+    await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: all });
+  } catch { /* best effort */ }
 }
 
 // ── GLOW-UP 374 L1 · P(CASH) FOR A PLACED SLIP ──────────────────────────────
@@ -14423,6 +14465,7 @@ function renderParlayLab(container: HTMLElement): void {
     if (changed && currentView === 'parlaylab') renderParlayLab(container);
   });
   // Same again for the card's placed SLIPS, which feed the exposure preview.
+  void backfillSameFightSnaps();
   void refreshPlacedParlaysForEvent().then((changed) => {
     if (changed && currentView === 'parlaylab') renderParlayLab(container);
   });
@@ -20294,7 +20337,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           for (const g of p.sameFight) {
             const oc = g.keys.map(k => byKey.get(k));
             if (oc.some(o => o == null || o === 'pending')) continue;
-            sfGrades.push({ deck: g.deck, engine: g.engine, indep: g.indep, hit: oc.every(o => o === 'hit'), ev: e.evKey, label: g.keys.map(k => { const [f, d, , st] = k.split('|'); return `${surnameOf(f)} ${st === 'ss_r1' ? 'R1 SS' : st.toUpperCase()} ${d === 'OVER' ? '▲' : '▼'}`; }).join(' + ') });
+            sfGrades.push({ deck: g.deck, engine: g.engine, indep: g.indep, late: g.late, hit: oc.every(o => o === 'hit'), ev: e.evKey, label: g.keys.map(k => { const [f, d, , st] = k.split('|'); return `${surnameOf(f)} ${st === 'ss_r1' ? 'R1 SS' : st.toUpperCase()} ${d === 'OVER' ? '▲' : '▼'}`; }).join(' + ') });
           }
         }
         const settledN = legs.filter(x => x.outcome !== 'pending').length;
@@ -35161,6 +35204,7 @@ function renderMyPositions(): void {
   // The movers board reads this panel's held map (401 L1), so a late hydration
   // re-renders both — through the movers entry point, which calls back here.
   void refreshBestPicksPlaced().then((c) => { if (c) renderLineMovementSummary(); });
+  void backfillSameFightSnaps();
   void refreshPlacedParlaysForEvent().then((c) => { if (c) renderLineMovementSummary(); });
 
   type Held = { book: SourcePlatformKey | null; bookLabel: string; line: number | null; n: number };
