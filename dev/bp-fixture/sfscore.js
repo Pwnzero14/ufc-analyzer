@@ -1,0 +1,5 @@
+// GLOW-UP 513 fixture (dev-only): Same-Fight Scorecard with sample grades.
+const col = (k, b, i, cls) => `<div class="sfs-col ${cls}"><span class="sfs-k">${k}</span><b>${b}</b><i>${i}</i></div>`;
+const row = (l, d, e, hit) => `<div class="sfs-row"><span class="sfs-lab">${l}</span><span>deck ${d}%</span><span>engine ${e}%</span><span class="${hit ? 'pos' : 'neg'}">${hit ? '✓ all hit' : '✗ missed'}</span></div>`;
+const html = `<div class="best-picks-section" data-section-id="same-fight-score"><div class="section-body"><div class="sfs-head">${col('actually hit', '33%', '2 of 6 groups', 'actual')}${col('deck said', '24%', 'brier 0.214', 'deck')}${col('🎲 engine said', '31%', 'brier 0.198', 'eng best')}${col('unrelated', '37%', 'brier 0.226', 'ind')}<span class="sfs-wait">6 of ~8 groups needed before the comparison means much</span></div><div class="sfs-list">${row('Talbott SS ▲ + Figueiredo SS ▼', 9, 13, false)}${row('Nolan FP ▼ + Rodriguez FP ▲', 31, 38, true)}</div></div></div>`;
+module.exports = { target: '#cardContainer', html };
