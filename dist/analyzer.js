@@ -26547,7 +26547,7 @@ function buildSlateViewHeader(shown, total) {
 function buildLeanViewHeader(fighters, dir) {
     const el = document.createElement('div');
     el.className = `lean-cmd-header lch-${dir}`;
-    let high = 0, med = 0, low = 0, evSum = 0, evCount = 0;
+    let high = 0, med = 0, low = 0, evSum = 0, evCount = 0, evPos = 0;
     let top = null;
     for (const f of fighters) {
         const lean = getEffectiveLean(f);
@@ -26562,6 +26562,8 @@ function buildLeanViewHeader(fighters, dir) {
         if (ev != null) {
             evSum += ev;
             evCount++;
+            if (ev > 0)
+                evPos++;
         }
         if (!top || conf > top.conf) {
             top = { name: prettyName(f.name), label: `${EFFECTIVE_LEAN_STAT_LABEL[lean._source || 'fp'] || 'FP'}${lean.line != null ? ' ' + lean.line : ''}`, conf };
@@ -26574,11 +26576,12 @@ function buildLeanViewHeader(fighters, dir) {
       <span class="lch-title">${dirLabel}</span>
       <span class="lch-count">${fighters.length}</span>
       <span class="lch-tiers">
-        <span class="lch-tier high" title="Confidence ≥72%">${high} High</span>
-        <span class="lch-tier med" title="Confidence 58–71%">${med} Med</span>
-        <span class="lch-tier low" title="Confidence &lt;58%">${low} Low</span>
+        <span class="lch-tier high${high ? ' has' : ''}" data-lean-tier="high" title="Confidence ≥72%${high ? ' — click to jump there' : ''}">${high} High</span>
+        <span class="lch-tier med${med ? ' has' : ''}" data-lean-tier="med" title="Confidence 58–71%${med ? ' — click to jump there' : ''}">${med} Med</span>
+        <span class="lch-tier low${low ? ' has' : ''}" data-lean-tier="low" title="Confidence &lt;58%${low ? ' — click to jump there' : ''}">${low} Low</span>
       </span>
       ${avgEv != null ? `<span class="lch-ev ${avgEv > 0 ? 'pos' : 'neg'}" title="Average EV across these leans">avg EV ${avgEv > 0 ? '+' : ''}${avgEv.toFixed(1)}%</span>` : ''}
+      ${evCount ? `<span class="lch-evn" title="Leans whose EV is positive at the best placeable price, of those with an EV">+EV <b>${evPos}</b> of ${evCount}</span>` : ''}
       ${top ? `<span class="lch-top" title="Highest-confidence play in this direction">⭐ ${top.name} · ${top.label} · ${Math.round(top.conf)}%</span>` : ''}
       <button class="lch-compact-toggle${_leanCompact ? ' on' : ''}" data-lean-compact title="Slim these rows to identity + play + lean (hide the stat deck &amp; line grid) for faster directional scanning">▤ ${_leanCompact ? 'FULL ROWS' : 'SLIM ROWS'}</button>
     </div>`;
@@ -27838,9 +27841,30 @@ function _renderFightersImpl() {
             frag.appendChild(buildLeanViewHeader(activeFighters, currentView));
         }
         const inViewNames = isLeanView ? new Set(activeFighters.map(x => normalizeName(x.name))) : null;
+        // GLOW-UP 502 — rank of each fighter in this view, so a corr flag can name
+        // its partner; and the tier each row falls in (same bands as the header),
+        // so a labelled divider opens each run.
+        const leanRankOf = new Map();
+        if (isLeanView)
+            activeFighters.forEach((x, i) => { const k = normalizeName(x.name); if (k)
+                leanRankOf.set(k, i + 1); });
+        const leanTierOf = (x) => { const c = getDisplayedConf(x); return c >= 72 ? 'high' : c >= 58 ? 'med' : 'low'; };
+        const leanTierCount = { high: 0, med: 0, low: 0 };
+        if (isLeanView)
+            activeFighters.forEach(x => { leanTierCount[leanTierOf(x)]++; });
+        let lastLeanTier = '';
         activeFighters.forEach((f, i) => {
             const row = buildRowForFighter(f, i, Math.floor(i / 2));
             if (isLeanView) {
+                const tier = leanTierOf(f);
+                if (tier !== lastLeanTier) {
+                    lastLeanTier = tier;
+                    const div = document.createElement('div');
+                    div.className = `lean-tier-div lean-tier-${tier}`;
+                    div.id = `leanTier-${tier}`;
+                    div.innerHTML = `<span class="ltd-label">${tier.toUpperCase()}</span><span class="ltd-band">${tier === 'high' ? '≥72%' : tier === 'med' ? '58–71%' : '&lt;58%'}</span><span class="ltd-n">${leanTierCount[tier]}</span>`;
+                    frag.appendChild(div);
+                }
                 row.classList.add('lean-view-row');
                 const lean = getEffectiveLean(f);
                 const { key, pick } = buildLeanSlatePick(f, lean);
@@ -27850,10 +27874,11 @@ function _renderFightersImpl() {
                 const sameFight = !!(oppNorm && inViewNames && inViewNames.has(oppNorm));
                 if (sameFight)
                     row.classList.add('lean-samefight');
+                const partnerRank = sameFight && oppNorm ? leanRankOf.get(oppNorm) : undefined;
                 const controls = document.createElement('div');
                 controls.className = 'lean-row-controls';
                 controls.innerHTML = `<span class="lean-rank" title="Conviction rank">#${i + 1}</span>`
-                    + (sameFight ? `<span class="lean-corr-flag" title="Opponent also leans ${currentView.toUpperCase()} — same-fight ${currentView} legs are negatively correlated; lean one side">⚠ corr</span>` : '')
+                    + (sameFight ? `<span class="lean-corr-flag"${partnerRank ? ` data-corr-with="${partnerRank}"` : ''} title="Opponent also leans ${currentView.toUpperCase()}${partnerRank ? ` (#${partnerRank} on this list)` : ''} — same-fight ${currentView} legs are negatively correlated; lean one side">⚠ corr${partnerRank ? ` #${partnerRank}` : ''}</span>` : '')
                     + `<button class="lean-slate-btn${inSlate ? ' on' : ''}" data-slate-key="${key.replace(/"/g, '&quot;')}" title="${inSlate ? 'Remove from My Slate' : 'Add to My Slate'}">${inSlate ? '✓' : '+'}</button>`;
                 const fmain = row.querySelector('.fighter-main');
                 // Compact-mode play line — fills the space freed by hiding the line grid so
@@ -27874,9 +27899,21 @@ function _renderFightersImpl() {
                         fmain?.appendChild(cp);
                 }
                 fmain?.prepend(controls);
+                row.dataset['leanRank'] = String(i + 1);
+                // 502 — the line cell the play is placed on: same book, same stat, and
+                // the play's number when more than one cell matches.
+                if (pick.book && pick.line != null) {
+                    const statSel = pick.source === 'ko' ? '.mov-cell' : `.${pick.source}:not(.mov-cell)`;
+                    const cellBook = { pick6: 'p6', underdog: 'ud', prizepicks: 'pp', betr: 'betr', draftkings: 'dk' }[pick.book] || pick.book;
+                    const cells = Array.from(row.querySelectorAll(`.platform-lines .line-cell.src-${cellBook}${statSel}`));
+                    const hit = cells.find(c => parseFloat(c.querySelector('.line-value')?.textContent || '') === pick.line) || (cells.length === 1 ? cells[0] : undefined);
+                    hit?.classList.add('is-pick');
+                }
             }
             frag.appendChild(row);
-            if (i % 2 === 1 && i < activeFighters.length - 1) {
+            // 502: the pair spacer groups rows two by two, which means fights in the
+            // card views and nothing in a ranked lean list.
+            if (!isLeanView && i % 2 === 1 && i < activeFighters.length - 1) {
                 const sp = document.createElement('div');
                 sp.style.cssText = 'height:8px';
                 frag.appendChild(sp);
@@ -27973,6 +28010,21 @@ function _renderFightersImpl() {
             e.stopPropagation();
             _leanCompact = !_leanCompact;
             renderFighters();
+        });
+        // 502 — a header tier count jumps to its divider.
+        container.querySelectorAll('.lch-tier.has[data-lean-tier]').forEach(el => {
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                document.getElementById(`leanTier-${el.dataset['leanTier']}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+        });
+        // 502 — hovering a corr flag outlines the same-fight partner row.
+        container.querySelectorAll('.lean-corr-flag[data-corr-with]').forEach(el => {
+            const partner = container.querySelector(`.lean-view-row[data-lean-rank="${el.dataset['corrWith']}"]`);
+            if (!partner)
+                return;
+            el.addEventListener('mouseenter', () => partner.classList.add('lean-corr-partner'));
+            el.addEventListener('mouseleave', () => partner.classList.remove('lean-corr-partner'));
         });
     }
     // ── Animate bars on scroll into view (IntersectionObserver) ─────────

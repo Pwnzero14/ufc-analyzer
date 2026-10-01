@@ -48656,6 +48656,127 @@ html::before {
   text-shadow: none;
   -webkit-text-fill-color: currentColor;
 }
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 502: Lean Over / Lean Under, ten levels
+   Display only; the ranking, leans and EV are unchanged.
+   L1 tier dividers: HIGH / MED / LOW (the header's own bands, ≥72 · 58–71
+      · <58%) open each run of the ranked list, with the count.
+   L2 even rhythm: the two-by-two spacer (a fight pair in the card views,
+      nothing in a ranked list) is gone here.
+   L3 rank badge: a pill in its tier's colour; #1 in gold.
+   L4 THE PLAY: the line chip the play is placed on (book · stat · number)
+      carries a gold ring, so the pill and the chip agree.
+   L5 ⚠ corr names its partner (#6), and hovering it outlines that row.
+   L6 the header's High / Med / Low counts jump to their divider.
+   L7 the header stays pinned under the column header while you scroll.
+   L8 SLIM ROWS: the play chip sits at one x on every row.
+   L9 header: +EV n of N beside the average.
+   L10 hovering a row lights its play chip and its play pill together.
+   ═══════════════════════════════════════════════════════════════════════ */
+/* L1 */
+.lean-triage .lean-tier-div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 2px 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  --ltd: 148, 163, 196;
+  color: rgb(var(--ltd));
+}
+.lean-triage .lean-tier-div.lean-tier-high { --ltd: 0, 232, 122; }
+.lean-triage .lean-tier-div.lean-tier-med  { --ltd: 240, 192, 64; }
+.lean-triage .lean-tier-div::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(var(--ltd), .35), transparent);
+}
+.lean-triage .lean-tier-div .ltd-band { font-weight: 600; letter-spacing: .06em; opacity: .6; }
+.lean-triage .lean-tier-div .ltd-n {
+  padding: 0 6px;
+  border-radius: 8px;
+  line-height: 14px;
+  background: rgba(var(--ltd), .10);
+  box-shadow: inset 0 0 0 1px rgba(var(--ltd), .35);
+  letter-spacing: .04em;
+}
+.lean-triage .lean-cmd-header + .lean-tier-div { margin-top: 4px; }
+
+/* L2 */
+.lean-triage > .fighter-row.lean-view-row { margin-bottom: 8px; }
+
+/* L3 */
+.lean-view-row .lean-rank {
+  --lr: 148, 163, 196;
+  min-width: 26px;
+  text-align: center;
+  padding: 1px 6px;
+  border-radius: 9px;
+  font-size: 11px;
+  color: rgb(var(--lr));
+  background: rgba(var(--lr), .08);
+  box-shadow: inset 0 0 0 1px rgba(var(--lr), .30);
+}
+.lean-view-row.conf-tier-high .lean-rank { --lr: 0, 232, 122; }
+.lean-view-row.conf-tier-med  .lean-rank { --lr: 240, 192, 64; }
+.lean-view-row[data-lean-rank="1"] .lean-rank {
+  --lr: 248, 198, 74;
+  color: #ffe3a0;
+  background: rgba(248,198,74,.16);
+  box-shadow: inset 0 0 0 1px rgba(248,198,74,.6), 0 0 10px rgba(248,198,74,.25);
+}
+
+/* L4 */
+.lean-view-row .platform-lines > .line-cell.is-pick {
+  outline: 2px solid rgba(248,198,74,.9);
+  outline-offset: 2px;
+  background-color: rgba(248,198,74,.07);
+}
+.lean-view-row .line-cell.is-pick .line-value { text-shadow: 0 0 10px rgba(248,198,74,.45); }
+
+/* L5 */
+.lean-corr-flag[data-corr-with] { cursor: help; }
+.lean-view-row.lean-corr-partner {
+  outline: 1.5px solid rgba(240,192,64,.75);
+  outline-offset: 2px;
+}
+
+/* L6 */
+.lch-tier.has { cursor: pointer; transition: box-shadow .15s ease; }
+.lch-tier.has:hover { box-shadow: 0 0 10px currentColor; }
+
+/* L7 */
+.lean-triage > .lean-cmd-header {
+  position: sticky;
+  top: calc(var(--chrome-h, 40px) + var(--fhr-h, 0px));
+  z-index: 6;
+  background: rgb(13, 18, 33);
+  box-shadow: 0 8px 18px -10px rgba(0,0,0,.8);
+}
+
+/* L8 */
+.lean-compact .lean-view-row .fighter-info { flex: 0 0 340px; min-width: 0; }
+
+/* L9 */
+.lch-evn { font-size: 10px; color: var(--text3); }
+.lch-evn b { color: var(--green); font-weight: 800; }
+
+/* L10 */
+.lean-view-row .line-cell.is-pick,
+.lean-view-row .play-pill { transition: box-shadow .15s ease, filter .15s ease, outline-color .15s ease; }
+.lean-view-row:hover .platform-lines > .line-cell.is-pick {
+  outline-color: #ffe3a0;
+  box-shadow: 0 0 16px rgba(248,198,74,.45) !important;
+}
+.lean-view-row:hover .play-pill { filter: brightness(1.25); box-shadow: 0 0 12px rgba(248,198,74,.35); }
+
+/* L5: room for the longer flag (⚠ corr #6) beside the rank */
+.lean-view-row .fighter-main { padding-left: 58px; }
+.lean-view-row .lean-row-controls { left: 8px; width: 48px; }
+.lean-view-row .lean-corr-flag { font-size: 7.5px; padding: 1px 3px; }
 </style>
 </head>
 <body>
