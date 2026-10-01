@@ -21742,7 +21742,9 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
             const list = by.get(k);
             const staked = list.filter(m => m.money != null);
             const lost = staked.reduce((a, m) => a + m.money, 0);
-            const ex = list.slice(0, 3).map(m => `${prettyName(m.name).split(' ').slice(-1)[0]} ${m.dir === 'OVER' ? '▲' : '▼'}${m.statLabel}`).join(' · ');
+            // Surname = last token that is not a generational suffix (Rosas Jr → Rosas).
+            const sur = (n) => { const p = prettyName(n).split(' ').filter(t => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(t)); return p[p.length - 1] || prettyName(n); };
+            const ex = list.slice(0, 3).map(m => `${sur(m.name)} ${m.dir === 'OVER' ? '▲' : '▼'}${m.statLabel}`).join(' · ');
             return `<div class="mau-row ${META[k].group}" title="${META[k].note}"><span class="mau-l"><i class="mau-g ${META[k].group}">${META[k].group}</i>${META[k].label}</span><span class="mau-bar"><i style="--w:${(list.length / max).toFixed(3)}"></i></span><span class="mau-n">${list.length}</span><span class="mau-pct">${Math.round((list.length / misses.length) * 100)}%</span><span class="mau-m ${staked.length ? 'neg' : 'none'}">${staked.length ? money(lost) : '—'}</span><span class="mau-ex">${ex}</span></div>`;
         }).join('');
         const v = groupN('variance'), pr = groupN('process'), rd = groupN('read');
