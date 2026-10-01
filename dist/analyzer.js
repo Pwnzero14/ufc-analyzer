@@ -7586,9 +7586,28 @@ async function runEngineBacktest(rows) {
                     qL[i] = sigmoid(peDot(w, FA[i]));
             }
         }
+        // Forward check for the learner: fit on the older 60% of cards, judge the
+        // newest 40% against the plain cutoff rule on the same lines.
+        const atA = st.atArr || [];
+        let fwdAccL = null, fwdAccR = null;
+        if (fitsL.length && atA.length === pr.length) {
+            const ord = pr.map((_, i) => i).sort((a, b) => atA[a] - atA[b]);
+            const cutI = Math.floor(ord.length * 0.6);
+            const old = ord.slice(0, cutI), nw = ord.slice(cutI);
+            if (old.length >= 60 && nw.length >= 30) {
+                const wO = fitLogitN(old.map(i => FA[i]), old.map(i => pr[i][1]));
+                const rO = old.filter(i => pr[i][1] === 1).length / old.length;
+                const accFwd = (sc) => { const tauO = quant(old.map(sc), 1 - rO); return nw.filter(i => (sc(i) > tauO) === (pr[i][1] === 1)).length / nw.length; };
+                fwdAccL = accFwd(i => peDot(wO, FA[i]) - wO[0]);
+                fwdAccR = accFwd(i => logit(pr[i][0]));
+            }
+        }
         const skillLearn = fitsL.length ? skillOf(qL) : null;
         const bestOther0 = Math.max(skillPlatt, skillStruct ?? -Infinity);
-        const useLearn = skillLearn != null && skillLearn > Math.max(bestOther0, skillHist ?? -Infinity);
+        // 523b — the learner only prices a stat when it ALSO held up on the newest
+        // cards; a stat too small for that check (KD) never uses it.
+        const learnFwdOk = fwdAccL != null && fwdAccR != null && fwdAccL >= fwdAccR;
+        const useLearn = learnFwdOk && skillLearn != null && skillLearn > Math.max(bestOther0, skillHist ?? -Infinity);
         const bestOther = bestOther0;
         const useHist = !useLearn && skillHist != null && skillHist > bestOther;
         const useStruct = !useHist && skillStruct != null && skillStruct > skillPlatt;
@@ -7672,24 +7691,8 @@ async function runEngineBacktest(rows) {
         // which never saw the test fold.
         const mixHist = fits3.length ? mixRun((i, f) => fits3[f].b * logit(pr[i][0]) + fits3[f].c * hxA[i]) : null;
         const mixLearn = fitsL.length ? mixRun((i, f) => peDot(fitsL[f], FA[i]) - fitsL[f][0]) : null;
-        // Forward check for the learner: fit on the older 60% of cards, judge the
-        // newest 40% against the plain cutoff rule on the same lines.
-        const atA = st.atArr || [];
-        let fwdAccL = null, fwdAccR = null;
-        if (fitsL.length && atA.length === pr.length) {
-            const ord = pr.map((_, i) => i).sort((a, b) => atA[a] - atA[b]);
-            const cutI = Math.floor(ord.length * 0.6);
-            const old = ord.slice(0, cutI), nw = ord.slice(cutI);
-            if (old.length >= 60 && nw.length >= 30) {
-                const wO = fitLogitN(old.map(i => FA[i]), old.map(i => pr[i][1]));
-                const rO = old.filter(i => pr[i][1] === 1).length / old.length;
-                const accFwd = (sc) => { const tauO = quant(old.map(sc), 1 - rO); return nw.filter(i => (sc(i) > tauO) === (pr[i][1] === 1)).length / nw.length; };
-                fwdAccL = accFwd(i => peDot(wO, FA[i]) - wO[0]);
-                fwdAccR = accFwd(i => logit(pr[i][0]));
-            }
-        }
         const histMix = mixHist != null && accOf(mixHist) > accOf(mixRaw) + 0.005;
-        const learnMix = mixLearn != null && accOf(mixLearn) > Math.max(accOf(mixRaw), mixHist ? accOf(mixHist) : 0) + 0.005 && (fwdAccL == null || fwdAccR == null || fwdAccL >= fwdAccR);
+        const learnMix = mixLearn != null && accOf(mixLearn) > Math.max(accOf(mixRaw), mixHist ? accOf(mixHist) : 0) + 0.005 && learnFwdOk;
         const mix = learnMix ? mixLearn : histMix ? mixHist : mixRaw;
         cal.tau = quant(pr.map(x => x[0]), 1 - baseR);
         cal.mix = mix;
