@@ -7586,6 +7586,9 @@ async function runEngineBacktest(rows) {
                     qL[i] = sigmoid(peDot(w, FA[i]));
             }
         }
+        // Declared before anything that calls it — the forward check below runs
+        // immediately, and a later const would still be in its dead zone.
+        const quant = (vals, q) => { const v = [...vals].sort((x, z) => x - z); return v[Math.min(v.length - 1, Math.max(0, Math.floor(q * (v.length - 1))))]; };
         // Forward check for the learner: fit on the older 60% of cards, judge the
         // newest 40% against the plain cutoff rule on the same lines.
         const atA = st.atArr || [];
@@ -7643,7 +7646,6 @@ async function runEngineBacktest(rows) {
         // 517 — a side on EVERY line: over when the engine's own chance clears this
         // stat's cutoff, set so the share of overs matches how often its lines go
         // over. Scored held-out per side, so each read can show its real record.
-        const quant = (vals, q) => { const v = [...vals].sort((x, z) => x - z); return v[Math.min(v.length - 1, Math.max(0, Math.floor(q * (v.length - 1))))]; };
         // Raw-mode scores are compared in logit space so distance from the cutoff
         // means the same thing at 30% and at 70%.
         const mixRun = (scoreOf) => {
