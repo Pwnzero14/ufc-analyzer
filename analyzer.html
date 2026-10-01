@@ -48777,6 +48777,21 @@ html::before {
 .lean-view-row .fighter-main { padding-left: 58px; }
 .lean-view-row .lean-row-controls { left: 8px; width: 48px; }
 .lean-view-row .lean-corr-flag { font-size: 7.5px; padding: 1px 3px; }
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 503: stop the board drawing blank
+   Live screenshots kept catching whole rows, the tab bar and section heads
+   drawn as empty space (2026-10-01, Lean Over / Line Movers / All
+   Fighters), filling in later. The "FINAL TOUCHES" block (~line 4317)
+   puts `will-change: transform, box-shadow` on EVERY .line-cell, .btn and
+   .fighter-card. will-change promotes each one to its own GPU layer: a
+   28-fighter board carries ~200 line cells plus every button, and each
+   glowing chip's layer is larger than the chip. Past the GPU's tile
+   budget Chrome stops rasterising some layers and shows them blank until
+   it catches up, which is exactly what the screenshots show. Nothing on
+   the board needs a standing layer: transforms on hover still animate
+   (Chrome promotes during the transition and drops it after).
+   ═══════════════════════════════════════════════════════════════════════ */
+.fighter-card, .btn, .line-cell { will-change: auto; }
 </style>
 </head>
 <body>
