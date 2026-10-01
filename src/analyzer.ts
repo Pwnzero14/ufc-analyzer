@@ -615,7 +615,12 @@ interface PlacedParlayLeg { fighter: string; opponent: string | null; dir: strin
 // containment analysis, because none of those questions have an answer for a bet
 // that never ran. Distinct from ✕ REMOVE, which is for a slip recorded BY
 // MISTAKE and should leave no trace. The old single ✕ conflated the two.
-interface PlacedParlay { id: string; placedAt: number; legs: PlacedParlayLeg[]; stake?: number; payout?: number; returned?: number; voidedAt?: number; voidReason?: string; }
+// GLOW-UP 513 — `sameFight`: for each group of legs from ONE fight, the all-hit
+// chance the deck (rule-based copula) and the 🎲 engine (simulated fight) gave
+// at placement, plus the unrelated product. Graded on settlement to decide
+// which one should price same-fight legs. Keys match the ledger's legKeyOf.
+type SameFightSnap = { keys: string[]; deck: number; engine: number; indep: number };
+interface PlacedParlay { id: string; placedAt: number; legs: PlacedParlayLeg[]; stake?: number; payout?: number; returned?: number; voidedAt?: number; voidReason?: string; sameFight?: SameFightSnap[]; }
 /**
  * Set (or clear) a single placed LEG's stake and payout — for straight bets.
  *
@@ -698,7 +703,7 @@ async function setPlacedParlayMoney(evKey: string, id: string, stake: number | n
   } catch { return false; }
 }
 
-async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | null, payout?: number | null): Promise<'placed' | 'dup' | 'err'> {
+async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | null, payout?: number | null, sameFight?: SameFightSnap[]): Promise<'placed' | 'dup' | 'err'> {
   try {
     const payload = await storageGet<Record<string, unknown>>([STORAGE_PARLAY_PLACED_KEY]);
     const raw = payload[STORAGE_PARLAY_PLACED_KEY];
@@ -722,6 +727,7 @@ async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | nul
     const rec: PlacedParlay = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, placedAt: Date.now(), legs };
     if (Number.isFinite(Number(stake)) && Number(stake) > 0) rec.stake = Number(stake);
     if (Number.isFinite(Number(payout)) && Number(payout) > 0) rec.payout = Number(payout);
+    if (sameFight && sameFight.length) rec.sameFight = sameFight;
     list.unshift(rec);
     all[evKey] = list.slice(0, 30);
     const evKeys = Object.keys(all);
@@ -14028,6 +14034,29 @@ function sameFightEngineCheck(legs: ParlayLeg[], fighterFor: (l: ParlayLeg) => A
   return { groups: out, skipped };
 }
 
+// ── GLOW-UP 513 · SAME-FIGHT SCORECARD ──────────────────────────────────────
+type SfGrade = { deck: number; engine: number; indep: number; hit: boolean; ev: string; label: string };
+function surnameOf(n: string): string {
+  const parts = prettyName(n).split(' ').filter(p => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(p));
+  return parts[parts.length - 1] || prettyName(n);
+}
+function sameFightScorecardHtml(g: SfGrade[]): { n: number; html: string } {
+  if (!g.length) return { n: 0, html: '<div class="dke-empty">Nothing graded yet. Every parlay you place from Parlay Lab with legs on both fighters of one fight now saves what the deck and the 🎲 engine each gave that group; once those fights settle they are graded here.</div>' };
+  const pct = (p: number): string => `${Math.round(p * 100)}%`;
+  const n = g.length, hits = g.filter(x => x.hit).length;
+  const avg = (f: (x: SfGrade) => number): number => g.reduce((a, x) => a + f(x), 0) / n;
+  const brier = (f: (x: SfGrade) => number): number => avg(x => (f(x) - (x.hit ? 1 : 0)) ** 2);
+  const bD = brier(x => x.deck), bE = brier(x => x.engine), bI = brier(x => x.indep);
+  const best = Math.min(bD, bE, bI);
+  const verdict = n < 8
+    ? `<span class="sfs-wait">${n} of ~8 groups needed before the comparison means much</span>`
+    : Math.abs(bD - bE) < 0.005 ? '<span class="sfs-wait">dead heat so far — keep both</span>'
+    : bE < bD ? '<span class="sfs-win eng">🎲 engine is closer — ready to price same-fight legs</span>' : '<span class="sfs-win deck">deck rule is closer — keep it</span>';
+  const col = (lab: string, p: number, b: number, cls: string): string => `<div class="sfs-col ${cls}${b === best ? ' best' : ''}"><span class="sfs-k">${lab}</span><b>${pct(p)}</b><i title="Brier score: mean squared gap between the stated chance and what happened (1 hit, 0 miss). Lower is better.">brier ${b.toFixed(3)}</i></div>`;
+  const rows = g.slice(-12).reverse().map(x => `<div class="sfs-row"><span class="sfs-lab">${x.label}</span><span>deck ${pct(x.deck)}</span><span>engine ${pct(x.engine)}</span><span class="${x.hit ? 'pos' : 'neg'}">${x.hit ? '✓ all hit' : '✗ missed'}</span></div>`).join('');
+  return { n, html: `<div class="sfs-head"><div class="sfs-col actual"><span class="sfs-k">actually hit</span><b>${pct(hits / n)}</b><i>${hits} of ${n} groups</i></div>${col('deck said', avg(x => x.deck), bD, 'deck')}${col('🎲 engine said', avg(x => x.engine), bE, 'eng')}${col('unrelated', avg(x => x.indep), bI, 'ind')}${verdict}</div><div class="sfs-list">${rows}</div><div class="bt-foot">Each row is one group of legs from the same fight inside a placed parlay, graded only when every leg in the group has settled. The deck prices those groups with a rule-based correlation; the engine plays the fight out. The lower Brier wins; with few groups one result swings it, so wait for ~8.</div>` };
+}
+
 // ── GLOW-UP 374 L1 · P(CASH) FOR A PLACED SLIP ──────────────────────────────
 // The parlay ledger showed "$25 -> $150 6.00x" and nothing about whether that
 // was a 40% shot or a 4% shot. Parlay Lab already prices the full joint
@@ -16094,9 +16123,23 @@ function renderParlayLab(container: HTMLElement): void {
           bookLabel: pk ? (PL_BOOK_NAME[pk] || pk) : 'No book',
         };
       });
+      // GLOW-UP 513 — snapshot deck vs engine for each same-fight group.
+      let sfSnap: SameFightSnap[] = [];
+      try {
+        const sl = selectedPairs.map(x => x.leg);
+        const sf = sameFightEngineCheck(sl, fighterForLeg);
+        sfSnap = sf.groups.map((g) => {
+          const gl = sl.filter(l => g.pair.includes(parlayLegKeyOf(l)));
+          const probs = gl.map(l => parlayLegProb(l.confidence, l.stat));
+          const indep = probs.reduce((a, q) => a * q, 1);
+          const A = analyzeSlipLegs(gl);
+          const deck = A ? (A.byHits[gl.length] || 0) : indep;
+          return { keys: gl.map(l => `${l.fighter.toLowerCase()}|${l.direction.toUpperCase()}|${l.line}|${l.stat}`), deck, engine: Math.min(Math.min(...probs), indep * g.lift), indep };
+        }).filter(x => x.keys.length >= 2);
+      } catch { sfSnap = []; }
       const original = btn.textContent || '';
       btn.classList.add('placed');
-      void persistPlacedParlay(legs, _parlayStake, _parlayPayout).then((res) => {
+      void persistPlacedParlay(legs, _parlayStake, _parlayPayout, sfSnap).then((res) => {
         btn.textContent = res === 'placed' ? '✓ PLACED' : res === 'dup' ? '✓ ALREADY PLACED' : '✕ FAILED';
         if (res === 'placed') {
           const money = _parlayStake ? ` · $${_parlayStake}${_parlayPayout ? ` → $${_parlayPayout}` : ''}` : '';
@@ -20124,7 +20167,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   type SlipRowLeg = { key: string; name: string; dir: string; statLabel: string; line: number | null; outcome: 'hit' | 'miss' | 'pending' };
   type SlipRow = { n: number; hits: number; outcome: 'hit' | 'miss' | 'pending' | 'void'; near: boolean; book: string; bk: string; stake: number | null; payout: number | null; pl: number | null; legs: SlipRowLeg[]; placedAt: number };
   type SlipDigest = { slips: number; cashed: number; bust: number; near: number; voided: number; killers: Array<{ fighter: string; label: string; busted: number; sole: number; dollars: number; dollarsKnown: boolean }>; rows: SlipRow[] };
-  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; near: number; money: LedgerMoney; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; slipsByEvent: Map<string, SlipDigest> } => {
+  const parlayLedgerData = ((): { html: string; count: number; cashed: number; settled: number; near: number; money: LedgerMoney; moneyByEvent: Map<string, EvMoney>; perEvent: Array<{ label: string; at: number; num: number; den: number }>; slipsByEvent: Map<string, SlipDigest>; sfGrades: SfGrade[] } => {
     const moneyByEvent = new Map<string, EvMoney>();
     // Per-card slip tallies for the post-card digest, captured where the
     // ledger already counts them.
@@ -20134,13 +20177,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // Keyed side|stat, summed from the same per-leg pass that fills evKillers.
     const seasonKillers = new Map<string, { dir: string; stat: string; statLabel: string; busted: number; sole: number; dollars: number; dollarsKnown: boolean; cards: Set<string> }>();
     let seasonBusts = 0;
+    // GLOW-UP 513 — settled same-fight groups, deck vs engine.
+    const sfGrades: SfGrade[] = [];
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
     const evs = Object.entries(all)
       .map(([evKey, list]) => ({ evKey, list: Array.isArray(list) ? list : [] }))
       .filter(e => e.list.length);
     if (!evs.length) {
-      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, near: 0, perEvent: [], money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent, slipsByEvent };
+      return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, near: 0, perEvent: [], money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent, slipsByEvent, sfGrades: [] };
     }
     evs.sort((a, b) => Math.max(0, ...b.list.map(p => p.placedAt || 0)) - Math.max(0, ...a.list.map(p => p.placedAt || 0)));
     // GLOW-UP 350: same collapse contract as the placed ledger, keyed separately
@@ -20244,6 +20289,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             : resolveVsArchive(evDk, l.fighter, propTypesFor(l.stat, l.book), l.line, dir);
           return { l, outcome: res.outcome, actual: res.actual };
         });
+        if (!p.voidedAt && p.sameFight?.length) {
+          const byKey = new Map(legs.map(x => [legKeyOf(x.l), x.outcome]));
+          for (const g of p.sameFight) {
+            const oc = g.keys.map(k => byKey.get(k));
+            if (oc.some(o => o == null || o === 'pending')) continue;
+            sfGrades.push({ deck: g.deck, engine: g.engine, indep: g.indep, hit: oc.every(o => o === 'hit'), ev: e.evKey, label: g.keys.map(k => { const [f, d, , st] = k.split('|'); return `${surnameOf(f)} ${st === 'ss_r1' ? 'R1 SS' : st.toUpperCase()} ${d === 'OVER' ? '▲' : '▼'}`; }).join(' + ') });
+          }
+        }
         const settledN = legs.filter(x => x.outcome !== 'pending').length;
         const hitN = legs.filter(x => x.outcome === 'hit').length;
         const anyPending = legs.some(x => x.outcome === 'pending');
@@ -20614,7 +20667,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       }).join('');
       return `<div class="plp-exposure plp-killers plp-season" title="Across every card in this ledger: the prop type and side whose misses busted the most slips. Fill width is the share of all ${seasonBusts} busted slips; ×n is slips busted with such a leg in them; 'sole' is how many it busted single-handedly."><span class="plp-expo-label">BUSTED BY · ALL CARDS</span>${chips}</div>`;
     })();
-    return { html: ledgerShell('parlay', moneyStrip + seasonKillersHtml + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent };
+    return { html: ledgerShell('parlay', moneyStrip + seasonKillersHtml + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent, sfGrades };
   })();
   // BANKROLL - what the money actually did.
   //
@@ -23203,6 +23256,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${cSec('entry-clv', '', '', 'Board CLV (model line → close)', `<span style="font-size:10px;color:var(--text-muted)" title="Measured from the line the BOARD held when each lean was snapshotted, not from the line you entered at — those differ on 62% of placed legs. Your own entry-vs-close is on each row of the Placed Ledger below.">avg Δ from the board's line · positive = the board's number beat the close · <b>not your entries</b></span>`, entryClvHtml, 'margin-bottom:12px')}
     ${cSec('season-buckets', '', '', 'Season by Bucket', `<span style="font-size:10px;color:var(--text-muted)">${bucketsHtml.n} settled placed legs · stat · side · book · confidence · timing · CLV</span>`, bucketsHtml.html, 'margin-bottom:12px')}
     ${cSec('vs-board', '', '', 'You vs the Board', `<span style="font-size:10px;color:var(--text-muted)">${vsBoardHtml.n} settled cards · your legs against the board's closing shortlist</span>`, vsBoardHtml.html, 'margin-bottom:12px')}
+    ${(() => { const sc = sameFightScorecardHtml(parlayLedgerData.sfGrades); return cSec('same-fight-score', '', '', 'Same-Fight Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${sc.n} settled same-fight groups · deck rule vs 🎲 engine</span>`, sc.html, 'margin-bottom:12px'); })()}
     ${cSec('engine-backtest', '', '', 'Engine Backtest', `<span style="font-size:10px;color:var(--text-muted)">the 🎲 Probability Engine replayed on settled lines</span>`, `<div class="bt-host">${engineBacktestHtml(_btReport)}</div>`, 'margin-bottom:12px')}
     ${cSec('miss-autopsy', '', '', 'Miss Autopsy', `<span style="font-size:10px;color:var(--text-muted)">${autopsyHtml.n} misses · why each one missed</span>`, autopsyHtml.html, 'margin-bottom:12px')}
     ${cSec('placed-ledger', '', '', 'My Placed Ledger', placedLedgerSummary, placedLedgerData.html, 'margin-bottom:12px')}
