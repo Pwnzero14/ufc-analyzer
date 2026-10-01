@@ -28,8 +28,8 @@ import type { HistoricalScoringPlatform } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import type { VenueFactorEntry } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
-import { lenFromMinuteBuckets, lenFromLadder, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf } from './analyzer/prob-engine.js';
-import type { LenDist, League, Rate } from './analyzer/prob-engine.js';
+import { lenFromMinuteBuckets, lenFromLadder, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint } from './analyzer/prob-engine.js';
+import type { LenDist, League, Rate, FighterRates, JointLeg } from './analyzer/prob-engine.js';
 import {
   styleMatchupEdge,
   calcOpponentDefenseScore,
@@ -7174,62 +7174,77 @@ function leagueRates(): League {
 }
 /** The second-opinion panel: every posted SS / R1 SS / TD / KD / FP line with the
  *  model's P(over), plus TD and KD P(≥1)/P(≥2). Display only. */
-function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
+type PeRow = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string; at?: (scale: number) => number; spread?: number; raw?: number; trusted?: boolean | null; rawMean?: number };
+const peScale = (x: Rate, k: number): Rate => (k === 1 ? x : { ...x, perMin: x.perMin * k });
+// 511b — the pace multiplier at which the model's own P(over) equals the
+// calibrated chance, so the shown expectation agrees with the read.
+function peSolveScale(at: (k: number) => number, q: number): number {
+  let lo = Math.log(0.05), hi = Math.log(20);
+  for (let i = 0; i < 28; i++) { const mid = (lo + hi) / 2; if (at(Math.exp(mid)) < q) lo = mid; else hi = mid; }
+  return Math.exp((lo + hi) / 2);
+}
+/** GLOW-UP 512 — the engine's per-line rows for one fighter (calibrated when the
+ *  backtest has fitted the stat), shared by the panel, Engine vs DK and the
+ *  Parlay Lab's same-fight check. `withFp` off skips the FP simulation. */
+function engineModel(f: AnalyzerFighter, opp: AnalyzerFighter | null, withFp = true): { d: LenDist; r: FighterRates; rows: PeRow[]; pWin: number; koShare: number } | null {
   const db = f.db;
-  if (!db?.history?.length) return '';
+  if (!db?.history?.length) return null;
   const d = fightLengthDist(f.name, opp?.name ?? null, opp?.db ?? null, db);
-  if (!d) return '';
+  if (!d) return null;
   const r = ratesFor(db.history, opp?.db?.oppHistory ?? null, leagueRates());
   const pct = (p: number): string => `${Math.round(p * 100)}%`;
   const fmt = (v: number): string => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
-  type Row = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string; at?: (scale: number) => number; spread?: number };
+  type Row = PeRow;
   const rows: Row[] = [];
-  const sc = (x: Rate, k: number): Rate => (k === 1 ? x : { ...x, perMin: x.perMin * k });
-  // 511b — the pace multiplier at which the model's own P(over) equals the
-  // calibrated chance, so the shown expectation agrees with the read.
-  const solveScale = (at: (k: number) => number, q: number): number => {
-    let lo = Math.log(0.05), hi = Math.log(20);
-    for (let i = 0; i < 28; i++) { const mid = (lo + hi) / 2; if (at(Math.exp(mid)) < q) lo = mid; else hi = mid; }
-    return Math.exp((lo + hi) / 2);
-  };
   const addLines = (market: string, entries: Array<[string, number | null | undefined]>, calc: (line: number, scale?: number) => { pOver: number; mean: number }, note?: string): void => {
     const by = new Map<number, string[]>();
     for (const [bk, v] of entries) if (typeof v === 'number' && Number.isFinite(v) && v > 0) by.set(v, [...(by.get(v) || []), bk]);
     for (const [line, books] of [...by.entries()].sort((a, b) => a[0] - b[0])) { const c = calc(line); rows.push({ market, books, line, mean: c.mean, pOver: c.pOver, note, at: k => calc(line, k).pOver }); }
   };
-  addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1) => probOverVolume(d, sc(r.ss, k), line));
-  addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1) => probOverVolume(d, sc(r.ssR1, k), line, true));
-  addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], (line, k = 1) => { const x = probAtLeastCount(d, sc(r.td, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
-  addLines('KD', [['PP', f.line_pp_kd]], (line, k = 1) => { const x = probAtLeastCount(d, sc(r.kd, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
+  addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1) => probOverVolume(d, peScale(r.ss, k), line));
+  addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1) => probOverVolume(d, peScale(r.ssR1, k), line, true));
+  addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.td, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
+  addLines('KD', [['PP', f.line_pp_kd]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.kd, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
   // FP: one simulation, scored per book.
   const fpLines = ([['pick6', f.line_p6], ['underdog', f.line_ud], ['prizepicks', f.line_pp], ['betr', f.line_betr]] as Array<[HistoricalScoringPlatform, number | null | undefined]>)
     .filter((x): x is [HistoricalScoringPlatform, number] => typeof x[1] === 'number' && Number.isFinite(x[1]) && x[1] > 0)
     .map(([platform, line]) => ({ platform, line }));
-  if (fpLines.length) {
-    const tp = resolveFromDkMap(dkTrueProbByName, f.name);
-    const ml = f.moneyline ?? null, oml = opp?.moneyline ?? null;
-    const imp = (a: number): number => (a < 0 ? -a / (-a + 100) : 100 / (a + 100));
-    const pWin = tp != null && tp > 0 && tp < 1 ? tp : ml != null && oml != null ? imp(ml) / (imp(ml) + imp(oml)) : 0.5;
-    const wins = db.history.filter(h => /win/i.test(String(h.result || '')));
-    const ko = wins.filter(h => /KO|TKO/i.test(String(h.method || ''))).length, sub = wins.filter(h => /SUB/i.test(String(h.method || ''))).length;
-    const koShare = (ko + 1.4) / (ko + sub + 2);
+  const tp = resolveFromDkMap(dkTrueProbByName, f.name);
+  const ml = f.moneyline ?? null, oml = opp?.moneyline ?? null;
+  const imp = (a: number): number => (a < 0 ? -a / (-a + 100) : 100 / (a + 100));
+  const pWin = tp != null && tp > 0 && tp < 1 ? tp : ml != null && oml != null ? imp(ml) / (imp(ml) + imp(oml)) : 0.5;
+  const wins = db.history.filter(h => /win/i.test(String(h.result || '')));
+  const ko = wins.filter(h => /KO|TKO/i.test(String(h.method || ''))).length, sub = wins.filter(h => /SUB/i.test(String(h.method || ''))).length;
+  const koShare = (ko + 1.4) / (ko + sub + 2);
+  if (withFp && fpLines.length) {
     const sims = simulateFP({ d, r, pWin, koShare, lines: fpLines, seed: seedOf(`${f.name}|${d.source}`) });
     const ab: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT' };
     for (const sm of sims) rows.push({ market: 'FP', books: [ab[sm.platform]], line: sm.line, mean: sm.median, pOver: sm.pOver, spread: (sm.p90 - sm.p10) / 2.563, note: `middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(pWin)}` });
   }
   void loadPeCalib();
-  const tdNo = probAtLeastCount(d, r.td, 1), td2 = probAtLeastCount(d, r.td, 2), kd1 = probAtLeastCount(d, r.kd, 1);
   // 511 — calibrated chances (when the backtest has fitted this stat) and trust.
   for (const x of rows) {
     const c = peCalibrate(x.market, x.pOver);
-    const xr = x as Row & { raw?: number; trusted?: boolean | null; rawMean?: number };
+    const xr = x;
     xr.raw = x.pOver; xr.trusted = c.trusted; xr.rawMean = x.mean;
     if (c.trusted != null && Math.abs(c.p - x.pOver) > 0.005) {
-      if (x.at) x.mean *= solveScale(x.at, c.p);
+      if (x.at) x.mean *= peSolveScale(x.at, c.p);
       else if (x.spread && x.spread > 0) x.mean = x.line + x.spread * invNorm(c.p);
     }
     x.pOver = c.p;
   }
+  return { d, r, rows, pWin, koShare };
+}
+
+function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
+  const m = engineModel(f, opp);
+  if (!m) return '';
+  const { d, r, rows } = m;
+  type Row = PeRow;
+  const pct = (p: number): string => `${Math.round(p * 100)}%`;
+  const fmt = (v: number): string => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
+  const sc = peScale, solveScale = peSolveScale;
+  const tdNo = probAtLeastCount(d, r.td, 1), td2 = probAtLeastCount(d, r.td, 2), kd1 = probAtLeastCount(d, r.kd, 1);
   const tdC = peCalibrate('TD', tdNo.p), td2C = peCalibrate('TD', td2.p), kdC = peCalibrate('KD', kd1.p);
   const tdExp = tdC.trusted != null ? tdNo.mean * solveScale(k => probAtLeastCount(d, sc(r.td, k), 1).p, tdC.p) : tdNo.mean;
   const kdExp = kdC.trusted != null ? kd1.mean * solveScale(k => probAtLeastCount(d, sc(r.kd, k), 1).p, kdC.p) : kd1.mean;
@@ -7250,8 +7265,77 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
     <div class="pe-head"><b>🎲 PROBABILITY ENGINE</b><em>second opinion</em><span class="pe-src" title="Where the fight-length distribution comes from. Every probability below is mixed over it.">fight length: ${srcLabel} · ~${expectedMinutes(d).toFixed(1)} min · decision ${pct(pDecisionOf(d))}</span></div>
     <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution${tdC.trusted != null ? ', corrected by the backtest calibration' : ''}">TD ≥1 <b>${pct(tdC.p)}</b> · ≥2 <b>${pct(td2C.p)}</b> <i>exp ${tdExp.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution${kdC.trusted != null ? ', corrected by the backtest calibration' : ''}">KD ≥1 <b>${pct(kdC.p)}</b> <i>exp ${kdExp.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
     ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line · read · exp</span><span>chance</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
+    ${(() => { const es = rows.map(x => dkEdgeFor(f, x)).filter((e): e is DkEdge => !!e); return es.length ? `<div class="dke-strip"><span class="dke-lab" title="DraftKings' price on this fighter's SS / R1 SS / TD lines, de-vigged, against the engine's calibrated chance">vs DK</span>${es.map(dkEdgeChip).join('')}</div>` : ''; })()}
     <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Chances are corrected by the Engine Backtest calibration; ✓ marks stats that beat a coin flip on held-out settled lines, UNPROVEN ones get no read.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
   </div>`;
+}
+
+// ── GLOW-UP 512 · ENGINE vs DRAFTKINGS ─────────────────────────────────────
+// DK's posted price on SS, R1 SS and TD, de-vigged, against the engine's
+// calibrated chance at the SAME line. Only DK's American odds count: the shared
+// *_over_odds fields carry Underdog multipliers when DK has not posted the stat,
+// so a price is used only when DK has the line and the odds look American.
+type DkEdge = { market: string; line: number; overOdds: number | null; underOdds: number | null; fairOver: number; pOver: number; side: 'over' | 'under'; pSide: number; fairSide: number; edge: number; ev: number | null; trusted: boolean | null; twoSided: boolean };
+const amImp = (a: number): number => (a < 0 ? -a / (-a + 100) : 100 / (a + 100));
+const amProfit = (a: number): number => (a < 0 ? 100 / -a : a / 100);
+const isAmerican = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) >= 100;
+function dkPriceFor(f: AnalyzerFighter, market: string): { line: number; over: number | null; under: number | null } | null {
+  const line = market === 'SS' ? f.line_dk_ss : market === 'R1 SS' ? f.line_dk_ss_r1 : market === 'TD' ? f.line_dk_td : null;
+  if (typeof line !== 'number' || !(line > 0)) return null;
+  const o = market === 'SS' ? f.ss_over_odds : market === 'R1 SS' ? f.ss_r1_over_odds : f.td_over_odds;
+  const u = market === 'SS' ? f.ss_under_odds : market === 'R1 SS' ? f.ss_r1_under_odds : f.td_under_odds;
+  const over = isAmerican(o) ? o : null, under = isAmerican(u) ? u : null;
+  if (over == null && under == null) return null;
+  return { line, over, under };
+}
+function dkEdgeFor(f: AnalyzerFighter, row: PeRow): DkEdge | null {
+  if (!row.books.includes('DK')) return null;
+  const pr = dkPriceFor(f, row.market);
+  if (!pr || pr.line !== row.line) return null;
+  // Both sides: proportional de-vig. One side only: strip a typical 4.5% hold.
+  const fairOver = pr.over != null && pr.under != null
+    ? amImp(pr.over) / (amImp(pr.over) + amImp(pr.under))
+    : pr.over != null ? Math.min(0.99, amImp(pr.over) / 1.045) : Math.max(0.01, 1 - amImp(pr.under!) / 1.045);
+  const side: 'over' | 'under' = row.pOver >= fairOver ? 'over' : 'under';
+  const pSide = side === 'over' ? row.pOver : 1 - row.pOver;
+  const fairSide = side === 'over' ? fairOver : 1 - fairOver;
+  const odds = side === 'over' ? pr.over : pr.under;
+  const ev = odds != null ? pSide * amProfit(odds) - (1 - pSide) : null;
+  return { market: row.market, line: row.line, overOdds: pr.over, underOdds: pr.under, fairOver, pOver: row.pOver, side, pSide, fairSide, edge: pSide - fairSide, ev, trusted: row.trusted ?? null, twoSided: pr.over != null && pr.under != null };
+}
+const fmtAm = (a: number | null): string => (a == null ? '—' : a > 0 ? `+${Math.round(a)}` : String(Math.round(a)));
+function dkEdgeChip(e: DkEdge): string {
+  const pct = (p: number): string => `${Math.round(p * 100)}%`;
+  const pts = Math.round(e.edge * 100);
+  const strong = e.trusted !== false && pts >= 5 && (e.ev ?? 0) > 0;
+  const tip = `DraftKings ${e.market} ${e.line}: over ${fmtAm(e.overOdds)} / under ${fmtAm(e.underOdds)}${e.twoSided ? '' : ' (one side posted — 4.5% hold assumed)'}. De-vigged fair chance of the over ${pct(e.fairOver)}; engine ${pct(e.pOver)}. Best side ${e.side.toUpperCase()}: engine ${pct(e.pSide)} vs DK fair ${pct(e.fairSide)} = ${pts >= 0 ? '+' : ''}${pts} points${e.ev != null ? `; EV at DK's ${fmtAm(e.side === 'over' ? e.overOdds : e.underOdds)} is ${e.ev >= 0 ? '+' : ''}${Math.round(e.ev * 100)}% per $1` : ''}.${e.trusted === false ? ' This stat is UNPROVEN in the Engine Backtest — treat the gap as noise.' : ''}`;
+  return `<span class="dke-chip${strong ? ' hot' : ''}${e.trusted === false ? ' unproven' : ''}" title="${tip}"><b class="dke-mk">DK ${e.market} ${e.line}</b><i>${fmtAm(e.overOdds)}/${fmtAm(e.underOdds)}</i><i>fair ${pct(e.fairOver)}</i><i>engine ${pct(e.pOver)}</i><span class="dke-side ${e.side}">${e.side === 'over' ? '▲' : '▼'} ${e.side.toUpperCase()} <b>${pts >= 0 ? '+' : ''}${pts}</b> pts</span>${e.ev != null ? `<span class="dke-ev ${e.ev >= 0 ? 'pos' : 'neg'}">EV ${e.ev >= 0 ? '+' : ''}${Math.round(e.ev * 100)}%</span>` : ''}${e.trusted === false ? '<em class="pe-unproven">UNPROVEN</em>' : ''}</span>`;
+}
+function opponentEntryOf(f: AnalyzerFighter): AnalyzerFighter | null {
+  // The UFCStats card is authoritative; the platform's opponent text is the fallback.
+  const byNorm = (n: string | null | undefined): AnalyzerFighter | null => {
+    if (!n) return null;
+    const k = (normalizeName(n) || n).toLowerCase();
+    return _fighterByNorm?.get(k) ?? allFighters.find(x => (normalizeName(x.name) || x.name).toLowerCase() === k) ?? null;
+  };
+  try { return byNorm(findOpponentFromUpcomingCard(f.name)) ?? byNorm(typeof f.opponent === 'string' ? f.opponent : null); } catch { return null; }
+}
+/** Slate-wide Engine vs DK list for the Forecast view. */
+function engineVsDkHtml(): { n: number; hot: number; html: string } {
+  const out: Array<{ f: AnalyzerFighter; e: DkEdge }> = [];
+  for (const f of allFighters) {
+    if (f.line_dk_ss == null && f.line_dk_ss_r1 == null && f.line_dk_td == null) continue;
+    let m: ReturnType<typeof engineModel> = null;
+    try { m = engineModel(f, opponentEntryOf(f), false); } catch { m = null; }
+    if (!m) continue;
+    for (const row of m.rows) { const e = dkEdgeFor(f, row); if (e) out.push({ f, e }); }
+  }
+  if (!out.length) return { n: 0, hot: 0, html: '<div class="dke-empty">No DraftKings SS / R1 SS / TD prices on the board yet — they appear once DK posts props for this card.</div>' };
+  const rank = (x: DkEdge): number => (x.trusted === false ? -1 : 0) + x.edge;
+  out.sort((a, b) => rank(b.e) - rank(a.e));
+  const hot = out.filter(x => x.e.trusted !== false && x.e.edge >= 0.05 && (x.e.ev ?? 0) > 0).length;
+  const rows = out.map(({ f, e }) => `<div class="dke-row${e.trusted !== false && e.edge >= 0.05 && (e.ev ?? 0) > 0 ? ' hot' : e.edge < 0.03 || e.trusted === false ? ' dim' : ''}"><span class="dke-name">${prettyName(f.name)}</span>${dkEdgeChip(e)}</div>`).join('');
+  return { n: out.length, hot, html: `<div class="dke-list">${rows}</div><div class="bt-foot">DraftKings' price on each line with the bookmaker's cut removed (both sides posted: proportional; one side: a 4.5% hold assumed), against the 🎲 engine's calibrated chance at the same line. Sorted by the gap on the better side; highlighted at +5 points with positive EV at DK's actual price. UNPROVEN stats sink to the bottom. The engine is a second opinion — a big gap can also mean it is missing something the market knows (injury, camp, weight cut).</div>` };
 }
 
 // ── GLOW-UP 510 · ENGINE BACKTEST ───────────────────────────────────────────
@@ -13898,6 +13982,52 @@ function buildRankedParlayLeg(
   };
 }
 
+// ── GLOW-UP 512 · SAME-FIGHT ENGINE CHECK ───────────────────────────────────
+// Pick'em apps won't take one fighter twice, but both fighters of ONE fight can
+// sit on a slip, and those legs are tied through the fight: its length, its one
+// winner, its pace. The 🎲 engine plays the fight out with both fighters at once
+// and grades every leg from that fight off the same simulated fight. Its LIFT —
+// P(all of them) ÷ the product of each alone — is applied to the slip's own leg
+// probabilities, so the deck's numbers are untouched and this sits beside them.
+type SameFightCheck = { label: string; lift: number; joint: number; naive: number; pair: string[] };
+function sameFightEngineCheck(legs: ParlayLeg[], fighterFor: (l: ParlayLeg) => AnalyzerFighter | undefined): { groups: SameFightCheck[]; skipped: string[] } {
+  const groups = new Map<string, Array<{ l: ParlayLeg; f: AnalyzerFighter }>>();
+  const skipped: string[] = [];
+  for (const l of legs) {
+    const f = fighterFor(l);
+    if (!f) continue;
+    const o = opponentEntryOf(f);
+    const a = (normalizeName(f.name) || f.name).toLowerCase();
+    const b = o ? (normalizeName(o.name) || o.name).toLowerCase() : `?${a}`;
+    const k = [a, b].sort().join(' vs ');
+    groups.set(k, [...(groups.get(k) || []), { l, f }]);
+  }
+  const out: SameFightCheck[] = [];
+  const statOk = new Set(['fp', 'ss', 'ss_r1', 'td', 'kd', 'ft', 'ko', 'sub']);
+  const platOf = (l: ParlayLeg): HistoricalScoringPlatform => {
+    const t = `${l.bookKey ?? ''} ${l.platform ?? ''}`.toLowerCase();
+    return /underdog|\bud\b/.test(t) ? 'underdog' : /prize|\bpp\b/.test(t) ? 'prizepicks' : /betr/.test(t) ? 'betr' : 'pick6';
+  };
+  for (const items of groups.values()) {
+    if (items.length < 2) continue;
+    const A = items[0].f;
+    const B = items.find(x => x.f !== A)?.f ?? opponentEntryOf(A);
+    const usable = items.filter(x => statOk.has(String(x.l.stat)));
+    const lab = (x: { l: ParlayLeg }): string => `${prettyName(x.l.fighter).split(' ').slice(-1)[0]} ${x.l.stat === 'ss_r1' ? 'R1 SS' : String(x.l.stat).toUpperCase()} ${x.l.direction === 'over' ? '▲' : '▼'}`;
+    for (const x of items) if (!statOk.has(String(x.l.stat))) skipped.push(`${lab(x)} (not simulated)`);
+    if (!B || usable.length < 2) continue;
+    const mA = engineModel(A, B, false), mB = engineModel(B, A, false);
+    if (!mA || !mB) { skipped.push(`${prettyName(A.name)} vs ${prettyName(B.name)} (no engine history)`); continue; }
+    const jl: JointLeg[] = usable.map(x => ({ who: x.f === A ? 0 : 1, stat: x.l.stat as JointLeg['stat'], dir: x.l.direction, line: Number(x.l.line) || 0, platform: platOf(x.l) }));
+    const seed = seedOf(usable.map(x => parlayLegKeyOf(x.l)).sort().join(','));
+    const sim = simulateFightJoint({ d: mA.d, r: [mA.r, mB.r], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], legs: jl, seed });
+    const prod = sim.marg.reduce((a, p) => a * p, 1);
+    if (!(prod > 0.002)) { skipped.push(`${prettyName(A.name)} vs ${prettyName(B.name)} (too unlikely to measure)`); continue; }
+    out.push({ label: usable.map(lab).join(' + '), lift: sim.joint / prod, joint: sim.joint, naive: prod, pair: usable.map(x => parlayLegKeyOf(x.l)) });
+  }
+  return { groups: out, skipped };
+}
+
 // ── GLOW-UP 374 L1 · P(CASH) FOR A PLACED SLIP ──────────────────────────────
 // The parlay ledger showed "$25 -> $150 6.00x" and nothing about whether that
 // was a 40% shot or a 4% shot. Parlay Lab already prices the full joint
@@ -15512,8 +15642,28 @@ function renderParlayLab(container: HTMLElement): void {
       ladderHtml = `<div class="pss-ladder"><span class="psl-label" title="Every payout tier ${ladderLabel} pays on this ${n}-leg slip, with the probability of each taken from the same distribution the EV above is priced from. Tiers below the break-even marker pay something and STILL lose money.${notBest ? ` Shown for ${ladderLabel} rather than the starred ${best.label} because ${best.label} is all-or-nothing here — it has a single paying tier, so it has no ladder to draw. At similar EV these are very different bets: the starred book pays more when everything lands, this one pays something more often.` : ''}">${ladderLabel} LADDER${notBest ? ` <i class="psl-alt">${(ladderEv ?? 0) >= 0 ? '+' : ''}${ladderEv}%</i>` : ''}</span>${rowsHtml}${breakEvenHits != null ? `<span class="psl-need" title="You need at least ${breakEvenHits} of ${n} legs for this ticket to return more than it cost. Anything below that is a loss even where the book still pays a multiplier.">need <b>${breakEvenHits}/${n}</b> to profit</span>` : ''}${pProfit != null ? `<span class="psl-need" title="Chance this ${ladderLabel} ticket returns MORE than the stake — every tier above 1.0x summed. NOT the same as COMBINED in the deck, which is only the all-hit case; on a partial-payout book these differ sharply. A tier paying 1.0x or less is excluded, because it is a loss that merely looks like a win on the payout table.">P(profit) <b>~${pProfit}%</b></span>` : ''}</div>`;
     }
 
+    // GLOW-UP 512 — same-fight legs played out together by the 🎲 engine.
+    let sameFightHtml = '';
+    if (!slipContradiction) {
+      let sf: ReturnType<typeof sameFightEngineCheck> = { groups: [], skipped: [] };
+      try { sf = sameFightEngineCheck(selectedLegs, fighterForLeg); } catch { /* engine is optional */ }
+      if (sf.groups.length) {
+        const probs = selectedLegs.map((l) => parlayLegProb(l.confidence, l.stat));
+        const indep = probs.reduce((a, p) => a * p, 1);
+        const liftAll = sf.groups.reduce((a, g) => a * g.lift, 1);
+        const engineAll = Math.min(Math.min(...probs), indep * liftAll);
+        const chip = (g: SameFightCheck): string => {
+          const cls = g.lift >= 1.08 ? 'with' : g.lift <= 0.92 ? 'against' : 'flat';
+          const word = cls === 'with' ? 'move together' : cls === 'against' ? 'work against each other' : 'barely linked';
+          return `<span class="psf-chip ${cls}" title="The engine played this fight out 6,000 times with both fighters at once — one length, one winner, one pace. These legs all hit in ${Math.round(g.joint * 100)}% of those fights, against ${Math.round(g.naive * 100)}% if they were unrelated: ×${g.lift.toFixed(2)}.">${g.label}<b>×${g.lift.toFixed(2)}</b><i>${word}</i></span>`;
+        };
+        sameFightHtml = `<div class="psf-strip"><span class="psf-lab" title="Same-fight legs simulated together by the Probability Engine">🎲 SAME FIGHT</span>${sf.groups.map(chip).join('')}<span class="psf-sum" title="All-hit chance: the slip's own leg probabilities multiplied as if unrelated, then × each fight's engine lift. The deck's COMBINED uses the older rule-based correlation; where the two disagree, this one comes from playing the fights out.">all-hit: unrelated <b>${Math.round(indep * 100)}%</b> → engine <b class="${engineAll < indep * 0.95 ? 'neg' : engineAll > indep * 1.05 ? 'pos' : ''}">${Math.round(engineAll * 100)}%</b> <i>deck ~${combined}%</i></span>${sf.skipped.length ? `<span class="psf-skip" title="${sf.skipped.join(' · ').replace(/"/g, '&quot;')}">${sf.skipped.length} leg${sf.skipped.length === 1 ? '' : 's'} not simulated</span>` : ''}</div>`;
+      }
+    }
+
     slipSummaryHtml = `<div class="parlay-slip-summary">
       ${deckHtml}
+      ${sameFightHtml}
       ${ladderHtml}
       <div class="pss-strip">
         <span class="pss-weak" title="Lowest-confidence leg in the slip — the most likely one to sink it">WEAKEST <b>${prettyName(weakest.fighter)} ${weakest.stat === 'ss_r1' ? 'R1 SS' : weakest.stat.toUpperCase()} ${weakest.confidence}%</b><i class="pss-win" title="GLOW-UP 467: priced win % for this leg — what the combined % and EV use">win ${legWinPct(weakest)}%</i><button class="pss-weak-act" data-parlay-drop="${weakestKey}" title="Drop this leg from the slip">✕ drop</button>${swapPlan ? `<button class="pss-weak-act swap" data-parlay-swap="1" title="Swap it for ${swapPlan.toLabel.replace(/"/g, '&quot;')} — the highest-confidence available leg that doesn't conflict with the rest of your slip">⇄ swap</button>` : ''}</span>
@@ -16251,7 +16401,7 @@ function ledgerOutcomeStrip(outcomes: Array<'hit' | 'miss' | 'pending'>): string
 const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 464 L1 — line-accuracy and bankroll were missing here, so both fell
   // into an 'Other' group the rail printed between Forecast and Results.
-  predictions: 'Forecast', learning: 'Forecast', 'line-accuracy': 'Forecast',
+  predictions: 'Forecast', learning: 'Forecast', 'line-accuracy': 'Forecast', 'engine-edges': 'Forecast',
   bankroll: 'My Bets',
   events: 'Results', 'ai-accuracy': 'Results', grading: 'Results',
   'placed-ledger': 'My Bets', 'parlay-ledger': 'My Bets', 'entry-clv': 'My Bets',
@@ -16263,7 +16413,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
 // Short rail labels — the section headers themselves are sentence-length by
 // design ("Fantasy Line Hit Rate (Current Roster)") and won't fit a chip.
 const DATA_SECTION_LABELS: Record<string, string> = {
-  predictions: 'Predictions', learning: 'Learning', 'line-accuracy': 'vs Lines',
+  predictions: 'Predictions', learning: 'Learning', 'line-accuracy': 'vs Lines', 'engine-edges': 'vs DK',
   bankroll: 'Bankroll',
   events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV',
@@ -18687,6 +18837,7 @@ function renderPredictionsHtml(
 
   return `${cSec('predictions', '', '', 'Prop Line Predictions', predCount, predBody, 'margin-bottom:12px')}
     ${cSec('line-accuracy', '', '', 'Predictor vs Posted Lines', '', lineBt, 'margin-bottom:12px')}
+    ${(() => { const ev = engineVsDkHtml(); return cSec('engine-edges', '', '', 'Engine vs DraftKings', `<span style="font-size:10px;color:var(--text-muted)">${ev.n} DK-priced lines${ev.hot ? ` · <b style="color:var(--green)">${ev.hot} with +5 pts</b>` : ''} · 🎲 engine against the de-vigged price</span>`, ev.html, 'margin-bottom:12px'); })()}
     ${cSec('learning', '', '', 'Learning Summary', learnCount, learnBody, 'margin-bottom:12px')}`;
 }
 
