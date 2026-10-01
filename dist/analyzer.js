@@ -21480,7 +21480,9 @@ async function renderArchivePanel(container) {
         const dims = [
             { id: 'stat', title: 'STAT', note: 'the stat you bet', key: l => l.source, label: k => (EFFECTIVE_LEAN_STAT_LABEL[k] || k.toUpperCase()) },
             { id: 'side', title: 'SIDE', note: 'over or under', key: l => l.dir === 'OVER' ? 'over' : 'under', label: k => k === 'over' ? '▲ OVER' : '▼ UNDER', order: ['over', 'under'] },
-            { id: 'book', title: 'BOOK', note: 'where you placed it', key: l => l.book || '—', label: k => k },
+            // Keyed by the ledger's book class so "DK" and "DK Sportsbook" (two labels the
+            // same book was recorded under) are one bucket, as in the ledger's BY BOOK row.
+            { id: 'book', title: 'BOOK', note: 'where you placed it', key: l => l.bk || l.book || '—', label: k => ({ 'bk-p6': 'Pick6', 'bk-ud': 'Underdog', 'bk-pp': 'PrizePicks', 'bk-betr': 'Betr', 'bk-dk': 'DraftKings' }[k] || k) },
             { id: 'conf', title: 'BOARD CONFIDENCE', note: "the board's displayed confidence on your side when it was snapshotted", key: l => l.board === 'against' ? 'against' : l.board == null ? 'off' : l.boardConf == null ? 'with' : l.boardConf >= 72 ? 'high' : l.boardConf >= 58 ? 'med' : 'low',
                 label: k => ({ high: 'HIGH ≥72%', med: 'MED 58–71%', low: 'LOW <58%', with: 'with board · no %', against: 'against the board', off: 'board had no lean' }[k] || k), order: ['high', 'med', 'low', 'with', 'against', 'off'] },
             { id: 'timing', title: 'WHEN PLACED', note: 'how long before the card', key: l => l.timingLabel || null, label: k => k.toLowerCase() },
@@ -21503,8 +21505,10 @@ async function renderArchivePanel(container) {
                     a.money += l.money;
                     a.staked++;
                 }
+                // Capped at ±100% of the line per leg: on a 0.5 line one takedown is
+                // +100% and three are +500%, which would swamp every other leg's average.
                 if (l.margin != null && l.line) {
-                    a.mPct += l.margin / l.line;
+                    a.mPct += Math.max(-1, Math.min(1, l.margin / l.line));
                     a.mN++;
                 }
                 m.set(k, a);
@@ -21517,7 +21521,7 @@ async function renderArchivePanel(container) {
                 const r = a.hit / a.n;
                 const cls = a.n < 5 ? ' thin' : k === best ? ' best' : k === worst ? ' worst' : '';
                 const mp = a.mN ? Math.round((a.mPct / a.mN) * 100) : null;
-                return `<div class="sbk-row${cls}" title="${a.label}: ${a.hit} of ${a.n} legs hit (${Math.round(r * 100)}%)${a.n < 5 ? ' — under 5 legs, too few to read' : ''}. ${a.staked ? `Money on the ${a.staked} leg${a.staked === 1 ? '' : 's'} with a recorded stake: ${money(a.money)}.` : 'No leg here has its own recorded stake.'}${mp != null ? ` Average result against your line: ${mp >= 0 ? '+' : ''}${mp}% of the line.` : ''}">
+                return `<div class="sbk-row${cls}" title="${a.label}: ${a.hit} of ${a.n} legs hit (${Math.round(r * 100)}%)${a.n < 5 ? ' — under 5 legs, too few to read' : ''}. ${a.staked ? `Money on the ${a.staked} leg${a.staked === 1 ? '' : 's'} with a recorded stake: ${money(a.money)}.` : 'No leg here has its own recorded stake.'}${mp != null ? ` Average result against your line: ${mp >= 0 ? '+' : ''}${mp}% of the line (each leg capped at ±100%, so small lines like TD 0.5 cannot swamp it).` : ''}">
           <span class="sbk-l">${a.label}</span>
           <span class="sbk-n">${a.hit}/${a.n}</span>
           <span class="sbk-bar" style="--r:${r.toFixed(3)};--t:${totRate.toFixed(3)}"><i></i></span>
