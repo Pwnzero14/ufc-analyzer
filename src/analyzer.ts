@@ -12330,8 +12330,11 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
             if (band) parts.push(bit(`line ${band}`, by.get(`fpband|${band}`), `Your FP OVERs on a line ${band}`));
             const f = allFighters.find(x => areSameFighter(x.name, p.name));
             const ftLines = f ? [f.line_ud_ft, f.line_pp_ft, f.line_p6_ft, f.line_betr_ft, f.line_dk_ft].filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0) : [];
-            const ft = ftLines.length ? Math.min(...ftLines) : null;
-            if (ft != null && ft <= 9.5) parts.push(`<span class="bps-ck bad" title="The books price this fight to end around ${ft} minutes. An FP OVER needs time: early finishes are the most common way an FP OVER misses.">⚠ short fight · FT ${ft}</span>`);
+            // The HIGHEST posted FT line: the warning fires only when every book
+            // prices the fight short (PrizePicks posts a lower FT line than
+            // Underdog on the same fight, and the lowest overstated it).
+            const ft = ftLines.length ? Math.max(...ftLines) : null;
+            if (ft != null && ft <= 9.5) parts.push(`<span class="bps-ck bad" title="Every book posting fight time prices this fight at ${ft} minutes or less (${ftLines.join(' / ')}). An FP OVER needs time: early finishes are the most common way an FP OVER misses.">⚠ short fight · FT ≤ ${ft}</span>`);
           }
           const body = parts.filter(Boolean).join('');
           return body ? `<div class="bps-check">${body}</div>` : '';
