@@ -44,6 +44,62 @@ export function lenFromLadder(reach, pDecision, maxRounds) {
     pts.push({ t: maxMin, p: pDecision, dec: true });
     return normalise({ maxMin, pts, source: 'dk-ladder' });
 }
+/** GLOW-UP 518 — every DK fight-length market at once. `anchors` are points on
+ *  the survival curve: P(fight still going at t minutes) — start-round N at
+ *  t = 5(N−1), Total Rounds over N.5 at t = 5·N.5 — plus P(decision) at full
+ *  length. Made monotone, then the finish mass between neighbouring anchors is
+ *  spread over that stretch: by DK's Time-of-Finish shape when it is posted,
+ *  evenly otherwise. */
+export function lenFromSurvival(anchors, pDecision, maxRounds, shape) {
+    const maxMin = maxRounds * 5;
+    const pts0 = anchors.filter(a => a.t > 0 && a.t < maxMin && Number.isFinite(a.s)).sort((a, b) => a.t - b.t);
+    // Average anchors that share a time (two books' worth of the same point).
+    const merged = [];
+    for (const a of pts0) {
+        const last = merged[merged.length - 1];
+        if (last && Math.abs(last.t - a.t) < 1e-6)
+            last.s = (last.s + a.s) / 2;
+        else
+            merged.push({ ...a });
+    }
+    const curve = [{ t: 0, s: 1 }, ...merged, { t: maxMin, s: pDecision }];
+    // Pool-adjacent-violators: a survival curve can only fall.
+    const blocks = curve.map(c => ({ ts: [c.t], s: c.s, w: 1 }));
+    for (let i = 1; i < blocks.length; i++) {
+        let j = i;
+        while (j > 0 && blocks[j].s > blocks[j - 1].s) {
+            const a = blocks[j - 1], b = blocks[j];
+            blocks.splice(j - 1, 2, { ts: [...a.ts, ...b.ts], s: (a.s * a.w + b.s * b.w) / (a.w + b.w), w: a.w + b.w });
+            j--;
+        }
+        i = j;
+    }
+    const mono = [];
+    for (const b of blocks)
+        for (const t of b.ts)
+            mono.push({ t, s: b.s });
+    mono[0].s = 1;
+    const dec = Math.max(0, Math.min(mono[mono.length - 1].s, pDecision));
+    const pts = [];
+    for (let i = 0; i < mono.length - 1; i++) {
+        const t0 = mono[i].t, t1 = mono[i + 1].t;
+        const mass = Math.max(0, mono[i].s - (i + 1 === mono.length - 1 ? dec : mono[i + 1].s));
+        if (!(mass > 0) || !(t1 > t0))
+            continue;
+        const steps = Math.max(1, Math.round((t1 - t0) * 2));
+        const ws = [];
+        for (let k = 0; k < steps; k++) {
+            const tm = t0 + (k + 0.5) * (t1 - t0) / steps;
+            const b = shape?.find(x => tm >= x.start && tm < x.start + 1);
+            ws.push(shape && shape.length ? Math.max(1e-4, b?.p ?? 1e-4) : 1);
+        }
+        const wSum = ws.reduce((a, x) => a + x, 0);
+        for (let k = 0; k < steps; k++)
+            pts.push({ t: t0 + (k + 0.5) * (t1 - t0) / steps, p: mass * ws[k] / wSum, dec: false });
+    }
+    pts.push({ t: maxMin, p: dec, dec: true });
+    return normalise({ maxMin, pts, source: 'dk-markets' });
+}
 /** Fallback: both fighters' past fight lengths, pooled. A fight that ran its full
  *  scheduled length counts as a decision at this card's full length. */
 export function lenFromHistory(minutes, maxRounds) {
@@ -60,7 +116,24 @@ function normalise(d) {
 }
 export const expectedMinutes = (d) => d.pts.reduce((a, x) => a + x.p * x.t, 0);
 export const pDecisionOf = (d) => d.pts.filter(x => x.dec).reduce((a, x) => a + x.p, 0);
-export const DEFAULT_TUNE = { halfLife: Infinity, oppExp: 0.5, shrinkK: 3 };
+export const DEFAULT_TUNE = { halfLife: Infinity, oppExp: 0.5, shrinkK: 3, r1Split: 0, standAdj: 0 };
+/** GLOW-UP 520 — how much of THIS fight should be spent in control (either way)
+ *  against how much of this fighter's past fights were. Both fighters' own
+ *  control rates set this fight's expectation; his record (his control plus
+ *  control against him) sets his baseline. More standing time = more striking
+ *  minutes. Bounded 0.8–1.25. */
+export function standingFactor(own, oppOwn) {
+    const tm = (xs) => xs.reduce((a, x) => a + mins(x.timeSecs), 0);
+    const o = own.filter(x => mins(x.timeSecs) > 0);
+    const p = (oppOwn || []).filter(x => mins(x.timeSecs) > 0);
+    if (o.length < 3 || p.length < 3)
+        return 1;
+    const ownMin = tm(o), oppMin = tm(p);
+    const histShare = o.reduce((a, x) => a + (Number(x.ctrlSecs) || 0) + (Number(x.oppStats?.ctrlSecs) || 0), 0) / 60 / ownMin;
+    const expShare = (o.reduce((a, x) => a + (Number(x.ctrlSecs) || 0), 0) / 60 / ownMin) + (p.reduce((a, x) => a + (Number(x.ctrlSecs) || 0), 0) / 60 / oppMin);
+    const f = (1 - Math.min(0.9, expShare)) / Math.max(0.1, 1 - Math.min(0.9, histShare));
+    return Math.max(0.8, Math.min(1.25, f));
+}
 /** Shrunk per-minute rate: the fighter's total over total minutes, with `k`
  *  average-length fights of league pace mixed in so a thin record cannot claim
  *  its extremes. cv from the spread of single-fight paces, shrunk toward 0.45. */
@@ -82,7 +155,7 @@ const mins = (secs) => (Number(secs) > 0 ? Number(secs) / 60 : 0);
 /** The fighter's own rates, adjusted by what this opponent allows: the
  *  opponent's allowed pace relative to the league, square-rooted (half the
  *  opponent's effect — both records are noisy). */
-export function ratesFor(hist, oppAllowed, league, tune = DEFAULT_TUNE) {
+export function ratesFor(hist, oppAllowed, league, tune = DEFAULT_TUNE, oppOwn = null) {
     const dOf = (x) => { const t = Date.parse(String(x.date ?? '').replace(/\./g, '')); return Number.isFinite(t) ? t : 0; };
     // Newest first, so index = fights ago for the recency weight.
     const h = hist.filter(x => mins(x.timeSecs) > 0).slice().sort((a, b) => dOf(b) - dOf(a));
@@ -90,6 +163,9 @@ export function ratesFor(hist, oppAllowed, league, tune = DEFAULT_TUNE) {
     const K = tune.shrinkK;
     const ss = shrunkRate(h.map((x, i) => ({ v: Number(x.sigStr) || 0, min: mins(x.timeSecs), w: wOf(i) })), league.ss, K);
     const ssR1 = shrunkRate(h.map((x, i) => ({ x, i })).filter(o => o.x.sigStrR1 != null).map(o => ({ v: Number(o.x.sigStrR1) || 0, min: Math.min(5, mins(o.x.timeSecs)), w: wOf(o.i) })), league.ssR1, K, 5);
+    // 520 — pace AFTER round 1 (total minus round 1, over the minutes past 5).
+    const lateS = h.map((x, i) => ({ x, i })).filter(o => o.x.sigStrR1 != null && mins(o.x.timeSecs) > 6).map(o => ({ v: Math.max(0, (Number(o.x.sigStr) || 0) - (Number(o.x.sigStrR1) || 0)), min: mins(o.x.timeSecs) - 5, w: wOf(o.i) }));
+    const ssLate = lateS.length >= 2 ? shrunkRate(lateS, league.ss, K) : { ...ss };
     const td = shrunkRate(h.map(x => ({ v: Number(x.td) || 0, min: mins(x.timeSecs) })), league.td);
     const kd = shrunkRate(h.map(x => ({ v: Number(x.kd) || 0, min: mins(x.timeSecs) })), league.kd, 5);
     const totMin = h.reduce((a, x) => a + mins(x.timeSecs), 0) || 1;
@@ -102,18 +178,32 @@ export function ratesFor(hist, oppAllowed, league, tune = DEFAULT_TUNE) {
         const adj = (r, allowed, lg) => (lg > 0 && allowed.n >= 2 ? { ...r, perMin: r.perMin * Math.pow(allowed.perMin / lg, tune.oppExp) } : r);
         Object.assign(ss, adj(ss, shrunkRate(o.map(x => ({ v: Number(x.sigStr) || 0, min: om(x) })), league.ss), league.ss));
         Object.assign(ssR1, adj(ssR1, shrunkRate(o.filter(x => x.sigStrR1 != null).map(x => ({ v: Number(x.sigStrR1) || 0, min: Math.min(5, om(x)) })), league.ssR1, 3, 5), league.ssR1));
+        Object.assign(ssLate, adj(ssLate, shrunkRate(o.map(x => ({ v: Number(x.sigStr) || 0, min: om(x) })), league.ss), league.ss));
         Object.assign(td, adj(td, shrunkRate(o.map(x => ({ v: Number(x.td) || 0, min: om(x) })), league.td), league.td));
         Object.assign(kd, adj(kd, shrunkRate(o.map(x => ({ v: Number(x.kd) || 0, min: om(x) })), league.kd, 5), league.kd));
     }
-    return { ss, ssR1, td, kd, ctrlSecPerMin, nonSigPerMin, subPerMin };
+    if (tune.standAdj) {
+        const sf = standingFactor(h, oppOwn);
+        for (const r of [ss, ssR1, ssLate])
+            r.perMin *= sf;
+    }
+    return { ss, ssR1, ssLate, td, kd, ctrlSecPerMin, nonSigPerMin, subPerMin };
 }
 // ── probabilities ───────────────────────────────────────────────────────────
 /** P(count > line) for a volume stat, mixed over the length distribution.
  *  Mean pace·t; variance = Poisson noise + (cv·mean)² pace uncertainty. */
-export function probOverVolume(d, r, line, r1 = false, sdMul = 1) {
+export function probOverVolume(d, r, line, r1 = false, sdMul = 1, late) {
     let p = 0, mean = 0;
     const cut = Math.floor(line) + 0.5; // a .5 line: over means ≥ ceil(line)
     for (const x of d.pts) {
+        if (late && !r1) {
+            // 520 — round 1 at the round-1 pace (r), the rest at the later pace.
+            const m1 = r.perMin * Math.min(5, x.t), m2 = late.perMin * Math.max(0, x.t - 5), m = m1 + m2;
+            mean += x.p * m;
+            const sd = (Math.sqrt(m + (r.cv * m1) ** 2 + (late.cv * m2) ** 2 + r.cv * m1 * late.cv * m2) || 1e-6) * sdMul;
+            p += x.p * (1 - normCdf((cut - m) / sd));
+            continue;
+        }
         const t = r1 ? Math.min(5, x.t) : x.t;
         const m = r.perMin * t;
         mean += x.p * m;

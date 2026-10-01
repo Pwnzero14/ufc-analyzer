@@ -28,7 +28,7 @@ import type { HistoricalScoringPlatform } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import type { VenueFactorEntry } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
-import { lenFromMinuteBuckets, lenFromLadder, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE } from './analyzer/prob-engine.js';
+import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE } from './analyzer/prob-engine.js';
 import type { LenDist, League, Rate, FighterRates, JointLeg, EngineTune } from './analyzer/prob-engine.js';
 import {
   styleMatchupEdge,
@@ -335,6 +335,8 @@ let fightOddsMoneylineByName: Record<string, number> = {};
 // { name: { "2": {yes,no}, "3": {...}, ... } } in American odds. Feeds the FT
 // lean's market-implied finish-timing prior (see marketFtUnderProb).
 let dkRoundStartByName: Record<string, Record<string, { yes: number | null; no: number | null }>> = {};
+// GLOW-UP 518 — DK Total Rounds O/U per fighter: { "1.5": { over, under } } (American).
+let dkTotalRoundsByName: Record<string, Record<string, { over: number | null; under: number | null }>> = {};
 // DK "Fight to Go the Distance" Yes/No by normalized fighter name (American odds).
 // De-vigged Yes = P(decision); lets the FT prior price final-round lines.
 let dkDistanceByName: Record<string, { yes: number | null; no: number | null }> = {};
@@ -7007,6 +7009,23 @@ function resolveRoundStartFromMap(name: string): Record<string, { yes: number | 
   return null;
 }
 
+/** GLOW-UP 518 — de-vigged P(fight goes OVER N.5 rounds) for each posted total. */
+function resolveTotalRoundsFromMap(name: string): Array<{ line: number; pOver: number }> {
+  const normalized = normalizeName(name);
+  if (!normalized) return [];
+  let t = dkTotalRoundsByName[normalized];
+  if (!t) for (const [k, v] of Object.entries(dkTotalRoundsByName)) { if (namesMatch(k, normalized)) { t = v; break; } }
+  if (!t) return [];
+  const out: Array<{ line: number; pOver: number }> = [];
+  for (const [ln, pr] of Object.entries(t)) {
+    const o = americanToImplied(pr?.over ?? null), u = americanToImplied(pr?.under ?? null);
+    const line = Number(ln);
+    if (o == null || u == null || !(o + u > 0) || !Number.isFinite(line)) continue;
+    out.push({ line, pOver: o / (o + u) });
+  }
+  return out.sort((a, b) => a.line - b.line);
+}
+
 // De-vigged P(fight goes to DECISION) from DK's "Fight to Go the Distance" market.
 function resolveDistanceDecisionProb(name: string): number | null {
   const normalized = normalizeName(name);
@@ -7147,8 +7166,17 @@ function fightLengthDist(name: string, oppName: string | null, oppDb: FighterDB 
   const rounds = getScheduledRoundsContext(name).rounds || 3;
   const pDec = resolveDistanceDecisionProb(name);
   const shape = finishHistogramConditional(name);
-  if (shape && pDec != null) return lenFromMinuteBuckets(shape, pDec, rounds);
   const ladder = resolveRoundStartFromMap(name);
+  // 518 — start-round ladder, Total Rounds O/U and the distance market together:
+  // each is a point on P(fight still going at t), pinned in one curve.
+  const totals = resolveTotalRoundsFromMap(name);
+  if (pDec != null && (totals.length || ladder)) {
+    const anchors: Array<{ t: number; s: number }> = [];
+    if (ladder) for (let r = 2; r <= rounds; r++) { const v = devigReachRound(ladder[String(r)]); if (v != null) anchors.push({ t: (r - 1) * 5, s: v }); }
+    for (const tl of totals) if (tl.line * 5 < rounds * 5) anchors.push({ t: tl.line * 5, s: tl.pOver });
+    if (anchors.length) return lenFromSurvival(anchors, pDec, rounds, shape);
+  }
+  if (shape && pDec != null) return lenFromMinuteBuckets(shape, pDec, rounds);
   if (ladder && pDec != null) {
     const reach: number[] = [1];
     for (let r = 2; r <= rounds; r++) {
@@ -7180,7 +7208,7 @@ function leagueRates(): League {
 }
 /** The second-opinion panel: every posted SS / R1 SS / TD / KD / FP line with the
  *  model's P(over), plus TD and KD P(≥1)/P(≥2). Display only. */
-type PeRow = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string; at?: (scale: number) => number; atS?: (scale: number, sd: number) => number; spread?: number; raw?: number; trusted?: boolean | null; rawMean?: number; mixSide?: 'over' | 'under'; mixExp?: number; mixHit?: number; mixN?: number };
+type PeRow = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string; at?: (scale: number) => number; atS?: (scale: number, sd: number) => number; spread?: number; raw?: number; trusted?: boolean | null; rawMean?: number; hx?: number; histN?: number; histHits?: number; mixSide?: 'over' | 'under'; mixExp?: number; mixHit?: number; mixN?: number };
 const peScale = (x: Rate, k: number): Rate => (k === 1 ? x : { ...x, perMin: x.perMin * k });
 // 511b — the pace multiplier at which the model's own P(over) equals the
 // calibrated chance, so the shown expectation agrees with the read.
@@ -7199,9 +7227,13 @@ function engineModel(f: AnalyzerFighter, opp: AnalyzerFighter | null, withFp = t
   if (!d) return null;
   // 516 — each stat's pace built with the settings its backtest tuning chose.
   const rateArgs = [db.history, opp?.db?.oppHistory ?? null, leagueRates()] as const;
+  const oppOwnH = opp?.db?.history ?? null;
   const rBase = ratesFor(...rateArgs);
-  const r: FighterRates = { ...rBase, ss: ratesFor(...rateArgs, peTuneOf('SS')).ss, ssR1: ratesFor(...rateArgs, peTuneOf('R1 SS')).ssR1 };
-  const rFp = ratesFor(...rateArgs, peTuneOf('FP'));
+  const tSS = peTuneOf('SS');
+  const rSS = ratesFor(...rateArgs, tSS, oppOwnH);
+  const r: FighterRates = { ...rBase, ss: rSS.ss, ssLate: rSS.ssLate, ssR1: ratesFor(...rateArgs, peTuneOf('R1 SS'), oppOwnH).ssR1 };
+  const ssSplitR1 = tSS.r1Split ? rSS.ssR1 : null;
+  const rFp = ratesFor(...rateArgs, peTuneOf('FP'), oppOwnH);
   const pct = (p: number): string => `${Math.round(p * 100)}%`;
   const fmt = (v: number): string => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
   type Row = PeRow;
@@ -7211,7 +7243,7 @@ function engineModel(f: AnalyzerFighter, opp: AnalyzerFighter | null, withFp = t
     for (const [bk, v] of entries) if (typeof v === 'number' && Number.isFinite(v) && v > 0) by.set(v, [...(by.get(v) || []), bk]);
     for (const [line, books] of [...by.entries()].sort((a, b) => a[0] - b[0])) { const c = calc(line); rows.push({ market, books, line, mean: c.mean, pOver: c.pOver, note, at: k => calc(line, k).pOver, atS: (k, sd) => calc(line, k, sd).pOver }); }
   };
-  addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1, sd = 1) => probOverVolume(d, peScale(r.ss, k), line, false, sd));
+  addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1, sd = 1) => (ssSplitR1 ? probOverVolume(d, peScale(ssSplitR1, k), line, false, sd, peScale(r.ssLate, k)) : probOverVolume(d, peScale(r.ss, k), line, false, sd)));
   addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1, sd = 1) => probOverVolume(d, peScale(r.ssR1, k), line, true, sd));
   addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.td, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
   addLines('KD', [['PP', f.line_pp_kd]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.kd, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
@@ -7233,7 +7265,21 @@ function engineModel(f: AnalyzerFighter, opp: AnalyzerFighter | null, withFp = t
   }
   void loadPeCalib();
   // 511 — calibrated chances (when the backtest has fitted this stat) and trust.
+  void loadPeHist();
   for (const x of rows) {
+    // 519 — the fighter's record at similar lines (before today).
+    const hf = histFeature(_peHistIdx, f.name, x.market, x.line, Date.now());
+    x.hx = hf.x; x.histN = hf.n; x.histHits = hf.hits;
+    const hcal = _peCalib?.[x.market];
+    if (hcal?.kind === 'hist' && hcal.hb != null && hcal.hc != null && hcal.ha != null) {
+      x.raw = x.pOver; x.rawMean = x.mean; x.trusted = peTrusted(hcal);
+      if (x.trusted) {
+        x.pOver = sigmoid(hcal.ha + hcal.hb * logit(x.pOver) + hcal.hc * hf.x);
+        if (x.at) x.mean *= peSolveScale(x.at, x.pOver);
+        else if (x.spread) x.mean = x.line + Math.max(1, x.spread) * invNorm(Math.min(0.99, Math.max(0.01, x.pOver)));
+      }
+      continue;
+    }
     // 514 — structural correction: re-price the line at the corrected pace and
     // spread, so each fighter keeps his own distance from the line.
     const sc = _peCalib?.[x.market];
@@ -7260,10 +7306,15 @@ function engineModel(f: AnalyzerFighter, opp: AnalyzerFighter | null, withFp = t
     const c = _peCalib?.[x.market];
     if (c?.tau == null) continue;
     const raw = x.raw ?? x.pOver;
-    x.mixSide = raw > c.tau ? 'over' : 'under';
+    // 519 — with the history input on, the side comes from the combined score;
+    // pNeutral is the engine chance at which this fighter's score sits exactly
+    // on the cutoff, so the shown projection still lands on the read's side.
+    const histMode = c.mixMode === 'hist' && c.tauS != null && c.hb != null && c.hc != null && Math.abs(c.hb) > 0.02;
+    const pNeutral = histMode ? sigmoid((c.tauS! - c.hc! * (x.hx ?? 0)) / c.hb!) : c.tau;
+    x.mixSide = histMode ? (c.hb! * logit(raw) + c.hc! * (x.hx ?? 0) > c.tauS! ? 'over' : 'under') : (raw > c.tau ? 'over' : 'under');
     try {
-      if (x.at) x.mixExp = x.line / peSolveScale(x.at, Math.min(0.97, Math.max(0.03, c.tau)));
-      else if (x.spread) x.mixExp = x.line + Math.max(1, x.spread) * (invNorm(Math.min(0.99, Math.max(0.01, raw))) - invNorm(Math.min(0.99, Math.max(0.01, c.tau))));
+      if (x.at) x.mixExp = x.line / peSolveScale(x.at, Math.min(0.97, Math.max(0.03, pNeutral)));
+      else if (x.spread) x.mixExp = x.line + Math.max(1, x.spread) * (invNorm(Math.min(0.99, Math.max(0.01, raw))) - invNorm(Math.min(0.99, Math.max(0.01, pNeutral))));
     } catch { /* keep the engine's own number */ }
     if (x.mixExp != null && (x.mixSide === 'over') !== (x.mixExp > x.line)) x.mixExp = undefined;
     if (c.mix) { const n = x.mixSide === 'over' ? c.mix.oN : c.mix.uN; const h = x.mixSide === 'over' ? c.mix.oH : c.mix.uH; if (n) { x.mixN = n; x.mixHit = h / n; } }
@@ -7284,7 +7335,7 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
   const tdExp = tdC.trusted != null ? tdNo.mean * solveScale(k => probAtLeastCount(d, sc(r.td, k), 1).p, tdC.p) : tdNo.mean;
   const kdExp = kdC.trusted != null ? kd1.mean * solveScale(k => probAtLeastCount(d, sc(r.kd, k), 1).p, kdC.p) : kd1.mean;
   const anyCal = !!_peCalib && Object.keys(_peCalib).length > 0;
-  const srcLabel = d.source === 'dk-minute' ? 'DK time-of-finish market' : d.source === 'dk-ladder' ? 'DK round ladder + distance' : "both fighters' fight lengths (no DK market)";
+  const srcLabel = d.source === 'dk-markets' ? (() => { const parts: string[] = []; if (resolveRoundStartFromMap(f.name)) parts.push('start-round'); const tl = resolveTotalRoundsFromMap(f.name); if (tl.length) parts.push(`total rounds ${tl.map(x => `${x.line} (${Math.round(x.pOver * 100)}% over)`).join(', ')}`); parts.push('distance'); if (finishHistogramConditional(f.name)) parts.push('time-of-finish shape'); return `DK ${parts.join(' + ')}`; })() : d.source === 'dk-minute' ? 'DK time-of-finish market' : d.source === 'dk-ladder' ? 'DK round ladder + distance' : "both fighters' fight lengths (no DK market)";
   const body = rows.map(x => {
     const tr = (x as Row & { trusted?: boolean | null }).trusted;
     const raw = (x as Row & { raw?: number }).raw ?? x.pOver;
@@ -7298,7 +7349,7 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
     // engine's raw number (which runs high on SS / FP) is named as raw.
     const rawExp = x.rawMean ?? x.mean;
     const expTip = x.mixSide && x.mixExp != null
-      ? `Leans ${lean.toUpperCase()}: expects ${fmt(shownMean)}${x.market === 'FP' ? ' (median)' : ''} against the ${x.line} line, after removing the engine's usual ${x.market} bias — its raw number is ${fmt(rawExp)}, but on settled lines the engine runs ${rawExp > shownMean ? 'high' : 'low'} by about that much${x.mixHit != null ? `. ${x.market} ${lean}s called this way hit ${pct(x.mixHit)} of ${x.mixN} held-out lines` : ''}`
+      ? `Leans ${lean.toUpperCase()}: expects ${fmt(shownMean)}${x.market === 'FP' ? ' (median)' : ''} against the ${x.line} line, after removing the engine's usual ${x.market} bias — its raw number is ${fmt(rawExp)}, but on settled lines the engine runs ${rawExp > shownMean ? 'high' : 'low'} by about that much${x.histN ? `. His record at similar lines (±20%): ${x.histHits}/${x.histN} over${_peCalib?.[x.market]?.mixMode === 'hist' ? ' — counted in this read' : ' — not used for this stat (did not help in the backtest)'}` : ''}${x.mixHit != null ? `. ${x.market} ${lean}s called this way hit ${pct(x.mixHit)} of ${x.mixN} held-out lines` : ''}`
       : `${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance · ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}${x.rawMean != null && Math.abs(x.rawMean - x.mean) > 0.05 ? ` after calibration (raw ${fmt(x.rawMean)})` : ''}`;
     return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}${expTip}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
       <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${expTip}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(shownMean)}</i></span><span class="pe-mean" title="${x.mixSide && x.mixHit != null ? `How often ${x.market} ${lean} calls like this hit in the Engine Backtest (held-out)` : `Chance of the ${lean || 'over'} side`}">${x.mixSide && x.mixHit != null ? pct(x.mixHit) : pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
@@ -7390,12 +7441,12 @@ function engineVsDkHtml(): { n: number; hot: number; html: string } {
 // lengths, every fight is treated as 3 rounds, and FP's win probability is a
 // log5 of the two prior win rates — the backtest is a floor on the live engine.
 type BtBin = { n: number; pSum: number; over: number };
-type BtCal = { a: number; b: number; skill: number; edge?: number; base?: number; tau?: number; mix?: PeMix; tune?: EngineTune; fwd?: number | null; fwdDefault?: number | null; reads: number; readHits: number; readPSum: number; bins: BtBin[]; kind?: 'platt' | 'struct'; k?: number; s?: number; skillPlatt?: number; skillStruct?: number };
+type BtCal = { a: number; b: number; skill: number; edge?: number; base?: number; tau?: number; mix?: PeMix; hist?: PeHistFit & { skillHist: number; mixAccRaw: number; mixAccHist: number | null; covered: number }; tune?: EngineTune; fwd?: number | null; fwdDefault?: number | null; reads: number; readHits: number; readPSum: number; bins: BtBin[]; kind?: 'platt' | 'struct' | 'hist'; k?: number; s?: number; skillPlatt?: number; skillStruct?: number };
 // GLOW-UP 514 — what a structural correction needs to re-price one backtest line:
 // the volume model's own pieces (SS / R1 SS) or the FP simulation's centre and spread.
-type StructIng = { kind: 'vol'; d: LenDist; r: Rate; line: number; r1: boolean } | { kind: 'fp'; med: number; spread: number; line: number };
+type StructIng = { kind: 'vol'; d: LenDist; r: Rate; line: number; r1: boolean; late?: Rate } | { kind: 'fp'; med: number; spread: number; line: number };
 function structP(g: StructIng, k: number, sd: number): number {
-  if (g.kind === 'vol') return probOverVolume(g.d, { ...g.r, perMin: g.r.perMin * k }, g.line, g.r1, sd).pOver;
+  if (g.kind === 'vol') return probOverVolume(g.d, { ...g.r, perMin: g.r.perMin * k }, g.line, g.r1, sd, g.late ? { ...g.late, perMin: g.late.perMin * k } : undefined).pOver;
   return 1 - normCdf((g.line - k * g.med) / (sd * Math.max(1, g.spread)));
 }
 const STRUCT_K = Array.from({ length: 33 }, (_, i) => 0.6 + i * 0.025);
@@ -7420,7 +7471,7 @@ function aucOf(pr: Array<[number, number]>): number | null {
   while (i < all.length) { let j = i; while (j + 1 < all.length && all[j + 1][0] === all[i][0]) j++; const avgRank = (i + j) / 2 + 1; for (let t = i; t <= j; t++) if (all[t][1] === 1) rankSum += avgRank; i = j + 1; }
   return (rankSum - pos.length * (pos.length + 1) / 2) / (pos.length * neg.length);
 }
-type BtStat = { stat: string; n: number; brier: number; reads: number; readHits: number; readPSum: number; bins: BtBin[]; pairs?: Array<[number, number]>; ing?: Array<StructIng | null>; cal?: BtCal; auc?: number | null; overRate?: number };
+type BtStat = { stat: string; n: number; brier: number; reads: number; readHits: number; readPSum: number; bins: BtBin[]; pairs?: Array<[number, number]>; ing?: Array<StructIng | null>; hx?: number[]; atArr?: number[]; cal?: BtCal; auc?: number | null; overRate?: number };
 // GLOW-UP 511 — per-stat calibration fitted from the backtest (Platt scaling:
 // q = σ(a + b·logit p)). Measured on held-out lines (2-fold), fitted on all for
 // live use, saved so the panel applies it every session. `skill` is the
@@ -7429,9 +7480,10 @@ const PE_CALIB_KEY = 'prob_engine_calib_v1';
 // 515 — `edge`: held-out Brier improvement over ALWAYS predicting the stat's base
 // over-rate (not over a coin flip: on a stat whose lines go under 58% of the time,
 // "always under" already beats a coin flip with zero information).
-type PeCalib = Record<string, { a: number; b: number; skill: number; n: number; ran: number; kind?: 'platt' | 'struct'; k?: number; s?: number; edge?: number; base?: number; auc?: number | null; tune?: { halfLife: number; oppExp: number; shrinkK: number }; fwd?: number | null; tau?: number; mix?: PeMix }>;
+type PeCalib = Record<string, { a: number; b: number; skill: number; n: number; ran: number; kind?: 'platt' | 'struct' | 'hist'; k?: number; s?: number; edge?: number; base?: number; auc?: number | null; tune?: { halfLife: number; oppExp: number; shrinkK: number; r1Split?: number; standAdj?: number }; fwd?: number | null; tau?: number; mix?: PeMix } & Partial<PeHistFit>>;
 // 517 — the side-on-every-line rule's held-out record, per side.
 type PeMix = { oN: number; oH: number; uN: number; uH: number };
+type PeHistFit = { ha: number; hb: number; hc: number; tauS?: number; mixMode?: 'raw' | 'hist' };
 const PE_EDGE_MIN = 0.01;
 // 516 — and, where a forward check exists (tuned on older cards, scored on the
 // newest), it must not lose to the base rate there either.
@@ -7440,7 +7492,7 @@ const peTrusted = (c: { skill: number; edge?: number; fwd?: number | null }): bo
 function peTuneOf(stat: string): EngineTune {
   const t = _peCalib?.[stat]?.tune;
   if (!t) return DEFAULT_TUNE;
-  return { halfLife: t.halfLife < 0 ? Infinity : t.halfLife, oppExp: t.oppExp, shrinkK: t.shrinkK };
+  return { halfLife: t.halfLife < 0 ? Infinity : t.halfLife, oppExp: t.oppExp, shrinkK: t.shrinkK, r1Split: t.r1Split ?? 0, standAdj: t.standAdj ?? 0 };
 }
 let _peCalib: PeCalib | null = null;
 let _peCalibLoaded = false;
@@ -7468,6 +7520,78 @@ function fitPlatt(pairs: Array<[number, number]>): { a: number; b: number } {
     if (Math.abs(da) + Math.abs(db) < 1e-7) break;
   }
   return { a, b };
+}
+// ── GLOW-UP 519 · the fighter's own record at similar lines ────────────────
+// "11/12 over at lines like this" as an engine input: the archive's settled
+// lines for this fighter and stat within ±20% of today's line, BEFORE the card,
+// shrunk toward 45% with 3 phantom lines, as logit distance from 45%.
+const PE_HIST_TYPES: Record<string, string[]> = { 'SS': ['SS'], 'R1 SS': ['SS_R1'], 'TD': ['TD'], 'KD': ['KD'], 'FP': ['Fantasy', 'Fantasy_PP'] };
+type HistIdx = Map<string, PropArchiveRecord[]>;
+function buildHistIdx(rows: PropArchiveRecord[]): HistIdx {
+  const idx: HistIdx = new Map();
+  for (const r of rows) {
+    if (!r || isDismissedRow(r)) continue;
+    const k = (normalizeName(r.fighter) || r.fighter || '').toLowerCase();
+    if (!k) continue;
+    const list = idx.get(k); if (list) list.push(r); else idx.set(k, [r]);
+  }
+  return idx;
+}
+function histFeature(idx: HistIdx | null, fighter: string, stat: string, line: number, beforeMs: number): { x: number; n: number; hits: number } {
+  const types = PE_HIST_TYPES[stat];
+  const list = idx?.get((normalizeName(fighter) || fighter || '').toLowerCase());
+  if (!types || !list || !(line > 0)) return { x: 0, n: 0, hits: 0 };
+  const seen = new Set<string>();
+  let n = 0, hits = 0;
+  for (const r of list) {
+    if (!types.includes(String(r.propType))) continue;
+    const l = Number(r.line), res = Number(r.result), at = Date.parse(String(r.date));
+    if (!Number.isFinite(l) || l <= 0 || !Number.isFinite(res) || res === l || !Number.isFinite(at) || !(at < beforeMs - 86400000)) continue;
+    if (Math.abs(l - line) / line > 0.2) continue;
+    const key = `${String(r.event || '').toLowerCase()}|${String(r.date).slice(0, 10)}|${r.propType}|${l}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    n++; if (res > l) hits++;
+  }
+  const h = (hits + 3 * 0.45) / (n + 3);
+  return { x: n ? logit(h) - logit(0.45) : 0, n, hits };
+}
+/** q = σ(a + b·logit p + c·x), Newton on log-loss, ridge toward (0, 1, 0). */
+function fitPlatt3(rows: Array<[number, number, number]>): { a: number; b: number; c: number } {
+  let a = 0, b = 1, c = 0;
+  const lam = 2;
+  for (let it = 0; it < 40; it++) {
+    const g = [lam * a, lam * (b - 1), lam * c];
+    const H = [[lam, 0, 0], [0, lam, 0], [0, 0, lam]];
+    for (const [p, y, x] of rows) {
+      const z = logit(p), q = sigmoid(a + b * z + c * x), w = q * (1 - q), v = [1, z, x];
+      for (let i = 0; i < 3; i++) { g[i] += (q - y) * v[i]; for (let j = 0; j < 3; j++) H[i][j] += w * v[i] * v[j]; }
+    }
+    // Solve H·d = g (3×3, Gaussian elimination).
+    const M = H.map((row, i) => [...row, g[i]]);
+    for (let col = 0; col < 3; col++) {
+      let piv = col; for (let r = col + 1; r < 3; r++) if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+      [M[col], M[piv]] = [M[piv], M[col]];
+      if (Math.abs(M[col][col]) < 1e-12) return { a, b, c };
+      for (let r = 0; r < 3; r++) if (r !== col) { const f = M[r][col] / M[col][col]; for (let k = col; k < 4; k++) M[r][k] -= f * M[col][k]; }
+    }
+    const d = [M[0][3] / M[0][0], M[1][3] / M[1][1], M[2][3] / M[2][2]];
+    a -= d[0]; b -= d[1]; c -= d[2];
+    if (Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]) < 1e-7) break;
+  }
+  return { a, b, c };
+}
+let _peHistIdx: HistIdx | null = null;
+let _peHistLoaded = false;
+async function loadPeHist(): Promise<void> {
+  if (_peHistLoaded) return;
+  _peHistLoaded = true;
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const rows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY]) ? (payload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
+    _peHistIdx = buildHistIdx(rows);
+    if (allFighters.length) renderFighters();
+  } catch { /* history input stays off */ }
 }
 /** The live panel's view of a raw P(over): calibrated when this stat has been
  *  fitted, and whether that stat earned trust (held-out skill above 0). */
@@ -7503,12 +7627,15 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
   const seen = new Set<string>();
   const fightersUsed = new Set<string>();
   let tested = 0, skipped = 0, considered = 0;
-  type BtCase = { stat: string; own: FightResult[]; oppA: OppFightResult[] | null; d: LenDist; line: number; y: number; at: number; fp?: { pWin: number; koShare: number; plat: HistoricalScoringPlatform; seed: number } };
+  type BtCase = { stat: string; own: FightResult[]; oppA: OppFightResult[] | null; oppOwn: FightResult[] | null; d: LenDist; line: number; y: number; at: number; hx: number; fp?: { pWin: number; koShare: number; plat: HistoricalScoringPlatform; seed: number } };
   const cases: BtCase[] = [];
-  const addPair = (stat: string, p: number, y: number, ing: StructIng | null): void => {
-    const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), pairs: [], ing: [] };
+  const histIdx = buildHistIdx(rows);
+  const addPair = (stat: string, p: number, y: number, ing: StructIng | null, hx: number, atMs: number): void => {
+    const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), pairs: [], ing: [], hx: [], atArr: [] };
     st.pairs!.push([p, y]);
     st.ing!.push(ing);
+    st.hx!.push(hx);
+    st.atArr!.push(atMs);
     st.n++; st.brier += (p - y) ** 2;
     if (p >= 0.56 || p <= 0.44) { st.reads++; const side = p >= 0.56 ? 1 : 0; if (y === side) st.readHits++; st.readPSum += side ? p : 1 - p; }
     const bi = BT_BIN_EDGES.findIndex((e, i) => p >= e && p < BT_BIN_EDGES[i + 1]);
@@ -7537,7 +7664,7 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
     const y = res > line ? 1 : 0;
     if (stat === 'TD' || stat === 'KD') {
       const rates = ratesFor(own as unknown as FightResult[], oppA, league);
-      addPair(stat, probAtLeastCount(d, (stat === 'TD' ? rates.td : rates.kd) as Rate, Math.floor(line) + 1).p, y, null);
+      addPair(stat, probAtLeastCount(d, (stat === 'TD' ? rates.td : rates.kd) as Rate, Math.floor(line) + 1).p, y, null, histFeature(histIdx, r.fighter, stat, line, at).x, at);
     } else {
       let fp: BtCase['fp'];
       if (stat === 'FP') {
@@ -7547,7 +7674,7 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
         const ko = wins.filter(h => /KO|TKO/i.test(h.method)).length, sb = wins.filter(h => /SUB/i.test(h.method)).length;
         fp = { pWin: (a * (1 - b)) / (a * (1 - b) + b * (1 - a)), koShare: (ko + 1.4) / (ko + sb + 2), plat: r.propType === 'Fantasy_PP' ? 'prizepicks' : (['pick6', 'underdog', 'betr'].includes(String(r.platform)) ? String(r.platform) as HistoricalScoringPlatform : 'underdog'), seed: seedOf(dedupe) };
       }
-      cases.push({ stat, own: own as unknown as FightResult[], oppA, d, line, y, at, fp });
+      cases.push({ stat, own: own as unknown as FightResult[], oppA, oppOwn: opp.length ? (opp as unknown as FightResult[]) : null, d, line, y, at, fp, hx: histFeature(histIdx, r.fighter, stat, line, at).x });
     }
     fightersUsed.add(fk);
     tested++;
@@ -7555,7 +7682,8 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
   // 516 — tune how pace is built (recency, opponent strength, shrinkage) for
   // SS and R1 SS on the OLDER 60% of cards, check it forward on the newest 40%.
   const priceCase = (c: BtCase, t: EngineTune): { p: number; ing: StructIng } => {
-    const rates = ratesFor(c.own, c.oppA, league, t);
+    const rates = ratesFor(c.own, c.oppA, league, t, c.oppOwn);
+    if (c.stat === 'SS' && t.r1Split) return { p: probOverVolume(c.d, rates.ssR1, c.line, false, 1, rates.ssLate).pOver, ing: { kind: 'vol', d: c.d, r: rates.ssR1, line: c.line, r1: false, late: rates.ssLate } };
     if (c.stat === 'SS') return { p: probOverVolume(c.d, rates.ss, c.line).pOver, ing: { kind: 'vol', d: c.d, r: rates.ss, line: c.line, r1: false } };
     if (c.stat === 'R1 SS') return { p: probOverVolume(c.d, rates.ssR1, c.line, true).pOver, ing: { kind: 'vol', d: c.d, r: rates.ssR1, line: c.line, r1: true } };
     const sm = simulateFP({ d: c.d, r: rates, pWin: c.fp!.pWin, koShare: c.fp!.koShare, lines: [{ platform: c.fp!.plat, line: c.line }], seed: c.fp!.seed, n: 500 })[0];
@@ -7577,7 +7705,7 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
     return b0 > 0 ? 1 - b / b0 : null;
   };
   const GRID: EngineTune[] = [];
-  for (const halfLife of [Infinity, 8, 4]) for (const oppExp of [0, 0.5, 1]) for (const shrinkK of [1.5, 3, 6]) GRID.push({ halfLife, oppExp, shrinkK });
+  for (const halfLife of [Infinity, 8, 4]) for (const oppExp of [0, 0.5, 1]) for (const shrinkK of [1.5, 3, 6]) for (const r1Split of [0, 1]) for (const standAdj of [0, 1]) GRID.push({ halfLife, oppExp, shrinkK, r1Split, standAdj });
   const tuneInfo: Record<string, { tune: EngineTune; fwd: number | null; fwdDefault: number | null }> = {};
   for (const stat of ['SS', 'R1 SS', 'FP']) {
     const cs = cases.filter(c => c.stat === stat).sort((a, b) => a.at - b.at);
@@ -7586,12 +7714,12 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
     const older = cs.slice(0, cut), newer = cs.slice(cut);
     // FP is a 500-fight simulation per line, so it only tries the default and
     // SS's winner rather than the whole grid.
-    const cands = stat === 'FP' ? [DEFAULT_TUNE, ...(tuneInfo['SS'] ? [tuneInfo['SS'].tune] : [])] : GRID;
+    const cands = stat === 'FP' ? [DEFAULT_TUNE, ...(tuneInfo['SS'] ? [tuneInfo['SS'].tune] : [])] : stat === 'R1 SS' ? GRID.filter(t => !t.r1Split) : GRID;
     let best = DEFAULT_TUNE, bestB = Infinity;
     for (const t of cands) { const b = cvBrier(older.map(c => [priceCase(c, t).p, c.y] as [number, number])); if (b < bestB - 1e-6) { bestB = b; best = t; } }
     const pairsWith = (t: EngineTune, list: BtCase[]): Array<[number, number]> => list.map(c => [priceCase(c, t).p, c.y] as [number, number]);
     tuneInfo[stat] = { tune: best, fwd: fwdEdge(pairsWith(best, older), pairsWith(best, newer)), fwdDefault: best === DEFAULT_TUNE ? null : fwdEdge(pairsWith(DEFAULT_TUNE, older), pairsWith(DEFAULT_TUNE, newer)) };
-    for (const c of cs) { const pc = priceCase(c, best); addPair(stat, pc.p, c.y, pc.ing); }
+    for (const c of cs) { const pc = priceCase(c, best); addPair(stat, pc.p, c.y, pc.ing, c.hx, c.at); }
   }
   const order = ['SS', 'R1 SS', 'TD', 'KD', 'FP'];
   // 511 — calibrate each stat: 2-fold held-out measurement, then fit on all.
@@ -7623,9 +7751,25 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
     const baseR = st.overRate ?? 0.5;
     const baseBrier = Math.max(1e-6, baseR * (1 - baseR));
     const skillPlatt = skillOf(qP), skillStruct = canStruct ? skillOf(qS) : null;
-    const useStruct = skillStruct != null && skillStruct > skillPlatt;
-    const qs = useStruct ? qS : qP;
-    const cal: BtCal = { a: 0, b: 1, skill: useStruct ? skillStruct! : skillPlatt, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), kind: useStruct ? 'struct' : 'platt', skillPlatt, skillStruct: skillStruct ?? undefined };
+    // 519 — third candidate: the fighter's record at similar lines alongside
+    // the engine's chance. Same folds, same held-out scoring.
+    const hxA = st.hx || [];
+    const covered = hxA.filter(v => v !== 0).length;
+    const q3 = new Array<number>(pr.length), sc3 = new Array<number>(pr.length);
+    const fits3: Array<{ a: number; b: number; c: number }> = [];
+    if (covered >= 20) {
+      for (let f = 0; f < 2; f++) {
+        const fit3 = fitPlatt3(folds[1 - f].map(i => [pr[i][0], pr[i][1], hxA[i]] as [number, number, number]));
+        fits3[f] = fit3;
+        for (const i of folds[f]) { sc3[i] = fit3.b * logit(pr[i][0]) + fit3.c * hxA[i]; q3[i] = sigmoid(fit3.a + sc3[i]); }
+      }
+    }
+    const skillHist = fits3.length ? skillOf(q3) : null;
+    const bestOther = Math.max(skillPlatt, skillStruct ?? -Infinity);
+    const useHist = skillHist != null && skillHist > bestOther;
+    const useStruct = !useHist && skillStruct != null && skillStruct > skillPlatt;
+    const qs = useHist ? q3 : useStruct ? qS : qP;
+    const cal: BtCal = { a: 0, b: 1, skill: useHist ? skillHist! : useStruct ? skillStruct! : skillPlatt, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), kind: useHist ? 'hist' : useStruct ? 'struct' : 'platt', skillPlatt, skillStruct: skillStruct ?? undefined };
     pr.forEach(([, y], i) => {
       const q = qs[i];
       if (q >= 0.56 || q <= 0.44) { cal.reads++; const side = q >= 0.56 ? 1 : 0; if (y === side) cal.readHits++; cal.readPSum += side ? q : 1 - q; }
@@ -7642,21 +7786,35 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
     // stat's cutoff, set so the share of overs matches how often its lines go
     // over. Scored held-out per side, so each read can show its real record.
     const quant = (vals: number[], q: number): number => { const v = [...vals].sort((x, z) => x - z); return v[Math.min(v.length - 1, Math.max(0, Math.floor(q * (v.length - 1))))]; };
-    const mix: PeMix = { oN: 0, oH: 0, uN: 0, uH: 0 };
-    for (let f = 0; f < 2; f++) {
-      const tr = folds[1 - f].map(i => pr[i]);
-      const rTr = tr.filter(x => x[1] === 1).length / Math.max(1, tr.length);
-      const tauF = quant(tr.map(x => x[0]), 1 - rTr);
-      for (const i of folds[f]) { const [p0, yy] = pr[i]; if (p0 > tauF) { mix.oN++; if (yy === 1) mix.oH++; } else { mix.uN++; if (yy === 0) mix.uH++; } }
-    }
+    const mixRun = (scoreOf: (i: number, f: number) => number): PeMix => {
+      const m: PeMix = { oN: 0, oH: 0, uN: 0, uH: 0 };
+      for (let f = 0; f < 2; f++) {
+        const tr = folds[1 - f];
+        const rTr = tr.filter(i => pr[i][1] === 1).length / Math.max(1, tr.length);
+        const tauF = quant(tr.map(i => scoreOf(i, f)), 1 - rTr);
+        for (const i of folds[f]) { const yy = pr[i][1]; if (scoreOf(i, f) > tauF) { m.oN++; if (yy === 1) m.oH++; } else { m.uN++; if (yy === 0) m.uH++; } }
+      }
+      return m;
+    };
+    const accOf = (m: PeMix): number => (m.oH + m.uH) / Math.max(1, m.oN + m.uN);
+    const mixRaw = mixRun((i) => pr[i][0]);
+    // The hist score for a TRAINING line uses that fold's fit — fold f's fit
+    // was trained on the other fold, so fold 1-f's own lines score with fits3[1-f].
+    const mixHist = fits3.length ? mixRun((i, f) => { const ft = folds[f].includes(i) ? fits3[f] : fits3[1 - f]; return ft.b * logit(pr[i][0]) + ft.c * hxA[i]; }) : null;
+    const histMix = mixHist != null && accOf(mixHist) > accOf(mixRaw) + 0.005;
+    const mix = histMix ? mixHist! : mixRaw;
     cal.tau = quant(pr.map(x => x[0]), 1 - baseR);
     cal.mix = mix;
+    if (fits3.length) {
+      const all3 = fitPlatt3(pr.map((x, i) => [x[0], x[1], hxA[i]] as [number, number, number]));
+      cal.hist = { ha: all3.a, hb: all3.b, hc: all3.c, tauS: quant(pr.map((x, i) => all3.b * logit(x[0]) + all3.c * hxA[i]), 1 - baseR), mixMode: histMix ? 'hist' : 'raw', skillHist: skillHist!, mixAccRaw: accOf(mixRaw), mixAccHist: mixHist ? accOf(mixHist) : null, covered };
+    }
     const ti = tuneInfo[st.stat];
     cal.tune = ti?.tune; cal.fwd = ti?.fwd ?? null; cal.fwdDefault = ti?.fwdDefault ?? null;
-    calib[st.stat] = { a: allP.a, b: allP.b, skill: cal.skill, n: pr.length, ran, kind: cal.kind, k: cal.k, s: cal.s, edge: cal.edge, base: baseR, auc: st.auc ?? null, tune: ti ? { halfLife: Number.isFinite(ti.tune.halfLife) ? ti.tune.halfLife : -1, oppExp: ti.tune.oppExp, shrinkK: ti.tune.shrinkK } : undefined, fwd: ti?.fwd ?? null, tau: cal.tau, mix };
-    delete st.pairs; delete st.ing;
+    calib[st.stat] = { a: allP.a, b: allP.b, skill: cal.skill, n: pr.length, ran, kind: cal.kind, k: cal.k, s: cal.s, edge: cal.edge, base: baseR, auc: st.auc ?? null, tune: ti ? { halfLife: Number.isFinite(ti.tune.halfLife) ? ti.tune.halfLife : -1, oppExp: ti.tune.oppExp, shrinkK: ti.tune.shrinkK, r1Split: ti.tune.r1Split ?? 0, standAdj: ti.tune.standAdj ?? 0 } : undefined, fwd: ti?.fwd ?? null, tau: cal.tau, mix, ...(cal.hist ? { ha: cal.hist.ha, hb: cal.hist.hb, hc: cal.hist.hc, tauS: cal.hist.tauS, mixMode: cal.hist.mixMode } : {}) };
+    delete st.pairs; delete st.ing; delete st.hx; delete st.atArr;
   }
-  for (const st of stats.values()) { delete st.pairs; delete st.ing; }
+  for (const st of stats.values()) { delete st.pairs; delete st.ing; delete st.hx; delete st.atArr; }
   _peCalib = calib;
   try { await storageSet({ [PE_CALIB_KEY]: calib }); } catch { /* live panel still has it this session */ }
   if (allFighters.length) renderFighters();
@@ -7674,10 +7832,10 @@ function engineBacktestHtml(rep: BtReport | null): string {
     const c = st.cal;
     const edge = c?.edge ?? null;
     const tr = c ? peTrusted(c) : false;
-    const calCell = c ? `<span class="${tr ? 'pos' : (edge ?? 0) < 0 ? 'neg' : ''}" title="Edge over the base rate, measured on lines the correction was NOT fitted on (2-fold): how much better the corrected chances are than ALWAYS saying ${pct(c.base ?? 0.5)} over (this stat's own over-rate). Beating a coin flip is not enough — on a stat that goes under most of the time, 'always under' beats a coin flip with no information at all. TRUSTED needs more than +${(PE_EDGE_MIN * 100).toFixed(0)}%. Against a coin flip it scores ${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}%. ${c.reads ? `Corrected reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No corrected reads.'}">${edge != null ? `${edge >= 0 ? '+' : ''}${(edge * 100).toFixed(1)}%` : `${(c.skill * 100).toFixed(1)}%`} <em class="bt-trust ${tr ? 'yes' : 'no'}">${tr ? 'TRUSTED' : 'NO EDGE'}</em><small class="bt-sub" title="${c.kind === 'struct' ? `Projection scaled ×${c.k?.toFixed(3)} and its spread widened ×${c.s}, then each line re-priced — chosen because it beat the shift-and-stretch correction on held-out lines (${((c.skillStruct ?? 0) * 100).toFixed(1)}% vs ${((c.skillPlatt ?? 0) * 100).toFixed(1)}%).` : `Shift-and-stretch on the chance${c.skillStruct != null ? ` — beat the projection-scaling correction on held-out lines (${((c.skillPlatt ?? 0) * 100).toFixed(1)}% vs ${(c.skillStruct * 100).toFixed(1)}%)` : ''}.`}">${c.kind === 'struct' ? `pace ×${c.k?.toFixed(2)} · spread ×${c.s}` : `shift ${c.a >= 0 ? '+' : ''}${c.a.toFixed(2)} · stretch ×${c.b.toFixed(2)}`}</small>${c.tune ? `<small class="bt-sub" title="Pace settings the backtest chose for this stat on the OLDER 60% of cards (recency half-life in fights, how much of the opponent's allowed rate counts, how many league-average fights are mixed in), then scored FORWARD on the newest 40% against guessing the base rate.${c.fwdDefault != null ? ` The untuned engine scored ${(c.fwdDefault * 100).toFixed(1)}% on the same newest cards.` : ''}">tuned: ${Number.isFinite(c.tune.halfLife) ? `recency ½ per ${c.tune.halfLife} fights` : 'whole record'} · opp ×${c.tune.oppExp} · shrink ${c.tune.shrinkK}${c.fwd != null ? ` · forward <b class="${c.fwd > 0 ? 'pos' : 'neg'}">${c.fwd >= 0 ? '+' : ''}${(c.fwd * 100).toFixed(1)}%</b>` : ''}</small>` : ''}</span>` : '<span title="Under 40 lines — not calibrated">—</span>';
+    const calCell = c ? `<span class="${tr ? 'pos' : (edge ?? 0) < 0 ? 'neg' : ''}" title="Edge over the base rate, measured on lines the correction was NOT fitted on (2-fold): how much better the corrected chances are than ALWAYS saying ${pct(c.base ?? 0.5)} over (this stat's own over-rate). Beating a coin flip is not enough — on a stat that goes under most of the time, 'always under' beats a coin flip with no information at all. TRUSTED needs more than +${(PE_EDGE_MIN * 100).toFixed(0)}%. Against a coin flip it scores ${c.skill >= 0 ? '+' : ''}${(c.skill * 100).toFixed(1)}%. ${c.reads ? `Corrected reads hit ${pct(c.readHits / c.reads)} of ${c.reads}, claiming ${pct(c.readPSum / c.reads)}.` : 'No corrected reads.'}">${edge != null ? `${edge >= 0 ? '+' : ''}${(edge * 100).toFixed(1)}%` : `${(c.skill * 100).toFixed(1)}%`} <em class="bt-trust ${tr ? 'yes' : 'no'}">${tr ? 'TRUSTED' : 'NO EDGE'}</em><small class="bt-sub" title="${c.kind === 'struct' ? `Projection scaled ×${c.k?.toFixed(3)} and its spread widened ×${c.s}, then each line re-priced — chosen because it beat the shift-and-stretch correction on held-out lines (${((c.skillStruct ?? 0) * 100).toFixed(1)}% vs ${((c.skillPlatt ?? 0) * 100).toFixed(1)}%).` : `Shift-and-stretch on the chance${c.skillStruct != null ? ` — beat the projection-scaling correction on held-out lines (${((c.skillPlatt ?? 0) * 100).toFixed(1)}% vs ${(c.skillStruct * 100).toFixed(1)}%)` : ''}.`}">${c.kind === 'struct' ? `pace ×${c.k?.toFixed(2)} · spread ×${c.s}` : `shift ${c.a >= 0 ? '+' : ''}${c.a.toFixed(2)} · stretch ×${c.b.toFixed(2)}`}</small>${c.hist ? `<small class="bt-sub" title="Fighter's own record at similar lines (±20%, before each card) tried as a third input on ${c.hist.covered} lines that had one. Held-out: chance accuracy ${(c.hist.skillHist * 100).toFixed(1)}% vs ${(Math.max(c.skillPlatt ?? -1, c.skillStruct ?? -1) * 100).toFixed(1)}% without; side-on-every-line accuracy ${(c.hist.mixAccRaw * 100).toFixed(1)}% without${c.hist.mixAccHist != null ? ` vs ${(c.hist.mixAccHist * 100).toFixed(1)}% with` : ''}. Weight ${c.hist.hc.toFixed(2)}.">record at similar lines: <b class="${c.hist.mixMode === 'hist' || c.kind === 'hist' ? 'pos' : ''}">${c.hist.mixMode === 'hist' || c.kind === 'hist' ? 'USED' : 'no help'}</b> · weight ${c.hist.hc.toFixed(2)}</small>` : ''}${c.tune ? `<small class="bt-sub" title="Pace settings the backtest chose for this stat on the OLDER 60% of cards (recency half-life in fights, how much of the opponent's allowed rate counts, how many league-average fights are mixed in), then scored FORWARD on the newest 40% against guessing the base rate.${c.fwdDefault != null ? ` The untuned engine scored ${(c.fwdDefault * 100).toFixed(1)}% on the same newest cards.` : ''}">tuned: ${Number.isFinite(c.tune.halfLife) ? `recency ½ per ${c.tune.halfLife} fights` : 'whole record'} · opp ×${c.tune.oppExp} · shrink ${c.tune.shrinkK}${c.tune.r1Split ? ' · R1 + later split' : ''}${c.tune.standAdj ? ' · standing-time adj' : ''}${c.fwd != null ? ` · forward <b class="${c.fwd > 0 ? 'pos' : 'neg'}">${c.fwd >= 0 ? '+' : ''}${(c.fwd * 100).toFixed(1)}%</b>` : ''}</small>` : ''}</span>` : '<span title="Under 40 lines — not calibrated">—</span>';
     const calReads = c && c.reads ? `<b class="${c.readHits / c.reads >= 0.55 ? 'pos' : c.readHits / c.reads < 0.5 ? 'neg' : ''}">${pct(c.readHits / c.reads)}</b> of ${c.reads} <i>claimed ${pct(c.readPSum / c.reads)}</i>` : '—';
     const calBins = c ? c.bins.map((b, i) => b.n ? `<span class="bt-bin" title="After calibration the engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} on ${b.n} held-out lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('') : '';
-    return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}${c?.mix && c.mix.oN + c.mix.uN ? `<small class="bt-sub" title="Side-on-every-line rule (what the live panel reads): over when the engine's own chance clears ${pct(c.tau ?? 0.5)}, under otherwise — held-out hit rate per side.">every line: <b class="${c.mix.oN && c.mix.oH / c.mix.oN >= 0.5 ? 'pos' : 'neg'}">▲ ${c.mix.oN ? pct(c.mix.oH / c.mix.oN) : '—'}</b> of ${c.mix.oN} · <b class="${c.mix.uN && c.mix.uH / c.mix.uN >= 0.5 ? 'pos' : 'neg'}">▼ ${c.mix.uN ? pct(c.mix.uH / c.mix.uN) : '—'}</b> of ${c.mix.uN}</small>` : ''}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span class="bt-auc" title="Ranking power (AUC): pick one line that went over and one that went under at random — how often did the engine give the over the higher chance? 50% = it cannot tell them apart at all; 55%+ = real signal. Base rate: how often this stat's archived lines went over.">rank <b class="${(st.auc ?? 0.5) >= 0.55 ? 'pos' : (st.auc ?? 0.5) < 0.52 ? 'neg' : ''}">${st.auc != null ? `${Math.round(st.auc * 100)}%` : '—'}</b> · ${pct(st.overRate ?? 0)} went over</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate! >= 0.55 ? 'pos' : readRate! < 0.5 ? 'neg' : ''}">${pct(readRate!)}</b> of ${st.reads} <i>claimed ${pct(readExp!)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
+    return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}${c?.mix && c.mix.oN + c.mix.uN ? `<small class="bt-sub" title="Side-on-every-line rule (what the live panel reads): over when the engine's own chance clears ${pct(c.tau ?? 0.5)}, under otherwise — held-out hit rate per side.">every line${c.hist?.mixMode === 'hist' ? ' (+ record at similar lines)' : ''}: <b class="${c.mix.oN && c.mix.oH / c.mix.oN >= 0.5 ? 'pos' : 'neg'}">▲ ${c.mix.oN ? pct(c.mix.oH / c.mix.oN) : '—'}</b> of ${c.mix.oN} · <b class="${c.mix.uN && c.mix.uH / c.mix.uN >= 0.5 ? 'pos' : 'neg'}">▼ ${c.mix.uN ? pct(c.mix.uH / c.mix.uN) : '—'}</b> of ${c.mix.uN}</small>` : ''}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span class="bt-auc" title="Ranking power (AUC): pick one line that went over and one that went under at random — how often did the engine give the over the higher chance? 50% = it cannot tell them apart at all; 55%+ = real signal. Base rate: how often this stat's archived lines went over.">rank <b class="${(st.auc ?? 0.5) >= 0.55 ? 'pos' : (st.auc ?? 0.5) < 0.52 ? 'neg' : ''}">${st.auc != null ? `${Math.round(st.auc * 100)}%` : '—'}</b> · ${pct(st.overRate ?? 0)} went over</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate! >= 0.55 ? 'pos' : readRate! < 0.5 ? 'neg' : ''}">${pct(readRate!)}</b> of ${st.reads} <i>claimed ${pct(readExp!)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
   }).join('');
   return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
     <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>edge over base rate (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
@@ -33610,7 +33768,7 @@ async function loadData(): Promise<void> {
       await loadOpeningLines();
       await loadLineHistory();
       await loadConfidenceMemoryEngine();
-      const result = await storageGet<Record<string, any>>([...STORAGE_LINE_KEYS, STORAGE_ODDS_KEY, STORAGE_BETR_MANUAL_KEY, 'fighter_countries_dk_v1', 'fight_trueprob_dk_v1', 'fight_bethandle_dk_v1', 'fight_round_start_dk_v1', 'fight_distance_dk_v1', 'fight_time_of_finish_dk_v1']);
+      const result = await storageGet<Record<string, any>>([...STORAGE_LINE_KEYS, STORAGE_ODDS_KEY, STORAGE_BETR_MANUAL_KEY, 'fighter_countries_dk_v1', 'fight_trueprob_dk_v1', 'fight_bethandle_dk_v1', 'fight_round_start_dk_v1', 'fight_distance_dk_v1', 'fight_time_of_finish_dk_v1', 'fight_total_rounds_dk_v1']);
       // Signature from the RAW storage values (before the betr manual-override
       // mutation below), so the periodic heartbeat — which reads raw storage —
       // compares apples to apples.
@@ -33644,6 +33802,14 @@ async function loadData(): Promise<void> {
         for (const [name, ladder] of Object.entries(rawRoundStart)) {
           const nn = normalizeName(name);
           if (nn && ladder && typeof ladder === 'object') dkRoundStartByName[nn] = ladder;
+        }
+      }
+      dkTotalRoundsByName = {};
+      const rawTotals = result['fight_total_rounds_dk_v1'] as Record<string, Record<string, { over: number | null; under: number | null }>> | undefined;
+      if (rawTotals && typeof rawTotals === 'object') {
+        for (const [name, t] of Object.entries(rawTotals)) {
+          const nn = normalizeName(name);
+          if (nn && t && typeof t === 'object') dkTotalRoundsByName[nn] = t;
         }
       }
       dkDistanceByName = {};
