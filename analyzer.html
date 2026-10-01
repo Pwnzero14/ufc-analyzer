@@ -48378,6 +48378,102 @@ html::before {
        in a tall empty box. It now keeps its own height. */
 .fight-pair:has(.fighter-row.expanded) .fight-spine-filled { top: calc(var(--chrome-h, 41px) + var(--fhr-h, 0px) + 8px); }
 .detail-panel.ma-panel.ma-empty { align-self: start; }
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 497: Line Movers + My Positions, ten levels
+   Display only. Same data, same sort; the rows become columns.
+   L1 movers window: 200px → 340px, the same height My Positions has.
+   L2 movers columns: name · stat · line · move · spark · age · lead ·
+      books line up row to row (explicit grid columns, so a row without a
+      spark or a lead keeps the others in place).
+   L3 movers tags: HELD / BETTER / BEST / STEAM / RLM ride straight after
+      the books (one .mvs-tags cell) instead of floating; + pinned right.
+   L4 movers move pill a fixed width, the lead chain truncates with the
+      full chain on hover.
+   L5 section labels stick to the top of their scroll window in both panels.
+   L6 positions columns: name · bet · MODEL · held · other side · + ⌗ — the
+      model read sits with the bet it reads, no hole mid-row.
+   L7 positions other-side chip (MIDDLE / HEDGE / off board) in one column,
+      the actions right beside it.
+   L8 positions grouped: MIDDLES OPEN / MOVED AGAINST / HOLDING labels on
+      the order the panel already used, counts tinted cyan / red / slate.
+   L9 header model chip: with / against / vintage counts in their colours.
+   L10 both: quiet zebra on alternate rows, one row height.
+   Under 1000px both fall back to the old wrapping flex rows.
+   ═══════════════════════════════════════════════════════════════════════ */
+/* L1 */
+#movementSummaryBody { max-height: 340px; }
+
+/* L2 + L3 + L4 */
+@media (min-width: 1000px) {
+  #movementSummaryBody .movement-summary-row {
+    display: grid;
+    grid-template-columns: 136px 34px 116px 46px 90px 32px 150px 92px minmax(0, 1fr) 22px;
+    column-gap: 8px;
+    align-items: center;
+    min-height: 26px;
+  }
+  #movementSummaryBody .movement-summary-row > * { grid-row: 1; min-width: 0; }
+  #movementSummaryBody .movement-summary-fighter  { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #movementSummaryBody .movement-summary-stat     { grid-column: 2; }
+  #movementSummaryBody .movement-summary-line     { grid-column: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #movementSummaryBody .movement-summary-delta    { grid-column: 4; justify-self: start; min-width: 38px; text-align: center; box-sizing: border-box; }
+  #movementSummaryBody .movement-summary-spark    { grid-column: 5; display: flex; }
+  #movementSummaryBody .mvs-age                   { grid-column: 6; justify-self: end; white-space: nowrap; }
+  #movementSummaryBody .mvs-lead                  { grid-column: 7; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; }
+  #movementSummaryBody .movement-summary-platforms { grid-column: 8; margin: 0; }
+  #movementSummaryBody .mvs-tags                  { grid-column: 9; }
+  #movementSummaryBody .mvs-slate-btn             { grid-column: 10; justify-self: end; margin: 0; }
+}
+#movementSummaryBody .mvs-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+#movementSummaryBody .mvs-tags:empty { display: none; }
+#movementSummaryBody .mvs-tags > * { margin-left: 0; }
+
+/* L5 */
+#movementSummaryBody .movement-summary-section-header,
+#myPositionsBody .movement-summary-section-header {
+  position: sticky;
+  top: -6px;
+  z-index: 3;
+  background: rgb(13, 18, 33);
+}
+
+/* L6 + L7 */
+@media (min-width: 1000px) {
+  #myPositionsBody .mp-row {
+    display: grid;
+    grid-template-columns: 160px 84px 62px 250px 172px 22px 22px minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+    min-height: 26px;
+  }
+  #myPositionsBody .mp-row > * { grid-row: 1; min-width: 0; }
+  #myPositionsBody .mp-name     { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #myPositionsBody .mp-bet      { grid-column: 2; min-width: 0; }
+  #myPositionsBody .mp-model    { grid-column: 3; justify-self: start; white-space: nowrap; }
+  #myPositionsBody .mp-heldset  { grid-column: 4; }
+  #myPositionsBody .mp-middle,
+  #myPositionsBody .mp-hedge,
+  #myPositionsBody .mp-none     { grid-column: 5; justify-self: start; margin-left: 0; }
+  #myPositionsBody .mp-slate-btn  { grid-column: 6; margin: 0; }
+  #myPositionsBody .mp-payoff-btn { grid-column: 7; margin: 0; }
+}
+
+/* L8 */
+#myPositionsBody .mp-sec .movement-summary-section-count { font-variant-numeric: tabular-nums; }
+#myPositionsBody .mp-sec-0 .movement-summary-section-count { color: rgb(var(--lg-accent)); border-color: rgba(var(--lg-accent), .35) !important; }
+#myPositionsBody .mp-sec-1 .movement-summary-section-count { color: rgb(var(--lg-neg)); border-color: rgba(var(--lg-neg), .35) !important; }
+#myPositionsBody .mp-sec-2 .movement-summary-section-count { color: var(--text3); }
+
+/* L9 */
+#myPositions .mvs-stat.mp-c-model i { font-style: normal; font-weight: 700; }
+#myPositions .mvs-stat.mp-c-model i.w { color: rgb(var(--lg-pos)); }
+#myPositions .mvs-stat.mp-c-model i.a { color: rgb(var(--lg-neg)); }
+#myPositions .mvs-stat.mp-c-model i.v { color: rgb(var(--lg-warn)); }
+#myPositions .mvs-stat.mp-c-model b:empty { display: none; }
+
+/* L10 */
+#movementSummaryBody .movement-summary-row:nth-of-type(even),
+#myPositionsBody .mp-row:nth-of-type(even) { background-color: rgba(255, 255, 255, 0.018); }
 </style>
 </head>
 <body>
