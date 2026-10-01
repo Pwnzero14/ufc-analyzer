@@ -6940,6 +6940,74 @@ function engineModel(f, opp, withFp = true) {
     }
     return { d, r, rows, pWin, koShare };
 }
+// ── GLOW-UP 524 · the live learner log ───────────────────────────────────────
+// Before each card, every posted line's eight factors exactly as the LIVE engine
+// sees them (DK fight-length markets, moneyline, tuned pace) are saved here. Once
+// the archive settles, the backtest grades them and the learner trains on these
+// live factors in place of the backtest's reconstruction of the same line —
+// reconstruction has no DK markets, so it was never quite what the panel scored.
+const PE_LIVE_LOG_KEY = 'pe_live_log_v1';
+const PE_LIVE_PLAT = { P6: 'pick6', UD: 'underdog', PP: 'prizepicks', BT: 'betr' };
+// Frozen from mid-afternoon on fight day, so a row is the read from before the card.
+const PE_LIVE_FREEZE_MS = 15 * 3600 * 1000;
+let _peLiveLastRun = 0;
+async function persistPeLiveLog(fighters) {
+    try {
+        const cardTs = upcomingEventTs;
+        const event = (upcomingEventName || '').trim();
+        if (!fighters.length || !event || !Number.isFinite(cardTs) || cardTs <= 0 || Date.now() > cardTs + PE_LIVE_FREEZE_MS)
+            return;
+        if (Date.now() - _peLiveLastRun < 5 * 60 * 1000)
+            return;
+        await loadPeCalib();
+        const fresh = [];
+        for (const f of fighters) {
+            if (!isUpcomingCardFighter(f.name))
+                continue;
+            let m = null;
+            const opp = opponentEntryOf(f);
+            try {
+                m = engineModel(f, opp, true);
+            }
+            catch {
+                m = null;
+            }
+            if (!m)
+                continue;
+            const fk = (normalizeName(f.name) || f.name).toLowerCase();
+            for (const x of m.rows) {
+                if (!x.feats || x.feats.length !== PE_NF || !x.feats.every(Number.isFinite))
+                    continue;
+                const plat = x.market === 'FP' ? PE_LIVE_PLAT[x.books[0]] : undefined;
+                if (x.market === 'FP' && !plat)
+                    continue;
+                fresh.push({ k: `${fk}|${cardTs}|${x.market}|${x.line}|${plat ?? ''}`, fighter: f.name, opponent: opp?.name ?? (typeof f.opponent === 'string' ? f.opponent : null), event, cardTs, market: x.market, line: x.line, plat, feats: x.feats.map(v => Math.round(v * 1e4) / 1e4), rawP: Math.round((x.raw ?? x.pOver) * 1e4) / 1e4, at: Date.now() });
+            }
+        }
+        if (!fresh.length)
+            return;
+        _peLiveLastRun = Date.now();
+        const payload = await storageGet([PE_LIVE_LOG_KEY]);
+        const cur = Array.isArray(payload[PE_LIVE_LOG_KEY]) ? payload[PE_LIVE_LOG_KEY] : [];
+        const byK = new Map(cur.map(r => [r.k, r]));
+        let changed = false;
+        for (const r of fresh) {
+            const old = byK.get(r.k);
+            if (old && old.rawP === r.rawP && old.feats.join() === r.feats.join())
+                continue;
+            byK.set(r.k, r);
+            changed = true;
+        }
+        if (!changed)
+            return;
+        // Newest cards first; ~25 cards of lines.
+        const merged = [...byK.values()].sort((a, b) => b.cardTs - a.cardTs || a.k.localeCompare(b.k)).slice(0, 6000);
+        await storageSet({ [PE_LIVE_LOG_KEY]: merged });
+    }
+    catch (e) {
+        debugLog(`engine live log save failed: ${e.message}`);
+    }
+}
 function buildProbEngineHtml(f, opp) {
     const m = engineModel(f, opp);
     if (!m)
@@ -7370,6 +7438,24 @@ async function runEngineBacktest(rows) {
             }
         }
     const league = lm > 0 ? { ss: lss / lm, ssR1: lm1 > 0 ? lr1 / lm1 : lss / lm, td: ltd / lm, kd: lkd / lm } : { ss: 4, ssR1: 4.5, td: 0.12, kd: 0.03 };
+    // 524 — the live log, indexed by fighter|stat|line|platform. A settled line
+    // that was logged before its card trains the learner on the live factors.
+    const liveRaw = Array.isArray(all[PE_LIVE_LOG_KEY]) ? all[PE_LIVE_LOG_KEY] : [];
+    const liveIdx = new Map();
+    for (const lr of liveRaw) {
+        if (!lr || !Array.isArray(lr.feats) || lr.feats.length !== PE_NF || !Number.isFinite(lr.cardTs))
+            continue;
+        const lk = `${(normalizeName(lr.fighter) || lr.fighter || '').toLowerCase()}|${lr.market}|${lr.line}|${lr.plat ?? ''}`;
+        liveIdx.set(lk, [...(liveIdx.get(lk) || []), lr]);
+    }
+    const liveUsed = new Set();
+    const liveFeats = (fk, stat, line, at, plat, fallback) => {
+        const hit = (liveIdx.get(`${fk}|${stat}|${line}|${stat === 'FP' ? plat ?? '' : ''}`) || []).find(lr => Math.abs(lr.cardTs - at) <= 2 * 86400000);
+        if (!hit)
+            return fallback;
+        liveUsed.add(hit.k);
+        return hit.feats;
+    };
     const STAT = { SS: 'SS', SS_R1: 'R1 SS', TD: 'TD', KD: 'KD', Fantasy: 'FP', Fantasy_PP: 'FP' };
     const stats = new Map();
     const seen = new Set();
@@ -7433,7 +7519,7 @@ async function runEngineBacktest(rows) {
             const rates = ratesFor(own, oppA, league);
             const pTk = probAtLeastCount(d, (stat === 'TD' ? rates.td : rates.kd), Math.floor(line) + 1).p;
             const ownF = own;
-            addPair(stat, pTk, y, null, histFeatureFights(ownF, stat, line).x, at, peFeatures(stat, pTk, d, ownF, line, rates, standingFactor(ownF, opp.length ? opp : null)));
+            addPair(stat, pTk, y, null, histFeatureFights(ownF, stat, line).x, at, liveFeats(fk, stat, line, at, undefined, peFeatures(stat, pTk, d, ownF, line, rates, standingFactor(ownF, opp.length ? opp : null))));
         }
         else {
             let fp;
@@ -7444,7 +7530,7 @@ async function runEngineBacktest(rows) {
                 const ko = wins.filter(h => /KO|TKO/i.test(h.method)).length, sb = wins.filter(h => /SUB/i.test(h.method)).length;
                 fp = { pWin: (a * (1 - b)) / (a * (1 - b) + b * (1 - a)), koShare: (ko + 1.4) / (ko + sb + 2), plat: r.propType === 'Fantasy_PP' ? 'prizepicks' : (['pick6', 'underdog', 'betr'].includes(String(r.platform)) ? String(r.platform) : 'underdog'), seed: seedOf(dedupe) };
             }
-            cases.push({ stat, own: own, oppA, oppOwn: opp.length ? opp : null, d, line, y, at, fp, hx: histFeatureFights(own, stat, line, r.propType === 'Fantasy_PP' ? 'prizepicks' : String(r.platform || '')).x });
+            cases.push({ stat, fk, own: own, oppA, oppOwn: opp.length ? opp : null, d, line, y, at, fp, hx: histFeatureFights(own, stat, line, r.propType === 'Fantasy_PP' ? 'prizepicks' : String(r.platform || '')).x });
         }
         fightersUsed.add(fk);
         tested++;
@@ -7519,7 +7605,7 @@ async function runEngineBacktest(rows) {
         tuneInfo[stat] = { tune: best, fwd: fwdEdge(pairsWith(best, older), pairsWith(best, newer)), fwdDefault: best === DEFAULT_TUNE ? null : fwdEdge(pairsWith(DEFAULT_TUNE, older), pairsWith(DEFAULT_TUNE, newer)) };
         for (const c of cs) {
             const pc = priceCase(c, best);
-            addPair(stat, pc.p, c.y, pc.ing, c.hx, c.at, peFeatures(stat, pc.p, c.d, c.own, c.line, pc.rates, standingFactor(c.own, c.oppOwn), c.fp?.plat));
+            addPair(stat, pc.p, c.y, pc.ing, c.hx, c.at, liveFeats(c.fk, stat, c.line, c.at, c.fp?.plat, peFeatures(stat, pc.p, c.d, c.own, c.line, pc.rates, standingFactor(c.own, c.oppOwn), c.fp?.plat)));
         }
     }
     const order = ['SS', 'R1 SS', 'TD', 'KD', 'FP'];
@@ -7737,7 +7823,7 @@ async function runEngineBacktest(rows) {
     catch { /* live panel still has it this session */ }
     if (allFighters.length)
         renderFighters();
-    return { rows: considered, tested, skipped, fighters: fightersUsed.size, stats: [...stats.values()].sort((a, b) => order.indexOf(a.stat) - order.indexOf(b.stat)), ran };
+    return { rows: considered, tested, skipped, fighters: fightersUsed.size, stats: [...stats.values()].sort((a, b) => order.indexOf(a.stat) - order.indexOf(b.stat)), ran, liveLogged: liveRaw.length, liveUsed: liveUsed.size };
 }
 function engineBacktestHtml(rep) {
     if (!rep)
@@ -7757,7 +7843,7 @@ function engineBacktestHtml(rep) {
         const calBins = c ? c.bins.map((b, i) => b.n ? `<span class="bt-bin" title="After calibration the engine said ${pct(BT_BIN_EDGES[i])}–${pct(Math.min(1, BT_BIN_EDGES[i + 1]))} on ${b.n} held-out lines (avg ${pct(b.pSum / b.n)}); ${b.over} went over (${pct(b.over / b.n)})${b.n < 10 ? ' — too few lines to judge' : ''}."><i>${pct(b.pSum / b.n)}</i>→<b class="${b.n < 10 ? 'thin' : Math.abs(b.over / b.n - b.pSum / b.n) <= 0.07 ? 'ok' : 'off'}">${pct(b.over / b.n)}</b><small>${b.n}</small></span>` : '').join('') : '';
         return `<div class="bt-row"><span class="bt-st">${st.stat}</span><span>${st.n}</span><span class="${skill > 0.01 ? 'pos' : skill < -0.01 ? 'neg' : ''}" title="Brier ${brier.toFixed(3)} against 0.250 for always saying 50%. Positive = the engine's probabilities beat a coin flip; negative = worse than one.">${skill >= 0 ? '+' : ''}${(skill * 100).toFixed(1)}%</span>${calCell}<span>${calReads}${c?.mix && c.mix.oN + c.mix.uN ? `<small class="bt-sub" title="Side-on-every-line rule (what the live panel reads): over when the engine's own chance clears ${pct(c.tau ?? 0.5)}, under otherwise — held-out hit rate per side.">every line${c.hist?.mixMode === 'learn' ? ' (learner)' : c.hist?.mixMode === 'hist' ? ' (+ his fights over the line)' : ''}: <b class="${c.mix.oN && c.mix.oH / c.mix.oN >= 0.5 ? 'pos' : 'neg'}">▲ ${c.mix.oN ? pct(c.mix.oH / c.mix.oN) : '—'}</b> of ${c.mix.oN} · <b class="${c.mix.uN && c.mix.uH / c.mix.uN >= 0.5 ? 'pos' : 'neg'}">▼ ${c.mix.uN ? pct(c.mix.uH / c.mix.uN) : '—'}</b> of ${c.mix.uN}</small>${c.mix.tiers ? `<small class="bt-sub" title="Held-out hit rate by read strength (thirds of distance from the cutoff), overs ▲ / unders ▼.">${['slight', 'lean', 'strong'].map((nm, t) => { const o = c.mix.tiers.cnt[t][0], u = c.mix.tiers.cnt[t][1]; return `${nm} ▲${o[0] ? pct(o[1] / o[0]) : '—'}<i>${o[0]}</i> ▼${u[0] ? pct(u[1] / u[0]) : '—'}<i>${u[0]}</i>`; }).join(' · ')}</small>` : ''}` : ''}</span><span class="bt-bins">${calBins}</span><span class="bt-raw"><span class="bt-auc" title="Ranking power (AUC): pick one line that went over and one that went under at random — how often did the engine give the over the higher chance? 50% = it cannot tell them apart at all; 55%+ = real signal. Base rate: how often this stat's archived lines went over.">rank <b class="${(st.auc ?? 0.5) >= 0.55 ? 'pos' : (st.auc ?? 0.5) < 0.52 ? 'neg' : ''}">${st.auc != null ? `${Math.round(st.auc * 100)}%` : '—'}</b> · ${pct(st.overRate ?? 0)} went over</span><span title="Lines where the engine had a read (≥56% or ≤44%) and how often that side won, against the confidence it claimed.">${st.reads ? `<b class="${readRate >= 0.55 ? 'pos' : readRate < 0.5 ? 'neg' : ''}">${pct(readRate)}</b> of ${st.reads} <i>claimed ${pct(readExp)}</i>` : '—'}</span><span class="bt-bins">${bins}</span></span></div>`;
     }).join('');
-    return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
+    return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters<span title="Live log: before each card every posted line's eight learner factors are saved as the live engine saw them (DK fight-length markets, moneyline). Once a line settles, the learner trains on those live factors instead of the backtest's rebuild of that line."> · live log ${rep.liveUsed ?? 0} of ${rep.liveLogged ?? 0} logged lines graded</span> · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
     <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>edge over base rate (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
     <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and FP's win chance is a log5 of prior win rates — the live engine uses DK's markets and moneyline. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said. Each run refits a per-stat correction and saves it. A stat is TRUSTED only when its corrected chances beat always guessing its own over-rate on held-out lines by more than 1% — only those are corrected and get a ▲ / ▼ read on the live 🎲 panel; NO EDGE stats show the engine's uncorrected number.</div>`;
 }
@@ -34693,6 +34779,7 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
     renderFighters();
     renderLineMovementSummary();
     void persistAiLeanSnapshot(allFighters);
+    void persistPeLiveLog(allFighters);
     void fetchAllFighterNews();
 }
 /** Lightweight init to populate the recalibration map without rendering the full calibration panel. */
