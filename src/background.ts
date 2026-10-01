@@ -3528,6 +3528,41 @@ async function refreshDKMoneylinesFromApi(reason: string): Promise<number> {
         if (Object.keys(trueProbs).length >= 2) {
           chrome.storage.local.set({ 'fight_trueprob_dk_v1': trueProbs });
         }
+        // GLOW-UP 518 — Total Rounds O/U ("O 1.5 −160 / U 1.5 +124") rides in the
+        // same Fight Lines payload as the moneyline. Over N.5 rounds = the fight
+        // is still going N.5 × 5 minutes in, so each line is one more point on the
+        // fight-length curve the probability engine builds. Stored per fighter
+        // (both fighters of a bout share it) as { "1.5": { over, under } } in
+        // AMERICAN odds; the analyzer de-vigs.
+        try {
+          const evFighters: Record<string, string[]> = {};
+          for (const ev of (Array.isArray(data?.events) ? data.events : [])) {
+            const names = (Array.isArray(ev?.participants) ? ev.participants : []).map((pp: any) => normalizeOddsName(pp?.name)).filter(Boolean);
+            if (ev?.id && names.length >= 2) evFighters[String(ev.id)] = names;
+          }
+          const totMk: Record<string, string> = {};
+          for (const m of markets) {
+            const nm = String(m?.name || '').trim();
+            if (/total\s*rounds?/i.test(nm) || (/^total$/i.test(nm) && !/strike|takedown/i.test(nm))) totMk[String(m.id)] = String(m.eventId || '');
+          }
+          const totals: Record<string, Record<string, { over: number | null; under: number | null }>> = {};
+          for (const sel of selections) {
+            const ev = totMk[String(sel?.marketId || '')];
+            if (ev == null) continue;
+            const lab = String(sel?.label || sel?.outcomeType || '');
+            const side = /^o(ver)?\b/i.test(lab) ? 'over' : /^u(nder)?\b/i.test(lab) ? 'under' : null;
+            const pts = Number(sel?.points ?? (lab.match(/(\d+(?:\.\d+)?)/)?.[1] ?? NaN));
+            const am = parseInt(String(sel?.displayOdds?.american ?? '').replace(/\u2212/g, '-'), 10);
+            if (!side || !Number.isFinite(pts) || !(pts > 0) || !Number.isFinite(am) || am === 0) continue;
+            for (const nm of (evFighters[ev] || [])) {
+              const key = String(pts);
+              totals[nm] = totals[nm] || {};
+              totals[nm][key] = totals[nm][key] || { over: null, under: null };
+              totals[nm][key][side] = am;
+            }
+          }
+          if (Object.keys(totals).length >= 2) chrome.storage.local.set({ 'fight_total_rounds_dk_v1': totals });
+        } catch { /* optional market */ }
       }
 
       // Shape B (legacy v5 eventGroup) — kept for fallback compatibility
