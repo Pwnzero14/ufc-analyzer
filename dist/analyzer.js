@@ -315,6 +315,8 @@ let bestPicksRealOddsOnly = false;
 // GLOW-UP 192: after three passes of adding caveat flags (PROJ SAYS / NEEDS
 // ROUNDS / negative EV), a way to see only the picks that carry none of them.
 let bestPicksCleanOnly = false;
+// GLOW-UP 507 L2 — only picks on a side·stat your own record says you do well on.
+let bestPicksMySpotsOnly = false;
 // GLOW-UP 200 L3 — inverse of CLEAN. The caveats were computed (projConflict /
 // needsRounds / negative EV) and shown per-row, but there was no way to isolate
 // them: you could hide the flagged picks, never review only them.
@@ -10678,6 +10680,8 @@ function renderBestPicks(container, renderSeq = 0) {
                     return false;
                 if (bestPicksSevereOnly && m.caveats < 2)
                     return false;
+                if (bestPicksMySpotsOnly && !mySpotFor(metrics === overMetrics ? 'over' : 'under', m.src))
+                    return false;
                 return true;
             });
             if (bestPicksSortMode === 'ev') {
@@ -10820,6 +10824,22 @@ function renderBestPicks(container, renderSeq = 0) {
         const bpAllMetrics = [...overMetrics.values(), ...underMetrics.values()];
         const bpRealOddsCount = bpAllMetrics.filter(m => m.ev != null && !m.assumedVig).length;
         const bpCleanCount = [...overMetrics.values(), ...underMetrics.values()].filter(m => m.clean).length;
+        // 507 L2 — today's picks on one of your strong side·stats, and which spots qualify.
+        const bpMySpotsCount = [...overMetrics.values()].filter(m => mySpotFor('over', m.src)).length + [...underMetrics.values()].filter(m => mySpotFor('under', m.src)).length;
+        const bpMySpotsList = (() => {
+            const { season, by } = placedSpots();
+            if (season.n < 20)
+                return '';
+            const out = [];
+            for (const [k, t] of by) {
+                if (!k.startsWith('ss|') || t.n < 10)
+                    continue;
+                const [, dir, src] = k.split('|');
+                if (mySpotFor(dir, src))
+                    out.push(`${dir === 'over' ? '▲' : '▼'} ${EFFECTIVE_LEAN_STAT_LABEL[src] || src.toUpperCase()} ${t.hit}/${t.n} (${Math.round(t.hit / t.n * 100)}%)`);
+            }
+            return out.join(' · ');
+        })();
         const bpSevereCount = [...overMetrics.values(), ...underMetrics.values()].filter(m => m.caveats >= 2).length;
         const bpChipsHtml = Object.keys(BP_SRC_CHIP)
             .filter(s => (bpSrcCounts.get(s) || 0) > 0)
@@ -10850,6 +10870,7 @@ function renderBestPicks(container, renderSeq = 0) {
       <button class="bpc-chip bpc-real${bestPicksRealOddsOnly ? ' on' : ''}" data-bp-realodds="1" title="Only picks whose EV is priced from a number the book actually posted. The rest fall back to an assumed -110, which is a placeholder — their EV estimates the SHAPE of the edge, not its size, and moves with whatever the real price turns out to be.">REAL ODDS <i>${bpRealOddsCount}</i></button>
       <button class="bpc-chip bpc-clean${bestPicksCleanOnly ? ' on' : ''}" data-bp-cleanonly="1" title="Only picks carrying no caveat — no ⚠ PROJ SAYS (projection opposes its own lean), no ⚠ NEEDS ROUNDS (volume over against a finisher), and not negative EV. The picks that need no explanation.">CLEAN <i>${bpCleanCount}</i></button>
       <button class="bpc-chip bpc-flagged${bestPicksFlaggedOnly ? ' on' : ''}" data-bp-flaggedonly="1" title="Only picks carrying at least one caveat — ⚠ PROJ SAYS, ⚠ NEEDS ROUNDS, or negative EV. Note this widens sharply once real prices post (negative EV alone can flag a third of the board); when it does, use 2+ CAVEATS for the picks whose objections actually compound.">FLAGGED <i>${(overs.length + unders.length) - bpCleanCount}</i></button>
+      ${bpMySpotsList || bestPicksMySpotsOnly ? `<button class="bpc-chip bpc-myspots${bestPicksMySpotsOnly ? ' on' : ''}" data-bp-myspots="1" title="Only picks on a side and stat your own settled record says you do well on: 10+ legs and a hit rate (shrunk toward 50/50 so a thin bucket cannot claim its extremes) 5+ points over your season. Your spots: ${bpMySpotsList || 'none yet'}. Click again to clear.">★ MY SPOTS <i>${bpMySpotsCount}</i></button>` : ''}
       ${bpSevereCount > 0 ? `<button class="bpc-chip bpc-severe${bestPicksSevereOnly ? ' on' : ''}" data-bp-severeonly="1" title="Picks carrying TWO OR MORE caveats at once — e.g. negative EV AND the projection arguing against its own lean, or a volume over that needs rounds against a finisher AND prices badly. One objection is a note; two stacking is the actual review queue. Hidden when nothing on the board qualifies.">⚠⚠ 2+ CAVEATS <i>${bpSevereCount}</i></button>` : ''}
     </span>
     <span class="bpc-group">
@@ -12029,10 +12050,37 @@ function renderBestPicks(container, renderSeq = 0) {
                     // GLOW-UP 170: ○ PLACE ↔ ● PLACED toggle per leg; a placed leg loses
                     // its ✕ (un-place first) so removal is always a deliberate two-step.
                     const placed = bestPicksPlaced.has(key);
+                    // GLOW-UP 507 L1 — your record on this side·stat before you place it; for
+                    // an FP OVER also the line band and a short-fight warning (the FP-over
+                    // clear misses are the season's biggest leak — Miss Autopsy).
+                    const checkHtml = (() => {
+                        const { season, by } = placedSpots();
+                        if (season.n < 20)
+                            return '';
+                        const dir = p.dir === 'OVER' ? 'over' : 'under';
+                        const sr = season.hit / season.n;
+                        const tone = (t) => t.n < 5 ? 'thin' : spotRate(t) >= sr + 0.05 ? 'good' : spotRate(t) <= sr - 0.05 ? 'bad' : '';
+                        const bit = (label, t, why) => t && t.n ? `<span class="bps-ck ${tone(t)}" title="${why}: ${t.hit} of ${t.n} settled legs hit (${Math.round(t.hit / t.n * 100)}%) against your season ${Math.round(sr * 100)}%.">${label} <b>${t.hit}/${t.n}</b></span>` : '';
+                        const parts = [];
+                        parts.push(bit(`you ${dir === 'over' ? '▲' : '▼'}${p.statLabel}`, by.get(`ss|${dir}|${p.source}`), `Your ${p.dir} ${p.statLabel} legs`));
+                        if (dir === 'over' && p.source === 'fp') {
+                            const band = fpOverBand(p.line);
+                            if (band)
+                                parts.push(bit(`line ${band}`, by.get(`fpband|${band}`), `Your FP OVERs on a line ${band}`));
+                            const f = allFighters.find(x => areSameFighter(x.name, p.name));
+                            const ftLines = f ? [f.line_ud_ft, f.line_pp_ft, f.line_p6_ft, f.line_betr_ft, f.line_dk_ft].filter((v) => typeof v === 'number' && Number.isFinite(v) && v > 0) : [];
+                            const ft = ftLines.length ? Math.min(...ftLines) : null;
+                            if (ft != null && ft <= 9.5)
+                                parts.push(`<span class="bps-ck bad" title="The books price this fight to end around ${ft} minutes. An FP OVER needs time: early finishes are the most common way an FP OVER misses.">⚠ short fight · FT ${ft}</span>`);
+                        }
+                        const body = parts.filter(Boolean).join('');
+                        return body ? `<div class="bps-check">${body}</div>` : '';
+                    })();
                     const placeBtn = `<button class="bps-place${placed ? ' on' : ''}" data-place-key="${key.replace(/"/g, '&quot;')}" title="${placed ? 'Un-mark — removes this leg from the event’s placed record' : 'Mark placed — persists for this event and feeds actual-vs-suggested tracking'}">${placed ? '● PLACED' : '○ PLACE'}</button>`;
                     return `<div class="bps-entry${placed ? ' is-placed' : ''}">
           <span class="bps-entry-main">${p.pretty} <b class="bps-dir ${p.dir === 'OVER' ? 'ov' : 'un'}">${p.dir}</b> <span class="bps-line">${p.line ?? '—'}</span> <i class="bps-stat">${p.statLabel}</i>${p.opponent ? `<span class="bps-vs"> vs ${p.opponent}</span>` : ''}${corrWarn}</span>
           ${placeBtn}${placed ? '' : `<button class="bps-remove" data-slate-key="${key.replace(/"/g, '&quot;')}" title="Remove from My Slate">✕</button>`}
+          ${checkHtml}
         </div>`;
                 }).join('');
                 // GLOW-UP 171: per-book slip export — one click copies every leg in
@@ -12198,8 +12246,12 @@ function renderBestPicks(container, renderSeq = 0) {
                 bestPicksCleanOnly = false;
                 bestPicksFlaggedOnly = false;
                 bestPicksSevereOnly = false;
+                bestPicksMySpotsOnly = false;
                 bpRerender();
             });
+        });
+        container.querySelectorAll('[data-bp-myspots]').forEach(btn => {
+            btn.addEventListener('click', () => { bestPicksMySpotsOnly = !bestPicksMySpotsOnly; bpRerender(); });
         });
         // GLOW-UP 168: slate handlers — toggle on rows, remove/clear/collapse in
         // the tray. Adding the first pick auto-opens the tray so it's discovered.
@@ -18660,7 +18712,7 @@ async function renderArchivePanel(container) {
                 const evDk = eventDedupeKey(e.evKey);
                 const snap = latestSnapByDk.get(evDk);
                 const boardKeys = new Set();
-                const card = { evKey: e.evKey, at: ledgerEvDate(e.evKey) ?? e.newest, you: z(), board: z(), own: z(), taken: z(), skipped: z() };
+                const card = { evKey: e.evKey, at: ledgerEvDate(e.evKey) ?? e.newest, you: z(), board: z(), own: z(), taken: z(), skipped: z(), skippedHits: [], takenMisses: [] };
                 const placedKeys = new Set(e.legs.map(l => `${normalizeName(l.rec.name)?.toLowerCase() || l.rec.name.toLowerCase()}|${l.rec.dir.toLowerCase()}|${l.rec.source}`));
                 for (const p of (snap?.picks || [])) {
                     const lean = String(p?.lean || '');
@@ -18678,8 +18730,10 @@ async function renderArchivePanel(container) {
                         card.board.hit++;
                     if (!placedKeys.has(key)) {
                         card.skipped.n++;
-                        if (res.outcome === 'hit')
+                        if (res.outcome === 'hit') {
                             card.skipped.hit++;
+                            card.skippedHits.push(`${prettyName(fighter)} ${lean === 'over' ? '▲' : '▼'} ${EFFECTIVE_LEAN_STAT_LABEL[source] || source.toUpperCase()} ${p.line ?? ''}`.trim());
+                        }
                     }
                 }
                 for (const l of settled) {
@@ -18687,6 +18741,8 @@ async function renderArchivePanel(container) {
                     const key = `${normalizeName(r.name)?.toLowerCase() || r.name.toLowerCase()}|${r.dir.toLowerCase()}|${r.source}`;
                     const stake = Number.isFinite(Number(r.stake)) && Number(r.stake) > 0 ? Number(r.stake) : null;
                     const money = stake == null ? null : l.outcome === 'miss' ? -stake : Number.isFinite(Number(r.returned)) ? Number(r.returned) - stake : Number.isFinite(Number(r.payout)) && Number(r.payout) > 0 ? Number(r.payout) - stake : null;
+                    if (boardKeys.has(key) && l.outcome === 'miss')
+                        card.takenMisses.push(`${prettyName(r.name)} ${r.dir.toUpperCase() === 'OVER' ? '▲' : '▼'} ${EFFECTIVE_LEAN_STAT_LABEL[r.source] || String(r.source).toUpperCase()} ${r.line ?? ''}`.trim());
                     for (const t of [card.you, boardKeys.has(key) ? card.taken : card.own]) {
                         t.n++;
                         if (l.outcome === 'hit')
@@ -21665,10 +21721,23 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         const cell = (t) => t.n ? `<b>${t.hit}/${t.n}</b><i>${pf(pct(t))}</i>` : '<i>—</i>';
         const rows = cards.slice().reverse().map(c => {
             const g = pct(c.you) != null && pct(c.board) != null ? Math.round((pct(c.you) - pct(c.board)) * 100) : null;
-            return `<div class="vsb-row"><span class="vsb-ev">${label(c.evKey)}</span><span>${cell(c.you)}</span><span>${cell(c.board)}</span><span class="vsb-g ${g == null ? '' : g >= 0 ? 'pos' : 'neg'}">${g == null ? '—' : `${g >= 0 ? '+' : ''}${g}`}</span><span>${cell(c.own)}</span><span>${cell(c.taken)}</span><span>${cell(c.skipped)}</span><span class="vsb-m ${c.you.staked ? (c.you.money >= 0 ? 'pos' : 'neg') : ''}">${c.you.staked ? money(c.you.money) : '—'}</span></div>`;
+            const tip = `Skipped, hit: ${c.skippedHits.join(', ') || 'none'}\u000ATaken, missed: ${c.takenMisses.join(', ') || 'none'}`.replace(/"/g, '&quot;');
+            return `<div class="vsb-row" title="${tip}"><span class="vsb-ev">${label(c.evKey)}</span><span>${cell(c.you)}</span><span>${cell(c.board)}</span><span class="vsb-g ${g == null ? '' : g >= 0 ? 'pos' : 'neg'}">${g == null ? '—' : `${g >= 0 ? '+' : ''}${g}`}</span><span>${cell(c.own)}</span><span>${cell(c.taken)}</span><span>${cell(c.skipped)}</span><span class="vsb-m ${c.you.staked ? (c.you.money >= 0 ? 'pos' : 'neg') : ''}">${c.you.staked ? money(c.you.money) : '—'}</span></div>`;
         }).join('');
         const table = `<div class="vsb-table"><div class="vsb-row head"><span>card</span><span>you</span><span>board</span><span>gap</span><span>your own</span><span>taken</span><span>skipped</span><span>net $</span></div>${rows}</div>`;
-        return { n: cards.length, html: tiles + chart + table };
+        // GLOW-UP 507 L3 — SKIP REGRET: the board picks you passed on that hit, and
+        // the board picks you took that missed. Season counts, then the last card's
+        // names, then every card's on hover of its row in the table above.
+        const skH = cards.reduce((a, c) => a + c.skippedHits.length, 0);
+        const tkM = cards.reduce((a, c) => a + c.takenMisses.length, 0);
+        const lastC = cards[cards.length - 1];
+        const chips = (list, cls) => list.length ? list.map(x => `<em class="vsb-rg ${cls}">${x}</em>`).join('') : '<em class="vsb-rg none">none</em>';
+        const regret = `<div class="vsb-regret">
+      <div class="vsb-regret-h"><b>SKIP REGRET</b><span title="Board shortlist picks you passed on that hit, across every settled card.">skipped that hit <i class="neg">${skH}</i> of ${T.skipped.n}</span><span title="Board shortlist picks you placed that missed, across every settled card.">taken that missed <i class="neg">${tkM}</i> of ${T.taken.n}</span><small>${T.skipped.n && T.taken.n ? `skipped hit ${pf(pct(T.skipped))} vs taken ${pf(pct(T.taken))} — ${pct(T.taken) >= pct(T.skipped) ? 'your selection off the board is adding hits' : 'the picks you skip are out-hitting the ones you take'}` : ''}</small></div>
+      <div class="vsb-regret-row"><span class="lbl">${label(lastC.evKey)} · skipped, hit</span>${chips(lastC.skippedHits, 'skip')}</div>
+      <div class="vsb-regret-row"><span class="lbl">${label(lastC.evKey)} · taken, missed</span>${chips(lastC.takenMisses, 'took')}</div>
+    </div>`;
+        return { n: cards.length, html: tiles + chart + regret + table };
     })();
     // ── GLOW-UP 506 · MISS AUTOPSY ─────────────────────────────────────────────
     // Every settled leg that missed gets one primary cause, first match wins:
@@ -35220,6 +35289,57 @@ async function loadPlacedHistory() {
             renderFighters();
     }
     catch { /* the pill is a nudge; the ledger is the record */ }
+}
+let _spotCache = null;
+const fpOverBand = (line) => line == null ? null : line >= 90 ? '90+' : line >= 70 ? '70–90' : 'under 70';
+function placedSpots() {
+    let size = 0;
+    for (const l of _placedHistory.values())
+        size += l.length;
+    if (_spotCache && _spotCache.size === size)
+        return _spotCache;
+    const by = new Map();
+    const season = { n: 0, hit: 0 };
+    const add = (k, hit) => { const t = by.get(k) || { n: 0, hit: 0 }; t.n++; if (hit)
+        t.hit++; by.set(k, t); };
+    for (const list of _placedHistory.values()) {
+        for (const h of list) {
+            const hit = h.outcome === 'hit';
+            const dir = h.dir === 'OVER' ? 'over' : 'under';
+            season.n++;
+            if (hit)
+                season.hit++;
+            add(`side|${dir}`, hit);
+            add(`stat|${h.source}`, hit);
+            add(`ss|${dir}|${h.source}`, hit);
+            if (dir === 'over' && h.source === 'fp') {
+                const b = fpOverBand(h.line);
+                if (b)
+                    add(`fpband|${b}`, hit);
+            }
+        }
+    }
+    _spotCache = { size, season, by };
+    return _spotCache;
+}
+/** Laplace-shrunk rate (+1 hit / +1 miss), so a thin bucket cannot claim its extremes. */
+const spotRate = (t) => (t.hit + 1) / (t.n + 2);
+/** A side·stat you have measurably done well on: 10+ settled legs and a shrunk
+ *  rate 5+ points over your season. Falls back to the stat alone when the
+ *  side·stat bucket is thin. */
+function mySpotFor(dir, src) {
+    const { season, by } = placedSpots();
+    if (season.n < 20)
+        return null;
+    const bar = season.hit / season.n + 0.05;
+    const ss = by.get(`ss|${dir}|${src}`);
+    const lbl = EFFECTIVE_LEAN_STAT_LABEL[src] || src.toUpperCase();
+    if (ss && ss.n >= 10)
+        return spotRate(ss) >= bar ? { label: `${dir === 'over' ? '▲' : '▼'} ${lbl}`, t: ss } : null;
+    const st = by.get(`stat|${src}`);
+    if (st && st.n >= 10 && spotRate(st) >= bar)
+        return { label: lbl, t: st };
+    return null;
 }
 const heldSidesFor = (name) => {
     const norm = (normalizeName(name) || name).toLowerCase();
