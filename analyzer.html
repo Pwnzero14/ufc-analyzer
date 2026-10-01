@@ -49184,6 +49184,17 @@ html::before {
 .vsb-rg.took { color: rgb(255,91,120); background: rgba(255,91,120,.08); box-shadow: inset 0 0 0 1px rgba(255,91,120,.3); }
 .vsb-rg.none { color: var(--text3); }
 .vsb-row[title] { cursor: help; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 508: filters stay usable in FOCUS
+   309b collapsed the sort / SHOW / VIEW groups with FOCUS, so changing a
+   filter meant leaving focus (user request 2026-10-01: use the filters
+   while in focus). They are one compact row, not a panel, so they stay:
+   FOCUS still folds Slate Check, Learning Drilldown, Line Movers, My
+   Positions' neighbours, SHARED FIGHTS and EXPOSURE.
+   ═══════════════════════════════════════════════════════════════════════ */
+body.bp-focus .bp-controls .bpc-group:not(.bpc-chrome) { display: flex !important; }
+body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 </style>
 </head>
 <body>
