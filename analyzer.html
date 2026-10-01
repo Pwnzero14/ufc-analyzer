@@ -48229,8 +48229,8 @@ html::before {
 .qa-panel.qa-ok   { --qa-c: 32, 223, 143; }
 /* L1 */
 .qa-panel::after {
-  content: ''; position: absolute; inset: 5px; pointer-events: none; z-index: 2;
-  --bl: 16px; --bc: rgba(var(--qa-c), 0.75);
+  content: ''; position: absolute; inset: 3px; pointer-events: none; z-index: 2;
+  --bl: 12px; --bc: rgba(var(--qa-c), 0.75);
   background:
     linear-gradient(var(--bc), var(--bc)) 0 0 / var(--bl) 1.5px no-repeat,
     linear-gradient(var(--bc), var(--bc)) 0 0 / 1.5px var(--bl) no-repeat,
@@ -48249,6 +48249,10 @@ html::before {
 }
 .qa-panel .qa-cov-strip::before  { content: 'BOOKS'; }
 .qa-panel .qa-stat-strip::before { content: 'STATS'; }
+/* GLOW-UP 493 — the bottom brackets sat on the last issue row (it ended 7px
+   above the panel edge; a bracket reached 21px up). Brackets now 12px, 3px
+   in, and the panel keeps a 14px bottom pad so the last row clears them. */
+.qa-panel:not(.qa-go) { padding-bottom: 14px; }
 .qa-panel :is(.qa-cov-strip, .qa-stat-strip)::before,
 .qa-panel :is(.qa-drop, .qa-bookgaps) > .qa-drop-label { flex: 0 0 78px; width: 78px; margin-right: 0; }
 /* L3 / L4 */
