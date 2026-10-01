@@ -74,6 +74,7 @@ export type EngineTune = {
     shrinkK: number;
     r1Split?: number;
     standAdj?: number;
+    oppMin?: number;
 };
 export declare const DEFAULT_TUNE: EngineTune;
 /** GLOW-UP 520 — how much of THIS fight should be spent in control (either way)

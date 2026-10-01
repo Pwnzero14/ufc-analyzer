@@ -116,7 +116,7 @@ function normalise(d) {
 }
 export const expectedMinutes = (d) => d.pts.reduce((a, x) => a + x.p * x.t, 0);
 export const pDecisionOf = (d) => d.pts.filter(x => x.dec).reduce((a, x) => a + x.p, 0);
-export const DEFAULT_TUNE = { halfLife: Infinity, oppExp: 0.5, shrinkK: 3, r1Split: 0, standAdj: 0 };
+export const DEFAULT_TUNE = { halfLife: Infinity, oppExp: 0.5, shrinkK: 3, r1Split: 0, standAdj: 0, oppMin: 0 };
 /** GLOW-UP 520 — how much of THIS fight should be spent in control (either way)
  *  against how much of this fighter's past fights were. Both fighters' own
  *  control rates set this fight's expectation; his record (his control plus
@@ -173,7 +173,10 @@ export function ratesFor(hist, oppAllowed, league, tune = DEFAULT_TUNE, oppOwn =
     const nonSigPerMin = h.reduce((a, x) => a + Math.max(0, (Number(x.totStr) || 0) - (Number(x.sigStr) || 0)), 0) / totMin;
     const subPerMin = h.reduce((a, x) => a + (Number(x.sub) || 0), 0) / totMin;
     if (oppAllowed && oppAllowed.length) {
-        const o = oppAllowed.filter(x => mins(x.timeSecs) > 0);
+        // 521 — `oppMin`: count only the opponent's fights that lasted this many
+        // minutes. A KO artist's quick finishes leave his opponents almost no output,
+        // which reads as elite defence it isn't.
+        const o = oppAllowed.filter(x => mins(x.timeSecs) > Math.max(0, tune.oppMin ?? 0));
         const om = (x) => mins(x.timeSecs);
         const adj = (r, allowed, lg) => (lg > 0 && allowed.n >= 2 ? { ...r, perMin: r.perMin * Math.pow(allowed.perMin / lg, tune.oppExp) } : r);
         Object.assign(ss, adj(ss, shrunkRate(o.map(x => ({ v: Number(x.sigStr) || 0, min: om(x) })), league.ss), league.ss));
