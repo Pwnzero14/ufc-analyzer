@@ -7032,14 +7032,19 @@ function buildProbEngineHtml(f, opp) {
         // has run; before any calibration exists every stat reads as before.
         // 517 — every line gets a side once the backtest has set the cutoff.
         const lean = x.mixSide ?? (tr === false ? '' : x.pOver >= 0.56 ? 'over' : x.pOver <= 0.44 ? 'under' : '');
-        const shownMean = x.mixSide && x.mixExp != null ? x.mixExp : x.mean;
-        // 517b — the arrow's number and its tooltip must be the same number. With a
-        // side on every line the arrow shows the bias-removed projection; the
-        // engine's raw number (which runs high on SS / FP) is named as raw.
-        const rawExp = x.rawMean ?? x.mean;
-        const expTip = x.mixSide && x.mixExp != null
-            ? `Leans ${lean.toUpperCase()}: expects ${fmt(shownMean)}${x.market === 'FP' ? ' (median)' : ''} against the ${x.line} line, after removing the engine's usual ${x.market} bias — its raw number is ${fmt(rawExp)}, but on settled lines the engine runs ${rawExp > shownMean ? 'high' : 'low'} by about that much${x.histN ? `. His past fights over this line: ${x.histHits}/${x.histN}${_peCalib?.[x.market]?.mixMode === 'hist' ? ' — counted in this read' : ' — not used for this stat (did not help in the backtest)'}` : ''}${_peCalib?.[x.market]?.mixMode === 'learn' && _peCalib?.[x.market]?.lw && x.feats ? (() => { const w = _peCalib[x.market].lw; const parts = x.feats.map((fv, i) => ({ i, v: w[i + 1] * fv })).filter(o => o.i > 0 && Math.abs(o.v) > 0.03).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3); return parts.length ? `. Learned factors: ${parts.map(o => `${PE_FEAT_NAMES[o.i]} ${o.v > 0 ? '→ over' : '→ under'}`).join(', ')}` : ''; })() : ''}${x.tier != null && x.tierHit != null ? `. ${['SLIGHT', 'LEAN', 'STRONG'][x.tier]} read — ${['SLIGHT', 'LEAN', 'STRONG'][x.tier]} ${x.market} ${lean}s hit ${pct(x.tierHit)} of ${x.tierN} held-out lines` : x.mixHit != null ? `. ${x.market} ${lean}s called this way hit ${pct(x.mixHit)} of ${x.mixN} held-out lines` : ''}`
-            : `${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance · ` : ''}Model expects ${fmt(x.mean)}${x.market === 'FP' ? ' (median)' : ''}${x.rawMean != null && Math.abs(x.rawMean - x.mean) > 0.05 ? ` after calibration (raw ${fmt(x.rawMean)})` : ''}`;
+        // 525 — the number beside the arrow is the engine's own expectation (pace ×
+        // the fight-length mix), not a figure bent to sit on the read's side. On
+        // 1,076 settled SS lines it ran within ~2 of the result below 60. When the
+        // read and the average disagree, early finishes are why: they pull most
+        // outcomes under an average that the long fights hold up.
+        const shownMean = x.rawMean ?? x.mean;
+        const pSide = lean === 'under' ? 1 - x.pOver : x.pOver;
+        const splitWhy = lean && (lean === 'over') !== (shownMean > x.line)
+            ? `. It reads ${lean.toUpperCase()} anyway: ${pct(pSide)} chance of the ${lean} — ${lean === 'under' ? 'early finishes keep most outcomes under the average, which the long fights hold up' : 'most outcomes clear the line even though a few short fights drag the average down'}`
+            : '';
+        const expTip = x.mixSide
+            ? `Leans ${lean.toUpperCase()}: expects about ${fmt(shownMean)}${x.market === 'FP' ? ' (median)' : ' on average'} against the ${x.line} line (pace × the fight-length mix)${splitWhy}${x.histN ? `. His past fights over this line: ${x.histHits}/${x.histN}${_peCalib?.[x.market]?.mixMode === 'hist' ? ' — counted in this read' : ' — not used for this stat (did not help in the backtest)'}` : ''}${_peCalib?.[x.market]?.mixMode === 'learn' && _peCalib?.[x.market]?.lw && x.feats ? (() => { const w = _peCalib[x.market].lw; const parts = x.feats.map((fv, i) => ({ i, v: w[i + 1] * fv })).filter(o => o.i > 0 && Math.abs(o.v) > 0.03).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3); return parts.length ? `. Learned factors: ${parts.map(o => `${PE_FEAT_NAMES[o.i]} ${o.v > 0 ? '→ over' : '→ under'}`).join(', ')}` : ''; })() : ''}${x.tier != null && x.tierHit != null ? `. ${['SLIGHT', 'LEAN', 'STRONG'][x.tier]} read — ${['SLIGHT', 'LEAN', 'STRONG'][x.tier]} ${x.market} ${lean}s hit ${pct(x.tierHit)} of ${x.tierN} held-out lines` : x.mixHit != null ? `. ${x.market} ${lean}s called this way hit ${pct(x.mixHit)} of ${x.mixN} held-out lines` : ''}`
+            : `${lean ? `Leans ${lean.toUpperCase()}: ${pct(lean === 'over' ? x.pOver : 1 - x.pOver)} chance · ` : ''}Model expects about ${fmt(shownMean)}${x.market === 'FP' ? ' (median)' : ' on average'}${splitWhy}`;
         return `<div class="pe-row ${lean}" title="${x.note ? `${x.note}. ` : ''}${expTip}; P(over ${x.line}) ${pct(x.pOver)}, P(under) ${pct(1 - x.pOver)}.">
       <span class="pe-mk">${x.market}</span><span class="pe-bk">${x.books.join('/')}</span><span class="pe-ln"><b>${x.line}</b><i class="pe-arr ${lean || 'flat'}" title="${expTip}">${lean === 'over' ? '▲' : lean === 'under' ? '▼' : '•'} ${fmt(shownMean)}</i></span><span class="pe-mean" title="${x.mixSide && x.mixHit != null ? `How often ${x.market} ${lean} calls like this hit in the Engine Backtest (held-out)` : `Chance of the ${lean || 'over'} side`}">${x.mixSide && (x.tierHit ?? x.mixHit) != null ? pct((x.tierHit ?? x.mixHit)) : pct(lean === 'under' ? 1 - x.pOver : x.pOver)}</span>
       <span class="pe-bar" style="--p:${x.pOver.toFixed(3)}"><i></i></span><span class="pe-p over">${pct(x.pOver)}</span><span class="pe-p under">${pct(1 - x.pOver)}</span>
