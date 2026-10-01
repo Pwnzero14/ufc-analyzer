@@ -48474,6 +48474,42 @@ html::before {
 /* L10 */
 #movementSummaryBody .movement-summary-row:nth-of-type(even),
 #myPositionsBody .mp-row:nth-of-type(even) { background-color: rgba(255, 255, 255, 0.018); }
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 498: Line Movers + My Positions, columns fit the slate
+   Display only. 497 gave every row the same fixed column widths, so a
+   column most rows leave blank (LED / SOLO, age) still held its full
+   width and left a hole before the books. Now each body is one grid and
+   every row is a subgrid of it: a column is as wide as its widest cell on
+   this slate, and a column nobody fills collapses to the gap.
+   Header strip, section labels, SHOW ALL and payoff tables span all
+   columns. The movers body collapses through its inline display:none, the
+   positions body through .mp-collapsed; both still win.
+   ═══════════════════════════════════════════════════════════════════════ */
+@media (min-width: 1000px) {
+  #movementSummaryBody {
+    display: grid;
+    grid-template-columns: repeat(8, max-content) minmax(0, 1fr) max-content;
+    column-gap: 10px;
+    align-content: start;
+  }
+  #myPositions:not(.mp-collapsed) #myPositionsBody {
+    display: grid;
+    grid-template-columns: repeat(7, max-content) minmax(0, 1fr);
+    column-gap: 12px;
+    align-content: start;
+  }
+  #movementSummaryBody > *,
+  #myPositionsBody > * { grid-column: 1 / -1; }
+  #movementSummaryBody .movement-summary-row,
+  #myPositionsBody .mp-row {
+    grid-template-columns: subgrid;
+    column-gap: inherit;
+  }
+  #movementSummaryBody .movement-summary-fighter { max-width: 170px; }
+  #movementSummaryBody .mvs-lead { max-width: 170px; }
+  #myPositionsBody .mp-name { max-width: 190px; }
+  #myPositionsBody .mp-heldset { max-width: 340px; }
+}
 </style>
 </head>
 <body>
