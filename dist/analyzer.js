@@ -21489,6 +21489,7 @@ async function renderArchivePanel(container) {
             { id: 'clv', title: 'CLOSING LINE', note: 'did the number move your way after you placed', key: l => l.clv == null ? 'none' : l.clv > 0 ? 'beat' : 'lost', label: k => ({ beat: 'beat the close', lost: 'lost to the close', none: 'no move / no close' }[k] || k), order: ['beat', 'lost', 'none'] },
         ];
         const tot = { n: legs.length, hit: legs.filter(l => l.outcome === 'hit').length };
+        const leaders = [];
         const totRate = tot.hit / tot.n;
         const money = (v) => `${v >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(v))}`;
         const cards = dims.map(d => {
@@ -21521,8 +21522,9 @@ async function renderArchivePanel(container) {
                 const r = a.hit / a.n;
                 const cls = a.n < 5 ? ' thin' : k === best ? ' best' : k === worst ? ' worst' : '';
                 const mp = a.mN ? Math.round((a.mPct / a.mN) * 100) : null;
-                return `<div class="sbk-row${cls}" title="${a.label}: ${a.hit} of ${a.n} legs hit (${Math.round(r * 100)}%)${a.n < 5 ? ' — under 5 legs, too few to read' : ''}. ${a.staked ? `Money on the ${a.staked} leg${a.staked === 1 ? '' : 's'} with a recorded stake: ${money(a.money)}.` : 'No leg here has its own recorded stake.'}${mp != null ? ` Average result against your line: ${mp >= 0 ? '+' : ''}${mp}% of the line (each leg capped at ±100%, so small lines like TD 0.5 cannot swamp it).` : ''}">
-          <span class="sbk-l">${a.label}</span>
+                const tag = k === best ? '<em class="sbk-tag best">BEST</em>' : k === worst ? '<em class="sbk-tag worst">LEAK</em>' : '';
+                return `<div class="sbk-row${cls}" style="--mg:${mp == null ? 0 : Math.max(-1, Math.min(1, mp / 25)).toFixed(2)}" title="${a.label}: ${a.hit} of ${a.n} legs hit (${Math.round(r * 100)}%)${a.n < 5 ? ' — under 5 legs, too few to read' : ''}. ${a.staked ? `Money on the ${a.staked} leg${a.staked === 1 ? '' : 's'} with a recorded stake: ${money(a.money)}.` : 'No leg here has its own recorded stake.'}${mp != null ? ` Average result against your line: ${mp >= 0 ? '+' : ''}${mp}% of the line (each leg capped at ±100%, so small lines like TD 0.5 cannot swamp it).` : ''}">
+          <span class="sbk-l">${a.label}${tag}</span>
           <span class="sbk-n">${a.hit}/${a.n}</span>
           <span class="sbk-bar" style="--r:${r.toFixed(3)};--t:${totRate.toFixed(3)}"><i></i></span>
           <span class="sbk-pct ${r >= 0.55 ? 'pos' : r < 0.45 ? 'neg' : ''}">${Math.round(r * 100)}%</span>
@@ -21530,9 +21532,27 @@ async function renderArchivePanel(container) {
           <span class="sbk-mg ${mp == null ? '' : mp >= 0 ? 'pos' : 'neg'}">${mp == null ? '—' : `${mp >= 0 ? '+' : ''}${mp}%`}</span>
         </div>`;
             }).join('');
-            return `<div class="sbk-card" data-dim="${d.id}"><div class="sbk-head"><b>${d.title}</b><small>${d.note}</small></div><div class="sbk-cols"><span>bucket</span><span>hit</span><span></span><span>rate</span><span title="Net on legs with their own recorded stake">net $</span><span title="Average result against your line, as % of the line">vs line</span></div>${body}</div>`;
+            // 505 — overall leaders across every dimension, for the hero strip.
+            for (const [k, a] of rows)
+                if (a.n >= 10)
+                    leaders.push({ dim: d.title, label: a.label, r: a.hit / a.n, n: a.n, hit: a.hit, key: `${d.id}|${k}` });
+            return `<div class="sbk-card" data-dim="${d.id}"><div class="sbk-head"><i class="sbk-idx">${String(dims.indexOf(d) + 1).padStart(2, '0')}</i><b>${d.title}</b><small>${d.note}</small></div><div class="sbk-cols"><span>bucket</span><span>hit</span><span></span><span>rate</span><span title="Net on legs with their own recorded stake">net $</span><span title="Average result against your line, as % of the line">vs line</span></div>${body}</div>`;
         }).join('');
-        return { n: tot.n, html: `<div class="sbk-sum">${tot.hit}/${tot.n} legs hit across ${placedLedgerData.digests.length} settled card${placedLedgerData.digests.length === 1 ? '' : 's'} · <b>${Math.round(totRate * 100)}%</b>. The tick on each bar is that season rate; green / red rows are the best and worst bucket with 5+ legs, faded rows have fewer than 5.</div><div class="sbk-grid">${cards}</div>` };
+        // 505 — hero strip: the season rate as a ring, legs and cards, net money on
+        // staked legs, and the strongest / weakest bucket anywhere with 10+ legs.
+        const staked = legs.filter(l => l.money != null);
+        const net = staked.reduce((a, l) => a + l.money, 0);
+        const top = leaders.length ? leaders.reduce((p, c) => c.r > p.r ? c : p) : null;
+        const low = leaders.length ? leaders.reduce((p, c) => c.r < p.r ? c : p) : null;
+        const hero = `<div class="sbk-hero">
+      <div class="sbk-ring" style="--p:${totRate.toFixed(3)}" title="${tot.hit} of ${tot.n} settled placed legs hit"><b>${Math.round(totRate * 100)}<small>%</small></b><span>season</span></div>
+      <div class="sbk-kpi"><b>${tot.hit}<small>/${tot.n}</small></b><span>legs hit</span></div>
+      <div class="sbk-kpi"><b>${placedLedgerData.digests.length}</b><span>settled cards</span></div>
+      <div class="sbk-kpi ${staked.length ? (net >= 0 ? 'pos' : 'neg') : ''}" title="Net on the ${staked.length} legs with their own recorded stake. Legs riding inside a slip carry no money here."><b>${staked.length ? money(net) : '—'}</b><span>net · ${staked.length} staked</span></div>
+      ${top ? `<div class="sbk-call best" title="Highest hit rate among buckets with 10+ legs"><span>strongest</span><b>${top.label}</b><em>${top.dim.toLowerCase()} · ${top.hit}/${top.n} · ${Math.round(top.r * 100)}%</em></div>` : ''}
+      ${low && low !== top ? `<div class="sbk-call worst" title="Lowest hit rate among buckets with 10+ legs"><span>weakest</span><b>${low.label}</b><em>${low.dim.toLowerCase()} · ${low.hit}/${low.n} · ${Math.round(low.r * 100)}%</em></div>` : ''}
+    </div>`;
+        return { n: tot.n, html: `${hero}<div class="sbk-sum">${tot.hit}/${tot.n} legs hit across ${placedLedgerData.digests.length} settled card${placedLedgerData.digests.length === 1 ? '' : 's'} · <b>${Math.round(totRate * 100)}%</b>. The tick on each bar is that season rate; green / red rows are the best and worst bucket with 5+ legs, faded rows have fewer than 5.</div><div class="sbk-grid">${cards}</div>` };
     })();
     __lap('gradingDash');
     // ── Load prediction data for the Predictions section ──
