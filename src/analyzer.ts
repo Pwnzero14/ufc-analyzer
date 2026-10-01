@@ -13920,10 +13920,11 @@ function findCorrelatedPairs(
     for (let j = i + 1; j < availableLegs.length; j++) {
       const a = availableLegs[i];
       const b = availableLegs[j];
-      // Skip duplicate fighter+stat combos
+      // One fighter can't carry two legs of one entry on the pick'em apps,
+      // so a same-fighter pair is not a buildable synergy (GLOW-UP 513c).
       const n1 = (normalizeName(a.leg.fighter) || a.leg.fighter).toLowerCase();
       const n2 = (normalizeName(b.leg.fighter) || b.leg.fighter).toLowerCase();
-      if (n1 === n2 && a.leg.stat === b.leg.stat) continue;
+      if (n1 === n2) continue;
       const alert = calcPairCorrelation(a.leg, a.fighter, b.leg, b.fighter);
       if (!alert || alert.type !== 'synergy') continue;
       // Dedup by sorted fighter+stat key
@@ -14418,11 +14419,12 @@ function suggestParlays(
 
   for (let size = maxLegs; size >= 2; size--) {
     for (const combo of combinations(top, size)) {
-      // Skip if same fighter+stat appears twice
+      // Skip if one fighter appears twice — pick'em apps take one prop per
+      // player per entry (GLOW-UP 513c; was fighter+stat).
       const seen = new Set<string>();
       let skip = false;
       for (const c of combo) {
-        const key = `${(normalizeName(c.leg.fighter) || c.leg.fighter).toLowerCase()}|${c.leg.stat}`;
+        const key = (normalizeName(c.leg.fighter) || c.leg.fighter).toLowerCase();
         if (seen.has(key)) { skip = true; break; }
         seen.add(key);
       }
