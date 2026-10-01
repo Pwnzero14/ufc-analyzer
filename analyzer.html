@@ -49273,6 +49273,45 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .pe-arr.flat { color: var(--text3); background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
 .pe-row.over .pe-mean { color: var(--green); font-weight: 700; }
 .pe-row.under .pe-mean { color: var(--red); font-weight: 700; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 510: Engine Backtest (Archive)
+   ▶ RUN BACKTEST replays the Probability Engine on settled archive lines
+   using only prior fights; per stat: lines, skill vs always-50%, how often
+   its reads hit against what they claimed, and calibration cells (engine
+   said → went over), green within 7 points.
+   ═══════════════════════════════════════════════════════════════════════ */
+.bt-intro, .bt-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text2); margin: 4px 4px 10px; line-height: 1.5; }
+.bt-sum b { font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: var(--text); }
+.bt-run {
+  margin-left: auto; cursor: pointer;
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; letter-spacing: .1em;
+  padding: 5px 14px; border-radius: 6px;
+  color: #ffe3a0; background: rgba(248,198,74,.12); border: 1px solid rgba(248,198,74,.55);
+  box-shadow: 0 0 12px rgba(248,198,74,.2);
+}
+.bt-run:hover { background: rgba(248,198,74,.2); }
+.bt-run:disabled { opacity: .6; cursor: progress; }
+.bt-table { margin: 0 2px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.bt-row {
+  display: grid; grid-template-columns: 70px 60px 110px 190px minmax(0, 1fr);
+  align-items: center; column-gap: 12px; padding: 7px 12px;
+  font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid rgba(255,255,255,.04);
+}
+.bt-row:last-child { border-bottom: none; }
+.bt-row.head { font-size: 7.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); background: rgba(255,255,255,.025); }
+.bt-st { color: var(--gold, #f8c64a); font-weight: 800; letter-spacing: .06em; }
+.bt-row .pos { color: var(--green); font-weight: 700; }
+.bt-row .neg { color: var(--red); font-weight: 700; }
+.bt-row i { font-style: normal; color: var(--text3); margin-left: 6px; }
+.bt-bins { display: flex; flex-wrap: wrap; gap: 6px; }
+.bt-bin { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 7px; border-radius: 9px; background: rgba(255,255,255,.035); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); cursor: help; }
+.bt-bin i { margin: 0; color: var(--text3); }
+.bt-bin b.ok { color: var(--green); }
+.bt-bin b.off { color: var(--red); }
+.bt-bin small { font-size: 8px; color: var(--text3); }
+.bt-foot { font-size: 9px; color: var(--text3); margin: 8px 4px 0; line-height: 1.5; max-width: 980px; }
 </style>
 </head>
 <body>
