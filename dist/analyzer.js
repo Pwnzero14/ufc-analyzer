@@ -21722,7 +21722,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         const ORDER = ['early', 'long', 'near', 'market', 'against', 'model', 'clear'];
         const META = {
             early: { label: 'EARLY FINISH', group: 'variance', note: 'An OVER on a volume stat where the fight ended inside 10 minutes (5 for R1 SS) while the leg was on pace (output scaled to 15 minutes reaches 80% of the line), or an FT OVER — the clock ran out on the bet.' },
-            long: { label: 'WENT THE DISTANCE', group: 'variance', note: 'An UNDER on a volume stat where the fight went the full 15 and the pace would have stayed under in an average 10-minute fight, or an FT UNDER — the extra rounds added the output.' },
+            long: { label: 'FIGHT WENT LONG', group: 'variance', note: 'An UNDER on a volume stat where the fight lasted 15+ minutes (the full distance of a 3-rounder, or into round 4-5 of a 5-rounder) and the pace would have stayed under in an average 10-minute fight, or an FT UNDER — the extra time added the output.' },
             near: { label: 'NEAR MISS', group: 'variance', note: 'Missed by one unit on a small line, or by 8% of the line or less.' },
             market: { label: 'MARKET MOVED AGAINST', group: 'process', note: 'The closing line moved away from your side after you placed — the market read it the other way.' },
             against: { label: 'AGAINST THE BOARD', group: 'process', note: 'You took the side the board leaned against.' },
@@ -21747,7 +21747,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         }).join('');
         const v = groupN('variance'), pr = groupN('process'), rd = groupN('read');
         const head = `<div class="mau-sum"><b>${misses.length}</b> misses of ${settledN} settled legs. <span class="variance">${v} variance (${Math.round(v / misses.length * 100)}%)</span> — the fight's length or a hair; <span class="process">${pr} process (${Math.round(pr / misses.length * 100)}%)</span> — the entry decision; <span class="read">${rd} read (${Math.round(rd / misses.length * 100)}%)</span> — the projection was wrong.</div>`;
-        const TAGTXT = { early: 'early finish', long: 'distance', near: 'near', market: 'market vs', against: 'vs board', model: 'model too', clear: 'clear' };
+        const TAGTXT = { early: 'early finish', long: 'went long', near: 'near', market: 'market vs', against: 'vs board', model: 'model too', clear: 'clear' };
         const latestEv = placedLedgerData.digests[0]?.evKey;
         const recent = misses.filter(m => m.evKey === latestEv).map(m => `<div class="mau-miss"><b>${prettyName(m.name)}</b><span>${m.dir === 'OVER' ? '▲' : '▼'} ${m.statLabel} ${m.line ?? '—'} → ${m.actual ?? '—'}${m.ft != null ? ` · ${m.ft.toFixed(1)}m fight` : ''}</span>${m.tags.map(t => `<em class="mau-tag ${META[t].group}">${TAGTXT[t]}</em>`).join('')}</div>`).join('');
         return { n: misses.length, html: `${head}<div class="mau-table"><div class="mau-row head"><span>primary cause</span><span></span><span>misses</span><span>share</span><span>lost $</span><span>e.g.</span></div>${rows}</div>${recent ? `<div class="mau-recent"><div class="mau-recent-h">LAST CARD · ${ledgerJumpLabel(latestEv || '')} — every tag each miss qualifies for</div>${recent}</div>` : ''}` };
