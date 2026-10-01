@@ -43882,10 +43882,11 @@ body.bp-compact .best-picks-grid .bp-badge-more {
   color: var(--text2) !important; background: transparent !important;
 }
 
-/* L10 — tier-coloured mark under each name. Written as a 22px dash; on the
-   live board it rendered as a full-width underline and was kept AS SEEN.
-   Unexplained at ship time — if it should become the short dash, inspect
-   .bp-name-txt's computed background-size first. */
+/* L10 — tier-coloured mark under each name: a 22px dash. The 09-24 note said
+   it rendered full-width on the live board; checked 10-01 (GLOW-UP 494) on the
+   live 09-30 screenshots and the fixture at 1x and 3x, it is the 22px dash.
+   The full-width line is 466 L7's HOVER state (background-size 100%), which
+   is what that screenshot most likely caught. Nothing to fix. */
 .best-picks-grid .bp-name-txt { background: linear-gradient(var(--rt), var(--rt)) 0 100% / 22px 1.5px no-repeat; }
 
 /* ═══ GLOW-UP 457 · BEST PICKS HUD VI — instrument type, focus, honest prices ═══
@@ -48291,6 +48292,29 @@ html::before {
 .qa-panel .qa-missing-chip {
   border-radius: 0;
   clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+
+/* ═══ GLOW-UP 494 · BEST PICKS ON A LAPTOP — the rail below 1600px ═══════════
+   Measured on the fixture, chips cut or hidden past the rail's edge:
+     1366px 19 → 4 · 1440px 19 → 1 · 1536px 8 → 1 · 1707px 0 → 0 (untouched).
+   What is left cut is the lowest-priority chip (the ≈ -110 price) and, at
+   1366, CHECK LINE by 5px.
+   Below 1600: chip padding 8→5px on the side/book chips and 4→3px on the
+   rest, gaps 3→2px, and the side/book floors (449 L5 / 454) recomputed for
+   the smaller padding. Below 1500: the tier signal-bars chip is hidden. The
+   tier is still on the row twice (the rank badge and the name dash are both
+   tier-coloured) and the chip's 32px is what CHECK LINE needed. 452 sets its
+   display with !important, so this does too. Names and widths are untouched
+   (the 486 note: a name/rail rebalance truncated 11 of 16 names). */
+@media (max-width: 1599px) {
+  .best-picks-grid .best-pick-row .best-pick-meta { column-gap: 2px; }
+  .best-picks-grid .best-pick-row .best-pick-meta > :is(.best-pick-type, .best-pick-platform) { padding-left: 5px !important; padding-right: 5px !important; }
+  .best-picks-grid .best-pick-row .best-pick-meta > :is(.bp-edge, .bp-edge-suspect, .bp-thin, .bp-onlybook, .bp-placed, .bp-vintage, .bp-price, .bp-age, .bp-you) { padding-left: 3px; padding-right: 3px; }
+  .best-picks-grid .best-pick-row .best-pick-meta > .best-pick-type     { min-width: calc((var(--bpt-ch, 0) + 2) * (1ch + 0.08em) + 12px); }
+  .best-picks-grid .best-pick-row .best-pick-meta > .best-pick-platform { min-width: calc(var(--bpp-ch, 0) * (1ch + 0.04em) + 12px); }
+}
+@media (max-width: 1499px) {
+  .best-picks-grid .best-pick-row .best-pick-meta > .best-pick-tier { display: none !important; }
 }
 </style>
 </head>
