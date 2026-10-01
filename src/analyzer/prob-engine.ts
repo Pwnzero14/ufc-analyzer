@@ -133,8 +133,8 @@ type PaceSample = { v: number; min: number; w?: number };
  *  halfLife: fights until a result counts half (Infinity = whole record equal).
  *  oppExp: how much of the opponent's allowed-vs-league ratio is applied (0.5 = sqrt).
  *  shrinkK: league-pace fights mixed in (higher = more pull to the league). */
-export type EngineTune = { halfLife: number; oppExp: number; shrinkK: number; r1Split?: number; standAdj?: number };
-export const DEFAULT_TUNE: EngineTune = { halfLife: Infinity, oppExp: 0.5, shrinkK: 3, r1Split: 0, standAdj: 0 };
+export type EngineTune = { halfLife: number; oppExp: number; shrinkK: number; r1Split?: number; standAdj?: number; oppMin?: number };
+export const DEFAULT_TUNE: EngineTune = { halfLife: Infinity, oppExp: 0.5, shrinkK: 3, r1Split: 0, standAdj: 0, oppMin: 0 };
 /** GLOW-UP 520 — how much of THIS fight should be spent in control (either way)
  *  against how much of this fighter's past fights were. Both fighters' own
  *  control rates set this fight's expectation; his record (his control plus
@@ -191,7 +191,10 @@ export function ratesFor(hist: FightResult[], oppAllowed: OppFightResult[] | nul
   const nonSigPerMin = h.reduce((a, x) => a + Math.max(0, (Number(x.totStr) || 0) - (Number(x.sigStr) || 0)), 0) / totMin;
   const subPerMin = h.reduce((a, x) => a + (Number(x.sub) || 0), 0) / totMin;
   if (oppAllowed && oppAllowed.length) {
-    const o = oppAllowed.filter(x => mins((x as { timeSecs?: number | null }).timeSecs) > 0);
+    // 521 — `oppMin`: count only the opponent's fights that lasted this many
+    // minutes. A KO artist's quick finishes leave his opponents almost no output,
+    // which reads as elite defence it isn't.
+    const o = oppAllowed.filter(x => mins((x as { timeSecs?: number | null }).timeSecs) > Math.max(0, tune.oppMin ?? 0));
     const om = (x: OppFightResult): number => mins((x as { timeSecs?: number | null }).timeSecs);
     const adj = (r: Rate, allowed: Rate, lg: number): Rate => (lg > 0 && allowed.n >= 2 ? { ...r, perMin: r.perMin * Math.pow(allowed.perMin / lg, tune.oppExp) } : r);
     Object.assign(ss, adj(ss, shrunkRate(o.map(x => ({ v: Number(x.sigStr) || 0, min: om(x) })), league.ss), league.ss));
