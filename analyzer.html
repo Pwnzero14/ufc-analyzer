@@ -49559,6 +49559,135 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
   .pe-panel .pe-head::after { animation: none; background-size: 0 0, 100% 100%; }
   .pe-panel .pe-row:not(.head):hover::after { animation: none; display: none; }
 }
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 527: Probability Engine, ten levels
+   On top of 526. Same rows, same columns, same order, same numbers; fills
+   stay crisp. Display only.
+   L1  fits the half-width card: the fixed 240px bar and the wide middle
+       columns pushed the READ cell past the right edge, where the record and
+       ✓ were cut off. The bar now takes the spare width and the read always
+       gets its full width.
+   L2  the reads line up: tier, side, record and ✓ sit in fixed slots, so
+       every OVER / UNDER and every record starts at the same x.
+   L3  the fight-length source drops to its own clean line under the title,
+       and the title's lit rule runs to the edge.
+   L4  the TD / KD / pace chips' numbers are larger and glow.
+   L5  a STRONG read's row is outlined in gold, so the best reads stand out.
+   L6  only the read side's % lights up; the other side steps back.
+   L7  the chance number sits in a lit pill in the side's colour.
+   L8  the chance meter's fill ends in a bright head, and the 50% tick has caps.
+   L9  the vs DK chips stack as aligned rows (odds, fair, engine, side, EV in
+       columns); the hot one glows and a NO EDGE one steps back.
+   L10 the long footnote folds to one line with an ⓘ; hover it to read it all. */
+
+/* L1 */
+.pe-panel { container-type: inline-size; }
+.pe-panel .pe-row {
+  grid-template-columns: 46px minmax(40px, 70px) 112px 46px minmax(56px, 1fr) 36px 36px 180px;
+  column-gap: 9px;
+}
+.pe-panel .pe-ln { gap: 6px; }
+.pe-panel .pe-bk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 780px) {
+  .pe-panel .pe-row { grid-template-columns: 40px 60px 100px 44px minmax(36px, 1fr) 34px 34px 176px; column-gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .pe-panel .pe-read { column-gap: 4px; }
+}
+@container (max-width: 600px) {
+  .pe-panel .pe-row { grid-template-columns: 40px 40px 96px 44px minmax(30px, 1fr) 0 0 176px; }
+  .pe-panel .pe-p, .pe-panel .pe-row.head > span:nth-child(6), .pe-panel .pe-row.head > span:nth-child(7) { visibility: hidden; overflow: hidden; }
+}
+@container (max-width: 520px) {
+  .pe-panel .pe-row { grid-template-columns: 36px 34px 90px 42px minmax(24px, 1fr) 0 0 150px; column-gap: 5px; }
+  .pe-panel .pe-read { grid-template-columns: 44px 52px 34px 10px; column-gap: 3px; }
+  .pe-panel .pe-tier { letter-spacing: .04em; }
+}
+
+/* L2 */
+.pe-panel .pe-read { display: grid; grid-template-columns: 48px 56px 40px 12px; column-gap: 6px; align-items: center; }
+.pe-panel .pe-read:not(:has(.pe-tier)) { display: flex; }
+.pe-panel .pe-read .pe-tier { justify-self: stretch; text-align: center; }
+.pe-panel .pe-read .pe-hist { justify-self: start; text-align: center; min-width: 26px; box-sizing: border-box; }
+.pe-panel .pe-row.head > span:last-child { padding-left: 0; }
+
+/* L3 */
+.pe-panel .pe-head { row-gap: 3px; }
+.pe-panel .pe-head .pe-src {
+  order: 4; flex: 1 0 100%;
+  padding-left: 22px; font-size: 9.5px; color: var(--text2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pe-panel .pe-head::after { flex-grow: 1; }
+
+/* L4 */
+.pe-panel .pe-counts { margin-top: 7px; }
+.pe-panel .pe-counts b { font-size: 11.5px; }
+
+/* L5 */
+.pe-panel .pe-row:has(.pe-tier.t2) {
+  outline: 1px solid rgba(248,198,74,.38); outline-offset: -1px;
+  background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(248,198,74,.07)) !important;
+}
+
+/* L6 */
+.pe-panel .pe-row.over .pe-p.under,
+.pe-panel .pe-row.under .pe-p.over { opacity: .5; }
+.pe-panel .pe-row.over .pe-p.over,
+.pe-panel .pe-row.under .pe-p.under { font-size: 11.5px; }
+
+/* L7 */
+.pe-panel .pe-row:not(.head) .pe-mean {
+  justify-self: end; padding: 0 5px; border-radius: 6px; font-size: 10px; line-height: 15px;
+}
+.pe-panel .pe-row.over .pe-mean  { background: rgba(0,232,122,.09);  box-shadow: inset 0 0 0 1px rgba(0,232,122,.35); }
+.pe-panel .pe-row.under .pe-mean { background: rgba(255,91,120,.09); box-shadow: inset 0 0 0 1px rgba(255,91,120,.35); }
+.pe-panel .pe-row:has(.pe-unproven) .pe-mean { background: none; box-shadow: none; }
+
+/* L8 */
+.pe-panel .pe-bar i::after {
+  content: ''; position: absolute; right: -1px; top: -2px; bottom: -2px; width: 3px;
+  background: #eafff4; border-radius: 1px; box-shadow: 0 0 6px #00e87a, 0 0 2px #fff;
+}
+.pe-panel .pe-row.under .pe-bar i::after,
+.pe-panel .pe-row:has(.pe-unproven) .pe-bar i::after { display: none; }
+.pe-panel .pe-bar::after {
+  background: linear-gradient(#fff, #fff) top / 6px 2px no-repeat, linear-gradient(#fff, #fff) bottom / 6px 2px no-repeat, #fff;
+  width: 2px; overflow: visible;
+}
+.pe-panel .pe-bar::before {
+  content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 6px; margin-left: -3px;
+  border-top: 1px solid rgba(255,255,255,.8); border-bottom: 1px solid rgba(255,255,255,.8);
+  pointer-events: none; z-index: 1;
+}
+
+/* L9 */
+.pe-panel .dke-strip { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 8px; align-items: center; }
+.pe-panel .dke-lab { grid-row: 1; align-self: center; }
+.pe-panel .dke-strip > .dke-chip { grid-column: 2; justify-self: start; }
+.pe-panel .dke-chip {
+  display: grid; grid-template-columns: 96px 78px 56px 78px max-content max-content max-content;
+  column-gap: 8px; padding: 3px 10px; border-radius: 7px;
+}
+.pe-panel .dke-chip.unproven { opacity: .55; }
+@container (max-width: 700px) {
+  .pe-panel .dke-chip { display: flex; flex-wrap: wrap; row-gap: 2px; }
+}
+
+/* L10 */
+.pe-panel .pe-foot {
+  position: relative; padding-left: 16px; max-width: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help;
+  transition: color .2s;
+}
+.pe-panel .pe-foot::before {
+  content: 'ⓘ'; position: absolute; left: 0; top: 0;
+  color: rgba(94,229,224,.8); text-shadow: 0 0 6px rgba(94,229,224,.6);
+}
+.pe-panel .pe-foot:hover { white-space: normal; overflow: visible; color: var(--text2); }
+@container (max-width: 470px) {
+  .pe-panel .pe-row { grid-template-columns: 34px 30px 86px 0 minmax(20px, 1fr) 0 0 150px; }
+  .pe-panel .pe-mean, .pe-panel .pe-row.head > span:nth-child(4) { visibility: hidden; overflow: hidden; }
+}
+.pe-panel .pe-mk { white-space: nowrap; }
 </style>
 </head>
 <body>
