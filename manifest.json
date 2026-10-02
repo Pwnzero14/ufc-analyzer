@@ -26,7 +26,8 @@
     "https://*.prizepicks.com/*",
     "https://www.bestfightodds.com/*",
     "https://www.ufc.com/*",
-    "https://news.google.com/*"
+    "https://news.google.com/*",
+    "https://*.workers.dev/*"
   ],
   "background": {
     "service_worker": "dist/background.js",
