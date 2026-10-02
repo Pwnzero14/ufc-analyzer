@@ -1,0 +1,125 @@
+/* ── Phone site (GLOW-UP 532) ── loaded only by web/public/index.html */
+/* The page's backdrop is a fixed layer; paint the root too so iOS overscroll
+   and the status bar area never show white. */
+html.is-phone-web { background: #070a14; }
+#phoneSyncPill {
+  position: fixed; z-index: 99999; left: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  padding: 6px 12px; border-radius: 999px;
+  font: 600 11px/1.2 'Space Grotesk', sans-serif; letter-spacing: .02em;
+  color: #cfe9ff; background: rgba(13,18,33,.92);
+  border: 1px solid rgba(86,195,255,.35);
+  box-shadow: 0 0 14px rgba(86,195,255,.18);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+#phoneSyncPill.is-action { color: #f8c64a; border-color: rgba(248,198,74,.5); box-shadow: 0 0 14px rgba(248,198,74,.22); }
+#phoneGate {
+  position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 20%, rgba(86,195,255,.12), transparent 55%), #070a14;
+}
+#phoneGate form { width: min(320px, 86vw); display: grid; gap: 12px; text-align: center; }
+#phoneGate .pg-title { font: 700 22px 'Space Grotesk', sans-serif; color: #f4f7ff; }
+#phoneGate .pg-sub { font: 400 13px 'Sora', sans-serif; color: #99a8c8; }
+#phoneGate input, #phoneGate button {
+  font: 600 16px 'Sora', sans-serif; padding: 12px 14px; border-radius: 10px;
+  border: 1px solid #32405f; background: #0d1221; color: #f4f7ff;
+}
+#phoneGate button { background: linear-gradient(180deg, #56c3ff, #2f8fd0); color: #04121f; border: 0; }
+
+/* ── Laptop-only controls: line fetching, backups and line entry need the
+   extension, so the phone hides them rather than showing dead buttons. ── */
+html.is-phone-web #autoScrapeBtn,
+html.is-phone-web #refreshBtn,
+html.is-phone-web #backupStorageBtn,
+html.is-phone-web #restoreStorageBtn,
+html.is-phone-web #resetBaselinesBtn,
+html.is-phone-web #debugToggleBtn,
+html.is-phone-web #manualEntryBtn,
+html.is-phone-web .qa-fix { display: none !important; }
+
+/* ── Phone width ── */
+@media (max-width: 700px) {
+  /* clip, not hidden: hidden would make body a scroller and break sticky headers */
+  html.is-phone-web, html.is-phone-web body { overflow-x: clip; max-width: 100vw; }
+  html.is-phone-web .quantum-particle { display: none; }
+
+  /* Header: logo on one line, status + More under it */
+  html.is-phone-web .header { flex-wrap: wrap; gap: 8px; padding-top: calc(10px + env(safe-area-inset-top)); }
+  html.is-phone-web .header-right { flex-wrap: wrap; width: 100%; min-width: 0; gap: 8px; justify-content: space-between; }
+  html.is-phone-web .header { height: auto; min-height: 0; }
+  html.is-phone-web .ext-status { min-width: 0; flex: 1 1 100%; flex-wrap: wrap; row-gap: 2px; height: auto; }
+  html.is-phone-web #extLabel { white-space: nowrap; }
+  html.is-phone-web #openingLinesCount { flex-wrap: wrap; min-width: 0; max-width: 100%; margin-left: 0 !important; }
+
+  /* Tabs and sort controls wrap (their menus would be clipped by a scroller);
+     the book pills scroll sideways. */
+  html.is-phone-web .view-tabs,
+  html.is-phone-web .sort-trend-control,
+  html.is-phone-web .density-control { flex-wrap: wrap; max-width: 100%; min-width: 0; row-gap: 6px; }
+  html.is-phone-web .platform-pills-row {
+    flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; min-width: 0;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  html.is-phone-web .platform-pills-row::-webkit-scrollbar { display: none; }
+  html.is-phone-web .platform-pill { flex: 0 0 auto; }
+  html.is-phone-web #qaMiniVerdict { max-width: 100%; white-space: normal; }
+  html.is-phone-web .filter-bar { min-width: 0; max-width: 100%; }
+}
+
+/* ── Fighter cards: the desktop row (info | lines | projections | lean) becomes
+   a stack; the book line cells scroll sideways in their own strip. ── */
+@media (max-width: 700px) {
+  html.is-phone-web .fighter-main {
+    display: flex !important; flex-direction: column; align-items: stretch;
+    gap: 10px; padding: 10px 12px; min-width: 0;
+  }
+  html.is-phone-web .fighter-main > * { width: auto !important; max-width: 100%; min-width: 0; }
+  html.is-phone-web .fighter-main > .platform-lines {
+    display: flex !important; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overflow-y: hidden;
+    padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  html.is-phone-web .fighter-main > .platform-lines::-webkit-scrollbar { display: none; }
+  html.is-phone-web .fighter-main > .platform-lines > * { flex: 0 0 auto; }
+}
+
+/* ── Two-column boards (Best Picks OVER|UNDER, Parlay Lab pool|slip) stack ── */
+@media (max-width: 700px) {
+  html.is-phone-web .best-picks-grid,
+  html.is-phone-web .parlay-lab-cols { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 12px; }
+  html.is-phone-web .best-picks-grid > *,
+  html.is-phone-web .parlay-lab-cols > * { min-width: 0; max-width: 100%; width: auto !important; }
+}
+@media (max-width: 700px) {
+  html.is-phone-web .best-picks-header,
+  html.is-phone-web .best-pick-meta,
+  html.is-phone-web .bph-stats { flex-wrap: wrap !important; row-gap: 4px; min-width: 0; max-width: 100%; }
+}
+
+/* ── Best Picks rows: the desktop rail (rank | avatar | name | chips | line)
+   is re-laid as name + line on top, chips, then the reason underneath. ── */
+@media (max-width: 700px) {
+  html.is-phone-web .best-pick-row {
+    display: grid !important;
+    grid-template-columns: 24px 34px minmax(0, 1fr) auto !important;
+    grid-template-rows: auto !important;
+    grid-template-areas:
+      "rank avatar name line"
+      "meta meta meta meta"
+      "reason reason reason reason"
+      "factors factors factors factors" !important;
+    column-gap: 10px !important; row-gap: 8px !important;
+    align-items: center !important; padding: 12px 12px 12px 10px !important;
+    height: auto !important; min-height: 0 !important;
+  }
+  html.is-phone-web .best-pick-row .bp-main { display: contents !important; }
+  html.is-phone-web .best-pick-row .best-pick-rank { grid-area: rank !important; }
+  html.is-phone-web .best-pick-row .bp-avatar { grid-area: avatar !important; }
+  html.is-phone-web .best-pick-row .best-pick-name { grid-area: name !important; width: auto !important; min-width: 0; padding-right: 40px; }
+  html.is-phone-web .best-pick-row .best-pick-line-wrap { grid-area: line !important; width: auto !important; min-width: 0; }
+  html.is-phone-web .best-pick-row .best-pick-meta {
+    grid-area: meta !important; display: flex !important; flex-direction: row !important;
+    flex-wrap: wrap !important; gap: 4px !important; width: auto !important; height: auto !important; overflow: visible !important;
+  }
+  html.is-phone-web .best-pick-row .best-pick-reason { grid-area: reason !important; width: auto !important; max-height: none !important; -webkit-line-clamp: unset !important; }
+  html.is-phone-web .best-pick-row .bp-factors { grid-area: factors !important; width: auto !important; flex-wrap: wrap !important; }
+}

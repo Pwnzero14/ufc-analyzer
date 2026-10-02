@@ -10,6 +10,7 @@ import {
 } from './types/index.js';
 import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { initCloudSync } from './services/cloud-sync.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
@@ -5318,3 +5319,6 @@ function notifyAnalyzerTabs(msg: any): void {
 (globalThis as any).ufc_data = {
   store,
 };
+
+// GLOW-UP 532: mirror storage to the phone website (inert until web/setup.mjs runs).
+initCloudSync();
