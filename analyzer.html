@@ -49560,230 +49560,135 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
   .pe-panel .pe-row:not(.head):hover::after { animation: none; display: none; }
 }
 
-/* ═══ GLOW-UP 529 · SLATE CHECK, lit — a ten-level HUD pass ══════════════════
-   Same panel, same rows, same order, fills as crisp as before (no darker, no
-   milky glass); the light comes from edges, glow and a little motion, in the
-   478 Report card / 526 Engine panel language. Built on the banner fixture
-   (dev/bp-fixture/slatebanner.js). Display only. --qa-c is the verdict colour.
-   L1  a faint HUD grid under the panel; its top edge is lit in the verdict
-       colour.
-   L2  a lit rule runs from the title to the verdict, with a light along it.
-   L3  the blocker / warning counts glow in their colour.
-   L4  the readiness meter's segments glow, and the leading segment pulses.
-   L5  NEXT is a glass row with a lit top edge; its tag and ACK ALL are lit.
-   L6  the strip labels (BOOKS, STATS, STILL TO DROP, BY BOOK) carry a lit
-       tick in the verdict colour, like the Report card's section labels.
-   L7  book and stat chips are glass with a lit edge on the side in their own
-       colour; the coverage fill under each glows.
-   L8  BY BOOK gaps and STILL TO DROP are slim lit tags.
-   L9  issue rows are glass with a lit top hairline and a glowing heat spine
-       (red blocker, amber warning); the blocker's spine breathes, hover sweeps
-       a light across the row; ACK / FETCH / BETR and the fighter chips are
-       lit tags (the chamfer cut their borders off at two corners).
-   L10 the three tiles under the panel get the same HUD grid, segmented glowing
-       meters, and a lit status dot on every label.
+/* ═══ GLOW-UP 529 · SLATE CHECK, lit — a ten-level HUD pass (take 2) ════════
+   Take 1 restyled fills and chips and Abdi preferred the panel as it was. So
+   this keeps every fill, border and colour of the panel and the three tiles
+   exactly as they are; it only adds light along edges, soft glow, and slow
+   motion. Built on dev/bp-fixture/slatebanner.js. Display only.
+   --qa-c is the verdict colour (blocker red, warning amber, ready green).
+   L1  the panel's top edge is a lit line, gold into the verdict colour, with a
+       glint travelling along it.
+   L2  the HUD corner brackets glow softly in the verdict colour.
+   L3  a small status light pulses beside the SLATE CHECK title.
+   L4  a slow light passes along the readiness meter's filled segments.
+   L5  the NEXT tag glows; ACK ALL lights up on hover.
+   L6  book and stat chips lift and light their edge on hover; the coverage
+       fill under each glows.
+   L7  issue rows get a hairline of light along their top edge and their icon
+       glows; hovering a row brightens it and sweeps a light across it.
+   L8  ACK / BETR / FETCH and the fighter chips keep their colours but get a
+       whole border (the chamfer clipped it off at two corners).
+   L9  the tile meters carry faint quarter ticks, like a gauge.
+   L10 the tiles' lit top edge drifts slowly, and their values glow a touch
+       more.
    All motion stops under reduced motion. */
 
 /* L1 */
-.qa-panel:not(.qa-go) {
-  background:
-    linear-gradient(rgba(120,180,255,.03) 1px, transparent 1px) -1px -1px / 28px 28px,
-    linear-gradient(90deg, rgba(120,180,255,.03) 1px, transparent 1px) -1px -1px / 28px 28px,
-    radial-gradient(600px 120px at 0% 0%, rgba(var(--qa-c), .07), transparent 70%),
-    linear-gradient(165deg, rgb(16,22,39), rgb(12,17,31));
-}
 .qa-panel::before {
-  left: 16px !important; right: 16px !important; height: 1px !important;
-  background: linear-gradient(90deg, transparent, rgba(var(--qa-c), .85) 30%, rgba(248,198,74,.7) 70%, transparent) !important;
-  box-shadow: 0 0 10px rgba(var(--qa-c), .5);
+  left: 14px !important; right: 14px !important; height: 1px !important;
+  background:
+    linear-gradient(90deg, transparent, rgba(255,246,216,.95), transparent) no-repeat,
+    linear-gradient(90deg, transparent, rgba(248,198,74,.55) 25%, rgba(var(--qa-c), .6) 75%, transparent) !important;
+  background-size: 12% 100%, 100% 100% !important;
+  background-position: -15% 0, 0 0 !important;
+  box-shadow: 0 0 8px rgba(var(--qa-c), .35);
   opacity: 1 !important;
+  animation: g529-edge 9s linear infinite;
+}
+@keyframes g529-edge {
+  0%, 25% { background-position: -15% 0, 0 0; }
+  100%    { background-position: 115% 0, 0 0; }
 }
 
 /* L2 */
-.qa-panel .qa-panel-header { align-items: center; }
-.qa-panel .qa-panel-header .qa-verdict { margin-left: 0; order: 3; }
-.qa-panel .qa-panel-header::after {
-  content: ''; order: 2; flex: 1 1 40px; min-width: 40px; height: 1px;
-  background:
-    linear-gradient(90deg, transparent, rgba(255,240,210,.95), transparent) no-repeat,
-    linear-gradient(90deg, rgba(248,198,74,.55), rgba(var(--qa-c), .18) 70%, rgba(var(--qa-c), .55));
-  background-size: 16% 100%, 100% 100%;
-  background-position: -20% 0, 0 0;
-  animation: g529-run 7s linear infinite;
-}
-@keyframes g529-run {
-  0%   { background-position: -20% 0, 0 0; }
-  100% { background-position: 120% 0, 0 0; }
-}
-.qa-panel .qa-tlock {
-  color: var(--text2);
-  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.015));
-  border-color: rgba(160,200,255,.18);
-  box-shadow: inset 0 1px 0 rgba(180,230,255,.12);
-}
+.qa-panel::after { filter: drop-shadow(0 0 3px rgba(var(--qa-c), .7)); }
 
 /* L3 */
-.qa-panel .qa-summary .qa-sum-err  { color: #ff8fa3; text-shadow: 0 0 10px rgba(255,91,120,.55); }
-.qa-panel .qa-summary .qa-sum-warn { color: #ffd77a; text-shadow: 0 0 10px rgba(248,198,74,.5); }
+.qa-panel .qa-panel-header { align-items: center; }
+.qa-panel .qa-panel-header::before {
+  content: ''; order: -1; flex: 0 0 auto;
+  width: 6px; height: 6px; border-radius: 50%; margin-right: -4px;
+  background: rgb(var(--qa-c));
+  box-shadow: 0 0 6px rgba(var(--qa-c), .9), 0 0 12px rgba(var(--qa-c), .45);
+  animation: g529-dot 2.4s ease-in-out infinite;
+}
+@keyframes g529-dot { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 
 /* L4 */
-.qa-panel .qa-readiness { background: rgba(var(--qa-c), .10); }
-.qa-panel .qa-readiness i {
-  position: relative; border-radius: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,.22), transparent 50%), linear-gradient(90deg, rgba(var(--qa-c), .6), rgb(var(--qa-c)));
-}
+.qa-panel .qa-readiness i { position: relative; overflow: hidden; }
 .qa-panel .qa-readiness i::after {
-  content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 4%;
-  min-width: 6px; background: #fff;
-  animation: g529-pulse 1.8s ease-in-out infinite;
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 18%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  transform: translateX(-120%);
+  animation: g529-pass 6s ease-in-out 1s infinite;
 }
-@keyframes g529-pulse { 0%, 100% { opacity: .15; } 50% { opacity: .75; } }
+@keyframes g529-pass {
+  0%, 55% { transform: translateX(-120%); }
+  100%    { transform: translateX(620%); }
+}
 
 /* L5 */
-.qa-panel .qa-next {
-  position: relative; padding: 4px 6px 4px 8px; border-radius: 0 5px 5px 0;
-  border-left-color: rgba(248,198,74,.95);
-  background: linear-gradient(90deg, rgba(248,198,74,.13), rgba(248,198,74,.05) 50%, rgba(248,198,74,.035));
-  box-shadow: inset 0 1px 0 rgba(255,230,170,.12), -4px 0 10px -6px rgba(248,198,74,.7);
-}
-.qa-panel .qa-next-text { color: var(--text); }
-.qa-panel .qa-next-label {
-  color: #ffe9b0;
-  background: linear-gradient(180deg, rgba(248,198,74,.26), rgba(248,198,74,.08));
-  border-color: rgba(248,198,74,.75);
-  box-shadow: 0 0 10px rgba(248,198,74,.35);
-  text-shadow: 0 0 6px rgba(248,198,74,.8);
-}
-.qa-panel .qa-ack-all {
-  color: #b8ffd8;
-  background: linear-gradient(180deg, rgba(38,208,124,.18), rgba(38,208,124,.05));
-  border-color: rgba(38,208,124,.6);
-  box-shadow: inset 0 1px 0 rgba(170,255,210,.18), 0 0 10px rgba(38,208,124,.25);
-  text-shadow: 0 0 6px rgba(38,208,124,.7);
-  transition: box-shadow .2s ease;
-}
-.qa-panel .qa-ack-all:hover { box-shadow: inset 0 1px 0 rgba(170,255,210,.25), 0 0 16px rgba(38,208,124,.5); }
+.qa-panel .qa-next-label { box-shadow: 0 0 10px rgba(248,198,74,.3); text-shadow: 0 0 6px rgba(248,198,74,.6); }
+.qa-panel .qa-ack-all { transition: box-shadow .2s ease, border-color .2s ease; }
+.qa-panel .qa-ack-all:hover { border-color: rgba(38,208,124,.6); box-shadow: 0 0 12px rgba(38,208,124,.35); }
 
 /* L6 */
-.qa-panel :is(.qa-cov-strip, .qa-stat-strip)::before,
-.qa-panel :is(.qa-drop, .qa-bookgaps) > .qa-drop-label {
-  color: var(--text2);
-  flex: 0 0 86px; width: 86px; white-space: nowrap;
-  padding-left: 8px; box-sizing: border-box;
-  background: linear-gradient(rgb(var(--qa-c)), rgb(var(--qa-c))) 0 50% / 2px 9px no-repeat;
-  filter: drop-shadow(0 0 3px rgba(var(--qa-c), .55));
+.qa-panel .qa-cov.qa-cov-ok   { --chip-c: 110, 231, 168; }
+.qa-panel .qa-cov.qa-cov-warn { --chip-c: 244, 213, 138; }
+.qa-panel .qa-cov.qa-cov-err  { --chip-c: 255, 143, 163; }
+.qa-panel .qa-stat-partial    { --chip-c: 248, 198, 74; }
+.qa-panel .qa-stat-none       { --chip-c: 255, 91, 120; }
+.qa-panel :is(.qa-cov, .qa-stat) { transition: transform .2s ease, box-shadow .2s ease; }
+.qa-panel :is(.qa-cov, .qa-stat):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px rgba(var(--chip-c, 160,200,255), .45), 0 4px 12px -4px rgba(var(--chip-c, 160,200,255), .5);
 }
+.qa-panel :is(.qa-cov, .qa-stat)::after { box-shadow: 0 0 5px currentColor; }
 
 /* L7 */
-.qa-panel :is(.qa-cov, .qa-stat) {
-  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015)) !important;
-  border-color: color-mix(in srgb, currentColor 40%, transparent) !important;
-  box-shadow: inset 2px 0 0 currentColor, inset 0 1px 0 rgba(200,230,255,.14);
+.qa-panel .qa-issues li { --qi-c: 248, 198, 74; position: relative; overflow: hidden; transition: filter .2s ease; }
+.qa-panel .qa-issues li.qa-issue-err { --qi-c: 255, 91, 120; }
+.qa-panel .qa-issues li::before {
+  content: ''; position: absolute; top: 0; left: 10px; right: 30%; height: 1px;
+  background: linear-gradient(90deg, rgba(var(--qi-c), .45), transparent);
+  pointer-events: none;
 }
-.qa-panel .qa-cov > b, .qa-panel .qa-stat > b { text-shadow: 0 0 6px currentColor; }
-.qa-panel :is(.qa-cov, .qa-stat)::after { opacity: .9; box-shadow: 0 0 6px currentColor; }
-.qa-panel .qa-cov.qa-cov-ok   { color: #6ee7a8; }
-.qa-panel .qa-cov.qa-cov-warn { color: #f4d58a; }
-.qa-panel .qa-cov.qa-cov-err  { color: #ffb3bd; }
-.qa-panel .qa-cov.qa-cov-none { color: var(--text3); }
-.qa-panel .qa-cov.qa-cov-nopost { color: #9db4d6; box-shadow: inset 0 1px 0 rgba(200,230,255,.10); border-color: rgba(157,180,214,.35) !important; }
-
-/* L8 */
-.qa-panel .qa-bookgap {
-  background: linear-gradient(180deg, rgba(255,91,120,.10), rgba(255,91,120,.025)) !important;
-  border-color: rgba(255,91,120,.38) !important;
-  box-shadow: inset 0 1px 0 rgba(255,200,210,.10);
-}
-.qa-panel .qa-bookgap b { color: #ff8fa3; text-shadow: 0 0 6px rgba(255,91,120,.6); }
-.qa-panel .qa-drop-absent  { text-shadow: 0 0 8px rgba(255,91,120,.55); }
-.qa-panel .qa-drop-partial { text-shadow: 0 0 8px rgba(248,198,74,.5); }
-
-/* L9 */
-.qa-panel .qa-issues li {
-  --qi-c: 248, 198, 74;
-  position: relative; overflow: hidden;
-  border-left: none !important;
-  border-top: 1px solid rgba(var(--qi-c), .16);
-  border-radius: 2px 6px 6px 2px;
-  background: linear-gradient(90deg, rgba(var(--qi-c), .15), rgba(var(--qi-c), .065) 40%, rgba(var(--qi-c), .05)) !important;
-  box-shadow: inset 2px 0 0 rgba(var(--qi-c), .9), inset 14px 0 16px -12px rgba(var(--qi-c), .55);
-  transition: background .2s ease, box-shadow .2s ease;
-}
-.qa-panel .qa-issues li.qa-issue-err { --qi-c: 255, 91, 120; animation: g529-heat 2.6s ease-in-out infinite; }
-@keyframes g529-heat {
-  0%, 100% { box-shadow: inset 2px 0 0 rgba(255,91,120,.85), inset 14px 0 16px -12px rgba(255,91,120,.45); }
-  50%      { box-shadow: inset 3px 0 0 #ff5b78, inset 22px 0 22px -14px rgba(255,91,120,.75); }
-}
-.qa-panel .qa-issues li .qa-issue-text { color: var(--text); }
-.qa-panel .qa-issues li .qa-issue-icon { box-shadow: 0 0 10px rgba(var(--qi-c), .65); }
+.qa-panel .qa-issues .qa-issue-icon { box-shadow: 0 0 8px rgba(var(--qi-c), .55); }
 .qa-panel .qa-issues li::after {
-  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
-  background: linear-gradient(90deg, transparent, rgba(255,236,190,.07), transparent);
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 25%;
+  background: linear-gradient(90deg, transparent, rgba(255,240,210,.06), transparent);
   transform: translateX(-110%); opacity: 0; pointer-events: none;
 }
-.qa-panel .qa-issues li:hover::after { opacity: 1; animation: g529-sweep 1.4s ease-out; }
-@keyframes g529-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(360%); } }
-.qa-panel .qa-issues li:hover {
-  background: linear-gradient(90deg, rgba(var(--qi-c), .2), rgba(var(--qi-c), .09) 40%, rgba(var(--qi-c), .07)) !important;
+.qa-panel .qa-issues li:hover { filter: brightness(1.15); }
+.qa-panel .qa-issues li:hover::after { opacity: 1; animation: g529-sweep 1.3s ease-out; }
+@keyframes g529-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(420%); } }
+
+/* L8 */
+.qa-panel .qa-issues :is(.qa-ack, .qa-fix),
+.qa-panel .qa-missing-chip { clip-path: none; border-radius: 3px; }
+
+/* L9 */
+.model-health-strip .mh-meter {
+  background:
+    linear-gradient(90deg, transparent calc(25% - .5px), rgba(255,255,255,.16) calc(25% - .5px) calc(25% + .5px), transparent calc(25% + .5px)),
+    linear-gradient(90deg, transparent calc(50% - .5px), rgba(255,255,255,.16) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+    linear-gradient(90deg, transparent calc(75% - .5px), rgba(255,255,255,.16) calc(75% - .5px) calc(75% + .5px), transparent calc(75% + .5px)),
+    rgba(255,255,255,.07);
 }
-.qa-panel .qa-issues :is(.qa-ack, .qa-fix) {
-  clip-path: none; border-radius: 3px; border-style: solid; border-width: 1px;
-  box-shadow: inset 0 1px 0 rgba(200,230,255,.12);
-  color: var(--text2);
-  background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
-  border-color: rgba(160,200,255,.22);
-}
-.qa-panel .qa-issues .qa-fix {
-  color: #ffe9b0; border-color: rgba(248,198,74,.6);
-  background: linear-gradient(180deg, rgba(248,198,74,.2), rgba(248,198,74,.06));
-  text-shadow: 0 0 6px rgba(248,198,74,.7);
-  box-shadow: inset 0 1px 0 rgba(255,230,170,.18), 0 0 10px rgba(248,198,74,.25);
-}
-.qa-panel .qa-issues .qa-ack:hover { box-shadow: inset 0 1px 0 rgba(170,255,210,.2), 0 0 10px rgba(32,223,143,.3); }
-.qa-panel .qa-missing-chip {
-  clip-path: none; border-radius: 3px;
-  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02));
-  box-shadow: inset 0 1px 0 rgba(200,230,255,.12);
-}
-.qa-panel .qa-missing-chip:hover { box-shadow: inset 0 1px 0 rgba(200,230,255,.18), 0 0 10px rgba(var(--qi-c, 248,198,74), .3); }
-.qa-panel .qa-issues .qa-exp-caret { color: rgba(var(--qi-c), .8); }
 
 /* L10 */
-.model-health-strip {
-  background:
-    linear-gradient(rgba(120,180,255,.03) 1px, transparent 1px) -1px -1px / 28px 28px,
-    linear-gradient(90deg, rgba(120,180,255,.03) 1px, transparent 1px) -1px -1px / 28px 28px,
-    linear-gradient(180deg, rgb(15,21,37), rgb(13,18,33));
+.model-health-strip .mh-tile::before {
+  background: linear-gradient(90deg, transparent, rgba(var(--mh-c), .95) 50%, transparent) 0 0 / 60% 100% no-repeat !important;
+  animation: g529-drift 8s ease-in-out infinite alternate;
 }
-.model-health-strip .mh-tile {
-  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.015)) !important;
-  box-shadow: inset 0 0 0 1px rgba(var(--mh-c), .16), inset 0 1px 0 rgba(200,230,255,.10), 0 8px 22px -14px rgba(var(--mh-c), .45);
-}
-.model-health-strip .mh-tile .mh-label {
-  display: inline-flex; align-items: center; gap: 6px; color: var(--text2);
-}
-.model-health-strip .mh-tile .mh-label::before {
-  content: ''; width: 5px; height: 5px; border-radius: 50%;
-  background: rgb(var(--mh-c)); box-shadow: 0 0 6px rgb(var(--mh-c));
-  margin-right: 0 !important;
-}
-.model-health-strip .mh-tile .mh-value { text-shadow: 0 0 20px rgba(var(--mh-c), .6); }
-.model-health-strip .mh-meter {
-  overflow: visible; border-radius: 0; height: 6px;
-  background: repeating-linear-gradient(90deg, rgba(var(--mh-c), .14) 0 6px, transparent 6px 8px);
-}
-.model-health-strip .mh-meter-fill {
-  border-radius: 0; box-shadow: none;
-  background: repeating-linear-gradient(90deg, rgb(var(--mh-c)) 0 6px, transparent 6px 8px) !important;
-  filter: drop-shadow(0 0 3px rgba(var(--mh-c), .8));
-}
-.model-health-strip .mh-meter-fill::before { display: none; }
-.model-health-strip .mh-meter-fill::after { right: -1px; top: -2px; bottom: -2px; }
+@keyframes g529-drift { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+.model-health-strip .mh-tile .mh-value { text-shadow: 0 0 22px rgba(var(--mh-c), .55); }
 
 @media (prefers-reduced-motion: reduce) {
-  .qa-panel .qa-panel-header::after { animation: none; background-size: 0 0, 100% 100%; }
+  .qa-panel::before,
+  .qa-panel .qa-panel-header::before,
   .qa-panel .qa-readiness i::after,
-  .qa-panel .qa-issues li.qa-issue-err { animation: none; }
+  .model-health-strip .mh-tile::before { animation: none !important; }
   .qa-panel .qa-issues li:hover::after { animation: none; display: none; }
 }
 </style>
