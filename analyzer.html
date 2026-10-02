@@ -46832,6 +46832,294 @@ html::before {
   #reportModal .rc-spread-dot.is-best::after, #reportContent::before { display: none; }
 }
 
+/* ── GLOW-UP 531: the Report card, ten levels up ──────────────────────────────
+   Builds on 478 (grid, lit section rules, glass rows, side-coloured chips,
+   segmented meters). Same rows, same columns, same order, nothing darker or
+   foggier. The card's text ran 7–9px on a 2560 screen, so most of this pass
+   is legibility, lit the 478 way.
+   T1  the window title and event name read as a headline; the timing line is
+       a cool mono readout under it.
+   T2  the four tiles grow: bigger numbers, the sub line becomes a slim lit
+       tag, and each tile carries a glowing segmented meter along its foot
+       (ACTIONABLE = share of leans you can place, DIRECTION = over/under
+       split, AVG CONF and TOP PICK = confidence on the 45–90 scale).
+   T3  the legend and sort bar are readable; SORT is a segmented HUD switch.
+   T4  column headers are readable and sit over their columns.
+   T5  section labels are larger and their stats pill is a lit tag.
+   T6  rows get taller, fighter names are full size, rank coins are larger.
+   T7  the pick chip leads with its side and a big line number.
+   T8  book pills read at a glance; a flat-price prop shows a quiet dotted
+       track instead of an empty gap.
+   T9  WHY chips, CONF numbers and their meters are larger; low tier is lit
+       slate instead of grey.
+   T10 AVG and Δ LINE are larger, and the rows cascade in when the card opens.
+   All motion stops under reduced motion. */
+
+/* T1 */
+#reportModal .modal-title {
+  font-size: 15px !important;
+  letter-spacing: 0.14em !important;
+  text-shadow: 0 0 14px rgba(248,198,74,0.55);
+}
+#reportModal .modal-sub {
+  font-size: 10px !important;
+  color: rgba(200,220,255,0.62) !important;
+  margin-top: 3px;
+}
+#reportModal .rc-event-name {
+  font-size: 20px !important;
+  letter-spacing: 0.01em;
+  color: #fff3d6 !important;
+  text-shadow: 0 0 18px rgba(248,198,74,0.45), 0 0 2px rgba(255,236,190,0.6);
+  line-height: 1.15;
+}
+#reportModal .rc-event-meta {
+  font-size: 10.5px !important;
+  color: rgba(150,205,255,0.78) !important;
+  letter-spacing: 0.04em;
+  margin-top: 4px;
+  padding-left: 12px;
+  position: relative;
+}
+#reportModal .rc-event-meta::before {
+  content: '';
+  position: absolute; left: 1px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%;
+  background: #4fe0ff;
+  box-shadow: 0 0 8px #4fe0ff;
+  animation: g531-blink 2.4s ease-in-out infinite;
+}
+@keyframes g531-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* T2 */
+#reportModal .rc-hero { gap: 12px !important; margin-top: 12px !important; }
+#reportModal .rc-hero-tile {
+  min-height: 58px;
+  padding: 10px 16px 14px !important;
+  align-items: center;
+  overflow: hidden;
+}
+#reportModal .rc-hero-label {
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.18em !important;
+  color: rgba(200,220,255,0.75) !important;
+}
+#reportModal .rc-hero-val { font-size: 32px !important; margin-left: 4px; }
+#reportModal .rc-hero-val em { font-size: 12px !important; margin-left: 3px; }
+#reportModal .rc-hero-val.rc-split { font-size: 30px !important; }
+#reportModal .rc-hero-val.rc-split .rc-over  { color: #8ff0c0 !important; text-shadow: 0 0 14px rgba(38,208,124,0.6); }
+#reportModal .rc-hero-val.rc-split .rc-under { color: #ff8fa3 !important; text-shadow: 0 0 14px rgba(255,58,96,0.6); }
+#reportModal .rc-hero-sub {
+  font-size: 10.5px !important;
+  font-weight: 700;
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid rgba(180,215,255,0.22);
+  border-radius: 999px;
+  color: rgba(225,235,255,0.9) !important;
+  background: rgba(180,215,255,0.05);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#reportModal .rc-hero-tile.is-top .rc-hero-sub {
+  color: #ffe08a !important;
+  border-color: rgba(248,198,74,0.5);
+  background: rgba(248,198,74,0.08);
+  box-shadow: 0 0 12px -2px rgba(248,198,74,0.45), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+#reportModal .rc-hero-meter,
+#reportModal .rc-hero-bar {
+  position: absolute !important;
+  left: 16px; right: 16px; bottom: 6px;
+  width: auto !important;
+  height: 4px !important;
+  margin: 0 !important;
+  border-radius: 1px;
+  background: rgba(255,255,255,0.07) !important;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+          mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+  overflow: hidden;
+}
+#reportModal .rc-hero-meter i,
+#reportModal .rc-hero-bar i {
+  display: block; height: 100%;
+  background: #26d07c;
+  box-shadow: 0 0 10px rgba(38,208,124,0.9);
+  transform-origin: left center;
+  animation: g531-fill 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
+}
+#reportModal .rc-hero-bar { background: rgba(255,58,96,0.75) !important; }
+#reportModal .rc-hero-meter.tier-med i { background: var(--gold); box-shadow: 0 0 10px rgba(248,198,74,0.85); }
+#reportModal .rc-hero-meter.tier-low i { background: rgba(150,190,255,0.75); box-shadow: 0 0 8px rgba(120,170,255,0.6); }
+@keyframes g531-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (max-width: 1500px) {
+  #reportModal .rc-hero-val { font-size: 27px !important; }
+  #reportModal .rc-hero-val.rc-split { font-size: 26px !important; }
+  #reportModal .rc-hero-label { letter-spacing: 0.12em !important; }
+}
+
+@media (max-width: 1350px) {
+  #reportModal .rc-hero-sub { font-size: 9px !important; padding: 2px 6px; }
+  #reportModal .rc-hero-label { font-size: 9px !important; letter-spacing: 0.08em !important; }
+  #reportModal .rc-hero-tile { padding-left: 12px !important; padding-right: 12px !important; }
+}
+
+/* T3 */
+#reportModal .rc-legend { font-size: 10px !important; margin-top: 12px !important; gap: 4px; }
+#reportModal .rc-legend b { font-size: 10px !important; color: rgba(225,235,255,0.82) !important; }
+#reportModal .rc-legend .rc-rank { width: 17px !important; height: 17px !important; font-size: 9px !important; }
+#reportModal .rc-legend .rc-key-push { font-size: 9px !important; }
+#reportModal .rc-sortbar { gap: 0 !important; margin-top: 10px !important; align-items: center; }
+#reportModal .rc-sort-label { font-size: 9.5px !important; letter-spacing: 0.18em; margin-right: 10px; color: rgba(200,220,255,0.7) !important; }
+#reportModal .rc-sort-btn {
+  font-size: 10px !important;
+  padding: 5px 14px !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  border: 1px solid rgba(160,200,255,0.2) !important;
+  background: rgba(255,255,255,0.025) !important;
+  color: rgba(200,220,255,0.75) !important;
+  transition: color .15s, background .15s, box-shadow .15s;
+}
+#reportModal .rc-sort-btn + .rc-sort-btn { border-left: none !important; }
+#reportModal .rc-sort-btn:first-of-type { border-radius: 6px 0 0 6px !important; }
+#reportModal .rc-sort-btn:last-of-type  { border-radius: 0 6px 6px 0 !important; }
+#reportModal .rc-sort-btn:hover { color: #fff !important; background: rgba(160,200,255,0.08) !important; }
+#reportModal .rc-sort-btn.on {
+  color: #ffe08a !important;
+  background: linear-gradient(180deg, rgba(248,198,74,0.2), rgba(248,198,74,0.06)) !important;
+  box-shadow: inset 0 -2px 0 var(--gold), 0 0 14px -3px rgba(248,198,74,0.6);
+  text-shadow: 0 0 8px rgba(248,198,74,0.6);
+}
+#reportModal .rc-sort-note { font-size: 10px !important; margin-left: 12px; }
+
+/* T4 */
+#reportModal .rc-colhead { padding-top: 8px !important; padding-bottom: 7px !important; }
+#reportModal .rc-colhead span {
+  font-size: 9.5px !important;
+  letter-spacing: 0.16em !important;
+  color: rgba(200,222,255,0.82) !important;
+}
+
+/* T5 */
+#reportModal .rc-section-head { padding-top: 6px !important; padding-bottom: 6px !important; margin-top: 18px !important; }
+#reportModal .rc-section-head > span { font-size: 13.5px !important; letter-spacing: 0.24em !important; }
+#reportModal .rc-section-head::after { font-size: 10.5px !important; padding: 2px 7px !important; }
+#reportModal .rc-section-head .rc-sec-stat {
+  font-size: 10px !important;
+  padding: 3px 10px !important;
+  border: 1px solid currentColor !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: 0 0 10px -3px currentColor, inset 0 0 8px -4px currentColor;
+  opacity: 1 !important;
+}
+
+/* T6 */
+@media (min-width: 1201px) {
+  #reportModal .rc-fighter-row,
+  #reportModal .rc-colhead {
+    grid-template-columns:
+      minmax(150px, 0.45fr) minmax(156px, 0.3fr) 206px minmax(40px, 1fr)
+      262px 88px 72px 64px !important;
+  }
+}
+#reportModal .rc-fighter-row { min-height: 42px; padding-top: 3px !important; padding-bottom: 3px !important; }
+#reportModal .rc-matchup { gap: 4px !important; }
+#reportModal .rc-name {
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: #f4f7ff !important;
+  letter-spacing: 0.01em;
+}
+#reportModal .rc-fighter-row.is-push .rc-name { color: rgba(225,232,248,0.7) !important; }
+#reportModal .rc-fighter-row:has(.rc-rank) .rc-name { text-shadow: 0 0 12px rgba(248,198,74,0.35); }
+#reportModal .rc-name .rc-rank {
+  width: 20px !important; height: 20px !important;
+  font-size: 9.5px !important;
+  margin-right: 8px !important;
+  box-shadow: 0 0 10px rgba(248,198,74,0.45);
+}
+
+/* T7 */
+#reportModal .rc-pick {
+  grid-template-columns: 68px auto !important;
+  padding: 3px 12px !important;
+  min-height: 30px;
+  row-gap: 1px !important;
+  align-items: center;
+}
+#reportModal .rc-pick .rc-dir  { font-size: 10px !important; letter-spacing: 0.1em; }
+#reportModal .rc-pick .rc-line {
+  font-size: 15px !important;
+  line-height: 1 !important;
+  color: #fff3d6 !important;
+}
+#reportModal .rc-pick .rc-meta { gap: 5px !important; line-height: 1.1 !important; }
+#reportModal .rc-spread { margin-right: 10px; }
+#reportModal .rc-pick .rc-stat-tag,
+#reportModal .rc-pick .rc-src { font-size: 9px !important; }
+#reportModal .rc-pick.rc-push .rc-line { color: rgba(225,232,248,0.75) !important; }
+
+/* T8 */
+#reportModal .rc-bk { padding: 3px 8px 2px !important; }
+#reportModal .rc-bk i { font-size: 8.5px !important; letter-spacing: 0.08em; }
+#reportModal .rc-bk b { font-size: 13px !important; }
+#reportModal .rc-spread-track { height: 3px !important; }
+#reportModal .rc-spread-dot { width: 8px !important; height: 8px !important; }
+#reportModal .rc-spread.is-flat[title] {
+  height: 2px; align-self: center;
+  background: repeating-linear-gradient(90deg, rgba(160,200,255,0.3) 0 3px, transparent 3px 9px) !important;
+}
+
+/* T9 */
+#reportModal .rc-fchip {
+  font-size: 9.5px !important;
+  padding: 3px 8px !important;
+  letter-spacing: 0.06em;
+}
+#reportModal .rc-fchip.rc-fchip-ctx { color: rgba(200,215,240,0.6) !important; border-color: rgba(200,215,240,0.16) !important; }
+#reportModal .rc-factors { gap: 5px !important; }
+#reportModal .rc-conf { gap: 5px !important; }
+#reportModal .rc-conf b { font-size: 16px !important; }
+#reportModal .rc-conf.is-muted b { color: rgba(170,190,225,0.6) !important; }
+#reportModal .rc-conf-bar { height: 5px !important; }
+#reportModal .rc-conf.tier-low .rc-conf-bar u { background: rgba(150,190,255,0.8) !important; box-shadow: 0 0 7px rgba(120,170,255,0.6); }
+#reportModal .rc-conf.tier-low b { color: #bcd2ff !important; text-shadow: 0 0 10px rgba(120,170,255,0.4); }
+
+/* T10 */
+#reportModal .rc-avg { font-size: 10px !important; color: rgba(200,215,240,0.6) !important; }
+#reportModal .rc-avg b { font-size: 12.5px !important; color: #d8e4ff !important; }
+#reportModal .rc-delta { font-size: 13px !important; padding: 4px 8px !important; }
+#reportModal .rc-fight-note { font-size: 10px !important; letter-spacing: 0.1em; }
+#reportModal .rc-fight-group { animation: g531-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#reportModal .rc-section-head { animation: g531-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#reportContent > :nth-child(2)  { animation-delay: 0.05s; }
+#reportContent > :nth-child(3)  { animation-delay: 0.10s; }
+#reportContent > :nth-child(4)  { animation-delay: 0.15s; }
+#reportContent > :nth-child(5)  { animation-delay: 0.20s; }
+#reportContent > :nth-child(6)  { animation-delay: 0.25s; }
+#reportContent > :nth-child(7)  { animation-delay: 0.30s; }
+#reportContent > :nth-child(8)  { animation-delay: 0.35s; }
+#reportContent > :nth-child(9)  { animation-delay: 0.40s; }
+#reportContent > :nth-child(10) { animation-delay: 0.45s; }
+#reportContent > :nth-child(11) { animation-delay: 0.50s; }
+#reportContent > :nth-child(n+12) { animation-delay: 0.55s; }
+@keyframes g531-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #reportModal .rc-event-meta::before, #reportModal .rc-hero-meter i, #reportModal .rc-hero-bar i,
+  #reportModal .rc-fight-group, #reportModal .rc-section-head { animation: none; }
+}
+
 /* ── GLOW-UP 479: the Line Shop window, in the Report card's language ──────
    Same table, same columns, same order, nothing darker. Display only.
    S1  the gold line across the top reaches both corner brackets.
@@ -49771,6 +50059,138 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .pe-panel .pe-head::after { animation: none; background-size: 0 0, 100% 100%; }
   .pe-panel .pe-row:not(.head):hover::after { animation: none; display: none; }
+}
+
+/* ═══ GLOW-UP 529 · SLATE CHECK, lit — a ten-level HUD pass (take 2) ════════
+   Take 1 restyled fills and chips and Abdi preferred the panel as it was. So
+   this keeps every fill, border and colour of the panel and the three tiles
+   exactly as they are; it only adds light along edges, soft glow, and slow
+   motion. Built on dev/bp-fixture/slatebanner.js. Display only.
+   --qa-c is the verdict colour (blocker red, warning amber, ready green).
+   L1  the panel's top edge is a lit line, gold into the verdict colour, with a
+       glint travelling along it.
+   L2  the HUD corner brackets glow softly in the verdict colour.
+   L3  a small status light pulses beside the SLATE CHECK title.
+   L4  a slow light passes along the readiness meter's filled segments.
+   L5  the NEXT tag glows; ACK ALL lights up on hover.
+   L6  book and stat chips lift and light their edge on hover; the coverage
+       fill under each glows.
+   L7  issue rows get a hairline of light along their top edge and their icon
+       glows; hovering a row brightens it and sweeps a light across it.
+   L8  ACK / BETR / FETCH and the fighter chips keep their colours but get a
+       whole border (the chamfer clipped it off at two corners).
+   L9  the tile meters carry faint quarter ticks, like a gauge.
+   L10 the tiles' lit top edge drifts slowly, and their values glow a touch
+       more.
+   All motion stops under reduced motion. */
+
+/* L1 */
+.qa-panel::before {
+  left: 14px !important; right: 14px !important; height: 1px !important;
+  background:
+    linear-gradient(90deg, transparent, rgba(255,246,216,.95), transparent) no-repeat,
+    linear-gradient(90deg, transparent, rgba(248,198,74,.55) 25%, rgba(var(--qa-c), .6) 75%, transparent) !important;
+  background-size: 12% 100%, 100% 100% !important;
+  background-position: -15% 0, 0 0 !important;
+  box-shadow: 0 0 8px rgba(var(--qa-c), .35);
+  opacity: 1 !important;
+  animation: g529-edge 9s linear infinite;
+}
+@keyframes g529-edge {
+  0%, 25% { background-position: -15% 0, 0 0; }
+  100%    { background-position: 115% 0, 0 0; }
+}
+
+/* L2 */
+.qa-panel::after { filter: drop-shadow(0 0 3px rgba(var(--qa-c), .7)); }
+
+/* L3 */
+.qa-panel .qa-panel-header { align-items: center; }
+.qa-panel .qa-panel-header::before {
+  content: ''; order: -1; flex: 0 0 auto;
+  width: 6px; height: 6px; border-radius: 50%; margin-right: -4px;
+  background: rgb(var(--qa-c));
+  box-shadow: 0 0 6px rgba(var(--qa-c), .9), 0 0 12px rgba(var(--qa-c), .45);
+  animation: g529-dot 2.4s ease-in-out infinite;
+}
+@keyframes g529-dot { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* L4 */
+.qa-panel .qa-readiness i { position: relative; overflow: hidden; }
+.qa-panel .qa-readiness i::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 18%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  transform: translateX(-120%);
+  animation: g529-pass 6s ease-in-out 1s infinite;
+}
+@keyframes g529-pass {
+  0%, 55% { transform: translateX(-120%); }
+  100%    { transform: translateX(620%); }
+}
+
+/* L5 */
+.qa-panel .qa-next-label { box-shadow: 0 0 10px rgba(248,198,74,.3); text-shadow: 0 0 6px rgba(248,198,74,.6); }
+.qa-panel .qa-ack-all { transition: box-shadow .2s ease, border-color .2s ease; }
+.qa-panel .qa-ack-all:hover { border-color: rgba(38,208,124,.6); box-shadow: 0 0 12px rgba(38,208,124,.35); }
+
+/* L6 */
+.qa-panel .qa-cov.qa-cov-ok   { --chip-c: 110, 231, 168; }
+.qa-panel .qa-cov.qa-cov-warn { --chip-c: 244, 213, 138; }
+.qa-panel .qa-cov.qa-cov-err  { --chip-c: 255, 143, 163; }
+.qa-panel .qa-stat-partial    { --chip-c: 248, 198, 74; }
+.qa-panel .qa-stat-none       { --chip-c: 255, 91, 120; }
+.qa-panel :is(.qa-cov, .qa-stat) { transition: transform .2s ease, box-shadow .2s ease; }
+.qa-panel :is(.qa-cov, .qa-stat):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px rgba(var(--chip-c, 160,200,255), .45), 0 4px 12px -4px rgba(var(--chip-c, 160,200,255), .5);
+}
+.qa-panel :is(.qa-cov, .qa-stat)::after { box-shadow: 0 0 5px currentColor; }
+
+/* L7 */
+.qa-panel .qa-issues li { --qi-c: 248, 198, 74; position: relative; overflow: hidden; transition: filter .2s ease; }
+.qa-panel .qa-issues li.qa-issue-err { --qi-c: 255, 91, 120; }
+.qa-panel .qa-issues li::before {
+  content: ''; position: absolute; top: 0; left: 10px; right: 30%; height: 1px;
+  background: linear-gradient(90deg, rgba(var(--qi-c), .45), transparent);
+  pointer-events: none;
+}
+.qa-panel .qa-issues .qa-issue-icon { box-shadow: 0 0 8px rgba(var(--qi-c), .55); }
+.qa-panel .qa-issues li::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 25%;
+  background: linear-gradient(90deg, transparent, rgba(255,240,210,.06), transparent);
+  transform: translateX(-110%); opacity: 0; pointer-events: none;
+}
+.qa-panel .qa-issues li:hover { filter: brightness(1.15); }
+.qa-panel .qa-issues li:hover::after { opacity: 1; animation: g529-sweep 1.3s ease-out; }
+@keyframes g529-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(420%); } }
+
+/* L8 */
+.qa-panel .qa-issues :is(.qa-ack, .qa-fix),
+.qa-panel .qa-missing-chip { clip-path: none; border-radius: 3px; }
+
+/* L9 */
+.model-health-strip .mh-meter {
+  background:
+    linear-gradient(90deg, transparent calc(25% - .5px), rgba(255,255,255,.16) calc(25% - .5px) calc(25% + .5px), transparent calc(25% + .5px)),
+    linear-gradient(90deg, transparent calc(50% - .5px), rgba(255,255,255,.16) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+    linear-gradient(90deg, transparent calc(75% - .5px), rgba(255,255,255,.16) calc(75% - .5px) calc(75% + .5px), transparent calc(75% + .5px)),
+    rgba(255,255,255,.07);
+}
+
+/* L10 */
+.model-health-strip .mh-tile::before {
+  background: linear-gradient(90deg, transparent, rgba(var(--mh-c), .95) 50%, transparent) 0 0 / 60% 100% no-repeat !important;
+  animation: g529-drift 8s ease-in-out infinite alternate;
+}
+@keyframes g529-drift { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+.model-health-strip .mh-tile .mh-value { text-shadow: 0 0 22px rgba(var(--mh-c), .55); }
+
+@media (prefers-reduced-motion: reduce) {
+  .qa-panel::before,
+  .qa-panel .qa-panel-header::before,
+  .qa-panel .qa-readiness i::after,
+  .model-health-strip .mh-tile::before { animation: none !important; }
+  .qa-panel .qa-issues li:hover::after { animation: none; display: none; }
 }
 </style>
 </head>

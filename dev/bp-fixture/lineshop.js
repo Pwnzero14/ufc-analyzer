@@ -137,4 +137,4 @@ const html = `
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
-module.exports = { target: '#lineShopContent', html, unhide: '#lineShopModal', shoot: '#lineShopModal .modal-box', sub: '16 shoppable · 16 with spread ≥ 2.5 · sorted by biggest discrepancy' };
+module.exports = { target: '#lineShopContent', html, unhide: '#lineShopModal', shoot: '#lineShopModal .modal-box', sub: ['#lineShopSub', '16 shoppable · 16 with spread ≥ 2.5 · sorted by biggest discrepancy'] };

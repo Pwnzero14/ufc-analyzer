@@ -38815,6 +38815,8 @@ async function generateReportCard() {
     // half full, and a 43% one still showed a third of a bar. Confidence on this
     // card lives in roughly 45–90, so the bar spans that range instead.
     const confBarPct = (c) => Math.round(Math.min(100, Math.max(4, ((c - 45) / 45) * 100)));
+    // GLOW-UP 531: the headline tiles' meters use the rows' tiers and 45–90 scale.
+    const confTier = (c) => `tier-${c >= 72 ? 'high' : c >= 58 ? 'med' : 'low'}`;
     const overPct = placeableLeans.length ? Math.round((overCount / placeableLeans.length) * 100) : 0;
     const sections = [];
     // The event header and headline stay pinned while the fights scroll beneath —
@@ -38831,6 +38833,7 @@ async function generateReportCard() {
         <span class="rc-hero-val">${placeableLeans.length}<em>leans</em></span>
         <span class="rc-hero-sub">${!leanFighters.length && !pushCount ? 'still loading — reopen in a moment'
         : blockedCount ? `${blockedCount} more unplaceable` : `of ${allFighters.length} fighters`}</span>
+        ${leanFighters.length ? `<span class="rc-hero-meter"><i style="width:${Math.round((placeableLeans.length / leanFighters.length) * 100)}%"></i></span>` : ''}
       </div>
       <div class="rc-hero-tile" title="Direction split across the leans you can place: ${overCount} overs, ${underCount} unders.${blockedCount ? ` The ${blockedCount} unplaceable read${blockedCount === 1 ? ' is' : 's are'} excluded.` : ''} A heavily one-sided card is worth noticing before you build entries.">
         <span class="rc-hero-label">DIRECTION</span>
@@ -38841,11 +38844,13 @@ async function generateReportCard() {
         <span class="rc-hero-label">AVG CONF</span>
         <span class="rc-hero-val">${avgConf}<em>%</em></span>
         <span class="rc-hero-sub">${!placeableLeans.length ? (leanFighters.length ? 'nothing placeable' : 'leans not computed yet') : avgConf >= 70 ? 'strong card' : avgConf >= 60 ? 'workable card' : 'thin card'}</span>
+        ${placeableLeans.length ? `<span class="rc-hero-meter ${confTier(avgConf)}"><i style="width:${confBarPct(avgConf)}%"></i></span>` : ''}
       </div>
       ${topPick ? `<div class="rc-hero-tile is-top" title="Highest-confidence lean on the card: ${prettyName(topPick.f.name)} ${topPick.el.lean.toUpperCase()} at ${topPick.el.conf}%.">
         <span class="rc-hero-label">TOP PICK</span>
         <span class="rc-hero-val">${topPick.el.conf}<em>%</em></span>
         <span class="rc-hero-sub">${prettyName(topPick.f.name)} · ${topPick.el.lean.toUpperCase()}</span>
+        <span class="rc-hero-meter ${confTier(topPick.el.conf)}"><i style="width:${confBarPct(topPick.el.conf)}%"></i></span>
       </div>` : ''}
     </div>
     ${(() => {
