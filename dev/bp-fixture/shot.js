@@ -16,7 +16,7 @@ const VIEW = process.env.VIEW || 'bestpicks';
 const [out, cssFile, w] = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: Number(w) || 1707, height: 1100 }, deviceScaleFactor: 1 });
+  const p = await b.newPage({ viewport: { width: Number(w) || 1707, height: Number(process.env.H) || 1100 }, deviceScaleFactor: 1 });
   p.on('pageerror', () => {});
   await p.goto('http://localhost:8123/analyzer.html', { waitUntil: 'load' });
   await p.waitForTimeout(2500);
@@ -35,6 +35,7 @@ const [out, cssFile, w] = process.argv.slice(2);
     if (spec.unhide) document.querySelector(spec.unhide).classList.remove('is-hidden');
     c.style.display = '';
     c.innerHTML = spec.html;
+    if (spec.sub) document.getElementById('lineShopSub').textContent = spec.sub;
     // The app re-renders #cardContainer on its own timers (484's pre-line card,
     // data refreshes) and would wipe the fixture. Freeze it: later innerHTML
     // writes and child swaps on this element become no-ops for this page.
