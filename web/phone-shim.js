@@ -177,6 +177,9 @@
     });
     function sync() {
       const active = document.querySelector('.view-tabs .tab-btn.active[data-view]')?.dataset.view || 'all';
+      // GLOW-UP 535: phone.css scopes per-screen rules with html[data-phone-view]
+      // (Best Picks, Archive and Calibration share panel classes).
+      document.documentElement.dataset.phoneView = active;
       for (const b of bar.querySelectorAll('button')) {
         const v = b.dataset.view;
         b.classList.toggle('on', v === active || (v === 'data' && (active === 'calibration' || active === 'archive')));
@@ -196,6 +199,53 @@
   }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildTabBar, { once: true });
   else buildTabBar();
+
+  // ── GLOW-UP 535 ──
+  // The page's one-time "press ? for keyboard shortcuts" tip means nothing on a phone.
+  try { localStorage.setItem('kbd_hint_v1', '1'); } catch { /* private mode */ }
+
+  // Parlay Lab re-renders on every tap, which would snap its sideways filter row
+  // back to the start; remember where it was and put it back.
+  let plqLeft = 0;
+  document.addEventListener('scroll', (ev) => {
+    if (ev.target && ev.target.classList && ev.target.classList.contains('plq-controls')) plqLeft = ev.target.scrollLeft;
+  }, true);
+
+  // Parlay Lab's slip sits under the ranked legs; once legs are picked, a pill
+  // above the tab bar jumps to it (hidden while the slip is on screen).
+  function slipPill() {
+    let pill = document.getElementById('phoneSlipPill');
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.id = 'phoneSlipPill'; pill.type = 'button'; pill.hidden = true;
+      pill.addEventListener('click', () => {
+        const b = document.querySelector('.parlay-builder');
+        if (b) window.scrollTo({ top: b.getBoundingClientRect().top + window.scrollY - 12 });
+      });
+      document.body.appendChild(pill);
+    }
+    const onLab = document.documentElement.dataset.phoneView === 'parlaylab';
+    const n = parseInt((document.querySelector('.parlay-selected-chip')?.textContent || '').trim(), 10) || 0;
+    const b = document.querySelector('.parlay-builder');
+    const r = b && b.getBoundingClientRect();
+    const inView = r && r.top < window.innerHeight - 90 && r.bottom > 0;
+    pill.hidden = !(onLab && n > 0 && b && !inView);
+    if (!pill.hidden) pill.textContent = `${n} leg${n === 1 ? '' : 's'} · View slip ›`;
+  }
+  let slipQueued = false;
+  const queueSlip = () => { if (slipQueued) return; slipQueued = true; requestAnimationFrame(() => { slipQueued = false; slipPill(); }); };
+  window.addEventListener('scroll', queueSlip, { passive: true });
+  function watchLab() {
+    const cc = document.getElementById('cardContainer');
+    if (!cc) return;
+    new MutationObserver(() => {
+      queueSlip();
+      const row = document.querySelector('.plq-controls');
+      if (row && plqLeft && row.scrollLeft !== plqLeft) row.scrollLeft = plqLeft;
+    }).observe(cc, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchLab, { once: true });
+  else watchLab();
 
   // ── chrome.* surface the analyzer uses ──
   // No deep copies: the phone's store lives only in this tab, and copying the
