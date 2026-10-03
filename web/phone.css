@@ -2,16 +2,15 @@
 /* The page's backdrop is a fixed layer; paint the root too so iOS overscroll
    and the status bar area never show white. */
 html.is-phone-web { background: #070a14; }
+/* Sync chip: sits in the header where the laptop shows its extension status. */
 #phoneSyncPill {
-  position: fixed; z-index: 99999; left: 10px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
-  padding: 6px 12px; border-radius: 999px;
+  padding: 5px 11px; border-radius: 999px; white-space: nowrap;
   font: 600 11px/1.2 'Space Grotesk', sans-serif; letter-spacing: .02em;
   color: #cfe9ff; background: rgba(13,18,33,.92);
   border: 1px solid rgba(86,195,255,.35);
-  box-shadow: 0 0 14px rgba(86,195,255,.18);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 0 12px rgba(86,195,255,.16);
 }
+body > #phoneSyncPill { position: fixed; z-index: 99999; left: 10px; bottom: calc(76px + env(safe-area-inset-bottom)); }
 #phoneSyncPill.is-action { color: #f8c64a; border-color: rgba(248,198,74,.5); box-shadow: 0 0 14px rgba(248,198,74,.22); }
 #phoneGate {
   position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center;
@@ -131,3 +130,95 @@ html.is-phone-web .qa-fix { display: none !important; }
   html.is-phone-web .header-overflow-panel { left: 0 !important; right: auto !important; z-index: 1000; max-width: calc(100vw - 32px); }
 }
 html.is-phone-web #emptyState { display: none !important; }
+
+/* ── GLOW-UP 533: iPhone pass ─────────────────────────────────────────────
+   Bottom tab bar (thumb reach, like iOS apps), a one-line header, Slate
+   Check folded behind its SLATE chip, and fixed/sticky bits lifted above
+   the bar. Colours and glass match the page; nothing is restyled beyond
+   placement. */
+#phoneTabBar { display: none; }
+@media (max-width: 700px) {
+  html.is-phone-web #phoneTabBar {
+    display: grid; grid-template-columns: repeat(6, 1fr);
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 9000;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(9,13,24,.92);
+    -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+    border-top: 1px solid rgba(86,195,255,.22);
+    box-shadow: 0 -1px 0 rgba(248,198,74,.10), 0 -10px 30px rgba(0,0,0,.45);
+  }
+  html.is-phone-web #phoneTabBar button {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    min-height: 48px; padding: 5px 0 3px; border: 0; border-radius: 12px; background: none;
+    color: #7f8fb2; font: 600 10.5px/1 'Space Grotesk', sans-serif; letter-spacing: .03em;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.is-phone-web #phoneTabBar .ptb-icon { font-size: 18px; line-height: 22px; }
+  html.is-phone-web #phoneTabBar button.on { color: #f8c64a; background: rgba(248,198,74,.08); }
+  html.is-phone-web #phoneTabBar button.on .ptb-icon { text-shadow: 0 0 10px rgba(248,198,74,.55); }
+  html.is-phone-web #phoneTabBar button[data-view="over"] .ptb-icon { color: #20df8f; }
+  html.is-phone-web #phoneTabBar button[data-view="under"] .ptb-icon { color: #ff5b78; }
+  html.is-phone-web #phoneTabBar .ptb-count:empty { display: none; }
+  html.is-phone-web #phoneTabBar .ptb-count {
+    position: absolute; top: 2px; left: calc(50% + 8px); min-width: 17px; padding: 2px 4px;
+    border-radius: 9px; background: #1b2439; border: 1px solid #32405f;
+    font: 700 9.5px/1 'JetBrains Mono', monospace; font-style: normal; color: #f4f7ff;
+  }
+  html.is-phone-web #phoneDataSheet {
+    position: fixed; inset: 0; z-index: 8999; display: flex; align-items: flex-end; justify-content: flex-end;
+    padding: 0 10px calc(74px + env(safe-area-inset-bottom)); background: rgba(3,5,10,.35);
+  }
+  html.is-phone-web #phoneDataSheet[hidden] { display: none; }
+  html.is-phone-web #phoneDataSheet .pds-card {
+    display: grid; gap: 4px; padding: 6px; border-radius: 14px; min-width: 190px;
+    background: rgba(13,18,33,.96); border: 1px solid rgba(86,195,255,.25); box-shadow: 0 12px 40px rgba(0,0,0,.6);
+  }
+  html.is-phone-web #phoneDataSheet .pds-card button {
+    text-align: left; padding: 13px 14px; border: 0; border-radius: 10px; background: none;
+    color: #f4f7ff; font: 600 14px 'Space Grotesk', sans-serif;
+  }
+  html.is-phone-web #phoneDataSheet .pds-card button:active { background: rgba(86,195,255,.10); }
+
+  /* the bar replaces the in-page tab row */
+  html.is-phone-web .view-tabs { display: none !important; }
+  html.is-phone-web body { padding-bottom: calc(72px + env(safe-area-inset-bottom)) !important; }
+  html.is-phone-web .back-to-top { bottom: calc(80px + env(safe-area-inset-bottom)) !important; right: 14px !important; }
+  html.is-phone-web .bp-slate-tray { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+  /* the hidden toast sits over the bar; it must never swallow taps */
+  html.is-phone-web .toast { bottom: calc(84px + env(safe-area-inset-bottom)) !important; pointer-events: none; }
+
+  /* one-line header: logo left, sync chip + More right */
+  html.is-phone-web .header { flex-wrap: nowrap !important; align-items: center; padding: calc(8px + env(safe-area-inset-top)) 14px 8px !important; }
+  html.is-phone-web .logo { min-width: 0; flex: 0 1 auto; }
+  html.is-phone-web .logo-icon { font-size: 18px !important; }
+  html.is-phone-web .logo-text { font-size: 15px !important; letter-spacing: .14em !important; white-space: nowrap; }
+  html.is-phone-web .header-right { width: auto !important; flex: 0 0 auto; flex-wrap: nowrap !important; justify-content: flex-end !important; gap: 6px !important; }
+  html.is-phone-web .ext-status { display: none !important; }
+  html.is-phone-web .header-overflow-panel { left: auto !important; right: 0 !important; }
+
+  /* Slate Check folded behind its chip */
+  html.is-phone-web:not(.phone-qa-open) #qaPanel { display: none !important; }
+
+  /* comfortable tap targets */
+  html.is-phone-web .sort-trend-trigger,
+  html.is-phone-web #qaMiniVerdict,
+  html.is-phone-web #headerOverflowBtn { min-height: 36px; }
+}
+@media (max-width: 700px) {
+  /* header fits one line: icon-only More, short sync chip */
+  html.is-phone-web .logo-icon { display: none !important; }
+  html.is-phone-web .logo-text { font-size: 14px !important; letter-spacing: .12em !important; }
+  html.is-phone-web #headerOverflowBtn { font-size: 0 !important; padding: 0 12px !important; min-width: 40px; }
+  html.is-phone-web #headerOverflowBtn span { font-size: 18px; letter-spacing: 0; }
+  html.is-phone-web .header-right #phoneSyncPill { padding: 6px 10px; font-size: 10.5px; }
+
+  /* model health tiles: three across, numbers kept large enough to read */
+  html.is-phone-web #modelHealthWidget { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; padding: 8px !important; }
+  html.is-phone-web #modelHealthWidget > .mh-tile { min-width: 0 !important; width: auto !important; padding: 8px 8px 9px !important; margin: 0 !important; }
+  html.is-phone-web #modelHealthWidget .mh-value { font-size: 20px !important; line-height: 1.1 !important; width: auto !important; }
+  html.is-phone-web #modelHealthWidget .mh-tile * { white-space: normal; }
+  html.is-phone-web #modelHealthWidget .mh-tile [class*="label"] { font-size: 8.5px !important; letter-spacing: .08em !important; }
+  html.is-phone-web #modelHealthWidget .mh-tile [class*="sub"],
+  html.is-phone-web #modelHealthWidget .mh-tile [class*="note"] { font-size: 9px !important; line-height: 1.25 !important; overflow-wrap: anywhere; }
+  html.is-phone-web #qaMiniVerdict { padding: 6px 10px !important; height: auto !important; min-height: 34px !important; }
+}

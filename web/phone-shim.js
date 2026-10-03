@@ -85,7 +85,8 @@
     if (!pillEl) {
       pillEl = document.createElement('button');
       pillEl.id = 'phoneSyncPill';
-      document.body.appendChild(pillEl);
+      // In the header, where the laptop shows its extension status.
+      (document.querySelector('.header-right') || document.body).appendChild(pillEl);
     }
     pillEl.textContent = text;
     pillEl.classList.toggle('is-action', !!onTap);
@@ -127,7 +128,7 @@
         break;
       }
     }
-    if (manifest) pill(`📱 ${ago(manifest.exportedAt)}`, checkForNew);
+    if (manifest) pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, checkForNew);
     readyResolve();
   })();
 
@@ -135,10 +136,66 @@
     try {
       const m = await api('/api/manifest');
       if (manifest && m.id !== manifest.id) pill('New data synced · tap to load', () => location.reload());
-      else if (manifest) pill(`📱 ${ago(manifest.exportedAt)}`, checkForNew);
+      else if (manifest) pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, checkForNew);
     } catch { /* offline: keep what is shown */ }
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkForNew(); });
+
+  // ── iPhone tab bar (GLOW-UP 533) ──
+  // Mirrors the page's own view tabs: each button clicks the real .tab-btn, and
+  // a MutationObserver copies their counts and active state back, so the board
+  // logic is untouched. Data opens a small sheet for Calibration and Archive.
+  const TABS = [
+    { view: 'all', icon: '◉', label: 'All', count: 'tabCountAll' },
+    { view: 'over', icon: '▲', label: 'Over', count: 'tabCountOver' },
+    { view: 'under', icon: '▼', label: 'Under', count: 'tabCountUnder' },
+    { view: 'bestpicks', icon: '⚡', label: 'Picks', count: 'tabCountBestPicks' },
+    { view: 'parlaylab', icon: '🔗', label: 'Parlay' },
+    { view: 'data', icon: '📈', label: 'Data' },
+  ];
+  function buildTabBar() {
+    if (document.getElementById('phoneTabBar')) return;
+    const bar = document.createElement('nav');
+    bar.id = 'phoneTabBar';
+    bar.innerHTML = TABS.map((t) => `<button type="button" data-view="${t.view}"><span class="ptb-icon">${t.icon}</span><span class="ptb-label">${t.label}</span>${t.count ? '<i class="ptb-count"></i>' : ''}</button>`).join('');
+    const sheet = document.createElement('div');
+    sheet.id = 'phoneDataSheet';
+    sheet.hidden = true;
+    sheet.innerHTML = '<div class="pds-card"><button type="button" data-view="calibration">📈 Calibration</button><button type="button" data-view="archive">🗂 Archive</button></div>';
+    document.body.appendChild(sheet);
+    document.body.appendChild(bar);
+    const realTab = (v) => document.querySelector(`.view-tabs .tab-btn[data-view="${v}"]`);
+    const go = (v) => { realTab(v)?.click(); sheet.hidden = true; window.scrollTo({ top: 0 }); sync(); };
+    bar.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.view === 'data') { sheet.hidden = !sheet.hidden; return; }
+      go(b.dataset.view);
+    });
+    sheet.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-view]');
+      if (b) go(b.dataset.view); else sheet.hidden = true;
+    });
+    function sync() {
+      const active = document.querySelector('.view-tabs .tab-btn.active[data-view]')?.dataset.view || 'all';
+      for (const b of bar.querySelectorAll('button')) {
+        const v = b.dataset.view;
+        b.classList.toggle('on', v === active || (v === 'data' && (active === 'calibration' || active === 'archive')));
+        const t = TABS.find((x) => x.view === v);
+        const c = b.querySelector('.ptb-count');
+        if (t && t.count && c) { const n = (document.getElementById(t.count)?.textContent || '').trim(); c.textContent = /^\d+$/.test(n) && n !== '0' ? n : ''; }
+      }
+    }
+    const tabs = document.querySelector('.view-tabs');
+    if (tabs) new MutationObserver(sync).observe(tabs, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    sync();
+  }
+  // Slate Check is a laptop-side readiness panel; on the phone it stays folded
+  // until its SLATE chip is tapped.
+  document.addEventListener('click', (ev) => {
+    if (ev.target.closest && ev.target.closest('#qaMiniVerdict')) document.documentElement.classList.toggle('phone-qa-open');
+  }, true);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildTabBar, { once: true });
+  else buildTabBar();
 
   // ── chrome.* surface the analyzer uses ──
   // No deep copies: the phone's store lives only in this tab, and copying the
