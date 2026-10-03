@@ -123,3 +123,11 @@ html.is-phone-web .qa-fix { display: none !important; }
   html.is-phone-web .best-pick-row .best-pick-reason { grid-area: reason !important; width: auto !important; max-height: none !important; -webkit-line-clamp: unset !important; }
   html.is-phone-web .best-pick-row .bp-factors { grid-area: factors !important; width: auto !important; flex-wrap: wrap !important; }
 }
+
+/* ── 532b: the ⋯ More menu opens rightward from the button (it sat at the
+   right edge on desktop and spilled off the left edge here), and the
+   laptop's Auto-Fetch welcome box is hidden: the phone can't fetch. ── */
+@media (max-width: 700px) {
+  html.is-phone-web .header-overflow-panel { left: 0 !important; right: auto !important; z-index: 1000; max-width: calc(100vw - 32px); }
+}
+html.is-phone-web #emptyState { display: none !important; }
