@@ -34,7 +34,11 @@ html.is-phone-web #restoreStorageBtn,
 html.is-phone-web #resetBaselinesBtn,
 html.is-phone-web #debugToggleBtn,
 html.is-phone-web #manualEntryBtn,
-html.is-phone-web .qa-fix { display: none !important; }
+html.is-phone-web .qa-fix,
+html.is-phone-web #archiveRepairBtn,
+html.is-phone-web #predictorGenerateBtn,
+html.is-phone-web #predictorLearnBtn,
+html.is-phone-web #predictorDeleteBtn { display: none !important; }
 
 /* ── Phone width ── */
 @media (max-width: 700px) {
@@ -221,4 +225,120 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #modelHealthWidget .mh-tile [class*="sub"],
   html.is-phone-web #modelHealthWidget .mh-tile [class*="note"] { font-size: 9px !important; line-height: 1.25 !important; overflow-wrap: anywhere; }
   html.is-phone-web #qaMiniVerdict { padding: 6px 10px !important; height: auto !important; min-height: 34px !important; }
+}
+
+/* ── GLOW-UP 534: the rest of the screens at phone width ───────────────────
+   Parlay Lab legs and the Report card rows restack; the Archive's wide
+   tables swipe sideways inside their own panel; pop-ups get the full width
+   with their buttons on top. Placement only: colours and glass unchanged. */
+@media (max-width: 700px) {
+  /* Panels drop the desktop's 28px side margins */
+  html.is-phone-web .parlay-lab,
+  html.is-phone-web .best-picks-section { margin-left: 0 !important; margin-right: 0 !important; width: auto !important; max-width: 100% !important; }
+
+  /* Parlay Lab header: title, then the slip readout and leg count under it */
+  html.is-phone-web .parlay-lab-header { flex-wrap: wrap !important; gap: 8px 10px !important; min-width: 0; }
+  html.is-phone-web .parlay-lab-header > div:first-child { flex: 1 1 100% !important; min-width: 0; }
+  html.is-phone-web .parlay-lab-title { font-size: 22px !important; }
+  html.is-phone-web .plh-readout { margin: 0 !important; }
+  html.is-phone-web .plq-controls, html.is-phone-web .plq-group { flex-wrap: wrap !important; min-width: 0; max-width: 100%; }
+
+  /* Ranked legs: name and confidence on top, side · stat · line · EV under it */
+  html.is-phone-web .plr-head { display: none !important; }
+  html.is-phone-web .parlay-leg-row {
+    grid-template-columns: 22px auto auto minmax(0, 1fr) auto !important;
+    grid-template-areas: "check id id id conf" "check dir stat market ev" !important;
+    column-gap: 8px !important; row-gap: 6px !important; align-items: center !important;
+    width: auto !important; min-width: 0 !important; height: auto !important; padding: 8px 10px 8px 8px !important;
+  }
+  html.is-phone-web .parlay-leg-row > .parlay-leg-check { grid-area: check; align-self: center; }
+  html.is-phone-web .parlay-leg-row > .plr-id { grid-area: id; min-width: 0; width: auto !important; }
+  html.is-phone-web .parlay-leg-row > .parlay-leg-dir { grid-area: dir; }
+  html.is-phone-web .parlay-leg-row > .parlay-leg-stat { grid-area: stat; }
+  html.is-phone-web .parlay-leg-row > .plr-market { grid-area: market; min-width: 0; width: auto !important; flex-wrap: wrap; justify-self: start; }
+  html.is-phone-web .parlay-leg-row > .parlay-leg-ev { grid-area: ev; justify-self: end; }
+  html.is-phone-web .parlay-leg-row > .parlay-leg-conf { grid-area: conf; justify-self: end; min-width: 64px; }
+  html.is-phone-web .parlay-leg-row > .bp-you,
+  html.is-phone-web .parlay-leg-row > .parlay-leg-marg { display: none !important; }
+  html.is-phone-web .parlay-leg-row .parlay-leg-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none !important; }
+
+  /* Pop-ups: full width, buttons on top (like an iOS sheet), title under them */
+  html.is-phone-web .modal-overlay > .modal-box {
+    width: auto !important; max-width: calc(100vw - 12px) !important; margin-left: 6px !important; margin-right: 6px !important;
+    padding-left: 12px !important; padding-right: 12px !important;
+  }
+  /* an open pop-up covers the tab bar, like an iOS sheet, so its last rows aren't hidden */
+  html.is-phone-web .modal-overlay { z-index: 9500 !important; }
+  html.is-phone-web .modal-head { flex-wrap: wrap !important; gap: 8px !important; }
+  html.is-phone-web .modal-head > div:first-child { order: 2; flex: 1 1 100% !important; min-width: 0; }
+  html.is-phone-web .modal-head > :not(:first-child) { margin-left: auto; }
+  html.is-phone-web .modal-head .modal-title { font-size: 17px !important; }
+
+  /* Report card rows: name + pick, then books, then the numbers */
+  html.is-phone-web .rc-fighter-row {
+    display: flex !important; flex-wrap: wrap !important; align-items: center !important;
+    gap: 6px 8px !important; height: auto !important; padding: 8px !important;
+  }
+  html.is-phone-web .rc-fighter-row > .rc-name { flex: 1 1 0 !important; min-width: 0; width: auto !important; }
+  html.is-phone-web .rc-fighter-row > .rc-pick { flex: 0 0 auto !important; width: auto !important; min-width: 140px; }
+  html.is-phone-web .rc-fighter-row > .rc-books { order: 3; flex: 1 1 100% !important; width: auto !important; flex-wrap: wrap !important; }
+  html.is-phone-web .rc-fighter-row > :nth-child(n+4) { order: 4; width: auto !important; }
+  html.is-phone-web .rc-ch-books { flex-wrap: wrap !important; width: auto !important; }
+  html.is-phone-web .rc-colhead { display: none !important; }
+  /* the summary tiles scroll away instead of pinning half the screen */
+  html.is-phone-web .rc-sticky-top { position: static !important; }
+
+  /* Line Shop: the wide table swipes sideways; the fighter column stays put */
+  html.is-phone-web #lineShopContent { overflow-x: visible !important; }
+  html.is-phone-web .lineshop-table { display: block !important; width: 100% !important; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  html.is-phone-web #lineShopModal .ls-hero { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 6px !important; }
+  html.is-phone-web #lineShopModal .ls-hero-tile { min-width: 0 !important; width: auto !important; }
+  html.is-phone-web #lineShopModal .lineshop-table thead th:first-child,
+  html.is-phone-web #lineShopModal .lineshop-table tr > td:first-child { position: sticky !important; left: 0; z-index: 4; }
+  html.is-phone-web #lineShopModal .lineshop-table thead th:first-child { background-color: #0b1020 !important; }
+  /* the glass row fill, laid over a solid base so swiped cells don't show through */
+  html.is-phone-web #lineShopModal .lineshop-table tr.ls-row > td:first-child {
+    background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.012) 60%), #0b1020 !important;
+  }
+
+  /* Archive and Calibration: wide tables swipe sideways inside their panel */
+  html.is-phone-web .best-picks-section > .section-body { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
+  /* fixed widths (the desktop column sums) so every row in a table lines up */
+  html.is-phone-web .pred-head, html.is-phone-web .pred-row { width: 640px !important; min-width: 100% !important; }
+  html.is-phone-web .plbt-brow { width: 740px !important; min-width: 100% !important; }
+  html.is-phone-web .vsb-row,
+  html.is-phone-web .learn-delta-header, html.is-phone-web .learn-delta-row { width: max-content !important; min-width: 100% !important; }
+  html.is-phone-web .pred-row > .pred-fighter { position: sticky; left: 0; z-index: 2; background: #0b1020; }
+  html.is-phone-web .sbk-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  html.is-phone-web .sbk-card { width: auto !important; min-width: 0 !important; overflow-x: auto; }
+  html.is-phone-web .sbk-card > * { min-width: 376px; }
+
+  /* Post-card digest */
+  html.is-phone-web .dg-cols { grid-template-columns: minmax(0, 1fr) !important; }
+  html.is-phone-web .dg-col { min-width: 0 !important; width: auto !important; }
+  html.is-phone-web .dg-sub { flex-wrap: wrap !important; row-gap: 4px; }
+  html.is-phone-web .dg-sort { margin-left: 0 !important; }
+  html.is-phone-web .dg-slip { max-width: 100%; min-width: 0; overflow: hidden; }
+  html.is-phone-web .dg-tools { margin-left: 0 !important; }
+
+  /* Line Movers and My Positions: rows wrap under the fighter name */
+  html.is-phone-web .movement-summary-header { flex-wrap: wrap !important; row-gap: 4px; }
+  html.is-phone-web .movement-summary-header > .movement-summary-mini { order: 5; flex: 1 1 100%; white-space: normal !important; min-width: 0; margin-left: 0 !important; }
+  html.is-phone-web .movement-summary-header > .movement-summary-toggle { margin-left: auto; }
+  html.is-phone-web .movement-summary-row,
+  html.is-phone-web .mp-row { flex-wrap: wrap !important; row-gap: 4px; height: auto !important; }
+  html.is-phone-web .movement-summary-row > .movement-summary-fighter,
+  html.is-phone-web .mp-row > .mp-name { flex: 1 1 100% !important; width: auto !important; max-width: none !important; }
+  html.is-phone-web .mp-row > .mp-bet { flex: 1 1 auto !important; width: auto !important; }
+  html.is-phone-web .mp-heldset { flex-wrap: wrap; height: auto !important; }
+
+  html.is-phone-web .dg-leg { flex-wrap: wrap !important; row-gap: 3px; height: auto !important; }
+
+  /* Learning summary hero: grade ring + text side by side, trend bars under */
+  html.is-phone-web .learn-hero { flex-wrap: wrap !important; gap: 12px !important; }
+  html.is-phone-web .learn-hero > .learn-hero-meta { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; max-width: none !important; }
+  html.is-phone-web .learn-hero > .learn-traj { flex: 1 1 100% !important; width: auto !important; }
+
+  /* Calibration recalibration table */
+  html.is-phone-web .calib-recal-table { min-width: 100%; }
 }
