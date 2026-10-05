@@ -912,8 +912,45 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
     // surnames that actually fought. Any unresolved row under a graded event whose fighter is NOT
     // in that roster is a foreign ghost (e.g. UFC 329 Max/Conor lines archived under a finished
     // card) that can never settle — purge it in the final write so it stops re-haunting the count.
-    const _surname = (s: string) => _baseNorm(String(s || '')).split(' ').filter(Boolean).pop() || '';
-    const eventRosterSurnames = new Map<string, Set<string>>(); // normEvent -> surnames present on the card
+    const eventRosterSurnames = new Map<string, Set<string>>(); // normEvent -> name tokens present on the card
+    // ── GLOW-UP 536 · the ghost purge deleted a whole live card ─────────────
+    // The roster used to be built from the fights this run PARSED. During the live
+    // window UFCStats only links the bouts that have finished, so the 5-minute live
+    // settle on UFC 332 saw two or three fights, called every other fighter on the
+    // card a "foreign ghost" and deleted their unresolved line rows. With nothing
+    // left unresolved the later passes reported "archive is up to date", the card
+    // never graded and the post-card digest stayed on the week before. A single
+    // fight page that timed out did the same thing to that bout's two fighters.
+    //
+    // Two rules now: the roster comes from the EVENT PAGE's full bout list (every
+    // fighter booked on the card, fought yet or not), and nothing is purged unless
+    // every bout on that list parsed. Names are compared by every alias-folded
+    // token, because "Cong Wang" (DK, PrizePicks) and UFCStats' "Wang Cong" share
+    // no last word and her rows were ghosts by the old test even on a full card.
+    const _nameTokens = (s: string): string[] => {
+      const out = new Set<string>();
+      for (const v of [_baseNorm(String(s || '')), _normName(String(s || ''))]) {
+        for (const t of v.split(' ')) if (t.length >= 3) out.add(t);
+      }
+      return [...out];
+    };
+    const _rosterTokens = (names: string[]): Set<string> => {
+      const out = new Set<string>();
+      for (const n of names) for (const t of _nameTokens(n)) out.add(t);
+      return out;
+    };
+    // Every fighter booked on an event page, in bout pairs. Same row parse the
+    // upcoming-card reader uses.
+    const _eventPageBouts = (html: string): Array<[string, string]> => {
+      const bouts: Array<[string, string]> = [];
+      for (const rowM of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
+        const row = rowM[1];
+        if (row.includes('<th')) continue;
+        const links = [...row.matchAll(/fighter-details\/[a-f0-9]+[^>]*>\s*([^<]+?)\s*<\/a>/gi)].map(m => m[1].trim());
+        if (links.length >= 2 && links[0] && links[1] && links[0] !== '--' && links[1] !== '--') bouts.push([links[0], links[1]]);
+      }
+      return bouts;
+    };
     // GLOW-UP 2026-09-13 — SETTLE CANONICALISES A MIS-DERIVED CARD NAME.
     // The scraper archived Noche's props under a PRELIM's headline ("UFC Fight
     // Night: Brandon Moreno vs Joseph Morales") while the placed ledger and
@@ -1097,7 +1134,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
 
     // Cache parsed results from matched events for fallback surname lookup
     type FightResult = Awaited<ReturnType<typeof fetchFightDetails>>[number];
-    const matchedEventCache: Array<{ date: string; name: string; results: FightResult[] }> = [];
+    const matchedEventCache: Array<{ date: string; name: string; results: FightResult[]; complete?: boolean; roster?: Set<string> }> = [];
     const unmatchedEvents: string[] = [];
 
     for (const archiveEvent of eventNames) {
@@ -1141,9 +1178,11 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
       // Opponent pairing: fetchFightDetails returns the two fighters of ONE bout, so the
       // pairing is only knowable here — allFightResults is flat by the time we settle.
       const oppByName = new Map<string, string>();
+      let fullBouts = 0;
       for (const fightUrl of fightUrls) {
         const fightResults = await fetchFightDetails(fightUrl);
         if (fightResults.length === 2) {
+          fullBouts++;
           oppByName.set(fightResults[0].name, fightResults[1].name);
           oppByName.set(fightResults[1].name, fightResults[0].name);
         }
@@ -1151,15 +1190,17 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         await new Promise(r => setTimeout(r, 250));
       }
 
-      console.log(`[UFC Settle] Parsed ${allFightResults.length} fighter results from ${fightUrls.length} fights`);
-      matchedEventCache.push({ date: match.date, name: match.name, results: allFightResults });
+      // Booked bouts vs. bouts graded. Short means the card is still running
+      // (or a fight page failed): settle what's there, purge nothing.
+      const bookedBouts = _eventPageBouts(evHtml);
+      const cardComplete = bookedBouts.length > 0 && fullBouts >= bookedBouts.length;
+      const bookedRoster = _rosterTokens(bookedBouts.flat());
+      console.log(`[UFC Settle] Parsed ${allFightResults.length} fighter results from ${fightUrls.length} fights (${fullBouts}/${bookedBouts.length} booked bouts graded${cardComplete ? '' : ' — card not complete, ghost purge off'})`);
+      matchedEventCache.push({ date: match.date, name: match.name, results: allFightResults, complete: cardComplete, roster: bookedRoster });
 
-      // Record this event's actual roster (by surname) so foreign unresolved rows can be purged.
-      {
-        const surnames = new Set<string>();
-        for (const f of allFightResults) { const s = _surname(f.name); if (s) surnames.add(s); }
-        if (surnames.size) eventRosterSurnames.set(_normEvent(archiveEvent), surnames);
-      }
+      // Record this event's booked roster so foreign unresolved rows can be purged,
+      // but only once every booked bout has a result.
+      if (cardComplete && bookedRoster.size) eventRosterSurnames.set(_normEvent(archiveEvent), bookedRoster);
 
       // Map last-name → full name so "M Aswell" can match "Michael Aswell Jr"
       const lastNameMap = new Map<string, string>();
@@ -1243,7 +1284,8 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
     // find the closest-dated completed UFCStats event and settle the two fighters from it.
     if (unmatchedEvents.length > 0) {
       // Build a date → parsed results cache so we don't re-fetch the same event page twice
-      const fetchedEventCache = new Map<string, { date: string; name?: string; results: FightResult[] }>();
+      type FallbackEntry = { date: string; name?: string; results: FightResult[]; complete?: boolean; roster?: Set<string> };
+      const fetchedEventCache = new Map<string, FallbackEntry>();
 
       // Pre-populate from this run's matched events (may be empty if main card already settled)
       for (const cached of matchedEventCache) {
@@ -1256,7 +1298,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         if (surnames.size < 2) { errors.push(`No match: ${archiveEvent}`); skipped++; continue; }
 
         // First try already-fetched event caches
-        let matchedEntry: { date: string; name?: string; results: FightResult[] } | null = null;
+        let matchedEntry: FallbackEntry | null = null;
         for (const entry of fetchedEventCache.values()) {
           const lastNames = new Set(entry.results.map(r => r.name?.trim().split(/\s+/).pop()?.toLowerCase()).filter(Boolean));
           if ([...surnames].every(s => lastNames.has(s))) { matchedEntry = entry; break; }
@@ -1285,11 +1327,16 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
                 if (!evHtml) continue;
                 const fightUrls = [...new Set([...evHtml.matchAll(/href="(http[^"]*fight-details\/[a-f0-9]+)"/gi)].map(m => m[1]))];
                 const results: FightResult[] = [];
+                let fullBouts = 0;
                 for (const fightUrl of fightUrls) {
-                  results.push(...await fetchFightDetails(fightUrl));
+                  const fr = await fetchFightDetails(fightUrl);
+                  if (fr.length === 2) fullBouts++;
+                  results.push(...fr);
                   await new Promise(r => setTimeout(r, 250));
                 }
-                entry = { date: ev.date, name: ev.name, results };
+                const booked = _eventPageBouts(evHtml);
+                entry = { date: ev.date, name: ev.name, results,
+                  complete: booked.length > 0 && fullBouts >= booked.length, roster: _rosterTokens(booked.flat()) };
                 fetchedEventCache.set(cacheKey, entry);
                 console.log(`[UFC Settle] Fallback fetched event "${ev.name}" (${results.length} fighters)`);
               } catch { continue; }
@@ -1318,14 +1365,13 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         }
         // Build last-name → UFCStats result lookup for the matched card
         const cardLastNameMap = new Map<string, FightResult>();
-        const fbSurnames = new Set<string>();
         for (const f of matchedEntry.results) {
           if (!f.name) continue;
           const last = f.name.trim().split(/\s+/).pop()!.toLowerCase();
           cardLastNameMap.set(last, f);
-          const s = _surname(f.name); if (s) fbSurnames.add(s);
         }
-        if (fbSurnames.size) eventRosterSurnames.set(_normEvent(settleEvent), fbSurnames);
+        // Same GLOW-UP 536 rule as the main path: booked roster, complete cards only.
+        if (matchedEntry.complete && matchedEntry.roster?.size) eventRosterSurnames.set(_normEvent(settleEvent), matchedEntry.roster);
         // Iterate fighters actually stored in the archive under this sub-event,
         // look them up in the card results by last name, then settle.
         const archiveFighters = [...new Set(
@@ -1391,7 +1437,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
           // archived under the finished Freedom 250 card). Drop it.
           if (lineOk && !hasResult) {
             const roster = eventRosterSurnames.get(_normEvent(String(row.event || '')));
-            if (roster && roster.size >= 2 && !roster.has(_surname(String(row.fighter || '')))) {
+            if (roster && roster.size >= 2 && !_nameTokens(String(row.fighter || '')).some(t => roster.has(t))) {
               _purgedGhosts++;
               continue; // drop
             }
