@@ -2285,14 +2285,8 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web .lean-view-row .lean-slate-btn { width: 40px !important; height: 40px !important; font-size: 18px !important; }
   html.is-phone-web .lean-view-row .fighter-main > .fighter-info :is(.fighter-name, .fighter-record) { padding-right: 50px; }
 
-  /* Compact card: who, form, the play, the lines and the lean. Opening it
-     (the same tap as on the laptop) adds the opponent strip, both projection
-     boxes and the accuracy / EV / W.Avg / fair value / consensus chips above the
-     detail. Weight-miss, news, check-fighter and stale-line warnings always show. */
-  html.is-phone-web .fighter-row:not(.expanded) .fighter-main > .fighter-info .opp-profile-strip,
-  html.is-phone-web .fighter-row:not(.expanded) .fighter-main > .stats-mini,
-  html.is-phone-web .fighter-row:not(.expanded) .fighter-main > .lean-cell > :is(.archive-accuracy-badge, .ev-label, .weighted-avg-label, .fair-value-chip, .consensus-lean) { display: none !important; }
-  html.is-phone-web .fighter-row:not(.expanded) .fighter-main { padding-bottom: 4px !important; }
+  /* 538b: cards show everything without a tap (opponent strip, projection
+     boxes, every chip), as before 538. DETAILS opens the panels below. */
   /* the line strip snaps cell by cell */
   html.is-phone-web .fighter-main > .platform-lines { scroll-snap-type: x proximity; }
   html.is-phone-web .fighter-main > .platform-lines > .line-cell { scroll-snap-align: start; }
