@@ -256,12 +256,20 @@
   let folds = {};
   try { folds = JSON.parse(localStorage.getItem(FOLD_LS) || '{}') || {}; } catch { folds = {}; }
   const saveFolds = () => { try { localStorage.setItem(FOLD_LS, JSON.stringify(folds)); } catch { /* private mode */ } };
-  // "FP History vs Line (Pick6 69.5)" → "fp history vs": the panel's kind, not its fighter or numbers
-  const panelKind = (el) => (el.textContent || '').toLowerCase().replace(/[^a-z ]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
+  // "FP History vs Line (Pick6 69.5)" → "fp history": the panel's kind, not its
+  // fighter, line or chips. Only the title's leading text counts (trend and
+  // style chips come after it), cut at "(", " vs " and "·".
+  const panelKind = (h) => {
+    let t = '';
+    for (const n of h.childNodes) { if (n.nodeType !== 3) break; t += n.textContent; }
+    if (!t.trim()) t = h.textContent || '';
+    return t.toLowerCase().split(/\(| vs |·/)[0].replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
+  };
   const FOLDS = [
     { sel: '#modelHealthWidget', key: () => 'health', closed: true },
     { sel: '#learningDiagnosticsWidget', head: ':scope > .ld-drilldown-banner', key: () => 'learning', closed: true },
     { sel: '.slate-cmd-header', head: ':scope > .sch-row:first-child', key: () => 'slate', closed: true },
+    { sel: '.lean-cmd-header', head: ':scope > .lch-row', key: () => 'leanhead', closed: true },
     { sel: '.fighter-detail .detail-panel:not(.lean-panel)', head: ':scope > .detail-panel-title', key: (h) => 'dp:' + panelKind(h), closed: true },
     { sel: '.fighter-detail .pe-panel', head: ':scope > .pe-head', key: () => 'dp:engine', closed: true },
   ];
@@ -291,7 +299,7 @@
     const head = ev.target.closest && ev.target.closest('.pf-head');
     if (!head) return;
     // controls inside a title row (slate filters, sort chips, links) keep their own job
-    const ctl = ev.target.closest('button, a, input, select, summary, label');
+    const ctl = ev.target.closest('button, a, input, select, summary, label, [data-lean-tier], [data-slate-filter]');
     if (ctl && ctl !== head && head.contains(ctl)) return;
     const el = head.closest('.pf-fold');
     if (!el) return;
@@ -330,6 +338,17 @@
   // page animates each section with two forced layouts of the whole archive,
   // so its ⊟ NONE held the screen for half a minute on a 22-section archive.
   const dataOpen = new Set();
+  // The page closes its ⋯ menu and popovers on any tap outside them; taps the
+  // phone handles itself (and stops) close them here instead.
+  const POPOVERS = [['headerOverflowPanel', 'headerOverflowBtn'], ['densityPopover', 'densityTrigger'], ['sortTrendPopover', 'sortTrendTrigger']];
+  function closePopovers() {
+    for (const [p, t] of POPOVERS) {
+      const panel = document.getElementById(p);
+      if (!panel || panel.hidden) continue;
+      panel.hidden = true;
+      document.getElementById(t)?.setAttribute('aria-expanded', 'false');
+    }
+  }
   const onData = () => /^(archive|calibration)$/.test(document.documentElement.dataset.phoneView || '');
   const DATA_SECS = '#cardContainer .best-picks-section[data-section-id]';
   function setSection(sec, open, anim) {
@@ -353,6 +372,7 @@
     if (!act && !head) return;
     if (head && ev.target.closest('button, a, [data-bias-sort]')) return;
     ev.stopImmediatePropagation();
+    closePopovers();
     if (act) {
       const open = act.dataset.dsnAction === 'expand';
       for (const sec of document.querySelectorAll(DATA_SECS)) {
@@ -382,25 +402,32 @@
     document.body.appendChild(nav);
     const header = document.querySelector('.header');
     if (header && 'IntersectionObserver' in window) {
-      new IntersectionObserver(([e]) => { document.documentElement.classList.toggle('pnb-on', !e.isIntersecting); }).observe(header);
+      new IntersectionObserver((entries) => { document.documentElement.classList.toggle('pnb-on', !entries[entries.length - 1].isIntersecting); }).observe(header);
     }
   }
   function navTitle() {
     const t = document.querySelector('#phoneNavBar .pnb-title');
-    if (t) t.textContent = SCREEN_NAMES[document.documentElement.dataset.phoneView] || 'UFC Analyzer';
+    const name = SCREEN_NAMES[document.documentElement.dataset.phoneView] || 'UFC Analyzer';
+    // an unchanged title is left alone: rewriting it is a DOM change the observer would answer
+    if (t && t.textContent !== name) t.textContent = name;
   }
 
-  // Data rail (Archive / Calibration): the page lands a jump for a laptop
-  // header; re-land it just under the rail, and keep the active chip in view.
+  // Data rail (Archive / Calibration): the page lands a jump (rail chip or
+  // pulse tile) for a laptop header; re-land it just under the phone's rail,
+  // and keep the active chip in view. The landing never sits lower than the
+  // page's scroll-spy line (88 + rail + 12), or a tall top inset would light
+  // the previous section's chip.
   document.addEventListener('click', (ev) => {
-    const chip = ev.target.closest && ev.target.closest('.data-subnav .dsn-chip');
-    if (!chip) return;
-    const sec = document.querySelector(`#cardContainer [data-section-id="${CSS.escape(chip.dataset.target || '')}"]`);
-    const rail = chip.closest('.data-subnav');
+    const jump = ev.target.closest && ev.target.closest('.data-subnav .dsn-chip, #cardContainer [data-apl-jump]');
+    if (!jump) return;
+    const id = jump.dataset.target || jump.dataset.aplJump || '';
+    const sec = document.querySelector(`#cardContainer .best-picks-section[data-section-id="${CSS.escape(id)}"]`);
+    const rail = document.querySelector('#cardContainer > .data-subnav');
     if (!sec || !rail) return;
     requestAnimationFrame(() => {
       const bar = document.getElementById('phoneNavBar');
-      const top = sec.getBoundingClientRect().top + window.scrollY - ((bar ? bar.offsetHeight : 0) + rail.offsetHeight + 8);
+      const off = Math.min((bar ? bar.offsetHeight : 0) + rail.offsetHeight + 8, 88 + rail.offsetHeight + 10);
+      const top = sec.getBoundingClientRect().top + window.scrollY - off;
       window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     });
   });
@@ -412,7 +439,9 @@
     let rail = chip.parentElement;
     while (rail && rail !== document.body && rail.scrollWidth <= rail.clientWidth + 1) rail = rail.parentElement;
     if (!rail || rail === document.body) return;
+    // only when the chip is off the rail's visible part (a chip already in view stays put)
     const r = rail.getBoundingClientRect(); const c = chip.getBoundingClientRect();
+    if (c.left >= r.left + 12 && c.right <= r.right - 12) return;
     rail.scrollTo({ left: rail.scrollLeft + (c.left - r.left) - (r.width - c.width) / 2, behavior: 'smooth' });
   }
 
@@ -495,6 +524,9 @@
     if (!b || b.dataset.view === 'data') return;
     if (b.classList.contains('on') && window.scrollY > 0) {
       ev.stopImmediatePropagation();
+      const sheet = document.getElementById('phoneDataSheet');
+      if (sheet) sheet.hidden = true;
+      closePopovers();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, true);
