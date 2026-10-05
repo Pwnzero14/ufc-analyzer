@@ -2151,3 +2151,267 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   }
   html.is-phone-web #phoneSlipPill:active { opacity: .7; }
 }
+
+
+/* ═══ GLOW-UP 538: native iPhone pass ══════════════════════════════════════
+   Board first, compact fighter cards that open on tap, disclosure rows for
+   the panels above the board and inside an open card, a compact nav bar,
+   44px targets, a 10px text floor, sheets you can drag away. Phone-only like
+   the rest of this file; colours, glass, glow, chips and gauges unchanged.
+   phone-shim.js adds .pf-fold / .pf-head / .pf-closed, #phoneNavBar,
+   .pf-grabber and the Data sheet's Tools rows. */
+@media (max-width: 700px) {
+
+  /* ── Feel: no double-tap zoom, no grey tap flash, iOS press dimming ── */
+  html.is-phone-web { touch-action: manipulation; }
+  html.is-phone-web :is(button, [role="button"], .pf-head, .fighter-main, .dsn-chip, .line-cell) { -webkit-tap-highlight-color: transparent; }
+  html.is-phone-web button:active { opacity: .72; }
+  html.is-phone-web .pf-head:active { opacity: .82; }
+  /* sideways strips stop at their edge instead of dragging the page */
+  html.is-phone-web :is(.platform-lines, .platform-pills-row, .dsn-rail, .plq-controls, .pe-table, .sch-cov) { overscroll-behavior-x: contain; }
+
+  /* ── Compact nav bar (shows once the large header has scrolled away) ── */
+  #phoneNavBar { display: none; }
+  html.is-phone-web #phoneNavBar {
+    display: flex; align-items: center; justify-content: center;
+    position: fixed; top: 0; left: 0; right: 0; z-index: 8995;
+    height: calc(44px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 16px 0; margin: 0;
+    border: 0; border-bottom: 1px solid rgba(86,195,255,.14); border-radius: 0;
+    background: rgba(10,14,26,.8);
+    -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 10px 24px -14px rgba(0,0,0,.8);
+    color: #eef2fb; font: 600 16px/1 'Space Grotesk', sans-serif; letter-spacing: .03em;
+    opacity: 0; transform: translateY(-100%); pointer-events: none;
+    transition: opacity .2s ease, transform .28s cubic-bezier(.2,.8,.2,1);
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.is-phone-web.pnb-on #phoneNavBar { opacity: 1; transform: none; pointer-events: auto; }
+  html.is-phone-web #phoneNavBar:active { opacity: 1; }
+  html.is-phone-web #phoneNavBar .pnb-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* a short lit line under the title, the header's gold */
+  html.is-phone-web #phoneNavBar::after {
+    content: ''; position: absolute; left: 50%; bottom: -1px; width: 56px; height: 1px; transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(248,198,74,.75), transparent);
+  }
+  /* things that pin while you scroll now pin under the bar */
+  html.is-phone-web[data-phone-view="parlaylab"] .parlay-pool-head-sticky { top: calc(44px + env(safe-area-inset-top, 0px)) !important; }
+  html.is-phone-web:is([data-phone-view="archive"], [data-phone-view="calibration"]) .data-subnav { top: calc(44px + env(safe-area-inset-top, 0px)) !important; }
+  /* the Over/Under header card scrolls with the list (pinned, it held 115px of a 700px screen; the bar names the screen) */
+  html.is-phone-web .lean-cmd-header { position: relative !important; top: auto !important; }
+
+  /* the round ↑ sat on every card's right edge; the bar and a second tap on the tab do its job */
+  html.is-phone-web .back-to-top { display: none !important; }
+
+  /* ── Disclosure rows ── */
+  html.is-phone-web .pf-head { position: relative; cursor: pointer; -webkit-user-select: none; user-select: none; }
+  html.is-phone-web .pf-chev {
+    position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; margin-top: -6px;
+    border-right: 2px solid #7f8fb2; border-bottom: 2px solid #7f8fb2; border-radius: 1px;
+    transform: rotate(45deg); transition: transform .2s cubic-bezier(.2,.8,.2,1);
+    pointer-events: none;
+  }
+  html.is-phone-web .pf-closed .pf-chev { transform: rotate(-45deg); margin-top: -4px; }
+  @keyframes pf-reveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  html.is-phone-web .pf-fold.pf-anim:not(.pf-closed) > :not(.pf-head) { animation: pf-reveal .24s cubic-bezier(.2,.8,.2,1); }
+
+  /* Model health: closed = the three headline numbers on one short strip; open = meters and trends */
+  html.is-phone-web #modelHealthWidget.pf-closed { padding: 6px 8px !important; }
+  html.is-phone-web #modelHealthWidget.pf-closed > .mh-tile { padding: 8px 10px 9px !important; gap: 2px !important; }
+  html.is-phone-web #modelHealthWidget.pf-closed :is(.mh-meter, .mh-trend) { display: none !important; }
+  html.is-phone-web #modelHealthWidget.pf-closed > .mh-tile { justify-content: space-between !important; }
+  html.is-phone-web #modelHealthWidget.pf-closed .mh-value { line-height: 1.1 !important; }
+  html.is-phone-web #modelHealthWidget > .pf-chev { display: none; }
+  html.is-phone-web #slateStatusBanner { margin-top: 12px !important; }
+
+  /* Learning Drilldown: closed = label + the headline lean */
+  html.is-phone-web #learningDiagnosticsWidget { margin-top: 12px !important; }
+  html.is-phone-web #learningDiagnosticsWidget > .ld-drilldown-banner { padding-right: 40px !important; }
+  html.is-phone-web #learningDiagnosticsWidget.pf-closed > :not(.ld-drilldown-banner) { display: none !important; }
+  html.is-phone-web #learningDiagnosticsWidget.pf-closed :is(#ldDrilldownMeta, #ldDrilldownBody) { display: none !important; }
+  html.is-phone-web #learningDiagnosticsWidget.pf-closed > .ld-drilldown-banner { padding-top: 12px !important; padding-bottom: 12px !important; }
+  html.is-phone-web #ldDetailsToggle { min-height: 36px !important; padding: 0 14px !important; border-radius: 10px !important; }
+
+  /* Line Movers: the header is the row (the page opens/closes the body);
+     open, the list grows with the page instead of scrolling inside it */
+  html.is-phone-web #lineMovementSummary { margin-top: 12px !important; }
+  html.is-phone-web #movementSummaryHeader { min-height: 52px; padding-top: 10px !important; padding-bottom: 10px !important; cursor: pointer; }
+  html.is-phone-web #movementSummaryToggle { font-size: 12px !important; padding: 6px !important; }
+  html.is-phone-web #movementSummaryBody { max-height: none !important; overflow: visible !important; }
+  html.is-phone-web #lineMovementSummary :is(.mvs-filter, .mvs-slate-btn, .mvs-more) { min-height: 32px !important; padding-top: 0 !important; padding-bottom: 0 !important; display: inline-flex !important; align-items: center; }
+
+  /* Slate header: closed = SLATE count ▲▼ and EV on one row; open = tiers, top pick, filters, books, Slim */
+  html.is-phone-web .slate-cmd-header > .sch-row:first-child { padding-right: 28px; min-height: 30px; align-items: center; }
+  html.is-phone-web .slate-cmd-header > .sch-row:first-child > .pf-chev { right: 2px; }
+  html.is-phone-web .slate-cmd-header.pf-closed { gap: 0 !important; padding-top: 12px !important; padding-bottom: 12px !important; }
+  html.is-phone-web .slate-cmd-header.pf-closed > .sch-row-2,
+  html.is-phone-web .slate-cmd-header.pf-closed :is(.sch-tiers, .sch-top) { display: none !important; }
+  html.is-phone-web .slate-cmd-header .sch-filter { min-height: 36px !important; }
+  html.is-phone-web .slate-cmd-header .sch-compact-toggle { min-height: 36px !important; }
+
+  /* ── Fighter card: avatar beside the name only, every other row full width ── */
+  html.is-phone-web .fighter-main > .fighter-info {
+    display: grid !important; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px !important; row-gap: 6px !important;
+    align-items: center !important;
+  }
+  html.is-phone-web .fighter-main > .fighter-info > .fighter-avatar-wrap { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+  html.is-phone-web .fighter-main > .fighter-info > div:not(.fighter-avatar-wrap) { display: contents !important; }
+  html.is-phone-web .fighter-main > .fighter-info .fighter-name { grid-column: 2; align-self: end; }
+  html.is-phone-web .fighter-main > .fighter-info .fighter-record { grid-column: 2; align-self: start; margin-top: 0 !important; }
+  html.is-phone-web .fighter-main > .fighter-info > div > :not(.fighter-name):not(.fighter-record) { grid-column: 1 / -1; margin-top: 0 !important; justify-self: start; max-width: 100%; }
+  html.is-phone-web .fighter-main > .fighter-info > div > .play-pill:not(.fighter-name) { justify-self: stretch; }
+  /* the play pill: full width, its + a real 36px button */
+  html.is-phone-web .fighter-main > .fighter-info .play-pill { justify-self: stretch; min-height: 44px; padding: 4px 4px 4px 12px !important; font-size: 13px !important; }
+  html.is-phone-web .fighter-main > .fighter-info .play-pill .slate-slip-btn { width: 36px !important; height: 36px !important; margin-left: auto; border-radius: 10px !important; font-size: 18px !important; }
+
+  /* Over / Under: rank and + move to the top-right corner, out of the full-width rows */
+  html.is-phone-web .lean-view-row .fighter-main > .lean-row-controls {
+    top: 14px !important; right: 14px !important; left: auto !important; bottom: auto !important; width: auto !important;
+    flex-direction: row !important; align-items: center !important; gap: 8px !important;
+  }
+  html.is-phone-web .lean-view-row .lean-slate-btn { width: 40px !important; height: 40px !important; font-size: 18px !important; }
+  html.is-phone-web .lean-view-row .fighter-main > .fighter-info :is(.fighter-name, .fighter-record) { padding-right: 84px; }
+
+  /* Compact card: who, form, the play, the lines and the lean. Opening it
+     (the same tap as on the laptop) adds the opponent strip, both projection
+     boxes and the accuracy / EV / W.Avg chips above the detail. */
+  html.is-phone-web .fighter-row:not(.expanded) .fighter-main > .fighter-info .opp-profile-strip,
+  html.is-phone-web .fighter-row:not(.expanded) .fighter-main > .stats-mini,
+  html.is-phone-web .fighter-row:not(.expanded) .fighter-main > .lean-cell > :not(.lean-badge):not(.confidence-meter) { display: none !important; }
+  html.is-phone-web .fighter-row:not(.expanded) .fighter-main { padding-bottom: 4px !important; }
+  /* the line strip snaps cell by cell */
+  html.is-phone-web .fighter-main > .platform-lines { scroll-snap-type: x proximity; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell { scroll-snap-align: start; }
+  /* DETAILS ⌄ / LESS ⌃ under the card says the card opens */
+  html.is-phone-web .fighter-main > .row-expand-slot { min-height: 34px !important; gap: 8px !important; color: #7f8fb2; }
+  html.is-phone-web .fighter-main > .row-expand-slot::before {
+    content: 'DETAILS'; font: 600 10.5px/1 'JetBrains Mono', monospace; letter-spacing: .16em; color: #8796b8;
+  }
+  html.is-phone-web .fighter-row.expanded > .fighter-main > .row-expand-slot::before { content: 'LESS'; }
+
+  /* Open card: the Leans section stays open; every other panel is a row */
+  html.is-phone-web .fighter-detail .pf-fold > .pf-head { min-height: 48px; padding-right: 40px !important; display: flex !important; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+  html.is-phone-web .fighter-detail .pf-fold.pf-closed { min-height: 0 !important; height: auto !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+  html.is-phone-web .fighter-detail .detail-panel.pf-closed > :not(.pf-head),
+  html.is-phone-web .fighter-detail .pe-panel.pf-closed > :not(.pf-head) { display: none !important; }
+  html.is-phone-web .fighter-detail .pf-fold.pf-closed > .pf-head { margin-bottom: 0 !important; border-bottom: 0 !important; }
+  html.is-phone-web .fighter-detail :is(.stat-pair, .panel-pair):has(> .pf-closed) { min-height: 0 !important; height: auto !important; row-gap: 8px !important; }
+  html.is-phone-web .fighter-detail .detail-signal-toggle { min-height: 36px !important; }
+  html.is-phone-web .fighter-detail :is(.side-pick-btn) { min-width: 32px; min-height: 32px !important; }
+  html.is-phone-web .fighter-detail .place-chip { min-height: 30px !important; }
+
+  /* ── VS spine: readable labels ── */
+  html.is-phone-web :is(.fight-spine-ft-label, .fight-spine-ft-plat) { font-size: 10px !important; }
+
+  /* ── Best Picks: + and ⧉ at 44px ── */
+  html.is-phone-web[data-phone-view="bestpicks"] .best-picks-grid .best-pick-row :is(.bp-slate-toggle, .bp-copy) { width: 44px !important; height: 44px !important; top: 6px !important; }
+  html.is-phone-web[data-phone-view="bestpicks"] .best-picks-grid .best-pick-row .bp-copy { right: 6px !important; }
+  html.is-phone-web[data-phone-view="bestpicks"] .best-picks-grid .best-pick-row .bp-slate-toggle { right: 56px !important; }
+
+  /* ── Parlay Lab: a 64px title, counts kept; no hover hint on a phone ── */
+  html.is-phone-web[data-phone-view="parlaylab"] .parlay-lab-header { padding: 12px 16px !important; gap: 8px 10px !important; }
+  html.is-phone-web[data-phone-view="parlaylab"] .parlay-lab-subtitle { margin-top: 4px !important; }
+  html.is-phone-web[data-phone-view="parlaylab"] .parlay-offboard-note b { display: none; }
+
+  /* ── Archive / Calibration: bigger buttons ── */
+  html.is-phone-web .data-subnav :is(.dsn-chip, .dsn-action) { min-height: 36px !important; }
+  html.is-phone-web .best-picks-section > .best-picks-header { min-height: 52px; }
+  html.is-phone-web :is(.plp-money, .plc-money) { min-height: 32px !important; }
+  html.is-phone-web .dg-thin-more { min-height: 28px !important; min-width: 32px; }
+  html.is-phone-web :is(.lgr-jump-btn, .lgr-seg, .psort, .dg-card) { min-height: 36px !important; }
+
+  /* ── Sheets: grabber, 44px Close, drag to dismiss ── */
+  html.is-phone-web .pf-grabber { display: none; }
+  html.is-phone-web .modal-overlay:is(#reportModal, #lineShopModal, #h2hModal, #newsModal) .pf-grabber {
+    display: block; flex: 0 0 auto; position: relative; z-index: 9; width: 40px; height: 5px; margin: 7px auto -2px;
+    border-radius: 3px; background: rgba(200,212,240,.32);
+  }
+  html.is-phone-web .modal-overlay:is(#reportModal, #lineShopModal, #h2hModal, #newsModal) .modal-head { touch-action: none; }
+  html.is-phone-web .modal-overlay:is(#reportModal, #lineShopModal, #h2hModal, #newsModal) .modal-close-btn { height: 44px !important; min-height: 44px !important; top: 10px !important; }
+  html.is-phone-web #reportModal :is(#reportCopyBtn, #reportDownloadBtn) { height: 44px !important; min-height: 44px !important; }
+  html.is-phone-web #reportModal .modal-head { gap: 6px 8px !important; padding-top: 8px !important; padding-bottom: 10px !important; min-height: 0 !important; }
+  html.is-phone-web #reportModal .modal-head .modal-sub { margin-top: 2px !important; }
+  /* News opens as the same sheet as the others */
+  html.is-phone-web #newsModal.modal-overlay { overflow: hidden !important; overscroll-behavior: contain; }
+  html.is-phone-web #newsModal > .modal-box {
+    position: absolute !important; top: calc(env(safe-area-inset-top, 0px) + 10px) !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+    width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; margin: 0 !important; padding: 0 !important;
+    display: flex !important; flex-direction: column !important; border-radius: 18px 18px 0 0 !important;
+    animation: p535-sheet-up .34s cubic-bezier(.32, .72, 0, 1) both !important;
+  }
+  html.is-phone-web #newsModal .modal-head { position: relative !important; display: flex !important; align-items: center !important; gap: 8px; margin: 0 !important; padding: 10px 16px 12px !important; min-height: 60px; border-bottom: 1px solid rgba(255,255,255,.07) !important; }
+  html.is-phone-web #newsModal .modal-head > div:first-child { flex: 1 1 auto; min-width: 0; padding-right: 100px; }
+  html.is-phone-web #newsModal .modal-close-btn { position: absolute !important; right: 16px !important; padding: 0 16px !important; border-radius: 999px !important; }
+  html.is-phone-web #newsModal #newsModalContent { flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important; overflow-y: auto !important; padding: 14px 16px calc(env(safe-area-inset-bottom, 0px) + 28px) !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  /* Line Shop: book cells a 36px tap, book tags readable */
+  html.is-phone-web #lineShopModal .lineshop-table button.ls-cell-val { min-height: 36px !important; min-width: 44px; }
+  html.is-phone-web #lineShopModal .lineshop-table :is(.ls-plat-tag, .ls-rank, .ls-th-sub, .ls-lean-chip, .ls-vs),
+  html.is-phone-web #lineShopModal :is(.ls-plat-tag, .ls-rank, .ls-th-sub, .ls-lean-chip, .ls-vs) { font-size: 10px !important; }
+  /* Calibration curve: the nine bucket columns keep their one-line labels at 10px */
+  html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-curve"] .calib-col > div:is(:nth-child(4), :nth-child(5)) { font-size: 10px !important; letter-spacing: -.05em; }
+  /* Head-to-Head: a photo that doesn't load shows initials, not broken alt text */
+  html.is-phone-web #h2hModal .h2h-img.pf-img-broken { visibility: hidden; }
+  /* ::before, because ::after is the spinning lit ring */
+  html.is-phone-web #h2hModal .h2h-img-wrap[data-initials]:has(.pf-img-broken)::before {
+    content: attr(data-initials); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font: 700 20px/1 'Space Grotesk', sans-serif; letter-spacing: .04em; color: #eef2fb;
+  }
+
+  /* ── Data sheet: Screens + Tools, slides up over a dimmed board ── */
+  html.is-phone-web #phoneDataSheet { background: rgba(3,5,10,.45); }
+  html.is-phone-web #phoneDataSheet .pds-card::before { content: none !important; }
+  html.is-phone-web #phoneDataSheet .pds-label { padding: 10px 14px 6px; color: #7f8fb2; font: 600 11px/1 'Space Grotesk', sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+  html.is-phone-web #phoneDataSheet .pds-label + button { background-image: none !important; }
+  @keyframes pf-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  html.is-phone-web #phoneDataSheet:not([hidden]) .pds-card { animation: pf-sheet-up .26s cubic-bezier(.2,.8,.2,1); }
+
+  /* ── Text floor: nothing under 10px (these rendered at 6.5-9.5px) ── */
+  html.is-phone-web:not(#pf) :is(
+    .line-cell .mov-rec, .line-cell .best-shop-badge, .line-cell .ud-priced i,
+    .fighter-info .sharp-move-book, .stats-mini .opp-allows-badge, .stats-mini .round-norm-tag,
+    .stats-mini .stat-trend-chip, .stats-mini .ss-spread-inline, .stats-mini .stat-delta-td,
+    .side-only, .mv-arrow, .ev-label span, .lean-panel .lean-conf-inline,
+    .movement-summary-line, .mvp-chip, .movement-summary-delta, .movement-summary-stat,
+    .mvs-price, .movement-summary-steam, .rlm-tag, .mvs-stat, .mvs-stat b, .mvs-filter,
+    .hist-outcome, .hist-yr, .hm-wl, .ma-label, .ht-lbl, .ht-ends, .ht-ends i, .ht-ends b, .history-bar-row i,
+    .bps-dir, .bps-actual, .bps-stat, .plp-mini, .plg-status, .plg-margin, .plg-clv, .plg-actual b, .plg-clv b,
+    .pcell-lab, .pcell-val i, .pcell-conf, .plp-shared, .plg-book, .plp-title, .plp-lead, .pred-factor, .plp-money,
+    .plp-mult, .dg-cell b, .pred-book, .pred-book b, .plp-pl, .plp-book,
+    .calib-col, .bias-heat-n, .calib-event-card-ratio,
+    .h2h-label, .h2h-prob-label, .h2h-sec-edge, .spine-cmn-count, .spine-cmn-key, .spine-cmn-name, .spine-cmn-yr, .spine-section-head, .h2h-lo, .h2h-fighter-col i,
+    .synergy-pair-scope, .mh-label, .pill-active-badge
+  ) { font-size: 10px !important; }
+  /* open fighter card: lean panels, form-vs-line, engine head */
+  html.is-phone-web:not(#pf) .fighter-detail :is(
+    .lean-conf-inline span, .fvl-bar em, .fvl-line i, .fvl-hits i, .lp-books b, .lean-factor, .side-pick-btn,
+    .place-chip, .place-chip u, .place-chip i, .lean-prose summary, .lp-vdetail, .fpbk, .fpbk b, .lp-ring b,
+    .detail-panel-title .mov-mult, .detail-panel-title .stat-trend-chip, .ctrl-overonly-note, .panel-confidence,
+    .lp-dir, .lp-count b, .lp-count i, .pe-head em, .pe-src
+  ) { font-size: 10px !important; }
+  /* Archive: post-card digest, ledger, predictions, backtest rows */
+  html.is-phone-web[data-phone-view="archive"]:not(#pf) #cardContainer :is(
+    .dg-name .dg-opp, .dg-bet em, .dg-bet i, .dg-act b, .dg-act em, .dg-when, .dg-both, .dg-cell em, .dg-legend span, .dg-rides u,
+    .plg-status i, .plp-expo b, .plp-expo em, .plp-expo i, .plg-bd-cell b, .plg-bd-cell i, .bcs-bar span, .sbk-cols span,
+    .pred-fighter .pred-rank, .pf-vs-name, .pf-vs-r, .pconf-n, .pconf-n b, .learn-delta-rank, .rt-thinmark
+  ) { font-size: 10px !important; }
+  /* Calibration hero and the Line Movers / Learning headers on every screen */
+  html.is-phone-web:not(#pf) :is(.calib-score-label, .movement-summary-mini, .movement-summary-time, .ld-value .ld-chip, .ld-value .ld-matches) { font-size: 10px !important; }
+  /* Line Shop hero labels and legend */
+  html.is-phone-web:not(#pf) #lineShopModal :is(.ls-hero-label, .ls-legend-inline .ls-cell-val, .lineshop-table th) { font-size: 10px !important; }
+  /* the Data screens already set mover names at 11.5px */
+  html.is-phone-web:not(#pf):not([data-phone-view="archive"]):not([data-phone-view="calibration"]) .movement-summary-fighter { font-size: 10px !important; }
+}
+
+/* Reduce Motion: no slides, fades or chevron spins */
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) {
+  html.is-phone-web #phoneNavBar, html.is-phone-web .pf-chev { transition: none !important; }
+  html.is-phone-web .pf-fold.pf-anim:not(.pf-closed) > :not(.pf-head),
+  html.is-phone-web #phoneDataSheet:not([hidden]) .pds-card,
+  html.is-phone-web .modal-overlay > .modal-box { animation: none !important; }
+}
+
+/* GLOW-UP 538 · Archive / Calibration rows: a closed section's body leaves
+   layout entirely (max-height:0 kept 30k px of tables in every layout) */
+@media (max-width: 700px) {
+  html.is-phone-web:is([data-phone-view="archive"], [data-phone-view="calibration"]) #cardContainer .best-picks-section.collapsed > .section-body { display: none !important; }
+  html.is-phone-web:is([data-phone-view="archive"], [data-phone-view="calibration"]) #cardContainer .best-picks-section.pf-anim:not(.collapsed) > .section-body { animation: pf-reveal .24s cubic-bezier(.2,.8,.2,1); }
+}

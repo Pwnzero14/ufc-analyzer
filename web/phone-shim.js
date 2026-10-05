@@ -247,6 +247,284 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchLab, { once: true });
   else watchLab();
 
+  // ── GLOW-UP 538: native iPhone pass ──
+  // Disclosure rows: blocks that open and close with a tap on their title row.
+  // Closed hides the body through phone.css (.pf-closed); nothing is removed,
+  // and the phone remembers each row's state per kind of section (open
+  // "UFCStats Career Data" once and it opens for every fighter after that).
+  const FOLD_LS = 'phone_folds_v1';
+  let folds = {};
+  try { folds = JSON.parse(localStorage.getItem(FOLD_LS) || '{}') || {}; } catch { folds = {}; }
+  const saveFolds = () => { try { localStorage.setItem(FOLD_LS, JSON.stringify(folds)); } catch { /* private mode */ } };
+  // "FP History vs Line (Pick6 69.5)" → "fp history vs": the panel's kind, not its fighter or numbers
+  const panelKind = (el) => (el.textContent || '').toLowerCase().replace(/[^a-z ]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
+  const FOLDS = [
+    { sel: '#modelHealthWidget', key: () => 'health', closed: true },
+    { sel: '#learningDiagnosticsWidget', head: ':scope > .ld-drilldown-banner', key: () => 'learning', closed: true },
+    { sel: '.slate-cmd-header', head: ':scope > .sch-row:first-child', key: () => 'slate', closed: true },
+    { sel: '.fighter-detail .detail-panel:not(.lean-panel)', head: ':scope > .detail-panel-title', key: (h) => 'dp:' + panelKind(h), closed: true },
+    { sel: '.fighter-detail .pe-panel', head: ':scope > .pe-head', key: () => 'dp:engine', closed: true },
+  ];
+  function applyFolds() {
+    for (const f of FOLDS) {
+      for (const el of document.querySelectorAll(f.sel)) {
+        if (el.dataset.pf) continue;
+        const head = f.head ? el.querySelector(f.head) : el;
+        if (!head) continue;
+        const key = f.key(head);
+        el.dataset.pf = key;
+        el.classList.add('pf-fold');
+        head.classList.add('pf-head');
+        if (!head.querySelector(':scope > .pf-chev')) {
+          const chev = document.createElement('span');
+          chev.className = 'pf-chev';
+          chev.setAttribute('aria-hidden', 'true');
+          head.appendChild(chev);
+        }
+        const closed = key in folds ? !!folds[key] : f.closed;
+        el.classList.toggle('pf-closed', closed);
+        head.setAttribute('aria-expanded', String(!closed));
+      }
+    }
+  }
+  document.addEventListener('click', (ev) => {
+    const head = ev.target.closest && ev.target.closest('.pf-head');
+    if (!head) return;
+    // controls inside a title row (slate filters, sort chips, links) keep their own job
+    const ctl = ev.target.closest('button, a, input, select, summary, label');
+    if (ctl && ctl !== head && head.contains(ctl)) return;
+    const el = head.closest('.pf-fold');
+    if (!el) return;
+    const closed = !el.classList.contains('pf-closed');
+    el.classList.toggle('pf-closed', closed);
+    head.setAttribute('aria-expanded', String(!closed));
+    folds[el.dataset.pf] = closed;
+    saveFolds();
+    el.classList.add('pf-anim');
+    setTimeout(() => el.classList.remove('pf-anim'), 320);
+    // every card's copy of this panel follows, so the open/closed choice reads as one setting
+    for (const twin of document.querySelectorAll(`.pf-fold[data-pf="${CSS.escape(el.dataset.pf)}"]`)) {
+      if (twin === el) continue;
+      twin.classList.toggle('pf-closed', closed);
+      twin.querySelector('.pf-head')?.setAttribute('aria-expanded', String(!closed));
+    }
+  });
+
+  // Line Movers has its own open/close (the page toggles the body itself), so
+  // the phone drives that toggle rather than hiding the body behind its back.
+  let moversDone = false;
+  function foldMovers() {
+    if (moversDone) return;
+    const head = document.getElementById('movementSummaryHeader');
+    const body = document.getElementById('movementSummaryBody');
+    if (!head || !body || !body.childElementCount) return;
+    moversDone = true;
+    const wantClosed = 'movers' in folds ? !!folds.movers : true;
+    if (wantClosed && body.style.display !== 'none') head.click();
+    head.addEventListener('click', () => { folds.movers = body.style.display === 'none'; saveFolds(); });
+  }
+
+  // Archive and Calibration open as a list of section rows each time the site
+  // loads; a tap on a row, a jump chip or ⊞ ALL opens sections, and they stay
+  // open until the site is reloaded. The phone runs these toggles itself: the
+  // page animates each section with two forced layouts of the whole archive,
+  // so its ⊟ NONE held the screen for half a minute on a 22-section archive.
+  const dataOpen = new Set();
+  const onData = () => /^(archive|calibration)$/.test(document.documentElement.dataset.phoneView || '');
+  const DATA_SECS = '#cardContainer .best-picks-section[data-section-id]';
+  function setSection(sec, open, anim) {
+    sec.classList.toggle('collapsed', !open);
+    const body = sec.querySelector(':scope > .section-body');
+    if (body) body.style.maxHeight = '';
+    if (anim && open) { sec.classList.add('pf-anim'); setTimeout(() => sec.classList.remove('pf-anim'), 320); }
+  }
+  function foldDataScreen() {
+    if (!onData()) return;
+    for (const sec of document.querySelectorAll(DATA_SECS)) {
+      if (sec.dataset.pfData) continue;
+      sec.dataset.pfData = '1';
+      setSection(sec, dataOpen.has(sec.dataset.sectionId), false);
+    }
+  }
+  document.addEventListener('click', (ev) => {
+    if (!onData() || !ev.target.closest) return;
+    const act = ev.target.closest('#cardContainer > .data-subnav [data-dsn-action]');
+    const head = act ? null : ev.target.closest(`${DATA_SECS} > .best-picks-header`);
+    if (!act && !head) return;
+    if (head && ev.target.closest('button, a, [data-bias-sort]')) return;
+    ev.stopImmediatePropagation();
+    if (act) {
+      const open = act.dataset.dsnAction === 'expand';
+      for (const sec of document.querySelectorAll(DATA_SECS)) {
+        if (open) dataOpen.add(sec.dataset.sectionId); else dataOpen.delete(sec.dataset.sectionId);
+        setSection(sec, open, false);
+      }
+      return;
+    }
+    const sec = head.parentElement;
+    const open = sec.classList.contains('collapsed');
+    if (open) dataOpen.add(sec.dataset.sectionId); else dataOpen.delete(sec.dataset.sectionId);
+    setSection(sec, open, true);
+  }, true);
+
+  // Compact nav bar: once the large header scrolls away, a slim glass bar
+  // names the screen; tapping it scrolls back to the top (the iPhone's
+  // tap-the-clock gesture).
+  const SCREEN_NAMES = { all: 'Fight Board', over: 'Overs', under: 'Unders', bestpicks: 'Best Picks', parlaylab: 'Parlay Lab', calibration: 'Calibration', archive: 'Archive' };
+  function buildNavBar() {
+    if (document.getElementById('phoneNavBar')) return;
+    const nav = document.createElement('button');
+    nav.id = 'phoneNavBar';
+    nav.type = 'button';
+    nav.setAttribute('aria-label', 'Scroll to top');
+    nav.innerHTML = '<span class="pnb-title"></span>';
+    nav.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    document.body.appendChild(nav);
+    const header = document.querySelector('.header');
+    if (header && 'IntersectionObserver' in window) {
+      new IntersectionObserver(([e]) => { document.documentElement.classList.toggle('pnb-on', !e.isIntersecting); }).observe(header);
+    }
+  }
+  function navTitle() {
+    const t = document.querySelector('#phoneNavBar .pnb-title');
+    if (t) t.textContent = SCREEN_NAMES[document.documentElement.dataset.phoneView] || 'UFC Analyzer';
+  }
+
+  // Data rail (Archive / Calibration): the page lands a jump for a laptop
+  // header; re-land it just under the rail, and keep the active chip in view.
+  document.addEventListener('click', (ev) => {
+    const chip = ev.target.closest && ev.target.closest('.data-subnav .dsn-chip');
+    if (!chip) return;
+    const sec = document.querySelector(`#cardContainer [data-section-id="${CSS.escape(chip.dataset.target || '')}"]`);
+    const rail = chip.closest('.data-subnav');
+    if (!sec || !rail) return;
+    requestAnimationFrame(() => {
+      const bar = document.getElementById('phoneNavBar');
+      const top = sec.getBoundingClientRect().top + window.scrollY - ((bar ? bar.offsetHeight : 0) + rail.offsetHeight + 8);
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    });
+  });
+  let railChip = null;
+  function centerRailChip() {
+    const chip = document.querySelector('.data-subnav .dsn-chip.active');
+    if (!chip || chip === railChip) return;
+    railChip = chip;
+    let rail = chip.parentElement;
+    while (rail && rail !== document.body && rail.scrollWidth <= rail.clientWidth + 1) rail = rail.parentElement;
+    if (!rail || rail === document.body) return;
+    const r = rail.getBoundingClientRect(); const c = chip.getBoundingClientRect();
+    rail.scrollTo({ left: rail.scrollLeft + (c.left - r.left) - (r.width - c.width) / 2, behavior: 'smooth' });
+  }
+
+  // Sheets: a grabber on top; dragging the title bar down closes the sheet.
+  function sheetGestures() {
+    for (const box of document.querySelectorAll('.modal-overlay > .modal-box')) {
+      if (box.dataset.pfSheet) continue;
+      box.dataset.pfSheet = '1';
+      const head = box.querySelector(':scope > .modal-head');
+      const close = box.querySelector('.modal-close-btn');
+      if (!head || !close) continue;
+      const grab = document.createElement('div');
+      grab.className = 'pf-grabber';
+      grab.setAttribute('aria-hidden', 'true');
+      box.prepend(grab);
+      let y0 = null; let dy = 0; let t0 = 0;
+      const start = (ev) => {
+        if (ev.target.closest('button, a, input, select')) return;
+        y0 = ev.touches[0].clientY; dy = 0; t0 = Date.now();
+        box.style.transition = 'none';
+      };
+      const move = (ev) => {
+        if (y0 == null) return;
+        dy = Math.max(0, ev.touches[0].clientY - y0);
+        box.style.transform = dy ? `translateY(${dy}px)` : '';
+      };
+      const end = () => {
+        if (y0 == null) return;
+        y0 = null;
+        const fast = dy > 60 && dy / Math.max(1, Date.now() - t0) > 0.5;
+        box.style.transition = 'transform .28s cubic-bezier(.32,.72,0,1)';
+        if (dy > 140 || fast) {
+          box.style.transform = 'translateY(100%)';
+          setTimeout(() => { close.click(); box.style.transition = ''; box.style.transform = ''; }, 230);
+        } else {
+          box.style.transform = '';
+        }
+      };
+      for (const el of [grab, head]) {
+        el.addEventListener('touchstart', start, { passive: true });
+        el.addEventListener('touchmove', move, { passive: true });
+        el.addEventListener('touchend', end);
+        el.addEventListener('touchcancel', end);
+      }
+    }
+  }
+
+  // Data sheet: a Tools group so Report card and Line Shop sit a thumb away.
+  function dataSheetTools() {
+    const card = document.querySelector('#phoneDataSheet .pds-card');
+    if (!card || card.querySelector('[data-tool]')) return;
+    card.insertAdjacentHTML('afterbegin', '<div class="pds-label">Screens</div>');
+    card.insertAdjacentHTML('beforeend', '<div class="pds-label">Tools</div>'
+      + '<button type="button" data-tool="reportCardBtn">📊 Report card</button>'
+      + '<button type="button" data-tool="lineShopBtn">🛒 Line shop</button>');
+    card.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-tool]');
+      if (!b) return;
+      document.getElementById('phoneDataSheet').hidden = true;
+      document.getElementById(b.dataset.tool)?.click();
+    });
+  }
+
+  // Head-to-Head: a photo the phone can't load shows the fighter's initials
+  // (phone.css) instead of its broken alt text.
+  document.addEventListener('error', (ev) => {
+    const img = ev.target;
+    if (!img || !img.classList || !img.classList.contains('h2h-img')) return;
+    img.classList.add('pf-img-broken');
+    const wrap = img.closest('.h2h-img-wrap');
+    if (wrap) wrap.dataset.initials = (img.alt || '').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  }, true);
+  document.addEventListener('load', (ev) => {
+    if (ev.target && ev.target.classList && ev.target.classList.contains('h2h-img')) ev.target.classList.remove('pf-img-broken');
+  }, true);
+
+  // Tapping the tab you are on scrolls that screen to the top (iOS tab bars do).
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('#phoneTabBar button[data-view]');
+    if (!b || b.dataset.view === 'data') return;
+    if (b.classList.contains('on') && window.scrollY > 0) {
+      ev.stopImmediatePropagation();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, true);
+
+  let pfQueued = false;
+  function pfTick() {
+    pfQueued = false;
+    applyFolds();
+    foldMovers();
+    foldDataScreen();
+    navTitle();
+    centerRailChip();
+    sheetGestures();
+  }
+  const pfQueue = () => { if (pfQueued) return; pfQueued = true; requestAnimationFrame(pfTick); };
+  function start538() {
+    buildNavBar();
+    dataSheetTools();
+    new MutationObserver(pfQueue).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(pfQueue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-phone-view'] });
+    let railQueued = false;
+    window.addEventListener('scroll', () => {
+      if (railQueued) return; railQueued = true;
+      requestAnimationFrame(() => { railQueued = false; centerRailChip(); });
+    }, { passive: true });
+    pfQueue();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start538, { once: true });
+  else start538();
+
   // ── chrome.* surface the analyzer uses ──
   // No deep copies: the phone's store lives only in this tab, and copying the
   // 8 MB prop archive on every read and write (the page re-saves it once per
