@@ -1766,6 +1766,11 @@ const UFCSTATS_NAME_ALIASES: Record<string, string> = {
   // first+last candidate search, and "Magomedov" alone is ambiguous (two on the card).
   'sharabutdin magomedov': 'Shara Magomedov',
   'abusupiyan magomedov': 'Abus Magomedov',
+  // UFCStats now lists Lupita Godinez under her nickname, "Loopy Godinez"
+  // (fighter-details/8e5d953bdb9ae5e7), so the first+last search for "Lupita"
+  // finds nobody and her history sat on "Fetching from UFCStats..." (2026-10-05,
+  // Allen vs. Duncan). NAME_ALIASES maps "Loopy" back to "Lupita" for the board.
+  'lupita godinez': 'Loopy Godinez',
 };
 
 // Pin a name straight to a UFCStats fighter-details ID, bypassing the alpha-page
@@ -1789,6 +1794,10 @@ const UFCSTATS_URL_OVERRIDES: Record<string, string> = {
   // identical names are decided by page order — NAME_ALIASES cannot help, since
   // the strings are the same. Pin it.
   'jean silva': '52ef95b5860fb28c',
+  // Lupita "Loopy" Godinez: pinned as well as aliased above, so a later rename on
+  // the alpha page (first cell back to "Lupita", or nickname moved) can't lose her.
+  'loopy godinez': '8e5d953bdb9ae5e7',
+  'lupita godinez': '8e5d953bdb9ae5e7',
 };
 
 // A flat 24h TTL expires a whole card's cache in lockstep — every fighter written on one
