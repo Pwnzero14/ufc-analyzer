@@ -341,6 +341,11 @@ export const NAME_ALIASES = {
     // shared token, so namesMatch can't bridge them: her UD props never attached,
     // and Amaya's UD rows (opponent "Valesca Machado") risk the stale-opponent guard.
     'Valesca Machado': 'Tina Black',
+    // 2026-10-03 UFC 332 (vs. Alden Coria): PrizePicks lists his full surname
+    // "Imanol Rodriguez Pillado"; UFCStats and the other books use "Imanol
+    // Rodriguez". Settle matches on the last word, so his three PrizePicks lines
+    // (SS, KD, R1 SS) never graded.
+    'Imanol Rodriguez Pillado': 'Imanol Rodriguez',
 };
 // ── MODEL VERSION ───────────────────────────────────────────────────────
 // Bump on ANY change to lean scoring, tiering, correlation passes, or EV math.
