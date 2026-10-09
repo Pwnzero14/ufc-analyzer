@@ -32173,7 +32173,10 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     const oppCompareSsLine = oppSsLine;
     const oppCompareTdLine = oppTdLine;
     const oppCompareCtrlLine = platformStatLine(oppEntry, 'ctrl');
-    const oppCompareSsR1Line = oppEntry?.line_pp_ss_r1 ?? oppEntry?.line_ud_ss_r1 ?? oppEntry?.line_dk_ss_r1 ?? null;
+    // Follows the active book like the fighter's own R1 panel (ssR1Line above). It was a
+    // fixed PP ?? UD ?? DK order, so with Underdog active the opponent side still showed
+    // PrizePicks' R1 line (Camilo: UD 16.5 own panel, PP 14.5 on Herbert's opp panel).
+    const oppCompareSsR1Line = platformStatLine(oppEntry, 'ss_r1');
     const oppSsR1Sources = [oppEntry?.line_pp_ss_r1 != null ? 'PP' : null, oppEntry?.line_ud_ss_r1 != null ? 'UD' : null, oppEntry?.line_dk_ss_r1 != null ? 'DK' : null].filter(Boolean);
     const oppSsR1Badge = oppSsR1Sources.length === 1 ? `${oppSsR1Sources[0]}-only` : oppSsR1Sources.join('+');
     const oppFPHistory = buildHistoryBars(oppFights, h => getFightFantasyValueForPlatform(h, historyPlatform), oppCompareFpLine, oppCompareSsLine, oppCompareTdLine, null, 'fp');
@@ -33408,7 +33411,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         ${buildPayoutEVPanel(f, lean, leanEvDetail, perBookEv)}
         </div>
         <div class="panel-pair">
-        ${buildSimilarOpponentPanel(f.name, db, oppEntry?.db || null, activeLine, platformStatLine(f, 'ss'), platformStatLine(f, 'td'), platformStatLine(f, 'ctrl'), f.line_pp_ss_r1 ?? f.line_ud_ss_r1 ?? f.line_dk_ss_r1 ?? null)}
+        ${buildSimilarOpponentPanel(f.name, db, oppEntry?.db || null, activeLine, platformStatLine(f, 'ss'), platformStatLine(f, 'td'), platformStatLine(f, 'ctrl'), platformStatLine(f, 'ss_r1'))}
         ${buildOpponentQualityPanel(db, activeLine, platformStatLine(f, 'ss'))}
         </div>
         ${buildLineTimelinePanel(f)}
