@@ -5639,6 +5639,10 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web:not(#pf)[data-phone-view="archive"] #cardContainer .best-pick-row:not([class*="tier-"]) { background: transparent !important; background-image: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: inset 0 -0.5px 0 var(--pf-sep) !important; }
   html.is-phone-web:not(#pf)[data-phone-view="archive"] #cardContainer .best-pick-row.rt-thin { opacity: 1 !important; }
   html.is-phone-web:not(#pf)[data-phone-view="archive"] #cardContainer .best-pick-row.rt-thin .best-pick-name { color: var(--pf-label-2) !important; }
+  /* digest tools: the buttons wrap onto a second line instead of running past the card */
+  html.is-phone-web:not(#pf)[data-phone-view="archive"] #cardContainer .dg-head .dg-tools { flex-wrap: wrap !important; white-space: normal !important; max-width: 100% !important; min-width: 0 !important; row-gap: 6px; }
+  html.is-phone-web:not(#pf)[data-phone-view="archive"] #cardContainer .dg-kchip { white-space: normal !important; max-width: 100% !important; min-width: 0 !important; }
+  html.is-phone-web:not(#pf)[data-phone-view="archive"] #cardContainer .dg-kchip > * { white-space: nowrap !important; }
   /* 539 · data screens end */
 
   /* 539 · sheets: Report Card, Line Shop, Head-to-Head, News */
@@ -6373,6 +6377,9 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   }
   /* no headlines: a centred secondary line */
   html.is-phone-web:not(#pf) #newsModal #newsModalContent > div[style] { padding: 24px 16px !important; text-align: center !important; font-size: 15px !important; line-height: 20px !important; color: var(--pf-label-2) !important; }
+  /* common opponents: both stat columns keep their width, the name wraps between them */
+  html.is-phone-web:not(#pf) #h2hModal .h2h-common .spine-cmn-row { grid-template-columns: auto minmax(0, 1fr) auto !important; }
+  html.is-phone-web:not(#pf) #h2hModal .h2h-common .spine-cmn-name { white-space: normal !important; min-width: 0 !important; overflow-wrap: anywhere; }
   /* 539 · sheets end */
 
   /* 539 · 11px text floor */
