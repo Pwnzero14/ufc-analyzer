@@ -2683,3 +2683,32 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   /* lean chips fill their rows evenly instead of leaving ragged gaps */
   html.is-phone-web .fight-pair .lean-cell > :not(.lean-badge):not(.confidence-meter) { flex: 1 1 auto; justify-content: center; text-align: center; }
 }
+
+/* ═══ GLOW-UP 542: trends in the VS strip, matching book lines merged ═══════
+   The laptop's matchup bars and L5 trend sparklines (left fighter on the
+   left, right fighter on the right) show under the VS row on every fight,
+   open or closed. Common opponents add when the fight is open. Book lines
+   that post the same number for the same stat share one cell
+   (phone-shim.js tags the copies .pf-dup). */
+@media (max-width: 700px) {
+  html.is-phone-web .fight-pair > .fight-spine > .fight-spine-filled {
+    display: flex !important; flex-direction: column; gap: 8px; flex: 1 1 100%; width: 100% !important;
+    margin-top: 2px !important; position: static !important; top: auto !important; order: 9;
+  }
+  html.is-phone-web .fight-pair:not(:has(.fighter-row.expanded)) .fight-spine-filled > .spine-section:has(.spine-cmn-row) { display: none !important; }
+  html.is-phone-web .fight-pair .fight-spine-filled > .spine-section { gap: 3px !important; padding-top: 6px; }
+  html.is-phone-web .fight-pair .fight-spine-filled .spine-section-head { font-size: 10px !important; text-align: center; letter-spacing: .14em; }
+  html.is-phone-web .fight-pair .fight-spine-filled .spine-matchup-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important; gap: 10px !important; font-size: 13px !important; }
+  html.is-phone-web .fight-pair .fight-spine-filled .spine-row-label { font-size: 10px !important; text-align: center; min-width: 64px; }
+  html.is-phone-web .fight-pair .fight-spine-filled .spine-trend-row { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr) !important; gap: 8px !important; }
+  html.is-phone-web .fight-pair .fight-spine-filled .spine-trend-row .line-sparkline { width: 84px !important; height: 22px !important; }
+  html.is-phone-web .fight-pair .fight-spine-filled .spine-trend-val { font-size: 13px !important; }
+  html.is-phone-web .fight-pair .fight-spine-filled .spine-trend-label { font-size: 10.5px !important; text-align: center; }
+  html.is-phone-web .fight-pair .fight-spine-filled .spine-trend-legend { font-size: 10px !important; justify-content: space-between; }
+
+  /* merged book lines: the copies leave; the kept cell lists every book */
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-dup { display: none !important; }
+  html.is-phone-web .line-cell .pf-books { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-bottom: 2px; }
+  html.is-phone-web .line-cell .pf-books > .line-source-tag { font-size: 9.5px !important; padding: 0 3px !important; }
+  html.is-phone-web .line-cell.pf-merged .line-platform > .line-source-tag { display: none !important; }
+}
