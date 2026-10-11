@@ -2546,3 +2546,69 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   }
   html.is-phone-web .fight-spine-ft-value { font-size: 17px !important; }
 }
+
+/* ═══ GLOW-UP 541b: the two fighters side by side ═══════════════════════════
+   Each fight is one VS row across the top and the two cards in two columns
+   under it. The cards share row heights (CSS subgrid), so name, lines,
+   projections and lean sit level with the opponent's for a straight compare.
+   DETAILS opens that fighter's card full width under the fight. */
+@media (max-width: 700px) {
+  html.is-phone-web .fight-pair {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-rows: auto repeat(6, auto); column-gap: 6px !important; row-gap: 0 !important; align-items: stretch !important;
+  }
+  html.is-phone-web .fight-pair > .fight-spine { grid-column: 1 / -1 !important; grid-row: 1 !important; margin-bottom: 6px !important; width: auto !important; }
+  html.is-phone-web .fight-pair > .fighter-row {
+    grid-row: 2 / span 6; display: grid !important; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+    min-width: 0 !important; width: auto !important; margin: 0 !important; border-radius: 16px !important;
+  }
+  html.is-phone-web .fight-pair > .fighter-row:first-child { grid-column: 1; }
+  html.is-phone-web .fight-pair > .fighter-row:last-child { grid-column: 2; }
+  html.is-phone-web .fight-pair > .fighter-row > .fighter-main {
+    grid-row: 1 / span 5; display: grid !important; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px !important; padding: 10px 9px 0 !important; min-width: 0 !important;
+  }
+  html.is-phone-web .fight-pair > .fighter-row > .fighter-detail { grid-row: 6; min-width: 0; }
+  html.is-phone-web .fight-pair > .fighter-row > .fighter-main > * { min-width: 0 !important; max-width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; align-self: start !important; }
+  html.is-phone-web .fight-pair > .fighter-row > .fighter-main > .lean-cell { align-self: end !important; }
+  html.is-phone-web .fight-pair > .fighter-row > .fighter-main > .row-expand-slot { align-self: end !important; margin: 0 -9px !important; min-height: 40px !important; }
+  html.is-phone-web .fight-pair > .fighter-row > .fighter-main > .row-expand-slot::before { font-size: 10px; letter-spacing: .12em; }
+  /* open: that fighter's card goes full width under the fight, so the panels have room */
+  html.is-phone-web .fight-pair > .fighter-row.expanded { grid-column: 1 / -1 !important; grid-row: auto !important; margin-top: 6px !important; }
+
+  /* identity: smaller avatar and name, everything else full column width */
+  html.is-phone-web .fight-pair .fighter-main > .fighter-info { grid-template-columns: 30px minmax(0, 1fr) !important; column-gap: 8px !important; row-gap: 5px !important; }
+  html.is-phone-web .fight-pair .fighter-info :is(.fighter-avatar-wrap, .fighter-avatar) { width: 30px !important; height: 30px !important; }
+  html.is-phone-web .fight-pair .fighter-info .fighter-avatar-flag { font-size: 15px !important; }
+  html.is-phone-web .fight-pair .fighter-info .fighter-name { font-size: 15.5px !important; line-height: 1.15 !important; overflow-wrap: normal !important; word-break: normal; }
+  html.is-phone-web .fight-pair .fighter-info .fighter-record { font-size: 10.5px !important; }
+  html.is-phone-web .fight-pair .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 1 / -1 !important; }
+  html.is-phone-web .fight-pair .fighter-info .form-dots { gap: 3px !important; flex-wrap: wrap; }
+  html.is-phone-web .fight-pair .fighter-info .form-dot { width: 16px !important; height: 16px !important; font-size: 9.5px !important; }
+  html.is-phone-web .fight-pair .fighter-info .play-pill {
+    min-height: 40px !important; padding: 4px 4px 4px 8px !important; font-size: 11.5px !important; flex-wrap: wrap; row-gap: 0 !important; column-gap: 4px !important; line-height: 1.2;
+  }
+  html.is-phone-web .fight-pair .fighter-info .play-pill .slate-slip-btn { width: 32px !important; height: 32px !important; font-size: 16px !important; }
+  html.is-phone-web .fight-pair .fighter-info .opp-profile-strip { gap: 4px !important; }
+  html.is-phone-web .fight-pair .fighter-info .opp-profile-strip > .opp-profile-vs { display: none !important; } /* the opponent is the card beside it */
+  html.is-phone-web .fight-pair .fighter-info .opp-chip { white-space: normal !important; line-height: 1.3; }
+
+  /* book lines: two to a row inside the column */
+  html.is-phone-web .fight-pair .fighter-main > .platform-lines { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 5px !important; align-self: start !important; }
+  html.is-phone-web .fight-pair .fighter-main > .platform-lines > .line-cell { padding: 6px 3px 4px !important; }
+  html.is-phone-web .fight-pair .fighter-main > .platform-lines > .line-cell .line-value { font-size: 15px !important; }
+
+  /* projections: FP box over SS box */
+  html.is-phone-web .fight-pair .fighter-main > .stats-mini { grid-template-columns: minmax(0, 1fr) !important; gap: 6px !important; }
+  html.is-phone-web .fight-pair .stats-mini > .stat-card { padding: 8px 8px 8px !important; }
+  html.is-phone-web .fight-pair .stats-mini .stat-card-num { font-size: 22px !important; }
+  html.is-phone-web .fight-pair .stats-mini .stat-card-big { flex-wrap: wrap; row-gap: 3px; }
+
+  /* lean: verdict, then confidence and grade, chips under it */
+  html.is-phone-web .fight-pair .lean-cell > .lean-badge { min-height: 38px; padding: 6px 10px !important; font-size: 13px !important; flex-wrap: wrap; row-gap: 2px; }
+  html.is-phone-web .fight-pair .lean-cell > .lean-badge .lean-conf-inline { font-size: 12px !important; margin-left: auto; }
+  html.is-phone-web .fight-pair .lean-cell > :not(.lean-badge):not(.confidence-meter) { padding: 3px 7px !important; white-space: normal !important; max-width: 100%; }
+}
+@media (max-width: 700px) {
+  html.is-phone-web .fight-pair .lean-cell > .archive-accuracy-badge { display: flex !important; flex-wrap: wrap; column-gap: 6px; row-gap: 2px; height: auto !important; }
+}
