@@ -2455,3 +2455,94 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web:is([data-phone-view="archive"], [data-phone-view="calibration"]) #cardContainer .best-picks-section.collapsed > .section-body { display: none !important; }
   html.is-phone-web:is([data-phone-view="archive"], [data-phone-view="calibration"]) #cardContainer .best-picks-section.pf-anim:not(.collapsed) > .section-body { animation: pf-reveal .24s cubic-bezier(.2,.8,.2,1); }
 }
+
+/* ═══ GLOW-UP 541: Fight Board fits the phone ════════════════════════════════
+   Same HUD colours, glass, glow and chips as 538b; only size and placement.
+   The panels above the board shrink so the first fight shows on opening,
+   every book line on a card is on screen (no sideways swipe), the SS box
+   puts line and gap on one row so the two projection boxes match, and the
+   VS strip between fighters is one slim row. */
+@media (max-width: 700px) {
+  /* ── Panels above the board ── */
+  html.is-phone-web .filter-bar-top { padding: 8px 10px 10px !important; gap: 8px !important; }
+  html.is-phone-web .filter-bar-top .platform-pills-row { padding-top: 0 !important; padding-bottom: 2px !important; }
+  html.is-phone-web .filter-bar-top .platform-pill { height: 32px !important; min-height: 32px !important; }
+  html.is-phone-web .filter-bar-top #fighterSearch { height: 38px !important; min-height: 38px !important; }
+  html.is-phone-web .filter-bar.filter-bar-top + .filter-bar-bottom { margin-top: 8px !important; }
+  html.is-phone-web .filter-bar-bottom { padding: 6px !important; }
+  html.is-phone-web #slateStatusBanner,
+  html.is-phone-web :is(#learningDiagnosticsWidget, #lineMovementSummary) { margin-top: 8px !important; }
+
+  /* model health, closed: short one-line labels over the number */
+  html.is-phone-web #modelHealthWidget.pf-closed { padding: 5px 6px !important; gap: 6px !important; }
+  html.is-phone-web #modelHealthWidget.pf-closed > .mh-tile { padding: 7px 10px 8px !important; justify-content: flex-start !important; }
+  html.is-phone-web:not(#pf):not(#pf2) #modelHealthWidget.pf-closed .mh-label { min-height: 0 !important; font-size: 0 !important; line-height: 1 !important; }
+  html.is-phone-web #modelHealthWidget.pf-closed .mh-label::after { font-size: 10px; line-height: 1.1; letter-spacing: .08em; white-space: nowrap; }
+  html.is-phone-web #modelHealthWidget.pf-closed #mhTileHit .mh-label::after { content: 'HIT RATE'; }
+  html.is-phone-web #modelHealthWidget.pf-closed #mhTileEdge .mh-label::after { content: 'TOP EDGE'; }
+  html.is-phone-web #modelHealthWidget.pf-closed #mhTileCov .mh-label::after { content: 'LEANS'; }
+  html.is-phone-web #modelHealthWidget.pf-closed .mh-value { font-size: 22px !important; margin: 3px 0 2px !important; }
+
+  /* Learning Drilldown, closed: label over one line with the chip and the lean */
+  html.is-phone-web #learningDiagnosticsWidget.pf-closed { padding: 0 10px !important; }
+  html.is-phone-web #learningDiagnosticsWidget.pf-closed > .ld-drilldown-banner { padding-top: 9px !important; padding-bottom: 9px !important; gap: 10px !important; }
+  html.is-phone-web #learningDiagnosticsWidget.pf-closed .ld-drilldown-icon { font-size: 18px !important; }
+  html.is-phone-web #learningDiagnosticsWidget.pf-closed #ldDrilldownTitle {
+    display: flex !important; align-items: center; gap: 8px; flex-wrap: nowrap !important; min-width: 0; margin-top: 4px;
+  }
+  html.is-phone-web #learningDiagnosticsWidget.pf-closed #ldDrilldownTitle .ld-chip { flex: 0 0 auto; }
+  html.is-phone-web #learningDiagnosticsWidget.pf-closed #ldDrilldownTitle .ld-target {
+    font-size: 14.5px !important; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  html.is-phone-web .slate-cmd-header { margin-bottom: 0 !important; }
+  html.is-phone-web .fight-group-header { padding: 14px 0 10px !important; }
+
+  /* Line Movers: one row, the counts beside the title */
+  html.is-phone-web #movementSummaryHeader { min-height: 44px !important; padding-top: 7px !important; padding-bottom: 7px !important; row-gap: 5px !important; }
+
+  /* ── Fighter card: every book line on screen, four to a row ── */
+  html.is-phone-web .fighter-main > .platform-lines {
+    display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px !important;
+    margin: 0 !important; max-width: none !important; padding: 2px 0 !important;
+    overflow: visible !important; scroll-snap-type: none !important;
+    -webkit-mask-image: none !important; mask-image: none !important;
+  }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell {
+    min-width: 0 !important; width: auto !important; min-height: 0 !important; padding: 7px 3px 5px !important; border-radius: 10px !important;
+    display: flex !important; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell .line-platform { justify-content: center; gap: 2px; white-space: nowrap; letter-spacing: 0 !important; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell .line-source-tag { padding: 0 3px !important; letter-spacing: 0 !important; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell .line-value { font-size: 16px !important; line-height: 1.1 !important; justify-content: center; flex-wrap: wrap; column-gap: 4px; row-gap: 2px; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell .ud-priced { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; line-height: 1.15; white-space: normal !important; max-width: 100%; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell .lc-form { left: 8px !important; right: 8px !important; width: auto !important; }
+
+  /* ── Projection boxes: SS line and gap share a row, so both boxes are the same short height ── */
+  html.is-phone-web .fighter-main > .stats-mini > .stat-card { padding: 9px 10px 9px !important; }
+  html.is-phone-web .fighter-main > .stats-mini > .stat-card-ss {
+    display: grid !important; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 5px; align-content: start;
+  }
+  html.is-phone-web .stat-card-ss > * { grid-column: 1 / -1; }
+  html.is-phone-web .stat-card-ss > .stat-row:has(+ .stat-delta-block) { grid-column: 1; display: flex !important; flex-direction: column !important; align-items: flex-start !important; justify-content: center; gap: 2px !important; margin: 0 !important; }
+  html.is-phone-web .stat-card-ss > .stat-delta-block { grid-column: 2; align-self: center; margin: 0 !important; padding: 5px 7px !important; min-width: 0; display: flex !important; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px !important; }
+  html.is-phone-web .stat-card-ss > .stat-delta-block .stat-delta-val { font-size: 17px !important; }
+  /* the head reads PROJ SS like the FP box's PROJ FP, so the proj row needs no label of its own */
+  html.is-phone-web .stat-card-ss > .stat-card-head .stat-card-label::before { content: 'Proj '; }
+  html.is-phone-web .stat-card-ss > .stat-card-head + .stat-row > .stat-row-label { display: none !important; }
+  /* proj: label, then the number with its spread and L3 chip, left-aligned like the FP box */
+  html.is-phone-web .stat-card-ss > .stat-card-head + .stat-row { display: flex !important; flex-direction: column !important; align-items: flex-start !important; gap: 3px !important; margin: 0 !important; }
+  html.is-phone-web .stat-card-ss > .stat-card-head + .stat-row .stat-row-val { justify-content: flex-start !important; align-items: baseline; column-gap: 6px; font-size: 19px !important; }
+
+  /* ── VS strip: one slim row (fight time reads across, not stacked) ── */
+  html.is-phone-web .fight-spine:not(.fight-spine-empty) {
+    flex-direction: row !important; flex-wrap: wrap; justify-content: center !important; align-items: center !important;
+    gap: 8px !important; padding: 6px 10px !important; min-height: 46px;
+  }
+  html.is-phone-web .fight-spine-chips { flex-direction: row !important; }
+  html.is-phone-web .fight-spine-ft {
+    flex-direction: row !important; align-items: baseline !important; gap: 6px !important;
+    width: auto !important; padding: 5px 10px !important;
+  }
+  html.is-phone-web .fight-spine-ft-value { font-size: 17px !important; }
+}
