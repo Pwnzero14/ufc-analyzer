@@ -2555,11 +2555,11 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
 @media (max-width: 700px) {
   html.is-phone-web .fight-pair {
     display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-    grid-template-rows: auto repeat(29, auto); column-gap: 6px !important; row-gap: 0 !important; align-items: stretch !important;
+    grid-template-rows: auto repeat(45, auto); column-gap: 6px !important; row-gap: 0 !important; align-items: stretch !important;
   }
   html.is-phone-web .fight-pair > .fight-spine { grid-column: 1 / -1 !important; grid-row: 1 !important; margin-bottom: 6px !important; width: auto !important; }
   html.is-phone-web .fight-pair > .fighter-row {
-    grid-row: 2 / span 29; display: grid !important; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+    grid-row: 2 / span 45; display: grid !important; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
     min-width: 0 !important; width: auto !important; margin: 0 !important; border-radius: 16px !important;
   }
   html.is-phone-web .fight-pair > .fighter-row:first-child { grid-column: 1; }
@@ -2569,15 +2569,15 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
     row-gap: 10px !important; padding: 10px 9px 0 !important; min-width: 0 !important;
   }
   /* open (the page opens both fighters together): the two cards' panels stay
-     side by side, each panel level with the opponent's same panel. 24 spare
-     rows hold the open card's sections (18 today); unused rows are 0 tall. */
+     side by side, each panel level with the opponent's same panel. 40 spare
+     rows hold the open card's sections (25 today); unused rows are 0 tall. */
   html.is-phone-web .fight-pair > .fighter-row > .fighter-detail {
-    grid-row: 6 / span 24; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+    grid-row: 6 / span 40; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
     min-width: 0; padding: 8px 6px 10px !important;
   }
   html.is-phone-web .fight-pair > .fighter-row.expanded > .fighter-detail { display: grid !important; }
   html.is-phone-web .fight-pair > .fighter-row > .fighter-detail > .detail-grid {
-    grid-row: 1 / span 24; display: grid !important; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr) !important;
+    grid-row: 1 / span 40; display: grid !important; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr) !important;
     row-gap: 0 !important; gap: 0 !important; min-width: 0;
   }
   html.is-phone-web .fight-pair .fighter-detail > .detail-grid > * { min-width: 0 !important; max-width: 100% !important; margin: 0 0 8px !important; align-self: start; grid-column: 1 !important; }
@@ -2651,4 +2651,18 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web .fight-pair .fighter-detail .fvl-row > .fvl-read { flex-wrap: wrap !important; row-gap: 2px !important; }
   html.is-phone-web .fight-pair .fighter-detail .fvl-row > .fvl-lean { justify-self: start !important; }
   html.is-phone-web .fight-pair .fighter-detail .fvl-bar em { letter-spacing: -.04em !important; }
+}
+@media (max-width: 700px) {
+  /* Research rows: each stat's history sits beside what the other fighter
+     allows. Left: X's history over "Opp scored vs X"; right flips to
+     "Opp scored vs Y" over Y's history. So row 1 reads X's SS | Y's
+     opponents' SS, row 2 reads what X allows | Y's SS. The two halves of a
+     stat sit on their own rows (subgrid) so each pair lines up. Fight Time
+     keeps its order (its second panel is the breakdown, not an opponent view). */
+  html.is-phone-web .fight-pair .fighter-detail > .detail-grid > .stat-pair {
+    grid-row: span 2; display: grid !important; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 0 !important; gap: 0 !important; margin-bottom: 0 !important;
+  }
+  html.is-phone-web .fight-pair .fighter-detail > .detail-grid > .stat-pair > * { margin: 0 0 8px !important; align-self: stretch; min-width: 0 !important; }
+  html.is-phone-web .fight-pair > .fighter-row:last-child .fighter-detail .stat-pair:not(:has(.ftb-panel)) > :first-child { order: 2; }
 }

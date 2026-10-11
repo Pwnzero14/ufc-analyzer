@@ -311,11 +311,20 @@
     el.classList.add('pf-anim');
     setTimeout(() => el.classList.remove('pf-anim'), 320);
     // every card's copy of this panel follows, so the open/closed choice reads as one setting
-    for (const twin of document.querySelectorAll(`.pf-fold[data-pf="${CSS.escape(el.dataset.pf)}"]`)) {
-      if (twin === el) continue;
-      twin.classList.toggle('pf-closed', closed);
-      twin.querySelector('.pf-head')?.setAttribute('aria-expanded', String(!closed));
+    // (GLOW-UP 541c: a stat's history and its "Opp scored" panel open together, since the
+    // side-by-side fight pairs one fighter's history with the other's opponent view)
+    const keys = new Set([el.dataset.pf]);
+    const pair = el.parentElement && el.parentElement.classList.contains('stat-pair') ? el.parentElement : null;
+    if (pair && !pair.querySelector('.ftb-panel')) for (const sib of pair.querySelectorAll(':scope > .pf-fold')) if (sib.dataset.pf) keys.add(sib.dataset.pf);
+    for (const key of keys) {
+      if (key !== el.dataset.pf) { folds[key] = closed; }
+      for (const twin of document.querySelectorAll(`.pf-fold[data-pf="${CSS.escape(key)}"]`)) {
+        if (twin === el) continue;
+        twin.classList.toggle('pf-closed', closed);
+        twin.querySelector('.pf-head')?.setAttribute('aria-expanded', String(!closed));
+      }
     }
+    if (keys.size > 1) saveFolds();
   });
 
   // Line Movers has its own open/close (the page toggles the body itself), so
