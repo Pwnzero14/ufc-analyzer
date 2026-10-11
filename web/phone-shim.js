@@ -295,6 +295,29 @@
       }
     }
   }
+  // GLOW-UP 541e: in a side-by-side fight the history titles ran to six lines
+  // ("⚔️ Opp SS Scored vs Esteban Ribovics · King Green SS line 73.5"). Rename
+  // them short: "SS history · 73.5" and "SS allowed · Ribovics · 73.5". Runs
+  // after the fold keys are taken, so folds still match the original titles.
+  const STAT_SHORT = { 'sig strikes': 'SS', 'r1 sig strikes': 'R1 SS', 'takedowns': 'TD', 'tds': 'TD', 'knockdowns': 'KD', 'kds': 'KD', 'control time': 'CTRL', 'ctrl': 'CTRL', 'fight time': 'Fight time', 'fp': 'FP', 'ss': 'SS', 'r1 ss': 'R1 SS', 'body sig strikes': 'Body SS', 'leg sig strikes': 'Leg SS', 'body ss': 'Body SS', 'leg ss': 'Leg SS' };
+  const statShort = (t) => STAT_SHORT[t.trim().toLowerCase()] || t.trim();
+  const surname = (n) => { const p = n.trim().split(/\s+/); const l = p[p.length - 1] || n; return p.length >= 3 && /^(jr|sr|ii|iii|iv)\.?$/i.test(l) ? p[p.length - 2] : l; };
+  function shortTitles() {
+    for (const h of document.querySelectorAll('.fight-pair .fighter-detail .stat-pair > .detail-panel > .detail-panel-title:not([data-short])')) {
+      h.dataset.short = '1';
+      const lead = [];
+      for (const n of h.childNodes) { if (n.nodeType !== 3) break; lead.push(n); }
+      const t = lead.map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
+      if (!t) continue;
+      let out = null;
+      let m = t.match(/^⚔️?\s*Opp (.+?) Scored vs (.+?)(?: · .*? line (\S+))?$/);
+      if (m) out = `${statShort(m[1])} allowed · ${surname(m[2])}${m[3] ? ` · ${m[3]}` : ''}`;
+      else if ((m = t.match(/^(.+?) History(?: vs Line)?\s*(?:\(([^)]+)\)|([\d.:]+))?$/i))) out = `${statShort(m[1])} history${(m[2] || m[3]) ? ` · ${m[2] || m[3]}` : ''}`;
+      if (!out) continue;
+      h.title = t;
+      lead.forEach((n, i) => { n.textContent = i === 0 ? out + ' ' : ''; });
+    }
+  }
   document.addEventListener('click', (ev) => {
     const head = ev.target.closest && ev.target.closest('.pf-head');
     if (!head) return;
@@ -544,6 +567,7 @@
   function pfTick() {
     pfQueued = false;
     applyFolds();
+    shortTitles();
     foldMovers();
     foldDataScreen();
     navTitle();

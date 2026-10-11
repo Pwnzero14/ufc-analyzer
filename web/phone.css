@@ -2666,3 +2666,20 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web .fight-pair .fighter-detail > .detail-grid > .stat-pair > * { margin: 0 0 8px !important; align-self: stretch; min-width: 0 !important; }
   html.is-phone-web .fight-pair > .fighter-row:last-child .fighter-detail .stat-pair:not(:has(.ftb-panel)) > :first-child { order: 2; }
 }
+@media (max-width: 700px) {
+  /* GLOW-UP 541e: cleaner side-by-side. The opponent strip repeats what the card
+     beside it and the research rows show; the per-book "@ line" rates repeat the
+     book lines on the card. Titles are one tidy line or two. */
+  html.is-phone-web .fight-pair .fighter-info .opp-profile-strip { display: none !important; }
+  html.is-phone-web .fight-pair .fighter-detail .hist-sens { display: none !important; }
+  html.is-phone-web .fight-pair .fighter-detail .stat-pair .detail-panel-title {
+    font-size: 11.5px !important; letter-spacing: .05em !important; line-height: 1.3 !important;
+    gap: 4px 6px !important; padding-right: 30px !important;
+  }
+  html.is-phone-web .fight-pair .fighter-detail .stat-pair .detail-panel-title .stat-trend-chip { margin-left: 0 !important; }
+  html.is-phone-web .fight-pair .fighter-detail .hist-meta { gap: 4px 8px !important; }
+}
+@media (max-width: 700px) {
+  /* lean chips fill their rows evenly instead of leaving ragged gaps */
+  html.is-phone-web .fight-pair .lean-cell > :not(.lean-badge):not(.confidence-meter) { flex: 1 1 auto; justify-content: center; text-align: center; }
+}
