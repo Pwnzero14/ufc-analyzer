@@ -815,7 +815,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //  v60 (2026-09-29) Prop Line Predictor SS / R1 SS scale with the price (×(1 + m(p − 0.5)),
 //      m 0.3 SS / 0.6 R1) and 5-round lines ×0.9. Replay on 10 cards vs posted lines:
 //      SS MAE 9.02 → 8.55, R1 SS 3.72 → 3.27; held out a card at a time 8.78 / 3.34.
-export const MODEL_VERSION = 60;
+//  v62 (2026-10-12) FP: a weak FP UNDER (conf < 62 after v52) on a favourite (-120..-249)
+//      flips to the OVER at conf 60. Every fighter's FP lean, 262 leans / 14 cards on the
+//      10-12 backup: that cell's under hit 5/24, so the over hit 19/24; all FP leans
+//      53.1% -> 58.4%, both halves of the season better. (v61 is held for GLOW-UP 528.)
+export const MODEL_VERSION = 62;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
