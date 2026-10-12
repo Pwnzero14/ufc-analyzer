@@ -49979,6 +49979,17 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
   .model-health-strip .mh-tile::before { animation: none !important; }
   .qa-panel .qa-issues li:hover::after { animation: none; display: none; }
 }
+
+/* === GLOW-UP 543: research layout for an open fight (laptop) ===
+   setupResearchPair() in analyzer.ts pairs each fighter's history with what
+   the other fighter allows and levels every stat row across the fight with
+   inline margin-top / min-height. Those must apply at once: the stat cards
+   carry `transition: all`, and a margin that eases in would be measured
+   mid-way and levelled again, pushing rows further down each pass. */
+.research-pair .stat-pair.research-lvl,
+.research-pair .detail-section-head.research-lvl {
+  transition-property: border-color, box-shadow, background-color, opacity, transform !important;
+}
 </style>
 </head>
 <body>
