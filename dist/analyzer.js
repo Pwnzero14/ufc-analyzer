@@ -2909,7 +2909,17 @@ function buildPanelMetaChips(books, fmt) {
     const min = presentVals.length ? Math.min(...presentVals) : null;
     const max = presentVals.length ? Math.max(...presentVals) : null;
     const hasSpread = min != null && max != null && max > min && presentVals.length >= 2;
-    const chips = books.map((b) => {
+    // GLOW-UP 543: books posting the same number share one chip ("P6 UD PP 98.5").
+    const merged = [];
+    for (const b of books) {
+        const n = b.raw != null && Number.isFinite(Number(b.raw)) ? Number(b.raw) : null;
+        const same = n != null ? merged.find((m) => m.raw != null && Number(m.raw) === n && m.display === b.display) : undefined;
+        if (same)
+            same.tag += ` ${b.tag}`;
+        else
+            merged.push({ ...b });
+    }
+    const chips = merged.map((b) => {
         if (b.raw == null || !Number.isFinite(Number(b.raw))) {
             return `<span class="pm-book pm-missing"><i>${b.tag}</i><b>—</b></span>`;
         }
@@ -31979,7 +31989,16 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         if (bookLines && bookLines.length >= 2 && values.length >= 3) {
             const uniqLines = new Set(bookLines.map(b => b.line));
             if (uniqLines.size >= 2) {
-                const rates = bookLines.map(b => ({ ...b, overs: values.filter(v => v > b.line).length }));
+                // GLOW-UP 543: books posting the same number share one chip ("P6 UD PP 98.5").
+                const byLine = new Map();
+                for (const b of bookLines) {
+                    const hit = byLine.get(b.line);
+                    if (hit)
+                        hit.tag += ` ${b.tag}`;
+                    else
+                        byLine.set(b.line, { tag: b.tag, line: b.line });
+                }
+                const rates = [...byLine.values()].map(b => ({ ...b, overs: values.filter(v => v > b.line).length }));
                 const maxR = Math.max(...rates.map(r => r.overs));
                 const minR = Math.min(...rates.map(r => r.overs));
                 sensHTML = `<div class="hist-sens" title="History hit rate recomputed at each book's current line — green = cleared most often (softest for OVER), red = least often (softest for UNDER)"><span class="hs-label">@ line</span>${rates.map(r => `<span class="hs-chip${maxR !== minR && r.overs === maxR ? ' hs-hi' : ''}${maxR !== minR && r.overs === minR ? ' hs-lo' : ''}"><b>${r.tag}</b> ${fmtVal(r.line)} <i>${r.overs}/${values.length}</i></span>`).join('')}</div>`;
@@ -33304,48 +33323,48 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         return '';
     } })()}
         <div class="detail-section-head">📊 Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div>
-        <div class="stat-pair">
+        <div class="stat-pair" data-stat="fp">
         <div class="detail-panel"><div class="detail-panel-title">FP History vs Line (${platformLabel})${trendChip(fpTrend, `${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</div>${historyHTML}${synthFor(activeLine, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp FP Scored vs ${f.name}${oppCompareFpLine != null ? ` · ${oppName} line ${oppCompareFpLine}` : ''}</div>${oppFights.length ? oppFPHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
-        <div class="stat-pair">
+        <div class="stat-pair" data-stat="ss">
         <div class="detail-panel"><div class="detail-panel-title">Sig Strikes History${ssLine != null ? ` vs Line ${ssLine}` : ''}${trendChip(ssTrend, `SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</div>${ssHistoryHTML}${synthFor(ssLine, h => h.sigStr)}${ssLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
         { tag: 'P6', raw: f.line_p6_ss }, { tag: 'UD', raw: f.line_ud_ss }, { tag: 'PP', raw: f.line_pp_ss }, { tag: 'BT', raw: f.line_betr_ss },
         ...(f.line_dk_ss != null ? [{ tag: 'DK', raw: f.line_dk_ss }] : []),
     ])}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp SS Scored vs ${f.name}${oppCompareSsLine != null ? ` · ${oppName} SS line ${oppCompareSsLine}` : ''}</div>${oppFights.length ? oppSSHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
-        ${showR1Pair ? `<div class="stat-pair">
+        ${showR1Pair ? `<div class="stat-pair" data-stat="r1">
         <div class="detail-panel"><div class="detail-panel-title">R1 Sig Strikes History${ssR1Line != null ? ` vs Line ${ssR1Line} <span class="panel-confidence low">${ssR1Badge}</span>` : ''}</div>${ssR1HistoryHTML}${ssR1Line != null ? `<div class="panel-meta"><div class="panel-meta-line"></div> ${ssR1Meta}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp R1 SS Scored vs ${f.name}${oppCompareSsR1Line != null ? ` · ${oppName} R1 SS line ${oppCompareSsR1Line} <span class="panel-confidence low">${oppSsR1Badge}</span>` : ''}</div>${oppFights.length ? oppSSR1History : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>` : ''}
-        ${(bodyLine != null || oppCompareBodyLine != null) ? `<div class="stat-pair">` : ''}
+        ${(bodyLine != null || oppCompareBodyLine != null) ? `<div class="stat-pair" data-stat="body">` : ''}
         ${bodyLine != null ? `<div class="detail-panel"><div class="detail-panel-title">Body Sig Strikes History vs Line ${bodyLine} <span class="panel-confidence low">${bodyBadge}</span></div>${bodyHistoryHTML}<div class="panel-meta"><div class="panel-meta-line"></div> ${bodyMeta}</div></div>` : ''}
         ${oppCompareBodyLine != null ? `<div class="detail-panel"><div class="detail-panel-title">⚔️ Opp Body SS Scored vs ${f.name} · ${oppName} Body line ${oppCompareBodyLine} <span class="panel-confidence low">${oppBodyBadge}</span></div>${oppFights.length ? oppBodyHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>` : ''}
         ${(bodyLine != null || oppCompareBodyLine != null) ? `</div>` : ''}
-        ${(legLine != null || oppCompareLegLine != null) ? `<div class="stat-pair">` : ''}
+        ${(legLine != null || oppCompareLegLine != null) ? `<div class="stat-pair" data-stat="leg">` : ''}
         ${legLine != null ? `<div class="detail-panel"><div class="detail-panel-title">Leg Sig Strikes History vs Line ${legLine} <span class="panel-confidence low">${legBadge}</span></div>${legHistoryHTML}<div class="panel-meta"><div class="panel-meta-line"></div> ${legMeta}</div></div>` : ''}
         ${oppCompareLegLine != null ? `<div class="detail-panel"><div class="detail-panel-title">⚔️ Opp Leg SS Scored vs ${f.name} · ${oppName} Leg line ${oppCompareLegLine} <span class="panel-confidence low">${oppLegBadge}</span></div>${oppFights.length ? oppLegHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>` : ''}
         ${(legLine != null || oppCompareLegLine != null) ? `</div>` : ''}
-        <div class="stat-pair">
+        <div class="stat-pair" data-stat="td">
         <div class="detail-panel"><div class="detail-panel-title">Takedowns History${tdLine != null ? ` vs Line ${tdLine}` : ''}${trendChip(tdTrend, `TD ${_twLabel} avg: ${tdTrend.recentAvg} · Career: ${tdTrend.careerAvg}`)}</div>${tdHistoryHTML}${synthFor(tdLine, h => h.td)}${tdLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
         { tag: 'P6', raw: f.line_p6_td }, { tag: 'UD', raw: f.line_ud_td }, { tag: 'PP', raw: f.line_pp_td }, { tag: 'BT', raw: f.line_betr_td },
         ...(f.line_dk_td != null ? [{ tag: 'DK', raw: f.line_dk_td }] : []),
     ])}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp TDs Scored vs ${f.name}${oppCompareTdLine != null ? ` · ${oppName} TD line ${oppCompareTdLine}` : ''}</div>${oppFights.length ? oppTDHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
-        ${showKdPair ? `<div class="stat-pair">
+        ${showKdPair ? `<div class="stat-pair" data-stat="kd">
         <div class="detail-panel"><div class="detail-panel-title">Knockdowns History${kdLine != null ? ` vs Line ${kdLine}` : ''}${kdLine != null && f.kd_under_available !== true ? ' <span class="panel-confidence low" title="PrizePicks More-only (demon/goblin) — display only, not Best Picks eligible">MORE-only</span>' : ''}</div>${kdHistoryHTML}${kdLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: 'PP', raw: kdLine }])}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp KDs Scored vs ${f.name}${oppCompareKdLine != null ? ` · ${oppName} KD line ${oppCompareKdLine}` : ''}</div>${oppFights.length ? oppKDHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>` : ''}
-        <div class="stat-pair">
+        <div class="stat-pair" data-stat="ctrl">
         <div class="detail-panel"><div class="detail-panel-title">Control Time History${ctrlLine != null ? ` vs Line ${formatMinutesAsClock(ctrlLine)}` : ''}${panelBadge(ctrlConf)}${f.line_p6_ctrl != null && f.ctrl_under_available === false ? ' <span class="panel-confidence low" title="Pick6 only offers OVER on this CTRL line — UNDER is unplaceable">OVER-only</span>' : ''}</div>${ctrlHistoryHTML}${ctrlLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
         { tag: 'P6', raw: f.line_p6_ctrl }, { tag: 'UD', raw: f.line_ud_ctrl }, { tag: 'PP', raw: f.line_pp_ctrl }, { tag: 'BT', raw: f.line_betr_ctrl },
         ...(f.line_dk_ctrl != null ? [{ tag: 'DK', raw: f.line_dk_ctrl }] : []),
     ], formatMinutesAsClock)}</div>` : ''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp CTRL Scored vs ${f.name}${oppCompareCtrlLine != null ? ` · ${oppName} CTRL line ${formatMinutesAsClock(oppCompareCtrlLine)}` : ''}${panelBadge(oppCtrlConf)}</div>${oppFights.length ? oppCTRLHistory : '<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
-        <div class="stat-pair">
+        <div class="stat-pair" data-stat="ft">
         <div class="detail-panel"><div class="detail-panel-title">Fight Time History${ftLine != null ? ` vs Line ${formatMinutesAsClock(ftLine)}` : ''}</div>${ftHistoryHTML}${ftLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
         { tag: 'P6', raw: f.line_p6_ft }, { tag: 'UD', raw: f.line_ud_ft }, { tag: 'PP', raw: f.line_pp_ft }, { tag: 'BT', raw: f.line_betr_ft },
         ...(f.line_dk_ft != null ? [{ tag: 'DK', raw: f.line_dk_ft }] : []),
@@ -33612,6 +33631,152 @@ function toggleRow(row) {
             partner.classList.toggle('expanded', desiredExpanded);
             if (desiredExpanded)
                 expandRowDetailPanel(partner);
+        }
+        if (desiredExpanded)
+            setupResearchPair(pair);
+    }
+}
+// ── GLOW-UP 543: research layout for an open fight ─────────────────────────
+// The laptop shows both fighters' details side by side, but each column paired
+// a fighter's history with what that same fighter allows, and the two columns
+// drifted apart (the left column's SS panel sat a screen above the right's).
+// Now each fighter's history sits beside what the OTHER fighter allows (the
+// stat X will be facing), titles are short, and every stat row lines up across
+// the fight. The phone site does the same in CSS (GLOW-UP 541d), so this stays
+// off there.
+const RESEARCH_STAT = { fp: 'FP', ss: 'SS', r1: 'R1 SS', body: 'Body SS', leg: 'Leg SS', td: 'TD', kd: 'KD', ctrl: 'CTRL', ft: 'Fight time' };
+const _researchObservers = new WeakMap();
+function isOppPanel(panel) {
+    return /^\s*⚔/.test(panel.querySelector(':scope > .detail-panel-title')?.textContent || '');
+}
+function setupResearchPair(pair) {
+    if (document.documentElement.classList.contains('is-phone-web'))
+        return;
+    const details = Array.from(pair.querySelectorAll(':scope > .fighter-row > .fighter-detail'));
+    if (details.length !== 2 || details.some(d => !d.querySelector('.detail-grid')))
+        return;
+    const [dA, dB] = details;
+    if (pair.dataset['research'] !== '1') {
+        pair.dataset['research'] = '1';
+        pair.classList.add('research-pair');
+        const statPairs = (d) => new Map(Array.from(d.querySelectorAll('.stat-pair[data-stat]')).map(sp => [sp.dataset['stat'] || '', sp]));
+        const spA = statPairs(dA);
+        const spB = statPairs(dB);
+        // Swap the "Opp X scored vs" panels across the fight: A's (what A allows)
+        // moves beside B's history, and B's beside A's.
+        for (const [key, a] of spA) {
+            const b = spB.get(key);
+            if (!b || key === 'ft')
+                continue;
+            const oppA = Array.from(a.children).find(isOppPanel);
+            const oppB = Array.from(b.children).find(isOppPanel);
+            if (oppA)
+                b.appendChild(oppA);
+            if (oppB)
+                a.appendChild(oppB);
+        }
+        for (const d of details)
+            shortResearchTitles(d);
+        const ro = new ResizeObserver(() => scheduleResearchLevel(pair));
+        for (const d of details)
+            ro.observe(d.querySelector('.detail-grid'));
+        _researchObservers.set(pair, ro);
+    }
+    scheduleResearchLevel(pair);
+}
+// "Sig Strikes History vs Line 98.5" → "SS history · 98.5";
+// "⚔️ Opp SS Scored vs Wang Cong · Natalia Silva SS line 74.5" → "SS allowed by Wang Cong · 74.5".
+// Leading text only, so trend chips and badges stay; the full title moves to the tooltip.
+function shortResearchTitles(detail) {
+    for (const sp of Array.from(detail.querySelectorAll('.stat-pair[data-stat]'))) {
+        const stat = RESEARCH_STAT[sp.dataset['stat'] || ''];
+        if (!stat)
+            continue;
+        for (const h of Array.from(sp.querySelectorAll(':scope > .detail-panel > .detail-panel-title'))) {
+            if (h.dataset['short'])
+                continue;
+            const lead = [];
+            for (const n of Array.from(h.childNodes)) {
+                if (n.nodeType !== 3)
+                    break;
+                lead.push(n);
+            }
+            const t = lead.map(n => n.textContent || '').join('').replace(/\s+/g, ' ').trim();
+            if (!t)
+                continue;
+            let out = null;
+            let m = t.match(/^⚔️?\s*Opp .+? Scored vs (.+?)(?: · .*? line (\S+))?$/);
+            if (m)
+                out = `${stat} allowed by ${m[1]}${m[2] ? ` · ${m[2]}` : ''}`;
+            else if ((m = t.match(/History(?: vs Line)?\s*(?:\(([^)]+)\)|vs Line ([\d.:]+)|([\d.:]+))?$/i))) {
+                const ln = m[1] || m[2] || m[3];
+                out = `${stat} history${ln ? ` · ${ln}` : ''}`;
+            }
+            if (!out)
+                continue;
+            h.dataset['short'] = '1';
+            h.title = t;
+            lead.forEach((n, i) => { n.textContent = i === 0 ? `${out} ` : ''; });
+        }
+    }
+}
+const _researchQueued = new WeakSet();
+function scheduleResearchLevel(pair) {
+    if (_researchQueued.has(pair))
+        return;
+    _researchQueued.add(pair);
+    requestAnimationFrame(() => { _researchQueued.delete(pair); levelResearchPair(pair); });
+}
+// Line every shared stat row up across the fight: push the higher one down to
+// the lower one's top, then give both the taller height. Sizes we set are
+// cleared first, so a panel that grows or shrinks re-levels cleanly.
+function levelResearchPair(pair) {
+    const details = Array.from(pair.querySelectorAll(':scope > .fighter-row.expanded > .fighter-detail'));
+    const reset = (el) => { el.style.marginTop = ''; el.style.minHeight = ''; };
+    const all = Array.from(pair.querySelectorAll('.research-lvl'));
+    all.forEach(reset);
+    if (details.length !== 2)
+        return;
+    const [dA, dB] = details;
+    // Side by side only: when the screen is too narrow for two columns per
+    // fighter, the rows stack and levelling would just add gaps.
+    if (dA.getBoundingClientRect().right > dB.getBoundingClientRect().left)
+        return;
+    // Layout positions, not getBoundingClientRect: the panels slide in with a
+    // transform on open, and measuring mid-animation would level to a moving target.
+    const topOf = (el) => {
+        let y = 0;
+        for (let n = el; n && n !== pair; n = n.offsetParent)
+            y += n.offsetTop;
+        return y;
+    };
+    const heads = details.map(d => Array.from(d.querySelectorAll('.detail-section-head')).find(h => /Head-to-Head/.test(h.textContent || '')));
+    const rows = [];
+    if (heads[0] && heads[1])
+        rows.push([heads[0], heads[1]]);
+    const spB = new Map(Array.from(dB.querySelectorAll('.stat-pair[data-stat]')).map(sp => [sp.dataset['stat'] || '', sp]));
+    for (const a of Array.from(dA.querySelectorAll('.stat-pair[data-stat]'))) {
+        const b = spB.get(a.dataset['stat'] || '');
+        if (b)
+            rows.push([a, b]);
+    }
+    for (const [a, b] of rows) {
+        a.classList.add('research-lvl');
+        b.classList.add('research-lvl');
+        const ta = topOf(a);
+        const tb = topOf(b);
+        const lift = (el, by) => {
+            const cur = parseFloat(getComputedStyle(el).marginTop) || 0;
+            el.style.marginTop = `${cur + by}px`;
+        };
+        if (ta < tb - 0.5)
+            lift(a, tb - ta);
+        else if (tb < ta - 0.5)
+            lift(b, ta - tb);
+        if (a.classList.contains('stat-pair')) {
+            const h = Math.max(a.offsetHeight, b.offsetHeight);
+            a.style.minHeight = `${h}px`;
+            b.style.minHeight = `${h}px`;
         }
     }
 }
