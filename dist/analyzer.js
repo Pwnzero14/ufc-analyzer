@@ -14858,6 +14858,38 @@ function seededRand(seed) {
 // compounding an overclaim on every leg. Re-grade with parlay_diag.js as slips
 // settle; raise PARLAY_LEG_SPREAD only if the map starts beating flat.
 const PARLAY_LEG_SPREAD = 0.25;
+// MODEL v63 — the centre moves from 50% to 56%. Re-graded on 275 settled placed
+// legs over 10 cards (dev/parlay_diag.js, 10-12 backup): they hit 62%, and the
+// model's own with-lean read on every fighter hit 56% (193 of 344). v55 centred
+// every leg on 50%, so a 2-leg slip that cashed 58% of the time was priced at
+// ~27% and the Lab called slips that netted +$1,568 on $1,813 staked "below
+// breakeven". Half the way from 50% to the 62% the placed legs hit is 56%, the
+// same as the every-fighter lean rate.
+// The lift the lean adds on top is capped at ±1 point: the spread alone priced
+// legs the map reads 70%+ at 63%, and those hit 11 of 24 (46%). Capped, they
+// price at 57%, where v55 had them. Every leg now prices 55-57%, so the lean
+// barely moves a slip's price; on the placed record it carried no signal
+// (with the lean 59%, against it 68%). Brier 0.240 vs 0.250 for v55, better
+// on 7 of 10 cards; a flat 56% scored the same.
+const PARLAY_LEG_BASE = 0.56;
+const PARLAY_LEG_LIFT_CAP = 0.01;
+/** The lean's signed lift over the centre for the model's side; a leg held
+ *  against the lean gets the negative of it (see parlayLegProbForSide). */
+function parlayLegLift(conf, stat) {
+    const pct = getRecalibratedConfidence(conf, stat) ?? conf;
+    const lift = PARLAY_LEG_SPREAD * (pct / 100 - 0.5);
+    return Math.max(-PARLAY_LEG_LIFT_CAP, Math.min(PARLAY_LEG_LIFT_CAP, lift));
+}
+/** Price one side of a lean: the lean's own side (agree) or the other one. KO /
+ *  SUB are a probability of the method, so the other side is the complement. */
+function parlayLegProbForSide(conf, stat, agree) {
+    if (stat === 'ko' || stat === 'sub') {
+        const p = parlayLegProb(conf, stat);
+        return agree ? p : 1 - p;
+    }
+    const lift = parlayLegLift(conf, stat);
+    return Math.min(0.85, Math.max(0.35, PARLAY_LEG_BASE + (agree ? lift : -lift)));
+}
 function parlayLegProb(conf, stat) {
     // MODEL v56 — method of victory is not a side-confidence. calcMethodLean's conf
     // IS p(wins by KO / SUB) for the OVER (the under is its complement), usually
@@ -14867,9 +14899,7 @@ function parlayLegProb(conf, stat) {
     // Take the probability as stated, kept off the 0/1 rails.
     if (stat === 'ko' || stat === 'sub')
         return Math.min(0.97, Math.max(0.01, conf / 100));
-    const pct = getRecalibratedConfidence(conf, stat) ?? conf;
-    const p = 0.5 + PARLAY_LEG_SPREAD * (pct / 100 - 0.5);
-    return Math.min(0.85, Math.max(0.35, p));
+    return Math.min(0.85, Math.max(0.35, PARLAY_LEG_BASE + parlayLegLift(conf, stat)));
 }
 // A leg the model cannot price comes back with the REASON, not a bare null.
 // The first cut returned null and 10 of 17 live slips rendered nothing, with
@@ -14909,14 +14939,14 @@ function placedLegOdds(l) {
             fighter: f.name, opponent: f.opponent || '?', stat, direction: dir,
             line: l.line ?? atLine ?? 0, confidence: 50, tier: '', platform: '',
         };
-        return { p: 0.5, f, leg, atLine, agree: true, assumed: true };
+        return { p: PARLAY_LEG_BASE, f, leg, atLine, agree: true, assumed: true };
     }
     // Identical to analyzeSlipLegs (MODEL v55: parlayLegProb).
-    const pSide = parlayLegProb(lean.conf, stat);
     const agree = dir === lean.lean;
-    // The lean's confidence is P(the model's side). Holding the other side is
-    // the complement — the model's belief about YOUR leg, not a penalty.
-    const p = agree ? pSide : 1 - pSide;
+    // The lean's confidence is P(the model's side). Holding the other side
+    // mirrors it around the v63 centre (56%), not around 50%: placed legs held
+    // against the lean hit 68% on 84 legs, so the complement under-priced them.
+    const p = parlayLegProbForSide(lean.conf, stat, agree);
     const leg = {
         fighter: f.name, opponent: f.opponent || '?', stat, direction: dir,
         line: l.line ?? atLine ?? 0, confidence: lean.conf, tier: '', platform: '',
@@ -15520,7 +15550,7 @@ function renderParlayLab(container) {
     };
     const confCellHtml = (l) => {
         const win = legWinPct(l);
-        return `<span class="parlay-leg-conf" title="Model conf ${l.confidence}% — the lean's own confidence, which orders this list (the bar). Priced win ${win}% — what the slip math actually uses for this leg (MODEL v55 parlayLegProb, flattened toward 50% because the raw map over-claimed on settled slips).">${l.confidence}%<i class="plc-bar"><b style="width:${Math.min(100, Math.max(8, l.confidence))}%"></b></i><em class="plc-win">win ${win}%</em></span>`;
+        return `<span class="parlay-leg-conf" title="Model conf ${l.confidence}% — the lean's own confidence, which orders this list (the bar). Priced win ${win}% — what the slip math actually uses for this leg (parlayLegProb: MODEL v55 flattened the lean map because it over-claimed on settled slips; v63 centres it on 56%, the rate the model's leans and your placed legs actually hit).">${l.confidence}%<i class="plc-bar"><b style="width:${Math.min(100, Math.max(8, l.confidence))}%"></b></i><em class="plc-win">win ${win}%</em></span>`;
     };
     // ── GLOW-UP 206 L2 ────────────────────────────────────────────────────────
     // suggestParlays ranks on health.score then avgConfidence. Health is
