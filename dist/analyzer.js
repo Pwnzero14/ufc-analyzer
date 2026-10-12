@@ -6549,6 +6549,17 @@ function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], money
     if (memoryAdjustment.note) {
         reasons.push({ icon: memoryAdjustment.delta > 0 ? 'pos' : 'neg', text: memoryAdjustment.note });
     }
+    // MODEL v64 — a weak TD OVER (final conf < 63) calls the UNDER. Same replay as the
+    // v64 SS rule (24 cards, history cut to each card): TD overs at 53-56 hit 10/29 while
+    // overs at 63+ hit 17/33, and the posted TD line went over only 29% of the time.
+    // Every TD lean 66.8% -> 70.4% (primary line; 65.0% -> 68.0% at every book), the cut
+    // chosen the same held out a card at a time. Overs at 63+ stay overs, so TD keeps
+    // calling both sides.
+    if (lean === 'over' && conf < 63) {
+        lean = 'under';
+        conf = 60;
+        reasons.unshift({ icon: 'pos', text: `Under, not over: TD overs below 63 confidence have hit about 34% (n=29), so the under has hit 66%` });
+    }
     // Effective projection = opp-adjusted AND v6 duration-adjusted, matching the reason text.
     const tdVerdict = (projTD != null || durAdjTD != null) ? `proj ${effectiveTD.toFixed(1)}` : `avg ${avgTD.toFixed(1)}`;
     const verdict = lean === 'over'
