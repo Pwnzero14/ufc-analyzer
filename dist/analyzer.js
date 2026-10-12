@@ -14812,15 +14812,21 @@ const PARLAY_LEG_SPREAD = 0.25;
 // every leg on 50%, so a 2-leg slip that cashed 58% of the time was priced at
 // ~27% and the Lab called slips that netted +$1,568 on $1,813 staked "below
 // breakeven". Half the way from 50% to the 62% the placed legs hit is 56%, the
-// same as the every-fighter lean rate. Held out a card at a time, centre 56% +
-// the v55 spread scored Brier 0.242 vs 0.250 and beat v55 on 7 of 10 cards.
-// The spread is unchanged, so legs still rank in the same order.
+// same as the every-fighter lean rate.
+// The lift the lean adds on top is capped at ±1 point: the spread alone priced
+// legs the map reads 70%+ at 63%, and those hit 11 of 24 (46%). Capped, they
+// price at 57%, where v55 had them. Every leg now prices 55-57%, so the lean
+// barely moves a slip's price; on the placed record it carried no signal
+// (with the lean 59%, against it 68%). Brier 0.240 vs 0.250 for v55, better
+// on 7 of 10 cards; a flat 56% scored the same.
 const PARLAY_LEG_BASE = 0.56;
+const PARLAY_LEG_LIFT_CAP = 0.01;
 /** The lean's signed lift over the centre for the model's side; a leg held
  *  against the lean gets the negative of it (see parlayLegProbForSide). */
 function parlayLegLift(conf, stat) {
     const pct = getRecalibratedConfidence(conf, stat) ?? conf;
-    return PARLAY_LEG_SPREAD * (pct / 100 - 0.5);
+    const lift = PARLAY_LEG_SPREAD * (pct / 100 - 0.5);
+    return Math.max(-PARLAY_LEG_LIFT_CAP, Math.min(PARLAY_LEG_LIFT_CAP, lift));
 }
 /** Price one side of a lean: the lean's own side (agree) or the other one. KO /
  *  SUB are a probability of the method, so the other side is the complement. */
