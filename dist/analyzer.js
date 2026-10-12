@@ -18202,6 +18202,101 @@ function saveLineArchiveSoon() {
         void storageSet({ [STORAGE_LINE_ARCHIVE_KEY]: _lineArchive });
     }, 2000);
 }
+// ── GLOW-UP 544c · recover past cards from backups ───────────────────────
+// Every backup carries that week's line_history_v1 (and, from 544 on, the archive
+// itself). Importing folds them in: points merged by time, a book's run of equal
+// values collapsed to its first, so the same backup imported twice changes nothing.
+function mergeArchivePoints(dst, add) {
+    const all = [...dst, ...add].filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).sort((a, b) => a[0] - b[0]);
+    const out = [];
+    for (const p of all)
+        if (!out.length || out[out.length - 1][1] !== p[1])
+            out.push([p[0], p[1]]);
+    return out;
+}
+function mergeArchiveCard(id, src) {
+    const card = _lineArchive.cards[id] || (_lineArchive.cards[id] = { label: src.label, betrDate: src.betrDate, firstAt: src.firstAt, lastAt: src.lastAt, series: {} });
+    card.firstAt = Math.min(card.firstAt, src.firstAt);
+    card.lastAt = Math.max(card.lastAt, src.lastAt);
+    if (!card.label || card.label === 'unknown')
+        card.label = src.label;
+    let n = 0;
+    for (const [sk, books] of Object.entries(src.series)) {
+        const dst = card.series[sk] || (card.series[sk] = {});
+        for (const [b, pts] of Object.entries(books)) {
+            const before = dst[b]?.length || 0;
+            dst[b] = mergeArchivePoints(dst[b] || [], pts);
+            n += Math.max(0, dst[b].length - before);
+        }
+    }
+    return n;
+}
+function lineHistoryToArchiveCard(h) {
+    if (!h?.series || !Object.keys(h.series).length)
+        return null;
+    const card = { label: h.eventKey || 'unknown', betrDate: h.forBetrEventDate || '', firstAt: Infinity, lastAt: 0, series: {} };
+    for (const [sk, pts] of Object.entries(h.series)) {
+        const books = {};
+        for (const p of pts || []) {
+            if (!Number.isFinite(p?.t))
+                continue;
+            card.firstAt = Math.min(card.firstAt, p.t);
+            card.lastAt = Math.max(card.lastAt, p.t);
+            for (const [b, v] of Object.entries(p.v || {}))
+                if (Number.isFinite(v))
+                    (books[b] || (books[b] = [])).push([p.t, v]);
+        }
+        for (const b of Object.keys(books))
+            books[b] = mergeArchivePoints([], books[b]);
+        if (Object.keys(books).length)
+            card.series[sk] = books;
+    }
+    if (!Number.isFinite(card.firstAt))
+        return null;
+    const id = card.betrDate ? `d:${card.betrDate}` : `n:${normalizeEventKey(card.label) || 'unknown'}`;
+    return [id, card];
+}
+async function importLineHistoryFromBackups(files) {
+    if (!_lineArchiveLoaded)
+        await loadLineArchive();
+    const touched = new Set();
+    let points = 0, used = 0;
+    for (const file of files) {
+        let storage;
+        try {
+            const raw = JSON.parse(await file.text());
+            storage = (raw?.storage && typeof raw.storage === 'object') ? raw.storage : raw;
+        }
+        catch {
+            console.warn(`[lineArchive] ${file.name}: not a readable backup`);
+            continue;
+        }
+        let got = false;
+        const arch = storage[STORAGE_LINE_ARCHIVE_KEY];
+        for (const [id, c] of Object.entries(arch?.cards || {})) {
+            points += mergeArchiveCard(id, c);
+            touched.add(id);
+            got = true;
+        }
+        const conv = lineHistoryToArchiveCard(storage[STORAGE_LINE_HISTORY_KEY]);
+        if (conv) {
+            points += mergeArchiveCard(conv[0], conv[1]);
+            touched.add(conv[0]);
+            got = true;
+        }
+        if (got)
+            used++;
+        console.log(`[lineArchive] ${file.name}: ${got ? 'merged' : 'no line history inside'}`);
+    }
+    const ids = Object.keys(_lineArchive.cards);
+    if (ids.length > LINE_ARCHIVE_MAX_CARDS) {
+        ids.sort((a, b) => _lineArchive.cards[a].lastAt - _lineArchive.cards[b].lastAt);
+        for (const oid of ids.slice(0, ids.length - LINE_ARCHIVE_MAX_CARDS))
+            delete _lineArchive.cards[oid];
+    }
+    await storageSet({ [STORAGE_LINE_ARCHIVE_KEY]: _lineArchive });
+    return { cards: touched.size, points, files: used };
+}
 // Console: lineArchive() lists kept cards; lineArchive('ufc 332') prints each
 // fighter's opener → close per book for the matching card.
 function lineArchive(match) {
@@ -24349,6 +24444,9 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       <button id="archiveRepairBtn" class="btn btn-sm" title="Recompute every archived result from the local UFCStats cache. Force Backfill only fills rows whose result is MISSING; this one re-derives results that are PRESENT BUT WRONG — which is what the settle parser produced for every decision before 2026-09-06, and what a card can no longer self-correct once the board moves past it. No network: the cached fight history is parsed by the analyzer's own fetcher, which has always read the method correctly." style="background:var(--surface2);color:var(--text);padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
         ⟳ Repair from Cache
       </button>
+      <button id="archiveLineImportBtn" class="btn btn-sm" title="Pick one or more backup files (ufc-storage-backup-*.json or ufc-auto-backup-*.json). The line movement each one holds is added to the permanent line archive, so past cards' openers and closes are kept. Safe to repeat: the same backup twice adds nothing." style="background:var(--surface2);color:var(--text);padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
+        ⇪ Import line history
+      </button>
       <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
     ${predictionsHtml}
@@ -25801,6 +25899,33 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
             btn.disabled = false;
             btn.textContent = '✕ DISMISS';
         }
+    });
+    document.getElementById('archiveLineImportBtn')?.addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.multiple = true;
+        input.addEventListener('change', async () => {
+            const files = Array.from(input.files || []);
+            if (!files.length)
+                return;
+            btn.disabled = true;
+            btn.textContent = `⏳ Reading ${files.length} file${files.length === 1 ? '' : 's'}...`;
+            try {
+                const r = await importLineHistoryFromBackups(files);
+                showToast(r.files ? `✓ Line archive: ${r.points} new points across ${r.cards} card${r.cards === 1 ? '' : 's'} from ${r.files} backup${r.files === 1 ? '' : 's'}` : 'No line history found in those files');
+            }
+            catch (err) {
+                console.error('[lineArchive] import failed', err);
+                showToast('Import failed — check console');
+            }
+            finally {
+                btn.disabled = false;
+                btn.textContent = '⇪ Import line history';
+            }
+        });
+        input.click();
     });
     document.getElementById('archiveRepairBtn')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;
