@@ -2712,3 +2712,15 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web .line-cell .pf-books > .line-source-tag { font-size: 9.5px !important; padding: 0 3px !important; }
   html.is-phone-web .line-cell.pf-merged .line-platform > .line-source-tag { display: none !important; }
 }
+
+/* GLOW-UP 542b: before the books post, a fight's VS strip is the "empty" spine,
+   which the page dims to 25% with a dashed edge. On the phone it still carries
+   the matchup and L5 trends, so it shows at full brightness with a solid edge. */
+@media (max-width: 700px) {
+  html.is-phone-web .fight-pair > .fight-spine.fight-spine-empty:has(.fight-spine-filled) {
+    opacity: 1 !important; border-style: solid !important; border-color: var(--border2) !important;
+    background: rgba(255,255,255,0.025) !important;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.03), 0 2px 8px rgba(0,0,0,0.15);
+  }
+}
