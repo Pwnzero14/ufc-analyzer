@@ -807,7 +807,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      against the lean mirrors around 56%. 275 settled placed legs / 10 cards hit 62%
 //      and every-fighter with-lean reads hit 56%; v55 priced 2-leg slips that cashed 58%
 //      at ~27%. Brier 0.240 vs 0.250, better on 7 of 10 cards.
-export const MODEL_VERSION = 63;
+//  v64 (2026-10-12) SS: a weak SS OVER (final conf < 72) on a non-favourite (ML > -120 or
+//      unknown) flips to the UNDER at conf 58. Today's calcSSLean replayed on 24 past cards
+//      (history cut to each card), 540 graded SS lines: SS leans 54.4% -> 63.5%, both halves
+//      better, kept overs 48/77. TD: a TD OVER below 63 conf flips to the UNDER at 60
+//      (TD leans 65.0% -> 68.0% at every book; overs at 63+ stay). Every stat keeps both
+//      sides.
+export const MODEL_VERSION = 64;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;

@@ -3137,7 +3137,8 @@ function sideOfferedOnBook(f: AnalyzerFighter, source: LeanSource, dir: 'over' |
     if (book === 'betr') return dir === 'over' ? (f.betr_ft_over_avail ?? null) !== false : (f.betr_ft_under_avail ?? null) !== false;
     return true;
   }
-  if (source === 'ctrl') return dir === 'over' ? true : (f.ctrl_under_available ?? null) !== false;
+  // 545b: only Pick6 can be More-only on CTRL; PrizePicks posts both sides.
+  if (source === 'ctrl') return dir === 'over' || book !== 'pick6' ? true : (f.ctrl_under_available ?? null) !== false;
   if (source === 'kd') return dir === 'over' ? true : (f.kd_under_available ?? null) === true;
   // Method of victory (MODEL v48): Pick6 only, More-only unless a Less side was seen.
   if (source === 'ko')  return book === 'pick6' && (dir === 'over' || (f.ko_under_available ?? null) === true);
@@ -6479,6 +6480,22 @@ function calcSSLean(
     reasons.push({ icon: memoryAdjustment.delta > 0 ? 'pos' : 'neg', text: memoryAdjustment.note });
   }
 
+  // MODEL v64 — a weak SS OVER (final conf < 72) on a fighter who isn't a favourite
+  // calls the UNDER. Replayed today's calcSSLean on 24 past cards of the 2026-10-12
+  // backup (UFCStats history cut to before each card, Date.now pinned), graded at
+  // every posted SS line: overs below 72 hit 38-45% (<58: 76/170, 58-71: 42/112)
+  // while overs at 72+ hit 30/44. Books shade SS lines so ~60% go under. Flipping
+  // lifts SS leans 54.4% -> 63.5% (H1 57.8 -> 67.8, H2 51.9 -> 60.3; 13 cards better,
+  // 4 worse); the overs that stay hit 48/77 (62%). Held out a card at a time the
+  // 72 cut was chosen on all 24 cards. Favourites (ML <= -120) keep their over: a win
+  // carries volume, and their flipped unders hit only 15/33. Not a removal: the
+  // fighter keeps an SS pick, on the side that has been winning.
+  if (lean === 'over' && conf < 72 && !(moneyline != null && Number.isFinite(moneyline) && moneyline <= -120)) {
+    lean = 'under';
+    conf = 58;
+    reasons.unshift({ icon: 'pos', text: `Under, not over: SS overs below 72 confidence on non-favourites have hit about 42% (n=282), so the under has hit 58%` });
+  }
+
   // Show the EFFECTIVE projection (opp-adjusted, v6 duration-adjusted AND v37
   // market-anchored), so the headline matches the reasons and the value the score was
   // actually built from. Unconditional since v37: the anchor always applies, so the old
@@ -7027,6 +7044,18 @@ function calcTDLean(
   conf = memoryAdjustment.confidence;
   if (memoryAdjustment.note) {
     reasons.push({ icon: memoryAdjustment.delta > 0 ? 'pos' : 'neg', text: memoryAdjustment.note });
+  }
+
+  // MODEL v64 — a weak TD OVER (final conf < 63) calls the UNDER. Same replay as the
+  // v64 SS rule (24 cards, history cut to each card): TD overs at 53-56 hit 10/29 while
+  // overs at 63+ hit 17/33, and the posted TD line went over only 29% of the time.
+  // Every TD lean 66.8% -> 70.4% (primary line; 65.0% -> 68.0% at every book), the cut
+  // chosen the same held out a card at a time. Overs at 63+ stay overs, so TD keeps
+  // calling both sides.
+  if (lean === 'over' && conf < 63) {
+    lean = 'under';
+    conf = 60;
+    reasons.unshift({ icon: 'pos', text: `Under, not over: TD overs below 63 confidence have hit about 34% (n=29), so the under has hit 66%` });
   }
 
   // Effective projection = opp-adjusted AND v6 duration-adjusted, matching the reason text.
@@ -8567,6 +8596,32 @@ function calcCTRLLean(
     if      (tdAvg >= 2.5) { score += 1.1; reasons.push({ icon:'pos', text:`High TD volume (${tdAvg.toFixed(1)}/fight) fuels control upside` }); }
     else if (tdAvg >= 1.2) { score += 0.4; reasons.push({ icon:'pos', text:`Moderate TD volume (${tdAvg.toFixed(1)}/fight) supports control` }); }
     else if (tdAvg < 0.4)  { score -= 1.0; reasons.push({ icon:'neg', text:`Low TD volume (${tdAvg.toFixed(1)}/fight) caps control ceiling` }); }
+  }
+
+  // GLOW-UP 545b — takedown breakdown, display only (score untouched). Abdi asked for
+  // CTRL to read through takedowns: does he shoot, control per takedown, what the
+  // opponent gives up per takedown. Built as a projection it did not beat the current
+  // lean on 173 past Pick6 CTRL lines held out by card (books price it in), so it is
+  // shown for research and re-tested for picks once more cards have CTRL lines.
+  {
+    const mins15 = (a: Array<{ timeSecs?: number | null }>) => a.reduce((s, f) => s + Number(f.timeSecs) / 60, 0) / 15;
+    const fmtM = (m: number) => { const t = Math.round(m * 60); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+    const own = (db.history || []).slice(0, 8)
+      .filter(h => h.td != null && h.ctrlSecs != null && Number.isFinite(Number(h.td)) && Number.isFinite(Number(h.ctrlSecs)) && Number(h.timeSecs) > 0);
+    if (own.length >= 3) {
+      const tds = own.reduce((s, h) => s + Number(h.td), 0);
+      const landed = own.filter(h => Number(h.td) > 0).length;
+      const perTd = tds > 0 ? own.reduce((s, h) => s + Number(h.ctrlSecs), 0) / 60 / tds : null;
+      reasons.push({ icon: 'neu', text: `Takedowns: ${(tds / mins15(own)).toFixed(1)} per 15 min, landed one in ${landed}/${own.length} fights${perTd != null ? `; ${fmtM(perTd)} control per takedown` : ''}` });
+    }
+    const opp = (oppDB?.oppHistory ?? []).slice(0, 8)
+      .filter(h => h.td != null && h.ctrlSecs != null && Number.isFinite(Number(h.td)) && Number.isFinite(Number(h.ctrlSecs)) && Number(h.timeSecs) > 0);
+    if (opp.length >= 3) {
+      const tds = opp.reduce((s, h) => s + Number(h.td), 0);
+      const perTd = tds > 0 ? opp.reduce((s, h) => s + Number(h.ctrlSecs), 0) / 60 / tds : null;
+      const def = oppDB?.tdDef != null ? `, TD defence ${oppDB.tdDef}%` : '';
+      reasons.push({ icon: 'neu', text: `Opponent allows ${(tds / mins15(opp)).toFixed(1)} takedowns per 15 min${perTd != null ? ` and ${fmtM(perTd)} control per takedown` : ''}${def}` });
+    }
   }
 
   // MODEL v24 — how many of the opponent's recent foes actually cleared THIS
@@ -34209,7 +34264,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
     const leanSSR1A = calcSSR1Lean(f.name, dbA, ssR1LinesA, dbB, moneylineA);
     const leanTDA   = bestTdLean(f.name, dbA, dbB, f.line_dk_td ?? null, tdLinesA, moneylineA, tdLineA);
     const leanFTA   = calcFTLean(f.name, dbA, ftLineA, dbB, f.line_dk_ft ?? null, ftLinesA, moneylineA);
-    const leanCTRLA = calcCTRLLean(f.name, dbA, ctrlLineA, dbB, f.line_dk_ctrl ?? null, ctrlLinesA, moneylineA, f.ctrl_under_available ?? null);
+    const leanCTRLA = calcCTRLLean(f.name, dbA, ctrlLineA, dbB, f.line_dk_ctrl ?? null, ctrlLinesA, moneylineA, f.line_pp_ctrl != null ? true : (f.ctrl_under_available ?? null));
     const leanKDA   = calcKDLean(f.name, dbA, f.line_pp_kd ?? null, dbB);
     const leanKOA   = calcMethodLean('ko',  f.name, dbA, f.line_p6_ko  ?? null, f.p6_ko_mult  ?? null, dbB, moneylineA);
     const leanSUBA  = calcMethodLean('sub', f.name, dbA, f.line_p6_sub ?? null, f.p6_sub_mult ?? null, dbB, moneylineA);
@@ -34229,7 +34284,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
       const leanSSR1B = calcSSR1Lean(opp.name, dbB, ssR1LinesB, dbA, moneylineB);
       const leanTDB   = bestTdLean(opp.name, dbB, dbA, opp.line_dk_td ?? null, tdLinesB, moneylineB, tdLineB);
       const leanFTB   = calcFTLean(opp.name, dbB, ftLineB, dbA, opp.line_dk_ft ?? null, ftLinesB, moneylineB);
-      const leanCTRLB = calcCTRLLean(opp.name, dbB, ctrlLineB, dbA, opp.line_dk_ctrl ?? null, ctrlLinesB, moneylineB, opp.ctrl_under_available ?? null);
+      const leanCTRLB = calcCTRLLean(opp.name, dbB, ctrlLineB, dbA, opp.line_dk_ctrl ?? null, ctrlLinesB, moneylineB, opp.line_pp_ctrl != null ? true : (opp.ctrl_under_available ?? null));
       const leanKDB   = calcKDLean(opp.name, dbB, opp.line_pp_kd ?? null, dbA);
       const leanKOB   = calcMethodLean('ko',  opp.name, dbB, opp.line_p6_ko  ?? null, opp.p6_ko_mult  ?? null, dbA, moneylineB);
       const leanSUBB  = calcMethodLean('sub', opp.name, dbB, opp.line_p6_sub ?? null, opp.p6_sub_mult ?? null, dbA, moneylineB);
