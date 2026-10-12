@@ -563,11 +563,45 @@
     }
   }, true);
 
+  // GLOW-UP 542: book lines that post the same number for the same stat share
+  // one cell ("UD PP BT · SS 68.5"). The best/worst-line cell stays the kept
+  // one so its badge survives; UD-priced, method (KO/SUB) and side-only cells
+  // are never merged (their number alone doesn't say the same thing).
+  function mergeLines() {
+    for (const strip of document.querySelectorAll('.fighter-main > .platform-lines:not([data-pf-merged])')) {
+      strip.dataset.pfMerged = '1';
+      const groups = new Map();
+      for (const c of strip.querySelectorAll(':scope > .line-cell')) {
+        if (c.matches('.mov-cell, .one-sided') || c.querySelector('.ud-priced, .side-only')) continue;
+        const stat = [...c.querySelectorAll('.line-platform > span:not(.line-source-tag)')].map((x) => x.textContent.trim()).join(' ');
+        const val = c.querySelector('.line-value')?.textContent.trim();
+        if (!stat || !val) continue;
+        const k = stat + '|' + val;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(c);
+      }
+      for (const cells of groups.values()) {
+        if (cells.length < 2) continue;
+        const keep = cells.find((c) => c.matches('.best-line, .worst-line')) || cells[0];
+        const books = document.createElement('div');
+        books.className = 'pf-books';
+        for (const c of cells) {
+          const tag = c.querySelector('.line-source-tag');
+          if (tag) books.appendChild(tag.cloneNode(true));
+          if (c !== keep) c.classList.add('pf-dup');
+        }
+        keep.classList.add('pf-merged');
+        keep.insertBefore(books, keep.querySelector('.line-platform'));
+      }
+    }
+  }
+
   let pfQueued = false;
   function pfTick() {
     pfQueued = false;
     applyFolds();
     shortTitles();
+    mergeLines();
     foldMovers();
     foldDataScreen();
     navTitle();
