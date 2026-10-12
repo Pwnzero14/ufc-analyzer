@@ -18182,6 +18182,77 @@ function saveLineArchiveSoon(): void {
   }, 2000);
 }
 
+// ── GLOW-UP 544c · recover past cards from backups ───────────────────────
+// Every backup carries that week's line_history_v1 (and, from 544 on, the archive
+// itself). Importing folds them in: points merged by time, a book's run of equal
+// values collapsed to its first, so the same backup imported twice changes nothing.
+function mergeArchivePoints(dst: Array<[number, number]>, add: Array<[number, number]>): Array<[number, number]> {
+  const all = [...dst, ...add].filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).sort((a, b) => a[0] - b[0]);
+  const out: Array<[number, number]> = [];
+  for (const p of all) if (!out.length || out[out.length - 1][1] !== p[1]) out.push([p[0], p[1]]);
+  return out;
+}
+function mergeArchiveCard(id: string, src: LineArchiveCard): number {
+  const card = _lineArchive.cards[id] || (_lineArchive.cards[id] = { label: src.label, betrDate: src.betrDate, firstAt: src.firstAt, lastAt: src.lastAt, series: {} });
+  card.firstAt = Math.min(card.firstAt, src.firstAt);
+  card.lastAt = Math.max(card.lastAt, src.lastAt);
+  if (!card.label || card.label === 'unknown') card.label = src.label;
+  let n = 0;
+  for (const [sk, books] of Object.entries(src.series)) {
+    const dst = card.series[sk] || (card.series[sk] = {});
+    for (const [b, pts] of Object.entries(books)) {
+      const before = dst[b]?.length || 0;
+      dst[b] = mergeArchivePoints(dst[b] || [], pts);
+      n += Math.max(0, dst[b].length - before);
+    }
+  }
+  return n;
+}
+function lineHistoryToArchiveCard(h: { eventKey?: string; forBetrEventDate?: string; series?: Record<string, Array<{ t: number; v: Record<string, number> }>> }): [string, LineArchiveCard] | null {
+  if (!h?.series || !Object.keys(h.series).length) return null;
+  const card: LineArchiveCard = { label: h.eventKey || 'unknown', betrDate: h.forBetrEventDate || '', firstAt: Infinity, lastAt: 0, series: {} };
+  for (const [sk, pts] of Object.entries(h.series)) {
+    const books: Record<string, Array<[number, number]>> = {};
+    for (const p of pts || []) {
+      if (!Number.isFinite(p?.t)) continue;
+      card.firstAt = Math.min(card.firstAt, p.t);
+      card.lastAt = Math.max(card.lastAt, p.t);
+      for (const [b, v] of Object.entries(p.v || {})) if (Number.isFinite(v)) (books[b] || (books[b] = [])).push([p.t, v]);
+    }
+    for (const b of Object.keys(books)) books[b] = mergeArchivePoints([], books[b]);
+    if (Object.keys(books).length) card.series[sk] = books;
+  }
+  if (!Number.isFinite(card.firstAt)) return null;
+  const id = card.betrDate ? `d:${card.betrDate}` : `n:${normalizeEventKey(card.label) || 'unknown'}`;
+  return [id, card];
+}
+async function importLineHistoryFromBackups(files: File[]): Promise<{ cards: number; points: number; files: number }> {
+  if (!_lineArchiveLoaded) await loadLineArchive();
+  const touched = new Set<string>();
+  let points = 0, used = 0;
+  for (const file of files) {
+    let storage: Record<string, unknown>;
+    try {
+      const raw = JSON.parse(await file.text());
+      storage = (raw?.storage && typeof raw.storage === 'object') ? raw.storage : raw;
+    } catch { console.warn(`[lineArchive] ${file.name}: not a readable backup`); continue; }
+    let got = false;
+    const arch = storage[STORAGE_LINE_ARCHIVE_KEY] as { cards?: Record<string, LineArchiveCard> } | undefined;
+    for (const [id, c] of Object.entries(arch?.cards || {})) { points += mergeArchiveCard(id, c); touched.add(id); got = true; }
+    const conv = lineHistoryToArchiveCard(storage[STORAGE_LINE_HISTORY_KEY] as Parameters<typeof lineHistoryToArchiveCard>[0]);
+    if (conv) { points += mergeArchiveCard(conv[0], conv[1]); touched.add(conv[0]); got = true; }
+    if (got) used++;
+    console.log(`[lineArchive] ${file.name}: ${got ? 'merged' : 'no line history inside'}`);
+  }
+  const ids = Object.keys(_lineArchive.cards);
+  if (ids.length > LINE_ARCHIVE_MAX_CARDS) {
+    ids.sort((a, b) => _lineArchive.cards[a].lastAt - _lineArchive.cards[b].lastAt);
+    for (const oid of ids.slice(0, ids.length - LINE_ARCHIVE_MAX_CARDS)) delete _lineArchive.cards[oid];
+  }
+  await storageSet({ [STORAGE_LINE_ARCHIVE_KEY]: _lineArchive });
+  return { cards: touched.size, points, files: used };
+}
+
 // Console: lineArchive() lists kept cards; lineArchive('ufc 332') prints each
 // fighter's opener → close per book for the matching card.
 function lineArchive(match?: string): void {
@@ -19588,6 +19659,44 @@ function renderPredictionsHtml(
     ${cSec('learning', '', '', 'Learning Summary', learnCount, learnBody, 'margin-bottom:12px')}`;
 }
 
+// ── GLOW-UP 544b · why a card won't settle ───────────────────────────────
+// Written by the settle in background.ts (explainStuckRows); same id rule.
+const SETTLE_STUCK_KEY = 'settle_stuck_v1';
+interface SettleStuckRow {
+  id: string; fighter: string; event: string; propType: string; platform: string; line: number;
+  kind: 'name' | 'off_card' | 'running'; card: string; ufcName?: string; value?: number;
+}
+function stuckRowId(r: { fighter?: unknown; event?: unknown; propType?: unknown; platform?: unknown; line?: unknown; date?: unknown }): string {
+  return [r.fighter, r.event, r.propType, r.platform, r.line, r.date].map(v => String(v ?? '')).join('|');
+}
+function stuckBlockHtml(rows: SettleStuckRow[]): string {
+  const escapeHtml = (x: string): string => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  if (!rows.length) return '';
+  const fixable = rows.filter(r => r.kind !== 'running').length;
+  const why = (r: SettleStuckRow): string => r.kind === 'name'
+    ? `UFCStats calls this fighter <b>${escapeHtml(r.ufcName || '')}</b>, who had <b>${r.value}</b>`
+    : r.kind === 'off_card'
+      ? `not on the UFCStats card · the bout likely fell off`
+      : `card still running on UFCStats`;
+  const act = (r: SettleStuckRow): string => r.kind === 'running' ? ''
+    : `<button class="stk-fix" style="background:none;border:1px solid rgba(240,180,40,0.45);border-radius:4px;padding:2px 8px;font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;cursor:pointer;color:var(--amber);letter-spacing:0.04em" data-stuck-fix="${escapeHtml(r.id)}" title="${r.kind === 'name'
+      ? `Grade this row with ${escapeHtml(r.ufcName || '')}'s ${r.value}. If the name match is wrong, leave it.`
+      : 'Void at the line (a push), flagged dismissed, like DISMISS but for this row only.'}">${r.kind === 'name' ? `GRADE ${r.value}` : 'VOID'}</button>`;
+  return `<div class="stk-box" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(240,180,40,0.25)">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+      <span style="font-family:'Space Grotesk',sans-serif;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--amber);font-weight:700">Why these are stuck</span>
+      <span style="font-size:10px;color:var(--text-muted)">from the last settle</span>
+      ${fixable > 1 ? `<button class="stk-fix" data-stuck-fix="all" style="margin-left:auto;background:none;border:1px solid rgba(240,180,40,0.45);border-radius:4px;padding:2px 8px;font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;cursor:pointer;color:var(--amber);letter-spacing:0.04em" title="Apply every suggestion below">FIX ALL ${fixable}</button>` : ''}
+    </div>
+    ${rows.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:3px 0;font-size:11px">
+      <span style="color:var(--text);font-weight:600;min-width:150px">${escapeHtml(r.fighter)}</span>
+      <span style="color:var(--text-muted);min-width:110px">${escapeHtml(r.propType)} ${r.line}${r.platform ? ` · ${escapeHtml(r.platform)}` : ''}</span>
+      <span style="color:var(--text-muted);flex:1">${why(r)}</span>
+      ${act(r)}
+    </div>`).join('')}
+  </div>`;
+}
+
 async function renderArchivePanel(container: HTMLElement): Promise<void> {
   container.innerHTML = loadingSkeleton('Loading prop archive…');
   // PERF laps — window.__archivePerf after a render says where the skeleton time went.
@@ -19615,7 +19724,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // second render. The later load stays (it also drives the auto-correct and
   // the market shift); a second read of storage is cheap.
   const [result, linesPayload, predsEarly] = await Promise.all([
-    storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY]),
+    storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY]),
     storageGet<Record<string, unknown>>(STORAGE_LINE_KEYS as unknown as string[]),
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
   ]);
@@ -21717,6 +21826,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     pendingEventMap.set(key, p);
   }
   const pendingEvents = Array.from(pendingEventMap.values()).sort((a, b) => b.total - a.total);
+  // GLOW-UP 544b — the last settle's reasons for rows it couldn't grade, kept only
+  // while those rows are still unresolved.
+  const stuckRows: SettleStuckRow[] = (() => {
+    const st = result[SETTLE_STUCK_KEY] as { rows?: SettleStuckRow[] } | undefined;
+    if (!Array.isArray(st?.rows) || !st!.rows!.length) return [];
+    const open = new Set(allRows.filter(r => Number(r.line) > 0 && !Number.isFinite(Number(r.result))).map(stuckRowId));
+    return st!.rows!.filter(x => open.has(x.id));
+  })();
 
   // ── AI pick accuracy by stat type (lean-direction correct, over + under) ──
   const aiAccuracyByType: Record<string, { hits: number; total: number; overHits: number; overTotal: number; underHits: number; underTotal: number }> = {};
@@ -22695,6 +22812,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           </div>
         </div>`;
       }).join('')}
+      ${stuckBlockHtml(stuckRows)}
     </div>` : '';
 
   __lap('calibration');
@@ -23952,6 +24070,9 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       <button id="archiveRepairBtn" class="btn btn-sm" title="Recompute every archived result from the local UFCStats cache. Force Backfill only fills rows whose result is MISSING; this one re-derives results that are PRESENT BUT WRONG — which is what the settle parser produced for every decision before 2026-09-06, and what a card can no longer self-correct once the board moves past it. No network: the cached fight history is parsed by the analyzer's own fetcher, which has always read the method correctly." style="background:var(--surface2);color:var(--text);padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
         ⟳ Repair from Cache
       </button>
+      <button id="archiveLineImportBtn" class="btn btn-sm" title="Pick one or more backup files (ufc-storage-backup-*.json or ufc-auto-backup-*.json). The line movement each one holds is added to the permanent line archive, so past cards' openers and closes are kept. Safe to repeat: the same backup twice adds nothing." style="background:var(--surface2);color:var(--text);padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
+        ⇪ Import line history
+      </button>
       <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
     ${predictionsHtml}
@@ -23996,10 +24117,10 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     btn.disabled = true;
     btn.textContent = '⏳ Fetching results...';
     try {
-      const res = await runtimeSendMessage<{ ok: boolean; settled: number; skipped: number; errors: string[] }>({ type: 'GRADE_ARCHIVE' });
+      const res = await runtimeSendMessage<{ ok: boolean; settled: number; skipped: number; errors: string[]; stuck?: number }>({ type: 'GRADE_ARCHIVE' });
       if (res?.ok) {
         _confidenceMemoryCache = null;
-        showToast(`✓ Settled ${res.settled} records from UFCStats${res.errors.length ? ` (${res.errors.length} events not found yet)` : ''}`);
+        showToast(`✓ Settled ${res.settled} records from UFCStats${res.errors.length ? ` (${res.errors.length} events not found yet)` : ''}${res.stuck ? ` · ${res.stuck} stuck, see why below` : ''}`);
         _fighterArchiveStats = null; // force reload so fighter cards reflect new results
         _fighterClvDrift = null;
         void renderArchivePanel(container);
@@ -24616,6 +24737,22 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     void runSettle(e.currentTarget as HTMLButtonElement, '⚡ SETTLE NOW');
   });
 
+  container.querySelectorAll<HTMLButtonElement>('[data-stuck-fix]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const which = btn.dataset.stuckFix || '';
+      const items = stuckRows
+        .filter(x => which === 'all' ? x.kind !== 'running' : x.id === which)
+        .map(x => ({ id: x.id, action: x.kind === 'name' ? 'grade' as const : 'void' as const, value: x.value }));
+      if (!items.length) return;
+      btn.disabled = true;
+      const res = await runtimeSendMessage<{ ok: boolean; fixed: number }>({ type: 'RESOLVE_STUCK', items }).catch(() => null);
+      showToast(res?.ok ? `✓ Fixed ${res.fixed} stuck record${res.fixed === 1 ? '' : 's'}` : 'Fix failed — check console');
+      _confidenceMemoryCache = null;
+      _fighterArchiveStats = null;
+      void renderArchivePanel(container);
+    });
+  });
+
   document.getElementById('pendingDismissBtn')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
     btn.disabled = true;
@@ -24649,6 +24786,31 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       btn.disabled = false;
       btn.textContent = '✕ DISMISS';
     }
+  });
+
+  document.getElementById('archiveLineImportBtn')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.multiple = true;
+    input.addEventListener('change', async () => {
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      btn.disabled = true;
+      btn.textContent = `⏳ Reading ${files.length} file${files.length === 1 ? '' : 's'}...`;
+      try {
+        const r = await importLineHistoryFromBackups(files);
+        showToast(r.files ? `✓ Line archive: ${r.points} new points across ${r.cards} card${r.cards === 1 ? '' : 's'} from ${r.files} backup${r.files === 1 ? '' : 's'}` : 'No line history found in those files');
+      } catch (err) {
+        console.error('[lineArchive] import failed', err);
+        showToast('Import failed — check console');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⇪ Import line history';
+      }
+    });
+    input.click();
   });
 
   document.getElementById('archiveRepairBtn')?.addEventListener('click', async (e) => {
