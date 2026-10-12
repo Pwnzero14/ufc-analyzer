@@ -2869,7 +2869,7 @@ function parsePrizePicksApiFighters(data) {
     }
     const upsert = (name, type, value, opponent = null) => {
         if (!fighters[name])
-            fighters[name] = { name, line_fp: null, line_ss: null, line_ss_r1: null, line_ss_body: null, line_ss_leg: null, line_td: null, line_ft: null, line_kd: null, kd_under_available: null, opponent };
+            fighters[name] = { name, line_fp: null, line_ss: null, line_ss_r1: null, line_ss_body: null, line_ss_leg: null, line_td: null, line_ft: null, line_ctrl: null, line_kd: null, kd_under_available: null, opponent };
         const normalized = type === 'ft' ? normalizeFightTimeLineToMinutes(value) : value;
         // For SS and TD, keep the highest value seen — standard total-fight lines are always
         // greater than any round-specific duplicate that may slip through. (ss_r1 is its own
@@ -2930,14 +2930,23 @@ function parsePrizePicksApiFighters(data) {
         // minutes-denominated line always wins.
         else if (stat.includes('fight time') || stat.includes('fighttime') || stat.includes('fight duration'))
             lineType = 'ft';
+        // 545b: Control Time. PP posts it with both More and Less (Pick6 is More-only), but
+        // it was never parsed, so no PP CTRL line reached the analyzer or the archive.
+        else if (stat.includes('control'))
+            lineType = 'ctrl';
         else if (isKd)
             lineType = 'kd';
         else if (stat.includes('fantasy score') || stat.includes('fantasy points'))
             lineType = 'fp';
         if (!lineType)
             continue;
-        const line = parseFloat(String(attrs.line_score ?? ''));
+        let line = parseFloat(String(attrs.line_score ?? ''));
         if (!Number.isFinite(line) || line < 0)
+            continue;
+        // Control is stored in minutes (like Pick6); a seconds-denominated line is converted.
+        if (lineType === 'ctrl' && (stat.includes('sec') || line > 25))
+            line = line / 60;
+        if (lineType === 'ctrl' && line > 25)
             continue;
         // Knockdown lines are tightly bounded (0.5, occasionally 1.5) — reject anything else.
         if (lineType === 'kd' && line >= 5)
@@ -2986,7 +2995,7 @@ function parsePrizePicksApiFighters(data) {
             upsert(name, lineType, line, opponent);
         }
     }
-    return Object.values(fighters).filter((f) => f.line_fp != null || f.line_ss != null || f.line_ss_r1 != null || f.line_ss_body != null || f.line_ss_leg != null || f.line_td != null || f.line_ft != null || f.line_kd != null);
+    return Object.values(fighters).filter((f) => f.line_fp != null || f.line_ss != null || f.line_ss_r1 != null || f.line_ss_body != null || f.line_ss_leg != null || f.line_td != null || f.line_ft != null || f.line_ctrl != null || f.line_kd != null);
 }
 /**
  * Reconcile REMOVALS for a platform whose scrape is a single authoritative snapshot.
