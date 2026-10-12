@@ -49994,6 +49994,218 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .style-matchup-chip.cb-chip { margin-left: 4px; font-size: 9px; padding: 1px 6px; background: rgba(240,180,40,0.10); color: var(--amber, #f0b428); border: 1px solid rgba(240,180,40,0.35); text-shadow: 0 0 6px rgba(240,180,40,0.35); }
 .style-matchup-chip.cb-chip.long { background: rgba(99,179,237,0.12); color: #7cc4f5; border-color: rgba(99,179,237,0.45); text-shadow: 0 0 6px rgba(99,179,237,0.45); }
 .style-matchup-chip.cb-chip.ko { background: rgba(240,90,90,0.10); color: #f07a7a; border-color: rgba(240,90,90,0.4); text-shadow: 0 0 6px rgba(240,90,90,0.35); }
+/* === GLOW-UP 544e · career trend timeline =====================================
+   One band per fighter in the open fight view (buildCareerTrendHtml). The
+   Report Card language: faint grid, lit-line label, glass with a lit top edge,
+   side-coloured chips, segmented glowing meters, slim lit tags. Bars are glass
+   capsules: a bright cap, a specular streak down the left, a soft reflection
+   under the lit floor. Nothing darker, no milky fills. Motion: bars rise in
+   when the card opens, a slow light runs the panel's top edge, the selected
+   fight gets a light beam. All motion stops under reduced motion. */
+.ct-wrap {
+  grid-column: 1 / -1;
+  min-width: 0;
+  --ct-edge: rgba(150, 205, 255, 0.24);
+  --ct-ink: #eaf3ff;
+  --ct-dim: rgba(190, 212, 245, 0.62);
+  position: relative;
+  margin: 6px 0 14px;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--ct-edge);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(120, 200, 255, 0.10) 0%, rgba(120, 200, 255, 0.025) 34%, rgba(10, 18, 36, 0) 60%),
+    linear-gradient(rgba(140, 190, 255, 0.055) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(140, 190, 255, 0.055) 1px, transparent 1px) 0 0 / 22px 22px,
+    rgba(14, 24, 46, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.02),
+    0 10px 30px -18px rgba(60, 170, 255, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  isolation: isolate;
+}
+/* lit top edge with a light that runs along it */
+.ct-wrap::before {
+  content: '';
+  position: absolute; left: 14px; right: 14px; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(143, 228, 255, 0.95), transparent);
+  box-shadow: 0 0 10px rgba(143, 228, 255, 0.8);
+  pointer-events: none;
+}
+.ct-wrap::after {
+  content: '';
+  position: absolute; top: 0; left: 0; width: 28%; height: 1px;
+  background: linear-gradient(90deg, transparent, #ffffff, transparent);
+  box-shadow: 0 0 12px #bff1ff;
+  pointer-events: none;
+  animation: ct-run 7s linear infinite;
+}
+@keyframes ct-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(460%); } }
+/* HUD corner brackets */
+.ct-plot { position: relative; margin-top: 8px; }
+.ct-plot::before, .ct-plot::after {
+  content: ''; position: absolute; width: 10px; height: 10px; pointer-events: none;
+  border-color: rgba(143, 228, 255, 0.55); border-style: solid;
+}
+.ct-plot::before { left: -4px; top: -4px; border-width: 1px 0 0 1px; border-radius: 3px 0 0 0; }
+.ct-plot::after  { right: -4px; bottom: -4px; border-width: 0 1px 1px 0; border-radius: 0 0 3px 0; }
+
+.ct-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ct-title {
+  font: 800 10.5px/1 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 0.22em; color: #8fe4ff;
+  text-shadow: 0 0 10px rgba(143, 228, 255, 0.7);
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.ct-title::before { content: ''; width: 16px; height: 1px; background: #8fe4ff; box-shadow: 0 0 8px #8fe4ff; }
+.ct-rec {
+  font: 700 10px/1 'JetBrains Mono', ui-monospace, monospace;
+  padding: 3px 8px; border-radius: 999px;
+  color: #fff3d6; border: 1px solid rgba(248, 198, 74, 0.5);
+  background: rgba(248, 198, 74, 0.08);
+  box-shadow: 0 0 10px -3px rgba(248, 198, 74, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.ct-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.ct-stat {
+  --sc: #56c3ff;
+  display: inline-flex; align-items: baseline; gap: 5px;
+  padding: 3px 9px 3px 7px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--sc) 60%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sc) 16%, transparent), color-mix(in srgb, var(--sc) 5%, transparent));
+  box-shadow: 0 0 12px -4px var(--sc), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  font: 600 10.5px/1.1 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--ct-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ct-stat.ct-ss { --sc: #2cd4d0; } .ct-stat.ct-fp { --sc: #56c3ff; } .ct-stat.ct-td { --sc: #f2b23a; }
+.ct-stat i { font-style: normal; font-weight: 800; color: var(--sc); text-shadow: 0 0 8px var(--sc); letter-spacing: 0.06em; }
+.ct-stat b { font-size: 12px; color: #fff; }
+.ct-stat em { font-style: normal; font-size: 8.5px; color: var(--ct-dim); letter-spacing: 0.1em; }
+.ct-stat u { text-decoration: none; color: var(--ct-ink); opacity: 0.9; }
+.ct-stat s {
+  text-decoration: none; font-size: 9.5px; padding: 1px 5px; border-radius: 4px;
+  color: #ffe08a; background: rgba(248, 198, 74, 0.12); border: 1px solid rgba(248, 198, 74, 0.4);
+}
+.ct-toggle {
+  font: 700 9.5px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.14em;
+  padding: 4px 9px; border-radius: 6px; cursor: pointer;
+  color: rgba(210, 230, 255, 0.85); background: rgba(160, 200, 255, 0.06);
+  border: 1px solid rgba(160, 200, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.ct-toggle:hover { color: #fff; border-color: rgba(143, 228, 255, 0.7); box-shadow: 0 0 12px -3px rgba(143, 228, 255, 0.8); }
+
+.ct-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ct-svg text { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.ct-ceil { stroke: rgba(160, 200, 255, 0.10); stroke-dasharray: 2 5; }
+.ct-mid  { stroke: rgba(160, 200, 255, 0.06); }
+.ct-floor { stroke-width: 1.2; stroke-opacity: 0.75; filter: drop-shadow(0 0 3px rgba(143, 228, 255, 0.55)); }
+.ct-tag rect { fill: color-mix(in srgb, currentColor 14%, transparent); stroke: currentColor; stroke-opacity: 0.7; filter: drop-shadow(0 0 4px currentColor); }
+.ct-tag text { fill: currentColor; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
+.ct-max { fill: rgba(190, 212, 245, 0.55); font-size: 8.5px; }
+
+.ct-col { cursor: pointer; outline: none; }
+.ct-beam { opacity: 0; transition: opacity 0.18s; }
+.ct-col:hover .ct-beam, .ct-col:focus-visible .ct-beam { opacity: 0.7; }
+.ct-col.sel .ct-beam { opacity: 1; stroke: rgba(143, 228, 255, 0.45); stroke-width: 1; }
+.ct-bar { transform-box: fill-box; }
+.ct-body { filter: drop-shadow(0 0 2px var(--bc)); }
+.ct-col.tough .ct-body { filter: drop-shadow(0 0 5px var(--bc)) drop-shadow(0 0 1px #fff); }
+.ct-cap { filter: drop-shadow(0 0 3px #fff); }
+.ct-gloss { mix-blend-mode: screen; }
+.ct-refl { opacity: 0.9; }
+.ct-col:hover .ct-body, .ct-col.sel .ct-body { filter: drop-shadow(0 0 7px var(--bc)) drop-shadow(0 0 1px #fff); }
+.ct-zero { opacity: 0.5; }
+.ct-line { stroke: #f8c64a; stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(248, 198, 74, 0.95)); }
+.ct-line.now { stroke-dasharray: 3 2; }
+.ct-holo { stroke-width: 1; stroke-dasharray: 3 2; stroke-opacity: 0.9; filter: drop-shadow(0 0 4px rgba(190, 240, 255, 0.7)); }
+.ct-avg { fill: none; stroke: var(--ac); stroke-width: 1.5; stroke-opacity: 0.85; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--ac)); pointer-events: none; }
+.ct-avg-end { fill: #fff; filter: drop-shadow(0 0 4px var(--ac)); pointer-events: none; }
+
+.ct-chip rect { stroke-width: 1; }
+.ct-chip text { font-size: 8.5px; font-weight: 800; letter-spacing: 0.04em; }
+.ct-chip.w rect { fill: rgba(38, 208, 124, 0.16); stroke: rgba(80, 235, 160, 0.75); filter: drop-shadow(0 0 3px rgba(38, 208, 124, 0.7)); }
+.ct-chip.w text { fill: #8ff0c0; }
+.ct-chip.l rect { fill: rgba(255, 58, 96, 0.14); stroke: rgba(255, 110, 140, 0.75); filter: drop-shadow(0 0 3px rgba(255, 58, 96, 0.65)); }
+.ct-chip.l text { fill: #ff9fb2; }
+.ct-chip.nc rect { fill: rgba(180, 200, 230, 0.10); stroke: rgba(190, 212, 245, 0.5); }
+.ct-chip.nc text { fill: rgba(220, 230, 250, 0.85); }
+.ct-chip.next rect { fill: rgba(143, 228, 255, 0.10); stroke: rgba(143, 228, 255, 0.85); filter: drop-shadow(0 0 4px rgba(143, 228, 255, 0.8)); }
+.ct-chip.next text { fill: #dff7ff; }
+.ct-seg { fill: rgba(190, 212, 245, 0.16); }
+.ct-seg.unk { fill: none; stroke: rgba(190, 212, 245, 0.35); stroke-width: 0.6; stroke-dasharray: 1 1; }
+.ct-seg.on.t1 { fill: rgba(150, 190, 255, 0.85); filter: drop-shadow(0 0 2px rgba(120, 170, 255, 0.8)); }
+.ct-seg.on.t2 { fill: #8fe4ff; filter: drop-shadow(0 0 2px #8fe4ff); }
+.ct-seg.on.t3 { fill: #f8c64a; filter: drop-shadow(0 0 3px #f8c64a); }
+.ct-year { fill: rgba(190, 212, 245, 0.6); font-size: 8.5px; letter-spacing: 0.06em; }
+
+/* readout: a glass row with a lit top edge and a heat stripe */
+.ct-read {
+  position: relative;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  margin-top: 6px; padding: 8px 12px 8px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(160, 200, 255, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  font: 600 11px/1.3 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--ct-ink);
+  font-variant-numeric: tabular-nums;
+}
+.ct-read::before {
+  content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 2px;
+  background: #8fe4ff; box-shadow: 0 0 10px #8fe4ff;
+}
+.ct-read.w::before { background: #26d07c; box-shadow: 0 0 10px #26d07c; }
+.ct-read.l::before { background: #ff3a60; box-shadow: 0 0 10px #ff3a60; }
+.ct-r-when { color: var(--ct-dim); font-size: 10px; letter-spacing: 0.08em; }
+.ct-r-opp { color: #fff; font-weight: 700; font-family: 'Sora', system-ui, sans-serif; font-size: 12px; }
+.ct-r-rec { font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(190, 212, 245, 0.35); color: rgba(220, 232, 252, 0.85); }
+.ct-r-rec.t3 { color: #ffe08a; border-color: rgba(248, 198, 74, 0.6); box-shadow: 0 0 10px -3px rgba(248, 198, 74, 0.7); }
+.ct-r-rec.t2 { color: #bff1ff; border-color: rgba(143, 228, 255, 0.55); }
+.ct-r-res { font-size: 10.5px; }
+.ct-read.w .ct-r-res { color: #8ff0c0; text-shadow: 0 0 8px rgba(38, 208, 124, 0.6); }
+.ct-read.l .ct-r-res { color: #ff9fb2; text-shadow: 0 0 8px rgba(255, 58, 96, 0.5); }
+.ct-r-stat { --sc: #56c3ff; display: inline-flex; align-items: baseline; gap: 4px; }
+.ct-r-stat.ct-ss { --sc: #2cd4d0; } .ct-r-stat.ct-fp { --sc: #56c3ff; } .ct-r-stat.ct-td { --sc: #f2b23a; }
+.ct-r-stat i { font-style: normal; font-weight: 800; color: var(--sc); text-shadow: 0 0 6px var(--sc); }
+.ct-r-stat b { color: #fff; font-size: 12px; }
+.ct-r-stat em { font-style: normal; font-size: 9.5px; color: rgba(255, 224, 138, 0.85); }
+.ct-r-stat.ov em { color: #8ff0c0; } .ct-r-stat.un em { color: #ff9fb2; }
+.ct-r-note { margin-left: auto; font-size: 9.5px; color: var(--ct-dim); letter-spacing: 0.08em; }
+
+.ct-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 7px; font: 600 9.5px/1.2 'JetBrains Mono', ui-monospace, monospace; color: var(--ct-dim); letter-spacing: 0.04em; }
+.ct-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ct-legend i { display: inline-block; }
+.ct-legend .lg-line { width: 14px; height: 2px; background: #f8c64a; box-shadow: 0 0 6px #f8c64a; }
+.ct-legend .lg-avg { width: 14px; height: 2px; background: #d6f1ff; box-shadow: 0 0 6px #8fe4ff; }
+.ct-legend .lg-seg { width: 16px; height: 3px; background: linear-gradient(90deg, #f8c64a 0 30%, transparent 30% 35%, #f8c64a 35% 65%, transparent 65% 70%, #f8c64a 70%); box-shadow: 0 0 5px #f8c64a; }
+.ct-legend .lg-next { width: 9px; height: 11px; border: 1px dashed #d6f1ff; border-radius: 2px; box-shadow: 0 0 5px rgba(190, 240, 255, 0.6); }
+.ct-legend .ct-scale { margin-left: auto; opacity: 0.8; }
+
+/* bars rise in when the card opens */
+@media (prefers-reduced-motion: no-preference) {
+  .ct-wrap:not(.ct-settled) .ct-bar { animation: ct-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--d, 0s); transform-origin: 50% 100%; }
+  .ct-wrap:not(.ct-settled) .ct-avg { stroke-dasharray: 2000; animation: ct-draw 1.4s ease-out 0.35s both; }
+  .ct-holo { animation: ct-holo 2.6s ease-in-out infinite; }
+  .ct-col.sel .ct-beam { animation: ct-beam 2.4s ease-in-out infinite; }
+}
+@keyframes ct-rise { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes ct-draw { from { stroke-dashoffset: 2000; } to { stroke-dashoffset: 0; } }
+@keyframes ct-holo { 50% { opacity: 0.5; } }
+@keyframes ct-beam { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) {
+  .ct-wrap::after { animation: none; display: none; }
+}
+/* Phone site: each open card is a narrow column, so the plot keeps its
+   laptop size and scrolls sideways, starting at the newest fight. */
+.is-phone-web .ct-plot { overflow-x: auto; direction: rtl; -webkit-overflow-scrolling: touch; }
+.is-phone-web .ct-svg { direction: ltr; min-width: 560px; }
+.is-phone-web .ct-chips { margin-left: 0; }
+.is-phone-web .ct-legend .ct-scale { margin-left: 0; }
 </style>
 </head>
 <body>
