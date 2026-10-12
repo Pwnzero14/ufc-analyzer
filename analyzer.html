@@ -50302,6 +50302,196 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .ct-phone .ct-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; margin-top: 6px; font-size: 8.5px; letter-spacing: 0; }
 .ct-phone .ct-legend span { gap: 4px; white-space: nowrap; }
 .ct-phone .ct-legend .lg-mark, .ct-phone .ct-legend .lg-line { width: 10px; }
+/* === GLOW-UP 544g · Rule Scoreboard ==========================================
+   The Archive's first section: each rule shipped in the 10-12 week (v62, v63,
+   v64) graded live on settled cards against the record it was built on. Drawn
+   in the history-card language (GLOW-UP 469 / 544e): navy glass, a blue-to-
+   amber top bar with a light on it, corner brackets, a dot matrix, gold for
+   the promise, blue chrome for the live number. The status colours the card's
+   heat stripe, its chip, its meter and its verdict line: blue ON TRACK, gold
+   BEHIND, red FAILING, slate EARLY / WAITING. Hit and miss dots use the
+   Archive's own green and red. Motion stops under reduced motion. */
+.rsb { --rsb-blue: #56c3ff; --rsb-gold: #f8c64a; --rsb-ink: #f4f7ff; --rsb-dim: #99a8c8; --rsb-faint: #5c6d92; padding: 2px 2px 4px; }
+.rsb-intro {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 11.5px; line-height: 1.45; color: rgba(200, 220, 255, 0.78);
+  margin: 2px 2px 12px;
+}
+.rsb-intro b { color: #eef6ff; }
+.rsb-live {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--rsb-blue); box-shadow: 0 0 9px var(--rsb-blue);
+  animation: rsb-blink 2.4s ease-in-out infinite;
+}
+@keyframes rsb-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.rsb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1100px) { .rsb-grid { grid-template-columns: 1fr; } }
+
+.rsb-card {
+  --st: var(--rsb-faint);
+  --st-rgb: 92, 109, 146;
+  position: relative; min-width: 0;
+  padding: 13px 15px 11px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(86, 195, 255, 0.16);
+  background:
+    linear-gradient(rgba(86, 195, 255, 0.9), rgba(86, 195, 255, 0.9)) top 7px right 7px / 12px 1.5px no-repeat,
+    linear-gradient(rgba(86, 195, 255, 0.9), rgba(86, 195, 255, 0.9)) top 7px right 7px / 1.5px 12px no-repeat,
+    linear-gradient(rgba(255, 170, 60, 0.85), rgba(255, 170, 60, 0.85)) bottom 7px right 7px / 12px 1.5px no-repeat,
+    linear-gradient(rgba(255, 170, 60, 0.85), rgba(255, 170, 60, 0.85)) bottom 7px right 7px / 1.5px 12px no-repeat,
+    radial-gradient(rgba(86, 195, 255, 0.09) 1px, transparent 1.2px) 0 0 / 14px 14px,
+    radial-gradient(80% 60% at 0% 0%, rgba(var(--st-rgb), 0.12), transparent 60%),
+    radial-gradient(90% 50% at 100% 0%, rgba(255, 170, 60, 0.06), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.012) 40%, rgba(255, 255, 255, 0.025)),
+    var(--bg2, #0d1221);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 30px -18px rgba(0, 0, 0, 0.8);
+  overflow: hidden; isolation: isolate;
+}
+.rsb-card.st-on     { --st: var(--rsb-blue); --st-rgb: 86, 195, 255; }
+.rsb-card.st-behind { --st: var(--rsb-gold); --st-rgb: 248, 198, 74; }
+.rsb-card.st-fail   { --st: #ff5b78;         --st-rgb: 255, 91, 120; }
+.rsb-card.st-early  { --st: var(--rsb-dim);  --st-rgb: 153, 168, 200; }
+/* the blue-to-amber top bar, with a light running it */
+.rsb-card::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: linear-gradient(90deg, rgba(86, 195, 255, 0.75) 0%, rgba(86, 195, 255, 0.18) 45%, rgba(255, 138, 61, 0.18) 55%, rgba(255, 138, 61, 0.75) 100%);
+  box-shadow: 0 0 10px rgba(86, 195, 255, 0.35);
+  pointer-events: none;
+}
+/* the status heat stripe down the left edge */
+.rsb-card::after {
+  content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--st); box-shadow: 0 0 12px rgba(var(--st-rgb), 0.8);
+  pointer-events: none;
+}
+
+.rsb-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.rsb-ver {
+  flex: none;
+  font: 800 10.5px/1 'JetBrains Mono', ui-monospace, monospace;
+  padding: 4px 7px;
+  color: #ffe9b0; border: 1px solid rgba(248, 198, 74, 0.55);
+  background: linear-gradient(180deg, rgba(248, 198, 74, 0.16), rgba(248, 198, 74, 0.04));
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  text-shadow: 0 0 8px rgba(248, 198, 74, 0.55);
+}
+.rsb-title {
+  min-width: 0; flex: 1;
+  font: 800 12px/1.2 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 0.06em; text-transform: uppercase; color: #eef6ff;
+  text-shadow: 0 0 10px rgba(86, 195, 255, 0.3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rsb-status {
+  flex: none;
+  font: 800 9.5px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.14em;
+  padding: 4px 8px;
+  color: var(--st); border: 1px solid rgba(var(--st-rgb), 0.6);
+  background: linear-gradient(180deg, rgba(var(--st-rgb), 0.18), rgba(var(--st-rgb), 0.05));
+  box-shadow: 0 0 12px -3px rgba(var(--st-rgb), 0.7);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  text-shadow: 0 0 8px rgba(var(--st-rgb), 0.6);
+}
+.rsb-card.st-wait .rsb-status { color: var(--rsb-dim); border-color: rgba(153, 168, 200, 0.35); box-shadow: none; text-shadow: none; }
+.rsb-what { margin: 6px 0 0; font-size: 11px; line-height: 1.4; color: var(--rsb-dim); }
+
+.rsb-main { display: flex; align-items: flex-end; gap: 16px; margin: 10px 0 2px; }
+.rsb-big { flex: none; display: flex; flex-direction: column; min-width: 118px; max-width: 46%; }
+.rsb-big b {
+  font: 800 32px/1 'JetBrains Mono', ui-monospace, monospace; color: #fff;
+  text-shadow: 0 0 16px rgba(var(--st-rgb), 0.75), 0 0 2px rgba(255, 255, 255, 0.6);
+}
+.rsb-big b i { font-style: normal; font-size: 14px; margin-left: 2px; color: var(--st); }
+.rsb-big b.is-none { color: rgba(200, 220, 255, 0.35); text-shadow: none; }
+.rsb-big em { font-style: normal; font-size: 10.5px; line-height: 1.35; color: var(--rsb-dim); margin-top: 4px; }
+
+.rsb-meter { position: relative; flex: 1; min-width: 0; height: 40px; }
+.rsb-track {
+  position: absolute; left: 0; right: 0; bottom: 14px; height: 7px; border-radius: 1px;
+  background: rgba(255, 255, 255, 0.07);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+          mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+  overflow: hidden;
+}
+.rsb-track i {
+  display: block; height: 100%;
+  background: linear-gradient(90deg, rgba(var(--st-rgb), 0.55), var(--st));
+  box-shadow: 0 0 10px rgba(var(--st-rgb), 0.9);
+  transform-origin: left center;
+  animation: rsb-fill 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
+}
+@keyframes rsb-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.rsb-tick { position: absolute; bottom: 11px; width: 0; height: 13px; }
+.rsb-tick::before { content: ''; position: absolute; left: -1px; bottom: 0; width: 2px; height: 13px; border-radius: 1px; }
+.rsb-tick em {
+  position: absolute; bottom: 15px; left: 0; transform: translateX(-50%);
+  font: 700 9px/1 'JetBrains Mono', ui-monospace, monospace; font-style: normal; white-space: nowrap;
+}
+.rsb-tick.is-floor::before { background: rgba(230, 238, 255, 0.55); }
+.rsb-tick.is-floor em { bottom: auto; top: 15px; color: rgba(200, 220, 255, 0.6); }
+.rsb-tick.is-promise::before { background: var(--rsb-gold); box-shadow: 0 0 8px rgba(248, 198, 74, 0.9); }
+.rsb-tick.is-promise em { color: #ffe08a; text-shadow: 0 0 8px rgba(248, 198, 74, 0.6); }
+
+.rsb-rows { display: flex; flex-direction: column; gap: 5px; margin-top: 9px; }
+.rsb-row {
+  display: grid; grid-template-columns: 112px auto 1fr; align-items: baseline; gap: 10px;
+  padding: 6px 10px; border-radius: 7px;
+  border: 1px solid rgba(160, 200, 255, 0.1);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  box-shadow: inset 0 1px 0 rgba(160, 210, 255, 0.14);
+}
+.rsb-k { font: 800 9.5px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.12em; color: rgba(200, 220, 255, 0.7); }
+.rsb-v { font-size: 11.5px; color: var(--rsb-dim); white-space: nowrap; }
+.rsb-v b { font: 800 13px/1 'JetBrains Mono', ui-monospace, monospace; color: #eef6ff; }
+.rsb-v b.is-gold { color: #ffe08a; text-shadow: 0 0 10px rgba(248, 198, 74, 0.55); }
+.rsb-v b.is-live { color: #dff3ff; text-shadow: 0 0 10px rgba(86, 195, 255, 0.7); }
+.rsb-v em { font-style: normal; font-size: 10px; color: var(--rsb-faint); margin-left: 2px; }
+.rsb-arrow { color: var(--rsb-blue); margin: 0 3px; }
+.rsb-note { font-size: 10.5px; line-height: 1.35; color: var(--rsb-faint); text-align: right; min-width: 0; }
+
+.rsb-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; min-height: 22px; align-items: center; }
+.rsb-card-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 8px; font-size: 10px; color: var(--rsb-dim);
+  border: 1px solid rgba(86, 195, 255, 0.22); background: rgba(86, 195, 255, 0.05);
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+.rsb-card-chip.is-mid { border-color: rgba(248, 198, 74, 0.35); background: rgba(248, 198, 74, 0.05); }
+.rsb-card-chip.is-low { border-color: rgba(255, 91, 120, 0.4); background: rgba(255, 91, 120, 0.05); }
+.rsb-card-chip b { font: 800 9.5px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; color: #eef6ff; }
+.rsb-card-chip em { font: 700 10px/1 'JetBrains Mono', ui-monospace, monospace; font-style: normal; color: #eef6ff; }
+.rsb-dots { display: inline-flex; gap: 2px; align-items: center; }
+.rsb-dots i { width: 6px; height: 6px; border-radius: 50%; }
+.rsb-dots i.is-hit { background: #20df8f; box-shadow: 0 0 6px rgba(32, 223, 143, 0.8); }
+.rsb-dots i.is-miss { border: 1.5px solid #ff5b78; box-sizing: border-box; }
+.rsb-dots s { text-decoration: none; font-size: 9px; color: var(--rsb-faint); margin-left: 2px; }
+.rsb-card-empty {
+  font: 700 9.5px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--rsb-faint); padding: 5px 9px; border: 1px dashed rgba(92, 109, 146, 0.45); border-radius: 4px;
+}
+.rsb-verdict {
+  position: relative; margin-top: 9px; padding: 6px 10px 0 14px;
+  border-top: 1px solid rgba(var(--st-rgb), 0.28);
+  font-size: 11.5px; font-weight: 600; color: #eef6ff;
+}
+.rsb-verdict::before {
+  content: ''; position: absolute; left: 1px; top: 11px; width: 6px; height: 6px; transform: rotate(45deg);
+  background: var(--st); box-shadow: 0 0 8px rgba(var(--st-rgb), 0.9);
+}
+.rsb-card.st-wait .rsb-verdict, .rsb-card.st-early .rsb-verdict { color: rgba(200, 220, 255, 0.78); font-weight: 500; }
+
+@media (max-width: 760px) {
+  .rsb-grid { grid-template-columns: 1fr; }
+  .rsb-card { padding: 12px 11px 10px 14px; }
+  .rsb-title { font-size: 11px; white-space: normal; }
+  .rsb-big { min-width: 96px; }
+  .rsb-big b { font-size: 27px; }
+  .rsb-row { grid-template-columns: 1fr auto; gap: 4px 8px; }
+  .rsb-note { grid-column: 1 / -1; text-align: left; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rsb-live, .rsb-track i { animation: none !important; }
+}
 </style>
 </head>
 <body>

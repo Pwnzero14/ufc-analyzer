@@ -10,6 +10,9 @@ import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, e
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
 import { detectStreak, calcWeightedAvgFP, calcFPStats, calcPerRoundFP, } from './analyzer/analytics-helpers.js';
+/** The side each rule flips TO. A later pass (weight-miss) can flip a lean back; the
+ *  snapshot only keeps the tag while the lean still sits on the rule's side. */
+const MODEL_RULE_SIDE = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under' };
 function createEmptyLean(verdict = '') {
     return { lean: 'none', conf: 0, reasons: [], verdict };
 }
@@ -510,7 +513,7 @@ async function persistPlacedParlay(legs, stake, payout, sameFight) {
         const sig = sigOf(legs);
         if (list.some(p => sigOf(p.legs || []) === sig))
             return 'dup';
-        const rec = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, placedAt: Date.now(), legs };
+        const rec = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, placedAt: Date.now(), legs, modelVersion: MODEL_VERSION };
         if (Number.isFinite(Number(stake)) && Number(stake) > 0)
             rec.stake = Number(stake);
         if (Number.isFinite(Number(payout)) && Number(payout) > 0)
@@ -6088,6 +6091,7 @@ function calcLean(name, db, line_p6, line_ud, line_pp, line_betr, moneyline, opp
         memoryNote: confidenceModel.memoryNote,
         mlGuardDelta: v62Flip ? 0 : confidenceModel.mlGuardDelta,
         mlGuardNote: v62Flip ? null : confidenceModel.mlGuardNote,
+        rule: v62Flip ? 'v62' : undefined,
         rivalryModels: rivalry.models,
         rivalrySummary: rivalry.summary,
         rivalryDissent: rivalry.dissentSummary,
@@ -6414,9 +6418,11 @@ function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], money
     // 72 cut was chosen on all 24 cards. Favourites (ML <= -120) keep their over: a win
     // carries volume, and their flipped unders hit only 15/33. Not a removal: the
     // fighter keeps an SS pick, on the side that has been winning.
+    let ssRule;
     if (lean === 'over' && conf < 72 && !(moneyline != null && Number.isFinite(moneyline) && moneyline <= -120)) {
         lean = 'under';
         conf = 58;
+        ssRule = 'v64-ss';
         reasons.unshift({ icon: 'pos', text: `Under, not over: SS overs below 72 confidence on non-favourites have hit about 42% (n=282), so the under has hit 58%` });
     }
     // Show the EFFECTIVE projection (opp-adjusted, v6 duration-adjusted AND v37
@@ -6440,7 +6446,8 @@ function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], money
         verdict,
         avg: effectiveSS,
         line: line_ss,
-        type: 'ss'
+        type: 'ss',
+        rule: ssRule,
     };
 }
 // Round-1-only significant-strikes lean (PrizePicks + Underdog + DK Sportsbook).
@@ -7101,9 +7108,11 @@ function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], money
     // Every TD lean 66.8% -> 70.4% (primary line; 65.0% -> 68.0% at every book), the cut
     // chosen the same held out a card at a time. Overs at 63+ stay overs, so TD keeps
     // calling both sides.
+    let tdRule;
     if (lean === 'over' && conf < 63) {
         lean = 'under';
         conf = 60;
+        tdRule = 'v64-td';
         reasons.unshift({ icon: 'pos', text: `Under, not over: TD overs below 63 confidence have hit about 34% (n=29), so the under has hit 66%` });
     }
     // Effective projection = opp-adjusted AND v6 duration-adjusted, matching the reason text.
@@ -7124,7 +7133,8 @@ function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], money
         verdict,
         avg: effectiveTD,
         line: line_td,
-        type: 'td'
+        type: 'td',
+        rule: tdRule,
     };
 }
 // American odds → implied probability (includes vig).
@@ -14550,7 +14560,8 @@ async function persistAiLeanSnapshot(fighters) {
                     const l = leanForStat(f, st);
                     if (!l || !l.lean || (l.lean === 'none' && !(l.conf > 0)))
                         return [];
-                    return [[st, { lean: l.lean, conf: l.conf || 0, line: getSourceActiveLine(f, st), platform: getSourceActivePlatformKey(f, st) }]];
+                    const rule = l.rule && MODEL_RULE_SIDE[l.rule] === l.lean ? l.rule : undefined;
+                    return [[st, { lean: l.lean, conf: l.conf || 0, line: getSourceActiveLine(f, st), platform: getSourceActivePlatformKey(f, st), ...(rule ? { rule } : {}) }]];
                 })),
             };
         })
@@ -14574,6 +14585,9 @@ async function persistAiLeanSnapshot(fighters) {
             event: eventName,
             eventDate: keyDate,
             capturedAt: new Date().toISOString(),
+            // GLOW-UP 544g — which model built these leans, so the Rule Scoreboard can split
+            // each stat's record into before and since a rule shipped.
+            modelVersion: MODEL_VERSION,
             totalLeans: picks.length,
             overCount: picks.filter((pick) => pick.lean === 'over').length,
             underCount: picks.filter((pick) => pick.lean === 'under').length,
@@ -20388,6 +20402,209 @@ function stuckBlockHtml(rows) {
     </div>`).join('')}
   </div>`;
 }
+const RULE_SCOREBOARD = [
+    { id: 'v64-ss', version: 64, stat: 'ss', title: 'Weak SS overs → under',
+        what: 'An SS over below 72 confidence on a non-favourite is called under',
+        promise: 58, promiseNote: 'the under hit 58% of 282 legs in the 24-card replay', replay: [54.4, 63.5], keepAt: 54, floor: 50 },
+    { id: 'v64-td', version: 64, stat: 'td', title: 'Weak TD overs → under',
+        what: 'A TD over below 63 confidence is called under',
+        promise: 66, promiseNote: 'the under hit 66% of 29 legs in the 24-card replay', replay: [65.0, 68.0], keepAt: 58, floor: 50 },
+    { id: 'v62', version: 62, stat: 'fp', title: 'FP unders on favourites → over',
+        what: 'An FP under on a −120 to −249 favourite below 62 confidence is called over',
+        promise: 79, promiseNote: 'the over hit 19 of 24 on the 14 cards it was built on', replay: [53.1, 58.4], keepAt: 65, floor: 50 },
+    { id: 'v63', version: 63, stat: null, title: 'Parlay legs priced at 56%',
+        what: 'Parlay Lab prices every leg 55–57%; v55 priced them about 52%',
+        promise: 56, promiseNote: 'legs should hit about the price v63 puts on them', keepAt: 54, floor: 50 },
+];
+const RULE_MIN_LEGS = 10;
+const RSB_PROP_TYPES = {
+    ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'], kd: ['KD'], ko: ['KO'], sub: ['SUB'],
+};
+function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf) {
+    const nowTs = Date.now();
+    const norm = (n) => normalizeName(String(n || ''))?.toLowerCase() || '';
+    // The same grader dev/parlay_diag.js uses: the settled result for this fighter
+    // and stat on this card, PrizePicks FP on its own scoring, times in minutes.
+    const resultFor = (ek, fighter, stat, platform) => {
+        const f = norm(fighter);
+        const mine = rowsForEvent(ek).filter(r => !r.dismissed && norm(r.fighter) === f && Number.isFinite(Number(r.result)) && !(Date.parse(r.date) > nowTs));
+        const types = stat === 'fp' ? (platform === 'prizepicks' ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP']) : (RSB_PROP_TYPES[stat] || []);
+        for (const t of types) {
+            const m = mine.find(r => String(r.propType) === t);
+            if (m) {
+                const v = Number(m.result);
+                return (t === 'FightTime' || t === 'Control') && v > 25 ? v / 60 : v;
+            }
+        }
+        return null;
+    };
+    const gradeLeg = (ek, fighter, stat, platform, side, line) => {
+        if (!Number.isFinite(line) || (side !== 'over' && side !== 'under'))
+            return null;
+        const res = resultFor(ek, fighter, stat, platform);
+        if (res == null || res === line)
+            return null;
+        return side === 'over' ? res > line : res < line;
+    };
+    const cardDate = (ek, fallback) => {
+        const d = rowsForEvent(ek).map(r => String(r.date || '').slice(0, 10)).filter(Boolean).sort().pop();
+        return d || fallback.slice(0, 10);
+    };
+    const graded = [];
+    const byEvent = new Map();
+    for (const s of snapshots) {
+        const ek = keyOf(String(s?.event || ''));
+        if (!ek)
+            continue;
+        (byEvent.get(ek) || byEvent.set(ek, []).get(ek)).push(s);
+    }
+    for (const [ek, snaps] of byEvent) {
+        snaps.sort((a, b) => String(b?.capturedAt || '').localeCompare(String(a?.capturedAt || '')));
+        const date = cardDate(ek, String(snaps[0]?.capturedAt || ''));
+        const seen = new Set();
+        for (const s of snaps) {
+            const version = Number.isFinite(Number(s?.modelVersion)) ? Number(s.modelVersion) : null;
+            for (const p of (s?.picks ?? [])) {
+                const fighter = norm(p?.fighter);
+                if (!fighter)
+                    continue;
+                const reads = p?.leans && typeof p.leans === 'object'
+                    ? Object.entries(p.leans)
+                    : [[String(p?.source || 'fp'), { lean: p?.lean, line: p?.activeLine, platform: p?.activePlatform }]];
+                for (const [stat, l] of reads) {
+                    if (stat !== 'fp' && stat !== 'ss' && stat !== 'td')
+                        continue;
+                    const k = `${fighter}|${stat}`;
+                    if (seen.has(k))
+                        continue;
+                    seen.add(k);
+                    const hit = gradeLeg(ek, fighter, stat, String(l?.platform || '').toLowerCase(), String(l?.lean || ''), finiteLineOrNaN(l?.line));
+                    if (hit == null)
+                        continue;
+                    graded.push({ ek, date, stat, version, rule: typeof l?.rule === 'string' ? l.rule : null, hit });
+                }
+            }
+        }
+    }
+    // Placed parlay legs, for v63. A voided slip never ran.
+    const parlayLegs = [];
+    for (const [ev, slips] of Object.entries(placed || {})) {
+        const ek = keyOf(ev);
+        if (!ek || !Array.isArray(slips))
+            continue;
+        const date = cardDate(ek, '');
+        for (const slip of slips) {
+            if (!slip || slip.voidedAt || !Array.isArray(slip.legs))
+                continue;
+            const version = Number.isFinite(Number(slip.modelVersion)) ? Number(slip.modelVersion) : null;
+            for (const leg of slip.legs) {
+                const hit = gradeLeg(ek, leg.fighter, String(leg.stat || ''), String(leg.book || '').toLowerCase(), String(leg.dir || '').toLowerCase(), finiteLineOrNaN(leg.line));
+                if (hit != null)
+                    parlayLegs.push({ ek, date, hit, version });
+            }
+        }
+    }
+    const pct = (h, n) => (n ? Math.round(h / n * 100) : 0);
+    const rec = (legs) => { const h = legs.filter(l => l.hit).length; return { h, n: legs.length, p: pct(h, legs.length) }; };
+    const shortDate = (d) => {
+        const t = Date.parse(d + 'T12:00:00Z');
+        return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : '—';
+    };
+    const cardsOf = (legs) => {
+        const m = new Map();
+        for (const l of legs)
+            (m.get(l.ek) || m.set(l.ek, { date: l.date, legs: [] }).get(l.ek)).legs.push(l);
+        return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
+    };
+    const STAT_LABEL = { fp: 'FP', ss: 'SS', td: 'TD' };
+    let onTrack = 0, behind = 0, failing = 0, waiting = 0;
+    let liveCards = 0;
+    const cards = RULE_SCOREBOARD.map((r) => {
+        const flipRule = r.stat != null;
+        const live = flipRule
+            ? graded.filter(g => g.rule === r.id)
+            : parlayLegs.filter(l => (l.version ?? 0) >= r.version);
+        const L = rec(live);
+        const perCard = cardsOf(live);
+        liveCards = Math.max(liveCards, perCard.length);
+        const status = L.n === 0 ? 'wait' : L.n < RULE_MIN_LEGS ? 'early' : L.p >= r.keepAt ? 'on' : L.p > r.floor || (!flipRule && L.p >= r.floor) ? 'behind' : 'fail';
+        if (status === 'on')
+            onTrack++;
+        else if (status === 'behind')
+            behind++;
+        else if (status === 'fail')
+            failing++;
+        else
+            waiting++;
+        const statusLabel = { wait: 'WAITING', early: 'EARLY', on: 'ON TRACK', behind: 'BEHIND', fail: 'FAILING' }[status];
+        const side = r.id === 'v62' ? 'over' : 'under';
+        const verdict = status === 'wait'
+            ? `Fills in after the first card built on v${r.version} settles.`
+            : status === 'early'
+                ? `Too few legs to call yet: ${L.n} of ${RULE_MIN_LEGS}.`
+                : flipRule
+                    ? status === 'on' ? `Keep: the ${side} is hitting close to what it promised.`
+                        : status === 'behind' ? `Watch: the ${side} still beats the side it replaced, but short of the promise.`
+                            : `Roll back? The side it replaced would have done as well or better.`
+                    : status === 'on' ? 'Keep: legs are hitting at or above the 56% price.'
+                        : status === 'behind' ? `Watch: legs are hitting under the 56% price; v55's lower price was closer.`
+                            : 'Roll back? Legs are hitting under 50%, below either price.';
+        const big = L.n
+            ? `<b>${L.p}<i>%</i></b><em>${L.h} of ${L.n} ${flipRule ? `flipped legs hit${L.n - L.h ? ` · the old side would have hit ${L.n - L.h}` : ''}` : 'placed legs hit'}</em>`
+            : `<b class="is-none">--<i>%</i></b><em>no settled ${flipRule ? 'flipped legs' : 'v63 slips'} yet</em>`;
+        const fillW = L.n ? L.p : 0;
+        const meter = `<div class="rsb-meter" title="0 to 100%. Gold tick: what it promised (${r.promise}%). White tick: ${flipRule ? 'the 50% line where the old side would win as often' : 'v55’s ~52% price'}.">
+        <div class="rsb-track"><i style="width:${fillW}%"></i></div>
+        <span class="rsb-tick is-floor" style="left:${flipRule ? 50 : 52}%"><em>${flipRule ? 'OLD SIDE 50' : 'v55 52'}</em></span>
+        <span class="rsb-tick is-promise" style="left:${r.promise}%"><em>${r.promise}</em></span>
+      </div>`;
+        let statRow = '';
+        if (flipRule && r.stat) {
+            const before = rec(graded.filter(g => g.stat === r.stat && (g.version ?? 0) < r.version));
+            const since = rec(graded.filter(g => g.stat === r.stat && (g.version ?? 0) >= r.version));
+            const beforeCards = new Set(graded.filter(g => g.stat === r.stat && (g.version ?? 0) < r.version).map(g => g.ek)).size;
+            statRow = `<div class="rsb-row" title="Every ${STAT_LABEL[r.stat]} lean the model made, flipped or not, graded at its own line. Before = snapshots taken before v${r.version} (live, ${beforeCards} cards kept in storage). Replay = the backtest the rule was built on.">
+          <span class="rsb-k">ALL ${STAT_LABEL[r.stat]} LEANS</span>
+          <span class="rsb-v">${before.n ? `<b>${before.p}%</b> before` : '— before'} <span class="rsb-arrow">→</span> ${since.n ? `<b class="is-live">${since.p}%</b> since <em>${since.h}/${since.n}</em>` : '— since'}</span>
+          <span class="rsb-note">replay ${r.replay[0].toFixed(1)}% → ${r.replay[1].toFixed(1)}%</span>
+        </div>`;
+        }
+        else {
+            const before = rec(parlayLegs.filter(l => (l.version ?? 0) < r.version));
+            statRow = `<div class="rsb-row" title="Placed parlay legs graded at the line you took. Before = slips placed before v63 (no model stamp).">
+          <span class="rsb-k">PLACED LEGS</span>
+          <span class="rsb-v">${before.n ? `<b>${before.p}%</b> before <em>${before.h}/${before.n}</em>` : '— before'} <span class="rsb-arrow">→</span> ${L.n ? `<b class="is-live">${L.p}%</b> since` : '— since'}</span>
+          <span class="rsb-note">price ~52% → 56%</span>
+        </div>`;
+        }
+        const strip = perCard.length
+            ? perCard.slice(-6).map(c => {
+                const cr = rec(c.legs);
+                const dots = c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('') + (c.legs.length > 14 ? `<s>+${c.legs.length - 14}</s>` : '');
+                return `<span class="rsb-card-chip ${cr.p >= r.keepAt ? 'is-on' : cr.p > r.floor ? 'is-mid' : 'is-low'}" title="${shortDate(c.date)}: ${cr.h} of ${cr.n} hit"><b>${shortDate(c.date)}</b><span class="rsb-dots">${dots}</span><em>${cr.h}/${cr.n}</em></span>`;
+            }).join('')
+            : `<span class="rsb-card-empty">Card by card, once v${r.version} legs settle</span>`;
+        return `<div class="rsb-card st-${status}">
+        <div class="rsb-top"><span class="rsb-ver">v${r.version}</span><span class="rsb-title">${r.title}</span><span class="rsb-status">${statusLabel}</span></div>
+        <div class="rsb-what">${r.what}.</div>
+        <div class="rsb-main"><div class="rsb-big">${big}</div>${meter}</div>
+        <div class="rsb-rows">
+          <div class="rsb-row"><span class="rsb-k">PROMISED</span><span class="rsb-v"><b class="is-gold">${r.promise}%</b></span><span class="rsb-note">${r.promiseNote}</span></div>
+          ${statRow}
+        </div>
+        <div class="rsb-strip">${strip}</div>
+        <div class="rsb-verdict">${verdict}</div>
+      </div>`;
+    });
+    const summary = waiting === RULE_SCOREBOARD.length
+        ? '4 rules · waiting for the first card built on them'
+        : [onTrack && `${onTrack} on track`, behind && `${behind} behind`, failing && `${failing} failing`, waiting && `${waiting} early`].filter(Boolean).join(' · ') + ` · ${liveCards} card${liveCards === 1 ? '' : 's'}`;
+    const html = `<div class="rsb">
+      <div class="rsb-intro"><span class="rsb-live"></span><span>This week's rules, graded live on each settled card against the record they were built on. A flip earns its keep when the side it calls beats the side it replaced, so <b>over 50%</b> means keep it.</span></div>
+      <div class="rsb-grid">${cards.join('')}</div>
+    </div>`;
+    return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
+}
 async function renderArchivePanel(container) {
     container.innerHTML = loadingSkeleton('Loading prop archive…');
     // PERF laps — window.__archivePerf after a render says where the skeleton time went.
@@ -22458,6 +22675,11 @@ async function renderArchivePanel(container) {
     // Every panel below wants one observation per fighter+stat, never one per day survived.
     const aiSnapsFinal = collapseSnapshotsByEvent(aiSnapshots, eventDedupeKey, 'latest');
     const aiSnapsFirst = collapseSnapshotsByEvent(aiSnapshots, eventDedupeKey, 'earliest');
+    const ruleBoard = (() => {
+        const raw = result[STORAGE_PARLAY_PLACED_KEY];
+        const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+        return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey);
+    })();
     // Returns { hits, total } for AI picks in a snapshot cross-referenced against archive rows for the same event.
     function computeAiAccuracy(snap, eventArchiveRows) {
         let hits = 0;
@@ -25131,6 +25353,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       </button>
       <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
+    ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${predictionsHtml}
     ${cSec('events', '', '', 'Per-Event Results', `${resolvedRows.length} resolved`, eventHtml, 'margin-bottom:12px')}
     ${cSec('ai-accuracy', '', '', 'AI Pick Accuracy by Stat Type', `<span style="font-size:10px;color:var(--text-muted)">lean direction correct (over + under)</span>`, statSummaryHtml, 'margin-bottom:12px')}
