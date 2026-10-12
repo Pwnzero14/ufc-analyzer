@@ -18057,6 +18057,7 @@ function snapshotLineHistory(): void {
   _lineHistory.forBetrEventDate = _currentBetrEventDate;
 
   let changed = false;
+  let archived = false;
   for (const fighter of allFighters) {
     for (const [stat, plats] of LINE_STAT_BY_STAT) {
       const platVals: Record<string, number> = {};
@@ -18067,6 +18068,9 @@ function snapshotLineHistory(): void {
       if (Object.keys(platVals).length === 0) continue;
 
       const key = lineHistoryKey(fighter.name, stat);
+      // Before the dedup below: the archive dedups per book on its own, and this
+      // way a fresh archive still picks up lines already sitting in history.
+      if (archiveLinePoint(eventKey, key, platVals, now)) archived = true;
       if (!_lineHistory.series[key]) _lineHistory.series[key] = [];
       const series = _lineHistory.series[key];
 
@@ -18092,7 +18096,118 @@ function snapshotLineHistory(): void {
     _lineHistory.updatedAt = now;
     void storageSet({ [STORAGE_LINE_HISTORY_KEY]: _lineHistory });
   }
+  if (archived) saveLineArchiveSoon();
 }
+
+// ── GLOW-UP 544 · line history kept across cards ─────────────────────────
+// line_history_v1 is wiped when a new card starts and pruned to 48h, so a card's
+// line movement only ever survived in that week's backups. This archive gets
+// every point snapshotLineHistory records, per card, and nothing prunes it except
+// the card cap. Compact on purpose: per fighter|stat, per book, only the moments
+// that book's number changed ([t, value]). The first entry is the opener the app
+// saw, the last is the close. Laptop-only (cloud sync skips it).
+const STORAGE_LINE_ARCHIVE_KEY = 'line_history_archive_v1';
+const LINE_ARCHIVE_MAX_CARDS = 80;
+interface LineArchiveCard {
+  label: string;
+  betrDate: string;
+  firstAt: number;
+  lastAt: number;
+  series: Record<string, Record<string, Array<[number, number]>>>;
+}
+let _lineArchive: { v: 1; cards: Record<string, LineArchiveCard> } = { v: 1, cards: {} };
+let _lineArchiveLoaded = false;
+let _lineArchiveSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function loadLineArchive(): Promise<void> {
+  const stored = await storageGet<Record<string, typeof _lineArchive | null>>([STORAGE_LINE_ARCHIVE_KEY]);
+  const data = stored[STORAGE_LINE_ARCHIVE_KEY];
+  if (data?.cards && typeof data.cards === 'object') _lineArchive = { v: 1, cards: data.cards };
+  _lineArchiveLoaded = true;
+}
+
+// Betr's event date is the one card signal that doesn't drift (see the reset rule
+// above loadOpeningLines); the event name is only a fallback until Betr loads.
+function lineArchiveCard(eventKey: string, now: number): LineArchiveCard {
+  const norm = normalizeEventKey(eventKey || '');
+  const dated = !!_currentBetrEventDate;
+  const id = dated ? `d:${_currentBetrEventDate}` : `n:${norm || 'unknown'}`;
+  let card = _lineArchive.cards[id];
+  if (!card) {
+    card = { label: eventKey, betrDate: _currentBetrEventDate, firstAt: now, lastAt: now, series: {} };
+    _lineArchive.cards[id] = card;
+    if (dated) {
+      // Points recorded before Betr loaded this week fold into the dated card.
+      for (const [oid, old] of Object.entries(_lineArchive.cards)) {
+        if (!oid.startsWith('n:') || now - old.lastAt > MAX_BASELINE_AGE_MS) continue;
+        for (const [sk, books] of Object.entries(old.series)) {
+          const dst = card.series[sk] || (card.series[sk] = {});
+          for (const [b, pts] of Object.entries(books)) dst[b] = [...pts, ...(dst[b] || [])];
+        }
+        card.firstAt = Math.min(card.firstAt, old.firstAt);
+        delete _lineArchive.cards[oid];
+      }
+    }
+    const ids = Object.keys(_lineArchive.cards);
+    if (ids.length > LINE_ARCHIVE_MAX_CARDS) {
+      ids.sort((a, b) => _lineArchive.cards[a].lastAt - _lineArchive.cards[b].lastAt);
+      for (const oid of ids.slice(0, ids.length - LINE_ARCHIVE_MAX_CARDS)) delete _lineArchive.cards[oid];
+    }
+  }
+  if (eventKey && eventKey !== 'unknown') card.label = eventKey;
+  return card;
+}
+
+function archiveLinePoint(eventKey: string, seriesKey: string, platVals: Record<string, number>, now: number): boolean {
+  if (!_lineArchiveLoaded) return false;
+  const card = lineArchiveCard(eventKey, now);
+  const books = card.series[seriesKey] || (card.series[seriesKey] = {});
+  let changed = false;
+  for (const [plat, val] of Object.entries(platVals)) {
+    const pts = books[plat] || (books[plat] = []);
+    const last = pts[pts.length - 1];
+    if (last && last[1] === val) continue;
+    pts.push([now, val]);
+    changed = true;
+  }
+  if (changed) card.lastAt = now;
+  return changed;
+}
+
+function saveLineArchiveSoon(): void {
+  if (_lineArchiveSaveTimer) return;
+  _lineArchiveSaveTimer = setTimeout(() => {
+    _lineArchiveSaveTimer = null;
+    void storageSet({ [STORAGE_LINE_ARCHIVE_KEY]: _lineArchive });
+  }, 2000);
+}
+
+// Console: lineArchive() lists kept cards; lineArchive('ufc 332') prints each
+// fighter's opener → close per book for the matching card.
+function lineArchive(match?: string): void {
+  const cards = Object.entries(_lineArchive.cards).sort((a, b) => b[1].lastAt - a[1].lastAt);
+  if (!match) {
+    console.table(cards.map(([id, c]) => ({
+      card: c.label, betrDate: c.betrDate || '-', series: Object.keys(c.series).length,
+      first: new Date(c.firstAt).toLocaleString(), last: new Date(c.lastAt).toLocaleString(), id,
+    })));
+    return;
+  }
+  const m = match.toLowerCase();
+  const hit = cards.find(([id, c]) => id.toLowerCase().includes(m) || c.label.toLowerCase().includes(m));
+  if (!hit) { console.log(`[lineArchive] no card matches "${match}"`); return; }
+  const rows: Array<Record<string, string | number>> = [];
+  for (const [sk, books] of Object.entries(hit[1].series)) {
+    const [name, stat] = sk.split('|');
+    for (const [book, pts] of Object.entries(books)) {
+      rows.push({ fighter: name, stat, book, open: pts[0][1], close: pts[pts.length - 1][1], moves: pts.length - 1 });
+    }
+  }
+  rows.sort((a, b) => String(a.fighter).localeCompare(String(b.fighter)) || String(a.stat).localeCompare(String(b.stat)));
+  console.log(`[lineArchive] ${hit[1].label}`);
+  console.table(rows);
+}
+(window as unknown as { lineArchive: typeof lineArchive }).lineArchive = lineArchive;
 
 function clearLineHistory(): void {
   _lineHistory = { eventKey: '', updatedAt: 0, forBetrEventDate: _currentBetrEventDate, series: {} };
@@ -34120,6 +34235,7 @@ async function loadData(): Promise<void> {
       await loadFpUnderBlocks();
       await loadOpeningLines();
       await loadLineHistory();
+      await loadLineArchive();
       await loadConfidenceMemoryEngine();
       const result = await storageGet<Record<string, any>>([...STORAGE_LINE_KEYS, STORAGE_ODDS_KEY, STORAGE_BETR_MANUAL_KEY, 'fighter_countries_dk_v1', 'fight_trueprob_dk_v1', 'fight_bethandle_dk_v1', 'fight_round_start_dk_v1', 'fight_distance_dk_v1', 'fight_time_of_finish_dk_v1', 'fight_total_rounds_dk_v1']);
       // Signature from the RAW storage values (before the betr manual-override

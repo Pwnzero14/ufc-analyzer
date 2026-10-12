@@ -19,6 +19,8 @@ const MIN_GAP_MIN = 15;
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
 const EXCLUDE = /api_key|token|secret|auth|cookie|jwt|password|^cloud_sync_/i;
+// Laptop-only data the phone never reads (GLOW-UP 544 line archive grows every card).
+const SKIP = /^line_history_archive_v1$/;
 let _configPromise = null;
 function loadConfig() {
     if (!_configPromise) {
@@ -59,7 +61,7 @@ async function push() {
     const all = await new Promise((res) => chrome.storage.local.get(null, (d) => res(d || {})));
     const storage = {};
     for (const [k, v] of Object.entries(all))
-        if (!EXCLUDE.test(k))
+        if (!EXCLUDE.test(k) && !SKIP.test(k))
             storage[k] = v;
     const exportedAt = new Date().toISOString();
     const body = await gzip(JSON.stringify({ __ufcBackup: true, version: 1, exportedAt, keyCount: Object.keys(storage).length, storage }));
