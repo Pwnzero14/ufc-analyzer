@@ -6126,7 +6126,24 @@ function calcLean(
     extremeValue.severity || 0,
     rivalry,
   );
-  const conf = confidenceModel.confidence;
+  let conf = confidenceModel.confidence;
+  let v62Flip = false;
+  // MODEL v62 — a weak FP UNDER on a favourite is the wrong side: call the OVER.
+  // Graded on every fighter's FP lean in the 2026-10-12 backup (262 leans, 14
+  // cards): UNDER on a favourite (-120..-249) below 62 confidence hit 5/24 (21%),
+  // so the OVER hit 19/24 (79%) — 4/6 in the first half of the season, 15/18 in
+  // the second, 10/12 since v52. Flipping lifts all FP leans 53.1% -> 58.4% and
+  // both sides improve. Held out a card at a time, a learned flip of the same
+  // cells won 60.3% vs 53.1%, better on 9 of 14 cards, and this cell was its
+  // biggest. Strong unders on favourites (70+) hit 6/10 and stay. Heavy-favourite
+  // and underdog cells are untouched (flips there were noise). Not a removal: the
+  // fighter keeps an FP pick, on the side that has been winning.
+  if (lean === 'under' && moneyline != null && Number.isFinite(moneyline) && moneyline <= -120 && moneyline > -250 && conf < 62) {
+    lean = 'over';
+    conf = 60;
+    v62Flip = true;
+    reasons.unshift({ icon: 'pos', text: `Over, not under: a weak FP under on a favourite (${moneyline}) has hit 5 of 24, so the over has hit 19 of 24; a win usually clears the line` });
+  }
   reasons.push({
     icon: lean === 'push' ? 'neu' : conf >= 74 ? 'pos' : conf < 58 ? 'neg' : 'neu',
     text: confidenceModel.summary,
@@ -6146,7 +6163,9 @@ function calcLean(
   // MODEL v32. Unshifted to the FRONT deliberately when it fires: it is the
   // reason the pick sits where it does, and reasonHeadline() reads reasons[0]
   // to build the verdict line.
-  if (confidenceModel.mlGuardNote) {
+  // v62: the v52 guard note describes the under it demoted; after the flip it
+  // would contradict the pick, so the flip's own reason leads instead.
+  if (confidenceModel.mlGuardNote && !v62Flip) {
     reasons.unshift({ icon: 'neg', text: confidenceModel.mlGuardNote });
   }
 
@@ -6196,8 +6215,8 @@ function calcLean(
     confidenceGrade: confidenceModel.grade,
     memoryDelta: confidenceModel.memoryDelta,
     memoryNote: confidenceModel.memoryNote,
-    mlGuardDelta: confidenceModel.mlGuardDelta,
-    mlGuardNote: confidenceModel.mlGuardNote,
+    mlGuardDelta: v62Flip ? 0 : confidenceModel.mlGuardDelta,
+    mlGuardNote: v62Flip ? null : confidenceModel.mlGuardNote,
     rivalryModels: rivalry.models,
     rivalrySummary: rivalry.summary,
     rivalryDissent: rivalry.dissentSummary,
