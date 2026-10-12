@@ -2045,6 +2045,522 @@ function comebackBadgeHtml(history) {
     }
     return chips.join('');
 }
+// ── GLOW-UP 544e · CAREER TREND TIMELINE ─────────────────────────────────────
+// Every UFC fight a fighter has, oldest to newest, as SS / FP / TD bars on
+// one fight axis, with the book line that night, a 3-fight average, how tough
+// the opponent was, and this card's projection and posted line at the end.
+// Display only: nothing here feeds a lean.
+//
+// Opponent toughness is the opponent's UFCStats record TODAY, not on the night
+// (UFCStats keeps no dated records). It comes from the A-Z fighter listing,
+// which carries W-L-D for every fighter, so one page per letter covers
+// everyone under it; pages are cached for 14 days in ufcstats_records_v1.
+// Past book lines come from prop_archive_v1 (rows with a line, matched to the
+// fight by date within 3 days). FP follows the history panels' scoring book,
+// and a PrizePicks FP line never draws on a Pick6/UD/Betr scale or back.
+const CT_RECORDS_KEY = 'ufcstats_records_v1';
+const CT_PAGE_TTL_MS = 14 * 86400000;
+const CT_DEFAULT_FIGHTS = 15;
+let _ctRecords = null;
+let _ctRecordsLoad = null;
+const _ctPageFetch = new Map();
+let _ctLines = null;
+let _ctLinesAt = 0;
+let _ctLinesLoad = null;
+const _ctBuilders = new Map();
+const _ctExpanded = new Set();
+const _ctSelected = new Map();
+function ctNorm(n) {
+    return String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .replace(/['’.]/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function ctFightTs(date) {
+    const t = Date.parse(String(date || '').replace(/\./g, ''));
+    return Number.isFinite(t) ? t : NaN;
+}
+/** A chip outline with two cut corners (top-left, bottom-right). */
+function ctChamfer(x, y, w, h) {
+    const k = Math.min(4, w / 4, h / 3);
+    const f = (v) => v.toFixed(1);
+    return `M${f(x + k)} ${f(y)}H${f(x + w)}V${f(y + h - k)}L${f(x + w - k)} ${f(y + h)}H${f(x)}V${f(y + k)}Z`;
+}
+/** A smooth line through the points (Catmull-Rom as cubic Béziers), with the
+ *  control points held inside the lane so the curve never leaves it. */
+function ctSpline(pts, yMin, yMax) {
+    if (!pts.length)
+        return '';
+    const f = (v) => v.toFixed(1);
+    const cy = (v) => Math.min(yMax, Math.max(yMin, v));
+    let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = cy(p1[1] + (p2[1] - p0[1]) / 6);
+        const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = cy(p2[1] - (p3[1] - p1[1]) / 6);
+        d += `C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p2[0])} ${f(p2[1])}`;
+    }
+    return d;
+}
+function ctEsc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+async function ctLoadRecords() {
+    if (_ctRecords)
+        return _ctRecords;
+    if (!_ctRecordsLoad) {
+        _ctRecordsLoad = storageGet([CT_RECORDS_KEY]).then((d) => {
+            const s = d[CT_RECORDS_KEY];
+            _ctRecords = s && s.v === 1 && s.recs && s.pages ? s : { v: 1, pages: {}, recs: {} };
+            return _ctRecords;
+        });
+    }
+    return _ctRecordsLoad;
+}
+function ctRecordFor(name) {
+    if (!_ctRecords)
+        return null;
+    const k = ctNorm(name);
+    return _ctRecords.recs[k] || _ctRecords.recs[ctNorm(UFCSTATS_NAME_ALIASES[String(name).trim().toLowerCase()] || '')] || null;
+}
+/** 3 = 70%+ wins, 2 = 55-69%, 1 = under 55%, 0 = record not known yet. */
+function ctTier(rec) {
+    if (!rec)
+        return 0;
+    const p = rec[0] / Math.max(1, rec[0] + rec[1]);
+    return p >= 0.7 ? 3 : p >= 0.55 ? 2 : 1;
+}
+/** Letters the A-Z listing might file a name under: UFCStats indexes by the
+ *  last-name cell, which is the final word or a multi-word surname. */
+function ctLettersFor(name) {
+    const parts = ctNorm(name).split(' ').filter(Boolean);
+    if (!parts.length)
+        return [];
+    if (parts.length === 1)
+        return [parts[0][0]];
+    return Array.from(new Set(parts.slice(1).map((p) => p[0]).reverse()));
+}
+async function ctFetchRecordPage(ch) {
+    const inflight = _ctPageFetch.get(ch);
+    if (inflight)
+        return inflight;
+    const run = (async () => {
+        const html = await ufcstatsFetchText(`http://www.ufcstats.com/statistics/fighters?char=${ch}&page=all`).catch(() => null);
+        if (!html)
+            return;
+        const store = await ctLoadRecords();
+        const trRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+        let m;
+        let n = 0;
+        while ((m = trRe.exec(html)) !== null) {
+            if (!/fighter-details\//i.test(m[1]))
+                continue;
+            const cells = [...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)]
+                .map((c) => c[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim());
+            if (cells.length < 10)
+                continue;
+            const w = parseInt(cells[7], 10), l = parseInt(cells[8], 10), d = parseInt(cells[9], 10);
+            if (!Number.isFinite(w) || !Number.isFinite(l))
+                continue;
+            const key = ctNorm(`${cells[0]} ${cells[1]}`);
+            if (!key)
+                continue;
+            store.recs[key] = [w, l, Number.isFinite(d) ? d : 0];
+            n++;
+        }
+        if (!n)
+            return;
+        store.pages[ch] = Date.now();
+        await storageSet({ [CT_RECORDS_KEY]: store });
+    })().finally(() => _ctPageFetch.delete(ch));
+    _ctPageFetch.set(ch, run);
+    return run;
+}
+async function ctLoadLines() {
+    if (_ctLines && Date.now() - _ctLinesAt < 10 * 60000)
+        return;
+    if (_ctLinesLoad)
+        return _ctLinesLoad;
+    _ctLinesLoad = (async () => {
+        const d = await storageGet([STORAGE_PROP_ARCHIVE_KEY]);
+        const rows = Array.isArray(d[STORAGE_PROP_ARCHIVE_KEY]) ? d[STORAGE_PROP_ARCHIVE_KEY] : [];
+        const map = new Map();
+        for (const r of rows) {
+            const pt = String(r?.propType || '');
+            if (pt !== 'SS' && pt !== 'TD' && pt !== 'Fantasy' && pt !== 'Fantasy_PP')
+                continue;
+            const line = Number(r.line);
+            const ts = Date.parse(String(r.date || ''));
+            if (r.line == null || !Number.isFinite(line) || line <= 0 || !Number.isFinite(ts))
+                continue;
+            const k = ctNorm(r.fighter);
+            if (!k)
+                continue;
+            (map.get(k) || map.set(k, []).get(k)).push({ ts, propType: pt, platform: String(r.platform || '').toLowerCase(), line });
+        }
+        _ctLines = map;
+        _ctLinesAt = Date.now();
+    })().finally(() => { _ctLinesLoad = null; });
+    return _ctLinesLoad;
+}
+/** The line a book posted for this fighter's stat on the night of a past fight. */
+function ctPastLine(fighter, fightTs, stat, fpPlatform, prefer) {
+    if (!_ctLines || !Number.isFinite(fightTs))
+        return null;
+    const rows = _ctLines.get(ctNorm(fighter));
+    if (!rows)
+        return null;
+    const want = stat === 'ss' ? 'SS' : stat === 'td' ? 'TD' : fpPlatform === 'prizepicks' ? 'Fantasy_PP' : 'Fantasy';
+    const near = rows.filter((r) => r.propType === want && Math.abs(r.ts - fightTs) <= 3 * 86400000);
+    if (!near.length)
+        return null;
+    const order = stat === 'fp' ? [fpPlatform] : [prefer || '', 'draftkings_sportsbook', 'underdog', 'prizepicks', 'pick6', 'betr'];
+    near.sort((a, b) => {
+        const ia = order.indexOf(a.platform), ib = order.indexOf(b.platform);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    return near[0].line;
+}
+/** Kick the record + line loads for an opened card and redraw its trends when
+ *  they land. Fetches only the listing letters its opponents still miss. */
+function hydrateCareerTrends(scope) {
+    const wraps = Array.from(scope.querySelectorAll('.ct-wrap[data-ct-key]'));
+    if (!wraps.length)
+        return;
+    if (!scope.dataset['ctWired']) {
+        scope.dataset['ctWired'] = '1';
+        scope.addEventListener('click', (e) => {
+            const t = e.target;
+            const col = t?.closest?.('[data-ct-i]');
+            const tog = t?.closest?.('[data-ct-toggle]');
+            const wrap = t?.closest?.('.ct-wrap[data-ct-key]');
+            if (!wrap || (!col && !tog))
+                return;
+            e.stopPropagation();
+            const key = wrap.dataset['ctKey'] || '';
+            if (tog) {
+                if (_ctExpanded.has(key))
+                    _ctExpanded.delete(key);
+                else
+                    _ctExpanded.add(key);
+                _ctSelected.delete(key);
+            }
+            else if (col) {
+                _ctSelected.set(key, Number(col.getAttribute('data-ct-i')));
+            }
+            ctRedraw(wrap, false);
+        });
+        scope.addEventListener('keydown', (e) => {
+            const col = e.target?.closest?.('[data-ct-i]');
+            if (!col || (e.key !== 'Enter' && e.key !== ' '))
+                return;
+            e.preventDefault();
+            col.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+    }
+    void (async () => {
+        // The NEXT slot reads this card's projection; on a cold open of the board
+        // the predictions are only loaded by the Archive render, so load them here.
+        const before = !!_ctLines && !!_ctRecords && !!_cachedPredictions;
+        await Promise.all([
+            ctLoadRecords(),
+            ctLoadLines().catch(() => undefined),
+            _cachedPredictions ? Promise.resolve() : PropLinePredictorService.getPredictions()
+                .then((p) => { if (!_cachedPredictions)
+                _cachedPredictions = p; }).catch(() => undefined),
+        ]);
+        if (!before)
+            wraps.forEach((w) => ctRedraw(w, true));
+        // Phone site: storage is a read-only copy and UFCStats is out of reach.
+        if (document.documentElement.classList.contains('is-phone-web'))
+            return;
+        const store = await ctLoadRecords();
+        const need = new Set();
+        for (const w of wraps) {
+            for (const o of (w.dataset['ctOpps'] || '').split('|')) {
+                if (!o || ctRecordFor(o))
+                    continue;
+                for (const ch of ctLettersFor(o)) {
+                    if (Date.now() - (store.pages[ch] || 0) > CT_PAGE_TTL_MS)
+                        need.add(ch);
+                }
+            }
+        }
+        if (!need.size)
+            return;
+        await Promise.all(Array.from(need).map((ch) => ctFetchRecordPage(ch)));
+        wraps.forEach((w) => { if (w.isConnected)
+            ctRedraw(w, true); });
+    })();
+}
+function ctRedraw(wrap, quiet) {
+    const build = _ctBuilders.get(wrap.dataset['ctKey'] || '');
+    if (!build)
+        return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = build();
+    const fresh = tmp.firstElementChild;
+    if (!fresh)
+        return;
+    if (quiet)
+        fresh.classList.add('ct-settled');
+    else
+        fresh.classList.add('ct-settled', 'ct-touched');
+    wrap.replaceWith(fresh);
+}
+const CT_STATS = [
+    { k: 'ss', label: 'SS' },
+    { k: 'fp', label: 'FP' },
+    { k: 'td', label: 'TD' },
+];
+const CT_TONES = {
+    ov: { color: '#20df8f', hi: '#c9ffe7' },
+    un: { color: '#ff5b78', hi: '#ffd6de' },
+    nl: { color: '#56c3ff', hi: '#dff3ff' },
+};
+/** The career-trend band for one fighter's open card. `oppHistory` is the other
+ *  fighter's log, used only so both sides draw on the same scale. */
+function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
+    if (!history.length)
+        return '';
+    const key = `ct-${ctNorm(f.name).replace(/ /g, '-')}`;
+    const build = () => {
+        const all = history.slice().reverse();
+        const expanded = _ctExpanded.has(key);
+        const shown = expanded ? all : all.slice(-CT_DEFAULT_FIGHTS);
+        const val = (h, k) => {
+            const v = k === 'ss' ? h.sigStr : k === 'td' ? h.td : getFightFantasyValueForPlatform(h, fpPlatform);
+            return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0;
+        };
+        const ssPrefer = getSourceActivePlatformKey(f, 'ss');
+        const tdPrefer = getSourceActivePlatformKey(f, 'td');
+        const proj = {
+            ss: projectionForLeg(f.name, 'ss', ssPrefer),
+            fp: projectionForLeg(f.name, 'fp', fpPlatform),
+            td: projectionForLeg(f.name, 'td', tdPrefer),
+        };
+        const rows = shown.map((h) => {
+            const ts = ctFightTs(h.date);
+            const rec = ctRecordFor(h.opp);
+            return {
+                h, ts, rec, tier: ctTier(rec),
+                v: { ss: val(h, 'ss'), fp: val(h, 'fp'), td: val(h, 'td') },
+                line: {
+                    ss: ctPastLine(f.name, ts, 'ss', fpPlatform, ssPrefer),
+                    fp: ctPastLine(f.name, ts, 'fp', fpPlatform, null),
+                    td: ctPastLine(f.name, ts, 'td', fpPlatform, tdPrefer),
+                },
+            };
+        });
+        // One scale per stat for BOTH fighters, so the two panels compare by eye.
+        const max = { ss: 0, fp: 0, td: 0 };
+        for (const s of CT_STATS) {
+            let m = 0;
+            for (const h of [...history, ...oppHistory])
+                m = Math.max(m, val(h, s.k));
+            for (const r of rows)
+                m = Math.max(m, r.line[s.k] ?? 0);
+            m = Math.max(m, proj[s.k] ?? 0, current[s.k] ?? 0);
+            max[s.k] = s.k === 'td' ? Math.max(3, Math.ceil(m)) : Math.max(20, Math.ceil(m / 20) * 20);
+        }
+        const n = rows.length + 1;
+        const W = 680, left = 46, right = 8, top = 10, laneH = 64, gap = 22;
+        const colW = (W - left - right) / n;
+        const barW = Math.min(18, colW * 0.56);
+        const lanesH = CT_STATS.length * laneH + (CT_STATS.length - 1) * gap;
+        const chipY = top + lanesH + 12;
+        const H = chipY + 44;
+        const uid = key;
+        const sel = Math.min(_ctSelected.get(key) ?? rows.length - 1, n - 1);
+        const fmt = (v) => v == null ? '—' : Number.isInteger(v) ? String(v) : v.toFixed(1);
+        // The number each past fight is judged against: the line posted now, or
+        // the predicted line before books post one (same as the chips' hit ring).
+        const mark = {
+            ss: current.ss ?? proj.ss, fp: current.fp ?? proj.fp, td: current.td ?? proj.td,
+        };
+        const toneOf = (v, k) => {
+            const m = mark[k];
+            return m == null || v === m ? 'nl' : v > m ? 'ov' : 'un';
+        };
+        const parts = [];
+        parts.push(`<defs>`);
+        for (const t of Object.keys(CT_TONES)) {
+            const c = CT_TONES[t];
+            parts.push(`<linearGradient id="${uid}-g-${t}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.hi}"/><stop offset="0.16" stop-color="${c.color}"/><stop offset="1" stop-color="${c.color}" stop-opacity="0.5"/></linearGradient>`);
+            parts.push(`<linearGradient id="${uid}-r-${t}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.color}" stop-opacity="0.3"/><stop offset="1" stop-color="${c.color}" stop-opacity="0"/></linearGradient>`);
+        }
+        parts.push(`<linearGradient id="${uid}-gloss" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`);
+        parts.push(`<linearGradient id="${uid}-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56c3ff" stop-opacity="0"/><stop offset="0.5" stop-color="#56c3ff" stop-opacity="0.14"/><stop offset="1" stop-color="#56c3ff" stop-opacity="0.03"/></linearGradient>`);
+        parts.push(`<linearGradient id="${uid}-holo" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f8c64a" stop-opacity="0.04"/><stop offset="1" stop-color="#f8c64a" stop-opacity="0.24"/></linearGradient>`);
+        // 544e v2 — bars read as lit LED stacks: a 1-unit gap every 4 units,
+        // anchored to the plot so the segments line up across every bar.
+        parts.push(`<pattern id="${uid}-segp" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="3" fill="#fff"/></pattern>`);
+        parts.push(`<mask id="${uid}-seg" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${W}" height="${H}" fill="url(#${uid}-segp)"/></mask>`);
+        parts.push(`<pattern id="${uid}-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="5" fill="#ffe7a8" fill-opacity="0.4"/></pattern>`);
+        parts.push(`<linearGradient id="${uid}-scan" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#56c3ff" stop-opacity="0"/><stop offset="0.85" stop-color="#56c3ff" stop-opacity="0.08"/><stop offset="1" stop-color="#dff3ff" stop-opacity="0.4"/></linearGradient>`);
+        parts.push(`</defs>`);
+        // Lane floors, faint ceilings and lit lane tags.
+        CT_STATS.forEach((s, i) => {
+            const y0 = top + i * (laneH + gap), base = y0 + laneH;
+            parts.push(`<line class="ct-ceil" x1="${left}" x2="${W - right}" y1="${y0}" y2="${y0}"/>`);
+            parts.push(`<line class="ct-mid" x1="${left}" x2="${W - right}" y1="${y0 + laneH / 2}" y2="${y0 + laneH / 2}"/>`);
+            parts.push(`<line class="ct-floor" x1="${left}" x2="${W - right}" y1="${base}" y2="${base}"/>`);
+            parts.push(`<g class="ct-tag"><path d="M2 ${y0 + 2} H31 L38 ${y0 + 10} L31 ${y0 + 18} H2 Z"/><text x="18" y="${y0 + 13.5}" text-anchor="middle">${s.label}</text></g>`);
+            for (let c = 0; c <= n; c++) {
+                const tx = left + c * colW;
+                parts.push(`<line class="ct-tick" x1="${tx.toFixed(1)}" x2="${tx.toFixed(1)}" y1="${base}" y2="${base + (c % 5 === 0 ? 5 : 3)}"/>`);
+            }
+            parts.push(`<text class="ct-max" x="36" y="${y0 + 32}" text-anchor="end">${max[s.k]}</text>`);
+        });
+        // Columns.
+        for (let c = 0; c < n; c++) {
+            const isNext = c === n - 1;
+            const r = rows[c];
+            const cx = left + c * colW, mid = cx + colW / 2, bx = mid - barW / 2;
+            const label = isNext ? 'This fight' : `${r.h.date || ''} vs ${r.h.opp || ''}`;
+            parts.push(`<g class="ct-col${c === sel ? ' sel' : ''}${isNext ? ' is-next' : ''}${!isNext && r.tier === 3 ? ' tough' : ''}" data-ct-i="${c}" tabindex="0" role="button" aria-label="${ctEsc(label)}" style="--d:${(c * 0.035).toFixed(3)}s">`);
+            parts.push(`<rect class="ct-beam" x="${cx + 1}" y="${top - 6}" width="${colW - 2}" height="${lanesH + 12}" rx="5" fill="url(#${uid}-beam)"/>`);
+            parts.push(`<rect class="ct-hit" x="${cx}" y="${top - 6}" width="${colW}" height="${H - top}" fill="transparent"/>`);
+            {
+                const x1 = cx + 1, x2 = cx + colW - 1, y1 = top - 6, y2 = top + lanesH + 6, k = Math.min(6, colW / 3);
+                parts.push(`<path class="ct-ret" d="M${x1} ${y1 + k}V${y1}H${x1 + k}M${x2 - k} ${y1}H${x2}V${y1 + k}M${x1} ${y2 - k}V${y2}H${x1 + k}M${x2 - k} ${y2}H${x2}V${y2 - k}"/>`);
+            }
+            CT_STATS.forEach((s, i) => {
+                const y0 = top + i * (laneH + gap), base = y0 + laneH;
+                const v = isNext ? proj[s.k] : r.v[s.k];
+                const h = v == null ? 0 : Math.max(v > 0 ? 2 : 0, Math.min(1, v / max[s.k]) * laneH);
+                if (isNext) {
+                    if (v != null) {
+                        parts.push(`<rect class="ct-holo" x="${bx}" y="${base - h}" width="${barW}" height="${h}" rx="3" fill="url(#${uid}-holo)"/>`);
+                        parts.push(`<rect class="ct-holo-hatch" x="${bx}" y="${base - h}" width="${barW}" height="${h}" rx="3" fill="url(#${uid}-hatch)"/>`);
+                    }
+                    return;
+                }
+                const t = toneOf(r.v[s.k], s.k), tc = CT_TONES[t];
+                if (h > 0) {
+                    parts.push(`<g class="ct-bar ${t}" style="--bc:${tc.color}">`);
+                    parts.push(`<rect x="${bx}" y="${base}" width="${barW}" height="${Math.min(h * 0.38, 16)}" rx="2" fill="url(#${uid}-r-${t})" class="ct-refl"/>`);
+                    parts.push(`<rect class="ct-body" x="${bx}" y="${base - h}" width="${barW}" height="${h}" rx="2" fill="url(#${uid}-g-${t})" mask="url(#${uid}-seg)"/>`);
+                    parts.push(`<rect x="${bx + 1.5}" y="${base - h + 1.5}" width="${Math.max(1, barW * 0.42)}" height="${Math.max(0, h - 3)}" rx="2" fill="url(#${uid}-gloss)" class="ct-gloss" mask="url(#${uid}-seg)"/>`);
+                    parts.push(`<rect class="ct-edge" x="${bx}" y="${base - h}" width="${barW}" height="${h}" rx="2" stroke="${tc.hi}"/>`);
+                    parts.push(`<rect class="ct-cap" x="${bx}" y="${base - h}" width="${barW}" height="2" rx="1" fill="${tc.hi}"/>`);
+                    parts.push(`</g>`);
+                }
+                else {
+                    parts.push(`<rect class="ct-zero" x="${bx}" y="${base - 1}" width="${barW}" height="1" fill="${tc.color}"/>`);
+                }
+                const ln = r.line[s.k];
+                if (ln != null) {
+                    const ly = base - Math.min(1, ln / max[s.k]) * laneH;
+                    parts.push(`<line class="ct-line" x1="${cx + 3}" x2="${cx + colW - 3}" y1="${ly}" y2="${ly}"/>`);
+                }
+            });
+            // Result chip + opponent-strength meter.
+            if (isNext) {
+                parts.push(`<g class="ct-chip next"><path d="${ctChamfer(mid - 15, chipY, 30, 15)}"/><text x="${mid}" y="${chipY + 10.6}" text-anchor="middle">NEXT</text></g>`);
+            }
+            else {
+                const win = String(r.h.result || '').toLowerCase() === 'win';
+                const draw = !win && String(r.h.result || '').toLowerCase() !== 'loss';
+                const m = String(r.h.method || '');
+                const how = /KO|TKO/i.test(m) ? 'K' : /SUB/i.test(m) ? 'S' : /DEC/i.test(m) ? 'D' : '';
+                const cw = Math.min(30, colW - 4);
+                parts.push(`<g class="ct-chip ${win ? 'w' : draw ? 'nc' : 'l'}"><path d="${ctChamfer(mid - cw / 2, chipY, cw, 15)}"/><text x="${mid}" y="${chipY + 10.6}" text-anchor="middle">${win ? 'W' : draw ? 'NC' : 'L'}${how}</text></g>`);
+                const segW = Math.min(6, (cw - 6) / 3);
+                for (let q = 0; q < 3; q++) {
+                    parts.push(`<rect class="ct-seg${r.tier === 0 ? ' unk' : q < r.tier ? ' on t' + r.tier : ''}" x="${mid - (segW * 3 + 4) / 2 + q * (segW + 2)}" y="${chipY + 19}" width="${segW}" height="3" rx="1"/>`);
+                }
+                const yr = Number.isFinite(r.ts) ? new Date(r.ts).getFullYear() : null;
+                const prevTs = c > 0 ? rows[c - 1].ts : NaN;
+                const prevYr = Number.isFinite(prevTs) ? new Date(prevTs).getFullYear() : null;
+                if (yr != null && yr !== prevYr)
+                    parts.push(`<text class="ct-year" x="${mid}" y="${chipY + 36}" text-anchor="middle">'${String(yr).slice(-2)}</text>`);
+            }
+            parts.push(`</g>`);
+        }
+        // The line now runs back across every fight, ending in a price tag on
+        // this fight's column, so each bar reads over (green) or under (red) it.
+        CT_STATS.forEach((s, i) => {
+            const m = mark[s.k];
+            if (m == null)
+                return;
+            const y0 = top + i * (laneH + gap), base = y0 + laneH;
+            const ly = base - Math.min(1, m / max[s.k]) * laneH;
+            const nx = left + (n - 1) * colW, tw = 30;
+            const tx = Math.min(nx + colW / 2 - tw / 2, W - 1 - tw);
+            parts.push(`<line class="ct-mark" x1="${left}" x2="${tx.toFixed(1)}" y1="${ly.toFixed(1)}" y2="${ly.toFixed(1)}"/>`);
+            parts.push(`<g class="ct-ptag${current[s.k] != null ? ' posted' : ''}"><title>${current[s.k] != null ? 'Line posted now' : 'Predicted line (no line posted yet)'}: ${fmt(m)}</title><path d="${ctChamfer(tx, ly - 6.5, tw, 13)}"/><text x="${(tx + tw / 2).toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle">${fmt(m)}</text></g>`);
+        });
+        // 3-fight average, drawn over real fights only, with a lit endpoint.
+        CT_STATS.forEach((s, i) => {
+            if (rows.length < 2)
+                return;
+            const y0 = top + i * (laneH + gap), base = y0 + laneH;
+            const pts = rows.map((_, c) => {
+                const win = rows.slice(Math.max(0, c - 2), c + 1);
+                const a = win.reduce((t, x) => t + x.v[s.k], 0) / win.length;
+                return [left + c * colW + colW / 2, base - Math.min(1, a / max[s.k]) * laneH];
+            });
+            parts.push(`<path class="ct-avg" d="${ctSpline(pts, y0, base)}"/>`);
+            pts.slice(0, -1).forEach((p) => parts.push(`<rect class="ct-node" x="${(p[0] - 1.6).toFixed(1)}" y="${(p[1] - 1.6).toFixed(1)}" width="3.2" height="3.2" transform="rotate(45 ${p[0].toFixed(1)} ${p[1].toFixed(1)})"/>`));
+            const e = pts[pts.length - 1];
+            parts.push(`<circle class="ct-avg-ring" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="5"/>`);
+            parts.push(`<circle class="ct-avg-end" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="2.6"/>`);
+        });
+        // A slow scan line sweeps the plot.
+        parts.push(`<g class="ct-scan" style="--sw:${(W - left - right - 34).toFixed(0)}px"><rect x="${left}" y="${top - 6}" width="34" height="${lanesH + 12}" fill="url(#${uid}-scan)"/></g>`);
+        // Header chips: last-5 average → this card's projection, per stat.
+        const l5 = rows.slice(-5);
+        const avgOf = (k) => l5.length ? Math.round(l5.reduce((t, x) => t + x.v[k], 0) / l5.length * 10) / 10 : null;
+        const chips = CT_STATS.map((s) => {
+            const a = avgOf(s.k), p = proj[s.k], cur = current[s.k];
+            const dir = a != null && cur != null ? (a > cur ? 'up' : a < cur ? 'down' : '') : '';
+            // Last-5 hit rate: how many of the last 5 fights went over the line
+            // posted now, or over the predicted line before books post one.
+            const mk = mark[s.k];
+            const l5v = l5.filter((x) => Number.isFinite(x.v[s.k]));
+            const overs = mk != null ? l5v.filter((x) => x.v[s.k] > mk).length : 0;
+            const ring = mk != null && l5v.length
+                ? `<span class="ct-ovr" title="Went over ${fmt(mk)} (${cur != null ? 'the line posted now' : 'the predicted line'}) in ${overs} of the last ${l5v.length} fights"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8" stroke-dasharray="${(overs / l5v.length * 50.27).toFixed(2)} 50.27" transform="rotate(-90 10 10)"/></svg>${overs}/${l5v.length}<small>HIT</small></span>`
+                : '';
+            return `<span class="ct-stat ct-${s.k}" title="${s.label}: average of the last 5 fights ${fmt(a)}${p != null ? `, model projection for this fight ${fmt(p)}` : ''}${cur != null ? `, line posted now ${fmt(cur)}` : ''}."><i>${s.label}</i><b>${fmt(a)}</b><em>L5</em>${p != null ? `<u>▸ ${fmt(p)}</u>` : ''}${cur != null ? `<s class="${dir}">${fmt(cur)}</s>` : ''}${ring}</span>`;
+        }).join('');
+        const record = f.db?.record || '';
+        const toggle = all.length > CT_DEFAULT_FIGHTS
+            ? `<button type="button" class="ct-toggle" data-ct-toggle="1">${expanded ? `LAST ${CT_DEFAULT_FIGHTS}` : `ALL ${all.length}`}</button>` : '';
+        // Readout for the selected column.
+        let readout;
+        if (sel === n - 1) {
+            readout = `<div class="ct-read next"><span class="ct-r-when">THIS CARD</span><span class="ct-r-opp">vs ${ctEsc(prettyName(f.opponent || ''))}</span>`
+                + CT_STATS.map((s) => `<span class="ct-r-stat ct-${s.k}"><i>${s.label}</i><b>${fmt(proj[s.k])}</b>${current[s.k] != null ? `<em>line ${fmt(current[s.k])}</em>` : '<em>no line</em>'}</span>`).join('')
+                + `<span class="ct-r-note">model projection</span><i class="ct-caret" aria-hidden="true"></i></div>`;
+        }
+        else {
+            const r = rows[sel];
+            const win = String(r.h.result || '').toLowerCase() === 'win';
+            const lossy = String(r.h.result || '').toLowerCase() === 'loss';
+            const mins = typeof r.h.timeSecs === 'number' ? `${Math.floor(r.h.timeSecs / 60)}:${String(Math.round(r.h.timeSecs % 60)).padStart(2, '0')}` : '';
+            const tierLbl = ['record not loaded', 'soft', 'solid', 'tough'][r.tier];
+            readout = `<div class="ct-read ${win ? 'w' : lossy ? 'l' : 'nc'}"><span class="ct-r-when">${ctEsc(r.h.date || '')}</span><span class="ct-r-opp">vs ${ctEsc(r.h.opp || '?')}</span>`
+                + `<span class="ct-r-rec t${r.tier}" title="Opponent's UFCStats record today">${r.rec ? `${r.rec[0]}-${r.rec[1]}${r.rec[2] ? '-' + r.rec[2] : ''}` : '—'} · ${tierLbl}</span>`
+                + `<span class="ct-r-res">${win ? 'WIN' : lossy ? 'LOSS' : String(r.h.result || 'NC').toUpperCase()} · ${ctEsc(String(r.h.method || '').replace(/-/g, ' '))}${r.h.round ? ` R${r.h.round}` : ''}${mins ? ` ${mins}` : ''}</span>`
+                + CT_STATS.map((s) => {
+                    const ln = r.line[s.k];
+                    const hit = ln == null ? '' : r.v[s.k] > ln ? 'ov' : r.v[s.k] < ln ? 'un' : '';
+                    return `<span class="ct-r-stat ct-${s.k} ${hit}"><i>${s.label}</i><b>${fmt(Math.round(r.v[s.k] * 10) / 10)}</b>${ln != null ? `<em>line ${fmt(ln)} ${hit === 'ov' ? '▲' : hit === 'un' ? '▼' : '='}</em>` : ''}</span>`;
+                }).join('')
+                + `<i class="ct-caret" aria-hidden="true"></i></div>`;
+        }
+        const opps = Array.from(new Set(all.map((h) => h.opp).filter(Boolean))).join('|');
+        return `<div class="ct-wrap" data-ct-key="${key}" data-ct-opps="${ctEsc(opps)}">
+      <i class="ct-corners" aria-hidden="true"></i>
+      <div class="ct-head"><span class="ct-title">FIGHT BY FIGHT · ${rows.length}${rows.length < all.length ? ` OF ${all.length}` : ''}${(() => { const y0 = Number.isFinite(rows[0]?.ts) ? new Date(rows[0].ts).getFullYear() : null; const y1 = Number.isFinite(rows[rows.length - 1]?.ts) ? new Date(rows[rows.length - 1].ts).getFullYear() : null; return y0 && y1 ? `<em class="ct-span">${y0}${y1 !== y0 ? `–${y1}` : ''}</em>` : ''; })()}</span>${record ? `<span class="ct-rec">${ctEsc(record)}</span>` : ''}${toggle}<span class="ct-chips">${chips}</span></div>
+      <div class="ct-plot"><svg class="ct-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${ctEsc(prettyName(f.name))} career trend, ${rows.length} fights">${parts.join('')}</svg></div>
+      ${readout}
+      <div class="ct-legend"><span><i class="lg-ov"></i>over the line now</span><span><i class="lg-un"></i>under</span><span><i class="lg-mark"></i>${Object.values(current).some((v) => v != null) ? 'line now' : 'predicted line'}</span><span><i class="lg-line"></i>line that night</span><span><i class="lg-avg"></i>3-fight avg</span><span><i class="lg-seg"></i>opp strength</span><span class="ct-scale">same scale both corners</span></div>
+    </div>`;
+    };
+    _ctBuilders.set(key, build);
+    return `<div class="detail-section-head dsh-trend">📈 Career Trend — ${ctEsc(prettyName(f.name))}</div>${build()}`;
+}
 function calcRestCycleFactor(history) {
     if (!history.length)
         return { score: 0, label: 'No fight history', daysSince: 0 };
@@ -33809,6 +34325,13 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     ], formatMinutesAsClock)}</div>` : ''}</div>
         ${buildFightTimeSummaryPanel(db, oppEntry?.db || null, platformStatLine(f, 'ft'))}
         </div>
+        ${(() => { try {
+        return buildCareerTrendHtml(f, fights, oppEntry?.db?.history || [], historyPlatform, { ss: ssLine ?? null, fp: activeLine ?? null, td: tdLine ?? null });
+    }
+    catch (e) {
+        console.warn('[career trend]', e);
+        return '';
+    } })()}
         <div class="detail-section-head dsh-models">🧠 Matchup Models &amp; Career</div>
         <div class="panel-pair">
         ${ssAnalysisHtml}
@@ -33922,6 +34445,7 @@ function expandRowDetailPanel(row) {
     if (builder) {
         detail.innerHTML = builder();
         _pendingDetailBuilders.delete(row);
+        hydrateCareerTrends(detail);
         // GLOW-UP 193 L5 — SIGNAL-ONLY toggle: collapse reference/history panels to
         // just the actionable leans section.
         // Two-sided add-to-slate. Deliberately does NOT call renderFighters() the way
