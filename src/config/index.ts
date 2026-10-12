@@ -819,7 +819,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      flips to the OVER at conf 60. Every fighter's FP lean, 262 leans / 14 cards on the
 //      10-12 backup: that cell's under hit 5/24, so the over hit 19/24; all FP leans
 //      53.1% -> 58.4%, both halves of the season better. (v61 is held for GLOW-UP 528.)
-export const MODEL_VERSION = 62;
+//  v64 (2026-10-12) SS: a weak SS OVER (final conf < 72) on a non-favourite (ML > -120 or
+//      unknown) flips to the UNDER at conf 58. Today's calcSSLean replayed on 24 past cards
+//      (history cut to each card), 540 graded SS lines: SS leans 54.4% -> 63.5%, both halves
+//      better, kept overs 48/77. (v63 is held for the "New feature ideas" thread.)
+export const MODEL_VERSION = 64;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */

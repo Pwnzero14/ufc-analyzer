@@ -5858,6 +5858,21 @@ function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], money
     if (memoryAdjustment.note) {
         reasons.push({ icon: memoryAdjustment.delta > 0 ? 'pos' : 'neg', text: memoryAdjustment.note });
     }
+    // MODEL v64 — a weak SS OVER (final conf < 72) on a fighter who isn't a favourite
+    // calls the UNDER. Replayed today's calcSSLean on 24 past cards of the 2026-10-12
+    // backup (UFCStats history cut to before each card, Date.now pinned), graded at
+    // every posted SS line: overs below 72 hit 38-45% (<58: 76/170, 58-71: 42/112)
+    // while overs at 72+ hit 30/44. Books shade SS lines so ~60% go under. Flipping
+    // lifts SS leans 54.4% -> 63.5% (H1 57.8 -> 67.8, H2 51.9 -> 60.3; 13 cards better,
+    // 4 worse); the overs that stay hit 48/77 (62%). Held out a card at a time the
+    // 72 cut was chosen on all 24 cards. Favourites (ML <= -120) keep their over: a win
+    // carries volume, and their flipped unders hit only 15/33. Not a removal: the
+    // fighter keeps an SS pick, on the side that has been winning.
+    if (lean === 'over' && conf < 72 && !(moneyline != null && Number.isFinite(moneyline) && moneyline <= -120)) {
+        lean = 'under';
+        conf = 58;
+        reasons.unshift({ icon: 'pos', text: `Under, not over: SS overs below 72 confidence on non-favourites have hit about 42% (n=282), so the under has hit 58%` });
+    }
     // Show the EFFECTIVE projection (opp-adjusted, v6 duration-adjusted AND v37
     // market-anchored), so the headline matches the reasons and the value the score was
     // actually built from. Unconditional since v37: the anchor always applies, so the old
