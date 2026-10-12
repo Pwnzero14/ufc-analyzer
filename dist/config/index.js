@@ -802,7 +802,12 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      flips to the OVER at conf 60. Every fighter's FP lean, 262 leans / 14 cards on the
 //      10-12 backup: that cell's under hit 5/24, so the over hit 19/24; all FP leans
 //      53.1% -> 58.4%, both halves of the season better. (v61 is held for GLOW-UP 528.)
-export const MODEL_VERSION = 62;
+//  v63 (2026-10-12) parlayLegProb centres on 56% instead of 50% (PARLAY_LEG_BASE), the
+//      lean's lift capped at ±1 point (legs the map reads 70%+ hit 11/24); a leg held
+//      against the lean mirrors around 56%. 275 settled placed legs / 10 cards hit 62%
+//      and every-fighter with-lean reads hit 56%; v55 priced 2-leg slips that cashed 58%
+//      at ~27%. Brier 0.240 vs 0.250, better on 7 of 10 cards.
+export const MODEL_VERSION = 63;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;
