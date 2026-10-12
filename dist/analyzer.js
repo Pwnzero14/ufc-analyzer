@@ -2061,6 +2061,11 @@ function comebackBadgeHtml(history) {
 const CT_RECORDS_KEY = 'ufcstats_records_v1';
 const CT_PAGE_TTL_MS = 14 * 86400000;
 const CT_DEFAULT_FIGHTS = 15;
+/** On the phone site each fighter's card is a half-width column (~145px), so
+ *  the band draws its own small geometry 1:1 there: the last 5 fights plus
+ *  this one, with ALL N scrolling sideways instead of shrinking. */
+const CT_PHONE_FIGHTS = 5;
+const CT_PHONE_W = 144;
 let _ctRecords = null;
 let _ctRecordsLoad = null;
 const _ctPageFetch = new Map();
@@ -2325,7 +2330,8 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
     const build = () => {
         const all = history.slice().reverse();
         const expanded = _ctExpanded.has(key);
-        const shown = expanded ? all : all.slice(-CT_DEFAULT_FIGHTS);
+        const phone = document.documentElement.classList.contains('is-phone-web');
+        const shown = expanded ? all : all.slice(-(phone ? CT_PHONE_FIGHTS : CT_DEFAULT_FIGHTS));
         const val = (h, k) => {
             const v = k === 'ss' ? h.sigStr : k === 'td' ? h.td : getFightFantasyValueForPlatform(h, fpPlatform);
             return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0;
@@ -2362,12 +2368,14 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
             max[s.k] = s.k === 'td' ? Math.max(3, Math.ceil(m)) : Math.max(20, Math.ceil(m / 20) * 20);
         }
         const n = rows.length + 1;
-        const W = 680, left = 46, right = 8, top = 10, laneH = 64, gap = 22;
-        const colW = (W - left - right) / n;
-        const barW = Math.min(18, colW * 0.56);
+        const left = phone ? 2 : 46, right = phone ? 2 : 8, top = phone ? 13 : 10, laneH = phone ? 38 : 64, gap = phone ? 19 : 22;
+        const colW = phone ? (CT_PHONE_W - left - right) / Math.min(n, CT_PHONE_FIGHTS + 1) : (680 - left - right) / n;
+        const W = phone ? left + right + colW * n : 680;
+        const barW = Math.min(phone ? 12 : 18, colW * 0.56);
         const lanesH = CT_STATS.length * laneH + (CT_STATS.length - 1) * gap;
-        const chipY = top + lanesH + 12;
-        const H = chipY + 44;
+        const chipY = top + lanesH + (phone ? 8 : 12);
+        const chipH = phone ? 12 : 15, chipTy = phone ? 8.6 : 10.6;
+        const H = chipY + (phone ? 32 : 44);
         const uid = key;
         const sel = Math.min(_ctSelected.get(key) ?? rows.length - 1, n - 1);
         const fmt = (v) => v == null ? '—' : Number.isInteger(v) ? String(v) : v.toFixed(1);
@@ -2403,12 +2411,22 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
             parts.push(`<line class="ct-ceil" x1="${left}" x2="${W - right}" y1="${y0}" y2="${y0}"/>`);
             parts.push(`<line class="ct-mid" x1="${left}" x2="${W - right}" y1="${y0 + laneH / 2}" y2="${y0 + laneH / 2}"/>`);
             parts.push(`<line class="ct-floor" x1="${left}" x2="${W - right}" y1="${base}" y2="${base}"/>`);
-            parts.push(`<g class="ct-tag"><path d="M2 ${y0 + 2} H31 L38 ${y0 + 10} L31 ${y0 + 18} H2 Z"/><text x="18" y="${y0 + 13.5}" text-anchor="middle">${s.label}</text></g>`);
+            if (phone && W > CT_PHONE_W + 1) {
+                // Scrolled view opens on the newest fights, so the lane name sits on the right.
+                parts.push(`<text class="ct-ltag" x="${(W - right).toFixed(1)}" y="${y0 - 4}" text-anchor="end">${s.label} <tspan class="ct-max">${max[s.k]}</tspan></text>`);
+            }
+            else if (phone) {
+                parts.push(`<text class="ct-ltag" x="${left}" y="${y0 - 4}">${s.label}</text><text class="ct-max" x="${(W - right).toFixed(1)}" y="${y0 - 4}" text-anchor="end">${max[s.k]}</text>`);
+            }
+            else {
+                parts.push(`<g class="ct-tag"><path d="M2 ${y0 + 2} H31 L38 ${y0 + 10} L31 ${y0 + 18} H2 Z"/><text x="18" y="${y0 + 13.5}" text-anchor="middle">${s.label}</text></g>`);
+            }
             for (let c = 0; c <= n; c++) {
                 const tx = left + c * colW;
                 parts.push(`<line class="ct-tick" x1="${tx.toFixed(1)}" x2="${tx.toFixed(1)}" y1="${base}" y2="${base + (c % 5 === 0 ? 5 : 3)}"/>`);
             }
-            parts.push(`<text class="ct-max" x="36" y="${y0 + 32}" text-anchor="end">${max[s.k]}</text>`);
+            if (!phone)
+                parts.push(`<text class="ct-max" x="36" y="${y0 + 32}" text-anchor="end">${max[s.k]}</text>`);
         });
         // Columns.
         for (let c = 0; c < n; c++) {
@@ -2455,24 +2473,25 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
             });
             // Result chip + opponent-strength meter.
             if (isNext) {
-                parts.push(`<g class="ct-chip next"><path d="${ctChamfer(mid - 15, chipY, 30, 15)}"/><text x="${mid}" y="${chipY + 10.6}" text-anchor="middle">NEXT</text></g>`);
+                const nw = phone ? Math.min(22, colW - 1) : 30;
+                parts.push(`<g class="ct-chip next"><path d="${ctChamfer(mid - nw / 2, chipY, nw, chipH)}"/><text x="${mid}" y="${chipY + chipTy}" text-anchor="middle">NEXT</text></g>`);
             }
             else {
                 const win = String(r.h.result || '').toLowerCase() === 'win';
                 const draw = !win && String(r.h.result || '').toLowerCase() !== 'loss';
                 const m = String(r.h.method || '');
                 const how = /KO|TKO/i.test(m) ? 'K' : /SUB/i.test(m) ? 'S' : /DEC/i.test(m) ? 'D' : '';
-                const cw = Math.min(30, colW - 4);
-                parts.push(`<g class="ct-chip ${win ? 'w' : draw ? 'nc' : 'l'}"><path d="${ctChamfer(mid - cw / 2, chipY, cw, 15)}"/><text x="${mid}" y="${chipY + 10.6}" text-anchor="middle">${win ? 'W' : draw ? 'NC' : 'L'}${how}</text></g>`);
-                const segW = Math.min(6, (cw - 6) / 3);
+                const cw = Math.min(phone ? 21 : 30, colW - (phone ? 2 : 4));
+                parts.push(`<g class="ct-chip ${win ? 'w' : draw ? 'nc' : 'l'}"><path d="${ctChamfer(mid - cw / 2, chipY, cw, chipH)}"/><text x="${mid}" y="${chipY + chipTy}" text-anchor="middle">${win ? 'W' : draw ? 'NC' : 'L'}${how}</text></g>`);
+                const segW = Math.min(phone ? 5 : 6, (cw - 6) / 3);
                 for (let q = 0; q < 3; q++) {
-                    parts.push(`<rect class="ct-seg${r.tier === 0 ? ' unk' : q < r.tier ? ' on t' + r.tier : ''}" x="${mid - (segW * 3 + 4) / 2 + q * (segW + 2)}" y="${chipY + 19}" width="${segW}" height="3" rx="1"/>`);
+                    parts.push(`<rect class="ct-seg${r.tier === 0 ? ' unk' : q < r.tier ? ' on t' + r.tier : ''}" x="${mid - (segW * 3 + 4) / 2 + q * (segW + 2)}" y="${chipY + chipH + 4}" width="${segW}" height="3" rx="1"/>`);
                 }
                 const yr = Number.isFinite(r.ts) ? new Date(r.ts).getFullYear() : null;
                 const prevTs = c > 0 ? rows[c - 1].ts : NaN;
                 const prevYr = Number.isFinite(prevTs) ? new Date(prevTs).getFullYear() : null;
                 if (yr != null && yr !== prevYr)
-                    parts.push(`<text class="ct-year" x="${mid}" y="${chipY + 36}" text-anchor="middle">'${String(yr).slice(-2)}</text>`);
+                    parts.push(`<text class="ct-year" x="${mid}" y="${chipY + (phone ? 29 : 36)}" text-anchor="middle">'${String(yr).slice(-2)}</text>`);
             }
             parts.push(`</g>`);
         }
@@ -2484,10 +2503,10 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
                 return;
             const y0 = top + i * (laneH + gap), base = y0 + laneH;
             const ly = base - Math.min(1, m / max[s.k]) * laneH;
-            const nx = left + (n - 1) * colW, tw = 30;
+            const nx = left + (n - 1) * colW, tw = phone ? 24 : 30, th = phone ? 11 : 13;
             const tx = Math.min(nx + colW / 2 - tw / 2, W - 1 - tw);
             parts.push(`<line class="ct-mark" x1="${left}" x2="${tx.toFixed(1)}" y1="${ly.toFixed(1)}" y2="${ly.toFixed(1)}"/>`);
-            parts.push(`<g class="ct-ptag${current[s.k] != null ? ' posted' : ''}"><title>${current[s.k] != null ? 'Line posted now' : 'Predicted line (no line posted yet)'}: ${fmt(m)}</title><path d="${ctChamfer(tx, ly - 6.5, tw, 13)}"/><text x="${(tx + tw / 2).toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle">${fmt(m)}</text></g>`);
+            parts.push(`<g class="ct-ptag${current[s.k] != null ? ' posted' : ''}"><title>${current[s.k] != null ? 'Line posted now' : 'Predicted line (no line posted yet)'}: ${fmt(m)}</title><path d="${ctChamfer(tx, ly - th / 2, tw, th)}"/><text x="${(tx + tw / 2).toFixed(1)}" y="${(ly + th * 0.23).toFixed(1)}" text-anchor="middle">${fmt(m)}</text></g>`);
         });
         // 3-fight average, drawn over real fights only, with a lit endpoint.
         CT_STATS.forEach((s, i) => {
@@ -2500,13 +2519,15 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
                 return [left + c * colW + colW / 2, base - Math.min(1, a / max[s.k]) * laneH];
             });
             parts.push(`<path class="ct-avg" d="${ctSpline(pts, y0, base)}"/>`);
-            pts.slice(0, -1).forEach((p) => parts.push(`<rect class="ct-node" x="${(p[0] - 1.6).toFixed(1)}" y="${(p[1] - 1.6).toFixed(1)}" width="3.2" height="3.2" transform="rotate(45 ${p[0].toFixed(1)} ${p[1].toFixed(1)})"/>`));
+            const ns = phone ? 2.4 : 3.2;
+            pts.slice(0, -1).forEach((p) => parts.push(`<rect class="ct-node" x="${(p[0] - ns / 2).toFixed(1)}" y="${(p[1] - ns / 2).toFixed(1)}" width="${ns}" height="${ns}" transform="rotate(45 ${p[0].toFixed(1)} ${p[1].toFixed(1)})"/>`));
             const e = pts[pts.length - 1];
-            parts.push(`<circle class="ct-avg-ring" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="5"/>`);
-            parts.push(`<circle class="ct-avg-end" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="2.6"/>`);
+            parts.push(`<circle class="ct-avg-ring" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="${phone ? 4 : 5}"/>`);
+            parts.push(`<circle class="ct-avg-end" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="${phone ? 2 : 2.6}"/>`);
         });
         // A slow scan line sweeps the plot.
-        parts.push(`<g class="ct-scan" style="--sw:${(W - left - right - 34).toFixed(0)}px"><rect x="${left}" y="${top - 6}" width="34" height="${lanesH + 12}" fill="url(#${uid}-scan)"/></g>`);
+        const scanW = phone ? 16 : 34;
+        parts.push(`<g class="ct-scan" style="--sw:${(W - left - right - scanW).toFixed(0)}px"><rect x="${left}" y="${top - 6}" width="${scanW}" height="${lanesH + 12}" fill="url(#${uid}-scan)"/></g>`);
         // Header chips: last-5 average → this card's projection, per stat.
         const l5 = rows.slice(-5);
         const avgOf = (k) => l5.length ? Math.round(l5.reduce((t, x) => t + x.v[k], 0) / l5.length * 10) / 10 : null;
@@ -2524,8 +2545,9 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
             return `<span class="ct-stat ct-${s.k}" title="${s.label}: average of the last 5 fights ${fmt(a)}${p != null ? `, model projection for this fight ${fmt(p)}` : ''}${cur != null ? `, line posted now ${fmt(cur)}` : ''}."><i>${s.label}</i><b>${fmt(a)}</b><em>L5</em>${p != null ? `<u>▸ ${fmt(p)}</u>` : ''}${cur != null ? `<s class="${dir}">${fmt(cur)}</s>` : ''}${ring}</span>`;
         }).join('');
         const record = f.db?.record || '';
-        const toggle = all.length > CT_DEFAULT_FIGHTS
-            ? `<button type="button" class="ct-toggle" data-ct-toggle="1">${expanded ? `LAST ${CT_DEFAULT_FIGHTS}` : `ALL ${all.length}`}</button>` : '';
+        const perView = phone ? CT_PHONE_FIGHTS : CT_DEFAULT_FIGHTS;
+        const toggle = all.length > perView
+            ? `<button type="button" class="ct-toggle" data-ct-toggle="1">${expanded ? `LAST ${perView}` : `ALL ${all.length}`}</button>` : '';
         // Readout for the selected column.
         let readout;
         if (sel === n - 1) {
@@ -2550,12 +2572,19 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
                 + `<i class="ct-caret" aria-hidden="true"></i></div>`;
         }
         const opps = Array.from(new Set(all.map((h) => h.opp).filter(Boolean))).join('|');
-        return `<div class="ct-wrap" data-ct-key="${key}" data-ct-opps="${ctEsc(opps)}">
+        const title = phone
+            ? `CAREER · ${rows.length < all.length ? `L${rows.length} OF ${all.length}` : `${rows.length} FIGHTS`}`
+            : `FIGHT BY FIGHT · ${rows.length}${rows.length < all.length ? ` OF ${all.length}` : ''}`;
+        const posted = Object.values(current).some((v) => v != null);
+        const legend = phone
+            ? `<span><i class="lg-ov"></i>over</span><span><i class="lg-un"></i>under</span><span><i class="lg-mark"></i>${posted ? 'line now' : 'predicted'}</span><span><i class="lg-line"></i>that night</span>`
+            : `<span><i class="lg-ov"></i>over the line now</span><span><i class="lg-un"></i>under</span><span><i class="lg-mark"></i>${posted ? 'line now' : 'predicted line'}</span><span><i class="lg-line"></i>line that night</span><span><i class="lg-avg"></i>3-fight avg</span><span><i class="lg-seg"></i>opp strength</span><span class="ct-scale">same scale both corners</span>`;
+        return `<div class="ct-wrap${phone ? ' ct-phone' : ''}${phone && W > CT_PHONE_W + 1 ? ' ct-scroll' : ''}" data-ct-key="${key}" data-ct-opps="${ctEsc(opps)}">
       <i class="ct-corners" aria-hidden="true"></i>
-      <div class="ct-head"><span class="ct-title">FIGHT BY FIGHT · ${rows.length}${rows.length < all.length ? ` OF ${all.length}` : ''}${(() => { const y0 = Number.isFinite(rows[0]?.ts) ? new Date(rows[0].ts).getFullYear() : null; const y1 = Number.isFinite(rows[rows.length - 1]?.ts) ? new Date(rows[rows.length - 1].ts).getFullYear() : null; return y0 && y1 ? `<em class="ct-span">${y0}${y1 !== y0 ? `–${y1}` : ''}</em>` : ''; })()}</span>${record ? `<span class="ct-rec">${ctEsc(record)}</span>` : ''}${toggle}<span class="ct-chips">${chips}</span></div>
-      <div class="ct-plot"><svg class="ct-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${ctEsc(prettyName(f.name))} career trend, ${rows.length} fights">${parts.join('')}</svg></div>
+      <div class="ct-head"><span class="ct-title">${title}${(() => { const y0 = Number.isFinite(rows[0]?.ts) ? new Date(rows[0].ts).getFullYear() : null; const y1 = Number.isFinite(rows[rows.length - 1]?.ts) ? new Date(rows[rows.length - 1].ts).getFullYear() : null; return y0 && y1 ? `<em class="ct-span">${y0}${y1 !== y0 ? `–${y1}` : ''}</em>` : ''; })()}</span>${record ? `<span class="ct-rec">${ctEsc(record)}</span>` : ''}${toggle}<span class="ct-chips">${chips}</span></div>
+      <div class="ct-plot"><svg class="ct-svg" viewBox="0 0 ${W.toFixed(1)} ${H}" preserveAspectRatio="xMidYMid meet"${phone && W > CT_PHONE_W + 1 ? ` style="min-width:${Math.round(W)}px"` : ''} role="img" aria-label="${ctEsc(prettyName(f.name))} career trend, ${rows.length} fights">${parts.join('')}</svg></div>
       ${readout}
-      <div class="ct-legend"><span><i class="lg-ov"></i>over the line now</span><span><i class="lg-un"></i>under</span><span><i class="lg-mark"></i>${Object.values(current).some((v) => v != null) ? 'line now' : 'predicted line'}</span><span><i class="lg-line"></i>line that night</span><span><i class="lg-avg"></i>3-fight avg</span><span><i class="lg-seg"></i>opp strength</span><span class="ct-scale">same scale both corners</span></div>
+      <div class="ct-legend">${legend}</div>
     </div>`;
     };
     _ctBuilders.set(key, build);

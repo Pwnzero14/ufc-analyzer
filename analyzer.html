@@ -50260,12 +50260,48 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .ct-wrap::after { animation: none; display: none; }
 }
-/* Phone site: each open card is a narrow column, so the plot keeps its
-   laptop size and scrolls sideways, starting at the newest fight. */
-.is-phone-web .ct-plot { overflow-x: auto; direction: rtl; -webkit-overflow-scrolling: touch; }
-.is-phone-web .ct-svg { direction: ltr; min-width: 560px; }
-.is-phone-web .ct-chips { margin-left: 0; }
-.is-phone-web .ct-legend .ct-scale { margin-left: 0; }
+/* Phone site: each fighter's card is a half-width column (~145px), so the
+   band draws its own small geometry 1:1 (ct-phone: last 5 fights + this one).
+   ALL N widens the plot and it scrolls sideways from the newest fight. The
+   section head is dropped there (the column already names the fighter, and
+   the title says CAREER). */
+.is-phone-web .detail-section-head.dsh-trend { display: none !important; }
+.ct-wrap.ct-phone { padding: 10px 8px 16px; margin: 2px 0 10px; border-radius: 10px; }
+.ct-wrap.ct-phone > .ct-corners { display: none; }
+.ct-phone .ct-head { gap: 6px; }
+.ct-phone .ct-title { font-size: 9.5px; letter-spacing: 0.08em; gap: 6px; white-space: nowrap; }
+.ct-phone .ct-title::before { width: 2px; height: 10px; }
+.ct-phone .ct-span { display: none; }
+.ct-phone .ct-rec { font-size: 9px; padding: 3px 6px; }
+.ct-phone .ct-toggle { font-size: 9px; padding: 3px 7px; letter-spacing: 0.08em; margin-left: auto; }
+.ct-phone .ct-chips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; margin-left: 0; }
+.ct-phone .ct-stat { padding: 3px 6px 3px 6px; gap: 4px; font-size: 9.5px; clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px); }
+.ct-phone .ct-stat b { font-size: 11px; }
+.ct-phone .ct-stat :is(em, u, s), .ct-phone .ct-ovr small { display: none; }
+.ct-phone .ct-ovr { margin-left: auto; padding-left: 6px; font-size: 9px; }
+.ct-phone .ct-ovr svg { width: 12px; height: 12px; }
+.ct-phone .ct-plot { margin-top: 8px; }
+.ct-phone .ct-ltag { fill: #bfe6ff; font-size: 8px; font-weight: 800; letter-spacing: 0.1em; filter: drop-shadow(0 0 3px rgba(86, 195, 255, 0.7)); }
+.ct-phone .ct-max { font-size: 7px; }
+.ct-phone .ct-chip text { font-size: 7px; letter-spacing: 0; }
+.ct-phone .ct-ptag text { font-size: 7px; }
+.ct-phone .ct-year { font-size: 7px; }
+.ct-phone .ct-line { stroke-width: 1.8; }
+.ct-wrap.ct-scroll .ct-plot { overflow-x: auto; direction: rtl; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ct-wrap.ct-scroll .ct-svg { direction: ltr; }
+.ct-phone .ct-read { margin-top: 6px; padding: 6px 8px 6px 11px; gap: 3px 8px; font-size: 9.5px; }
+.ct-phone .ct-read::before { top: 5px; bottom: 5px; width: 2px; }
+.ct-phone .ct-r-when { font-size: 9px; letter-spacing: 0.06em; flex-basis: 100%; }
+.ct-phone .ct-r-opp { font-size: 11px; flex-basis: 100%; }
+.ct-phone .ct-r-rec { font-size: 8.5px; padding: 1px 5px; white-space: nowrap; }
+.ct-phone .ct-r-res { font-size: 9px; flex-basis: 100%; }
+.ct-phone .ct-r-stat { flex-basis: 100%; }
+.ct-phone .ct-r-stat b { font-size: 10.5px; }
+.ct-phone .ct-r-stat em { font-size: 8.5px; }
+.ct-phone .ct-r-note, .ct-phone .ct-caret { display: none; }
+.ct-phone .ct-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; margin-top: 6px; font-size: 8.5px; letter-spacing: 0; }
+.ct-phone .ct-legend span { gap: 4px; white-space: nowrap; }
+.ct-phone .ct-legend .lg-mark, .ct-phone .ct-legend .lg-line { width: 10px; }
 </style>
 </head>
 <body>
