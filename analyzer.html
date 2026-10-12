@@ -50103,7 +50103,7 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .ct-ceil { stroke: rgba(160, 200, 255, 0.10); stroke-dasharray: 2 5; }
 .ct-mid  { stroke: rgba(160, 200, 255, 0.06); }
 .ct-floor { stroke-width: 1.2; stroke-opacity: 0.75; filter: drop-shadow(0 0 3px rgba(143, 228, 255, 0.55)); }
-.ct-tag rect { fill: color-mix(in srgb, currentColor 14%, transparent); stroke: currentColor; stroke-opacity: 0.7; filter: drop-shadow(0 0 4px currentColor); }
+.ct-tag path { fill: color-mix(in srgb, currentColor 14%, transparent); stroke: currentColor; stroke-opacity: 0.7; filter: drop-shadow(0 0 4px currentColor); }
 .ct-tag text { fill: currentColor; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
 .ct-max { fill: rgba(190, 212, 245, 0.55); font-size: 8.5px; }
 
@@ -50125,15 +50125,15 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .ct-avg { fill: none; stroke: var(--ac); stroke-width: 1.5; stroke-opacity: 0.85; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--ac)); pointer-events: none; }
 .ct-avg-end { fill: #fff; filter: drop-shadow(0 0 4px var(--ac)); pointer-events: none; }
 
-.ct-chip rect { stroke-width: 1; }
+.ct-chip path { stroke-width: 1; }
 .ct-chip text { font-size: 8.5px; font-weight: 800; letter-spacing: 0.04em; }
-.ct-chip.w rect { fill: rgba(38, 208, 124, 0.16); stroke: rgba(80, 235, 160, 0.75); filter: drop-shadow(0 0 3px rgba(38, 208, 124, 0.7)); }
+.ct-chip.w path { fill: rgba(38, 208, 124, 0.16); stroke: rgba(80, 235, 160, 0.75); filter: drop-shadow(0 0 3px rgba(38, 208, 124, 0.7)); }
 .ct-chip.w text { fill: #8ff0c0; }
-.ct-chip.l rect { fill: rgba(255, 58, 96, 0.14); stroke: rgba(255, 110, 140, 0.75); filter: drop-shadow(0 0 3px rgba(255, 58, 96, 0.65)); }
+.ct-chip.l path { fill: rgba(255, 58, 96, 0.14); stroke: rgba(255, 110, 140, 0.75); filter: drop-shadow(0 0 3px rgba(255, 58, 96, 0.65)); }
 .ct-chip.l text { fill: #ff9fb2; }
-.ct-chip.nc rect { fill: rgba(180, 200, 230, 0.10); stroke: rgba(190, 212, 245, 0.5); }
+.ct-chip.nc path { fill: rgba(180, 200, 230, 0.10); stroke: rgba(190, 212, 245, 0.5); }
 .ct-chip.nc text { fill: rgba(220, 230, 250, 0.85); }
-.ct-chip.next rect { fill: rgba(143, 228, 255, 0.10); stroke: rgba(143, 228, 255, 0.85); filter: drop-shadow(0 0 4px rgba(143, 228, 255, 0.8)); }
+.ct-chip.next path { fill: rgba(143, 228, 255, 0.10); stroke: rgba(143, 228, 255, 0.85); filter: drop-shadow(0 0 4px rgba(143, 228, 255, 0.8)); }
 .ct-chip.next text { fill: #dff7ff; }
 .ct-seg { fill: rgba(190, 212, 245, 0.16); }
 .ct-seg.unk { fill: none; stroke: rgba(190, 212, 245, 0.35); stroke-width: 0.6; stroke-dasharray: 1 1; }
@@ -50206,6 +50206,69 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .is-phone-web .ct-svg { direction: ltr; min-width: 560px; }
 .is-phone-web .ct-chips { margin-left: 0; }
 .is-phone-web .ct-legend .ct-scale { margin-left: 0; }
+
+/* --- 544e v2 · a further HUD pass ------------------------------------------
+   LED-segmented bars with a thin lit outline, chamfered chips and lane tags,
+   a curved running average with diamond nodes and a pulsing end ring, a ruler
+   under every lane, targeting brackets on the hovered or selected fight, a
+   hatched hologram for this fight's projection with its number above it, an
+   over-the-line ring on each stat chip, a slow scan sweep and a blinking
+   readout caret. Light and motion only: no new fills behind the panel. */
+.ct-wrap > .ct-corners { position: absolute; inset: 6px; pointer-events: none; z-index: 0; }
+.ct-wrap > .ct-corners::before, .ct-wrap > .ct-corners::after {
+  content: ''; position: absolute; width: 12px; height: 12px;
+  border-color: rgba(143, 228, 255, 0.6); border-style: solid;
+  filter: drop-shadow(0 0 3px rgba(143, 228, 255, 0.8));
+}
+.ct-wrap > .ct-corners::before { right: 0; top: 0; border-width: 1px 1px 0 0; border-radius: 0 8px 0 0; }
+.ct-wrap > .ct-corners::after  { left: 0; bottom: 0; border-width: 0 0 1px 1px; border-radius: 0 0 0 8px; }
+.ct-head, .ct-plot, .ct-read, .ct-legend { position: relative; z-index: 1; }
+.ct-span {
+  font-style: normal; font-weight: 600; font-size: 9px; letter-spacing: 0.12em;
+  color: rgba(190, 212, 245, 0.7); text-shadow: none;
+  padding: 2px 6px; border: 1px solid rgba(143, 228, 255, 0.28); border-radius: 3px;
+}
+.ct-tag path { stroke-width: 1; stroke-linejoin: round; }
+.ct-tick { stroke: rgba(170, 215, 255, 0.32); stroke-width: 1; }
+.ct-ret { fill: none; stroke: #bff1ff; stroke-width: 1.2; stroke-linecap: round; opacity: 0; transition: opacity 0.18s; filter: drop-shadow(0 0 3px #8fe4ff); pointer-events: none; }
+.ct-col:hover .ct-ret, .ct-col:focus-visible .ct-ret { opacity: 0.55; }
+.ct-col.sel .ct-ret { opacity: 1; }
+.ct-edge { fill: none; stroke-width: 0.8; stroke-opacity: 0.55; pointer-events: none; }
+.ct-col:hover .ct-edge, .ct-col.sel .ct-edge { stroke-opacity: 0.95; }
+.ct-holo-hatch { pointer-events: none; }
+.ct-holo-v { font-size: 9px; font-weight: 800; letter-spacing: 0.04em; filter: drop-shadow(0 0 4px rgba(190, 240, 255, 0.8)); }
+.ct-node { fill: var(--ac); filter: drop-shadow(0 0 2px var(--ac)); pointer-events: none; }
+.ct-avg-ring { fill: none; stroke: var(--ac); stroke-width: 1; stroke-opacity: 0.8; filter: drop-shadow(0 0 3px var(--ac)); pointer-events: none; transform-box: fill-box; transform-origin: center; }
+.ct-scan { pointer-events: none; mix-blend-mode: screen; opacity: 0; }
+.ct-chip path { stroke-linejoin: round; }
+
+/* over-the-line ring on each stat chip */
+.ct-ovr {
+  display: inline-flex; align-items: center; gap: 3px; margin-left: 3px; padding-left: 7px;
+  border-left: 1px solid color-mix(in srgb, var(--sc) 35%, transparent);
+  font-size: 9.5px; color: var(--ct-ink);
+}
+.ct-ovr svg { width: 15px; height: 15px; display: block; overflow: visible; }
+.ct-ovr .trk { fill: none; stroke: color-mix(in srgb, var(--sc) 22%, transparent); stroke-width: 3; }
+.ct-ovr .arc { fill: none; stroke: var(--sc); stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 2px var(--sc)); }
+.ct-ovr small { font-size: 7.5px; letter-spacing: 0.12em; color: var(--ct-dim); }
+
+/* readout caret */
+.ct-caret { display: inline-block; width: 6px; height: 11px; margin-left: 2px; background: #8fe4ff; box-shadow: 0 0 6px #8fe4ff; opacity: 0.85; }
+.ct-read.w .ct-caret { background: #8ff0c0; box-shadow: 0 0 6px #26d07c; }
+.ct-read.l .ct-caret { background: #ff9fb2; box-shadow: 0 0 6px #ff3a60; }
+.ct-read .ct-r-note + .ct-caret { margin-left: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ct-scan { opacity: 1; animation: ct-scan 6.5s linear infinite; }
+  .ct-avg-ring { animation: ct-ring 2.4s ease-out infinite; }
+  .ct-caret { animation: ct-blink 1.1s steps(1, end) infinite; }
+  .ct-wrap:not(.ct-settled) .ct-node { animation: ct-fade 0.5s ease-out both; animation-delay: 1.2s; }
+}
+@keyframes ct-scan { from { transform: translateX(0); } to { transform: translateX(var(--sw)); } }
+@keyframes ct-ring { 0% { transform: scale(0.7); stroke-opacity: 0.95; } 100% { transform: scale(1.6); stroke-opacity: 0; } }
+@keyframes ct-blink { 50% { opacity: 0; } }
+@keyframes ct-fade { from { opacity: 0; } to { opacity: 1; } }
 </style>
 </head>
 <body>

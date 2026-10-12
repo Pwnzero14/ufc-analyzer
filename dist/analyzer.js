@@ -2078,6 +2078,28 @@ function ctFightTs(date) {
     const t = Date.parse(String(date || '').replace(/\./g, ''));
     return Number.isFinite(t) ? t : NaN;
 }
+/** A chip outline with two cut corners (top-left, bottom-right). */
+function ctChamfer(x, y, w, h) {
+    const k = Math.min(4, w / 4, h / 3);
+    const f = (v) => v.toFixed(1);
+    return `M${f(x + k)} ${f(y)}H${f(x + w)}V${f(y + h - k)}L${f(x + w - k)} ${f(y + h)}H${f(x)}V${f(y + k)}Z`;
+}
+/** A smooth line through the points (Catmull-Rom as cubic Béziers), with the
+ *  control points held inside the lane so the curve never leaves it. */
+function ctSpline(pts, yMin, yMax) {
+    if (!pts.length)
+        return '';
+    const f = (v) => v.toFixed(1);
+    const cy = (v) => Math.min(yMax, Math.max(yMin, v));
+    let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = cy(p1[1] + (p2[1] - p0[1]) / 6);
+        const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = cy(p2[1] - (p3[1] - p1[1]) / 6);
+        d += `C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p2[0])} ${f(p2[1])}`;
+    }
+    return d;
+}
 function ctEsc(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -2353,6 +2375,12 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
         parts.push(`<linearGradient id="${uid}-gloss" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`);
         parts.push(`<linearGradient id="${uid}-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fe4ff" stop-opacity="0"/><stop offset="0.5" stop-color="#8fe4ff" stop-opacity="0.16"/><stop offset="1" stop-color="#8fe4ff" stop-opacity="0.03"/></linearGradient>`);
         parts.push(`<linearGradient id="${uid}-holo" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.22"/></linearGradient>`);
+        // 544e v2 — bars read as lit LED stacks: a 1-unit gap every 4 units,
+        // anchored to the plot so the segments line up across every bar.
+        parts.push(`<pattern id="${uid}-segp" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="3" fill="#fff"/></pattern>`);
+        parts.push(`<mask id="${uid}-seg" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${W}" height="${H}" fill="url(#${uid}-segp)"/></mask>`);
+        parts.push(`<pattern id="${uid}-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="5" fill="#ffffff" fill-opacity="0.32"/></pattern>`);
+        parts.push(`<linearGradient id="${uid}-scan" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fe4ff" stop-opacity="0"/><stop offset="0.85" stop-color="#8fe4ff" stop-opacity="0.09"/><stop offset="1" stop-color="#e6fbff" stop-opacity="0.45"/></linearGradient>`);
         parts.push(`</defs>`);
         // Lane floors, faint ceilings and lit lane tags.
         CT_STATS.forEach((s, i) => {
@@ -2360,7 +2388,11 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
             parts.push(`<line class="ct-ceil" x1="${left}" x2="${W - right}" y1="${y0}" y2="${y0}"/>`);
             parts.push(`<line class="ct-mid" x1="${left}" x2="${W - right}" y1="${y0 + laneH / 2}" y2="${y0 + laneH / 2}"/>`);
             parts.push(`<line class="ct-floor" x1="${left}" x2="${W - right}" y1="${base}" y2="${base}" stroke="${s.color}"/>`);
-            parts.push(`<g class="ct-tag" style="color:${s.color}"><rect x="2" y="${y0 + 2}" width="34" height="16" rx="8"/><text x="19" y="${y0 + 13.5}" text-anchor="middle">${s.label}</text></g>`);
+            parts.push(`<g class="ct-tag" style="color:${s.color}"><path d="M2 ${y0 + 2} H31 L38 ${y0 + 10} L31 ${y0 + 18} H2 Z"/><text x="18" y="${y0 + 13.5}" text-anchor="middle">${s.label}</text></g>`);
+            for (let c = 0; c <= n; c++) {
+                const tx = left + c * colW;
+                parts.push(`<line class="ct-tick" x1="${tx.toFixed(1)}" x2="${tx.toFixed(1)}" y1="${base}" y2="${base + (c % 5 === 0 ? 5 : 3)}"/>`);
+            }
             parts.push(`<text class="ct-max" x="36" y="${y0 + 32}" text-anchor="end">${max[s.k]}</text>`);
         });
         // Columns.
@@ -2372,6 +2404,10 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
             parts.push(`<g class="ct-col${c === sel ? ' sel' : ''}${isNext ? ' is-next' : ''}${!isNext && r.tier === 3 ? ' tough' : ''}" data-ct-i="${c}" tabindex="0" role="button" aria-label="${ctEsc(label)}" style="--d:${(c * 0.035).toFixed(3)}s">`);
             parts.push(`<rect class="ct-beam" x="${cx + 1}" y="${top - 6}" width="${colW - 2}" height="${lanesH + 12}" rx="5" fill="url(#${uid}-beam)"/>`);
             parts.push(`<rect class="ct-hit" x="${cx}" y="${top - 6}" width="${colW}" height="${H - top}" fill="transparent"/>`);
+            {
+                const x1 = cx + 1, x2 = cx + colW - 1, y1 = top - 6, y2 = top + lanesH + 6, k = Math.min(6, colW / 3);
+                parts.push(`<path class="ct-ret" d="M${x1} ${y1 + k}V${y1}H${x1 + k}M${x2 - k} ${y1}H${x2}V${y1 + k}M${x1} ${y2 - k}V${y2}H${x1 + k}M${x2 - k} ${y2}H${x2}V${y2 - k}"/>`);
+            }
             CT_STATS.forEach((s, i) => {
                 const y0 = top + i * (laneH + gap), base = y0 + laneH;
                 const v = isNext ? proj[s.k] : r.v[s.k];
@@ -2379,6 +2415,8 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
                 if (isNext) {
                     if (v != null) {
                         parts.push(`<rect class="ct-holo" x="${bx}" y="${base - h}" width="${barW}" height="${h}" rx="3" fill="url(#${uid}-holo)" stroke="${s.hi}"/>`);
+                        parts.push(`<rect class="ct-holo-hatch" x="${bx}" y="${base - h}" width="${barW}" height="${h}" rx="3" fill="url(#${uid}-hatch)"/>`);
+                        parts.push(`<text class="ct-holo-v" x="${mid}" y="${base - h - 4}" text-anchor="middle" style="fill:${s.hi}">${fmt(Math.round(v * 10) / 10)}</text>`);
                     }
                     const cur = current[s.k];
                     if (cur != null) {
@@ -2390,8 +2428,9 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
                 if (h > 0) {
                     parts.push(`<g class="ct-bar" style="--bc:${s.color}">`);
                     parts.push(`<rect x="${bx}" y="${base}" width="${barW}" height="${Math.min(h * 0.38, 16)}" rx="2" fill="url(#${uid}-r-${s.k})" class="ct-refl"/>`);
-                    parts.push(`<rect class="ct-body" x="${bx}" y="${base - h}" width="${barW}" height="${h}" rx="3" fill="url(#${uid}-g-${s.k})"/>`);
-                    parts.push(`<rect x="${bx + 1.5}" y="${base - h + 1.5}" width="${Math.max(1, barW * 0.42)}" height="${Math.max(0, h - 3)}" rx="2" fill="url(#${uid}-gloss)" class="ct-gloss"/>`);
+                    parts.push(`<rect class="ct-body" x="${bx}" y="${base - h}" width="${barW}" height="${h}" rx="2" fill="url(#${uid}-g-${s.k})" mask="url(#${uid}-seg)"/>`);
+                    parts.push(`<rect x="${bx + 1.5}" y="${base - h + 1.5}" width="${Math.max(1, barW * 0.42)}" height="${Math.max(0, h - 3)}" rx="2" fill="url(#${uid}-gloss)" class="ct-gloss" mask="url(#${uid}-seg)"/>`);
+                    parts.push(`<rect class="ct-edge" x="${bx}" y="${base - h}" width="${barW}" height="${h}" rx="2" stroke="${s.hi}"/>`);
                     parts.push(`<rect class="ct-cap" x="${bx}" y="${base - h}" width="${barW}" height="2" rx="1" fill="${s.hi}"/>`);
                     parts.push(`</g>`);
                 }
@@ -2406,7 +2445,7 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
             });
             // Result chip + opponent-strength meter.
             if (isNext) {
-                parts.push(`<g class="ct-chip next"><rect x="${mid - 15}" y="${chipY}" width="30" height="15" rx="7.5"/><text x="${mid}" y="${chipY + 10.6}" text-anchor="middle">NEXT</text></g>`);
+                parts.push(`<g class="ct-chip next"><path d="${ctChamfer(mid - 15, chipY, 30, 15)}"/><text x="${mid}" y="${chipY + 10.6}" text-anchor="middle">NEXT</text></g>`);
             }
             else {
                 const win = String(r.h.result || '').toLowerCase() === 'win';
@@ -2414,7 +2453,7 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
                 const m = String(r.h.method || '');
                 const how = /KO|TKO/i.test(m) ? 'K' : /SUB/i.test(m) ? 'S' : /DEC/i.test(m) ? 'D' : '';
                 const cw = Math.min(30, colW - 4);
-                parts.push(`<g class="ct-chip ${win ? 'w' : draw ? 'nc' : 'l'}"><rect x="${mid - cw / 2}" y="${chipY}" width="${cw}" height="15" rx="7.5"/><text x="${mid}" y="${chipY + 10.6}" text-anchor="middle">${win ? 'W' : draw ? 'NC' : 'L'}${how}</text></g>`);
+                parts.push(`<g class="ct-chip ${win ? 'w' : draw ? 'nc' : 'l'}"><path d="${ctChamfer(mid - cw / 2, chipY, cw, 15)}"/><text x="${mid}" y="${chipY + 10.6}" text-anchor="middle">${win ? 'W' : draw ? 'NC' : 'L'}${how}</text></g>`);
                 const segW = Math.min(6, (cw - 6) / 3);
                 for (let q = 0; q < 3; q++) {
                     parts.push(`<rect class="ct-seg${r.tier === 0 ? ' unk' : q < r.tier ? ' on t' + r.tier : ''}" x="${mid - (segW * 3 + 4) / 2 + q * (segW + 2)}" y="${chipY + 19}" width="${segW}" height="3" rx="1"/>`);
@@ -2437,17 +2476,29 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
                 const a = win.reduce((t, x) => t + x.v[s.k], 0) / win.length;
                 return [left + c * colW + colW / 2, base - Math.min(1, a / max[s.k]) * laneH];
             });
-            parts.push(`<polyline class="ct-avg" points="${pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}" style="--ac:${s.hi}"/>`);
+            parts.push(`<path class="ct-avg" d="${ctSpline(pts, y0, base)}" style="--ac:${s.hi}"/>`);
+            pts.slice(0, -1).forEach((p) => parts.push(`<rect class="ct-node" x="${(p[0] - 1.6).toFixed(1)}" y="${(p[1] - 1.6).toFixed(1)}" width="3.2" height="3.2" transform="rotate(45 ${p[0].toFixed(1)} ${p[1].toFixed(1)})" style="--ac:${s.hi}"/>`));
             const e = pts[pts.length - 1];
+            parts.push(`<circle class="ct-avg-ring" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="5" style="--ac:${s.hi}"/>`);
             parts.push(`<circle class="ct-avg-end" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="2.6" style="--ac:${s.hi}"/>`);
         });
+        // A slow scan line sweeps the plot.
+        parts.push(`<g class="ct-scan" style="--sw:${(W - left - right - 34).toFixed(0)}px"><rect x="${left}" y="${top - 6}" width="34" height="${lanesH + 12}" fill="url(#${uid}-scan)"/></g>`);
         // Header chips: last-5 average → this card's projection, per stat.
         const l5 = rows.slice(-5);
         const avgOf = (k) => l5.length ? Math.round(l5.reduce((t, x) => t + x.v[k], 0) / l5.length * 10) / 10 : null;
         const chips = CT_STATS.map((s) => {
             const a = avgOf(s.k), p = proj[s.k], cur = current[s.k];
             const dir = a != null && cur != null ? (a > cur ? 'up' : a < cur ? 'down' : '') : '';
-            return `<span class="ct-stat ct-${s.k}" title="${s.label}: average of the last 5 fights ${fmt(a)}${p != null ? `, model projection for this fight ${fmt(p)}` : ''}${cur != null ? `, line posted now ${fmt(cur)}` : ''}."><i>${s.label}</i><b>${fmt(a)}</b><em>L5</em>${p != null ? `<u>▸ ${fmt(p)}</u>` : ''}${cur != null ? `<s class="${dir}">${fmt(cur)}</s>` : ''}</span>`;
+            // Last-5 hit rate: how many of the last 5 fights went over the line
+            // posted now, or over the predicted line before books post one.
+            const mark = cur ?? p;
+            const l5v = l5.filter((x) => Number.isFinite(x.v[s.k]));
+            const overs = mark != null ? l5v.filter((x) => x.v[s.k] > mark).length : 0;
+            const ring = mark != null && l5v.length
+                ? `<span class="ct-ovr" title="Went over ${fmt(mark)} (${cur != null ? 'the line posted now' : 'the predicted line'}) in ${overs} of the last ${l5v.length} fights"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8" stroke-dasharray="${(overs / l5v.length * 50.27).toFixed(2)} 50.27" transform="rotate(-90 10 10)"/></svg>${overs}/${l5v.length}<small>HIT</small></span>`
+                : '';
+            return `<span class="ct-stat ct-${s.k}" title="${s.label}: average of the last 5 fights ${fmt(a)}${p != null ? `, model projection for this fight ${fmt(p)}` : ''}${cur != null ? `, line posted now ${fmt(cur)}` : ''}."><i>${s.label}</i><b>${fmt(a)}</b><em>L5</em>${p != null ? `<u>▸ ${fmt(p)}</u>` : ''}${cur != null ? `<s class="${dir}">${fmt(cur)}</s>` : ''}${ring}</span>`;
         }).join('');
         const record = f.db?.record || '';
         const toggle = all.length > CT_DEFAULT_FIGHTS
@@ -2457,7 +2508,7 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
         if (sel === n - 1) {
             readout = `<div class="ct-read next"><span class="ct-r-when">THIS CARD</span><span class="ct-r-opp">vs ${ctEsc(prettyName(f.opponent || ''))}</span>`
                 + CT_STATS.map((s) => `<span class="ct-r-stat ct-${s.k}"><i>${s.label}</i><b>${fmt(proj[s.k])}</b>${current[s.k] != null ? `<em>line ${fmt(current[s.k])}</em>` : '<em>no line</em>'}</span>`).join('')
-                + `<span class="ct-r-note">model projection</span></div>`;
+                + `<span class="ct-r-note">model projection</span><i class="ct-caret" aria-hidden="true"></i></div>`;
         }
         else {
             const r = rows[sel];
@@ -2473,11 +2524,12 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
                     const hit = ln == null ? '' : r.v[s.k] > ln ? 'ov' : r.v[s.k] < ln ? 'un' : '';
                     return `<span class="ct-r-stat ct-${s.k} ${hit}"><i>${s.label}</i><b>${fmt(Math.round(r.v[s.k] * 10) / 10)}</b>${ln != null ? `<em>line ${fmt(ln)} ${hit === 'ov' ? '▲' : hit === 'un' ? '▼' : '='}</em>` : ''}</span>`;
                 }).join('')
-                + `</div>`;
+                + `<i class="ct-caret" aria-hidden="true"></i></div>`;
         }
         const opps = Array.from(new Set(all.map((h) => h.opp).filter(Boolean))).join('|');
         return `<div class="ct-wrap" data-ct-key="${key}" data-ct-opps="${ctEsc(opps)}">
-      <div class="ct-head"><span class="ct-title">FIGHT BY FIGHT · ${rows.length}${rows.length < all.length ? ` OF ${all.length}` : ''}</span>${record ? `<span class="ct-rec">${ctEsc(record)}</span>` : ''}<span class="ct-chips">${chips}</span>${toggle}</div>
+      <i class="ct-corners" aria-hidden="true"></i>
+      <div class="ct-head"><span class="ct-title">FIGHT BY FIGHT · ${rows.length}${rows.length < all.length ? ` OF ${all.length}` : ''}${(() => { const y0 = Number.isFinite(rows[0]?.ts) ? new Date(rows[0].ts).getFullYear() : null; const y1 = Number.isFinite(rows[rows.length - 1]?.ts) ? new Date(rows[rows.length - 1].ts).getFullYear() : null; return y0 && y1 ? `<em class="ct-span">${y0}${y1 !== y0 ? `–${y1}` : ''}</em>` : ''; })()}</span>${record ? `<span class="ct-rec">${ctEsc(record)}</span>` : ''}${toggle}<span class="ct-chips">${chips}</span></div>
       <div class="ct-plot"><svg class="ct-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${ctEsc(prettyName(f.name))} career trend, ${rows.length} fights">${parts.join('')}</svg></div>
       ${readout}
       <div class="ct-legend"><span><i class="lg-line"></i>book line that night</span><span><i class="lg-avg"></i>3-fight avg</span><span><i class="lg-seg"></i>opp strength</span><span><i class="lg-next"></i>model, this fight</span><span class="ct-scale">same scale both corners</span></div>
