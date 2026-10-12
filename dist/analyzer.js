@@ -2009,6 +2009,42 @@ function calcFightContextScore(history) {
     return { score, reasons };
 }
 /** #16: Burnout/Rest Cycle Detection - Days since last fight analysis */
+// ── GLOW-UP 544d · comeback flag ──────────────────────────────────────────
+// Surfaces a long layoff (and a KO/TKO loss last time out, the one injury signal
+// the fight history carries) right on the fighter, so it is seen while
+// researching, not only as a reason line under one lean. Display only: the SS
+// OVER demotion for 365d+ is MODEL v57 in calcSSLean and is unchanged here.
+// Numbers in the tip are the v57 grading on the 2026-09-27 backup.
+function comebackInfo(history) {
+    const last = history?.[0];
+    const ts = last?.date ? new Date(last.date).getTime() : NaN;
+    if (!last || !Number.isFinite(ts))
+        return null;
+    const days = Math.floor((Date.now() - ts) / 86400000);
+    const koLoss = String(last.result || '').toLowerCase() === 'loss' && /KO|TKO/i.test(String(last.method || ''));
+    return { days, koLoss, lastDate: new Date(ts).toLocaleDateString([], { month: 'short', year: 'numeric' }) };
+}
+function comebackBadgeHtml(history) {
+    const c = comebackInfo(history);
+    // KO'D LAST only rides with a layoff: on its own it marks ~1 fighter in 5
+    // (93 of 430 cached), too common to be a signal. KO'd and then out 6+ months
+    // is the likely-injury comeback this flag is for.
+    if (!c || c.days < 180)
+        return '';
+    const chips = [];
+    {
+        const long = c.days >= 365;
+        const span = long ? `${(c.days / 365.25).toFixed(1)}Y` : `${Math.round(c.days / 30.4)}MO`;
+        const tip = long
+            ? `Back after ${c.days} days out (last fight ${c.lastDate}). On your graded cards, SS overs on fighters back from a year or more hit only 38-42%, and these fighters landed about 25% under their lines overall. TD, control and unders held up. The model already docks SS overs here (v57).`
+            : `${c.days} days since the last fight (${c.lastDate}). In the 180-364 day range SS overs ran about 50% on your graded cards, below the 59-64% for fighters active inside six months.`;
+        chips.push(`<span class="style-matchup-chip cb-chip${long ? ' long' : ''}" title="${tip}">${long ? '❄' : '◷'} ${span} OUT</span>`);
+    }
+    if (c.koLoss) {
+        chips.push(`<span class="style-matchup-chip cb-chip ko" title="Lost by ${String(history?.[0]?.method || 'KO/TKO').replace(/"/g, '&quot;')} last time out (${c.lastDate}${history?.[0]?.opp ? ` vs ${String(history[0].opp).replace(/"/g, '&quot;')}` : ''}). Worth checking how they looked and whether the time off since was injury-related.">KO'D LAST</span>`);
+    }
+    return chips.join('');
+}
 function calcRestCycleFactor(history) {
     if (!history.length)
         return { score: 0, label: 'No fight history', daysSince: 0 };
@@ -12672,7 +12708,7 @@ function renderBestPicks(container, renderSeq = 0) {
         <span class="bp-fx" aria-hidden="true"></span>
         <div class="best-pick-rank">#${i + 1}</div>
         <div class="bp-avatar"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></div>
-        <div class="bp-main"><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${(() => {
+        <div class="bp-main"><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${comebackBadgeHtml(f.db?.history)}${(() => {
                     // ── GLOW-UP 309c · the badge stack was 74% of the row ────────────────
                     // MEASURED at 100% zoom on the live board: nameLine averaged 84px of a
                     // 114px row and wrapped on 16 of 16 rows. The earlier reading that said
@@ -33249,7 +33285,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
