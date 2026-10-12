@@ -19577,6 +19577,40 @@ placedLegs = []) {
     ${(() => { const ev = engineVsDkHtml(); return cSec('engine-edges', '', '', 'Engine vs DraftKings', `<span style="font-size:10px;color:var(--text-muted)">${ev.n} DK-priced lines${ev.hot ? ` · <b style="color:var(--green)">${ev.hot} with +5 pts</b>` : ''} · 🎲 engine against the de-vigged price</span>`, ev.html, 'margin-bottom:12px'); })()}
     ${cSec('learning', '', '', 'Learning Summary', learnCount, learnBody, 'margin-bottom:12px')}`;
 }
+// ── GLOW-UP 544b · why a card won't settle ───────────────────────────────
+// Written by the settle in background.ts (explainStuckRows); same id rule.
+const SETTLE_STUCK_KEY = 'settle_stuck_v1';
+function stuckRowId(r) {
+    return [r.fighter, r.event, r.propType, r.platform, r.line, r.date].map(v => String(v ?? '')).join('|');
+}
+function stuckBlockHtml(rows) {
+    const escapeHtml = (x) => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    if (!rows.length)
+        return '';
+    const fixable = rows.filter(r => r.kind !== 'running').length;
+    const why = (r) => r.kind === 'name'
+        ? `UFCStats calls this fighter <b>${escapeHtml(r.ufcName || '')}</b>, who had <b>${r.value}</b>`
+        : r.kind === 'off_card'
+            ? `not on the UFCStats card · the bout likely fell off`
+            : `card still running on UFCStats`;
+    const act = (r) => r.kind === 'running' ? ''
+        : `<button class="stk-fix" style="background:none;border:1px solid rgba(240,180,40,0.45);border-radius:4px;padding:2px 8px;font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;cursor:pointer;color:var(--amber);letter-spacing:0.04em" data-stuck-fix="${escapeHtml(r.id)}" title="${r.kind === 'name'
+            ? `Grade this row with ${escapeHtml(r.ufcName || '')}'s ${r.value}. If the name match is wrong, leave it.`
+            : 'Void at the line (a push), flagged dismissed, like DISMISS but for this row only.'}">${r.kind === 'name' ? `GRADE ${r.value}` : 'VOID'}</button>`;
+    return `<div class="stk-box" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(240,180,40,0.25)">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+      <span style="font-family:'Space Grotesk',sans-serif;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--amber);font-weight:700">Why these are stuck</span>
+      <span style="font-size:10px;color:var(--text-muted)">from the last settle</span>
+      ${fixable > 1 ? `<button class="stk-fix" data-stuck-fix="all" style="margin-left:auto;background:none;border:1px solid rgba(240,180,40,0.45);border-radius:4px;padding:2px 8px;font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;cursor:pointer;color:var(--amber);letter-spacing:0.04em" title="Apply every suggestion below">FIX ALL ${fixable}</button>` : ''}
+    </div>
+    ${rows.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:3px 0;font-size:11px">
+      <span style="color:var(--text);font-weight:600;min-width:150px">${escapeHtml(r.fighter)}</span>
+      <span style="color:var(--text-muted);min-width:110px">${escapeHtml(r.propType)} ${r.line}${r.platform ? ` · ${escapeHtml(r.platform)}` : ''}</span>
+      <span style="color:var(--text-muted);flex:1">${why(r)}</span>
+      ${act(r)}
+    </div>`).join('')}
+  </div>`;
+}
 async function renderArchivePanel(container) {
     container.innerHTML = loadingSkeleton('Loading prop archive…');
     // PERF laps — window.__archivePerf after a render says where the skeleton time went.
@@ -19604,7 +19638,7 @@ async function renderArchivePanel(container) {
     // second render. The later load stays (it also drives the auto-correct and
     // the market shift); a second read of storage is cheap.
     const [result, linesPayload, predsEarly] = await Promise.all([
-        storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY]),
+        storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY]),
         storageGet(STORAGE_LINE_KEYS),
         PropLinePredictorService.getPredictions().catch(() => []),
     ]);
@@ -21794,6 +21828,15 @@ async function renderArchivePanel(container) {
         pendingEventMap.set(key, p);
     }
     const pendingEvents = Array.from(pendingEventMap.values()).sort((a, b) => b.total - a.total);
+    // GLOW-UP 544b — the last settle's reasons for rows it couldn't grade, kept only
+    // while those rows are still unresolved.
+    const stuckRows = (() => {
+        const st = result[SETTLE_STUCK_KEY];
+        if (!Array.isArray(st?.rows) || !st.rows.length)
+            return [];
+        const open = new Set(allRows.filter(r => Number(r.line) > 0 && !Number.isFinite(Number(r.result))).map(stuckRowId));
+        return st.rows.filter(x => open.has(x.id));
+    })();
     // ── AI pick accuracy by stat type (lean-direction correct, over + under) ──
     const aiAccuracyByType = {};
     for (const snap of aiSnapsFinal) {
@@ -22773,6 +22816,7 @@ async function renderArchivePanel(container) {
           </div>
         </div>`;
     }).join('')}
+      ${stuckBlockHtml(stuckRows)}
     </div>` : '';
     __lap('calibration');
     // ── Backtesting Dashboard ────────────────────────────────────────────
@@ -24352,7 +24396,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
             const res = await runtimeSendMessage({ type: 'GRADE_ARCHIVE' });
             if (res?.ok) {
                 _confidenceMemoryCache = null;
-                showToast(`✓ Settled ${res.settled} records from UFCStats${res.errors.length ? ` (${res.errors.length} events not found yet)` : ''}`);
+                showToast(`✓ Settled ${res.settled} records from UFCStats${res.errors.length ? ` (${res.errors.length} events not found yet)` : ''}${res.stuck ? ` · ${res.stuck} stuck, see why below` : ''}`);
                 _fighterArchiveStats = null; // force reload so fighter cards reflect new results
                 _fighterClvDrift = null;
                 void renderArchivePanel(container);
@@ -25702,6 +25746,22 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     });
     document.getElementById('pendingSettleBtn')?.addEventListener('click', (e) => {
         void runSettle(e.currentTarget, '⚡ SETTLE NOW');
+    });
+    container.querySelectorAll('[data-stuck-fix]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const which = btn.dataset.stuckFix || '';
+            const items = stuckRows
+                .filter(x => which === 'all' ? x.kind !== 'running' : x.id === which)
+                .map(x => ({ id: x.id, action: x.kind === 'name' ? 'grade' : 'void', value: x.value }));
+            if (!items.length)
+                return;
+            btn.disabled = true;
+            const res = await runtimeSendMessage({ type: 'RESOLVE_STUCK', items }).catch(() => null);
+            showToast(res?.ok ? `✓ Fixed ${res.fixed} stuck record${res.fixed === 1 ? '' : 's'}` : 'Fix failed — check console');
+            _confidenceMemoryCache = null;
+            _fighterArchiveStats = null;
+            void renderArchivePanel(container);
+        });
     });
     document.getElementById('pendingDismissBtn')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;

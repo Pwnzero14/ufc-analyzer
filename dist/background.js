@@ -358,6 +358,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         });
         return true;
     }
+    else if (request.type === 'RESOLVE_STUCK') {
+        resolveStuckRows(Array.isArray(request.items) ? request.items : [])
+            .then((fixed) => {
+            if (fixed > 0)
+                notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: fixed });
+            void updatePendingBadge();
+            sendResponse({ ok: true, fixed });
+        })
+            .catch((e) => sendResponse({ ok: false, error: String(e) }));
+        return true;
+    }
     else if (request.type === 'GRADE_ARCHIVE') {
         // includeZeroResults: re-settle records that were previously stored as 0 (likely a bad parse)
         // recentOnly defaults true — only walk the most-recent card. Send allEvents:true for a full sweep.
@@ -799,6 +810,7 @@ async function fetchAndSettleFromUFCStats(opts) {
 }
 async function _fetchAndSettleFromUFCStats(opts) {
     let settled = 0, skipped = 0;
+    const walkedCards = [];
     let _purgedGhosts = 0;
     let _shadowFixed = 0;
     const errors = [];
@@ -1207,6 +1219,7 @@ async function _fetchAndSettleFromUFCStats(opts) {
             const bookedRoster = _rosterTokens(bookedBouts.flat());
             console.log(`[UFC Settle] Parsed ${allFightResults.length} fighter results from ${fightUrls.length} fights (${fullBouts}/${bookedBouts.length} booked bouts graded${cardComplete ? '' : ' — card not complete, ghost purge off'})`);
             matchedEventCache.push({ date: match.date, name: match.name, results: allFightResults, complete: cardComplete, roster: bookedRoster });
+            walkedCards.push({ events: new Set([_normEvent(archiveEvent)]), card: match.name, complete: cardComplete, results: allFightResults });
             // Record this event's booked roster so foreign unresolved rows can be purged,
             // but only once every booked bout has a result.
             if (cardComplete && bookedRoster.size)
@@ -1395,6 +1408,7 @@ async function _fetchAndSettleFromUFCStats(opts) {
                 // Same GLOW-UP 536 rule as the main path: booked roster, complete cards only.
                 if (matchedEntry.complete && matchedEntry.roster?.size)
                     eventRosterSurnames.set(_normEvent(settleEvent), matchedEntry.roster);
+                walkedCards.push({ events: new Set([_normEvent(archiveEvent), _normEvent(settleEvent)]), card: matchedEntry.name || settleEvent, complete: !!matchedEntry.complete, results: matchedEntry.results });
                 // Iterate fighters actually stored in the archive under this sub-event,
                 // look them up in the card results by last name, then settle.
                 const archiveFighters = [...new Set(unresolved.filter(r => r.event === archiveEvent).map(r => r.fighter))];
@@ -1541,6 +1555,15 @@ async function _fetchAndSettleFromUFCStats(opts) {
         errors.push(msg);
         console.error('[UFC Settle] Error:', e);
     }
+    let stuckCount = 0;
+    if (walkedCards.length) {
+        try {
+            stuckCount = await explainStuckRows(walkedCards, _normName, _normEvent, _normProp, (n) => [...new Set([_baseNorm(n), _normName(n)].flatMap(v => v.split(' ')).filter(t => t.length >= 3))]);
+        }
+        catch (e) {
+            console.error('[UFC Settle] stuck-row check failed:', e);
+        }
+    }
     // After settlement, check if all records are now resolved — if so, clear Betr lines
     // since the event is over and manually-entered Betr lines are no longer needed.
     if (settled > 0 || _purgedGhosts > 0) {
@@ -1557,7 +1580,118 @@ async function _fetchAndSettleFromUFCStats(opts) {
         }
     }
     console.log(`[UFC Settle] Done — settled=${settled}, purged=${_purgedGhosts}, skipped=${skipped}, errors=${errors.length}`);
-    return { settled, skipped, errors, purged: _purgedGhosts };
+    return { settled, skipped, errors, purged: _purgedGhosts, stuck: stuckCount };
+}
+// ── GLOW-UP 544b · settle explains the rows it couldn't grade ────────────
+// A card used to stay "awaiting settlement" with nothing but a count (Allen vs.
+// Duncan, 10-10: five rows, cause never found). After every settle, each row
+// still unresolved on a card this run walked gets a reason and a one-click fix,
+// stored in settle_stuck_v1 for the Archive's pending banner:
+//   name       UFCStats has a fighter whose name is close (shared name part, or
+//              a surname one or two letters off) and a number for this stat:
+//              offer to grade the row with it.
+//   off_card   the card is complete and nobody on it is close: the bout fell
+//              off or the fighter was swapped. Offer a void at the line, the
+//              same thing the banner's DISMISS does, for just these rows.
+//   running    the card isn't complete on UFCStats yet. Nothing to do.
+const SETTLE_STUCK_KEY = 'settle_stuck_v1';
+function stuckRowId(r) {
+    return [r.fighter, r.event, r.propType, r.platform, r.line, r.date].map(v => String(v ?? '')).join('|');
+}
+function _editDistance(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++)
+        d[0][j] = j;
+    for (let i = 1; i <= a.length; i++)
+        for (let j = 1; j <= b.length; j++) {
+            d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+    return d[a.length][b.length];
+}
+async function explainStuckRows(cards, normName, normEvent, normProp, nameTokens) {
+    const raw = await new Promise((res) => chrome.storage.local.get(['prop_archive_v1'], res));
+    const archive = Array.isArray(raw.prop_archive_v1) ? raw.prop_archive_v1 : [];
+    const out = [];
+    for (const r of archive) {
+        if (!(Number(r.line) > 0) || Number.isFinite(Number(r.result)))
+            continue;
+        const c = cards.find(x => x.events.has(normEvent(String(r.event || ''))));
+        if (!c)
+            continue;
+        const base = { id: stuckRowId(r), fighter: String(r.fighter || ''), event: String(r.event || ''), propType: String(r.propType || ''), platform: String(r.platform || ''), line: Number(r.line), card: c.card };
+        // Closest UFCStats fighter: most shared name parts, else a near-miss surname.
+        const mine = nameTokens(base.fighter);
+        const myLast = normName(base.fighter).split(' ').pop() || '';
+        let best = null, bestScore = 0;
+        for (const f of c.results) {
+            if (!f.name)
+                continue;
+            const theirs = new Set(nameTokens(f.name));
+            const theirLast = normName(f.name).split(' ').pop() || '';
+            // A shared surname counts double; a shared first name alone ("Jose") is not
+            // enough to call it the same fighter.
+            let score = mine.filter(t => theirs.has(t)).reduce((n, t) => n + (t === myLast || t === theirLast ? 2 : 1), 0);
+            if (score < 2 && myLast.length >= 5 && theirLast.length >= 5 && _editDistance(myLast, theirLast) <= 2)
+                score = 2;
+            if (score > bestScore) {
+                best = f;
+                bestScore = score;
+            }
+        }
+        if (best && bestScore >= 2) {
+            const fp = computeFP({ sigStrikes: best.ss, totalStrikes: best.totalStr, td: best.td, kd: best.kd, rev: best.rev, ctrlSecs: best.ctrlSecs, timeSecs: Math.round(best.fightTimeMins * 60), won: best.won, method: best.method, round: best.round });
+            const fpPP = computeFP_PP({ sigStrikes: best.ss, td: best.td, kd: best.kd, sub: best.sub, won: best.won, method: best.method, round: best.round });
+            const vals = {
+                ss: best.ss, ss_r1: best.ssR1, ss_body: best.ssBody, ss_leg: best.ssLeg, td: best.td, kd: best.kd,
+                fantasy: fp, fantasy_pp: fpPP, fighttime: best.fightTimeMins, ctrl: Math.round((best.ctrlSecs / 60) * 100) / 100,
+                control: Math.round((best.ctrlSecs / 60) * 100) / 100,
+                ko: best.won && /KO|TKO/i.test(String(best.method || '')) ? 1 : 0,
+                sub: best.won && /SUB/i.test(String(best.method || '')) ? 1 : 0,
+            };
+            const v = vals[normProp(base.propType)];
+            if (Number.isFinite(v)) {
+                out.push({ ...base, kind: 'name', ufcName: best.name, value: Math.round(v * 100) / 100 });
+                continue;
+            }
+        }
+        out.push({ ...base, kind: c.complete ? 'off_card' : 'running' });
+    }
+    await new Promise((res) => chrome.storage.local.set({ [SETTLE_STUCK_KEY]: { at: Date.now(), rows: out } }, () => res()));
+    if (out.length)
+        console.log('[UFC Settle] Stuck rows explained:\n  ' + out.map(x => `${x.fighter} ${x.propType} ${x.line} (${x.platform}) → ${x.kind}${x.ufcName ? ` "${x.ufcName}" = ${x.value}` : ''}`).join('\n  '));
+    return out.length;
+}
+// Apply the fixes the Archive banner offers for stuck rows: grade with the
+// UFCStats number, or void at the line (flagged dismissed, like DISMISS).
+async function resolveStuckRows(items) {
+    const byId = new Map(items.map(i => [i.id, i]));
+    let fixed = 0;
+    await PropArchiveService.mutate((rows) => {
+        for (const r of rows) {
+            if (!(Number(r.line) > 0) || Number.isFinite(Number(r.result)))
+                continue;
+            const it = byId.get(stuckRowId(r));
+            if (!it)
+                continue;
+            if (it.action === 'grade' && Number.isFinite(Number(it.value))) {
+                r.result = Number(it.value);
+                fixed++;
+            }
+            else if (it.action === 'void') {
+                r.result = Number(r.line);
+                r.dismissed = true;
+                fixed++;
+            }
+        }
+        return rows;
+    });
+    const st = await new Promise((res) => chrome.storage.local.get([SETTLE_STUCK_KEY], res));
+    const prev = st[SETTLE_STUCK_KEY];
+    if (prev?.rows) {
+        prev.rows = prev.rows.filter((x) => !byId.has(x.id));
+        await new Promise((res) => chrome.storage.local.set({ [SETTLE_STUCK_KEY]: prev }, () => res()));
+    }
+    return fixed;
 }
 function toArchivePropTypeFromLineKey(lineKey, platform) {
     const key = lineKey.toLowerCase();
