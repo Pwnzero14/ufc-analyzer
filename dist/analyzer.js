@@ -2160,7 +2160,7 @@ function ssStackBadgeHtml(f) {
     const rec = s.rank === 1 ? SS_STACK_STATS.r1 : s.rank === 2 ? SS_STACK_STATS.r2 : SS_STACK_STATS.r3;
     return `<span class="style-matchup-chip ssk-chip${s.rank === 1 ? ' strong' : ''}" title="SS stack #${s.rank} on this card: ${prettyName(f.name)} and ${prettyName(opp.name)} both over their SS lines. On your past full cards the #${s.rank} stack hit ${rec} (any fight ${SS_STACK_STATS.base}). Listed under Best Picks.">⇈ SS STACK #${s.rank}</span>`;
 }
-function ssStacksHtml(fighters) {
+function ssStacksHtml(fighters, bets = new Map()) {
     let list = [];
     try {
         list = ssStacksOnCard(fighters).slice(0, 3);
@@ -2170,6 +2170,8 @@ function ssStacksHtml(fighters) {
     }
     if (!list.length)
         return '';
+    void persistSsStackLog(list);
+    const betOf = (f) => bets.get((normalizeName(f.name) || f.name).toLowerCase());
     const abbr = (b) => (b ? BP_SLATE_BOOK_ABBR[b] || b.toUpperCase() : '');
     const last = (n) => prettyName(n).split(' ').slice(-1)[0];
     const pct = (v) => (v == null ? '?' : `${Math.round(v * 100)}%`);
@@ -2180,18 +2182,93 @@ function ssStacksHtml(fighters) {
         const cold = l.outDays != null && l.outDays >= 365
             ? `<span class="ssk-cold" title="${l.outDays} days out. SS overs on fighters back from a year or more have hit only 38-42% on your cards.">❄ ${(l.outDays / 365.25).toFixed(1)}Y</span>` : '';
         return `<button class="ssk-leg" data-jump="${l.f.name.replace(/"/g, '&quot;')}" title="${prettyName(l.f.name)} SS OVER ${l.line} (${abbr(l.book)}). Own SS lean: ${l.lean === 'none' ? 'none' : `${l.lean}, ${l.conf}`}${l.lean === 'under' ? ' (counts against this stack)' : ''}. Finishes ${pct(l.fin)} of the last 8. Click to open the card.">`
-            + `<b class="ssk-dir">▲</b> ${last(l.f.name)} <span class="ssk-line">${l.line}</span><i>${abbr(l.book)}</i>${shop}<span class="ssk-lean${l.lean === 'over' ? ' on' : l.lean === 'under' ? ' against' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span>${cold}</button>`;
+            + `<b class="ssk-dir">▲</b> ${last(l.f.name)} <span class="ssk-line">${l.line}</span><i>${abbr(l.book)}</i>${shop}${betOf(l.f) ? `<span class="ssk-bet" title="You hold ${prettyName(l.f.name)} ${betOf(l.f)}. This stack needs the over.">YOU ▼</span>` : ''}<span class="ssk-lean${l.lean === 'over' ? ' on' : l.lean === 'under' ? ' against' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span>${cold}</button>`;
     };
     const rec = [SS_STACK_STATS.r1, SS_STACK_STATS.r2, SS_STACK_STATS.r3];
-    const cards = list.map(s => `<div class="ssk-fight${s.rank === 1 ? ' strong' : ''}">
-      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span><span class="ssk-tier" title="On your 12 past full cards the #${s.rank} stack hit ${rec[s.rank - 1]}">${s.rank === 1 ? 'TOP STACK' : `#${s.rank}`} · past ${rec[s.rank - 1]}</span></div>
+    const cards = list.map(s => {
+        const mine = [s.a, s.b].filter(l => betOf(l.f));
+        return `<div class="ssk-fight${s.rank === 1 ? ' strong' : ''}${mine.length ? ' bet-against' : ''}">
+      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span>${mine.length ? `<span class="ssk-betflag" title="${mine.map(l => `You hold ${prettyName(l.f.name)} ${betOf(l.f)}`).join('. ')}. Stacking the overs here would bet against yourself.">⚠ VS YOUR BET</span>` : ''}<span class="ssk-tier" title="On your 12 past full cards the #${s.rank} stack hit ${rec[s.rank - 1]}">${s.rank === 1 ? 'TOP STACK' : `#${s.rank}`} · past ${rec[s.rank - 1]}</span></div>
       <div class="ssk-legs">${leg(s.a)}${leg(s.b)}</div>
-      <div class="ssk-meter" title="The higher of the two fighters' finish rates over their last 8 fights. One finisher is enough to end it early, and both overs need rounds."><span class="ssk-k">finish risk</span><span class="ssk-bar"><span style="width:${Math.round(s.finMax * 100)}%"></span></span><b>${pct(s.finMax)}</b>${s.unders ? `<span class="ssk-pen" title="${s.unders} of the two SS leans say under; each counts against the stack">${s.unders} under lean${s.unders === 1 ? '' : 's'}</span>` : ''}${s.pDist != null ? `<span class="ssk-dist" title="DraftKings' fight-goes-the-distance price, de-vigged. Shown for reference; the ranking uses finish rates.">DK distance ${pct(s.pDist)}</span>` : ''}</div>
-    </div>`).join('');
+      <div class="ssk-meter" title="The higher of the two fighters' finish rates over their last 8 fights. One finisher is enough to end it early, and both overs need rounds."><span class="ssk-k">finish risk</span><span class="ssk-bar"><span style="width:${Math.round(s.finMax * 100)}%"></span></span><b>${pct(s.finMax)}</b>${s.unders ? `<span class="ssk-pen" title="${s.unders} of the two SS leans say under; each counts against the stack">${s.unders} under lean${s.unders === 1 ? '' : 's'}</span>` : ''}${s.pDist != null ? `<span class="ssk-dist" title="DraftKings' fight-goes-the-distance price, de-vigged. Shown for reference; the ranking uses finish rates. Logged with each card's stacks so the Archive's SS Stack Scorecard can test it.">DK distance ${pct(s.pDist)}</span>` : ''}</div>
+    </div>`;
+    }).join('');
     return `<div class="bp-ss-stacks">
     <div class="ssk-label" title="Every fight with SS lines for both fighters is ranked by finish risk: the higher of the two fighters' finish rates over their last 8, plus a penalty for each SS lean that says under. On your 12 past full cards the top stack hit ${SS_STACK_STATS.r1}, the top three ${SS_STACK_STATS.top3}, against ${SS_STACK_STATS.base} (31%) for any fight. Lines are the ACTIVE book's. An early finish sinks both legs.">⇈ SS STACKS <i>${list.length}</i><span class="ssk-sub">best 3 on this card · past #1 ${SS_STACK_STATS.r1}, top 3 ${SS_STACK_STATS.top3}, any fight ${SS_STACK_STATS.base}</span></div>
     <div class="ssk-grid">${cards}</div>
   </div>`;
+}
+// 546d — STACK LOG + SCORECARD. Each card's top 3 stacks are saved as shown
+// (lines, books, finish risk, under leans, DK's distance price) until 15h into
+// fight day, then graded in the Archive from the settled SS results. DK's
+// distance price has no history before this, so this is how it gets tested.
+const SS_STACK_LOG_KEY = 'ss_stack_log_v1';
+let _ssStackLogSig = '';
+async function persistSsStackLog(list) {
+    try {
+        const cardTs = upcomingEventTs;
+        const event = (upcomingEventName || '').trim();
+        if (!list.length || !event || !Number.isFinite(cardTs) || cardTs <= 0 || Date.now() > cardTs + PE_LIVE_FREEZE_MS)
+            return;
+        const stacks = list.filter(s => isUpcomingCardFighter(s.a.f.name) && isUpcomingCardFighter(s.b.f.name)).slice(0, 3).map(s => ({
+            rank: s.rank, a: s.a.f.name, b: s.b.f.name, la: s.a.line, lb: s.b.line, ba: s.a.book, bb: s.b.book,
+            finMax: Math.round(s.finMax * 1000) / 1000, unders: s.unders, pDist: s.pDist == null ? null : Math.round(s.pDist * 1000) / 1000,
+        }));
+        if (!stacks.length)
+            return;
+        const sig = `${event}|${cardTs}|${JSON.stringify(stacks)}`;
+        if (sig === _ssStackLogSig)
+            return;
+        _ssStackLogSig = sig;
+        const payload = await storageGet([SS_STACK_LOG_KEY]);
+        const cur = Array.isArray(payload[SS_STACK_LOG_KEY]) ? payload[SS_STACK_LOG_KEY] : [];
+        const next = [{ event, cardTs, at: Date.now(), stacks }, ...cur.filter(e => !(e && e.event === event && e.cardTs === cardTs))]
+            .sort((x, y) => y.cardTs - x.cardTs).slice(0, 80);
+        await storageSet({ [SS_STACK_LOG_KEY]: next });
+    }
+    catch (e) {
+        debugLog(`SS stack log save failed: ${e.message}`);
+    }
+}
+function ssStackScorecardHtml(log, rowsForEvent, keyOf) {
+    const nowTs = Date.now();
+    const norm = (n) => normalizeName(String(n || ''))?.toLowerCase() || '';
+    const ssResult = (ek, fighter) => {
+        const f = norm(fighter);
+        const m = rowsForEvent(ek).find(r => !r.dismissed && String(r.propType) === 'SS' && norm(r.fighter) === f && Number.isFinite(Number(r.result)) && !(Date.parse(r.date) > nowTs));
+        return m ? Number(m.result) : null;
+    };
+    const graded = [];
+    for (const e of log) {
+        if (!e || !Array.isArray(e.stacks))
+            continue;
+        const ek = keyOf(e.event);
+        if (!ek)
+            continue;
+        for (const s of e.stacks) {
+            const ra = ssResult(ek, s.a), rb = ssResult(ek, s.b);
+            if (ra == null || rb == null || ra === s.la || rb === s.lb)
+                continue;
+            const sur = (n) => prettyName(n).split(' ').slice(-1)[0];
+            graded.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra > s.la && rb > s.lb, pDist: s.pDist, finMax: s.finMax, unders: s.unders, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb}` });
+        }
+    }
+    const tally = (xs) => (xs.length ? `${xs.filter(x => x.hit).length}/${xs.length}` : '—');
+    const rank = (r) => graded.filter(g => g.rank === r);
+    const summary = graded.length ? `#1 ${tally(rank(1))} · top 3 ${tally(graded)} · replay promised #1 ${SS_STACK_STATS.r1}, top 3 ${SS_STACK_STATS.top3}` : 'nothing graded yet';
+    if (!graded.length)
+        return { summary, html: '<div class="dke-empty">Each card\'s top 3 SS stacks are saved when Best Picks shows them and graded here once the card settles. The first card logged is the next one you open Best Picks for.</div>' };
+    const withD = graded.filter(g => g.pDist != null);
+    const hiD = withD.filter(g => g.pDist >= 0.6), loD = withD.filter(g => g.pDist < 0.6);
+    const cols = [
+        ['TOP STACK', tally(rank(1)), `replay ${SS_STACK_STATS.r1}`],
+        ['#2', tally(rank(2)), `replay ${SS_STACK_STATS.r2}`],
+        ['#3', tally(rank(3)), `replay ${SS_STACK_STATS.r3}`],
+        ['DK distance 60%+', tally(hiD), 'stacks DK expects to go the distance'],
+        ['DK distance under 60%', tally(loD), withD.length < 15 ? `${withD.length} of ~15 needed to compare` : 'if 60%+ wins clearly, DK distance joins the ranking'],
+    ].map(([k, v, n]) => `<div class="ssc-col"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i></div>`).join('');
+    const rows = graded.slice(0, 15).map(g => `<div class="ssc-row"><span class="ssc-rk">#${g.rank}</span><span class="ssc-lab" title="${g.event.replace(/"/g, '&quot;')}">${g.label}</span><span class="ssc-det">${g.detail}</span><span>${g.pDist != null ? `DK dist ${Math.round(g.pDist * 100)}%` : ''}</span><span class="${g.hit ? 'pos' : 'neg'}">${g.hit ? '✓ both over' : '✗ missed'}</span></div>`).join('');
+    return { summary, html: `<div class="ssc-head">${cols}</div><div class="ssc-list">${rows}</div><div class="bt-foot">Graded on the lines shown when the stack was saved (the ACTIVE book's). DK's goes-the-distance price is logged with each stack. When ~15 graded stacks have it, compare the two DK rows: if the 60%+ row clearly wins, it is worth adding to the ranking.</div>` };
 }
 // ── GLOW-UP 544e · CAREER TREND TIMELINE ─────────────────────────────────────
 // Every UFC fight a fighter has, oldest to newest, as SS / FP / TD bars on
@@ -11459,7 +11536,7 @@ function renderBestPicks(container, renderSeq = 0) {
             renderModelHealthWidget();
             return;
         }
-        const archivePayload = await storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY]);
+        const archivePayload = await storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY]);
         if (mySeq !== bestPicksRenderSeq)
             return; // a newer render started while we awaited storage — bail
         // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
@@ -11486,6 +11563,31 @@ function renderBestPicks(container, renderSeq = 0) {
             }
             for (const [k, v] of aggregatePlacedPersonalRecord(placedRaw))
                 bpPersonalRecord.set(k, v);
+        }
+        // GLOW-UP 546d — SS UNDERs you already hold on this card (placed or queued
+        // Best Picks legs, and legs inside placed parlays), so a stack that needs
+        // the other side says so.
+        const ssUnderBets = new Map();
+        {
+            const nk = (n) => (normalizeName(n) || n).toLowerCase();
+            const add = (name, dir, stat, line, where) => {
+                if (String(stat).toLowerCase() !== 'ss' || String(dir).toLowerCase() !== 'under' || !name)
+                    return;
+                ssUnderBets.set(nk(name), `SS UNDER${line != null ? ` ${line}` : ''} (${where})`);
+            };
+            for (const r of bestPicksPlaced.values())
+                add(r.name, r.dir, r.source, r.line, 'placed');
+            for (const r of bestPicksSlate.values())
+                if (!ssUnderBets.has(nk(r.name)))
+                    add(r.name, r.dir, r.source, r.line, 'in My Slate');
+            const pr = archivePayload[STORAGE_PARLAY_PLACED_KEY];
+            const slips = pr && typeof pr === 'object' && !Array.isArray(pr) ? pr[bestPicksEventKey()] : undefined;
+            for (const p of Array.isArray(slips) ? slips : []) {
+                if (!p || p.voidedAt || !Array.isArray(p.legs))
+                    continue;
+                for (const l of p.legs)
+                    add(l.fighter, l.dir, l.stat, l.line, 'in a placed parlay');
+            }
         }
         const archiveRowsRaw = archivePayload[STORAGE_PROP_ARCHIVE_KEY];
         const archiveRows = Array.isArray(archiveRowsRaw) ? archiveRowsRaw : [];
@@ -14040,7 +14142,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 const verdict = onlyAll
                     ? verdictHtml.replace('<span class="bpv-sep"></span>', `<span class="bpv-only" title="Every pick on this board (${bpOnlyAbbrs.length}) is placeable only on ${onlyAll} — no second book to shop or fall back to on any leg. The per-row ⚑ ${onlyAll} ONLY chips are hidden while that holds.">⚑ all ${onlyAll} only</span><span class="bpv-sep"></span>`)
                     : verdictHtml;
-                return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
+                return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
             })()
             : hasAnyPicks
                 ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
@@ -22840,6 +22942,16 @@ async function renderArchivePanel(container) {
     // Every panel below wants one observation per fighter+stat, never one per day survived.
     const aiSnapsFinal = collapseSnapshotsByEvent(aiSnapshots, eventDedupeKey, 'latest');
     const aiSnapsFirst = collapseSnapshotsByEvent(aiSnapshots, eventDedupeKey, 'earliest');
+    const ssStackBoard = await (async () => {
+        try {
+            const p = await storageGet([SS_STACK_LOG_KEY]);
+            const log = Array.isArray(p[SS_STACK_LOG_KEY]) ? p[SS_STACK_LOG_KEY] : [];
+            return ssStackScorecardHtml(log, rowsForEvent, eventDedupeKey);
+        }
+        catch {
+            return { html: '', summary: '' };
+        }
+    })();
     const ruleBoard = (() => {
         const raw = result[STORAGE_PARLAY_PLACED_KEY];
         const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -25520,6 +25632,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
+    ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
     ${cSec('events', '', '', 'Per-Event Results', `${resolvedRows.length} resolved`, eventHtml, 'margin-bottom:12px')}
     ${cSec('ai-accuracy', '', '', 'AI Pick Accuracy by Stat Type', `<span style="font-size:10px;color:var(--text-muted)">lean direction correct (over + under)</span>`, statSummaryHtml, 'margin-bottom:12px')}
