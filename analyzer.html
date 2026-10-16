@@ -13353,12 +13353,6 @@ a:not([class]):hover { color: #6fe3dd; }
   border-radius: 3px;
   font-size: 9px;
 }
-/* TIGHT = red-tinted (hard to beat) */
-.bias-plat-card[style*="--plat-color: var(--red)"] .bias-plat-softness,
-.bias-plat-card[style*="--plat-color:var(--red)"] .bias-plat-softness {
-  background: rgba(255,58,96,0.12);
-  color: var(--red);
-}
 
 /* --- Edge chips: directional color identity --- */
 .bias-edge-dir {
@@ -13399,7 +13393,7 @@ a:not([class]):hover { color: #6fe3dd; }
 }
 
 /* --- Calibration Curve section: teal accent --- */
-.best-picks-section:has([style*="align-items:flex-end"]) > .best-picks-header::before {
+.best-picks-section:has(.bp-flex-end) > .best-picks-header::before {
   background: linear-gradient(180deg, var(--cyan), rgba(44,212,208,0.5)) !important;
 }
 
@@ -13702,7 +13696,7 @@ td:hover .bias-heat-n {
 }
 
 /* --- Calibration Curve section: top vignette --- */
-.best-picks-section:has([style*="align-items:flex-end"]) .section-body {
+.best-picks-section:has(.bp-flex-end) .section-body {
   background: radial-gradient(ellipse 80% 40% at 50% 0%, rgba(44,212,208,0.02), transparent 70%);
 }
 
@@ -13743,13 +13737,6 @@ td:hover .bias-heat-n {
   opacity: 1;
 }
 
-/* --- Per-stat calibration dots: ambient glow on container hover --- */
-div[style*="Per-Stat Calibration"] {
-  transition: border-color 0.2s ease;
-}
-div[style*="Per-Stat Calibration"]:hover {
-  border-color: rgba(44,212,208,0.15);
-}
 
 /* --- Calibration hero: score ring hover scale --- */
 .calib-score-ring {
@@ -13803,16 +13790,6 @@ div[style*="Per-Stat Calibration"]:hover {
   padding-left: 8px !important;
 }
 
-/* --- Recal per-stat chips row: individual chip glow --- */
-.calib-recal-table ~ div[style*="flex-wrap"] > span,
-.calib-recal-table ~ div[style*="flex-wrap"] > div {
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
-}
-.calib-recal-table ~ div[style*="flex-wrap"] > span:hover,
-.calib-recal-table ~ div[style*="flex-wrap"] > div:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-}
 
 /* --- Calibration sections: section-header icon color cycling --- */
 .best-picks-section:has(.calib-diag-grid) .best-picks-header .best-picks-title {
@@ -17399,25 +17376,25 @@ button:focus-visible, .tab-btn:focus-visible, .sort-btn:focus-visible {
 }
 
 /* --- Bar columns: entrance animation --- */
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div[style*="flex-direction:column"],
-.best-picks-section[data-section-id="calibration-curve"] div[style*="align-items:flex-end"] > div[style*="flex-direction:column"] {
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div[style*="flex-direction:column"],
+.best-picks-section[data-section-id="calibration-curve"] div.bp-flex-end > div[style*="flex-direction:column"] {
   animation: calib-hero-enter 0.35s ease-out both;
   padding: 4px 2px;
   border-radius: 8px;
   transition: background 0.2s ease;
 }
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div[style*="flex-direction:column"]:hover,
-.best-picks-section[data-section-id="calibration-curve"] div[style*="align-items:flex-end"] > div[style*="flex-direction:column"]:hover {
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div[style*="flex-direction:column"]:hover,
+.best-picks-section[data-section-id="calibration-curve"] div.bp-flex-end > div[style*="flex-direction:column"]:hover {
   background: rgba(255,255,255,0.02);
 }
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div:nth-child(2) { animation-delay: 0.04s; }
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div:nth-child(3) { animation-delay: 0.08s; }
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div:nth-child(4) { animation-delay: 0.12s; }
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div:nth-child(5) { animation-delay: 0.16s; }
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div:nth-child(6) { animation-delay: 0.20s; }
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div:nth-child(7) { animation-delay: 0.24s; }
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div:nth-child(8) { animation-delay: 0.28s; }
-.best-picks-section[data-section-id="calibration"] div[style*="align-items:flex-end"] > div:nth-child(9) { animation-delay: 0.32s; }
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div:nth-child(2) { animation-delay: 0.04s; }
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div:nth-child(3) { animation-delay: 0.08s; }
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div:nth-child(4) { animation-delay: 0.12s; }
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div:nth-child(5) { animation-delay: 0.16s; }
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div:nth-child(6) { animation-delay: 0.20s; }
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div:nth-child(7) { animation-delay: 0.24s; }
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div:nth-child(8) { animation-delay: 0.28s; }
+.best-picks-section[data-section-id="calibration"] div.bp-flex-end > div:nth-child(9) { animation-delay: 0.32s; }
 
 /* --- Actual bars: stronger glow + glass border --- */
 .best-picks-section[data-section-id="calibration"] div[style*="border-radius:4px 4px 2px 2px"],
@@ -17442,54 +17419,9 @@ button:focus-visible, .tab-btn:focus-visible, .sort-btn:focus-visible {
   border-radius: 5px !important;
 }
 
-/* --- Per-Stat Calibration: premium glass panel --- */
-div[style*="Per-Stat Calibration"] {
-  background: linear-gradient(135deg, rgba(10,14,24,0.45), rgba(44,212,208,0.02)) !important;
-  border: 1px solid rgba(44,212,208,0.08) !important;
-  border-radius: 12px !important;
-  padding: 14px 18px !important;
-  margin-top: 16px !important;
-  border-top: 1px solid rgba(44,212,208,0.08) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
-}
 
-/* --- Per-stat header: gradient label --- */
-div[style*="Per-Stat Calibration"] > div[style*="text-transform"] {
-  font-size: 10px !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.14em !important;
-  background: linear-gradient(90deg, rgba(44,212,208,0.85), rgba(32,223,143,0.7));
-  -webkit-background-clip: text; background-clip: text;
-  -webkit-text-fill-color: transparent;
-  margin-bottom: 8px !important;
-}
 
-/* --- Stat rows: glass hover + dividers --- */
-div[style*="Per-Stat Calibration"] > div[style*="display:flex"][style*="padding:3px"] {
-  border-radius: 8px;
-  padding: 6px 10px !important;
-  transition: background 0.15s ease, box-shadow 0.15s ease;
-  border-bottom: 1px solid rgba(125,145,190,0.04);
-}
-div[style*="Per-Stat Calibration"] > div[style*="display:flex"][style*="padding:3px"]:last-child {
-  border-bottom: none;
-}
-div[style*="Per-Stat Calibration"] > div[style*="display:flex"][style*="padding:3px"]:hover {
-  background: rgba(44,212,208,0.03);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-}
 
-/* --- Calibration dots: bigger + colored glow halos --- */
-div[style*="Per-Stat Calibration"] div[style*="border-radius:50%"] {
-  width: 10px !important;
-  height: 10px !important;
-  box-shadow: 0 0 6px rgba(0,0,0,0.2), 0 0 3px currentColor;
-  transition: transform 0.15s ease, box-shadow 0.25s ease;
-}
-div[style*="Per-Stat Calibration"] div[style*="border-radius:50%"]:hover {
-  transform: scale(1.5);
-  box-shadow: 0 0 10px currentColor, 0 0 4px currentColor;
-}
 
 /* === Overconfidence Diagnosis === */
 .calib-diag-card {
@@ -17934,18 +17866,6 @@ div[style*="Per-Stat Calibration"] div[style*="border-radius:50%"]:hover {
   background: rgba(248,198,74,0.06) !important;
 }
 
-/* === Per-Stat Calibration panel + header + row hover === */
-div[style*="Per-Stat Calibration"] {
-  border-top-color: rgba(248,198,74,0.10) !important;
-}
-div[style*="Per-Stat Calibration"] > div[style*="text-transform"] {
-  background: linear-gradient(90deg, rgba(248,198,74,0.85), rgba(44,212,208,0.7)) !important;
-  -webkit-background-clip: text !important; background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-}
-div[style*="Per-Stat Calibration"] > div[style*="display:flex"][style*="padding:3px"]:hover {
-  background: rgba(248,198,74,0.03) !important;
-}
 
 /* === Event chip hover: gold === */
 .calib-event-chip:hover {
@@ -19187,7 +19107,7 @@ div[style*="Per-Stat Calibration"] > div[style*="display:flex"][style*="padding:
   border: 1px solid rgba(248,198,74,0.18) !important;
   box-shadow: 0 4px 20px rgba(0,0,0,0.25), 0 0 14px rgba(248,198,74,0.08) !important;
 }
-.best-picks-section[data-section-id="learning"] div[style*="background:rgba(56,176,0,0.08)"] span {
+.best-picks-section[data-section-id="learning"] .learn-pending-banner span {
   color: rgba(255,250,235,0.85) !important;
 }
 /* Section body (Learning Drilldown) gold treatment */
@@ -23281,25 +23201,25 @@ div[style*="Per-Stat Calibration"] > div[style*="display:flex"][style*="padding:
 }
 
 /* ── Per-stat recalibration rows ── */
-.calib-recal-table ~ div[style*="margin-top"] {
+.calib-recal-table ~ div.calib-recal-after {
   background: rgba(10,16,35,0.4) !important;
   border: 1px solid rgba(0,212,255,0.04) !important;
   border-radius: 8px !important;
   padding: 8px 12px !important;
   margin-top: 10px !important;
 }
-.calib-recal-table ~ div[style*="margin-top"] span[style*="font-weight:700"] {
+.calib-recal-table ~ div.calib-recal-after span[style*="font-weight:700"] {
   color: rgba(0,212,255,0.7) !important;
   font-size: 11px !important;
 }
-.calib-recal-table ~ div[style*="margin-top"] span[style*="surface2"] {
+.calib-recal-table ~ div.calib-recal-after span[style*="surface2"] {
   background: rgba(15,22,45,0.6) !important;
   border: 1px solid rgba(0,212,255,0.06) !important;
   border-radius: 6px !important;
   padding: 3px 8px !important;
   transition: all 0.15s ease;
 }
-.calib-recal-table ~ div[style*="margin-top"] span[style*="surface2"]:hover {
+.calib-recal-table ~ div.calib-recal-after span[style*="surface2"]:hover {
   background: rgba(0,212,255,0.06) !important;
   border-color: rgba(0,212,255,0.12) !important;
   transform: translateY(-1px);
@@ -23382,18 +23302,18 @@ div[style*="Per-Stat Calibration"] > div[style*="display:flex"][style*="padding:
   color: rgba(210,200,180,0.55) !important;
 }
 /* Per-stat recal chips: gold */
-.calib-recal-table ~ div[style*="margin-top"] {
+.calib-recal-table ~ div.calib-recal-after {
   background: rgba(248,198,74,0.03) !important;
   border-color: rgba(248,198,74,0.08) !important;
 }
-.calib-recal-table ~ div[style*="margin-top"] span[style*="font-weight:700"] {
+.calib-recal-table ~ div.calib-recal-after span[style*="font-weight:700"] {
   color: rgba(255,250,235,0.80) !important;
 }
-.calib-recal-table ~ div[style*="margin-top"] span[style*="surface2"] {
+.calib-recal-table ~ div.calib-recal-after span[style*="surface2"] {
   background: rgba(248,198,74,0.04) !important;
   border-color: rgba(248,198,74,0.10) !important;
 }
-.calib-recal-table ~ div[style*="margin-top"] span[style*="surface2"]:hover {
+.calib-recal-table ~ div.calib-recal-after span[style*="surface2"]:hover {
   background: rgba(248,198,74,0.08) !important;
   border-color: rgba(248,198,74,0.18) !important;
 }
@@ -38373,7 +38293,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
   color: rgb(var(--lg-accent));
   text-shadow: 0 0 8px rgba(var(--lg-accent), 0.7);
 }
-.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .plc-bet:hover) .plg-colhead .plc-bet > * { color: rgb(var(--lg-accent)); }
+.best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-leg:not(.plg-colhead) > .plc-bet:hover) .plg-colhead .plc-bet > :where(.bps-dir, .bps-line, .bps-stat) { color: rgb(var(--lg-accent)); }
 
 /* ── L7 · THE NEWEST CARD LEADS THE STACK ──────────────────────────────────
    Cards are newest-first, but nothing said which one is the latest - on
@@ -43524,7 +43444,7 @@ body.bp-focus .bp-since { display: none !important; }
 .best-picks-grid .best-picks-section .best-pick-row:has(.bp-avatar) {
   grid-template-columns: 26px 34px minmax(0, 1fr) minmax(0, 1fr) auto;
 }
-.best-picks-grid .best-pick-row:has(.bp-avatar) > div:nth-child(3),
+.best-picks-grid .best-pick-row:has(.bp-avatar) > div.bp-avatar:nth-child(3),
 .best-picks-grid .best-pick-row .best-pick-meta { min-width: 0; }
 /* The narrower name cell must shorten the OPPONENT first, then the name, and
    never cut into ★ TOP PICK — plain ellipsis clipped the badge and left its
@@ -45416,7 +45336,7 @@ body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-spli
   from { background-position: left 0 top -220px, right 0 top -220px, 0 -140px; }
   to   { background-position: left 0 top 1100px, right 0 top 1100px, 0 1000px; }
 }
-.fight-pair:has(.fighter-row.expanded) .fight-spine > * { position: relative; z-index: 1; }
+.fight-pair:has(.fighter-row.expanded) .fight-spine > :where(.fight-spine-chips, .fight-spine-ft, .fight-spine-ctrl, .fight-spine-corr, .fight-spine-top-edge, .fight-spine-filled) { position: relative; z-index: 1; }
 .fight-pair:has(.fighter-row.expanded) .fight-spine-filled {
   position: sticky;
   top: 76px;
@@ -48035,7 +47955,7 @@ html::before {
 :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .stat-row:has(> .stat-val.good) { box-shadow: inset 2px 0 0 #26d07c, inset 12px 0 12px -10px rgba(38,208,124,0.55) !important; }
 :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .stat-row:has(> .stat-val.low)  { box-shadow: inset 2px 0 0 #ff3a60, inset 12px 0 12px -10px rgba(255,58,96,0.55) !important; }
 :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .stat-row:has(> .stat-val.mid)  { box-shadow: inset 2px 0 0 #f8c64a, inset 12px 0 12px -10px rgba(248,198,74,0.5) !important; }
-:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .stat-row:has(> [class*="consistency-"]) { box-shadow: inset 2px 0 0 rgba(248,198,74,0.8), inset 12px 0 12px -10px rgba(248,198,74,0.4) !important; }
+:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .stat-row:has(> :is(.consistency-high, .consistency-mid, .consistency-low)) { box-shadow: inset 2px 0 0 rgba(248,198,74,0.8), inset 12px 0 12px -10px rgba(248,198,74,0.4) !important; }
 :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .stat-val.good { color: #5cffb0 !important; -webkit-text-fill-color: #5cffb0 !important; text-shadow: 0 0 10px rgba(38,208,124,0.65) !important; }
 :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .stat-val.low  { color: #ff7d97 !important; -webkit-text-fill-color: #ff7d97 !important; text-shadow: 0 0 10px rgba(255,58,96,0.6) !important; }
 :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .stat-val.mid  { color: #ffd257 !important; -webkit-text-fill-color: #ffd257 !important; text-shadow: 0 0 10px rgba(248,198,74,0.55) !important; }
@@ -48200,9 +48120,9 @@ html::before {
   border-radius: 4px !important;
   box-shadow: inset 2px 0 0 rgb(var(--g481-sig)), inset 14px 0 14px -12px rgba(var(--g481-sig), 0.55), 0 0 10px -3px rgba(var(--g481-sig), 0.7) !important;
 }
-:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w):is(.fv-panel, .ev-panel) > div:nth-child(2) > div[style*="border-radius:999px"]:has(> [style*="var(--red)"])   { --g481-sig: 255, 58, 96; }
-:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w):is(.fv-panel, .ev-panel) > div:nth-child(2) > div[style*="border-radius:999px"]:has(> [style*="var(--green)"]) { --g481-sig: 38, 208, 124; }
-:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w):is(.fv-panel, .ev-panel) > div:nth-child(2) > div[style*="border-radius:999px"]:has(> [style*="var(--amber)"]) { --g481-sig: 248, 198, 74; }
+:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w):is(.fv-panel, .ev-panel) > div:nth-child(2) > div[style*="border-radius:999px"].sig-red   { --g481-sig: 255, 58, 96; }
+:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w):is(.fv-panel, .ev-panel) > div:nth-child(2) > div[style*="border-radius:999px"].sig-green { --g481-sig: 38, 208, 124; }
+:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w):is(.fv-panel, .ev-panel) > div:nth-child(2) > div[style*="border-radius:999px"].sig-amber { --g481-sig: 248, 198, 74; }
 :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w).fv-panel > div:nth-child(2) span[style*="font-size:20px"] {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
@@ -48281,8 +48201,8 @@ html::before {
   border-radius: 6px !important;
   box-shadow: inset 2px 0 0 rgba(var(--g481-sig), 0.95), inset 14px 0 14px -12px rgba(var(--g481-sig), 0.5) !important;
 }
-:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .sim-opp-fight-row:has(.sim-opp-name > span[style*="#ff6c88"]) { --g481-sig: 255, 58, 96; }
-:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .sim-opp-fight-row:has(.sim-opp-name > span[style*="#1bdc88"]) { --g481-sig: 38, 208, 124; }
+:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .sim-opp-fight-row.sim-opp-l { --g481-sig: 255, 58, 96; }
+:is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .sim-opp-fight-row.sim-opp-w { --g481-sig: 38, 208, 124; }
 :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) .sim-opp-score { text-shadow: 0 0 7px color-mix(in srgb, currentColor 60%, transparent) !important; }
 :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel, .g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w.g481w) :is(.sim-opp-method, .sim-opp-reason-tag) {
   background: transparent !important;
@@ -49375,7 +49295,7 @@ html::before {
   background: currentColor;
   opacity: .7;
 }
-.sbk-row[style*="--mg:-"] .sbk-mg::after { transform: translateX(-100%); }
+.sbk-row.mg-neg .sbk-mg::after { transform: translateX(-100%); }
 
 /* L9 */
 .sbk-row { position: relative; overflow: hidden; transition: background-color .2s ease; }
@@ -50604,6 +50524,16 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
   from { transform: translateX(-100%); }
   to   { transform: translateX(333.333%); }
 }
+/* === GLOW-UP 544k · an open fight's bars fill from one class =================
+   The bars used to start at width 0 and get their width written one by one,
+   4ms apart; each write made Chrome restyle the whole open fight again. Now
+   they carry their width and their stagger (--fd) in the markup, sit at 0
+   until the panel gets .fill-go, then run the same width transition. */
+.fighter-detail:not(.fill-go) [data-fill-width] { width: 0 !important; }
+.fighter-detail.fill-go [data-fill-width] { transition-delay: var(--fd, 0ms), 0s; }
+/* The first frame of an open fight shows the top of the panel (about a
+   screen); the rows below the fold (.dg-later) follow on the next frame. */
+.detail-grid.dg-staged > .dg-later { display: none !important; }
 </style>
 </head>
 <body>
