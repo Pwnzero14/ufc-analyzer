@@ -2090,6 +2090,8 @@ let _ctLines = null;
 let _ctLinesAt = 0;
 let _ctLinesLoad = null;
 const _ctBuilders = new Map();
+/** GLOW-UP 544k — the markup each timeline was last drawn with. */
+const _ctDrawn = new Map();
 const _ctExpanded = new Set();
 const _ctSelected = new Map();
 function ctNorm(n) {
@@ -2314,11 +2316,18 @@ function hydrateCareerTrends(scope) {
     })();
 }
 function ctRedraw(wrap, quiet) {
-    const build = _ctBuilders.get(wrap.dataset['ctKey'] || '');
+    const key = wrap.dataset['ctKey'] || '';
+    const build = _ctBuilders.get(key);
     if (!build)
         return;
+    const html = build();
+    // GLOW-UP 544k — a redraw after the records or lines load, when nothing in
+    // the timeline changed: swapping it anyway made Chrome restyle the whole fight.
+    if (quiet && _ctDrawn.get(key) === html)
+        return;
+    _ctDrawn.set(key, html);
     const tmp = document.createElement('div');
-    tmp.innerHTML = build();
+    tmp.innerHTML = html;
     const fresh = tmp.firstElementChild;
     if (!fresh)
         return;
@@ -2614,7 +2623,9 @@ function buildCareerTrendHtml(f, history, oppHistory, fpPlatform, current) {
     </div>`;
     };
     _ctBuilders.set(key, build);
-    return `<div class="detail-section-head dsh-trend">📈 Career Trend — ${ctEsc(prettyName(f.name))}</div>${build()}`;
+    const html = build();
+    _ctDrawn.set(key, html);
+    return `<div class="detail-section-head dsh-trend">📈 Career Trend — ${ctEsc(prettyName(f.name))}</div>${html}`;
 }
 function calcRestCycleFactor(history) {
     if (!history.length)
@@ -19993,7 +20004,7 @@ placedLegs = []) {
             const isDifferentEvent = p.event !== (upcomingEventName || '').trim() && p.event !== upcomingEventName;
             return isDifferentEvent || eventIsOver;
         });
-        const pendingBanner = pendingLearn ? `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:10px;background:rgba(56,176,0,0.08);border:1px solid rgba(56,176,0,0.3);border-radius:6px;flex-wrap:wrap">
+        const pendingBanner = pendingLearn ? `<div class="learn-pending-banner" style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:10px;background:rgba(56,176,0,0.08);border:1px solid rgba(56,176,0,0.3);border-radius:6px;flex-wrap:wrap">
       <span style="font-size:11px;color:var(--text);flex:1;min-width:160px">Predictions for "${pendingLearn.event}" ready for learning</span>
       <button id="predictorLearnBtn" class="btn btn-sm" style="background:var(--green);color:#000;padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:11px;font-weight:600">▶ Run Learning Cycle</button>
       <button id="predictorDeleteBtn" class="btn btn-sm" style="background:none;border:1px solid var(--text-muted);color:var(--text-muted);padding:3px 10px;border-radius:6px;cursor:pointer;font-size:10px" title="Delete these predictions">✕ Delete</button>
@@ -23884,7 +23895,7 @@ async function renderArchivePanel(container) {
         const sparkBars = recentFolds.map((f, i) => {
             const h = Math.round(f.accuracy * sparkBarH);
             const col = f.accuracy >= 0.55 ? 'var(--green)' : f.accuracy >= 0.50 ? 'var(--amber)' : 'var(--red)';
-            return `<div title="Fold ${wf.folds.length - maxFolds + i + 1}: ${(f.accuracy * 100).toFixed(1)}% (n=${f.testSize})" style="flex:1;min-width:4px;display:flex;align-items:flex-end;justify-content:center">
+            return `<div class="bp-flex-end" title="Fold ${wf.folds.length - maxFolds + i + 1}: ${(f.accuracy * 100).toFixed(1)}% (n=${f.testSize})" style="flex:1;min-width:4px;display:flex;align-items:flex-end;justify-content:center">
         <div style="width:100%;height:${h}px;background:${col};border-radius:2px 2px 0 0;opacity:0.8;transition:opacity 0.15s"></div>
       </div>`;
         }).join('');
@@ -24223,7 +24234,8 @@ async function renderArchivePanel(container) {
                 const cls = a.n < 5 ? ' thin' : k === best ? ' best' : k === worst ? ' worst' : '';
                 const mp = a.mN ? Math.round((a.mPct / a.mN) * 100) : null;
                 const tag = k === best ? '<em class="sbk-tag best">BEST</em>' : k === worst ? '<em class="sbk-tag worst">LEAK</em>' : '';
-                return `<div class="sbk-row${cls}" style="--mg:${mp == null ? 0 : Math.max(-1, Math.min(1, mp / 25)).toFixed(2)}" title="${a.label}: ${a.hit} of ${a.n} legs hit (${Math.round(r * 100)}%)${a.n < 5 ? ' — under 5 legs, too few to read' : ''}. ${a.staked ? `Money on the ${a.staked} leg${a.staked === 1 ? '' : 's'} with a recorded stake: ${money(a.money)}.` : 'No leg here has its own recorded stake.'}${mp != null ? ` Average result against your line: ${mp >= 0 ? '+' : ''}${mp}% of the line (each leg capped at ±100%, so small lines like TD 0.5 cannot swamp it).` : ''}">
+                const mg = mp == null ? '0' : Math.max(-1, Math.min(1, mp / 25)).toFixed(2);
+                return `<div class="sbk-row${cls}${mg.startsWith('-') ? ' mg-neg' : ''}" style="--mg:${mg}" title="${a.label}: ${a.hit} of ${a.n} legs hit (${Math.round(r * 100)}%)${a.n < 5 ? ' — under 5 legs, too few to read' : ''}. ${a.staked ? `Money on the ${a.staked} leg${a.staked === 1 ? '' : 's'} with a recorded stake: ${money(a.money)}.` : 'No leg here has its own recorded stake.'}${mp != null ? ` Average result against your line: ${mp >= 0 ? '+' : ''}${mp}% of the line (each leg capped at ±100%, so small lines like TD 0.5 cannot swamp it).` : ''}">
           <span class="sbk-l">${a.label}${tag}</span>
           <span class="sbk-n">${a.hit}/${a.n}</span>
           <span class="sbk-bar" style="--r:${r.toFixed(3)};--t:${totRate.toFixed(3)}"><i></i></span>
@@ -28375,7 +28387,7 @@ async function renderCalibrationPanel(container) {
         const lowN = b.total < CALIB_THIN_N;
         return `<div class="calib-col" style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:42px">
       <div class="calib-col-diff" style="font-size:9px;color:${diffColor};font-weight:700${lowN ? ';opacity:0.5' : ''}">${diffSign}${diff}%</div>
-      <div class="calib-col-plot" style="position:relative;width:100%;height:${maxBarH}px;display:flex;align-items:flex-end;justify-content:center">
+      <div class="calib-col-plot bp-flex-end" style="position:relative;width:100%;height:${maxBarH}px;display:flex;align-items:flex-end;justify-content:center">
         <i class="calib-be" style="bottom:${Math.round((52.4 / 100) * maxBarH)}px" title="52.4% breakeven (-110): buckets whose bar clears this line profit"></i>
         <div class="calib-pred" style="position:absolute;bottom:0;width:60%;height:${predictedH}px;background:rgba(125,145,190,0.12);border:1px dashed rgba(125,145,190,0.3);border-radius:3px" title="Predicted: ${predicted}%"></div>
         <div class="calib-act" style="--act-c:${actualColor};position:relative;width:50%;height:${actualH}px;background:${actualColor};opacity:${lowN ? 0.45 : 0.85};border-radius:4px 4px 2px 2px;box-shadow:0 0 10px ${actualColor};z-index:1" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
@@ -28387,7 +28399,7 @@ async function renderCalibrationPanel(container) {
     }).filter(Boolean).join('');
     const curveHtml = activeBuckets.length >= 2
         ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ 52.4% breakeven</span></div>
-       <div style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveBarHtml}</div>`
+       <div class="bp-flex-end" style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveBarHtml}</div>`
         : `<div class="archive-empty-state"><div class="archive-empty-icon">📊</div><div class="archive-empty-text">Need picks across at least 2 confidence ranges for a meaningful curve.</div></div>`;
     // Per-stat mini row
     const statMiniHtml = CALIB_STAT_TYPES.map(pt => {
@@ -28713,7 +28725,7 @@ async function renderCalibrationPanel(container) {
             const col = delta > 0 ? 'var(--green)' : delta < -5 ? 'var(--red)' : 'var(--amber)';
             return `<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:var(--surface2)" title="Raw empirical hit rate: ${rawRate}% (${b.hits}/${b.total}); shrunk toward the ${b.midpoint}% prior">${b.rangeLabel}: <span style="color:${col};font-weight:600">${applied}%</span> <span style="color:${col};font-size:9px">(${delta > 0 ? '+' : ''}${delta})</span></span>`;
         }).join(' ');
-        return `<div style="margin-top:8px"><span style="font-size:10px;font-weight:700;color:var(--text);margin-right:6px">${label}:</span>${rows}</div>`;
+        return `<div class="calib-recal-after" style="margin-top:8px"><span style="font-size:10px;font-weight:700;color:var(--text);margin-right:6px">${label}:</span>${rows}</div>`;
     }).filter(Boolean).join('');
     const recalHtml = recalRows.length >= 2
         ? `<div style="font-size:10px;color:var(--text-muted);margin-bottom:8px">
@@ -28728,7 +28740,7 @@ async function renderCalibrationPanel(container) {
         <tbody>${recalRows.join('')}</tbody>
       </table>
       ${perStatRecalHtml}
-      <div style="margin-top:12px;padding:10px 14px;border-radius:6px;background:rgba(0,232,122,0.06);border:1px solid rgba(0,232,122,0.2);font-size:10px;color:var(--text3)">
+      <div class="calib-recal-after" style="margin-top:12px;padding:10px 14px;border-radius:6px;background:rgba(0,232,122,0.06);border:1px solid rgba(0,232,122,0.2);font-size:10px;color:var(--text3)">
         <span style="color:var(--green);font-weight:700">Recalibration Active</span> — Fighter cards now show recalibrated confidence when data is available. The original confidence is preserved in tooltips.
       </div>`
         : `<div style="font-size:11px;color:var(--text-muted);padding:12px 0">Need at least 3 resolved picks in 2+ confidence buckets to build a recalibration table.</div>`;
@@ -31574,6 +31586,11 @@ function buildModelRivalryPanel(lean) {
     <div style="display:grid;gap:8px">${rows}</div>
   </div>`;
 }
+// GLOW-UP 544k — the Fair Value and Payout EV headline chips carry their
+// colour as a class, so their glow rule no longer reads inline styles.
+function sigToneClass(color) {
+    return color === 'var(--green)' ? 'sig-green' : color === 'var(--red)' ? 'sig-red' : color === 'var(--amber)' ? 'sig-amber' : '';
+}
 // ── FAIR VALUE PANEL ──────────────────────────────────────────────────────
 function buildFairValuePanel(lean) {
     if (lean.fairValue == null || lean.fairValueEdge == null)
@@ -31648,7 +31665,7 @@ function buildFairValuePanel(lean) {
         <span style="font-size:20px;font-weight:800;color:var(--text1)">${fv.toFixed(1)}</span>
         <span style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">fair line</span>
       </div>
-      <div style="padding:3px 10px;border-radius:999px;background:${edgeBg};border:1px solid ${edgeColor}40">
+      <div class="${sigToneClass(edgeColor)}" style="padding:3px 10px;border-radius:999px;background:${edgeBg};border:1px solid ${edgeColor}40">
         <span style="font-size:11px;font-weight:700;color:${edgeColor}">${edge > 0 ? '+' : ''}${edge.toFixed(1)} ${edgeDir}</span>
       </div>
       <span style="font-size:9px;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">${tierLabel}</span>
@@ -31696,7 +31713,7 @@ function buildPayoutEVPanel(f, lean, evDetail, perBookEv) {
     return `<div class="detail-panel ev-panel">
     <div class="detail-panel-title">Payout EV</div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
-      <div style="padding:3px 10px;border-radius:999px;background:${evBg};border:1px solid ${evColor}40">
+      <div class="${sigToneClass(evColor)}" style="padding:3px 10px;border-radius:999px;background:${evBg};border:1px solid ${evColor}40">
         <span style="font-size:14px;font-weight:800;color:${evColor}">${ev > 0 ? '+' : ''}${ev}%</span>
       </div>
       ${sourceLabel}${vigLabel}
@@ -32109,7 +32126,7 @@ function buildSimilarOpponentPanel(fighterName, db, oppDB, fpLine, ssLine, tdLin
                 ? `<span style="color:#1bdc88;font-size:8px;margin-left:3px">▲</span>`
                 : `<span style="color:#ff6c88;font-size:8px;margin-left:3px">▼</span>`;
         }
-        return `<div class="sim-opp-fight-row">
+        return `<div class="sim-opp-fight-row ${m.fightResult.result === 'win' ? 'sim-opp-w' : 'sim-opp-l'}">
       <div class="sim-opp-fight-header">
         <span class="sim-opp-score" style="color:${simColor}">${sim}%</span>
         <span class="sim-opp-name">${resultBadge} vs ${m.oppName}</span>
@@ -34797,7 +34814,7 @@ function expandRowDetailPanel(row) {
     // First expand: build the detail-panel HTML now (deferred from row creation).
     const builder = _pendingDetailBuilders.get(row);
     if (builder) {
-        detail.innerHTML = builder();
+        detail.innerHTML = withFillWidths(builder());
         _pendingDetailBuilders.delete(row);
         hydrateCareerTrends(detail);
         // GLOW-UP 193 L5 — SIGNAL-ONLY toggle: collapse reference/history panels to
@@ -34888,19 +34905,64 @@ function expandRowDetailPanel(row) {
             });
         }
     }
-    // Animate bars inside the detail panel when expanding.
-    // Reset bars to 0 first (in case of re-expand), then fill with stagger.
-    detail.querySelectorAll('[data-fill-width]').forEach(bar => {
-        bar.style.width = '0%';
+    // GLOW-UP 544k — the first frame shows only the top of the panel (what fits
+    // on screen); the rest, below the fold, follows right after it.
+    const grid = stageDetailGrid(detail);
+    // Animate bars inside the detail panel when expanding: they sit at 0 until
+    // the panel gets .fill-go, then each fills after its own stagger delay.
+    // GLOW-UP 544k — one class on the panel, not a width written to every bar:
+    // each of those ~200 writes made Chrome restyle the whole fight again. The
+    // fill waits until the rest of the panel is in, so it runs on light frames.
+    detail.classList.remove('fill-go');
+    const fill = () => { if (row.classList.contains('expanded'))
+        detail.classList.add('fill-go'); };
+    afterNextPaint(() => {
+        if (!grid) {
+            fill();
+            return;
+        }
+        if (!row.classList.contains('expanded'))
+            return;
+        grid.classList.remove('dg-staged');
+        afterNextPaint(fill);
     });
-    requestAnimationFrame(() => {
-        detail.querySelectorAll('[data-fill-width]').forEach((bar, idx) => {
-            // Cap stagger total at ~350ms — past that the wave is invisible and the
-            // last bar firing 3s late just feels like jank.
-            const delay = Math.min(idx * 4, 350);
-            setTimeout(() => { bar.style.width = bar.dataset.fillWidth; }, delay);
-        });
-    });
+}
+/** Runs once the next frame has been put on screen. */
+function afterNextPaint(fn) {
+    requestAnimationFrame(() => { setTimeout(fn, 0); });
+}
+/** GLOW-UP 544k — opening a fight styled and laid out its whole panel (about
+ *  2,500 elements a fighter) before anything showed. Children past the first
+ *  DETAIL_FIRST_PAINT_EL elements (roughly a screen: the leans and the first
+ *  stat rows) get .dg-later, hidden while the grid has .dg-staged. Laptop
+ *  only: the phone folds its panels and is light already. */
+const DETAIL_FIRST_PAINT_EL = 700;
+function stageDetailGrid(detail) {
+    if (document.documentElement.classList.contains('is-phone-web'))
+        return null;
+    const grid = detail.querySelector(':scope > .detail-grid');
+    if (!grid)
+        return null;
+    if (!grid.dataset['staged']) {
+        grid.dataset['staged'] = '1';
+        let n = 0;
+        for (const c of Array.from(grid.children)) {
+            if (n >= DETAIL_FIRST_PAINT_EL)
+                c.classList.add('dg-later');
+            n += c.getElementsByTagName('*').length + 1;
+        }
+    }
+    if (!grid.querySelector(':scope > .dg-later'))
+        return null;
+    grid.classList.add('dg-staged');
+    return grid;
+}
+/** GLOW-UP 544k — the detail's bars carry their final width and their stagger
+ *  delay (--fd: 4ms a bar, capped at 350ms, as before) in the markup, so the
+ *  fill needs no per-bar writes; CSS holds them at 0 until .fill-go. */
+function withFillWidths(html) {
+    let i = 0;
+    return html.replace(/data-fill-width="([^"]*)" style="width:0%/g, (_m, w) => `data-fill-width="${w}" style="--fd:${Math.min(i++ * 4, 350)}ms;width:${w}`);
 }
 // Cross-view navigation: jump from Best Picks / Line Movers to a fighter's
 // card — switches to All Fighters, expands the row, scrolls, and flashes it.
@@ -35114,7 +35176,9 @@ function restoreBoardPlace(container) {
         toggleRow(row);
         const scope = row.parentElement?.classList.contains('fight-pair') ? row.parentElement : row;
         (scope === row ? [row] : Array.from(scope.querySelectorAll(':scope > .fighter-row.expanded'))).forEach(restoreOpenRowFolds);
-        scope.querySelectorAll('[data-fill-width]').forEach((bar) => { bar.style.width = bar.dataset['fillWidth'] || ''; });
+        // GLOW-UP 544k — the place restore needs the whole panel laid out now.
+        scope.querySelectorAll('.detail-grid.dg-staged').forEach((g) => g.classList.remove('dg-staged'));
+        scope.querySelectorAll('.fighter-detail').forEach((d) => d.classList.add('fill-go'));
         // All reads, then all writes: a finish() between two reads makes the next
         // read recompute the page's style (GLOW-UP 544i).
         const entry = scope.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity);
@@ -35213,7 +35277,15 @@ function setupResearchPair(pair) {
             shortResearchTitles(d);
         // GLOW-UP 544i — skip a pass when the fight is still the size the last
         // pass left it (the notice that pass itself causes, or the first one on open).
+        // GLOW-UP 544k — a closed fight has nothing to line up: its rows keep the
+        // places they had, so reopening it shows them level from the first frame,
+        // and the notice the reopen sends (same sizes as before) starts no pass.
         const ro = new ResizeObserver((entries) => {
+            if (!researchPairOpen(pair))
+                return;
+            // Half shown (the first frame of an open): wait for the rest.
+            if (pair.querySelector(':scope > .fighter-row > .fighter-detail > .detail-grid.dg-staged'))
+                return;
             if (entries.every((e) => _researchLevelledH.get(e.target) === e.target.offsetHeight))
                 return;
             if (researchLooping(pair))
@@ -35228,8 +35300,12 @@ function setupResearchPair(pair) {
         const fresh = () => { _researchSeen.delete(pair); };
         pair.addEventListener('click', fresh, true);
         pair.addEventListener('toggle', fresh, true);
+        // First open: level before the first frame paints.
+        scheduleResearchLevel(pair);
     }
-    scheduleResearchLevel(pair);
+}
+function researchPairOpen(pair) {
+    return pair.querySelectorAll(':scope > .fighter-row.expanded').length === 2;
 }
 // "Sig Strikes History vs Line 98.5" → "SS history · 98.5";
 // "⚔️ Opp SS Scored vs Wang Cong · Natalia Silva SS line 74.5" → "SS allowed by Wang Cong · 74.5".
@@ -35378,6 +35454,9 @@ function keepResearchSpot(spot) {
 // follow from the natural ones by arithmetic; one check read afterwards falls
 // back to the row-by-row pass if the arithmetic ever comes out wrong.
 function levelResearchPair(pair, keepSpot = true) {
+    // GLOW-UP 544k — a pass queued just before the fight closed: nothing to do.
+    if (!researchPairOpen(pair))
+        return;
     // GLOW-UP 544j — a place restore after a rebuild puts the page back itself.
     const spot = keepSpot ? researchSpot(pair) : null;
     levelResearchRows(pair);
@@ -35405,13 +35484,17 @@ function levelResearchRows(pair) {
         return y;
     };
     const heads = details.map(d => Array.from(d.querySelectorAll('.detail-section-head')).find(h => /Head-to-Head/.test(h.textContent || '')));
+    // Rows on screen in both columns only (GLOW-UP 544k): the part of a panel
+    // still hidden on open, or the rows SIGNAL ONLY hides, have no place to level
+    // to, and their zero tops broke the in-order check below.
+    const shown = (el) => el.offsetParent !== null;
     const rows = [];
-    if (heads[0] && heads[1])
+    if (heads[0] && heads[1] && shown(heads[0]) && shown(heads[1]))
         rows.push([heads[0], heads[1]]);
     const spB = new Map(Array.from(dB.querySelectorAll('.stat-pair[data-stat]')).map(sp => [sp.dataset['stat'] || '', sp]));
     for (const a of Array.from(dA.querySelectorAll('.stat-pair[data-stat]'))) {
         const b = spB.get(a.dataset['stat'] || '');
-        if (b)
+        if (b && shown(a) && shown(b))
             rows.push([a, b]);
     }
     for (const [a, b] of rows) {
