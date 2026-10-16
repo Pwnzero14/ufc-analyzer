@@ -1540,16 +1540,26 @@ function runtimeSendMessage<T = unknown>(payload: Record<string, unknown>): Prom
 }
 
 // ── DEBUG PANEL ────────────────────────────────────────────────────────────
+let _debugPanelQueued = false;
 function debugLog(msg: string): void {
   const ts = new Date().toLocaleTimeString();
   const line = `[${ts}] ${msg}`;
   console.log('[UFC]', msg);
   debugMessages.push(line);
-  const panel = document.getElementById('debugPanel');
-  if (panel) {
+  if (debugMessages.length > 1000) debugMessages.splice(0, debugMessages.length - 500);
+  // GLOW-UP 544i — the panel is written once per frame, not once per message:
+  // reading scrollHeight after each write laid out the whole page again, and a
+  // reload logs dozens of lines.
+  if (_debugPanelQueued) return;
+  _debugPanelQueued = true;
+  requestAnimationFrame(() => {
+    _debugPanelQueued = false;
+    const panel = document.getElementById('debugPanel');
+    if (!panel) return;
     panel.textContent = debugMessages.slice(-20).join('\n');
-    panel.scrollTop = panel.scrollHeight;
-  }
+    // Hidden (the usual state): no scroll to keep, so no layout to force.
+    if (!document.getElementById('debugPanelWrap')?.classList.contains('debug-panel-hidden')) panel.scrollTop = panel.scrollHeight;
+  });
 }
 
 // ── FANTASY SCORING ────────────────────────────────────────────────────────
@@ -2695,12 +2705,21 @@ function buildCareerTrendHtml(
       const ns = phone ? 2.4 : 3.2;
       pts.slice(0, -1).forEach((p) => parts.push(`<rect class="ct-node" x="${(p[0] - ns / 2).toFixed(1)}" y="${(p[1] - ns / 2).toFixed(1)}" width="${ns}" height="${ns}" transform="rotate(45 ${p[0].toFixed(1)} ${p[1].toFixed(1)})"/>`));
       const e = pts[pts.length - 1];
-      parts.push(`<circle class="ct-avg-ring" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="${phone ? 4 : 5}"/>`);
+      // GLOW-UP 544i — on the laptop the pulsing ring is an HTML ring inside a
+      // foreignObject: Chrome re-lays out the whole page every frame it moves an
+      // SVG shape, and an HTML one moves on the graphics card. The phone keeps
+      // the SVG ring (Safari misplaces animated HTML inside foreignObject).
+      parts.push(phone
+        ? `<circle class="ct-avg-ring" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="4"/>`
+        : `<foreignObject class="ct-fo" x="${(e[0] - 16).toFixed(1)}" y="${(e[1] - 16).toFixed(1)}" width="32" height="32"><div class="ct-avg-ring-h"></div></foreignObject>`);
       parts.push(`<circle class="ct-avg-end" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="${phone ? 2 : 2.6}"/>`);
     });
     // A slow scan line sweeps the plot.
     const scanW = phone ? 16 : 34;
-    parts.push(`<g class="ct-scan" style="--sw:${(W - left - right - scanW).toFixed(0)}px"><rect x="${left}" y="${top - 6}" width="${scanW}" height="${lanesH + 12}" fill="url(#${uid}-scan)"/></g>`);
+    // GLOW-UP 544i — laptop: an HTML strip in a foreignObject, for the same reason as the ring.
+    parts.push(phone
+      ? `<g class="ct-scan" style="--sw:${(W - left - right - scanW).toFixed(0)}px"><rect x="${left}" y="${top - 6}" width="${scanW}" height="${lanesH + 12}" fill="url(#${uid}-scan)"/></g>`
+      : `<foreignObject class="ct-fo ct-scan-fo" x="${left}" y="${top - 6}" width="${(W - left - right).toFixed(1)}" height="${lanesH + 12}"><div class="ct-scan-h" style="--sw:${(W - left - right - scanW).toFixed(0)}px;width:${scanW}px"></div></foreignObject>`);
 
     // Header chips: last-5 average → this card's projection, per stat.
     const l5 = rows.slice(-5);
@@ -28414,14 +28433,57 @@ function buildLeanViewHeader(fighters: AnalyzerFighter[], dir: 'over' | 'under')
   return el;
 }
 
+// ── GLOW-UP 544i · scroll activity ──────────────────────────────────────────
+// Document scrolls (any cause, so a smooth jump counts too) and the inputs that
+// scroll: wheel, touch, scroll keys, a press on the page scrollbar. The inputs
+// alone are kept separately, so a place restore can tell the reader moved the
+// page from the restore moving it.
+let _lastScrollActivity = 0;
+let _lastScrollInput = 0;
+const SCROLL_QUIET_MS = 1200;
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Spacebar']);
+const USER_EVENT_TYPES = new Set(['click', 'dblclick', 'input', 'change', 'submit', 'keydown', 'keyup', 'pointerup', 'mouseup', 'pointerdown', 'mousedown', 'touchend']);
+function isUserEvent(ev: Event | undefined): boolean { return !!ev && USER_EVENT_TYPES.has(ev.type); }
+function noteScrollInput(): void { _lastScrollInput = _lastScrollActivity = performance.now(); }
+window.addEventListener('scroll', () => { _lastScrollActivity = performance.now(); }, { passive: true });
+window.addEventListener('wheel', noteScrollInput, { passive: true, capture: true });
+window.addEventListener('touchmove', noteScrollInput, { passive: true, capture: true });
+window.addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement | null;
+  if (SCROLL_KEYS.has(e.key) && !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) noteScrollInput();
+}, { capture: true });
+window.addEventListener('pointerdown', (e) => { if (e.clientX >= document.documentElement.clientWidth) noteScrollInput(); }, { capture: true });
+/** Milliseconds left until the page has been still for SCROLL_QUIET_MS (0 when still). */
+function scrollQuietFor(): number { return Math.max(0, SCROLL_QUIET_MS - (performance.now() - _lastScrollActivity)); }
+function afterScrollQuiet(fn: () => void): void {
+  const wait = scrollQuietFor();
+  if (wait <= 0) { fn(); return; }
+  setTimeout(() => afterScrollQuiet(fn), wait + 30);
+}
+
 // Coalesce multiple renderFighters() calls in the same frame into a single
 // render. Many code paths (mergeAndEnrich, line-move handlers, sort/filter,
 // news arrivals) fire renderFighters() back-to-back; without coalescing each
 // one rebuilds 26 rows from scratch.
 let _renderScheduled = false;
+let _renderWaitingForQuiet = false;
 function renderFighters(): void {
-  if (_renderScheduled) return;
+  // GLOW-UP 544i — a render nobody clicked for (a line refresh, news arriving,
+  // a store loading) waits until the page has stopped scrolling. A rebuild in
+  // the middle of a scroll froze the page under the wheel, and the place it
+  // restored afterwards was the one from before the scroll, so the page jumped
+  // back. A render from a click, a key or a filter still runs at once.
+  const userDriven = isUserEvent(window.event);
+  if (_renderScheduled) {
+    if (userDriven && _renderWaitingForQuiet) { _renderWaitingForQuiet = false; runScheduledRender(); }
+    return;
+  }
   _renderScheduled = true;
+  if (userDriven || scrollQuietFor() <= 0) { runScheduledRender(); return; }
+  _renderWaitingForQuiet = true;
+  afterScrollQuiet(() => { if (!_renderWaitingForQuiet) return; _renderWaitingForQuiet = false; runScheduledRender(); });
+}
+function runScheduledRender(): void {
   requestAnimationFrame(() => {
     _renderScheduled = false;
     _renderFightersImpl();
@@ -29291,10 +29353,13 @@ function _renderFightersImpl(): void {
   // Priming first is also the correct order regardless: the counts are DERIVED
   // from the leans, so computing them before the leans exist could only ever have
   // been right by accident.
-  primeCaches();
-  updateViewTabCounts();
+  // GLOW-UP 544i — read the place first, while the page is still laid out
+  // from the last frame; after the tab counts are written, reading it would
+  // lay the page out again.
   captureBoardPlace(container); // GLOW-UP 544h
   const viewSeq = _viewRenderSeq;
+  primeCaches();
+  updateViewTabCounts();
   container.innerHTML = '';
   applyBpChrome();
   if (currentView === 'bestpicks') { bestPicksRenderSeq++; void renderBestPicks(container, bestPicksRenderSeq).then(() => restoreViewScroll(container, viewSeq)); return; }
@@ -29872,7 +29937,9 @@ async function saveManualWeightMisses(map: ManualWeightMissMap): Promise<void> {
   await new Promise<void>((res) => chrome.storage.local.set({ [MANUAL_WEIGHT_MISS_KEY]: map }, res));
 }
 async function applyManualWeightMisses(): Promise<void> {
-  const map = await loadManualWeightMisses();
+  applyManualWeightMissMap(await loadManualWeightMisses());
+}
+function applyManualWeightMissMap(map: ManualWeightMissMap): void {
   for (const [nameLower, entry] of Object.entries(map)) {
     const lbs = Number(entry.lbsOver);
     if (!Number.isFinite(lbs) || lbs <= 0) continue;
@@ -30083,9 +30150,16 @@ async function resetFighterBaseline(name: string): Promise<void> {
 
 // fetchFighterNews moved to ./analyzer/news.ts. fetchAllFighterNews stays here
 // because it orchestrates module-scoped state (allFighters, renderFighters).
+/** What the news pass puts on the board: the ⚠ NEWS flags and the ⚖ MISS signals. */
+function newsBoardSig(): string {
+  return `${[..._newsAlertFighters].sort().join(',')}|${[..._weightMissSignals.entries()].map(([k, v]) => `${k}:${JSON.stringify(v)}`).sort().join(',')}`;
+}
+
 async function fetchAllFighterNews(): Promise<void> {
-  _newsAlertFighters.clear();
-  _weightMissSignals.clear();
+  // GLOW-UP 544i — the new flags are gathered aside and swapped in at the end,
+  // so a render while the news is still loading keeps showing the current ones.
+  const alerts = new Set<string>();
+  const autoMiss = new Map<string, WeightMissSignal>();
   // Pass 1 — fetch all per-fighter results in parallel, set alert flags, and
   // collect weight-miss candidates per fighter. Outlets often use generic
   // clickbait titles ("Longtime veteran misses weight at UFC Perth") that
@@ -30102,7 +30176,7 @@ async function fetchAllFighterNews(): Promise<void> {
     const hasAlert = items.some(item =>
       NEWS_INJURY_KEYWORDS.some(kw => item.title.toLowerCase().includes(kw))
     );
-    if (hasAlert) _newsAlertFighters.add(f.name.toLowerCase());
+    if (hasAlert) alerts.add(f.name.toLowerCase());
     const fLower = f.name.toLowerCase();
     const fLast = fLower.split(' ').pop() || fLower;
     // Cross-fighter guard: outlets sometimes name a different fighter on the
@@ -30145,7 +30219,7 @@ async function fetchAllFighterNews(): Promise<void> {
       if (c.namesSelf && !best.namesSelf) { best = c; continue; }
       if (c.index < best.index && c.namesSelf === best.namesSelf) best = c;
     }
-    if (best) _weightMissSignals.set(key, best.sig);
+    if (best) autoMiss.set(key, best.sig);
   };
   const processed = new Set<string>();
   for (const f of allFighters) {
@@ -30172,9 +30246,17 @@ async function fetchAllFighterNews(): Promise<void> {
   }
 
   // Apply manual overrides AFTER auto-detection so user flags always win.
-  await applyManualWeightMisses();
+  const manual = await loadManualWeightMisses();
+  const sigShown = newsBoardSig();
+  _newsAlertFighters.clear();
+  alerts.forEach((n) => _newsAlertFighters.add(n));
+  _weightMissSignals.clear();
+  autoMiss.forEach((sig, n) => _weightMissSignals.set(n, sig));
+  applyManualWeightMissMap(manual);
 
-  renderFighters();
+  // GLOW-UP 544i — every line refresh runs this pass, and it used to rebuild
+  // the whole board each time even when no flag moved. Rebuild only on a change.
+  if (newsBoardSig() !== sigShown) renderFighters();
 }
 
 // ── STYLE MATCHUP PANEL ────────────────────────────────────────────────────
@@ -33758,30 +33840,76 @@ function jumpToFighterCard(name: string): void {
 /** Fighter rows open on the board, by name, and the view they were opened in. */
 const _boardOpenRows = new Set<string>();
 let _boardOpenView = '';
-/** Where the reading line sat before a rebuild, held until the open rows are back. */
-let _boardHold: { view: string; name: string | null; offset: number; scrollY: number; until: number; seq: number } | null = null;
+/** Where the reading line sat before a rebuild, held until the open rows are back.
+ *  `path` leads from that fight down to the panel the line crossed (GLOW-UP 544i),
+ *  so the panel you were reading goes back under the line, not just the fight. */
+type BoardHold = {
+  view: string; name: string | null; offset: number; scrollY: number; until: number; seq: number;
+  at: number; path: Array<{ i: number; cls: string; offset: number }>;
+};
+let _boardHold: BoardHold | null = null;
 let _viewRenderSeq = 0;
 const BOARD_HOLD_MS = 4000;
+/** GLOW-UP 544i — what you had changed inside an open fight: the rationales you
+ *  unfolded, how far each history panel was scrolled, SIGNAL ONLY. Kept by
+ *  fighter, put back after the fight re-opens. */
+type OpenRowInner = { details: boolean[]; panels: Array<[number, number, number]>; signal: boolean };
+const _openRowInner = new Map<string, OpenRowInner>();
 
 function rememberBoardRows(rows: HTMLElement[], open: boolean): void {
   if (open && _boardOpenView !== currentView) { _boardOpenRows.clear(); _boardOpenView = currentView; }
   for (const r of rows) {
     const n = r.dataset['name'];
     if (!n) continue;
-    if (open) _boardOpenRows.add(n); else _boardOpenRows.delete(n);
+    if (open) _boardOpenRows.add(n); else { _boardOpenRows.delete(n); _openRowInner.delete(n); }
   }
+}
+
+function captureOpenRowInner(container: HTMLElement): void {
+  for (const n of Array.from(_openRowInner.keys())) if (!_boardOpenRows.has(n)) _openRowInner.delete(n);
+  for (const row of Array.from(container.querySelectorAll<HTMLElement>('.fighter-row.expanded'))) {
+    const n = row.dataset['name'];
+    if (!n || !_boardOpenRows.has(n)) continue;
+    const panels: Array<[number, number, number]> = [];
+    row.querySelectorAll<HTMLElement>('.detail-panel').forEach((p, i) => { if (p.scrollTop || p.scrollLeft) panels.push([i, p.scrollTop, p.scrollLeft]); });
+    _openRowInner.set(n, {
+      details: Array.from(row.querySelectorAll('details')).map((d) => d.open),
+      panels,
+      signal: !!row.querySelector('.detail-grid.signal-only'),
+    });
+  }
+}
+
+/** Unfolded rationales and SIGNAL ONLY change the fight's height, so they go
+ *  back before the rows are levelled; panel scroll goes back after, on the
+ *  settled layout (setting it earlier would lay the page out an extra time). */
+function restoreOpenRowFolds(row: HTMLElement): void {
+  const st = _openRowInner.get(row.dataset['name'] || '');
+  if (!st) return;
+  const details = Array.from(row.querySelectorAll('details'));
+  if (details.length === st.details.length) details.forEach((d, i) => { if (st.details[i]) d.open = true; });
+  if (st.signal && !row.querySelector('.detail-grid.signal-only')) row.querySelector<HTMLElement>('[data-signal-toggle]')?.click();
+}
+function restoreOpenRowScroll(row: HTMLElement): void {
+  const st = _openRowInner.get(row.dataset['name'] || '');
+  if (!st || !st.panels.length) return;
+  const panels = Array.from(row.querySelectorAll<HTMLElement>('.detail-panel'));
+  for (const [i, top, left] of st.panels) { const p = panels[i]; if (p) { p.scrollTop = top; p.scrollLeft = left; } }
 }
 
 /** Before a rebuild: note the fight or row at the top of the screen, and hold
  *  the page height so the empty board in between cannot clamp the scroll. */
 function captureBoardPlace(container: HTMLElement): void {
   const seq = ++_viewRenderSeq;
-  if (container.dataset['boardView'] !== currentView) { releaseBoardHold(container); return; }
-  if (_boardHold && _boardHold.view === currentView && Date.now() < _boardHold.until) { _boardHold.seq = seq; return; }
+  if (container.dataset['boardView'] !== currentView) { releaseBoardHold(container); _openRowInner.clear(); return; }
+  captureOpenRowInner(container);
+  // A hold from a rebuild moments ago still stands, unless you have scrolled since (then it is stale).
+  if (_boardHold && _boardHold.view === currentView && Date.now() < _boardHold.until && _lastScrollInput <= _boardHold.at) { _boardHold.seq = seq; return; }
   const cs = getComputedStyle(document.documentElement);
   const line = (parseFloat(cs.getPropertyValue('--chrome-h')) || 0) + (parseFloat(cs.getPropertyValue('--fhr-h')) || 0) + 8;
   let name: string | null = null;
   let offset = 0;
+  const path: BoardHold['path'] = [];
   for (const el of Array.from(container.children) as HTMLElement[]) {
     if (!el.matches('.fight-pair, .fighter-row')) continue;
     const r = el.getBoundingClientRect();
@@ -33789,11 +33917,26 @@ function captureBoardPlace(container: HTMLElement): void {
     const row = el.matches('.fighter-row') ? el : el.querySelector<HTMLElement>(':scope > .fighter-row');
     name = row?.dataset['name'] || null;
     offset = r.top;
+    // Down through whatever crosses the line, to a panel-sized box.
+    let node: HTMLElement = el;
+    for (let depth = 0; depth < 10; depth++) {
+      const kids = Array.from(node.children) as HTMLElement[];
+      const i = kids.findIndex((k) => { const q = k.getBoundingClientRect(); return q.height > 0 && q.top <= line && q.bottom > line; });
+      if (i < 0) break;
+      const q = kids[i].getBoundingClientRect();
+      if (q.height < 40) break;
+      path.push({ i, cls: shapeKey(kids[i]), offset: q.top });
+      node = kids[i];
+    }
     break;
   }
-  _boardHold = { view: currentView, name, offset, scrollY: window.scrollY, until: Date.now() + BOARD_HOLD_MS, seq };
+  _boardHold = { view: currentView, name, offset, scrollY: window.scrollY, until: Date.now() + BOARD_HOLD_MS, seq, at: performance.now(), path };
   container.style.minHeight = `${container.offsetHeight}px`;
 }
+
+/** Tag and first class: what an element is, without the state classes that
+ *  come and go (expanded, research-lvl, settled). */
+function shapeKey(el: Element): string { return `${el.tagName}.${el.classList[0] || ''}`; }
 
 function releaseBoardHold(container: HTMLElement): void {
   _boardHold = null;
@@ -33801,15 +33944,26 @@ function releaseBoardHold(container: HTMLElement): void {
 }
 
 /** After a rebuild: put the reading line back, now and after the next two
- *  frames (the research layout levels its rows on the next frame). */
+ *  frames (the research layout levels its rows on the next frame). Never once
+ *  you have scrolled since the rebuild began: that would drag the page back. */
 function applyBoardHold(container: HTMLElement): void {
   const hold = _boardHold;
   releaseBoardHold(container);
   if (!hold) return;
   const apply = (): void => {
+    if (_lastScrollInput > hold.at) return;
     const row = hold.name ? container.querySelector<HTMLElement>(`.fighter-row[data-name="${CSS.escape(hold.name)}"]`) : null;
-    const el = row && row.parentElement?.classList.contains('fight-pair') ? row.parentElement : row;
-    const top = el ? window.scrollY + el.getBoundingClientRect().top - hold.offset : hold.scrollY;
+    let el: HTMLElement | null = row && row.parentElement?.classList.contains('fight-pair') ? row.parentElement : row;
+    let offset = hold.offset;
+    // Follow the path while the rebuilt fight has the same shape.
+    for (let n = el, d = 0; n && d < hold.path.length; d++) {
+      const step = hold.path[d];
+      const k = n.children[step.i] as HTMLElement | undefined;
+      if (!k || shapeKey(k) !== step.cls) break;
+      el = n = k;
+      offset = step.offset;
+    }
+    const top = el ? window.scrollY + el.getBoundingClientRect().top - offset : hold.scrollY;
     if (Math.abs(top - window.scrollY) > 1) window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
   };
   apply();
@@ -33829,12 +33983,18 @@ function restoreBoardPlace(container: HTMLElement): void {
     if (!f || isPlaceholderFighter(f)) { waiting = true; continue; }
     toggleRow(row);
     const scope = row.parentElement?.classList.contains('fight-pair') ? row.parentElement : row;
+    (scope === row ? [row] : Array.from(scope.querySelectorAll<HTMLElement>(':scope > .fighter-row.expanded'))).forEach(restoreOpenRowFolds);
     scope.querySelectorAll<HTMLElement>('[data-fill-width]').forEach((bar) => { bar.style.width = bar.dataset['fillWidth'] || ''; });
-    for (const a of scope.getAnimations({ subtree: true })) {
-      if (a.effect?.getTiming().iterations === Infinity) continue;
-      try { a.finish(); } catch { /* not finishable */ }
-    }
+    // All reads, then all writes: a finish() between two reads makes the next
+    // read recompute the page's style (GLOW-UP 544i).
+    const entry = scope.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity);
+    for (const a of entry) { try { a.finish(); } catch { /* not finishable */ } }
+    // Level the research rows now, not next frame, so the place restored below
+    // is measured on the final layout (otherwise the page sat off by the
+    // levelling gap until the next frame, seconds on a busy laptop).
+    if (scope.classList.contains('research-pair')) levelResearchPair(scope);
   }
+  for (const row of Array.from(container.querySelectorAll<HTMLElement>('.fighter-row.expanded'))) restoreOpenRowScroll(row);
   if (!_boardHold) return;
   if (waiting && Date.now() < _boardHold.until) return; // placeholder rows: hold until the real ones land
   applyBoardHold(container);
@@ -33908,7 +34068,12 @@ function setupResearchPair(pair: HTMLElement): void {
       if (oppB) a.appendChild(oppB);
     }
     for (const d of details) shortResearchTitles(d);
-    const ro = new ResizeObserver(() => scheduleResearchLevel(pair));
+    // GLOW-UP 544i — skip a pass when the fight is still the size the last
+    // pass left it (the notice that pass itself causes, or the first one on open).
+    const ro = new ResizeObserver((entries) => {
+      if (entries.every((e) => _researchLevelledH.get(e.target) === (e.target as HTMLElement).offsetHeight)) return;
+      scheduleResearchLevel(pair);
+    });
     for (const d of details) ro.observe(d.querySelector('.detail-grid')!);
     _researchObservers.set(pair, ro);
   }
@@ -33944,15 +34109,37 @@ function shortResearchTitles(detail: HTMLElement): void {
 }
 
 const _researchQueued = new WeakSet<HTMLElement>();
+/** GLOW-UP 544i — passes run per fight, and each detail grid's height when the last pass finished. */
+const _researchPasses = new WeakMap<HTMLElement, number>();
+const _researchLevelledH = new WeakMap<Element, number>();
 function scheduleResearchLevel(pair: HTMLElement): void {
   if (_researchQueued.has(pair)) return;
   _researchQueued.add(pair);
-  requestAnimationFrame(() => { _researchQueued.delete(pair); levelResearchPair(pair); });
+  const passes = _researchPasses.get(pair) || 0;
+  requestAnimationFrame(() => {
+    _researchQueued.delete(pair);
+    // Already levelled since this was asked for (a place restore levels at once).
+    if ((_researchPasses.get(pair) || 0) !== passes) return;
+    levelResearchPair(pair);
+  });
+}
+function noteResearchLevelled(pair: HTMLElement): void {
+  _researchPasses.set(pair, (_researchPasses.get(pair) || 0) + 1);
+  pair.querySelectorAll<HTMLElement>(':scope > .fighter-row > .fighter-detail > .detail-grid').forEach((g) => _researchLevelledH.set(g, g.offsetHeight));
 }
 
 // Line every shared stat row up across the fight: push the higher one down to
 // the lower one's top, then give both the taller height. Sizes we set are
 // cleared first, so a panel that grows or shrinks re-levels cleanly.
+//
+// GLOW-UP 544i — measured in one pass, written in one pass. The first version
+// read each row's position after writing the row above it, so every row forced
+// a fresh layout of the whole page: about 30 layouts per pass, and a pass runs
+// every time anything in the open fight changes size. With a fight open that
+// held the page for seconds on a laptop after each line refresh. The rows sit
+// in their own grid tracks (no margin collapsing), so the levelled positions
+// follow from the natural ones by arithmetic; one check read afterwards falls
+// back to the row-by-row pass if the arithmetic ever comes out wrong.
 function levelResearchPair(pair: HTMLElement): void {
   const details = Array.from(pair.querySelectorAll<HTMLElement>(':scope > .fighter-row.expanded > .fighter-detail'));
   const reset = (el: HTMLElement): void => { el.style.marginTop = ''; el.style.minHeight = ''; };
@@ -33978,6 +34165,46 @@ function levelResearchPair(pair: HTMLElement): void {
     const b = spB.get(a.dataset['stat'] || '');
     if (b) rows.push([a, b]);
   }
+  for (const [a, b] of rows) { a.classList.add('research-lvl'); b.classList.add('research-lvl'); }
+  // One read pass over the natural layout.
+  // pb: the padding and border a content-box min-height adds on top.
+  type Natural = { top: number; h: number; m: number; pb: number };
+  const read = (el: HTMLElement): Natural => {
+    const cs = getComputedStyle(el);
+    const pb = cs.boxSizing === 'border-box' ? 0
+      : ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((s, k) => s + (parseFloat(cs[k as 'paddingTop']) || 0), 0);
+    return { top: topOf(el), h: el.offsetHeight, m: parseFloat(cs.marginTop) || 0, pb };
+  };
+  const nat = rows.map(([a, b]) => [read(a), read(b)] as [Natural, Natural]);
+  // Rows must run down both columns in order for the arithmetic to hold.
+  const ordered = nat.every(([na, nb], i) => i === 0 || (na.top >= nat[i - 1][0].top && nb.top >= nat[i - 1][1].top));
+  if (ordered) {
+    const plan: Array<{ lift: [number, number]; h: number | null }> = [];
+    let prevA = 0, prevB = 0, levA = 0, levB = 0; // natural and levelled bottoms of the row above
+    nat.forEach(([na, nb], i) => {
+      // What sits between this row and the one above keeps its natural size.
+      const la = i === 0 ? na.top : levA + (na.top - prevA);
+      const lb = i === 0 ? nb.top : levB + (nb.top - prevB);
+      const t = Math.max(la, lb);
+      const stat = rows[i][0].classList.contains('stat-pair');
+      const h = stat ? Math.max(na.h, nb.h) : null;
+      plan.push({ lift: [t - la > 0.5 ? t - la : 0, t - lb > 0.5 ? t - lb : 0], h });
+      prevA = na.top + na.h; prevB = nb.top + nb.h;
+      levA = t + (h == null ? na.h : Math.max(na.h, h + na.pb));
+      levB = t + (h == null ? nb.h : Math.max(nb.h, h + nb.pb));
+    });
+    // One write pass.
+    rows.forEach(([a, b], i) => {
+      const { lift, h } = plan[i];
+      if (lift[0]) a.style.marginTop = `${nat[i][0].m + lift[0]}px`;
+      if (lift[1]) b.style.marginTop = `${nat[i][1].m + lift[1]}px`;
+      if (h != null) { a.style.minHeight = `${h}px`; b.style.minHeight = `${h}px`; }
+    });
+    // One check read: every row level across the fight.
+    if (rows.every(([a, b]) => Math.abs(topOf(a) - topOf(b)) <= 1)) { noteResearchLevelled(pair); return; }
+    rows.forEach(([a, b]) => { reset(a); reset(b); });
+  }
+  // Fallback: the original row-by-row pass.
   for (const [a, b] of rows) {
     a.classList.add('research-lvl');
     b.classList.add('research-lvl');
@@ -33994,6 +34221,7 @@ function levelResearchPair(pair: HTMLElement): void {
       b.style.minHeight = `${h}px`;
     }
   }
+  noteResearchLevelled(pair);
 }
 
 // fetchFighterImageUrl extracted to ./analyzer/fighter-image.ts —
@@ -35632,8 +35860,15 @@ let betrManualPending: { sig: string; since: number } = { sig: '', since: 0 };
 /** How long the manual Betr key must hold still before a reload is safe. */
 const BETR_MANUAL_SETTLE_MS = 90000;
 
+let _reloadWaitingForQuiet = false;
 function requestDataReload(delayMs = 0): void {
-  const fire = (): void => { lastReloadFireTs = Date.now(); void loadData(); };
+  // GLOW-UP 544i — the reload itself (re-reading every store, re-scoring the
+  // card) also waits for the scroll to settle, so it never runs under the wheel.
+  const fire = (): void => {
+    if (_reloadWaitingForQuiet) return;
+    _reloadWaitingForQuiet = true;
+    afterScrollQuiet(() => { _reloadWaitingForQuiet = false; lastReloadFireTs = Date.now(); void loadData(); });
+  };
   // Explicit delay (e.g. LINES_DROPPED waits 1.5s for the write to settle):
   // schedule a single trailing fire, replacing any pending one.
   if (delayMs > 0) {
@@ -36908,7 +37143,13 @@ function renderSparkline(
   const areaHTML = opts?.area
     ? `<polygon points="${x0},${(h - 1).toFixed(1)} ${coords} ${x1},${(h - 1).toFixed(1)}" fill="${stroke}" opacity="0.1"/>`
     : '';
-  const glowHTML = opts?.glow ? `<circle cx="${x1}" cy="${y1}" r="4" fill="${stroke}" opacity="0.22"/>` : '';
+  // GLOW-UP 544i — on the laptop the glow is an HTML dot in a foreignObject, so
+  // the fight spine's ping (sh-ping) moves on the graphics card instead of
+  // re-laying out the page every frame. Same size, colour and opacity.
+  const glowHTML = !opts?.glow ? ''
+    : document.documentElement.classList.contains('is-phone-web')
+      ? `<circle cx="${x1}" cy="${y1}" r="4" fill="${stroke}" opacity="0.22"/>`
+      : `<foreignObject class="spark-glow-fo" x="${(Number(x1) - 8).toFixed(1)}" y="${(Number(y1) - 8).toFixed(1)}" width="16" height="16"><div class="spark-glow" style="background:${stroke}"></div></foreignObject>`;
   const refY = ref != null ? (pad + (1 - (ref - min) / range) * (h - pad * 2)).toFixed(1) : null;
   const refHTML = refY != null
     ? `<line class="spark-ref" x1="0" y1="${refY}" x2="${w}" y2="${refY}" stroke="#c9d2ea" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 2"/>`
@@ -39985,6 +40226,8 @@ function initAnalyzerCore(): void {
     wrap.classList.toggle('debug-panel-hidden', visible);
     const icon = document.querySelector('#debugToggleBtn .debug-icon');
     if (icon) icon.textContent = visible ? '⚡' : '✕';
+    const log = document.getElementById('debugPanel');
+    if (!visible && log) log.scrollTop = log.scrollHeight;
   });
 
   // Card row expand/collapse
