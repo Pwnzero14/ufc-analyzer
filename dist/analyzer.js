@@ -35128,7 +35128,7 @@ function restoreBoardPlace(container) {
         // is measured on the final layout (otherwise the page sat off by the
         // levelling gap until the next frame, seconds on a busy laptop).
         if (scope.classList.contains('research-pair'))
-            levelResearchPair(scope);
+            levelResearchPair(scope, false);
     }
     for (const row of Array.from(container.querySelectorAll('.fighter-row.expanded')))
         restoreOpenRowScroll(row);
@@ -35216,11 +35216,18 @@ function setupResearchPair(pair) {
         const ro = new ResizeObserver((entries) => {
             if (entries.every((e) => _researchLevelledH.get(e.target) === e.target.offsetHeight))
                 return;
+            if (researchLooping(pair))
+                return;
             scheduleResearchLevel(pair);
         });
         for (const d of details)
             ro.observe(d.querySelector('.detail-grid'));
         _researchObservers.set(pair, ro);
+        // Anything you do inside the fight (a fold, SIGNAL ONLY, a book chip) is a
+        // real change, so it clears the loop guard's memory of past sizes.
+        const fresh = () => { _researchSeen.delete(pair); };
+        pair.addEventListener('click', fresh, true);
+        pair.addEventListener('toggle', fresh, true);
     }
     scheduleResearchLevel(pair);
 }
@@ -35279,7 +35286,84 @@ function scheduleResearchLevel(pair) {
 }
 function noteResearchLevelled(pair) {
     _researchPasses.set(pair, (_researchPasses.get(pair) || 0) + 1);
+    _researchLastPass.set(pair, performance.now());
     pair.querySelectorAll(':scope > .fighter-row > .fighter-detail > .detail-grid').forEach((g) => _researchLevelledH.set(g, g.offsetHeight));
+}
+// ── GLOW-UP 544j · levelling loop guard ─────────────────────────────────────
+// In some fights (seen on Jourdain vs Cuamba with that week's lines) a pass
+// left the rows a size that, a moment later, set off the next pass, and the
+// next put them back: the fight re-levelled every two seconds for as long as
+// it was open, freezing the page each time and shoving it hundreds of pixels.
+// A resize that lands right after a pass and brings the fight back to a size
+// it had in the last few seconds is that loop, not new content, so it does
+// not start a pass; nor does a seventh resize pass inside ten seconds. A click
+// or fold inside the fight clears this memory (see setupResearchPair).
+const RESEARCH_LOOP_MS = 10000;
+const RESEARCH_ECHO_MS = 1500;
+const _researchSeen = new WeakMap();
+const _researchLastPass = new WeakMap();
+const _researchLoopLogged = new WeakSet();
+function researchLooping(pair) {
+    const now = performance.now();
+    const sig = Array.from(pair.querySelectorAll(':scope > .fighter-row > .fighter-detail > .detail-grid')).map((g) => g.offsetHeight).join('x');
+    const seen = (_researchSeen.get(pair) || []).filter((x) => now - x.t < RESEARCH_LOOP_MS);
+    const echo = now - (_researchLastPass.get(pair) ?? -Infinity) < RESEARCH_ECHO_MS;
+    const looping = (echo && seen.some((x) => x.sig === sig)) || seen.length >= 6;
+    if (!looping)
+        seen.push({ sig, t: now });
+    _researchSeen.set(pair, seen);
+    if (looping && !_researchLoopLogged.has(pair)) {
+        _researchLoopLogged.add(pair);
+        debugLog(`[544j] fight rows stopped re-levelling: sizes looping (${sig}) in ${pair.querySelector('.fighter-row')?.dataset['name'] || 'a fight'}`);
+    }
+    return looping;
+}
+// ── GLOW-UP 544j · keep your spot through a levelling pass ──────────────────
+// A pass clears every row's levelling, measures, and writes it back; the rows
+// above where you are reading can end up taller or shorter, and Chrome's own
+// scroll anchoring picked the wrong box to hold still in these two-column
+// fights. So the pass notes the box under your mouse (or near the top of the
+// screen when the mouse is elsewhere) and, afterwards, scrolls by however far
+// that box moved. Your own scrolling in between always wins.
+let _mouseY = -1;
+window.addEventListener('mousemove', (e) => { _mouseY = e.clientY; }, { passive: true, capture: true });
+document.addEventListener('mouseleave', () => { _mouseY = -1; });
+function researchSpot(pair) {
+    const pr = pair.getBoundingClientRect();
+    const cs = getComputedStyle(document.documentElement);
+    const topLine = (parseFloat(cs.getPropertyValue('--chrome-h')) || 0) + (parseFloat(cs.getPropertyValue('--fhr-h')) || 0) + 8;
+    const line = _mouseY > topLine && _mouseY < innerHeight ? _mouseY : topLine;
+    // Only a fight that reaches up to your line can move what you are reading.
+    if (pr.top > line || pr.bottom < 0)
+        return null;
+    let el = null;
+    if (pr.bottom > line) {
+        for (const g of Array.from(pair.querySelectorAll(':scope > .fighter-row > .fighter-detail > .detail-grid'))) {
+            const hit = Array.from(g.children).find((k) => { const r = k.getBoundingClientRect(); return r.height > 0 && r.top <= line && r.bottom > line; });
+            if (hit) {
+                el = hit;
+                break;
+            }
+        }
+        // Between rows, on the spine, or on a fighter's header: hold the fight's own row.
+        if (!el)
+            el = Array.from(pair.children).find((k) => { const r = k.getBoundingClientRect(); return r.height > 0 && r.top <= line && r.bottom > line; }) || null;
+    }
+    else {
+        // The whole fight is above you: hold whatever sits on your line below it.
+        let n = pair.nextElementSibling;
+        while (n && n.getBoundingClientRect().bottom <= line)
+            n = n.nextElementSibling;
+        el = n;
+    }
+    return el ? { el, top: el.getBoundingClientRect().top, at: performance.now() } : null;
+}
+function keepResearchSpot(spot) {
+    if (!spot.el.isConnected || _lastScrollInput > spot.at)
+        return;
+    const d = spot.el.getBoundingClientRect().top - spot.top;
+    if (Math.abs(d) > 1)
+        window.scrollBy({ top: d, behavior: 'instant' });
 }
 // Line every shared stat row up across the fight: push the higher one down to
 // the lower one's top, then give both the taller height. Sizes we set are
@@ -35293,7 +35377,14 @@ function noteResearchLevelled(pair) {
 // in their own grid tracks (no margin collapsing), so the levelled positions
 // follow from the natural ones by arithmetic; one check read afterwards falls
 // back to the row-by-row pass if the arithmetic ever comes out wrong.
-function levelResearchPair(pair) {
+function levelResearchPair(pair, keepSpot = true) {
+    // GLOW-UP 544j — a place restore after a rebuild puts the page back itself.
+    const spot = keepSpot ? researchSpot(pair) : null;
+    levelResearchRows(pair);
+    if (spot)
+        keepResearchSpot(spot);
+}
+function levelResearchRows(pair) {
     const details = Array.from(pair.querySelectorAll(':scope > .fighter-row.expanded > .fighter-detail'));
     const reset = (el) => { el.style.marginTop = ''; el.style.minHeight = ''; };
     const all = Array.from(pair.querySelectorAll('.research-lvl'));
