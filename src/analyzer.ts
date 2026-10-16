@@ -29293,12 +29293,14 @@ function _renderFightersImpl(): void {
   // been right by accident.
   primeCaches();
   updateViewTabCounts();
+  captureBoardPlace(container); // GLOW-UP 544h
+  const viewSeq = _viewRenderSeq;
   container.innerHTML = '';
   applyBpChrome();
-  if (currentView === 'bestpicks') { bestPicksRenderSeq++; void renderBestPicks(container, bestPicksRenderSeq); return; }
-  if (currentView === 'parlaylab') { renderParlayLab(container); return; }
-  if (currentView === 'calibration') { void renderCalibrationPanel(container); return; }
-  if (currentView === 'archive') { void renderArchivePanel(container); return; }
+  if (currentView === 'bestpicks') { bestPicksRenderSeq++; void renderBestPicks(container, bestPicksRenderSeq).then(() => restoreViewScroll(container, viewSeq)); return; }
+  if (currentView === 'parlaylab') { renderParlayLab(container); restoreViewScroll(container, viewSeq); return; }
+  if (currentView === 'calibration') { void renderCalibrationPanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
+  if (currentView === 'archive') { void renderArchivePanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
 
   // Load archive stats once per session for per-fighter accuracy badges
   if (_fighterArchiveStats === null) { void loadFighterArchiveStats(); }
@@ -29357,6 +29359,8 @@ function _renderFightersImpl(): void {
 
   if (fighters.length === 0) {
     container.innerHTML = '<div class="inline-empty-msg">No fighters match this filter</div>';
+    container.dataset['boardView'] = currentView;
+    releaseBoardHold(container);
     renderModelHealthWidget();
     return;
   }
@@ -29845,6 +29849,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
     fillBarsInElement(container);
   }
 
+  restoreBoardPlace(container); // GLOW-UP 544h
   renderModelHealthWidget();
 }
 
@@ -33741,6 +33746,107 @@ function jumpToFighterCard(name: string): void {
   }
 }
 
+// ── GLOW-UP 544h · the board keeps your place ───────────────────────────────
+// Every line, odds or bet-handle update rebuilds the board from scratch, and in
+// fight week those arrive every few minutes (the auto refresh, plus every book
+// tab you have open). The rebuild closed the fight you had open, and for a few
+// frames the page was only a few rows tall, so the browser clamped the scroll:
+// you were thrown back up the card, then again on the next update. Now a
+// rebuild of the same view re-opens the fights you had open, and puts the one
+// you were reading back where it was on screen. The other views (Best Picks,
+// Parlay Lab, Archive, Calibration) keep their scroll position the same way.
+/** Fighter rows open on the board, by name, and the view they were opened in. */
+const _boardOpenRows = new Set<string>();
+let _boardOpenView = '';
+/** Where the reading line sat before a rebuild, held until the open rows are back. */
+let _boardHold: { view: string; name: string | null; offset: number; scrollY: number; until: number; seq: number } | null = null;
+let _viewRenderSeq = 0;
+const BOARD_HOLD_MS = 4000;
+
+function rememberBoardRows(rows: HTMLElement[], open: boolean): void {
+  if (open && _boardOpenView !== currentView) { _boardOpenRows.clear(); _boardOpenView = currentView; }
+  for (const r of rows) {
+    const n = r.dataset['name'];
+    if (!n) continue;
+    if (open) _boardOpenRows.add(n); else _boardOpenRows.delete(n);
+  }
+}
+
+/** Before a rebuild: note the fight or row at the top of the screen, and hold
+ *  the page height so the empty board in between cannot clamp the scroll. */
+function captureBoardPlace(container: HTMLElement): void {
+  const seq = ++_viewRenderSeq;
+  if (container.dataset['boardView'] !== currentView) { releaseBoardHold(container); return; }
+  if (_boardHold && _boardHold.view === currentView && Date.now() < _boardHold.until) { _boardHold.seq = seq; return; }
+  const cs = getComputedStyle(document.documentElement);
+  const line = (parseFloat(cs.getPropertyValue('--chrome-h')) || 0) + (parseFloat(cs.getPropertyValue('--fhr-h')) || 0) + 8;
+  let name: string | null = null;
+  let offset = 0;
+  for (const el of Array.from(container.children) as HTMLElement[]) {
+    if (!el.matches('.fight-pair, .fighter-row')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= line) continue;
+    const row = el.matches('.fighter-row') ? el : el.querySelector<HTMLElement>(':scope > .fighter-row');
+    name = row?.dataset['name'] || null;
+    offset = r.top;
+    break;
+  }
+  _boardHold = { view: currentView, name, offset, scrollY: window.scrollY, until: Date.now() + BOARD_HOLD_MS, seq };
+  container.style.minHeight = `${container.offsetHeight}px`;
+}
+
+function releaseBoardHold(container: HTMLElement): void {
+  _boardHold = null;
+  container.style.minHeight = '';
+}
+
+/** After a rebuild: put the reading line back, now and after the next two
+ *  frames (the research layout levels its rows on the next frame). */
+function applyBoardHold(container: HTMLElement): void {
+  const hold = _boardHold;
+  releaseBoardHold(container);
+  if (!hold) return;
+  const apply = (): void => {
+    const row = hold.name ? container.querySelector<HTMLElement>(`.fighter-row[data-name="${CSS.escape(hold.name)}"]`) : null;
+    const el = row && row.parentElement?.classList.contains('fight-pair') ? row.parentElement : row;
+    const top = el ? window.scrollY + el.getBoundingClientRect().top - hold.offset : hold.scrollY;
+    if (Math.abs(top - window.scrollY) > 1) window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
+  };
+  apply();
+  requestAnimationFrame(() => { apply(); requestAnimationFrame(apply); });
+}
+
+/** Board views: re-open the rows that were open, without replaying their
+ *  entry animations, then restore the place once every one of them is back. */
+function restoreBoardPlace(container: HTMLElement): void {
+  container.dataset['boardView'] = currentView;
+  if (_boardOpenView !== currentView) { _boardOpenRows.clear(); _boardOpenView = currentView; }
+  let waiting = false;
+  for (const name of Array.from(_boardOpenRows)) {
+    const row = container.querySelector<HTMLElement>(`.fighter-row[data-name="${CSS.escape(name)}"]`);
+    if (!row || row.classList.contains('expanded')) continue;
+    const f = allFighters.find((x) => x.name === name);
+    if (!f || isPlaceholderFighter(f)) { waiting = true; continue; }
+    toggleRow(row);
+    const scope = row.parentElement?.classList.contains('fight-pair') ? row.parentElement : row;
+    scope.querySelectorAll<HTMLElement>('[data-fill-width]').forEach((bar) => { bar.style.width = bar.dataset['fillWidth'] || ''; });
+    for (const a of scope.getAnimations({ subtree: true })) {
+      if (a.effect?.getTiming().iterations === Infinity) continue;
+      try { a.finish(); } catch { /* not finishable */ }
+    }
+  }
+  if (!_boardHold) return;
+  if (waiting && Date.now() < _boardHold.until) return; // placeholder rows: hold until the real ones land
+  applyBoardHold(container);
+}
+
+/** Other views render on their own schedule; restore once the newest render lands. */
+function restoreViewScroll(container: HTMLElement, seq: number): void {
+  if (seq !== _viewRenderSeq) return;
+  container.dataset['boardView'] = currentView;
+  applyBoardHold(container);
+}
+
 function toggleRow(row: HTMLElement): void {
   const wasExpanded = row.classList.contains('expanded');
   const desiredExpanded = !wasExpanded;
@@ -33758,6 +33864,9 @@ function toggleRow(row: HTMLElement): void {
       if (desiredExpanded) expandRowDetailPanel(partner);
     }
     if (desiredExpanded) setupResearchPair(pair as HTMLElement);
+    rememberBoardRows(partner ? [row, partner] : [row], desiredExpanded);
+  } else {
+    rememberBoardRows([row], desiredExpanded);
   }
 }
 
@@ -34949,8 +35058,12 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
     }
   }
 
+  // GLOW-UP 544h — the placeholder pass is for the first load. On a reload the
+  // loaded board stays on screen until the new one is ready, instead of
+  // flashing to bare rows (and closing the open fight) on every line update.
+  const boardWasLoaded = allFighters.some((f) => !isPlaceholderFighter(f));
   allFighters = mergedEntries.map((f) => ({ ...f, db: { loaded: false } as FighterDB, lean: createEmptyLean() }));
-  renderFighters();
+  if (!boardWasLoaded) renderFighters();
 
   let entries: MergedLineEntry[] = mergedEntries;
   const dbResults = await Promise.all(entries.map((f) => fetchFighterStats(f.name)));
@@ -34979,7 +35092,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
       const keep = new Set(entries.map((e) => e.name));
       allFighters = allFighters.filter((f) => keep.has(f.name));
       debugLog(`Pruned unresolved UFCStats fighters (kept those with lines): ${before} -> ${entries.length}`);
-      renderFighters();
+      if (!boardWasLoaded) renderFighters();
     }
   }
 
