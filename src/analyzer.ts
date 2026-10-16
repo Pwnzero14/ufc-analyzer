@@ -2314,7 +2314,25 @@ function ssStackBadgeHtml(f: AnalyzerFighter): string {
 function ssStacksHtml(fighters: AnalyzerFighter[]): string {
   let list: SsStack[] = [];
   try { list = ssStacksOnCard(fighters); } catch { list = []; }
-  if (!list.length) return '';
+  // 546b — an empty card still gets a one-line strip saying why, so "no
+  // stacks this week" never looks like the feature is missing.
+  if (!list.length) {
+    const seen = new Set<string>();
+    let fights = 0, underLean = 0, finishers = 0, noLine = 0;
+    for (const f of fighters) {
+      const o = opponentEntryOf(f);
+      if (!o || o === f) continue;
+      const k = [f.name, o.name].map(n => (normalizeName(n) || n).toLowerCase()).sort().join('|');
+      if (seen.has(k)) continue;
+      seen.add(k); fights++;
+      const a = ssStackLegOf(f), b = ssStackLegOf(o);
+      if (!a || !b) { noLine++; continue; }
+      if (a.lean === 'under' || b.lean === 'under') { underLean++; continue; }
+      finishers++;
+    }
+    if (!fights) return '';
+    return `<div class="bp-ss-stacks ssk-empty"><div class="ssk-label" title="A fight is listed when neither fighter's SS lean is under and the two finish fewer than half their fights. On your past 24 cards those hit ${SS_STACK_STATS.pass}, against ${SS_STACK_STATS.base} for every fight.">⇈ SS STACKS <i>0</i><span class="ssk-sub">no fight passes on this card · ${underLean} with an SS under lean · ${finishers} finish too often${noLine ? ` · ${noLine} missing an SS line` : ''}</span></div></div>`;
+  }
   const abbr = (b: string | null): string => (b ? BP_SLATE_BOOK_ABBR[b] || b.toUpperCase() : '');
   const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
   const leg = (l: SsStackLeg): string => {
