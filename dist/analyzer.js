@@ -2062,6 +2062,137 @@ function comebackBadgeHtml(history) {
     }
     return chips.join('');
 }
+// ── GLOW-UP 546 · SS STACKS ─────────────────────────────────────────────────
+// Fights where BOTH fighters going over their SS line is the best shot on the
+// card. Both overs ride on one thing: the fight lasting. On the 2026-10-12
+// backup (24 cards, today's calcSSLean replayed with history cut to each card)
+// both fighters went over in 48 of 177 fights (27%): 31/64 when it went the
+// distance, 17/113 when it didn't.
+// 546c — every card gets a ranked stack. Each fight with both SS lines scores
+//   the HIGHER of the two fighters' finish rates (last 8 fights each)
+//   + 0.15 for each fighter whose own SS lean is UNDER;
+// lowest wins, ties to the lower average finish rate, then longer average
+// fights. On the 12 cards with 9+ graded fights (base 45/145, 31%) the #1
+// stack hit 9/12, #2 6/12, #3 5/12 (top three 20/36). Every card: #1 13/23.
+// One finisher is enough to end a fight early, which is why the higher rate
+// beats the average. Tried and left out: the lines vs pace, minutes needed,
+// projections vs line, moneyline size, a fitted model (held out by card it
+// did worse). Display only: no lean, confidence or Parlay Lab price changes.
+const SS_STACK_STATS = { base: '45/145', r1: '9/12', r2: '6/12', r3: '5/12', top3: '20/36', every: '13/23' };
+function ssFinishRate(f) {
+    const h = (f.db?.history || []).slice(0, 8);
+    if (!h.length)
+        return null;
+    return h.filter(x => /KO|TKO|SUB/i.test(String(x.method || ''))).length / h.length;
+}
+function ssStackLegOf(f) {
+    const line = getSourceActiveLine(f, 'ss');
+    if (line == null)
+        return null;
+    const lean = String(f.lean_ss?.lean || 'none');
+    const c = comebackInfo(f.db?.history);
+    let best = { book: null, line: null };
+    try {
+        best = leanBestBook(f, 'ss', 'over');
+    }
+    catch { /* best-book is optional */ }
+    const mm = (f.db?.history || []).slice(0, 8).map(h => Number(h.timeSecs) / 60).filter(m => Number.isFinite(m) && m > 0);
+    return { f, line, book: getSourceActivePlatformKey(f, 'ss'), best, lean, conf: f.lean_ss?.conf || 0, fin: ssFinishRate(f), mins: mm.length ? mm.reduce((s, m) => s + m, 0) / mm.length : null, outDays: c ? c.days : null };
+}
+function ssStackFor(f) {
+    const o = opponentEntryOf(f);
+    if (!o || o === f)
+        return null;
+    if (!f.db?.history?.length || !o.db?.history?.length)
+        return null;
+    const a = ssStackLegOf(f), b = ssStackLegOf(o);
+    if (!a || !b)
+        return null;
+    const fa = a.fin ?? 0.5, fb = b.fin ?? 0.5;
+    const unders = (a.lean === 'under' ? 1 : 0) + (b.lean === 'under' ? 1 : 0);
+    const finMax = Math.max(fa, fb);
+    const [x, y] = [a, b].sort((p, q) => (p.f.name < q.f.name ? -1 : 1));
+    let pDist = null;
+    try {
+        pDist = resolveDistanceDecisionProb(f.name) ?? resolveDistanceDecisionProb(o.name);
+    }
+    catch {
+        pDist = null;
+    }
+    return { key: `${(normalizeName(x.f.name) || x.f.name).toLowerCase()}|${(normalizeName(y.f.name) || y.f.name).toLowerCase()}`, a: x, b: y, finMax, finAvg: (fa + fb) / 2, unders, score: finMax + 0.15 * unders, mins: ((a.mins ?? 10) + (b.mins ?? 10)) / 2, pDist };
+}
+function ssStacksOnCard(fighters) {
+    const seen = new Set(), out = [];
+    for (const f of fighters) {
+        const s = ssStackFor(f);
+        if (!s || seen.has(s.key))
+            continue;
+        seen.add(s.key);
+        out.push(s);
+    }
+    return out
+        .sort((p, q) => (p.score - q.score) || (p.finAvg - q.finAvg) || (q.mins - p.mins))
+        .map((s, i) => ({ ...s, rank: i + 1 }));
+}
+// The fight-card chip needs the card's ranking; rebuilt at most once a second
+// so drawing every row doesn't re-rank the card per row.
+let _ssStackMemo = null;
+function ssStackRankOf(f) {
+    const now = Date.now();
+    if (!_ssStackMemo || now - _ssStackMemo.at > 1000 || _ssStackMemo.n !== allFighters.length) {
+        const byKey = new Map();
+        try {
+            for (const s of ssStacksOnCard(applySourceVisibilityFilter(allFighters)).slice(0, 3)) {
+                byKey.set(s.a.f.name, s);
+                byKey.set(s.b.f.name, s);
+            }
+        }
+        catch { /* chip is optional */ }
+        _ssStackMemo = { at: now, n: allFighters.length, byKey };
+    }
+    return _ssStackMemo.byKey.get(f.name) ?? null;
+}
+function ssStackBadgeHtml(f) {
+    const s = ssStackRankOf(f);
+    if (!s)
+        return '';
+    const opp = s.a.f === f ? s.b.f : s.a.f;
+    const rec = s.rank === 1 ? SS_STACK_STATS.r1 : s.rank === 2 ? SS_STACK_STATS.r2 : SS_STACK_STATS.r3;
+    return `<span class="style-matchup-chip ssk-chip${s.rank === 1 ? ' strong' : ''}" title="SS stack #${s.rank} on this card: ${prettyName(f.name)} and ${prettyName(opp.name)} both over their SS lines. On your past full cards the #${s.rank} stack hit ${rec} (any fight ${SS_STACK_STATS.base}). Listed under Best Picks.">⇈ SS STACK #${s.rank}</span>`;
+}
+function ssStacksHtml(fighters) {
+    let list = [];
+    try {
+        list = ssStacksOnCard(fighters).slice(0, 3);
+    }
+    catch {
+        list = [];
+    }
+    if (!list.length)
+        return '';
+    const abbr = (b) => (b ? BP_SLATE_BOOK_ABBR[b] || b.toUpperCase() : '');
+    const last = (n) => prettyName(n).split(' ').slice(-1)[0];
+    const pct = (v) => (v == null ? '?' : `${Math.round(v * 100)}%`);
+    const leg = (l) => {
+        const shop = l.best.line != null && l.best.book && l.best.line < l.line
+            ? `<span class="ssk-shop" title="${abbr(l.best.book)} posts ${l.best.line}, ${(l.line - l.best.line).toFixed(1)} lower than ${abbr(l.book)}: the over is easier there">${abbr(l.best.book)} ${l.best.line}</span>` : '';
+        const leanTxt = l.lean === 'over' ? `lean ▲ ${l.conf}` : l.lean === 'under' ? `lean ▼ ${l.conf}` : 'no lean';
+        const cold = l.outDays != null && l.outDays >= 365
+            ? `<span class="ssk-cold" title="${l.outDays} days out. SS overs on fighters back from a year or more have hit only 38-42% on your cards.">❄ ${(l.outDays / 365.25).toFixed(1)}Y</span>` : '';
+        return `<button class="ssk-leg" data-jump="${l.f.name.replace(/"/g, '&quot;')}" title="${prettyName(l.f.name)} SS OVER ${l.line} (${abbr(l.book)}). Own SS lean: ${l.lean === 'none' ? 'none' : `${l.lean}, ${l.conf}`}${l.lean === 'under' ? ' (counts against this stack)' : ''}. Finishes ${pct(l.fin)} of the last 8. Click to open the card.">`
+            + `<b class="ssk-dir">▲</b> ${last(l.f.name)} <span class="ssk-line">${l.line}</span><i>${abbr(l.book)}</i>${shop}<span class="ssk-lean${l.lean === 'over' ? ' on' : l.lean === 'under' ? ' against' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span>${cold}</button>`;
+    };
+    const rec = [SS_STACK_STATS.r1, SS_STACK_STATS.r2, SS_STACK_STATS.r3];
+    const cards = list.map(s => `<div class="ssk-fight${s.rank === 1 ? ' strong' : ''}">
+      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span><span class="ssk-tier" title="On your 12 past full cards the #${s.rank} stack hit ${rec[s.rank - 1]}">${s.rank === 1 ? 'TOP STACK' : `#${s.rank}`} · past ${rec[s.rank - 1]}</span></div>
+      <div class="ssk-legs">${leg(s.a)}${leg(s.b)}</div>
+      <div class="ssk-meter" title="The higher of the two fighters' finish rates over their last 8 fights. One finisher is enough to end it early, and both overs need rounds."><span class="ssk-k">finish risk</span><span class="ssk-bar"><span style="width:${Math.round(s.finMax * 100)}%"></span></span><b>${pct(s.finMax)}</b>${s.unders ? `<span class="ssk-pen" title="${s.unders} of the two SS leans say under; each counts against the stack">${s.unders} under lean${s.unders === 1 ? '' : 's'}</span>` : ''}${s.pDist != null ? `<span class="ssk-dist" title="DraftKings' fight-goes-the-distance price, de-vigged. Shown for reference; the ranking uses finish rates.">DK distance ${pct(s.pDist)}</span>` : ''}</div>
+    </div>`).join('');
+    return `<div class="bp-ss-stacks">
+    <div class="ssk-label" title="Every fight with SS lines for both fighters is ranked by finish risk: the higher of the two fighters' finish rates over their last 8, plus a penalty for each SS lean that says under. On your 12 past full cards the top stack hit ${SS_STACK_STATS.r1}, the top three ${SS_STACK_STATS.top3}, against ${SS_STACK_STATS.base} (31%) for any fight. Lines are the ACTIVE book's. An early finish sinks both legs.">⇈ SS STACKS <i>${list.length}</i><span class="ssk-sub">best 3 on this card · past #1 ${SS_STACK_STATS.r1}, top 3 ${SS_STACK_STATS.top3}, any fight ${SS_STACK_STATS.base}</span></div>
+    <div class="ssk-grid">${cards}</div>
+  </div>`;
+}
 // ── GLOW-UP 544e · CAREER TREND TIMELINE ─────────────────────────────────────
 // Every UFC fight a fighter has, oldest to newest, as SS / FP / TD bars on
 // one fight axis, with the book line that night, a 3-fight average, how tough
@@ -13909,7 +14040,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 const verdict = onlyAll
                     ? verdictHtml.replace('<span class="bpv-sep"></span>', `<span class="bpv-only" title="Every pick on this board (${bpOnlyAbbrs.length}) is placeable only on ${onlyAll} — no second book to shop or fall back to on any leg. The per-row ⚑ ${onlyAll} ONLY chips are hidden while that holds.">⚑ all ${onlyAll} only</span><span class="bpv-sep"></span>`)
                     : verdictHtml;
-                return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
+                return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
             })()
             : hasAnyPicks
                 ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
@@ -14053,7 +14184,7 @@ function renderBestPicks(container, renderSeq = 0) {
         });
         // GLOW-UP 196 L2 — the shared-fight roll-up's leg buttons carry data-jump too, but
         // the handler above is scoped to .best-pick-row, so they need their own binding.
-        container.querySelectorAll('.bpfr-leg[data-jump]').forEach(btn => {
+        container.querySelectorAll('.bpfr-leg[data-jump], .ssk-leg[data-jump]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 jumpToFighterCard(btn.dataset['jump'] || '');
@@ -34273,7 +34404,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
