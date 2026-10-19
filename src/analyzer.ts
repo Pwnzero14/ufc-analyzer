@@ -21018,7 +21018,7 @@ const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td'];
 type RuleSwitchRow = { on: boolean; changedAt: string | null; h: number; n: number; cards: number };
 type RuleSwitchState = { at: string; rules: Partial<Record<ModelRuleId, RuleSwitchRow>> };
 let _ruleSwitchLoad: Promise<void> | null = null;
-let _ruleSwitchChecked = false;
+let _ruleSwitchRun: Promise<RuleSwitchState | null> | null = null;
 
 function applyRuleSwitch(state: RuleSwitchState | null | undefined): void {
   _rulesOff = new Set(FLIP_RULE_IDS.filter(id => state?.rules?.[id]?.on === false));
@@ -21056,42 +21056,51 @@ function decideRuleSwitch(prev: RuleSwitchRow | undefined, rec: { h: number; n: 
   return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
 const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip' };
-/** Re-checks every flip rule on its settled record; saves, toasts and rebuilds the
- *  leans when one switches. Once per page load (the phone site's writes don't stick). */
-async function checkRuleSwitches(
+/** Re-checks every flip rule on its settled record; saves the result, and toasts and
+ *  rebuilds the leans when one switches. Runs when the analyzer first reads the
+ *  settled record and on every Archive render (so a settle there is picked up). A
+ *  switch is judged against the state this page applied, so a store that does not
+ *  keep writes (the phone site) cannot toast twice. Returns the state it applied. */
+function checkRuleSwitches(
   snapshots: Array<Record<string, any>>,
   rowsForEvent: (key: string) => PropArchiveRecord[],
   keyOf: (event: string) => string,
-): Promise<void> {
-  if (_ruleSwitchChecked) return;
-  _ruleSwitchChecked = true;
-  try {
-    await loadRuleSwitchOnce();
-    const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
-    const p = await storageGet<Record<string, unknown>>([RULE_SWITCH_KEY]);
-    const prev = (p[RULE_SWITCH_KEY] as RuleSwitchState | undefined) ?? { at: '', rules: {} };
-    const nowIso = new Date().toISOString();
-    const next: RuleSwitchState = { at: nowIso, rules: {} };
-    const changed: string[] = [];
-    for (const id of FLIP_RULE_IDS) {
-      const was = prev.rules?.[id];
-      const row = decideRuleSwitch(was, ruleWindow(ruleLiveLegs(graded, id)), nowIso);
-      next.rules[id] = row;
-      if (row.on !== (was?.on !== false)) {
-        changed.push(`${RULE_SWITCH_NAME[id]} switched itself ${row.on ? 'back on' : 'off'}: its side hit ${row.h} of ${row.n} on the last ${row.cards} cards`);
+): Promise<RuleSwitchState | null> {
+  if (_ruleSwitchRun) return _ruleSwitchRun;
+  _ruleSwitchRun = (async (): Promise<RuleSwitchState | null> => {
+    try {
+      await loadRuleSwitchOnce();
+      const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
+      const p = await storageGet<Record<string, unknown>>([RULE_SWITCH_KEY]);
+      const prev = (p[RULE_SWITCH_KEY] as RuleSwitchState | undefined) ?? { at: '', rules: {} };
+      const nowIso = new Date().toISOString();
+      const next: RuleSwitchState = { at: nowIso, rules: {} };
+      const changed: string[] = [];
+      for (const id of FLIP_RULE_IDS) {
+        const applied = !_rulesOff.has(id);
+        const row = decideRuleSwitch({ ...(prev.rules?.[id] ?? { changedAt: null, h: 0, n: 0, cards: 0 }), on: applied }, ruleWindow(ruleLiveLegs(graded, id)), nowIso);
+        next.rules[id] = row;
+        if (row.on !== applied) {
+          changed.push(`${RULE_SWITCH_NAME[id]} switched itself ${row.on ? 'back on' : 'off'}: its side hit ${row.h} of ${row.n} on the last ${row.cards} cards`);
+        }
       }
+      const same = FLIP_RULE_IDS.every(id => JSON.stringify(prev.rules?.[id] ?? null) === JSON.stringify(next.rules[id]));
+      if (!same) await storageSet({ [RULE_SWITCH_KEY]: next });
+      applyRuleSwitch(next);
+      if (changed.length) {
+        debugLog(`rule switch: ${changed.join(' · ')}`);
+        showToast(`⚙ ${changed.join(' · ')}`);
+        requestDataReload();
+      }
+      return next;
+    } catch (e) {
+      debugLog(`rule switch check failed: ${(e as Error).message}`);
+      return null;
+    } finally {
+      _ruleSwitchRun = null;
     }
-    const same = FLIP_RULE_IDS.every(id => JSON.stringify(prev.rules?.[id] ?? null) === JSON.stringify(next.rules[id]));
-    if (!same) await storageSet({ [RULE_SWITCH_KEY]: next });
-    applyRuleSwitch(next);
-    if (changed.length) {
-      debugLog(`rule switch: ${changed.join(' · ')}`);
-      showToast(`⚙ ${changed.join(' · ')}`);
-      requestDataReload();
-    }
-  } catch (e) {
-    debugLog(`rule switch check failed: ${(e as Error).message}`);
-  }
+  })();
+  return _ruleSwitchRun;
 }
 
 function ruleScoreboardHtml(
@@ -23453,11 +23462,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       return ssStackScorecardHtml(log, rowsForEvent, eventDedupeKey);
     } catch { return { html: '', summary: '' }; }
   })();
+  // 552f — re-check the rule switch on the record this render reads (a settle just
+  // ran here, or the card week did), then show the state it applied.
+  const switchState = await checkRuleSwitches(aiSnapshots, rowsForEvent, eventDedupeKey)
+    ?? (result[RULE_SWITCH_KEY] && typeof result[RULE_SWITCH_KEY] === 'object' ? (result[RULE_SWITCH_KEY] as RuleSwitchState) : null);
   const ruleBoard = (() => {
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
-    const sw = result[RULE_SWITCH_KEY];
-    return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, sw && typeof sw === 'object' ? (sw as RuleSwitchState) : null);
+    return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
   })();
   // GLOW-UP 552e — ideas tested live, next to the shipped rules.
   const challengerBoard = (() => {

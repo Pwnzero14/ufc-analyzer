@@ -21088,7 +21088,7 @@ const RULE_SWITCH_MIN_LEGS = 20;
 const RULE_SWITCH_ON_AT = 55;
 const FLIP_RULE_IDS = ['v62', 'v64-ss', 'v64-td'];
 let _ruleSwitchLoad = null;
-let _ruleSwitchChecked = false;
+let _ruleSwitchRun = null;
 function applyRuleSwitch(state) {
     _rulesOff = new Set(FLIP_RULE_IDS.filter(id => state?.rules?.[id]?.on === false));
 }
@@ -21130,41 +21130,51 @@ function decideRuleSwitch(prev, rec, nowIso) {
     return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
 const RULE_SWITCH_NAME = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip' };
-/** Re-checks every flip rule on its settled record; saves, toasts and rebuilds the
- *  leans when one switches. Once per page load (the phone site's writes don't stick). */
-async function checkRuleSwitches(snapshots, rowsForEvent, keyOf) {
-    if (_ruleSwitchChecked)
-        return;
-    _ruleSwitchChecked = true;
-    try {
-        await loadRuleSwitchOnce();
-        const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
-        const p = await storageGet([RULE_SWITCH_KEY]);
-        const prev = p[RULE_SWITCH_KEY] ?? { at: '', rules: {} };
-        const nowIso = new Date().toISOString();
-        const next = { at: nowIso, rules: {} };
-        const changed = [];
-        for (const id of FLIP_RULE_IDS) {
-            const was = prev.rules?.[id];
-            const row = decideRuleSwitch(was, ruleWindow(ruleLiveLegs(graded, id)), nowIso);
-            next.rules[id] = row;
-            if (row.on !== (was?.on !== false)) {
-                changed.push(`${RULE_SWITCH_NAME[id]} switched itself ${row.on ? 'back on' : 'off'}: its side hit ${row.h} of ${row.n} on the last ${row.cards} cards`);
+/** Re-checks every flip rule on its settled record; saves the result, and toasts and
+ *  rebuilds the leans when one switches. Runs when the analyzer first reads the
+ *  settled record and on every Archive render (so a settle there is picked up). A
+ *  switch is judged against the state this page applied, so a store that does not
+ *  keep writes (the phone site) cannot toast twice. Returns the state it applied. */
+function checkRuleSwitches(snapshots, rowsForEvent, keyOf) {
+    if (_ruleSwitchRun)
+        return _ruleSwitchRun;
+    _ruleSwitchRun = (async () => {
+        try {
+            await loadRuleSwitchOnce();
+            const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
+            const p = await storageGet([RULE_SWITCH_KEY]);
+            const prev = p[RULE_SWITCH_KEY] ?? { at: '', rules: {} };
+            const nowIso = new Date().toISOString();
+            const next = { at: nowIso, rules: {} };
+            const changed = [];
+            for (const id of FLIP_RULE_IDS) {
+                const applied = !_rulesOff.has(id);
+                const row = decideRuleSwitch({ ...(prev.rules?.[id] ?? { changedAt: null, h: 0, n: 0, cards: 0 }), on: applied }, ruleWindow(ruleLiveLegs(graded, id)), nowIso);
+                next.rules[id] = row;
+                if (row.on !== applied) {
+                    changed.push(`${RULE_SWITCH_NAME[id]} switched itself ${row.on ? 'back on' : 'off'}: its side hit ${row.h} of ${row.n} on the last ${row.cards} cards`);
+                }
             }
+            const same = FLIP_RULE_IDS.every(id => JSON.stringify(prev.rules?.[id] ?? null) === JSON.stringify(next.rules[id]));
+            if (!same)
+                await storageSet({ [RULE_SWITCH_KEY]: next });
+            applyRuleSwitch(next);
+            if (changed.length) {
+                debugLog(`rule switch: ${changed.join(' · ')}`);
+                showToast(`⚙ ${changed.join(' · ')}`);
+                requestDataReload();
+            }
+            return next;
         }
-        const same = FLIP_RULE_IDS.every(id => JSON.stringify(prev.rules?.[id] ?? null) === JSON.stringify(next.rules[id]));
-        if (!same)
-            await storageSet({ [RULE_SWITCH_KEY]: next });
-        applyRuleSwitch(next);
-        if (changed.length) {
-            debugLog(`rule switch: ${changed.join(' · ')}`);
-            showToast(`⚙ ${changed.join(' · ')}`);
-            requestDataReload();
+        catch (e) {
+            debugLog(`rule switch check failed: ${e.message}`);
+            return null;
         }
-    }
-    catch (e) {
-        debugLog(`rule switch check failed: ${e.message}`);
-    }
+        finally {
+            _ruleSwitchRun = null;
+        }
+    })();
+    return _ruleSwitchRun;
 }
 function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf, switchState = null) {
     const { gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
@@ -23617,11 +23627,14 @@ async function renderArchivePanel(container) {
             return { html: '', summary: '' };
         }
     })();
+    // 552f — re-check the rule switch on the record this render reads (a settle just
+    // ran here, or the card week did), then show the state it applied.
+    const switchState = await checkRuleSwitches(aiSnapshots, rowsForEvent, eventDedupeKey)
+        ?? (result[RULE_SWITCH_KEY] && typeof result[RULE_SWITCH_KEY] === 'object' ? result[RULE_SWITCH_KEY] : null);
     const ruleBoard = (() => {
         const raw = result[STORAGE_PARLAY_PLACED_KEY];
         const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-        const sw = result[RULE_SWITCH_KEY];
-        return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, sw && typeof sw === 'object' ? sw : null);
+        return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
     })();
     // GLOW-UP 552e — ideas tested live, next to the shipped rules.
     const challengerBoard = (() => {
