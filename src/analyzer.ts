@@ -7982,6 +7982,12 @@ function bolTotalFor(name: string, oppName: string | null): { line: number; over
   return bolTotalsByPair.find(t => (same(t.f1, n) && same(t.f2, o)) || (same(t.f2, n) && same(t.f1, o))) ?? null;
 }
 
+/** A Total Rounds line above 3 (BetOnline's or DK's) only exists for a five-round fight. */
+function totalsSayFiveRounds(name: string, oppName: string | null): boolean {
+  return (bolTotalFor(name, oppName)?.line ?? 0) > 3
+    || [name, oppName].some(n => !!n && resolveTotalRoundsFromMap(n).some(x => x.line > 3));
+}
+
 function expectedMinutesFromSurvival(points: Array<{ t: number; s: number }>, fullMin: number): number | null {
   const pts = points.filter(p => p.t > 0 && p.t < fullMin && p.s > 0 && p.s < 1).sort((a, b) => a.t - b.t);
   if (!pts.length) return null;
@@ -19509,7 +19515,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     return entry ? getSourceActiveLine(entry, 'fp') : null;
   };
 
-  // 551c — read fresh here (not in loadData) so a BetOnline capture never triggers a board rebuild.
+  // 551c — read again here: the BetOnline fetch above may have just stored new prices.
   try {
     const bol = await storageGet<Record<string, any>>(['fight_total_rounds_bol_v1']);
     bolTotalsByPair = Object.values((bol?.['fight_total_rounds_bol_v1'] as { fights?: Record<string, any> } | undefined)?.fights || {});
@@ -19522,7 +19528,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     // fight the board knows is 5R isn't projected as 3R here.
     let rounds = getScheduledRoundsContext(pair.f1).rounds ?? (isMainEvent ? 5 : 3);
     // 551c: a Total Rounds line above 3 only exists for a five-round fight.
-    if (rounds === 3 && ((bolTotalFor(pair.f1, pair.f2)?.line ?? 0) > 3 || resolveTotalRoundsFromMap(pair.f1).some(x => x.line > 3))) rounds = 5;
+    if (rounds === 3 && totalsSayFiveRounds(pair.f1, pair.f2)) rounds = 5;
 
     // Loaded (and retried) above.
     const f1Stats = statsByName.get(pair.f1) ?? null;
@@ -29025,7 +29031,9 @@ function buildFights(activeFighters: AnalyzerFighter[]): FightPair[] {
     const ft = pickFightTimeLine(a) || pickFightTimeLine(b);
     const correlation = b ? computeFightCorrelation(a, b) : null;
     const isMain = fightIsMainEvent(a, b);
-    const rounds: 3 | 5 = isMain ? 5 : 3;
+    // 551d: the same scheduled-rounds read the leans and predictions use, so a co-main
+    // title fight (a fight-time line above 15, or a Total Rounds line above 3) shows 5R here too.
+    const rounds: 3 | 5 = isMain || getScheduledRoundsContext(a.name).rounds === 5 || totalsSayFiveRounds(a.name, b?.name ?? null) ? 5 : 3;
     const topEdge = !!topEdgeName && (a.name === topEdgeName || b?.name === topEdgeName);
     out.push({
       fighterA: a,
@@ -32535,7 +32543,9 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const _headliner = findHeadlinerPair();
   const _isMainEventFighter = _normFighterName != null && _headliner != null &&
     (_headliner.f1 === _normFighterName || _headliner.f2 === _normFighterName);
-  const isFiveRound = _isMainEventFighter;
+  // 551d: co-main title fights are 5R too, read the same way as the fight spine and predictions.
+  const isFiveRound = _isMainEventFighter || getScheduledRoundsContext(f.name).rounds === 5
+    || totalsSayFiveRounds(f.name, oppEntry?.name ?? f.opponent ?? null);
   // Expected average actual fight durations (accounting for all finish rates in that format)
   const FIVE_ROUND_MINS  = 15.0;
   const THREE_ROUND_MINS = 9.0;
@@ -36107,7 +36117,7 @@ async function loadData(): Promise<void> {
       await loadLineHistory();
       await loadLineArchive();
       await loadConfidenceMemoryEngine();
-      const result = await storageGet<Record<string, any>>([...STORAGE_LINE_KEYS, STORAGE_ODDS_KEY, STORAGE_BETR_MANUAL_KEY, 'fighter_countries_dk_v1', 'fight_trueprob_dk_v1', 'fight_bethandle_dk_v1', 'fight_round_start_dk_v1', 'fight_distance_dk_v1', 'fight_time_of_finish_dk_v1', 'fight_total_rounds_dk_v1']);
+      const result = await storageGet<Record<string, any>>([...STORAGE_LINE_KEYS, STORAGE_ODDS_KEY, STORAGE_BETR_MANUAL_KEY, 'fighter_countries_dk_v1', 'fight_trueprob_dk_v1', 'fight_bethandle_dk_v1', 'fight_round_start_dk_v1', 'fight_distance_dk_v1', 'fight_time_of_finish_dk_v1', 'fight_total_rounds_dk_v1', 'fight_total_rounds_bol_v1']);
       // Signature from the RAW storage values (before the betr manual-override
       // mutation below), so the periodic heartbeat — which reads raw storage —
       // compares apples to apples.
@@ -36151,6 +36161,9 @@ async function loadData(): Promise<void> {
           if (nn && t && typeof t === 'object') dkTotalRoundsByName[nn] = t;
         }
       }
+      // 551d: BetOnline totals too, so the board's 3R/5R read matches Generate Predictions.
+      // Not part of lineDataSigFromResult, so a new BetOnline price never rebuilds the board.
+      bolTotalsByPair = Object.values((result['fight_total_rounds_bol_v1'] as { fights?: Record<string, any> } | undefined)?.fights || {});
       dkDistanceByName = {};
       const rawDistance = result['fight_distance_dk_v1'] as Record<string, { yes: number | null; no: number | null }> | undefined;
       if (rawDistance && typeof rawDistance === 'object') {
