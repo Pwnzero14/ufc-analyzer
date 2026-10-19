@@ -13,6 +13,10 @@ import { detectStreak, calcWeightedAvgFP, calcFPStats, calcPerRoundFP, } from '.
 /** The side each rule flips TO. A later pass (weight-miss) can flip a lean back; the
  *  snapshot only keeps the tag while the lean still sits on the rule's side. */
 const MODEL_RULE_SIDE = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under' };
+/** GLOW-UP 552f · MODEL v69 — flip rules that have switched themselves off (RULE SWITCH,
+ *  under the Rule Scoreboard). Read from storage before the first lean is built; empty
+ *  means every rule is on. */
+let _rulesOff = new Set();
 function createEmptyLean(verdict = '') {
     return { lean: 'none', conf: 0, reasons: [], verdict };
 }
@@ -6256,6 +6260,7 @@ function calcLean(name, db, line_p6, line_ud, line_pp, line_betr, moneyline, opp
     const confidenceModel = calcEnhancedFPConfidence(name, lean, score, db, history, line, selectedLine ?? null, availableLines, avgFP ?? null, effectiveFP ?? null, oppDB ?? null, moneyline, restCycle.daysSince, extremeValue.severity || 0, rivalry);
     let conf = confidenceModel.confidence;
     let v62Flip = false;
+    let v62Shadow = false;
     // MODEL v62 — a weak FP UNDER on a favourite is the wrong side: call the OVER.
     // Graded on every fighter's FP lean in the 2026-10-12 backup (262 leans, 14
     // cards): UNDER on a favourite (-120..-249) below 62 confidence hit 5/24 (21%),
@@ -6267,10 +6272,16 @@ function calcLean(name, db, line_p6, line_ud, line_pp, line_betr, moneyline, opp
     // and underdog cells are untouched (flips there were noise). Not a removal: the
     // fighter keeps an FP pick, on the side that has been winning.
     if (lean === 'under' && moneyline != null && Number.isFinite(moneyline) && moneyline <= -120 && moneyline > -250 && conf < 62) {
-        lean = 'over';
-        conf = 60;
-        v62Flip = true;
-        reasons.unshift({ icon: 'pos', text: `Over, not under: a weak FP under on a favourite (${moneyline}) has hit 5 of 24, so the over has hit 19 of 24; a win usually clears the line` });
+        if (_rulesOff.has('v62')) {
+            v62Shadow = true;
+            reasons.push({ icon: 'neu', text: 'The v62 flip to the over is switched off: its overs stopped beating the under on recent cards' });
+        }
+        else {
+            lean = 'over';
+            conf = 60;
+            v62Flip = true;
+            reasons.unshift({ icon: 'pos', text: `Over, not under: a weak FP under on a favourite (${moneyline}) has hit 5 of 24, so the over has hit 19 of 24; a win usually clears the line` });
+        }
     }
     reasons.push({
         icon: lean === 'push' ? 'neu' : conf >= 74 ? 'pos' : conf < 58 ? 'neg' : 'neu',
@@ -6344,6 +6355,7 @@ function calcLean(name, db, line_p6, line_ud, line_pp, line_betr, moneyline, opp
         mlGuardDelta: v62Flip ? 0 : confidenceModel.mlGuardDelta,
         mlGuardNote: v62Flip ? null : confidenceModel.mlGuardNote,
         rule: v62Flip ? 'v62' : undefined,
+        ruleShadow: v62Shadow ? 'v62' : undefined,
         rivalryModels: rivalry.models,
         rivalrySummary: rivalry.summary,
         rivalryDissent: rivalry.dissentSummary,
@@ -6671,11 +6683,18 @@ function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], money
     // carries volume, and their flipped unders hit only 15/33. Not a removal: the
     // fighter keeps an SS pick, on the side that has been winning.
     let ssRule;
+    let ssShadow;
     if (lean === 'over' && conf < 72 && !(moneyline != null && Number.isFinite(moneyline) && moneyline <= -120)) {
-        lean = 'under';
-        conf = 58;
-        ssRule = 'v64-ss';
-        reasons.unshift({ icon: 'pos', text: `Under, not over: SS overs below 72 confidence on non-favourites have hit about 42% (n=282), so the under has hit 58%` });
+        if (_rulesOff.has('v64-ss')) {
+            ssShadow = 'v64-ss';
+            reasons.push({ icon: 'neu', text: 'The v64 flip to the under is switched off: its unders stopped beating the over on recent cards' });
+        }
+        else {
+            lean = 'under';
+            conf = 58;
+            ssRule = 'v64-ss';
+            reasons.unshift({ icon: 'pos', text: `Under, not over: SS overs below 72 confidence on non-favourites have hit about 42% (n=282), so the under has hit 58%` });
+        }
     }
     // Show the EFFECTIVE projection (opp-adjusted, v6 duration-adjusted AND v37
     // market-anchored), so the headline matches the reasons and the value the score was
@@ -6700,6 +6719,7 @@ function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], money
         line: line_ss,
         type: 'ss',
         rule: ssRule,
+        ruleShadow: ssShadow,
     };
 }
 // Round-1-only significant-strikes lean (PrizePicks + Underdog + DK Sportsbook).
@@ -7361,11 +7381,18 @@ function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], money
     // chosen the same held out a card at a time. Overs at 63+ stay overs, so TD keeps
     // calling both sides.
     let tdRule;
+    let tdShadow;
     if (lean === 'over' && conf < 63) {
-        lean = 'under';
-        conf = 60;
-        tdRule = 'v64-td';
-        reasons.unshift({ icon: 'pos', text: `Under, not over: TD overs below 63 confidence have hit about 34% (n=29), so the under has hit 66%` });
+        if (_rulesOff.has('v64-td')) {
+            tdShadow = 'v64-td';
+            reasons.push({ icon: 'neu', text: 'The v64 flip to the under is switched off: its unders stopped beating the over on recent cards' });
+        }
+        else {
+            lean = 'under';
+            conf = 60;
+            tdRule = 'v64-td';
+            reasons.unshift({ icon: 'pos', text: `Under, not over: TD overs below 63 confidence have hit about 34% (n=29), so the under has hit 66%` });
+        }
     }
     // Effective projection = opp-adjusted AND v6 duration-adjusted, matching the reason text.
     const tdVerdict = (projTD != null || durAdjTD != null) ? `proj ${effectiveTD.toFixed(1)}` : `avg ${avgTD.toFixed(1)}`;
@@ -7387,6 +7414,7 @@ function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], money
         line: line_td,
         type: 'td',
         rule: tdRule,
+        ruleShadow: tdShadow,
     };
 }
 // American odds → implied probability (includes vig).
@@ -15000,7 +15028,9 @@ async function persistAiLeanSnapshot(fighters) {
                     if (!l || !l.lean || (l.lean === 'none' && !(l.conf > 0)))
                         return [];
                     const rule = l.rule && MODEL_RULE_SIDE[l.rule] === l.lean ? l.rule : undefined;
-                    return [[st, { lean: l.lean, conf: l.conf || 0, line: getSourceActiveLine(f, st), platform: getSourceActivePlatformKey(f, st), ...(rule ? { rule } : {}) }]];
+                    // 552f — a switched-off rule's call: the lean still sits on the side it would have flipped.
+                    const ruleShadow = l.ruleShadow && (l.lean === 'over' || l.lean === 'under') && MODEL_RULE_SIDE[l.ruleShadow] !== l.lean ? l.ruleShadow : undefined;
+                    return [[st, { lean: l.lean, conf: l.conf || 0, line: getSourceActiveLine(f, st), platform: getSourceActivePlatformKey(f, st), ...(rule ? { rule } : {}), ...(ruleShadow ? { ruleShadow } : {}) }]];
                 })),
             };
         })
@@ -20988,7 +21018,7 @@ function makeLegGrader(rowsForEvent) {
     };
     return { resultFor, gradeLeg, cardDate };
 }
-function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf) {
+function snapshotStatLeans(snapshots, rowsForEvent, keyOf) {
     const norm = (n) => normalizeName(String(n || ''))?.toLowerCase() || '';
     const { gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
     const graded = [];
@@ -21019,14 +21049,127 @@ function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf) {
                     if (seen.has(k))
                         continue;
                     seen.add(k);
-                    const hit = gradeLeg(ek, fighter, stat, String(l?.platform || '').toLowerCase(), String(l?.lean || ''), finiteLineOrNaN(l?.line));
+                    const platform = String(l?.platform || '').toLowerCase();
+                    const line = finiteLineOrNaN(l?.line);
+                    const hit = gradeLeg(ek, fighter, stat, platform, String(l?.lean || ''), line);
                     if (hit == null)
                         continue;
-                    graded.push({ ek, date, stat, version, rule: typeof l?.rule === 'string' ? l.rule : null, hit });
+                    const shadow = typeof l?.ruleShadow === 'string' && l.ruleShadow in MODEL_RULE_SIDE ? l.ruleShadow : null;
+                    graded.push({ ek, date, stat, version, rule: typeof l?.rule === 'string' ? l.rule : null, hit, shadow,
+                        shadowHit: shadow ? gradeLeg(ek, fighter, stat, platform, MODEL_RULE_SIDE[shadow], line) : null });
                 }
             }
         }
     }
+    return graded;
+}
+/** A flip rule's live legs: the leans it flipped while on, plus the leans it would have
+ *  flipped while switched off, each graded on the rule's side. */
+function ruleLiveLegs(graded, id) {
+    const out = [];
+    for (const g of graded) {
+        if (g.rule === id)
+            out.push({ ek: g.ek, date: g.date, hit: g.hit });
+        else if (g.shadow === id && g.shadowHit != null)
+            out.push({ ek: g.ek, date: g.date, hit: g.shadowHit });
+    }
+    return out;
+}
+// ── GLOW-UP 552f · RULE SWITCH (MODEL v69) ───────────────────────────────────
+// Each flip rule (v62 FP, v64 SS, v64 TD) is checked on its last 10 graded cards
+// every time the analyzer loads its settled record. Once those cards hold 20+ legs,
+// a rule whose side hit 50% or less (no better than the side it replaced) switches
+// itself off: leans keep their own side and carry `ruleShadow`, so the rule's side
+// is still graded and it switches back on at 55%+. Only cards logged after the
+// rule shipped count (live snapshot tags), never the replay it was built on.
+const RULE_SWITCH_KEY = 'rule_switch_v1';
+const RULE_SWITCH_CARDS = 10;
+const RULE_SWITCH_MIN_LEGS = 20;
+const RULE_SWITCH_ON_AT = 55;
+const FLIP_RULE_IDS = ['v62', 'v64-ss', 'v64-td'];
+let _ruleSwitchLoad = null;
+let _ruleSwitchChecked = false;
+function applyRuleSwitch(state) {
+    _rulesOff = new Set(FLIP_RULE_IDS.filter(id => state?.rules?.[id]?.on === false));
+}
+/** Loads the switch once, before the first lean is built. */
+function loadRuleSwitchOnce() {
+    if (!_ruleSwitchLoad) {
+        _ruleSwitchLoad = (async () => {
+            try {
+                const p = await storageGet([RULE_SWITCH_KEY]);
+                applyRuleSwitch(p[RULE_SWITCH_KEY]);
+            }
+            catch { /* every rule stays on */ }
+        })();
+    }
+    return _ruleSwitchLoad;
+}
+/** The rule's last RULE_SWITCH_CARDS cards that have a graded leg. */
+function ruleWindow(legs) {
+    const byCard = new Map();
+    for (const l of legs) {
+        const c = byCard.get(l.ek) || byCard.set(l.ek, { date: l.date, h: 0, n: 0 }).get(l.ek);
+        c.n++;
+        if (l.hit)
+            c.h++;
+    }
+    const last = [...byCard.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-RULE_SWITCH_CARDS);
+    return { h: last.reduce((t, c) => t + c.h, 0), n: last.reduce((t, c) => t + c.n, 0), cards: last.length };
+}
+function decideRuleSwitch(prev, rec, nowIso) {
+    const was = prev?.on !== false;
+    let on = was;
+    if (rec.n >= RULE_SWITCH_MIN_LEGS) {
+        const p = rec.h / rec.n * 100;
+        if (was && p <= 50)
+            on = false;
+        else if (!was && p >= RULE_SWITCH_ON_AT)
+            on = true;
+    }
+    return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
+}
+const RULE_SWITCH_NAME = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip' };
+/** Re-checks every flip rule on its settled record; saves, toasts and rebuilds the
+ *  leans when one switches. Once per page load (the phone site's writes don't stick). */
+async function checkRuleSwitches(snapshots, rowsForEvent, keyOf) {
+    if (_ruleSwitchChecked)
+        return;
+    _ruleSwitchChecked = true;
+    try {
+        await loadRuleSwitchOnce();
+        const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
+        const p = await storageGet([RULE_SWITCH_KEY]);
+        const prev = p[RULE_SWITCH_KEY] ?? { at: '', rules: {} };
+        const nowIso = new Date().toISOString();
+        const next = { at: nowIso, rules: {} };
+        const changed = [];
+        for (const id of FLIP_RULE_IDS) {
+            const was = prev.rules?.[id];
+            const row = decideRuleSwitch(was, ruleWindow(ruleLiveLegs(graded, id)), nowIso);
+            next.rules[id] = row;
+            if (row.on !== (was?.on !== false)) {
+                changed.push(`${RULE_SWITCH_NAME[id]} switched itself ${row.on ? 'back on' : 'off'}: its side hit ${row.h} of ${row.n} on the last ${row.cards} cards`);
+            }
+        }
+        const same = FLIP_RULE_IDS.every(id => JSON.stringify(prev.rules?.[id] ?? null) === JSON.stringify(next.rules[id]));
+        if (!same)
+            await storageSet({ [RULE_SWITCH_KEY]: next });
+        applyRuleSwitch(next);
+        if (changed.length) {
+            debugLog(`rule switch: ${changed.join(' · ')}`);
+            showToast(`⚙ ${changed.join(' · ')}`);
+            requestDataReload();
+        }
+    }
+    catch (e) {
+        debugLog(`rule switch check failed: ${e.message}`);
+    }
+}
+function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf, switchState = null) {
+    const { gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
+    // One read per fighter and stat per card: the newest snapshot that has it.
+    const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
     // Placed parlay legs, for v63. A voided slip never ran.
     const parlayLegs = [];
     for (const [ev, slips] of Object.entries(placed || {})) {
@@ -21058,40 +21201,49 @@ function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf) {
         return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
     };
     const STAT_LABEL = { fp: 'FP', ss: 'SS', td: 'TD' };
-    let onTrack = 0, behind = 0, failing = 0, waiting = 0;
+    let onTrack = 0, behind = 0, failing = 0, waiting = 0, switchedOff = 0;
     let liveCards = 0;
     const cards = RULE_SCOREBOARD.map((r) => {
         const flipRule = r.stat != null;
         const live = flipRule
-            ? graded.filter(g => g.rule === r.id)
+            ? ruleLiveLegs(graded, r.id)
             : parlayLegs.filter(l => (l.version ?? 0) >= r.version);
         const L = rec(live);
         const perCard = cardsOf(live);
         liveCards = Math.max(liveCards, perCard.length);
-        const status = L.n === 0 ? 'wait' : L.n < RULE_MIN_LEGS ? 'early' : L.p >= r.keepAt ? 'on' : L.p > r.floor || (!flipRule && L.p >= r.floor) ? 'behind' : 'fail';
+        // 552f — the switch's own record: the rule's last 10 graded cards.
+        const sw = flipRule ? switchState?.rules?.[r.id] : undefined;
+        const off = sw?.on === false;
+        const status = off ? 'off'
+            : L.n === 0 ? 'wait' : L.n < RULE_MIN_LEGS ? 'early' : L.p >= r.keepAt ? 'on' : L.p > r.floor || (!flipRule && L.p >= r.floor) ? 'behind' : 'fail';
         if (status === 'on')
             onTrack++;
         else if (status === 'behind')
             behind++;
         else if (status === 'fail')
             failing++;
+        else if (status === 'off')
+            switchedOff++;
         else
             waiting++;
-        const statusLabel = { wait: 'WAITING', early: 'EARLY', on: 'ON TRACK', behind: 'BEHIND', fail: 'FAILING' }[status];
+        const statusLabel = { wait: 'WAITING', early: 'EARLY', on: 'ON TRACK', behind: 'BEHIND', fail: 'FAILING', off: 'SWITCHED OFF' }[status];
         const side = r.id === 'v62' ? 'over' : 'under';
-        const verdict = status === 'wait'
-            ? `Fills in after the first card built on v${r.version} settles.`
-            : status === 'early'
-                ? `Too few legs to call yet: ${L.n} of ${RULE_MIN_LEGS}.`
-                : flipRule
-                    ? status === 'on' ? `Keep: the ${side} is hitting close to what it promised.`
-                        : status === 'behind' ? `Watch: the ${side} still beats the side it replaced, but short of the promise.`
-                            : `Roll back? The side it replaced would have done as well or better.`
-                    : status === 'on' ? 'Keep: legs are hitting at or above the 56% price.'
-                        : status === 'behind' ? `Watch: legs are hitting under the 56% price; v55's lower price was closer.`
-                            : 'Roll back? Legs are hitting under 50%, below either price.';
+        const offDate = sw?.changedAt ? shortDate(sw.changedAt.slice(0, 10)) : '';
+        const verdict = status === 'off'
+            ? `Switched itself off${offDate ? ` ${offDate}` : ''}: the ${side} hit ${sw.h} of ${sw.n} on its last ${sw.cards} cards, no better than the side it replaced. Leans keep their own side; it is still graded and switches back on at ${RULE_SWITCH_ON_AT}%+.`
+            : status === 'wait'
+                ? `Fills in after the first card built on v${r.version} settles.`
+                : status === 'early'
+                    ? `Too few legs to call yet: ${L.n} of ${RULE_MIN_LEGS}.`
+                    : flipRule
+                        ? status === 'on' ? `Keep: the ${side} is hitting close to what it promised.`
+                            : status === 'behind' ? `Watch: the ${side} still beats the side it replaced, but short of the promise.`
+                                : `Roll back? The side it replaced would have done as well or better.`
+                        : status === 'on' ? 'Keep: legs are hitting at or above the 56% price.'
+                            : status === 'behind' ? `Watch: legs are hitting under the 56% price; v55's lower price was closer.`
+                                : 'Roll back? Legs are hitting under 50%, below either price.';
         const big = L.n
-            ? `<b>${L.p}<i>%</i></b><em>${L.h} of ${L.n} ${flipRule ? `flipped legs hit${L.n - L.h ? ` · the old side would have hit ${L.n - L.h}` : ''}` : 'placed legs hit'}</em>`
+            ? `<b>${L.p}<i>%</i></b><em>${L.h} of ${L.n} ${flipRule ? `${off ? 'legs on its side' : 'flipped legs'} hit${L.n - L.h ? ` · the old side would have hit ${L.n - L.h}` : ''}` : 'placed legs hit'}</em>`
             : `<b class="is-none">--<i>%</i></b><em>no settled ${flipRule ? 'flipped legs' : 'v63 slips'} yet</em>`;
         const fillW = L.n ? L.p : 0;
         const meter = `<div class="rsb-meter" title="0 to 100%. Gold tick: what it promised (${r.promise}%). White tick: ${flipRule ? 'the 50% line where the old side would win as often' : 'v55’s ~52% price'}.">
@@ -21132,6 +21284,17 @@ function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf) {
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">PROMISED</span><span class="rsb-v"><b class="is-gold">${r.promise}%</b></span><span class="rsb-note">${r.promiseNote}</span></div>
           ${statRow}
+          ${flipRule ? (() => {
+            const w = ruleWindow(live);
+            const note = off ? `back on at ${RULE_SWITCH_ON_AT}%+`
+                : w.n < RULE_SWITCH_MIN_LEGS ? `the switch checks it once these cards hold ${RULE_SWITCH_MIN_LEGS} legs (${RULE_SWITCH_MIN_LEGS - w.n} to go)`
+                    : 'switches itself off at 50% or less';
+            return `<div class="rsb-row" title="The rule switch: the ${side} on the rule's last ${RULE_SWITCH_CARDS} graded cards. It turns the rule off when that is 50% or less with ${RULE_SWITCH_MIN_LEGS}+ legs, and back on at ${RULE_SWITCH_ON_AT}%+.">
+              <span class="rsb-k">LAST ${RULE_SWITCH_CARDS} CARDS</span>
+              <span class="rsb-v">${w.n ? `<b class="is-live">${Math.round(w.h / w.n * 100)}%</b> <em>${w.h}/${w.n} · ${w.cards} card${w.cards === 1 ? '' : 's'}</em>` : '—'}</span>
+              <span class="rsb-note">${note}</span>
+            </div>`;
+        })() : ''}
         </div>
         <div class="rsb-strip">${strip}</div>
         <div class="rsb-verdict">${verdict}</div>
@@ -21139,9 +21302,9 @@ function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf) {
     });
     const summary = waiting === RULE_SCOREBOARD.length
         ? '4 rules · waiting for the first card built on them'
-        : [onTrack && `${onTrack} on track`, behind && `${behind} behind`, failing && `${failing} failing`, waiting && `${waiting} early`].filter(Boolean).join(' · ') + ` · ${liveCards} card${liveCards === 1 ? '' : 's'}`;
+        : [switchedOff && `${switchedOff} switched off`, onTrack && `${onTrack} on track`, behind && `${behind} behind`, failing && `${failing} failing`, waiting && `${waiting} early`].filter(Boolean).join(' · ') + ` · ${liveCards} card${liveCards === 1 ? '' : 's'}`;
     const html = `<div class="rsb">
-      <div class="rsb-intro"><span class="rsb-live"></span><span>This week's rules, graded live on each settled card against the record they were built on. A flip earns its keep when the side it calls beats the side it replaced, so <b>over 50%</b> means keep it.</span></div>
+      <div class="rsb-intro"><span class="rsb-live"></span><span>This week's rules, graded live on each settled card against the record they were built on. A flip earns its keep when the side it calls beats the side it replaced, so <b>over 50%</b> means keep it. A flip that falls to 50% or less on its last ${RULE_SWITCH_CARDS} cards (${RULE_SWITCH_MIN_LEGS}+ legs) switches itself off until it is back at ${RULE_SWITCH_ON_AT}%.</span></div>
       <div class="rsb-grid">${cards.join('')}</div>
     </div>`;
     return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
@@ -21401,7 +21564,7 @@ async function renderArchivePanel(container) {
     // second render. The later load stays (it also drives the auto-correct and
     // the market shift); a second read of storage is cheap.
     const [result, linesPayload, predsEarly] = await Promise.all([
-        storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY]),
+        storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY]),
         storageGet(STORAGE_LINE_KEYS),
         PropLinePredictorService.getPredictions().catch(() => []),
     ]);
@@ -23457,7 +23620,8 @@ async function renderArchivePanel(container) {
     const ruleBoard = (() => {
         const raw = result[STORAGE_PARLAY_PLACED_KEY];
         const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-        return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey);
+        const sw = result[RULE_SWITCH_KEY];
+        return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, sw && typeof sw === 'object' ? sw : null);
     })();
     // GLOW-UP 552e — ideas tested live, next to the shipped rules.
     const challengerBoard = (() => {
@@ -36806,6 +36970,7 @@ function createMergedLineEntry(name) {
 // the board just shows fewer chips and says nothing. Rebuilt every merge.
 const _staleLineDrops = new Map();
 async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters = [], dkFighters = []) {
+    await loadRuleSwitchOnce(); // 552f — a switched-off rule must not flip the first leans built
     debugLog(`P6 fighters (${(p6Fighters || []).length}): ${(p6Fighters || []).map((f) => f.name).join(', ')}`);
     debugLog(`UD fighters (${(udFighters || []).length}): ${(udFighters || []).map((f) => f.name).join(', ')}`);
     const map = {};
@@ -37596,6 +37761,8 @@ async function initRecalibrationMap() {
             ? aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY] : [];
         if (!allRows.length || !aiSnapshots.length)
             return;
+        // 552f — the rule switch reads the same settled record, once per page load.
+        void checkRuleSwitches(aiSnapshots, rowsForEvent, eventDedupeKey);
         const londonTs = Date.parse(UFC_LONDON_CUTOFF_ISO);
         const nowTs = Date.now();
         function eventDedupeKey(name) {
