@@ -30214,7 +30214,9 @@ function buildFights(activeFighters) {
         const ft = pickFightTimeLine(a) || pickFightTimeLine(b);
         const correlation = b ? computeFightCorrelation(a, b) : null;
         const isMain = fightIsMainEvent(a, b);
-        const rounds = isMain ? 5 : 3;
+        // 551d: the same scheduled-rounds read the leans and predictions use, so a co-main
+        // title fight (a book fight-time line above 15) shows 5R here too, not only the headliner.
+        const rounds = isMain || getScheduledRoundsContext(a.name).rounds === 5 ? 5 : 3;
         const topEdge = !!topEdgeName && (a.name === topEdgeName || b?.name === topEdgeName);
         out.push({
             fighterA: a,
@@ -33697,7 +33699,8 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     const _headliner = findHeadlinerPair();
     const _isMainEventFighter = _normFighterName != null && _headliner != null &&
         (_headliner.f1 === _normFighterName || _headliner.f2 === _normFighterName);
-    const isFiveRound = _isMainEventFighter;
+    // 551d: co-main title fights are 5R too (getScheduledRoundsContext), not just the headliner.
+    const isFiveRound = _isMainEventFighter || getScheduledRoundsContext(f.name).rounds === 5;
     // Expected average actual fight durations (accounting for all finish rates in that format)
     const FIVE_ROUND_MINS = 15.0;
     const THREE_ROUND_MINS = 9.0;
