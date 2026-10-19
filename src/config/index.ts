@@ -830,7 +830,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      better, kept overs 48/77. TD: a TD OVER below 63 conf flips to the UNDER at 60
 //      (TD leans 65.0% -> 68.0% at every book; overs at 63+ stay). Every stat keeps both
 //      sides.
-export const MODEL_VERSION = 64;
+//  v65 (2026-10-19) Prop Line Predictor SS: the fighter's own output rate weighs 0.65 and
+//      the opponent's absorbed rate 0.35 (was 50/50). Replayed on 10 cards against posted
+//      openers, held out a card at a time: SS MAE 8.68 -> 8.39 (all books, better on 9 of
+//      10 cards), DK 8.36 -> 8.15. Predicted lines only; leans and the engine unchanged.
+export const MODEL_VERSION = 65;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
