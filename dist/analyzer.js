@@ -42025,7 +42025,8 @@ function paintCardWeek() {
     if (run) {
         const busy = _cardWeekRun != null;
         run.disabled = busy || !_cw.canRun;
-        run.textContent = busy ? '⏳ RUNNING…' : Object.values(_cw.rows).some(r => r.st === 'done') ? '▶ RUN THE REST' : '▶ RUN CARD WEEK';
+        const done = CARD_WEEK_STEPS.filter(s => _cw.rows[s.id].st === 'done').length;
+        run.textContent = busy ? '⏳ RUNNING…' : done === CARD_WEEK_STEPS.length ? '✓ ALL DONE' : done ? '▶ RUN THE REST' : '▶ RUN CARD WEEK';
     }
 }
 /** Fill the window from storage: which card, which steps are already done. */
