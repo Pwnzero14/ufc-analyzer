@@ -1,0 +1,79 @@
+// ── UFC Analyzer phone site: Cloudflare Worker (GLOW-UP 532) ─────────────────
+// Static files (the analyzer page + phone shim, built by web/build.mjs) are
+// served from ./public by Cloudflare before this code runs. This code only
+// answers /api/*, and every /api call must carry the SYNC_KEY secret.
+//
+// The laptop extension (src/services/cloud-sync.ts) uploads one gzipped
+// storage snapshot as numbered parts, then commits it; the commit points
+// `current` at the new snapshot and deletes every older part.
+//
+//   PUT  /api/part?id=&i=   raw gzip bytes of part i      (laptop)
+//   POST /api/commit        {id, parts, bytes, exportedAt, keyCount} (laptop)
+//   GET  /api/manifest      the committed snapshot's manifest        (phone)
+//   GET  /api/part?id=&i=   one part                                  (phone)
+
+const ID_RE = /^[a-z0-9]{6,32}$/;
+
+function sameKey(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+});
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!env.SYNC_KEY || !sameKey(req.headers.get('X-Sync-Key'), env.SYNC_KEY)) {
+      return json({ error: 'wrong key' }, 401);
+    }
+    const kv = env.UFC_DATA;
+
+    if (url.pathname === '/api/manifest' && req.method === 'GET') {
+      const m = await kv.get('current', 'json');
+      return m ? json(m) : json({ error: 'nothing synced yet' }, 404);
+    }
+
+    if (url.pathname === '/api/part') {
+      const id = url.searchParams.get('id') || '';
+      const i = Number(url.searchParams.get('i'));
+      if (!ID_RE.test(id) || !Number.isInteger(i) || i < 0 || i > 50) return json({ error: 'bad part' }, 400);
+      const key = `snap:${id}:${i}`;
+      if (req.method === 'PUT') {
+        const buf = await req.arrayBuffer();
+        await kv.put(key, buf);
+        return json({ ok: true, bytes: buf.byteLength });
+      }
+      if (req.method === 'GET') {
+        const buf = await kv.get(key, 'arrayBuffer');
+        if (!buf) return json({ error: 'missing part' }, 404);
+        // Parts never change once written, so the phone may cache them.
+        return new Response(buf, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, max-age=604800, immutable' } });
+      }
+    }
+
+    if (url.pathname === '/api/commit' && req.method === 'POST') {
+      const m = await req.json().catch(() => null);
+      if (!m || !ID_RE.test(m.id) || !Number.isInteger(m.parts) || m.parts < 1 || m.parts > 50) return json({ error: 'bad commit' }, 400);
+      for (let i = 0; i < m.parts; i++) {
+        if (!(await kv.get(`snap:${m.id}:${i}`, 'arrayBuffer'))) return json({ error: `part ${i} missing` }, 409);
+      }
+      const manifest = { id: m.id, parts: m.parts, bytes: m.bytes, exportedAt: m.exportedAt, keyCount: m.keyCount, committedAt: new Date().toISOString() };
+      await kv.put('current', JSON.stringify(manifest));
+      // Drop every older snapshot, including parts of uploads that never committed.
+      const listed = await kv.list({ prefix: 'snap:' });
+      for (const { name } of listed.keys) {
+        if (!name.startsWith(`snap:${m.id}:`)) await kv.delete(name);
+      }
+      return json({ ok: true });
+    }
+
+    return json({ error: 'not found' }, 404);
+  },
+};

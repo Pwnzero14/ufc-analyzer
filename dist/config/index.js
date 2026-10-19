@@ -341,6 +341,11 @@ export const NAME_ALIASES = {
     // shared token, so namesMatch can't bridge them: her UD props never attached,
     // and Amaya's UD rows (opponent "Valesca Machado") risk the stale-opponent guard.
     'Valesca Machado': 'Tina Black',
+    // 2026-10-03 UFC 332 (vs. Alden Coria): PrizePicks lists his full surname
+    // "Imanol Rodriguez Pillado"; UFCStats and the other books use "Imanol
+    // Rodriguez". Settle matches on the last word, so his three PrizePicks lines
+    // (SS, KD, R1 SS) never graded.
+    'Imanol Rodriguez Pillado': 'Imanol Rodriguez',
 };
 // ── MODEL VERSION ───────────────────────────────────────────────────────
 // Bump on ANY change to lean scoring, tiering, correlation passes, or EV math.
@@ -793,7 +798,38 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //  v60 (2026-09-29) Prop Line Predictor SS / R1 SS scale with the price (×(1 + m(p − 0.5)),
 //      m 0.3 SS / 0.6 R1) and 5-round lines ×0.9. Replay on 10 cards vs posted lines:
 //      SS MAE 9.02 → 8.55, R1 SS 3.72 → 3.27; held out a card at a time 8.78 / 3.34.
-export const MODEL_VERSION = 60;
+//  v62 (2026-10-12) FP: a weak FP UNDER (conf < 62 after v52) on a favourite (-120..-249)
+//      flips to the OVER at conf 60. Every fighter's FP lean, 262 leans / 14 cards on the
+//      10-12 backup: that cell's under hit 5/24, so the over hit 19/24; all FP leans
+//      53.1% -> 58.4%, both halves of the season better. (v61 is held for GLOW-UP 528.)
+//  v63 (2026-10-12) parlayLegProb centres on 56% instead of 50% (PARLAY_LEG_BASE), the
+//      lean's lift capped at ±1 point (legs the map reads 70%+ hit 11/24); a leg held
+//      against the lean mirrors around 56%. 275 settled placed legs / 10 cards hit 62%
+//      and every-fighter with-lean reads hit 56%; v55 priced 2-leg slips that cashed 58%
+//      at ~27%. Brier 0.240 vs 0.250, better on 7 of 10 cards.
+//  v64 (2026-10-12) SS: a weak SS OVER (final conf < 72) on a non-favourite (ML > -120 or
+//      unknown) flips to the UNDER at conf 58. Today's calcSSLean replayed on 24 past cards
+//      (history cut to each card), 540 graded SS lines: SS leans 54.4% -> 63.5%, both halves
+//      better, kept overs 48/77. TD: a TD OVER below 63 conf flips to the UNDER at 60
+//      (TD leans 65.0% -> 68.0% at every book; overs at 63+ stay). Every stat keeps both
+//      sides.
+//  v65 (2026-10-19) Prop Line Predictor SS: the fighter's own output rate weighs 0.65 and
+//      the opponent's absorbed rate 0.35 (was 50/50). Replayed on 10 cards against posted
+//      openers, held out a card at a time: SS MAE 8.68 -> 8.39 (all books, better on 9 of
+//      10 cards), DK 8.36 -> 8.15. Predicted lines only; leans and the engine unchanged.
+//  v67 (2026-10-19) Rounds and Prop Line Predictor fight length (carries 550's v66 rule;
+//      v66 itself went unused).
+//      Rounds: a non-main-event fight is 5R when any book posts a fight-time line above 15
+//      for either fighter (a 3R fight cannot pass 15 minutes), or when a Total Rounds line
+//      above 3 posts. UFC 333's co-main title fight (Yan vs. Dvalishvili, FT 22.5) had been
+//      run as 3R, which capped its expected minutes and every duration-adjusted read.
+//      Fight length: before DK's round props post, a Total Rounds price (DK's, else
+//      BetOnline's, which posts first; Generate Predictions opens BetOnline's MMA page in a
+//      background tab to read it) sets the market expected minutes at the same 0.75
+//      weight, from a constant-finish-rate survival curve through the posted point. Not
+//      backtestable (no stored BetOnline history); fight_total_rounds_bol_v1 keeps each
+//      bout's first price for grading.
+export const MODEL_VERSION = 67;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;

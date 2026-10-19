@@ -16,7 +16,7 @@ const VIEW = process.env.VIEW || 'bestpicks';
 const [out, cssFile, w] = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: Number(w) || 1707, height: 1100 }, deviceScaleFactor: 1 });
+  const p = await b.newPage({ viewport: { width: Number(w) || 1707, height: Number(process.env.H) || 1100 }, deviceScaleFactor: Number(process.env.DPR) || 1 });
   p.on('pageerror', () => {});
   await p.goto('http://localhost:8123/analyzer.html', { waitUntil: 'load' });
   await p.waitForTimeout(2500);
@@ -33,6 +33,7 @@ const [out, cssFile, w] = process.argv.slice(2);
     if (spec.cls) c.className = spec.cls;
     // h2h.js: the fixture lives inside a hidden modal; `unhide` opens it.
     if (spec.unhide) document.querySelector(spec.unhide).classList.remove('is-hidden');
+    if (spec.sub) document.querySelector(spec.sub[0]).textContent = spec.sub[1];
     c.style.display = '';
     c.innerHTML = spec.html;
     // The app re-renders #cardContainer on its own timers (484's pre-line card,

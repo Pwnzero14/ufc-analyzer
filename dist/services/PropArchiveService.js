@@ -21,9 +21,23 @@ const BACKFILL_META_KEY = 'prop_archive_backfill_meta_v1';
 // punctuation (periods, hyphens, apostrophes) is deliberately NOT normalized the
 // way analyzer.ts does it, and that divergence has not been tested.
 // See [[project_diacritic_name_split]].
+// GLOW-UP 532: memoized. updateResult re-normalizes every archive row's name
+// for each stat of each fight it archives (~40k rows x hundreds of calls on a
+// page load); a pure string -> string cache turns that into map lookups.
+const _normNameCache = new Map();
 function normalizeName(name) {
     if (typeof name !== 'string')
         return '';
+    let hit = _normNameCache.get(name);
+    if (hit === undefined) {
+        if (_normNameCache.size > 50000)
+            _normNameCache.clear();
+        hit = normalizeNameUncached(name);
+        _normNameCache.set(name, hit);
+    }
+    return hit;
+}
+function normalizeNameUncached(name) {
     return foldLetters(name)
         .replace(/[​-‍﻿­]/g, '')
         // foldLetters runs BEFORE this chain: standalone letters (L-stroke, o-slash, sharp-s, ...)

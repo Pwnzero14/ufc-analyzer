@@ -1,0 +1,13 @@
+# Template for web/wrangler.toml, which web/setup.mjs writes with your own
+# KV namespace id. wrangler.toml itself is gitignored.
+name = "ufc-analyzer-phone"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[kv_namespaces]]
+binding = "UFC_DATA"
+id = "__KV_ID__"

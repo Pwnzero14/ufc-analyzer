@@ -183,6 +183,13 @@ const FP_NO_HISTORY_RETENTION = 0.20;
 // by MAE sweep on the same 1,891 observations (best at 36; the curve is flat from
 // ~25-50, so this is not a sharp overfit).
 const SS_RATE_SHRINK_K = 36;
+// MODEL v65: weight on the opponent's absorbed rate in the SS blend (was 0.5, a plain
+// average). Today's predictor replayed on 10 cards (history cut to each card, 244 posted
+// SS lines): MAE vs every book's opener 8.68 -> 8.39 held out a card at a time, better
+// on 9 of 10 cards; vs DraftKings alone 8.36 -> 8.15 (better 5, worse 2 of 9); vs
+// Underdog 8.97 -> 8.71. Books price a fighter's own output more than the opponent's
+// leakiness. R1 SS's 50/50 blend was tested the same way and left alone (noise).
+const SS_OPP_RATE_WEIGHT = 0.35;
 const MIN_CLASS_SAMPLES = 2; // need at least this many per-class samples to update a class-specific bucket
 // ── Service ─────────────────────────────────────────────────────────────
 export class PropLinePredictorService {
@@ -626,7 +633,7 @@ export class PropLinePredictorService {
         return { expectedMin, pFinish, avgHistMin, avgFinishMin };
     }
     // ── SS Prediction ───────────────────────────────────────────────────
-    static predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin) {
+    static predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin, marketMinSource) {
         const reasons = [];
         // ── MODEL v12: rate-based projection ──────────────────────────────────────
         // The old formula blended `avgSigStr` (a per-FIGHT total, deflated by the
@@ -722,14 +729,14 @@ export class PropLinePredictorService {
             reasons.push(`Opp absorbs ${oppRate.toFixed(2)} SS/min`);
         reasons.push(`Expected ${expectedMin.toFixed(1)}min (`
             + (marketExpectedMin != null && marketExpectedMin > 0
-                ? `DK round market ${marketExpectedMin.toFixed(1)}min`
+                ? `${marketMinSource || 'DK round market'} ${marketExpectedMin.toFixed(1)}min`
                 : marketFtMin != null && marketFtMin > 0
                     ? `market FT ${marketFtMin}, career P(fin) ${(pFinish * 100).toFixed(0)}%`
                     : `career P(fin) ${(pFinish * 100).toFixed(0)}%`)
             + ')');
         // Core formula — pace modifier is per-weight-class so flyweight error doesn't drift heavyweight calibration
         const ssMod = getMod(weights.ss_pace_modifier, weightClass);
-        let predicted = ((fighterRate + oppRate) / 2) * expectedMin * ssMod;
+        let predicted = (fighterRate * (1 - SS_OPP_RATE_WEIGHT) + oppRate * SS_OPP_RATE_WEIGHT) * expectedMin * ssMod;
         // Style adjustments
         if (fighterDB.style === 'striker') {
             predicted *= 1.08;
@@ -1149,8 +1156,8 @@ export class PropLinePredictorService {
         return { line, lean, confidence: Math.round(confidence), reasons, sampleSize: fightScores.length };
     }
     // ── Predict All Stats for a Fighter ─────────────────────────────────
-    static predictFighter(fighter, opponent, fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, bookPriorFP, marketFtMin, marketExpectedMin) {
-        const ss = this.predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin);
+    static predictFighter(fighter, opponent, fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, bookPriorFP, marketFtMin, marketExpectedMin, marketMinSource) {
+        const ss = this.predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin, marketMinSource);
         const td = this.predictTD(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass);
         const fantasy = this.predictFantasy(fighterDB, opponentDB, scheduledRounds, weights, trend, ss.line, td.line, weightClass, bookPriorFP);
         const ss_r1 = this.predictSSR1(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketExpectedMin);

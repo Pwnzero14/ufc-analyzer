@@ -10,6 +10,7 @@ import {
 } from './types/index.js';
 import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { initCloudSync } from './services/cloud-sync.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
@@ -243,6 +244,20 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     handleLinesCaptured(request.platform, request.data).catch((e) => {
       console.error('[UFC] Message handler error:', e);
     });
+  } else if (request.type === 'BOL_TOTALS_CAPTURED') {
+    // 551c — BetOnline Total Rounds O/U from the content script (any BetOnline MMA page).
+    const fights = Array.isArray(request.data?.fights) ? request.data.fights : [];
+    if (fights.length) storeBolTotals(fights).catch((e) => console.error('[UFC] BetOnline totals store error:', e));
+  } else if (request.type === 'FETCH_BOL_TOTALS') {
+    // 551c — Generate Predictions asks for fresh totals: open BetOnline in a background
+    // tab, read the card's Total Rounds prices, close it.
+    fetchBetOnlineTotals(String(request.eventName || ''), Array.isArray(request.pairs) ? request.pairs : [])
+      .then((r) => sendResponse(r))
+      .catch((e) => {
+        console.error('[UFC] BetOnline fetch error:', e);
+        sendResponse({ ok: false, count: 0, matched: 0, error: String(e?.message || e) });
+      });
+    return true;
   } else if (request.type === 'BET_HANDLE_CAPTURED') {
     const entries = request.data as Array<{ name: string; pct: number }>;
     if (Array.isArray(entries) && entries.length >= 2) {
@@ -362,6 +377,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         console.error('[UFC] REFRESH_FIGHT_ODDS error:', e);
         sendResponse({ ok: false, error: String(e) });
       });
+    return true;
+  } else if (request.type === 'RESOLVE_STUCK') {
+    resolveStuckRows(Array.isArray(request.items) ? request.items : [])
+      .then((fixed) => {
+        if (fixed > 0) notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: fixed });
+        void updatePendingBadge();
+        sendResponse({ ok: true, fixed });
+      })
+      .catch((e) => sendResponse({ ok: false, error: String(e) }));
     return true;
   } else if (request.type === 'GRADE_ARCHIVE') {
     // includeZeroResults: re-settle records that were previously stored as 0 (likely a bad parse)
@@ -787,7 +811,7 @@ async function fetchFightDetails(url: string): Promise<Array<{
 }
 
 let _settleInProgress = false;
-async function fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; includeZeroResults?: boolean; recentOnly?: boolean }): Promise<{ settled: number; skipped: number; errors: string[]; purged?: number }> {
+async function fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; includeZeroResults?: boolean; recentOnly?: boolean }): Promise<{ settled: number; skipped: number; errors: string[]; purged?: number; stuck?: number }> {
   if (_settleInProgress) {
     console.log('[UFC Settle] Already running — skipping concurrent call');
     return { settled: 0, skipped: 0, errors: [] };
@@ -799,8 +823,12 @@ async function fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; incl
     _settleInProgress = false;
   }
 }
-async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; includeZeroResults?: boolean; recentOnly?: boolean }): Promise<{ settled: number; skipped: number; errors: string[]; purged?: number }> {
+async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; includeZeroResults?: boolean; recentOnly?: boolean }): Promise<{ settled: number; skipped: number; errors: string[]; purged?: number; stuck?: number }> {
   let settled = 0, skipped = 0;
+  // GLOW-UP 544b: every card this run walked, so rows still unresolved afterwards
+  // can be explained (see explainStuckRows below) instead of just counted.
+  type WalkedFight = Awaited<ReturnType<typeof fetchFightDetails>>[number];
+  const walkedCards: Array<{ events: Set<string>; card: string; complete: boolean; results: WalkedFight[] }> = [];
   let _purgedGhosts = 0;
   let _shadowFixed = 0;
   const errors: string[] = [];
@@ -911,8 +939,45 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
     // surnames that actually fought. Any unresolved row under a graded event whose fighter is NOT
     // in that roster is a foreign ghost (e.g. UFC 329 Max/Conor lines archived under a finished
     // card) that can never settle — purge it in the final write so it stops re-haunting the count.
-    const _surname = (s: string) => _baseNorm(String(s || '')).split(' ').filter(Boolean).pop() || '';
-    const eventRosterSurnames = new Map<string, Set<string>>(); // normEvent -> surnames present on the card
+    const eventRosterSurnames = new Map<string, Set<string>>(); // normEvent -> name tokens present on the card
+    // ── GLOW-UP 536 · the ghost purge deleted a whole live card ─────────────
+    // The roster used to be built from the fights this run PARSED. During the live
+    // window UFCStats only links the bouts that have finished, so the 5-minute live
+    // settle on UFC 332 saw two or three fights, called every other fighter on the
+    // card a "foreign ghost" and deleted their unresolved line rows. With nothing
+    // left unresolved the later passes reported "archive is up to date", the card
+    // never graded and the post-card digest stayed on the week before. A single
+    // fight page that timed out did the same thing to that bout's two fighters.
+    //
+    // Two rules now: the roster comes from the EVENT PAGE's full bout list (every
+    // fighter booked on the card, fought yet or not), and nothing is purged unless
+    // every bout on that list parsed. Names are compared by every alias-folded
+    // token, because "Cong Wang" (DK, PrizePicks) and UFCStats' "Wang Cong" share
+    // no last word and her rows were ghosts by the old test even on a full card.
+    const _nameTokens = (s: string): string[] => {
+      const out = new Set<string>();
+      for (const v of [_baseNorm(String(s || '')), _normName(String(s || ''))]) {
+        for (const t of v.split(' ')) if (t.length >= 3) out.add(t);
+      }
+      return [...out];
+    };
+    const _rosterTokens = (names: string[]): Set<string> => {
+      const out = new Set<string>();
+      for (const n of names) for (const t of _nameTokens(n)) out.add(t);
+      return out;
+    };
+    // Every fighter booked on an event page, in bout pairs. Same row parse the
+    // upcoming-card reader uses.
+    const _eventPageBouts = (html: string): Array<[string, string]> => {
+      const bouts: Array<[string, string]> = [];
+      for (const rowM of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
+        const row = rowM[1];
+        if (row.includes('<th')) continue;
+        const links = [...row.matchAll(/fighter-details\/[a-f0-9]+[^>]*>\s*([^<]+?)\s*<\/a>/gi)].map(m => m[1].trim());
+        if (links.length >= 2 && links[0] && links[1] && links[0] !== '--' && links[1] !== '--') bouts.push([links[0], links[1]]);
+      }
+      return bouts;
+    };
     // GLOW-UP 2026-09-13 — SETTLE CANONICALISES A MIS-DERIVED CARD NAME.
     // The scraper archived Noche's props under a PRELIM's headline ("UFC Fight
     // Night: Brandon Moreno vs Joseph Morales") while the placed ledger and
@@ -1096,7 +1161,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
 
     // Cache parsed results from matched events for fallback surname lookup
     type FightResult = Awaited<ReturnType<typeof fetchFightDetails>>[number];
-    const matchedEventCache: Array<{ date: string; name: string; results: FightResult[] }> = [];
+    const matchedEventCache: Array<{ date: string; name: string; results: FightResult[]; complete?: boolean; roster?: Set<string> }> = [];
     const unmatchedEvents: string[] = [];
 
     for (const archiveEvent of eventNames) {
@@ -1140,9 +1205,11 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
       // Opponent pairing: fetchFightDetails returns the two fighters of ONE bout, so the
       // pairing is only knowable here — allFightResults is flat by the time we settle.
       const oppByName = new Map<string, string>();
+      let fullBouts = 0;
       for (const fightUrl of fightUrls) {
         const fightResults = await fetchFightDetails(fightUrl);
         if (fightResults.length === 2) {
+          fullBouts++;
           oppByName.set(fightResults[0].name, fightResults[1].name);
           oppByName.set(fightResults[1].name, fightResults[0].name);
         }
@@ -1150,15 +1217,18 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         await new Promise(r => setTimeout(r, 250));
       }
 
-      console.log(`[UFC Settle] Parsed ${allFightResults.length} fighter results from ${fightUrls.length} fights`);
-      matchedEventCache.push({ date: match.date, name: match.name, results: allFightResults });
+      // Booked bouts vs. bouts graded. Short means the card is still running
+      // (or a fight page failed): settle what's there, purge nothing.
+      const bookedBouts = _eventPageBouts(evHtml);
+      const cardComplete = bookedBouts.length > 0 && fullBouts >= bookedBouts.length;
+      const bookedRoster = _rosterTokens(bookedBouts.flat());
+      console.log(`[UFC Settle] Parsed ${allFightResults.length} fighter results from ${fightUrls.length} fights (${fullBouts}/${bookedBouts.length} booked bouts graded${cardComplete ? '' : ' — card not complete, ghost purge off'})`);
+      matchedEventCache.push({ date: match.date, name: match.name, results: allFightResults, complete: cardComplete, roster: bookedRoster });
+      walkedCards.push({ events: new Set([_normEvent(archiveEvent)]), card: match.name, complete: cardComplete, results: allFightResults });
 
-      // Record this event's actual roster (by surname) so foreign unresolved rows can be purged.
-      {
-        const surnames = new Set<string>();
-        for (const f of allFightResults) { const s = _surname(f.name); if (s) surnames.add(s); }
-        if (surnames.size) eventRosterSurnames.set(_normEvent(archiveEvent), surnames);
-      }
+      // Record this event's booked roster so foreign unresolved rows can be purged,
+      // but only once every booked bout has a result.
+      if (cardComplete && bookedRoster.size) eventRosterSurnames.set(_normEvent(archiveEvent), bookedRoster);
 
       // Map last-name → full name so "M Aswell" can match "Michael Aswell Jr"
       const lastNameMap = new Map<string, string>();
@@ -1242,7 +1312,8 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
     // find the closest-dated completed UFCStats event and settle the two fighters from it.
     if (unmatchedEvents.length > 0) {
       // Build a date → parsed results cache so we don't re-fetch the same event page twice
-      const fetchedEventCache = new Map<string, { date: string; name?: string; results: FightResult[] }>();
+      type FallbackEntry = { date: string; name?: string; results: FightResult[]; complete?: boolean; roster?: Set<string> };
+      const fetchedEventCache = new Map<string, FallbackEntry>();
 
       // Pre-populate from this run's matched events (may be empty if main card already settled)
       for (const cached of matchedEventCache) {
@@ -1255,7 +1326,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         if (surnames.size < 2) { errors.push(`No match: ${archiveEvent}`); skipped++; continue; }
 
         // First try already-fetched event caches
-        let matchedEntry: { date: string; name?: string; results: FightResult[] } | null = null;
+        let matchedEntry: FallbackEntry | null = null;
         for (const entry of fetchedEventCache.values()) {
           const lastNames = new Set(entry.results.map(r => r.name?.trim().split(/\s+/).pop()?.toLowerCase()).filter(Boolean));
           if ([...surnames].every(s => lastNames.has(s))) { matchedEntry = entry; break; }
@@ -1284,11 +1355,16 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
                 if (!evHtml) continue;
                 const fightUrls = [...new Set([...evHtml.matchAll(/href="(http[^"]*fight-details\/[a-f0-9]+)"/gi)].map(m => m[1]))];
                 const results: FightResult[] = [];
+                let fullBouts = 0;
                 for (const fightUrl of fightUrls) {
-                  results.push(...await fetchFightDetails(fightUrl));
+                  const fr = await fetchFightDetails(fightUrl);
+                  if (fr.length === 2) fullBouts++;
+                  results.push(...fr);
                   await new Promise(r => setTimeout(r, 250));
                 }
-                entry = { date: ev.date, name: ev.name, results };
+                const booked = _eventPageBouts(evHtml);
+                entry = { date: ev.date, name: ev.name, results,
+                  complete: booked.length > 0 && fullBouts >= booked.length, roster: _rosterTokens(booked.flat()) };
                 fetchedEventCache.set(cacheKey, entry);
                 console.log(`[UFC Settle] Fallback fetched event "${ev.name}" (${results.length} fighters)`);
               } catch { continue; }
@@ -1317,14 +1393,14 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         }
         // Build last-name → UFCStats result lookup for the matched card
         const cardLastNameMap = new Map<string, FightResult>();
-        const fbSurnames = new Set<string>();
         for (const f of matchedEntry.results) {
           if (!f.name) continue;
           const last = f.name.trim().split(/\s+/).pop()!.toLowerCase();
           cardLastNameMap.set(last, f);
-          const s = _surname(f.name); if (s) fbSurnames.add(s);
         }
-        if (fbSurnames.size) eventRosterSurnames.set(_normEvent(settleEvent), fbSurnames);
+        // Same GLOW-UP 536 rule as the main path: booked roster, complete cards only.
+        if (matchedEntry.complete && matchedEntry.roster?.size) eventRosterSurnames.set(_normEvent(settleEvent), matchedEntry.roster);
+        walkedCards.push({ events: new Set([_normEvent(archiveEvent), _normEvent(settleEvent)]), card: matchedEntry.name || settleEvent, complete: !!matchedEntry.complete, results: matchedEntry.results });
         // Iterate fighters actually stored in the archive under this sub-event,
         // look them up in the card results by last name, then settle.
         const archiveFighters = [...new Set(
@@ -1390,7 +1466,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
           // archived under the finished Freedom 250 card). Drop it.
           if (lineOk && !hasResult) {
             const roster = eventRosterSurnames.get(_normEvent(String(row.event || '')));
-            if (roster && roster.size >= 2 && !roster.has(_surname(String(row.fighter || '')))) {
+            if (roster && roster.size >= 2 && !_nameTokens(String(row.fighter || '')).some(t => roster.has(t))) {
               _purgedGhosts++;
               continue; // drop
             }
@@ -1465,6 +1541,13 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
     console.error('[UFC Settle] Error:', e);
   }
 
+  let stuckCount = 0;
+  if (walkedCards.length) {
+    try { stuckCount = await explainStuckRows(walkedCards, _normName, _normEvent, _normProp,
+      (n: string) => [...new Set([_baseNorm(n), _normName(n)].flatMap(v => v.split(' ')).filter(t => t.length >= 3))]); }
+    catch (e) { console.error('[UFC Settle] stuck-row check failed:', e); }
+  }
+
   // After settlement, check if all records are now resolved — if so, clear Betr lines
   // since the event is over and manually-entered Betr lines are no longer needed.
   if (settled > 0 || _purgedGhosts > 0) {
@@ -1483,7 +1566,106 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
   }
 
   console.log(`[UFC Settle] Done — settled=${settled}, purged=${_purgedGhosts}, skipped=${skipped}, errors=${errors.length}`);
-  return { settled, skipped, errors, purged: _purgedGhosts };
+  return { settled, skipped, errors, purged: _purgedGhosts, stuck: stuckCount };
+}
+
+// ── GLOW-UP 544b · settle explains the rows it couldn't grade ────────────
+// A card used to stay "awaiting settlement" with nothing but a count (Allen vs.
+// Duncan, 10-10: five rows, cause never found). After every settle, each row
+// still unresolved on a card this run walked gets a reason and a one-click fix,
+// stored in settle_stuck_v1 for the Archive's pending banner:
+//   name       UFCStats has a fighter whose name is close (shared name part, or
+//              a surname one or two letters off) and a number for this stat:
+//              offer to grade the row with it.
+//   off_card   the card is complete and nobody on it is close: the bout fell
+//              off or the fighter was swapped. Offer a void at the line, the
+//              same thing the banner's DISMISS does, for just these rows.
+//   running    the card isn't complete on UFCStats yet. Nothing to do.
+const SETTLE_STUCK_KEY = 'settle_stuck_v1';
+interface SettleStuckRow {
+  id: string; fighter: string; event: string; propType: string; platform: string; line: number;
+  kind: 'name' | 'off_card' | 'running'; card: string; ufcName?: string; value?: number;
+}
+function stuckRowId(r: any): string {
+  return [r.fighter, r.event, r.propType, r.platform, r.line, r.date].map(v => String(v ?? '')).join('|');
+}
+function _editDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  }
+  return d[a.length][b.length];
+}
+async function explainStuckRows(
+  cards: Array<{ events: Set<string>; card: string; complete: boolean; results: Array<Awaited<ReturnType<typeof fetchFightDetails>>[number]> }>,
+  normName: (s: string) => string, normEvent: (s: string) => string, normProp: (s: string) => string,
+  nameTokens: (s: string) => string[],
+): Promise<number> {
+  const raw = await new Promise<Record<string, any>>((res) => chrome.storage.local.get(['prop_archive_v1'], res));
+  const archive: any[] = Array.isArray(raw.prop_archive_v1) ? raw.prop_archive_v1 : [];
+  const out: SettleStuckRow[] = [];
+  for (const r of archive) {
+    if (!(Number(r.line) > 0) || Number.isFinite(Number(r.result))) continue;
+    const c = cards.find(x => x.events.has(normEvent(String(r.event || ''))));
+    if (!c) continue;
+    const base = { id: stuckRowId(r), fighter: String(r.fighter || ''), event: String(r.event || ''), propType: String(r.propType || ''), platform: String(r.platform || ''), line: Number(r.line), card: c.card };
+    // Closest UFCStats fighter: most shared name parts, else a near-miss surname.
+    const mine = nameTokens(base.fighter);
+    const myLast = normName(base.fighter).split(' ').pop() || '';
+    let best: typeof c.results[number] | null = null, bestScore = 0;
+    for (const f of c.results) {
+      if (!f.name) continue;
+      const theirs = new Set(nameTokens(f.name));
+      const theirLast = normName(f.name).split(' ').pop() || '';
+      // A shared surname counts double; a shared first name alone ("Jose") is not
+      // enough to call it the same fighter.
+      let score = mine.filter(t => theirs.has(t)).reduce((n, t) => n + (t === myLast || t === theirLast ? 2 : 1), 0);
+      if (score < 2 && myLast.length >= 5 && theirLast.length >= 5 && _editDistance(myLast, theirLast) <= 2) score = 2;
+      if (score > bestScore) { best = f; bestScore = score; }
+    }
+    if (best && bestScore >= 2) {
+      const fp = computeFP({ sigStrikes: best.ss, totalStrikes: best.totalStr, td: best.td, kd: best.kd, rev: best.rev, ctrlSecs: best.ctrlSecs, timeSecs: Math.round(best.fightTimeMins * 60), won: best.won, method: best.method, round: best.round });
+      const fpPP = computeFP_PP({ sigStrikes: best.ss, td: best.td, kd: best.kd, sub: best.sub, won: best.won, method: best.method, round: best.round });
+      const vals: Record<string, number> = {
+        ss: best.ss, ss_r1: best.ssR1, ss_body: best.ssBody, ss_leg: best.ssLeg, td: best.td, kd: best.kd,
+        fantasy: fp, fantasy_pp: fpPP, fighttime: best.fightTimeMins, ctrl: Math.round((best.ctrlSecs / 60) * 100) / 100,
+        control: Math.round((best.ctrlSecs / 60) * 100) / 100,
+        ko: best.won && /KO|TKO/i.test(String(best.method || '')) ? 1 : 0,
+        sub: best.won && /SUB/i.test(String(best.method || '')) ? 1 : 0,
+      };
+      const v = vals[normProp(base.propType)];
+      if (Number.isFinite(v)) { out.push({ ...base, kind: 'name', ufcName: best.name, value: Math.round(v * 100) / 100 }); continue; }
+    }
+    out.push({ ...base, kind: c.complete ? 'off_card' : 'running' });
+  }
+  await new Promise<void>((res) => chrome.storage.local.set({ [SETTLE_STUCK_KEY]: { at: Date.now(), rows: out } }, () => res()));
+  if (out.length) console.log('[UFC Settle] Stuck rows explained:\n  ' + out.map(x => `${x.fighter} ${x.propType} ${x.line} (${x.platform}) → ${x.kind}${x.ufcName ? ` "${x.ufcName}" = ${x.value}` : ''}`).join('\n  '));
+  return out.length;
+}
+
+// Apply the fixes the Archive banner offers for stuck rows: grade with the
+// UFCStats number, or void at the line (flagged dismissed, like DISMISS).
+async function resolveStuckRows(items: Array<{ id: string; action: 'grade' | 'void'; value?: number }>): Promise<number> {
+  const byId = new Map(items.map(i => [i.id, i]));
+  let fixed = 0;
+  await PropArchiveService.mutate((rows) => {
+    for (const r of rows as any[]) {
+      if (!(Number(r.line) > 0) || Number.isFinite(Number(r.result))) continue;
+      const it = byId.get(stuckRowId(r));
+      if (!it) continue;
+      if (it.action === 'grade' && Number.isFinite(Number(it.value))) { r.result = Number(it.value); fixed++; }
+      else if (it.action === 'void') { r.result = Number(r.line); r.dismissed = true; fixed++; }
+    }
+    return rows;
+  });
+  const st = await new Promise<Record<string, any>>((res) => chrome.storage.local.get([SETTLE_STUCK_KEY], res));
+  const prev = st[SETTLE_STUCK_KEY];
+  if (prev?.rows) {
+    prev.rows = prev.rows.filter((x: SettleStuckRow) => !byId.has(x.id));
+    await new Promise<void>((res) => chrome.storage.local.set({ [SETTLE_STUCK_KEY]: prev }, () => res()));
+  }
+  return fixed;
 }
 
 function toArchivePropTypeFromLineKey(lineKey: string, platform?: string): string {
@@ -2634,8 +2816,8 @@ async function fetchUnderdogFromBackground(): Promise<UnderdogCoverage> {
   return getUnderdogStatCoverage(mergedFighters);
 }
 
-function parsePrizePicksApiFighters(data: any): Array<{ name: string; line_fp: number | null; line_ss: number | null; line_ss_r1: number | null; line_ss_body: number | null; line_ss_leg: number | null; line_td: number | null; line_ft: number | null; line_kd: number | null; kd_under_available: boolean | null; opponent: string | null }> {
-  const fighters: Record<string, { name: string; line_fp: number | null; line_ss: number | null; line_ss_r1: number | null; line_ss_body: number | null; line_ss_leg: number | null; line_td: number | null; line_ft: number | null; line_kd: number | null; kd_under_available: boolean | null; opponent: string | null }> = {};
+function parsePrizePicksApiFighters(data: any): Array<{ name: string; line_fp: number | null; line_ss: number | null; line_ss_r1: number | null; line_ss_body: number | null; line_ss_leg: number | null; line_td: number | null; line_ft: number | null; line_ctrl: number | null; line_kd: number | null; kd_under_available: boolean | null; opponent: string | null }> {
+  const fighters: Record<string, { name: string; line_fp: number | null; line_ss: number | null; line_ss_r1: number | null; line_ss_body: number | null; line_ss_leg: number | null; line_td: number | null; line_ft: number | null; line_ctrl: number | null; line_kd: number | null; kd_under_available: boolean | null; opponent: string | null }> = {};
   const projections = Array.isArray(data?.data) ? data.data : [];
   const included = Array.isArray(data?.included) ? data.included : [];
 
@@ -2656,8 +2838,8 @@ function parsePrizePicksApiFighters(data: any): Array<{ name: string; line_fp: n
     }
   }
 
-  const upsert = (name: string, type: 'fp'|'ss'|'ss_r1'|'ss_body'|'ss_leg'|'td'|'ft'|'kd', value: number, opponent: string | null = null) => {
-    if (!fighters[name]) fighters[name] = { name, line_fp: null, line_ss: null, line_ss_r1: null, line_ss_body: null, line_ss_leg: null, line_td: null, line_ft: null, line_kd: null, kd_under_available: null, opponent };
+  const upsert = (name: string, type: 'fp'|'ss'|'ss_r1'|'ss_body'|'ss_leg'|'td'|'ft'|'ctrl'|'kd', value: number, opponent: string | null = null) => {
+    if (!fighters[name]) fighters[name] = { name, line_fp: null, line_ss: null, line_ss_r1: null, line_ss_body: null, line_ss_leg: null, line_td: null, line_ft: null, line_ctrl: null, line_kd: null, kd_under_available: null, opponent };
     const normalized = type === 'ft' ? normalizeFightTimeLineToMinutes(value) : value;
     // For SS and TD, keep the highest value seen — standard total-fight lines are always
     // greater than any round-specific duplicate that may slip through. (ss_r1 is its own
@@ -2697,7 +2879,7 @@ function parsePrizePicksApiFighters(data: any): Array<{ name: string; line_fp: n
     // upsert (observed: Bo Nickal SS captured as 49.5 = 28.5 + Daukaus 20.5).
     if (stat.includes('combo')) continue;
     const isRound1 = /\brd\s*1\b|\bround\s*1\b|\br1\b|\b1st\s*round\b/.test(stat);
-    let lineType: 'fp'|'ss'|'ss_r1'|'ss_body'|'ss_leg'|'td'|'ft'|'kd'|null = null;
+    let lineType: 'fp'|'ss'|'ss_r1'|'ss_body'|'ss_leg'|'td'|'ft'|'ctrl'|'kd'|null = null;
 
     // Body/Leg strike props get their own buckets (checked before the generic SS branch).
     if (stat.includes('strike') && stat.includes('body')) lineType = 'ss_body';
@@ -2711,12 +2893,18 @@ function parsePrizePicksApiFighters(data: any): Array<{ name: string; line_fp: n
     // real 24.99-min line overwritten by his "Total Rounds" 2.5 → 12.5). Excluded so the
     // minutes-denominated line always wins.
     else if (stat.includes('fight time') || stat.includes('fighttime') || stat.includes('fight duration')) lineType = 'ft';
+    // 545b: Control Time. PP posts it with both More and Less (Pick6 is More-only), but
+    // it was never parsed, so no PP CTRL line reached the analyzer or the archive.
+    else if (stat.includes('control')) lineType = 'ctrl';
     else if (isKd) lineType = 'kd';
     else if (stat.includes('fantasy score') || stat.includes('fantasy points')) lineType = 'fp';
     if (!lineType) continue;
 
-    const line = parseFloat(String(attrs.line_score ?? ''));
+    let line = parseFloat(String(attrs.line_score ?? ''));
     if (!Number.isFinite(line) || line < 0) continue;
+    // Control is stored in minutes (like Pick6); a seconds-denominated line is converted.
+    if (lineType === 'ctrl' && (stat.includes('sec') || line > 25)) line = line / 60;
+    if (lineType === 'ctrl' && line > 25) continue;
     // Knockdown lines are tightly bounded (0.5, occasionally 1.5) — reject anything else.
     if (lineType === 'kd' && line >= 5) continue;
 
@@ -2769,7 +2957,7 @@ function parsePrizePicksApiFighters(data: any): Array<{ name: string; line_fp: n
     }
   }
 
-  return Object.values(fighters).filter((f) => f.line_fp != null || f.line_ss != null || f.line_ss_r1 != null || f.line_ss_body != null || f.line_ss_leg != null || f.line_td != null || f.line_ft != null || f.line_kd != null);
+  return Object.values(fighters).filter((f) => f.line_fp != null || f.line_ss != null || f.line_ss_r1 != null || f.line_ss_body != null || f.line_ss_leg != null || f.line_td != null || f.line_ft != null || f.line_ctrl != null || f.line_kd != null);
 }
 
 /**
@@ -3256,6 +3444,124 @@ async function waitForPlatformCapture(
     await new Promise((r) => setTimeout(r, pollMs));
   }
   return store[platform]?.fighters?.length || 0;
+}
+
+// ── 551c · BetOnline Total Rounds ─────────────────────────────────────
+// One entry per bout (both names normalised), keeping the first price seen as `open`
+// so the predictor's use of it can be graded later. Bouts not seen for 21 days drop
+// off. Writes are chained so the content script's capture and a Generate fetch on the
+// same tab can't overwrite each other.
+let bolStoreChain: Promise<unknown> = Promise.resolve();
+function storeBolTotals(fights: any[]): Promise<number> {
+  const run = bolStoreChain.then(() => new Promise<number>((resolve) => {
+    chrome.storage.local.get(['fight_total_rounds_bol_v1'], (res) => {
+      const prev = (res['fight_total_rounds_bol_v1'] as { fights?: Record<string, any> } | undefined)?.fights || {};
+      const now = Date.now();
+      const next: Record<string, any> = {};
+      for (const [k, v] of Object.entries(prev)) if (now - Number(v?.lastSeen || 0) < 21 * 86400000) next[k] = v;
+      let changed = 0;
+      for (const f of fights) {
+        const f1 = normalizeOddsName(f?.f1), f2 = normalizeOddsName(f?.f2);
+        const line = Number(f?.line), over = Number(f?.over), under = Number(f?.under);
+        if (!f1 || !f2 || !(line > 0 && line <= 5) || !Number.isFinite(over) || !Number.isFinite(under)) continue;
+        const key = [f1, f2].sort().join('|');
+        const old = next[key];
+        if (!old || old.line !== line || old.over !== over || old.under !== under) changed++;
+        next[key] = {
+          f1, f2, line, over, under,
+          ml1: Number.isFinite(Number(f?.ml1)) ? Number(f.ml1) : null,
+          ml2: Number.isFinite(Number(f?.ml2)) ? Number(f.ml2) : null,
+          firstSeen: old?.firstSeen ?? now, lastSeen: now,
+          open: old?.open ?? { line, over, under },
+        };
+      }
+      chrome.storage.local.set({ 'fight_total_rounds_bol_v1': { capturedAt: now, fights: next } }, () => {
+        console.log(`[UFC] Stored BetOnline round totals: ${fights.length} bouts, ${changed} new or moved`);
+        resolve(changed);
+      });
+    });
+  }));
+  bolStoreChain = run.catch(() => undefined);
+  return run;
+}
+
+const BOL_MMA_URL = 'https://www.betonline.ag/sportsbook/martial-arts/mma';
+
+// Opens the card's BetOnline page (ufc-NNN for numbered cards, else the MMA list and
+// the UFC event links on it) in one background tab, reads each page with the content
+// script's own scraper once its rows stop growing, and stops when half the card's
+// bouts have a total. The tab always closes.
+async function fetchBetOnlineTotals(
+  eventName: string,
+  pairs: Array<{ f1: string; f2: string }>
+): Promise<{ ok: boolean; count: number; matched: number; error?: string }> {
+  const last = (n: unknown) => (normalizeOddsName(String(n || '')) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(' ').pop() || '';
+  const want = pairs.map((p) => [last(p.f1), last(p.f2)]).filter(([a, b]) => a && b);
+  const found = new Map<string, any>();
+  const matched = () => want.filter(([a, b]) => [...found.values()].some((f) => {
+    const x = [last(f.f1), last(f.f2)];
+    return x.includes(a) && x.includes(b);
+  })).length;
+  const num = eventName.match(/\bUFC\s*(\d{3})\b/i)?.[1];
+  const queue = [...(num ? [`${BOL_MMA_URL}/ufc-${num}`] : []), BOL_MMA_URL];
+  const tried = new Set<string>();
+  const deadline = Date.now() + 45000;
+  let tabId: number | null = null;
+  let followed = 0;
+  try {
+    while (queue.length && Date.now() < deadline) {
+      const url = queue.shift()!;
+      if (tried.has(url)) continue;
+      tried.add(url);
+      if (tabId == null) {
+        const tab = await chrome.tabs.create({ url, active: false });
+        tabId = tab.id ?? null;
+        if (tabId == null) break;
+      } else {
+        await chrome.tabs.update(tabId, { url });
+      }
+      await waitForTabLoad(tabId, 20000);
+      // The odds rows render after load; read until the row count holds.
+      let links: string[] = [];
+      let prevRows = -1;
+      for (let i = 0; i < 10 && Date.now() < deadline; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const res = await chrome.scripting.executeScript({
+          target: { tabId },
+          func: () => {
+            const g = globalThis as any;
+            if (typeof g.scrapeBetOnlineTotals !== 'function') return null;
+            return {
+              rows: document.querySelectorAll('a.event-row-container').length,
+              fights: g.scrapeBetOnlineTotals(document),
+              links: Array.from(document.querySelectorAll('a[href*="/sportsbook/martial-arts/mma/"]'))
+                .map((a) => (a as HTMLAnchorElement).href.split(/[?#]/)[0]),
+            };
+          },
+        }).catch(() => null);
+        const out = res?.[0]?.result as { rows: number; fights: any[]; links: string[] } | null | undefined;
+        if (!out) continue;
+        links = out.links || [];
+        for (const f of out.fights || []) found.set([last(f.f1), last(f.f2)].sort().join('|'), f);
+        if (out.rows > 0 && out.rows === prevRows) break;
+        if (out.rows === 0 && i >= 5) break;
+        prevRows = out.rows;
+      }
+      if (want.length && matched() >= Math.ceil(want.length / 2)) break;
+      for (const l of links) {
+        if (followed < 3 && /\/martial-arts\/mma\/ufc[^/]*$/i.test(l) && !tried.has(l) && !queue.includes(l)) {
+          queue.push(l);
+          followed++;
+        }
+      }
+    }
+  } finally {
+    if (tabId != null) chrome.tabs.remove(tabId).catch(() => {});
+  }
+  const fights = [...found.values()];
+  if (fights.length) await storeBolTotals(fights);
+  console.log(`[UFC] BetOnline fetch: ${fights.length} totals, ${matched()}/${want.length} card bouts (${[...tried].join(', ')})`);
+  return { ok: fights.length > 0, count: fights.length, matched: matched() };
 }
 
 async function waitForTabLoad(tabId: number, timeoutMs: number): Promise<void> {
@@ -5318,3 +5624,6 @@ function notifyAnalyzerTabs(msg: any): void {
 (globalThis as any).ufc_data = {
   store,
 };
+
+// GLOW-UP 532: mirror storage to the phone website (inert until web/setup.mjs runs).
+initCloudSync();

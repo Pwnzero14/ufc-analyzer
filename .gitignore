@@ -23,3 +23,11 @@ ufc-storage-backup-*.json
 
 dev/preview-view.txt
 dev/preview-overlay.json
+
+# Phone site (GLOW-UP 532): build output, the generated Cloudflare config, and
+# the laptop's sync URL + key. The key must never reach this public repo.
+web/public/
+web/wrangler.toml
+web/.wrangler/
+cloud-sync.local.json
+web/.dev.vars

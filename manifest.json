@@ -26,7 +26,9 @@
     "https://*.prizepicks.com/*",
     "https://www.bestfightodds.com/*",
     "https://www.ufc.com/*",
-    "https://news.google.com/*"
+    "https://news.google.com/*",
+    "https://*.workers.dev/*",
+    "https://*.betonline.ag/*"
   ],
   "background": {
     "service_worker": "dist/background.js",
@@ -41,7 +43,8 @@
         "https://app.prizepicks.com/*",
         "https://*.prizepicks.com/*",
         "https://betr.app/*",
-        "https://*.betr.app/*"
+        "https://*.betr.app/*",
+        "https://*.betonline.ag/*"
       ],
       "js": [
         "dist/content.js"

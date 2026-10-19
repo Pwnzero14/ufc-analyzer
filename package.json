@@ -16,7 +16,9 @@
     "guard": "node scripts/guard-invariants.js",
     "checkpoint:save": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode save",
     "checkpoint:save:snapshot": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode save -CreateSnapshot",
-    "checkpoint:resume": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode resume"
+    "checkpoint:resume": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode resume",
+    "phone:setup": "node web/setup.mjs",
+    "phone:deploy": "npm run build && node web/build.mjs && npx -y wrangler@4 deploy --config web/wrangler.toml"
   },
   "devDependencies": {
     "@types/chrome": "^0.1.37",

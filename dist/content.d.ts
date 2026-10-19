@@ -87,5 +87,8 @@ declare function getScrapeProfile(platform: any): {
     scrollIntervalMs: number;
 };
 declare function tryScrape(platform: any, scrapeFn: any): Promise<unknown>;
+declare function parseAmericanOdds(text: any): number | null;
+declare function scrapeBetOnlineTotals(root?: Document): any[];
+declare function watchBetOnlineTotals(): void;
 declare function main(): Promise<void>;
 //# sourceMappingURL=content.d.ts.map
