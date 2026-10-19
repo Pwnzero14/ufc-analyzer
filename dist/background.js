@@ -219,6 +219,23 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             console.error('[UFC] Message handler error:', e);
         });
     }
+    else if (request.type === 'BOL_TOTALS_CAPTURED') {
+        // 551c — BetOnline Total Rounds O/U from the content script (any BetOnline MMA page).
+        const fights = Array.isArray(request.data?.fights) ? request.data.fights : [];
+        if (fights.length)
+            storeBolTotals(fights).catch((e) => console.error('[UFC] BetOnline totals store error:', e));
+    }
+    else if (request.type === 'FETCH_BOL_TOTALS') {
+        // 551c — Generate Predictions asks for fresh totals: open BetOnline in a background
+        // tab, read the card's Total Rounds prices, close it.
+        fetchBetOnlineTotals(String(request.eventName || ''), Array.isArray(request.pairs) ? request.pairs : [])
+            .then((r) => sendResponse(r))
+            .catch((e) => {
+            console.error('[UFC] BetOnline fetch error:', e);
+            sendResponse({ ok: false, count: 0, matched: 0, error: String(e?.message || e) });
+        });
+        return true;
+    }
     else if (request.type === 'BET_HANDLE_CAPTURED') {
         const entries = request.data;
         if (Array.isArray(entries) && entries.length >= 2) {
@@ -3514,6 +3531,134 @@ async function waitForPlatformCapture(platform, baselineCount, baselineCapturedA
         await new Promise((r) => setTimeout(r, pollMs));
     }
     return store[platform]?.fighters?.length || 0;
+}
+// ── 551c · BetOnline Total Rounds ─────────────────────────────────────
+// One entry per bout (both names normalised), keeping the first price seen as `open`
+// so the predictor's use of it can be graded later. Bouts not seen for 21 days drop
+// off. Writes are chained so the content script's capture and a Generate fetch on the
+// same tab can't overwrite each other.
+let bolStoreChain = Promise.resolve();
+function storeBolTotals(fights) {
+    const run = bolStoreChain.then(() => new Promise((resolve) => {
+        chrome.storage.local.get(['fight_total_rounds_bol_v1'], (res) => {
+            const prev = res['fight_total_rounds_bol_v1']?.fights || {};
+            const now = Date.now();
+            const next = {};
+            for (const [k, v] of Object.entries(prev))
+                if (now - Number(v?.lastSeen || 0) < 21 * 86400000)
+                    next[k] = v;
+            let changed = 0;
+            for (const f of fights) {
+                const f1 = normalizeOddsName(f?.f1), f2 = normalizeOddsName(f?.f2);
+                const line = Number(f?.line), over = Number(f?.over), under = Number(f?.under);
+                if (!f1 || !f2 || !(line > 0 && line <= 5) || !Number.isFinite(over) || !Number.isFinite(under))
+                    continue;
+                const key = [f1, f2].sort().join('|');
+                const old = next[key];
+                if (!old || old.line !== line || old.over !== over || old.under !== under)
+                    changed++;
+                next[key] = {
+                    f1, f2, line, over, under,
+                    ml1: Number.isFinite(Number(f?.ml1)) ? Number(f.ml1) : null,
+                    ml2: Number.isFinite(Number(f?.ml2)) ? Number(f.ml2) : null,
+                    firstSeen: old?.firstSeen ?? now, lastSeen: now,
+                    open: old?.open ?? { line, over, under },
+                };
+            }
+            chrome.storage.local.set({ 'fight_total_rounds_bol_v1': { capturedAt: now, fights: next } }, () => {
+                console.log(`[UFC] Stored BetOnline round totals: ${fights.length} bouts, ${changed} new or moved`);
+                resolve(changed);
+            });
+        });
+    }));
+    bolStoreChain = run.catch(() => undefined);
+    return run;
+}
+const BOL_MMA_URL = 'https://www.betonline.ag/sportsbook/martial-arts/mma';
+// Opens the card's BetOnline page (ufc-NNN for numbered cards, else the MMA list and
+// the UFC event links on it) in one background tab, reads each page with the content
+// script's own scraper once its rows stop growing, and stops when half the card's
+// bouts have a total. The tab always closes.
+async function fetchBetOnlineTotals(eventName, pairs) {
+    const last = (n) => (normalizeOddsName(String(n || '')) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(' ').pop() || '';
+    const want = pairs.map((p) => [last(p.f1), last(p.f2)]).filter(([a, b]) => a && b);
+    const found = new Map();
+    const matched = () => want.filter(([a, b]) => [...found.values()].some((f) => {
+        const x = [last(f.f1), last(f.f2)];
+        return x.includes(a) && x.includes(b);
+    })).length;
+    const num = eventName.match(/\bUFC\s*(\d{3})\b/i)?.[1];
+    const queue = [...(num ? [`${BOL_MMA_URL}/ufc-${num}`] : []), BOL_MMA_URL];
+    const tried = new Set();
+    const deadline = Date.now() + 45000;
+    let tabId = null;
+    let followed = 0;
+    try {
+        while (queue.length && Date.now() < deadline) {
+            const url = queue.shift();
+            if (tried.has(url))
+                continue;
+            tried.add(url);
+            if (tabId == null) {
+                const tab = await chrome.tabs.create({ url, active: false });
+                tabId = tab.id ?? null;
+                if (tabId == null)
+                    break;
+            }
+            else {
+                await chrome.tabs.update(tabId, { url });
+            }
+            await waitForTabLoad(tabId, 20000);
+            // The odds rows render after load; read until the row count holds.
+            let links = [];
+            let prevRows = -1;
+            for (let i = 0; i < 10 && Date.now() < deadline; i++) {
+                await new Promise((r) => setTimeout(r, 1500));
+                const res = await chrome.scripting.executeScript({
+                    target: { tabId },
+                    func: () => {
+                        const g = globalThis;
+                        if (typeof g.scrapeBetOnlineTotals !== 'function')
+                            return null;
+                        return {
+                            rows: document.querySelectorAll('a.event-row-container').length,
+                            fights: g.scrapeBetOnlineTotals(document),
+                            links: Array.from(document.querySelectorAll('a[href*="/sportsbook/martial-arts/mma/"]'))
+                                .map((a) => a.href.split(/[?#]/)[0]),
+                        };
+                    },
+                }).catch(() => null);
+                const out = res?.[0]?.result;
+                if (!out)
+                    continue;
+                links = out.links || [];
+                for (const f of out.fights || [])
+                    found.set([last(f.f1), last(f.f2)].sort().join('|'), f);
+                if (out.rows > 0 && out.rows === prevRows)
+                    break;
+                if (out.rows === 0 && i >= 5)
+                    break;
+                prevRows = out.rows;
+            }
+            if (want.length && matched() >= Math.ceil(want.length / 2))
+                break;
+            for (const l of links) {
+                if (followed < 3 && /\/martial-arts\/mma\/ufc[^/]*$/i.test(l) && !tried.has(l) && !queue.includes(l)) {
+                    queue.push(l);
+                    followed++;
+                }
+            }
+        }
+    }
+    finally {
+        if (tabId != null)
+            chrome.tabs.remove(tabId).catch(() => { });
+    }
+    const fights = [...found.values()];
+    if (fights.length)
+        await storeBolTotals(fights);
+    console.log(`[UFC] BetOnline fetch: ${fights.length} totals, ${matched()}/${want.length} card bouts (${[...tried].join(', ')})`);
+    return { ok: fights.length > 0, count: fights.length, matched: matched() };
 }
 async function waitForTabLoad(tabId, timeoutMs) {
     // Fast-path: if tab already reached complete before listener registration, return immediately.

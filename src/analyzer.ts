@@ -3671,7 +3671,18 @@ function getScheduledRoundsContext(
     return { rounds: 5, source: 'inferred_main_event' };
   }
 
-  // Non-main-event fights default to 3R. Don't trust scraped 5R — UFCStats
+  // MODEL v66 — a co-main title fight is 5R too. A 3R fight lasts at most 15
+  // minutes, so a fight-time line above 15 on any book for either fighter means
+  // the books are pricing five rounds (UFC 333: Yan vs. Dvalishvili posted FT
+  // 22.5 on Underdog while the board treated it as 3R).
+  const f = allFighters.find((x) => areSameFighter(x.name, fighterName));
+  const opp = f?.opponent ? allFighters.find((x) => areSameFighter(x.name, String(f.opponent))) : null;
+  const ftLines = [f, opp].flatMap((x) => (x ? [x.line_ud_ft, x.line_pp_ft, x.line_p6_ft, x.line_betr_ft, x.line_dk_ft] : []));
+  if (ftLines.some((v) => typeof v === 'number' && Number.isFinite(v) && v > 15)) {
+    return { rounds: 5, source: 'inferred_co_main' };
+  }
+
+  // Other non-main-event fights default to 3R. Don't trust scraped 5R — UFCStats
   // pre-fight pages don't reliably expose round counts.
   return { rounds: 3, source: 'card' };
   return { rounds: null, source: 'unknown' };
@@ -7949,6 +7960,57 @@ function marketExpectedFightMinutesFromLadder(name: string, schedRounds: number 
     e += Math.max(0, reach[r - 1] - next) * ((r - 1) * 5 + 2.5);
   }
   return e + pDecision * (maxRound * 5);
+}
+
+// ── 551c · fight length from Total Rounds O/U alone ─────────────────────────
+// BetOnline posts every bout's Total Rounds price before DK opens its round props
+// (Generate Predictions opens BetOnline in a background tab, and the content script
+// stores what it reads under fight_total_rounds_bol_v1). Each posted total
+// is one point on P(fight still going at N.5 × 5 minutes). Holding the finish rate
+// constant between points, and past the last one to the scheduled distance, the
+// expected length is the area under that curve. UFC 333: Yan vs. Dvalishvili
+// O 4.5 −305 / U +250 (72% still going at 22:30) → 21.0 min; Chopurov vs.
+// Thicknesse O 2.5 +132 / U −155 (41% still going at 12:30) → 9.3 min.
+let bolTotalsByPair: Array<{ f1: string; f2: string; line: number; over: number; under: number }> = [];
+
+/** BetOnline's total for this exact bout: both names must match, so a shared
+ *  surname or a replaced opponent never borrows another bout's price. */
+function bolTotalFor(name: string, oppName: string | null): { line: number; over: number; under: number } | null {
+  const n = normalizeName(name), o = oppName ? normalizeName(oppName) : null;
+  if (!n || !o) return null;
+  const same = (raw: string, target: string): boolean => { const x = normalizeName(raw); return !!x && (x === target || namesMatch(x, target)); };
+  return bolTotalsByPair.find(t => (same(t.f1, n) && same(t.f2, o)) || (same(t.f2, n) && same(t.f1, o))) ?? null;
+}
+
+function expectedMinutesFromSurvival(points: Array<{ t: number; s: number }>, fullMin: number): number | null {
+  const pts = points.filter(p => p.t > 0 && p.t < fullMin && p.s > 0 && p.s < 1).sort((a, b) => a.t - b.t);
+  if (!pts.length) return null;
+  let e = 0, t0 = 0, s0 = 1, lam = 0;
+  for (const p of pts) {
+    const s1 = Math.min(s0, p.s), dt = p.t - t0;
+    lam = s1 < s0 ? Math.log(s0 / s1) / dt : 0;
+    e += lam > 0 ? (s0 - s1) / lam : s0 * dt;
+    t0 = p.t; s0 = s1;
+  }
+  const rest = fullMin - t0;
+  return e + (lam > 0 ? s0 * (1 - Math.exp(-lam * rest)) / lam : s0 * rest);
+}
+
+/** E[fight minutes] from Total Rounds prices: DK's (518) when posted, else BetOnline's. */
+function marketExpectedFightMinutesFromTotals(name: string, oppName: string | null, rounds: number): { min: number; source: string } | null {
+  const full = rounds * 5;
+  const dk = resolveTotalRoundsFromMap(name);
+  if (dk.length) {
+    const m = expectedMinutesFromSurvival(dk.map(x => ({ t: x.line * 5, s: x.pOver })), full);
+    if (m != null) return { min: m, source: `DK total rounds ${dk.map(x => x.line).join('/')}` };
+  }
+  const b = bolTotalFor(name, oppName);
+  const po = americanToImplied(b?.over), pu = americanToImplied(b?.under);
+  if (b && po != null && pu != null && po + pu > 0) {
+    const m = expectedMinutesFromSurvival([{ t: b.line * 5, s: po / (po + pu) }], full);
+    if (m != null) return { min: m, source: `BetOnline O/U ${b.line} rounds` };
+  }
+  return null;
 }
 
 // E[fight minutes] straight from the Time-of-Finish histogram + distance market.
@@ -19373,6 +19435,14 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     return;
   }
 
+  // 551c — BetOnline posts every bout's Total Rounds price first. Read it in a
+  // background tab while the fighters load; building waits for it below.
+  const bolFetch = runtimeSendMessage<{ ok?: boolean; count?: number; matched?: number }>({
+    type: 'FETCH_BOL_TOTALS',
+    eventName: upcomingEventName,
+    pairs: upcomingCardPairs.map(p => ({ f1: p.f1, f2: p.f2 })),
+  });
+
   // Load every fighter up front, a few at a time (ufcstats-fetch caps the requests
   // in flight either way), then retry the ones that failed or came back with fight
   // pages missing. Building starts only once the data is as complete as it will get.
@@ -19406,6 +19476,10 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   const stillFailed = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'failed');
   const stillPartial = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'partial');
 
+  setPredGenState('Reading BetOnline totals...');
+  const bolRes = await Promise.race([bolFetch, new Promise<null>(r => setTimeout(() => r(null), 60000))]);
+  debugLog(`Generate: BetOnline totals for ${bolRes?.matched ?? 0}/${upcomingCardPairs.length} bouts`);
+
   setPredGenState('Building predictions...');
 
   const weights = await PropLinePredictorService.getWeights();
@@ -19435,10 +19509,20 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     return entry ? getSourceActiveLine(entry, 'fp') : null;
   };
 
+  // 551c — read fresh here (not in loadData) so a BetOnline capture never triggers a board rebuild.
+  try {
+    const bol = await storageGet<Record<string, any>>(['fight_total_rounds_bol_v1']);
+    bolTotalsByPair = Object.values((bol?.['fight_total_rounds_bol_v1'] as { fights?: Record<string, any> } | undefined)?.fights || {});
+  } catch { bolTotalsByPair = []; }
+
   const headliner = findHeadlinerPair();
   for (const pair of upcomingCardPairs) {
     const isMainEvent = headliner != null && headliner.f1 === pair.f1 && headliner.f2 === pair.f2;
-    const rounds = isMainEvent ? 5 : 3;
+    // 551b: the same scheduled-rounds read the board and leans use, so a co-main title
+    // fight the board knows is 5R isn't projected as 3R here.
+    let rounds = getScheduledRoundsContext(pair.f1).rounds ?? (isMainEvent ? 5 : 3);
+    // 551c: a Total Rounds line above 3 only exists for a five-round fight.
+    if (rounds === 3 && ((bolTotalFor(pair.f1, pair.f2)?.line ?? 0) > 3 || resolveTotalRoundsFromMap(pair.f1).some(x => x.line > 3))) rounds = 5;
 
     // Loaded (and retried) above.
     const f1Stats = statsByName.get(pair.f1) ?? null;
@@ -19464,13 +19548,18 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     // MODEL v13: prefer a market-DERIVED expected duration (DK round ladder +
     // Go-the-Distance, both full-slate). Falls back to the pick-em FT line, then to
     // the career-based estimate, so it's inert until those markets post.
-    const mktMin = (name: string): number | null =>
-      marketExpectedFightMinutesDirect(name, rounds) ?? marketExpectedFightMinutesFromLadder(name, rounds);
+    // 551c: before those post, a Total Rounds price (DK's, else BetOnline's, which
+    // posts first) gives the same expected length from one survival point.
+    const mktMin = (name: string, opp: string): { min: number; source: string | null } | null => {
+      const dk = marketExpectedFightMinutesDirect(name, rounds) ?? marketExpectedFightMinutesFromLadder(name, rounds);
+      return dk != null ? { min: dk, source: null } : marketExpectedFightMinutesFromTotals(name, opp, rounds);
+    };
+    const m1 = mktMin(pair.f1, pair.f2), m2 = mktMin(pair.f2, pair.f1);
     let p1 = PropLinePredictorService.predictFighter(
-      pair.f1, pair.f2, f1DB, f2DB, rounds, weights, f1Trend, pair.weightClass, f1Book, marketFt(pair.f1), mktMin(pair.f1),
+      pair.f1, pair.f2, f1DB, f2DB, rounds, weights, f1Trend, pair.weightClass, f1Book, marketFt(pair.f1), m1?.min ?? null, m1?.source ?? null,
     );
     let p2 = PropLinePredictorService.predictFighter(
-      pair.f2, pair.f1, f2DB, f1DB, rounds, weights, f2Trend, pair.weightClass, f2Book, marketFt(pair.f2), mktMin(pair.f2),
+      pair.f2, pair.f1, f2DB, f1DB, rounds, weights, f2Trend, pair.weightClass, f2Book, marketFt(pair.f2), m2?.min ?? null, m2?.source ?? null,
     );
     // ── MODEL v47 — FP takes the price for EVERY fighter, opposite shades per side ──
     // Pair-normalised, so the fight's midpoint is untouched; strength ramps down from
