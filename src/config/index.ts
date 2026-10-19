@@ -830,7 +830,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      better, kept overs 48/77. TD: a TD OVER below 63 conf flips to the UNDER at 60
 //      (TD leans 65.0% -> 68.0% at every book; overs at 63+ stay). Every stat keeps both
 //      sides.
-export const MODEL_VERSION = 64;
+//  v66 (2026-10-19) Rounds: a non-main-event fight is 5R when any book posts a fight-time
+//      line above 15 for either fighter (a 3R fight cannot pass 15 minutes). UFC 333's
+//      co-main title fight (Yan vs. Dvalishvili, FT 22.5) had been run as 3R, which capped
+//      its expected fight minutes and every duration-adjusted SS/TD/FT read.
+export const MODEL_VERSION = 66;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */

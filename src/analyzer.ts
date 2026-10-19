@@ -3671,7 +3671,18 @@ function getScheduledRoundsContext(
     return { rounds: 5, source: 'inferred_main_event' };
   }
 
-  // Non-main-event fights default to 3R. Don't trust scraped 5R — UFCStats
+  // MODEL v66 — a co-main title fight is 5R too. A 3R fight lasts at most 15
+  // minutes, so a fight-time line above 15 on any book for either fighter means
+  // the books are pricing five rounds (UFC 333: Yan vs. Dvalishvili posted FT
+  // 22.5 on Underdog while the board treated it as 3R).
+  const f = allFighters.find((x) => areSameFighter(x.name, fighterName));
+  const opp = f?.opponent ? allFighters.find((x) => areSameFighter(x.name, String(f.opponent))) : null;
+  const ftLines = [f, opp].flatMap((x) => (x ? [x.line_ud_ft, x.line_pp_ft, x.line_p6_ft, x.line_betr_ft, x.line_dk_ft] : []));
+  if (ftLines.some((v) => typeof v === 'number' && Number.isFinite(v) && v > 15)) {
+    return { rounds: 5, source: 'inferred_co_main' };
+  }
+
+  // Other non-main-event fights default to 3R. Don't trust scraped 5R — UFCStats
   // pre-fight pages don't reliably expose round counts.
   return { rounds: 3, source: 'card' };
   return { rounds: null, source: 'unknown' };
