@@ -19523,7 +19523,9 @@ async function generatePredictions(container) {
     const headliner = findHeadlinerPair();
     for (const pair of upcomingCardPairs) {
         const isMainEvent = headliner != null && headliner.f1 === pair.f1 && headliner.f2 === pair.f2;
-        const rounds = isMainEvent ? 5 : 3;
+        // 551b: the same scheduled-rounds read the board and leans use, so a co-main title
+        // fight the board knows is 5R isn't projected as 3R here.
+        const rounds = getScheduledRoundsContext(pair.f1).rounds ?? (isMainEvent ? 5 : 3);
         // Loaded (and retried) above.
         const f1Stats = statsByName.get(pair.f1) ?? null;
         const f2Stats = statsByName.get(pair.f2) ?? null;
