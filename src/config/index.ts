@@ -855,7 +855,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      shown 65%+ claimed 70-71% and hit 57% (board) / 64% (leans); now 68% vs 65% / 67%.
 //      Raw confidence beyond the 72 split added nothing held out. Pick selection, Best Picks
 //      tiers and Parlay Lab leg prices (v63) are unchanged.
-export const MODEL_VERSION = 68;
+//  v69 (2026-10-19) Rules that switch themselves off. Each flip rule (v62 FP favourite
+//      under -> over, v64 SS and TD weak over -> under) is checked on its last 10 graded
+//      cards each time the analyzer loads its settled record. With 20+ legs, a rule whose
+//      side hit 50% or less turns off: leans keep their own side and carry ruleShadow, the
+//      rule's side is still graded, and it turns back on at 55%+. Live legs only (snapshot
+//      tags since 544g). On the 10-19 backup each rule has 0-1 graded legs, so all stay on.
+export const MODEL_VERSION = 69;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
