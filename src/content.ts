@@ -1409,10 +1409,91 @@ if (host.includes('underdogfantasy') || host.includes('underdogsports')) {
 
 // ── MAIN SCRAPING ORCHESTRATION ────────────────────────────────────────
 
+// ── 551c · BetOnline round totals ───────────────────────────────────────────
+// BetOnline posts each bout's Total Rounds O/U ("O 4.5 -305 / U 4.5 +250") before
+// DraftKings opens its round props, so the line predictor can read fight length
+// from it earlier. Rows are <a class="event-row-container"> with two
+// [data-testid="participant-name"] and one block per market, labelled by
+// [data-testid="horizontal-market-name"] ("Moneyline", "Total").
+function parseAmericanOdds(text) {
+  const m = String(text || '').replace(/\u2212/g, '-').replace(/\s+/g, '').match(/^([+-]?\d{2,5}|even|ev)$/i);
+  if (!m) return null;
+  if (/^ev(en)?$/i.test(m[1])) return 100;
+  const n = parseInt(m[1], 10);
+  return Number.isFinite(n) && Math.abs(n) >= 100 ? n : null;
+}
+
+function scrapeBetOnlineTotals(root = document) {
+  const byPair = new Map();
+  for (const row of root.querySelectorAll('a.event-row-container')) {
+    // MMA rows only: other sports share the layout (soccer totals are "O 2.5" too).
+    if (!String(row.getAttribute('href') || '').includes('/martial-arts/')) continue;
+    const names = [...row.querySelectorAll('[data-testid="participant-name"]')]
+      .map((el) => (el.textContent || '').trim()).filter(Boolean);
+    if (names.length !== 2) continue;
+    const fight = { f1: names[0], f2: names[1], ml1: null, ml2: null, line: null, over: null, under: null };
+    for (const label of row.querySelectorAll('[data-testid="horizontal-market-name"]')) {
+      const market = (label.textContent || '').trim();
+      const block = label.closest('[data-testid="horizontal-market-types"]')?.parentElement;
+      if (!block) continue;
+      const picks = [...block.querySelectorAll('.odd')].map((odd) => {
+        const ps = odd.querySelectorAll('p');
+        const fromId = String(odd.getAttribute('data-testid') || '').replace(/^odd-component-/, '');
+        return { label: (ps[0]?.textContent || '').trim(), odds: parseAmericanOdds(ps[1]?.textContent) ?? parseAmericanOdds(fromId) };
+      });
+      if (/^total$/i.test(market)) {
+        for (const p of picks) {
+          const m = p.label.match(/^(O|U|Over|Under)\s*(\d+(?:\.\d+)?)$/i);
+          if (!m || p.odds == null) continue;
+          const line = Number(m[2]);
+          if (!(line > 0 && line <= 5)) continue;
+          if (fight.line != null && fight.line !== line) continue;
+          fight.line = line;
+          if (/^o/i.test(m[1])) fight.over = p.odds; else fight.under = p.odds;
+        }
+      } else if (/^moneyline$/i.test(market) && picks.length === 2) {
+        fight.ml1 = picks[0].odds;
+        fight.ml2 = picks[1].odds;
+      }
+    }
+    if (fight.line == null || fight.over == null || fight.under == null) continue;
+    byPair.set([fight.f1, fight.f2].map((n) => n.toLowerCase()).sort().join('|'), fight);
+  }
+  return [...byPair.values()];
+}
+
+// The page renders after load and re-renders as prices move: scrape once the rows
+// appear, then again whenever they change, sending only when the numbers differ.
+function watchBetOnlineTotals() {
+  let lastSig = '';
+  let timer = null;
+  const send = () => {
+    timer = null;
+    const fights = scrapeBetOnlineTotals();
+    if (!fights.length) return;
+    const sig = JSON.stringify(fights);
+    if (sig === lastSig) return;
+    lastSig = sig;
+    console.log(`[UFC Ext] BetOnline: ${fights.length} round totals`);
+    // Throws once the extension is reloaded under an open tab; the next page load re-attaches.
+    try { chrome.runtime.sendMessage({ type: 'BOL_TOTALS_CAPTURED', data: { fights, url: window.location.href } }); } catch { /* context gone */ }
+  };
+  const schedule = (ms) => { if (!timer) timer = setTimeout(send, ms); };
+  new MutationObserver(() => schedule(3000)).observe(document.body, { childList: true, subtree: true, characterData: true });
+  schedule(1500);
+}
+
 async function main(): Promise<void> {
   console.log('[UFC Ext] ===== CONTENT SCRIPT RUNNING ===== URL:', window.location.href, 'host:', host, 'pathname:', window.location.pathname);
 
   try {
+    // 551c — BetOnline MMA pages: round totals for the line predictor's fight length.
+    // Watched on every page (the site can navigate without a reload); only MMA rows count.
+    if (host.includes('betonline.ag')) {
+      watchBetOnlineTotals();
+      return;
+    }
+
     // Pick6
     if (host.includes('draftkings.com') && host.includes('pick6')) {
       console.log('[UFC Ext] Detected Pick6, starting scrape...');

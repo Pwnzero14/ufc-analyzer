@@ -633,7 +633,7 @@ export class PropLinePredictorService {
         return { expectedMin, pFinish, avgHistMin, avgFinishMin };
     }
     // ── SS Prediction ───────────────────────────────────────────────────
-    static predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin) {
+    static predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin, marketMinSource) {
         const reasons = [];
         // ── MODEL v12: rate-based projection ──────────────────────────────────────
         // The old formula blended `avgSigStr` (a per-FIGHT total, deflated by the
@@ -729,7 +729,7 @@ export class PropLinePredictorService {
             reasons.push(`Opp absorbs ${oppRate.toFixed(2)} SS/min`);
         reasons.push(`Expected ${expectedMin.toFixed(1)}min (`
             + (marketExpectedMin != null && marketExpectedMin > 0
-                ? `DK round market ${marketExpectedMin.toFixed(1)}min`
+                ? `${marketMinSource || 'DK round market'} ${marketExpectedMin.toFixed(1)}min`
                 : marketFtMin != null && marketFtMin > 0
                     ? `market FT ${marketFtMin}, career P(fin) ${(pFinish * 100).toFixed(0)}%`
                     : `career P(fin) ${(pFinish * 100).toFixed(0)}%`)
@@ -1156,8 +1156,8 @@ export class PropLinePredictorService {
         return { line, lean, confidence: Math.round(confidence), reasons, sampleSize: fightScores.length };
     }
     // ── Predict All Stats for a Fighter ─────────────────────────────────
-    static predictFighter(fighter, opponent, fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, bookPriorFP, marketFtMin, marketExpectedMin) {
-        const ss = this.predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin);
+    static predictFighter(fighter, opponent, fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, bookPriorFP, marketFtMin, marketExpectedMin, marketMinSource) {
+        const ss = this.predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin, marketMinSource);
         const td = this.predictTD(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass);
         const fantasy = this.predictFantasy(fighterDB, opponentDB, scheduledRounds, weights, trend, ss.line, td.line, weightClass, bookPriorFP);
         const ss_r1 = this.predictSSR1(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketExpectedMin);

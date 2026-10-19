@@ -241,7 +241,7 @@ export declare class PropLinePredictorService {
         avgHistMin: number;
         avgFinishMin: number;
     };
-    static predictSS(fighterDB: FighterDB, opponentDB: FighterDB | null, scheduledRounds: number, weights: PredictorWeights, trend: FighterTrend | null, weightClass?: WeightClass | null, marketFtMin?: number | null, marketExpectedMin?: number | null): StatPrediction;
+    static predictSS(fighterDB: FighterDB, opponentDB: FighterDB | null, scheduledRounds: number, weights: PredictorWeights, trend: FighterTrend | null, weightClass?: WeightClass | null, marketFtMin?: number | null, marketExpectedMin?: number | null, marketMinSource?: string | null): StatPrediction;
     /**
      * MODEL v42 — round-1 significant strikes.
      *
@@ -274,7 +274,7 @@ export declare class PropLinePredictorService {
     static predictFighter(fighter: string, opponent: string, fighterDB: FighterDB, opponentDB: FighterDB | null, scheduledRounds: number, weights: PredictorWeights, trend: FighterTrend | null, weightClass?: WeightClass | null, bookPriorFP?: {
         median: number;
         sampleCount: number;
-    } | null, marketFtMin?: number | null, marketExpectedMin?: number | null): PropPrediction;
+    } | null, marketFtMin?: number | null, marketExpectedMin?: number | null, marketMinSource?: string | null): PropPrediction;
     /**
      * Median OPENING line across books for one fighter+prop, with the closing line as
      * fallback. This is the quantity the predictor is actually trying to forecast: the

@@ -219,6 +219,43 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             console.error('[UFC] Message handler error:', e);
         });
     }
+    else if (request.type === 'BOL_TOTALS_CAPTURED') {
+        // 551c — BetOnline Total Rounds O/U from the content script. One entry per bout
+        // (both names normalised), keeping the first price seen as `open` so the
+        // predictor's use of it can be graded later. Bouts not seen for 21 days drop off.
+        const fights = Array.isArray(request.data?.fights) ? request.data.fights : [];
+        if (fights.length) {
+            chrome.storage.local.get(['fight_total_rounds_bol_v1'], (res) => {
+                const prev = res['fight_total_rounds_bol_v1']?.fights || {};
+                const now = Date.now();
+                const next = {};
+                for (const [k, v] of Object.entries(prev))
+                    if (now - Number(v?.lastSeen || 0) < 21 * 86400000)
+                        next[k] = v;
+                let changed = 0;
+                for (const f of fights) {
+                    const f1 = normalizeOddsName(f?.f1), f2 = normalizeOddsName(f?.f2);
+                    const line = Number(f?.line), over = Number(f?.over), under = Number(f?.under);
+                    if (!f1 || !f2 || !(line > 0 && line <= 5) || !Number.isFinite(over) || !Number.isFinite(under))
+                        continue;
+                    const key = [f1, f2].sort().join('|');
+                    const old = next[key];
+                    if (!old || old.line !== line || old.over !== over || old.under !== under)
+                        changed++;
+                    next[key] = {
+                        f1, f2, line, over, under,
+                        ml1: Number.isFinite(Number(f?.ml1)) ? Number(f.ml1) : null,
+                        ml2: Number.isFinite(Number(f?.ml2)) ? Number(f.ml2) : null,
+                        firstSeen: old?.firstSeen ?? now, lastSeen: now,
+                        open: old?.open ?? { line, over, under },
+                    };
+                }
+                chrome.storage.local.set({ 'fight_total_rounds_bol_v1': { capturedAt: now, fights: next } }, () => {
+                    console.log(`[UFC] Stored BetOnline round totals: ${fights.length} bouts, ${changed} new or moved`);
+                });
+            });
+        }
+    }
     else if (request.type === 'BET_HANDLE_CAPTURED') {
         const entries = request.data;
         if (Array.isArray(entries) && entries.length >= 2) {

@@ -885,6 +885,7 @@ export class PropLinePredictorService {
     weightClass?: WeightClass | null,
     marketFtMin?: number | null,
     marketExpectedMin?: number | null,
+    marketMinSource?: string | null,
   ): StatPrediction {
     const reasons: string[] = [];
 
@@ -992,7 +993,7 @@ export class PropLinePredictorService {
     reasons.push(
       `Expected ${expectedMin.toFixed(1)}min (`
       + (marketExpectedMin != null && marketExpectedMin > 0
-        ? `DK round market ${marketExpectedMin.toFixed(1)}min`
+        ? `${marketMinSource || 'DK round market'} ${marketExpectedMin.toFixed(1)}min`
         : marketFtMin != null && marketFtMin > 0
           ? `market FT ${marketFtMin}, career P(fin) ${(pFinish * 100).toFixed(0)}%`
           : `career P(fin) ${(pFinish * 100).toFixed(0)}%`)
@@ -1503,8 +1504,9 @@ export class PropLinePredictorService {
     bookPriorFP?: { median: number; sampleCount: number } | null,
     marketFtMin?: number | null,
     marketExpectedMin?: number | null,
+    marketMinSource?: string | null,
   ): PropPrediction {
-    const ss = this.predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin);
+    const ss = this.predictSS(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketFtMin, marketExpectedMin, marketMinSource);
     const td = this.predictTD(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass);
     const fantasy = this.predictFantasy(fighterDB, opponentDB, scheduledRounds, weights, trend, ss.line, td.line, weightClass, bookPriorFP);
     const ss_r1 = this.predictSSR1(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketExpectedMin);
