@@ -724,7 +724,7 @@ async function setPlacedParlayMoney(evKey: string, id: string, stake: number | n
   } catch { return false; }
 }
 
-async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | null, payout?: number | null, sameFight?: SameFightSnap[]): Promise<'placed' | 'dup' | 'err'> {
+async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | null, payout?: number | null, sameFight?: SameFightSnap[], allowRepeat = false): Promise<'placed' | 'dup' | 'err'> {
   try {
     const payload = await storageGet<Record<string, unknown>>([STORAGE_PARLAY_PLACED_KEY]);
     const raw = payload[STORAGE_PARLAY_PLACED_KEY];
@@ -740,11 +740,14 @@ async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | nul
     // pair plus a third leg saved fine. The placed-LEG store has always keyed on the
     // book for exactly this reason (`Su Mudaerji|over|ss|underdog`).
     // A true double-submit is still caught: same sides, same book, same lines.
+    // GLOW-UP 553: unless the caller says it is a deliberate repeat entry (a
+    // double-down: the same Pick6 4-pick entered twice at $50). The Place button
+    // asks first, then saves it as its own slip so both entries settle.
     const sigOf = (ls: PlacedParlayLeg[]): string => ls
       .map(l => `${l.fighter.toLowerCase()}|${l.stat}|${String(l.dir).toLowerCase()}|${l.book ?? ''}|${l.line ?? ''}`)
       .sort().join(',');
     const sig = sigOf(legs);
-    if (list.some(p => sigOf(p.legs || []) === sig)) return 'dup';
+    if (!allowRepeat && list.some(p => sigOf(p.legs || []) === sig)) return 'dup';
     const rec: PlacedParlay = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, placedAt: Date.now(), legs, modelVersion: MODEL_VERSION };
     if (Number.isFinite(Number(stake)) && Number(stake) > 0) rec.stake = Number(stake);
     if (Number.isFinite(Number(payout)) && Number(payout) > 0) rec.payout = Number(payout);
@@ -17804,7 +17807,16 @@ function renderParlayLab(container: HTMLElement): void {
       } catch { sfSnap = []; }
       const original = btn.textContent || '';
       btn.classList.add('placed');
-      void persistPlacedParlay(legs, _parlayStake, _parlayPayout, sfSnap).then((res) => {
+      const place = (repeat: boolean): Promise<'placed' | 'dup' | 'err'> =>
+        persistPlacedParlay(legs, _parlayStake, _parlayPayout, sfSnap, repeat).then((res) => {
+          if (res !== 'dup' || repeat) return res;
+          // GLOW-UP 553: the same slip is already in the ledger. A double-down is a
+          // real second entry, so offer to log it as its own slip.
+          const money = _parlayStake ? ` ($${_parlayStake}${_parlayPayout ? ` → $${_parlayPayout}` : ''})` : '';
+          return confirm(`This exact slip is already in your Parlay Ledger.\n\nDid you enter it again (double down)? OK logs this${money} as a second entry, and both settle on their own. Cancel leaves the ledger as is.`)
+            ? place(true) : res;
+        });
+      void place(false).then((res) => {
         btn.textContent = res === 'placed' ? '✓ PLACED' : res === 'dup' ? '✓ ALREADY PLACED' : '✕ FAILED';
         if (res === 'placed') {
           const money = _parlayStake ? ` · $${_parlayStake}${_parlayPayout ? ` → $${_parlayPayout}` : ''}` : '';
