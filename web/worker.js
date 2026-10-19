@@ -11,8 +11,18 @@
 //   POST /api/commit        {id, parts, bytes, exportedAt, keyCount} (laptop)
 //   GET  /api/manifest      the committed snapshot's manifest        (phone)
 //   GET  /api/part?id=&i=   one part                                  (phone)
+//
+// GLOW-UP 554: bets placed on the phone. The phone posts each change to the
+// placed ledgers as an outbox entry; the laptop pulls the outbox, writes the
+// changes into its own storage, and acks them on its next commit, which is the
+// first snapshot that carries them.
+//
+//   POST /api/outbox        {key, ops}                  (phone)
+//   GET  /api/outbox        every entry not yet acked   (laptop and phone)
 
 const ID_RE = /^[a-z0-9]{6,32}$/;
+const OUTBOX_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1']);
+const OUTBOX_MAX = 300;
 
 function sameKey(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -58,6 +68,21 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/outbox') {
+      const box = (await kv.get('outbox', 'json')) || [];
+      if (req.method === 'GET') return json(box);
+      if (req.method === 'POST') {
+        const e = await req.json().catch(() => null);
+        if (!e || !OUTBOX_KEYS.has(e.key) || !Array.isArray(e.ops) || !e.ops.length || !ID_RE.test(String(e.oid || ''))) return json({ error: 'bad entry' }, 400);
+        // A retry of an entry that already landed is a no-op.
+        if (!box.some((x) => x.oid === e.oid)) {
+          box.push({ oid: e.oid, ts: Date.now(), key: e.key, ops: e.ops });
+          await kv.put('outbox', JSON.stringify(box.slice(-OUTBOX_MAX)));
+        }
+        return json({ ok: true });
+      }
+    }
+
     if (url.pathname === '/api/commit' && req.method === 'POST') {
       const m = await req.json().catch(() => null);
       if (!m || !ID_RE.test(m.id) || !Number.isInteger(m.parts) || m.parts < 1 || m.parts > 50) return json({ error: 'bad commit' }, 400);
@@ -66,6 +91,11 @@ export default {
       }
       const manifest = { id: m.id, parts: m.parts, bytes: m.bytes, exportedAt: m.exportedAt, keyCount: m.keyCount, committedAt: new Date().toISOString() };
       await kv.put('current', JSON.stringify(manifest));
+      if (Array.isArray(m.ack) && m.ack.length) {
+        const box = (await kv.get('outbox', 'json')) || [];
+        const left = box.filter((x) => !m.ack.includes(x.oid));
+        if (left.length !== box.length) await kv.put('outbox', JSON.stringify(left));
+      }
       // Drop every older snapshot, including parts of uploads that never committed.
       const listed = await kv.list({ prefix: 'snap:' });
       for (const { name } of listed.keys) {

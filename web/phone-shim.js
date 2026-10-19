@@ -3,7 +3,9 @@
 // The real extension never loads it. It stands in for chrome.storage.local
 // with the snapshot the laptop extension last synced to the Worker, so the
 // page renders the same board, leans, ledgers and archive as the laptop.
-// Writes stay in this tab (the laptop's storage is the source of truth), and
+// Writes stay in this tab (the laptop's storage is the source of truth), except
+// bets (GLOW-UP 554): changes to the placed ledgers go to the Worker's outbox,
+// and the laptop writes them into its own storage on its next pull. And
 // runtime messages to the background (line fetches, settles) are no-ops:
 // those need the laptop's logged-in book sessions.
 (() => {
@@ -128,8 +130,9 @@
         break;
       }
     }
-    if (manifest) pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, checkForNew);
+    if (manifest) { await overlayOutbox(); pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, checkForNew); }
     readyResolve();
+    void flushBets();
   })();
 
   async function checkForNew() {
@@ -624,6 +627,104 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start538, { once: true });
   else start538();
 
+  // ── GLOW-UP 554: bets placed on the phone reach the laptop ──
+  // Each write to a placed ledger is diffed against what the page last held,
+  // item by item and field by field (the settle code edits records in place),
+  // and posted to the Worker's outbox. The laptop applies the same ops to its
+  // own storage, so a field the laptop changed meanwhile (a grade, a stake) is
+  // kept unless the phone changed that same field. Until the laptop's next
+  // snapshot carries them, outbox entries are laid over the snapshot here, so
+  // a reload still shows the bet. Posts that fail wait in localStorage.
+  const BET_KEYS = ['parlay_placed_v1', 'best_picks_placed_v1'];
+  const PENDING_LS = 'ufc_phone_bets_pending';
+  const betBase = Object.create(null);
+  const snapBets = () => { for (const k of BET_KEYS) betBase[k] = JSON.stringify(store[k] ?? null); };
+  const itemsOf = (c) => {
+    const m = new Map();
+    if (Array.isArray(c)) { for (const x of c) if (x && x.id != null) m.set(String(x.id), x); }
+    else if (c && typeof c === 'object') { for (const [k, v] of Object.entries(c)) m.set(k, v); }
+    return m;
+  };
+  function diffBets(before, after) {
+    const ops = [];
+    const a = before && typeof before === 'object' ? before : {};
+    const b = after && typeof after === 'object' ? after : {};
+    for (const ev of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const arr = Array.isArray(b[ev] ?? a[ev]);
+      const was = itemsOf(a[ev]); const now = itemsOf(b[ev]);
+      for (const [id, x] of now) {
+        const old = was.get(id);
+        if (!old) { ops.push({ ev, id, arr, set: x }); continue; }
+        const set = {}; const unset = [];
+        for (const f of Object.keys(x)) if (JSON.stringify(x[f]) !== JSON.stringify(old[f])) set[f] = x[f];
+        for (const f of Object.keys(old)) if (!(f in x)) unset.push(f);
+        if (Object.keys(set).length || unset.length) ops.push({ ev, id, arr, set, unset });
+      }
+      for (const id of was.keys()) if (!now.has(id)) ops.push({ ev, id, arr, del: true });
+    }
+    return ops;
+  }
+  // Same rules as applyPhoneOps in src/services/cloud-sync.ts.
+  function applyBets(all, ops) {
+    const out = all && typeof all === 'object' ? { ...all } : {};
+    for (const op of ops) {
+      const c = out[op.ev];
+      if (op.arr) {
+        const list = Array.isArray(c) ? [...c] : [];
+        const i = list.findIndex((x) => x && String(x.id) === op.id);
+        if (op.del) { if (i >= 0) list.splice(i, 1); }
+        else if (i >= 0) { const n = { ...list[i], ...op.set }; for (const f of op.unset || []) delete n[f]; list[i] = n; }
+        else list.unshift({ ...op.set, id: op.set && op.set.id != null ? op.set.id : op.id });
+        if (list.length) out[op.ev] = list; else delete out[op.ev];
+      } else {
+        const obj = c && typeof c === 'object' && !Array.isArray(c) ? { ...c } : {};
+        if (op.del) delete obj[op.id];
+        else { const n = { ...(obj[op.id] || {}), ...op.set }; for (const f of op.unset || []) delete n[f]; obj[op.id] = n; }
+        if (Object.keys(obj).length) out[op.ev] = obj; else delete out[op.ev];
+      }
+    }
+    return out;
+  }
+  const pendingBets = () => { try { return JSON.parse(localStorage.getItem(PENDING_LS) || '[]'); } catch { return []; } };
+  const savePending = (list) => { try { localStorage.setItem(PENDING_LS, JSON.stringify(list)); } catch { /* full: the post still went or will alert */ } };
+  async function overlayOutbox() {
+    let box = [];
+    try { box = await api('/api/outbox'); } catch { /* offline: the snapshot is all there is */ }
+    const seen = new Set(box.map((e) => e.oid));
+    for (const e of [...box, ...pendingBets().filter((e) => !seen.has(e.oid))]) {
+      if (BET_KEYS.includes(e.key)) store[e.key] = applyBets(store[e.key], e.ops);
+    }
+    snapBets();
+  }
+  let flushing = false;
+  async function flushBets() {
+    if (flushing) return;
+    flushing = true;
+    try {
+      let list = pendingBets();
+      while (list.length) {
+        const r = await fetch('/api/outbox', {
+          method: 'POST',
+          headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '', 'Content-Type': 'application/json' },
+          body: JSON.stringify(list[0]),
+        }).catch(() => null);
+        if (!r || !r.ok) { pill(`⚠ ${list.length} bet change${list.length === 1 ? '' : 's'} not sent yet · tap to retry`, () => void flushBets()); return; }
+        list = pendingBets().filter((e) => e.oid !== list[0].oid);
+        savePending(list);
+      }
+      if (manifest) pill('✓ Bet sent · your laptop saves it on its next sync', checkForNew);
+    } finally { flushing = false; }
+  }
+  function queueBets(k, v) {
+    const ops = diffBets(JSON.parse(betBase[k] ?? 'null'), v);
+    betBase[k] = JSON.stringify(v ?? null);
+    if (!ops.length) return;
+    const oid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    savePending([...pendingBets(), { oid, key: k, ops }]);
+    void flushBets();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && pendingBets().length) void flushBets(); });
+
   // ── chrome.* surface the analyzer uses ──
   // No deep copies: the phone's store lives only in this tab, and copying the
   // 8 MB prop archive on every read and write (the page re-saves it once per
@@ -646,12 +747,15 @@
     set(items, cb) {
       return wrap(async () => {
         await ready;
-        for (const [k, v] of Object.entries(items || {})) store[k] = clone(v);
+        for (const [k, v] of Object.entries(items || {})) {
+          if (manifest && BET_KEYS.includes(k)) queueBets(k, v);
+          store[k] = clone(v);
+        }
       }, cb);
     },
     remove(keys, cb) {
       const list = typeof keys === 'string' ? [keys] : Array.isArray(keys) ? keys : [];
-      return wrap(async () => { await ready; for (const k of list) delete store[k]; }, cb);
+      return wrap(async () => { await ready; for (const k of list) { if (manifest && BET_KEYS.includes(k)) queueBets(k, null); delete store[k]; } }, cb);
     },
     clear(cb) { return wrap(async () => { await ready; for (const k of Object.keys(store)) delete store[k]; }, cb); },
     getBytesInUse(_k, cb) { return wrap(async () => { await ready; return manifest ? manifest.bytes : 0; }, cb); },

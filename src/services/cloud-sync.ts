@@ -11,11 +11,19 @@
 // Any storage change arms one alarm; the alarm fires PUSH_DELAY_MIN later, or
 // later still so pushes stay MIN_GAP_MIN apart. Cloudflare's free KV allows
 // 1000 writes a day and a push costs about five, so this keeps far under it.
+//
+// GLOW-UP 554: bets placed on the phone. The phone site posts its changes to
+// the placed ledgers to the Worker's outbox; every PULL_EVERY_MIN this reads
+// the outbox (a KV read, not a write), applies entries it has not applied yet,
+// and acks them on the next commit, the first snapshot that carries them.
 
 const ALARM = 'cloud_sync_push';
 const STATE_KEY = 'cloud_sync_state_v1';
 const PUSH_DELAY_MIN = 3;
 const MIN_GAP_MIN = 15;
+const PULL_ALARM = 'cloud_sync_pull';
+const PULL_EVERY_MIN = 2;
+const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1']);
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
@@ -24,7 +32,9 @@ const EXCLUDE = /api_key|token|secret|auth|cookie|jwt|password|^cloud_sync_/i;
 const SKIP = /^line_history_archive_v1$/;
 
 interface SyncConfig { url: string; key: string }
-interface SyncState { lastPushTs?: number; lastResult?: string; lastBytes?: number }
+interface SyncState { lastPushTs?: number; lastResult?: string; lastBytes?: number; applied?: string[]; lastPull?: string }
+interface PhoneOp { ev: string; id: string; arr?: boolean; del?: boolean; set?: Record<string, unknown>; unset?: string[] }
+interface OutboxEntry { oid: string; ts: number; key: string; ops: PhoneOp[] }
 
 let _configPromise: Promise<SyncConfig | null> | null = null;
 
@@ -44,8 +54,60 @@ function getState(): Promise<SyncState> {
   return new Promise((res) => chrome.storage.local.get([STATE_KEY], (r) => res((r?.[STATE_KEY] as SyncState) || {})));
 }
 
-function setState(s: SyncState): Promise<void> {
+// Merges into the stored state, so a push's result never drops the pull's
+// list of applied-but-unacked entries.
+async function setState(patch: SyncState): Promise<void> {
+  const s = { ...(await getState()), ...patch };
   return new Promise((res) => chrome.storage.local.set({ [STATE_KEY]: s }, () => res()));
+}
+
+// Field-level, so a grade or stake the laptop wrote since the phone's snapshot
+// survives unless the phone changed that same field. web/phone-shim.js's
+// applyBets is the same code.
+export function applyPhoneOps(all: unknown, ops: PhoneOp[]): Record<string, unknown> {
+  const out: Record<string, unknown> = all && typeof all === 'object' && !Array.isArray(all) ? { ...(all as Record<string, unknown>) } : {};
+  for (const op of ops) {
+    const c = out[op.ev];
+    if (op.arr) {
+      const list = Array.isArray(c) ? [...(c as Record<string, unknown>[])] : [];
+      const i = list.findIndex((x) => x && String(x.id) === op.id);
+      if (op.del) { if (i >= 0) list.splice(i, 1); }
+      else if (i >= 0) { const n = { ...list[i], ...op.set }; for (const f of op.unset || []) delete n[f]; list[i] = n; }
+      else list.unshift({ ...op.set, id: op.set && op.set.id != null ? op.set.id : op.id });
+      if (list.length) out[op.ev] = list; else delete out[op.ev];
+    } else {
+      const obj: Record<string, Record<string, unknown>> = c && typeof c === 'object' && !Array.isArray(c) ? { ...(c as Record<string, Record<string, unknown>>) } : {};
+      if (op.del) delete obj[op.id];
+      else { const n = { ...(obj[op.id] || {}), ...op.set }; for (const f of op.unset || []) delete n[f]; obj[op.id] = n; }
+      if (Object.keys(obj).length) out[op.ev] = obj; else delete out[op.ev];
+    }
+  }
+  return out;
+}
+
+async function pull(): Promise<void> {
+  const cfg = await loadConfig();
+  if (!cfg) return;
+  try {
+    const r = await fetch(`${cfg.url}/api/outbox`, { headers: { 'X-Sync-Key': cfg.key }, cache: 'no-store' });
+    if (!r.ok) throw new Error(`http ${r.status}`);
+    const box = (await r.json()) as OutboxEntry[];
+    const applied = new Set((await getState()).applied || []);
+    const fresh = (Array.isArray(box) ? box : []).filter((e) => e && !applied.has(e.oid) && BET_KEYS.has(e.key) && Array.isArray(e.ops));
+    if (!fresh.length) return;
+    const keys = [...new Set(fresh.map((e) => e.key))];
+    const cur = await new Promise<Record<string, unknown>>((res) => chrome.storage.local.get(keys, (d) => res(d || {})));
+    const next: Record<string, unknown> = {};
+    for (const k of keys) {
+      next[k] = fresh.filter((e) => e.key === k).sort((a, b) => a.ts - b.ts).reduce((acc, e) => applyPhoneOps(acc, e.ops), cur[k]);
+    }
+    await new Promise<void>((res) => chrome.storage.local.set(next, () => res()));
+    for (const e of fresh) applied.add(e.oid);
+    await setState({ applied: [...applied], lastPull: `ok: ${fresh.length} from phone` });
+    console.log(`[Phone sync] saved ${fresh.length} bet change(s) made on the phone`);
+  } catch (e) {
+    await setState({ lastPull: `error: ${e instanceof Error ? e.message : String(e)}` });
+  }
 }
 
 async function armAlarm(): Promise<void> {
@@ -66,6 +128,8 @@ async function gzip(text: string): Promise<ArrayBuffer> {
 async function push(): Promise<void> {
   const cfg = await loadConfig();
   if (!cfg) return;
+  // Read before the storage, so every entry acked is already in this snapshot.
+  const ack = (await getState()).applied || [];
   const all = await new Promise<Record<string, unknown>>((res) => chrome.storage.local.get(null, (d) => res(d || {})));
   const storage: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(all)) if (!EXCLUDE.test(k) && !SKIP.test(k)) storage[k] = v;
@@ -83,10 +147,12 @@ async function push(): Promise<void> {
     const r = await fetch(`${cfg.url}/api/commit`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, parts, bytes: body.byteLength, exportedAt, keyCount: Object.keys(storage).length }),
+      body: JSON.stringify({ id, parts, bytes: body.byteLength, exportedAt, keyCount: Object.keys(storage).length, ack }),
     });
     if (!r.ok) throw new Error(`commit: http ${r.status}`);
-    await setState({ lastPushTs: Date.now(), lastResult: 'ok', lastBytes: body.byteLength });
+    const acked = new Set(ack);
+    const applied = ((await getState()).applied || []).filter((oid) => !acked.has(oid));
+    await setState({ lastPushTs: Date.now(), lastResult: 'ok', lastBytes: body.byteLength, applied });
     console.log(`[Phone sync] pushed ${Object.keys(storage).length} keys, ${(body.byteLength / 1048576).toFixed(1)} MB gzipped`);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -103,6 +169,12 @@ export function initCloudSync(): void {
   });
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === ALARM) void push();
+    else if (alarm.name === PULL_ALARM) void pull();
+  });
+  void loadConfig().then((cfg) => {
+    if (!cfg) return;
+    chrome.alarms.get(PULL_ALARM, (a) => { if (!a) chrome.alarms.create(PULL_ALARM, { periodInMinutes: PULL_EVERY_MIN }); });
+    void pull();
   });
   // First run after setup: push what is already there.
   void getState().then((s) => { if (!s.lastPushTs) void armAlarm(); });
