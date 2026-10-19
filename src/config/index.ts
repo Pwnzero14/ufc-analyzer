@@ -830,6 +830,10 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      better, kept overs 48/77. TD: a TD OVER below 63 conf flips to the UNDER at 60
 //      (TD leans 65.0% -> 68.0% at every book; overs at 63+ stay). Every stat keeps both
 //      sides.
+//  v65 (2026-10-19) Prop Line Predictor SS: the fighter's own output rate weighs 0.65 and
+//      the opponent's absorbed rate 0.35 (was 50/50). Replayed on 10 cards against posted
+//      openers, held out a card at a time: SS MAE 8.68 -> 8.39 (all books, better on 9 of
+//      10 cards), DK 8.36 -> 8.15. Predicted lines only; leans and the engine unchanged.
 //  v66 (2026-10-19) Rounds: a non-main-event fight is 5R when any book posts a fight-time
 //      line above 15 for either fighter (a 3R fight cannot pass 15 minutes). UFC 333's
 //      co-main title fight (Yan vs. Dvalishvili, FT 22.5) had been run as 3R, which capped

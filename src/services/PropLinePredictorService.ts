@@ -213,6 +213,13 @@ const FP_NO_HISTORY_RETENTION = 0.20;
 // by MAE sweep on the same 1,891 observations (best at 36; the curve is flat from
 // ~25-50, so this is not a sharp overfit).
 const SS_RATE_SHRINK_K = 36;
+// MODEL v65: weight on the opponent's absorbed rate in the SS blend (was 0.5, a plain
+// average). Today's predictor replayed on 10 cards (history cut to each card, 244 posted
+// SS lines): MAE vs every book's opener 8.68 -> 8.39 held out a card at a time, better
+// on 9 of 10 cards; vs DraftKings alone 8.36 -> 8.15 (better 5, worse 2 of 9); vs
+// Underdog 8.97 -> 8.71. Books price a fighter's own output more than the opponent's
+// leakiness. R1 SS's 50/50 blend was tested the same way and left alone (noise).
+const SS_OPP_RATE_WEIGHT = 0.35;
 const MIN_CLASS_SAMPLES = 2;    // need at least this many per-class samples to update a class-specific bucket
 
 // ── Service ─────────────────────────────────────────────────────────────
@@ -994,7 +1001,7 @@ export class PropLinePredictorService {
 
     // Core formula — pace modifier is per-weight-class so flyweight error doesn't drift heavyweight calibration
     const ssMod = getMod(weights.ss_pace_modifier, weightClass);
-    let predicted = ((fighterRate + oppRate) / 2) * expectedMin * ssMod;
+    let predicted = (fighterRate * (1 - SS_OPP_RATE_WEIGHT) + oppRate * SS_OPP_RATE_WEIGHT) * expectedMin * ssMod;
 
     // Style adjustments
     if (fighterDB.style === 'striker') {
