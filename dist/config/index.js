@@ -829,7 +829,16 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      weight, from a constant-finish-rate survival curve through the posted point. Not
 //      backtestable (no stored BetOnline history); fight_total_rounds_bol_v1 keeps each
 //      bout's first price for grading.
-export const MODEL_VERSION = 67;
+//  v68 (2026-10-19) WIN % (fight cards, Best Picks, EV, snapshot displayedConfidence) is
+//      the settled hit rate of the lean's stat and side, split at raw conf 72, shrunk toward
+//      that stat-and-side rate and then the overall rate (K 45). Was the raw-conf bucket map
+//      plus the board's flat shift. Held out a card at a time on the 10-19 backup (471 every-
+//      fighter leans / 14 cards, 332 board picks / 11 cards): leans Brier 0.2492 -> 0.2422,
+//      better on 10 of 14 cards; board 0.2588 -> 0.2509 (a flat 54% scored 0.2499). Picks
+//      shown 65%+ claimed 70-71% and hit 57% (board) / 64% (leans); now 68% vs 65% / 67%.
+//      Raw confidence beyond the 72 split added nothing held out. Pick selection, Best Picks
+//      tiers and Parlay Lab leg prices (v63) are unchanged.
+export const MODEL_VERSION = 68;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;

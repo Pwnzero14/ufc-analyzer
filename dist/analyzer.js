@@ -9955,7 +9955,7 @@ function evWinProb(f, el) {
         return { p: 0, recalibrated: false };
     const clv = getClvBoost(f, el);
     const boosted = clv ? Math.max(25, Math.min(90, raw + clv.delta)) : raw;
-    const recal = getRecalibratedConfidence(boosted, el._source);
+    const recal = getRecalibratedConfidence(boosted, el._source, el.lean);
     return { p: (recal ?? boosted) / 100, recalibrated: recal != null };
 }
 function computeFighterEV(f, el) {
@@ -28203,7 +28203,60 @@ function hasOwnRecalibration(source) {
     const m = _recalibrationByType[typeKey];
     return !!m && m.size >= 2;
 }
-function getRecalibratedConfidence(rawConf, source) {
+// ── MODEL v68 · WIN % from the lean's stat and side ─────────────────────────
+// Held out a card at a time, the raw-conf bucket map claimed 70%+ on picks that hit
+// 57-64%, and raw confidence carried almost nothing beyond which stat and side the lean
+// is on (TD unders 18/22, FP overs 22/55) plus a small step at raw 72. So the number a
+// lean shows is that cell's settled hit rate: stat x side x (raw >= 72), shrunk toward
+// the stat-and-side rate, which is shrunk toward the overall rate. Refit with the
+// recalibration map from the same graded every-fighter leans. See v68 in config.
+const WIN_CELL_K = 45;
+const WIN_CELL_CUT = 72;
+const WIN_CELL_MIN_N = 40;
+/** HIGH band for the displayed WIN % in the lean views' headers and dividers: the v68
+ *  numbers run ~43-71%, and 65+ is the stat-and-side cells that hit two in three. */
+const LEAN_TIER_HIGH = 65;
+let _winCells = null;
+function fitWinCells(rows) {
+    if (rows.length < WIN_CELL_MIN_N) {
+        _winCells = null;
+        return;
+    }
+    const tally = (key) => {
+        const m = new Map();
+        for (const r of rows) {
+            const k = key(r);
+            const a = m.get(k) || [0, 0];
+            a[0]++;
+            if (r.isHit)
+                a[1]++;
+            m.set(k, a);
+        }
+        return m;
+    };
+    const shrink = (a, prior) => a ? (a[1] * 100 + WIN_CELL_K * prior) / (a[0] + WIN_CELL_K) : prior;
+    const base = rows.filter(r => r.isHit).length / rows.length * 100;
+    const side = new Map(), cell = new Map();
+    for (const [k, a] of tally(r => `${r.source}|${r.lean}`))
+        side.set(k, shrink(a, base));
+    for (const [k, a] of tally(r => `${r.source}|${r.lean}|${r.conf >= WIN_CELL_CUT ? 'hi' : 'lo'}`)) {
+        cell.set(k, shrink(a, side.get(k.split('|').slice(0, 2).join('|')) ?? base));
+    }
+    _winCells = { base, side, cell };
+}
+/** The lean's WIN % from its stat, side and raw conf (see v68). null until fitted. */
+function winCellPct(rawConf, source, lean) {
+    if (!_winCells || (lean !== 'over' && lean !== 'under'))
+        return null;
+    const sk = `${source || 'fp'}|${lean}`;
+    return _winCells.cell.get(`${sk}|${rawConf >= WIN_CELL_CUT ? 'hi' : 'lo'}`) ?? _winCells.side.get(sk) ?? _winCells.base;
+}
+/** `lean` (over/under) switches to the v68 stat-and-side WIN %. Callers without a side
+ *  (Parlay Lab leg pricing, v63) keep the raw-conf bucket map. */
+function getRecalibratedConfidence(rawConf, source, lean) {
+    const cellPct = lean ? winCellPct(rawConf, source, lean) : null;
+    if (cellPct != null)
+        return Math.round(cellPct);
     if (!_recalibrationMap || _recalibrationMap.size < 2)
         return null;
     const typeKey = source === 'ss' ? 'SS' : source === 'td' ? 'TD' : source === 'ft' ? 'FightTime' : 'Fantasy';
@@ -28481,6 +28534,10 @@ function boardLeanShift() {
  *  boost → lean-map calibration) plus the board's measured shift (boardLeanShift).
  *  Falls back to evWinProb until the shift exists. */
 function boardWinProb(f, el) {
+    // MODEL v68: the stat-and-side WIN % beat the shift on the board held out (Brier
+    // 0.2509 vs 0.2588); the shift stays as the fallback until it is fitted.
+    if (winCellPct(el.conf || 0, el._source, el.lean) != null)
+        return evWinProb(f, el);
     const shift = boardLeanShift();
     if (shift == null || (el.lean !== 'over' && el.lean !== 'under'))
         return evWinProb(f, el);
@@ -28663,6 +28720,7 @@ async function renderCalibrationPanel(container) {
     let calibTotalSamples = 0;
     const bucketIdx = (conf) => conf >= 90 ? 8 : conf >= 85 ? 7 : conf >= 80 ? 6 : conf >= 75 ? 5
         : conf >= 70 ? 4 : conf >= 65 ? 3 : conf >= 60 ? 2 : conf >= 55 ? 1 : 0;
+    const winRows = [];
     // Daily snapshots collapsed to one per event - see collapseSnapshotsByEvent.
     for (const snap of collapseSnapshotsByEvent(aiSnapshots, eventDedupeKey, 'latest')) {
         const snapEventKey = eventDedupeKey(String(snap?.event || ''));
@@ -28689,6 +28747,7 @@ async function renderCalibrationPanel(container) {
             if (!g)
                 continue;
             const isHit = g.isHit;
+            winRows.push({ source, lean, conf, isHit });
             // Global buckets
             const bi = bucketIdx(conf);
             calibBuckets[bi].total++;
@@ -28740,6 +28799,7 @@ async function renderCalibrationPanel(container) {
     }
     _recalibrationMap = newRecalMap;
     _recalibrationByType = newRecalByType;
+    fitWinCells(winRows);
     // ── Compute overall calibration score ──────────────────────────────────────
     let brierSum = 0, brierN = 0;
     for (const b of calibBuckets) {
@@ -29402,7 +29462,7 @@ function displayedConfFor(f, lean) {
         return 0;
     const clv = getClvBoost(f, lean);
     const boosted = clv ? Math.max(25, Math.min(90, raw + clv.delta)) : raw;
-    const recal = getRecalibratedConfidence(boosted, lean._source);
+    const recal = getRecalibratedConfidence(boosted, lean._source, lean.lean);
     return recal != null ? recal : boosted;
 }
 // Takes the lean explicitly because the snapshot writers log a SPECIFIC lean (the column
@@ -29920,7 +29980,7 @@ function buildSlateViewHeader(shown, total) {
             under++;
         if (directional) {
             const conf = getDisplayedConf(f);
-            if (conf >= 72)
+            if (conf >= LEAN_TIER_HIGH)
                 high++;
             else if (conf >= 58)
                 med++;
@@ -29958,7 +30018,7 @@ function buildSlateViewHeader(shown, total) {
         <span class="sch-dir under" title="Fighters whose effective lean is UNDER">▼ ${under}</span>
       </span>
       <span class="sch-tiers">
-        <span class="sch-tier high" title="Confidence ≥72%">${high} High</span>
+        <span class="sch-tier high" title="Confidence ≥${LEAN_TIER_HIGH}%">${high} High</span>
         <span class="sch-tier med" title="Confidence 58–71%">${med} Med</span>
         <span class="sch-tier low" title="Confidence &lt;58%">${low} Low</span>
       </span>
@@ -30000,7 +30060,7 @@ function buildLeanViewHeader(fighters, dir) {
     for (const f of fighters) {
         const lean = getEffectiveLean(f);
         const conf = getDisplayedConf(f);
-        if (conf >= 72)
+        if (conf >= LEAN_TIER_HIGH)
             high++;
         else if (conf >= 58)
             med++;
@@ -30024,7 +30084,7 @@ function buildLeanViewHeader(fighters, dir) {
       <span class="lch-title">${dirLabel}</span>
       <span class="lch-count">${fighters.length}</span>
       <span class="lch-tiers">
-        <span class="lch-tier high${high ? ' has' : ''}" data-lean-tier="high" title="Confidence ≥72%${high ? ' — click to jump there' : ''}">${high} High</span>
+        <span class="lch-tier high${high ? ' has' : ''}" data-lean-tier="high" title="Confidence ≥${LEAN_TIER_HIGH}%${high ? ' — click to jump there' : ''}">${high} High</span>
         <span class="lch-tier med${med ? ' has' : ''}" data-lean-tier="med" title="Confidence 58–71%${med ? ' — click to jump there' : ''}">${med} Med</span>
         <span class="lch-tier low${low ? ' has' : ''}" data-lean-tier="low" title="Confidence &lt;58%${low ? ' — click to jump there' : ''}">${low} Low</span>
       </span>
@@ -31359,7 +31419,7 @@ function _renderFightersImpl() {
         if (isLeanView)
             activeFighters.forEach((x, i) => { const k = normalizeName(x.name); if (k)
                 leanRankOf.set(k, i + 1); });
-        const leanTierOf = (x) => { const c = getDisplayedConf(x); return c >= 72 ? 'high' : c >= 58 ? 'med' : 'low'; };
+        const leanTierOf = (x) => { const c = getDisplayedConf(x); return c >= LEAN_TIER_HIGH ? 'high' : c >= 58 ? 'med' : 'low'; };
         const leanTierCount = { high: 0, med: 0, low: 0 };
         if (isLeanView)
             activeFighters.forEach(x => { leanTierCount[leanTierOf(x)]++; });
@@ -31373,7 +31433,7 @@ function _renderFightersImpl() {
                     const div = document.createElement('div');
                     div.className = `lean-tier-div lean-tier-${tier}`;
                     div.id = `leanTier-${tier}`;
-                    div.innerHTML = `<span class="ltd-label">${tier.toUpperCase()}</span><span class="ltd-band">${tier === 'high' ? '≥72%' : tier === 'med' ? '58–71%' : '&lt;58%'}</span><span class="ltd-n">${leanTierCount[tier]}</span>`;
+                    div.innerHTML = `<span class="ltd-label">${tier.toUpperCase()}</span><span class="ltd-band">${tier === 'high' ? `≥${LEAN_TIER_HIGH}%` : tier === 'med' ? `58–${LEAN_TIER_HIGH - 1}%` : '&lt;58%'}</span><span class="ltd-n">${leanTierCount[tier]}</span>`;
                     frag.appendChild(div);
                 }
                 row.classList.add('lean-view-row');
@@ -33312,7 +33372,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     const confPct = clvBoost
         ? Math.max(25, Math.min(90, rawConfPct + clvBoost.delta))
         : rawConfPct;
-    const recalConf = confPct > 0 ? getRecalibratedConfidence(confPct, lean._source) : null;
+    const recalConf = confPct > 0 ? getRecalibratedConfidence(confPct, lean._source, lean.lean) : null;
     const displayConf = recalConf != null ? recalConf : confPct;
     const leanGradStyle = lean.lean !== 'none' && displayConf > 0
         ? `background:linear-gradient(90deg,rgba(${roleRGB},0.18) ${displayConf}%,rgba(${roleRGB},0.04) ${displayConf}%);`
@@ -37229,6 +37289,7 @@ async function initRecalibrationMap() {
         for (const pt of STAT_TYPES)
             typeB[pt] = makeBuckets();
         const bIdx = (c) => c >= 90 ? 8 : c >= 85 ? 7 : c >= 80 ? 6 : c >= 75 ? 5 : c >= 70 ? 4 : c >= 65 ? 3 : c >= 60 ? 2 : c >= 55 ? 1 : 0;
+        const winRows = [];
         // Daily snapshots collapsed - see collapseSnapshotsByEvent. This one is not a
         // readout: _recalibrationMap rewrites the confidence and EV shown on every pick.
         for (const snap of collapseSnapshotsByEvent(aiSnapshots, eventDedupeKey, 'latest')) {
@@ -37255,6 +37316,7 @@ async function initRecalibrationMap() {
                 if (!g)
                     continue;
                 const isHit = g.isHit;
+                winRows.push({ source, lean, conf, isHit });
                 const bi = bIdx(conf);
                 globalB[bi].total++;
                 if (isHit)
@@ -37281,6 +37343,7 @@ async function initRecalibrationMap() {
         }
         _recalibrationMap = newMap;
         _recalibrationByType = newTypeMap;
+        fitWinCells(winRows);
         if (newMap.size >= 2)
             debugLog(`Recalibration map initialized: ${newMap.size} buckets`);
         // Also derive Bayesian priors from typeB bucket totals. Summed across
