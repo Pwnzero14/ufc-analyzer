@@ -866,8 +866,7 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      5R fight, lines past 15m = P(reaches 15m) x P(gets through rounds 4-5), the second
 //      from each fighter's own 5-round fights that reached round 4 (shrunk to the league's
 //      78%), never from 3-round decisions. Final-round lines don't use the average. The
-//      chin read skips KO losses within 6 months of an earlier KO loss, and is off when
-//      the opponent finished under 35% of his wins. Replay on 2026 posted FT lines: 56%
+//      chin read is off when the opponent finished under 35% of his wins. Replay on 2026 posted FT lines: 56%
 //      vs 55% overall, 5R fights 47% vs 42%, sides 164 over / 133 under (was 111 / 286).
 //      engine-diag/ft-lean-555.
 export const MODEL_VERSION = 70;

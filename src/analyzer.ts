@@ -9218,20 +9218,12 @@ function calcFTLean(
   const allHist = db.history || [];
   const lossesWithMethod = allHist.filter(h => h.result === 'loss' && h.method);
   if (lossesWithMethod.length >= 2) {
-    // 555b: a KO loss taken within 6 months of an earlier KO loss says more about the
-    // quick turnaround than the chin (Volkanovski: KO'd by Islam, then by Topuria four
-    // months later), so it doesn't count toward the chin read.
     const isKoLoss = (h: { result?: string; method?: string }) => h.result === 'loss' && /KO|TKO/i.test(h.method || '');
-    const dayOf = (h: { date?: string }) => Date.parse(String(h.date || ''));
-    const quickTurnaround = (h: { date?: string }) => {
-      const t = dayOf(h);
-      return Number.isFinite(t) && allHist.some(p => isKoLoss(p) && Number.isFinite(dayOf(p)) && dayOf(p) < t && t - dayOf(p) < 183 * 86400000);
-    };
-    const koAll = lossesWithMethod.filter(isKoLoss);
-    const koLosses = koAll.filter(h => !quickTurnaround(h)).length;
-    const skipped = koAll.length - koLosses;
-    // A chin only matters against someone who can finish: past KO losses to proven
-    // finishers say little when this opponent wins on decisions (finish rate under 35%).
+    const koLosses = lossesWithMethod.filter(isKoLoss).length;
+    // A chin matters most against someone who can finish. Fighters with 2+ KO losses
+    // were KO'd 24% of the time by opponents who finish 60%+ of their wins, 17% (5/29)
+    // by ones who finish under 35%, vs 9% for fighters with no KO history
+    // (engine-diag/ufc-playbook). So the penalty is off against a decision fighter.
     const oppWins = (oppDB?.loaded ? oppDB.history || [] : []).filter(h => h.result === 'win' && h.method);
     const oppFinishWins = oppWins.filter(h => isFinish(h.method)).length;
     const oppNotFinisher = oppWins.length >= 3 && oppFinishWins / oppWins.length < 0.35;
@@ -9240,8 +9232,6 @@ function calcFTLean(
     } else if (koLosses >= Math.ceil(lossesWithMethod.length * 0.5)) {
       score -= 0.7;
       reasons.push({ icon:'neg', text:`KO/TKO stoppage vulnerability (${koLosses}/${lossesWithMethod.length} losses by stoppage) — opponent may end it early` });
-    } else if (skipped > 0 && koAll.length >= Math.ceil(lossesWithMethod.length * 0.5)) {
-      reasons.push({ icon:'neu', text:`${skipped} KO loss${skipped > 1 ? 'es' : ''} came within 6 months of an earlier KO loss — not counted as a chin problem` });
     }
   }
   // Opponent KO threat compounds the chin concern
