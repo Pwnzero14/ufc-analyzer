@@ -9033,102 +9033,89 @@ function calcFTLean(name, db, line_ft, oppDB, dkLine, availableLines = [], money
     }
     if (!db || !db.loaded)
         return null;
+    // MODEL v70 (555) — read past fights against THIS fight's length. A finish keeps its
+    // time; a 5R war is capped at 15m in a 3R fight. In a 5R fight a past fight that went
+    // the distance counts as lasting to the end of its own rounds, and whether this fight
+    // gets through rounds 4-5 comes from each fighter's OWN 5-round record (fights that
+    // reached round 4), not from 3-round decisions. The old read averaged raw minutes,
+    // so a decision fighter in a main event averaged ~15m against a 24.99 line and leaned
+    // under whenever a line sat near the distance (5R lines: 54/59 unders, 42% right).
     const mins = history.map(h => (Number(h.timeSecs) / 60));
-    // Round-normalize the average for THIS fight's scheduled duration: a 22m
-    // five-round war cannot happen in a 15m three-rounder — it would have gone
-    // the 3R distance instead. Cap each historical fight at the upcoming
-    // fight's max so 5R history can't inflate the OVER case. The hit-rate
-    // check below stays uncapped on purpose: lasting 22m is still real
-    // evidence the fighter lasted past a 12.5m line.
-    // Headliner-aware rounds (findHeadlinerPair → 5R), not the raw scrape map —
-    // UFCStats pre-fight pages default to 3, which would cap the main event's
-    // history at 15m. No upcoming card at all → no cap (unknown context).
     const maxMins = schedRounds != null ? schedRounds * 5 : null;
+    const isDistance = (h) => {
+        if (h.method)
+            return /dec/i.test(h.method);
+        const m = Number(h.timeSecs) / 60;
+        return Math.abs(m - 15) < 0.05 || Math.abs(m - 25) < 0.05;
+    };
     const cappedMins = maxMins != null ? mins.map(v => Math.min(v, maxMins)) : mins;
-    const rawAvgFT = mins.reduce((s, v) => s + v, 0) / mins.length;
     const avgFT = cappedMins.reduce((s, v) => s + v, 0) / cappedMins.length;
     const reasons = [];
     let score = 0;
-    if (maxMins != null && rawAvgFT - avgFT > 0.3) {
-        reasons.push({ icon: 'neu', text: `Round-normalized: raw avg ${rawAvgFT.toFixed(1)}m capped to ${avgFT.toFixed(1)}m for a ${schedRounds}R fight (${maxMins}m max)` });
-    }
-    const diff = avgFT - line_ft;
-    if (diff > 2.0) {
-        score += 2.4;
-        reasons.push({ icon: 'pos', text: `Avg fight time (${avgFT.toFixed(1)}m) is ${diff.toFixed(1)}m above line` });
-    }
-    else if (diff > 1.0) {
-        score += 1.4;
-        reasons.push({ icon: 'pos', text: `Avg fight time (${avgFT.toFixed(1)}m) edges line by ${diff.toFixed(1)}m` });
-    }
-    else if (diff > 0.4) {
-        score += 0.5;
-        reasons.push({ icon: 'pos', text: `Avg fight time (${avgFT.toFixed(1)}m) slightly above line` });
-    }
-    else if (diff < -2.0) {
-        score -= 2.4;
-        reasons.push({ icon: 'neg', text: `Avg fight time (${avgFT.toFixed(1)}m) is ${Math.abs(diff).toFixed(1)}m below line` });
-    }
-    else if (diff < -1.0) {
-        score -= 1.4;
-        reasons.push({ icon: 'neg', text: `Avg fight time (${avgFT.toFixed(1)}m) trails line by ${Math.abs(diff).toFixed(1)}m` });
-    }
-    else if (diff < -0.4) {
-        score -= 0.5;
-        reasons.push({ icon: 'neg', text: `Avg fight time (${avgFT.toFixed(1)}m) slightly below line` });
-    }
-    else {
-        reasons.push({ icon: 'neu', text: `Avg fight time (${avgFT.toFixed(1)}m) near line — toss-up` });
-    }
-    const hits = mins.filter(v => v > line_ft).length;
-    const rate = hits / mins.length;
-    const rateAdj = shrunkHitRate(hits, mins.length);
-    if (rateAdj >= 0.72) {
-        score += 1.6;
-        reasons.push({ icon: 'pos', text: `Hit rate: ${hits}/${mins.length} fights (${Math.round(rate * 100)}%) over fight-time line` });
-    }
-    else if (rateAdj >= 0.58) {
-        score += 0.9;
-        reasons.push({ icon: 'pos', text: `Hit rate: ${hits}/${mins.length} fights over line` });
-    }
-    else if (rateAdj <= 0.28) {
-        score -= 1.6;
-        reasons.push({ icon: 'neg', text: `Hit rate: only ${hits}/${mins.length} fights (${Math.round(rate * 100)}%) over line` });
-    }
-    else if (rateAdj <= 0.42) {
-        score -= 0.9;
-        reasons.push({ icon: 'neg', text: `Hit rate: ${hits}/${mins.length} fights over line — under tendency` });
-    }
-    else {
-        reasons.push({ icon: 'neu', text: `Hit rate: ${hits}/${mins.length} fights over line — near 50/50` });
-    }
-    if (db.finishRate != null) {
-        if (db.finishRate > 0.65) {
-            score -= 0.8;
-            reasons.push({ icon: 'neg', text: `High finish profile (${Math.round(db.finishRate * 100)}%) can cap fight duration` });
+    const fiveRoundRead = schedRounds === 5 && line_ft >= 15;
+    const fiveRoundRecord = (rows) => {
+        const late = rows.filter(h => Number(h.timeSecs) / 60 > 15.01);
+        return { late: late.length, dist: late.filter(isDistance).length };
+    };
+    const passRate = (rows) => {
+        if (fiveRoundRead) {
+            const reach = (rows.filter(h => isDistance(h) || Number(h.timeSecs) / 60 >= 14.95).length + 2) / (rows.length + 4);
+            const r5 = fiveRoundRecord(rows);
+            const goesOn = (r5.dist + 0.78 * 3) / (r5.late + 3);
+            return reach * (goesOn + (1 - goesOn) * Math.max(0, (25 - line_ft) / 10));
         }
-        else if (db.finishRate < 0.35) {
-            score += 0.6;
-            reasons.push({ icon: 'pos', text: `Decision-heavy profile supports longer fight time` });
+        const hits = rows.reduce((s, h) => {
+            const m = Number(h.timeSecs) / 60;
+            if (isDistance(h) && maxMins != null)
+                return s + (Math.min(m, maxMins) > line_ft || maxMins > line_ft && m >= maxMins - 0.05 ? 1 : 0);
+            return s + (m > line_ft ? 1 : 0);
+        }, 0);
+        return (hits + 2) / (rows.length + 4);
+    };
+    const ownPass = passRate(history);
+    const oppHistory = (oppDB?.loaded ? oppDB.history || [] : []).filter(h => Number.isFinite(Number(h.timeSecs)) && Number(h.timeSecs) > 0);
+    const oppPass = oppHistory.length >= 3 ? passRate(oppHistory) : null;
+    const fightPass = oppPass != null ? (ownPass + oppPass) / 2 : ownPass;
+    const lastName = (n) => n.split(' ').pop();
+    const recordText = (n, rows) => {
+        if (fiveRoundRead) {
+            const r5 = fiveRoundRecord(rows);
+            return `${lastName(n)} ${r5.dist}/${r5.late} 5-round fights went 25m`;
         }
-    }
-    // Only credit 4-5 round durability when this fight can actually go there —
-    // in a 3R fight that upside is capped at 15m. Unknown schedule keeps the
-    // legacy behavior.
-    if ((schedRounds == null || schedRounds === 5) && db.fiveRoundRate != null && db.fiveRoundRate > 0.3) {
-        score += 0.5;
-        reasons.push({ icon: 'pos', text: `Frequent 4-5 round sample profile increases duration upside` });
-    }
-    if (oppDB?.loaded && oppDB.finishRate != null && oppDB.finishRate > 0.65) {
-        score -= 0.4;
-        reasons.push({ icon: 'neg', text: `Opponent finish profile increases early-stoppage risk` });
+        return `${lastName(n)} ${rows.filter(isDistance).length}/${rows.length} went the distance`;
+    };
+    score += (fightPass - 0.5) * 8;
+    reasons.push({
+        icon: fightPass > 0.56 ? 'pos' : fightPass < 0.44 ? 'neg' : 'neu',
+        text: `${Math.round(fightPass * 100)}% chance this fight passes ${line_ft}m — ${recordText(name, history)}${oppPass != null ? `, ${recordText(String(allFighters.find(x => areSameFighter(x.name, name))?.opponent || 'opponent'), oppHistory)}` : ''}`,
+    });
+    // Mid-fight lines: the projected average still informs how deep the fight runs.
+    // Lines in the final round are a "goes the distance" question, which the chance
+    // above already answers — an average can't reach the distance, so it stays out.
+    const finalRoundLine = schedRounds != null && Math.ceil(line_ft / 5) >= schedRounds;
+    if (!finalRoundLine) {
+        const diff = avgFT - line_ft;
+        const nudge = Math.max(-1.2, Math.min(1.2, diff * 0.4));
+        score += nudge;
+        reasons.push({ icon: nudge > 0.2 ? 'pos' : nudge < -0.2 ? 'neg' : 'neu', text: `Avg fight time (${avgFT.toFixed(1)}m) ${diff >= 0 ? 'above' : 'below'} line by ${Math.abs(diff).toFixed(1)}m` });
     }
     // KO/TKO loss vulnerability — chin exposure shortens fights
     const allHist = db.history || [];
     const lossesWithMethod = allHist.filter(h => h.result === 'loss' && h.method);
     if (lossesWithMethod.length >= 2) {
-        const koLosses = lossesWithMethod.filter(h => /KO|TKO/i.test(h.method || '')).length;
-        if (koLosses >= Math.ceil(lossesWithMethod.length * 0.5)) {
+        const isKoLoss = (h) => h.result === 'loss' && /KO|TKO/i.test(h.method || '');
+        const koLosses = lossesWithMethod.filter(isKoLoss).length;
+        // A chin matters most against someone who can finish. Fighters with 2+ KO losses
+        // were KO'd 24% of the time by opponents who finish 60%+ of their wins, 17% (5/29)
+        // by ones who finish under 35%, vs 9% for fighters with no KO history
+        // (engine-diag/ufc-playbook). So the penalty is off against a decision fighter.
+        const oppWins = (oppDB?.loaded ? oppDB.history || [] : []).filter(h => h.result === 'win' && h.method);
+        const oppFinishWins = oppWins.filter(h => isFinish(h.method)).length;
+        const oppNotFinisher = oppWins.length >= 3 && oppFinishWins / oppWins.length < 0.35;
+        if (koLosses >= Math.ceil(lossesWithMethod.length * 0.5) && oppNotFinisher) {
+            reasons.push({ icon: 'neu', text: `${koLosses}/${lossesWithMethod.length} losses by KO/TKO, but this opponent finished only ${oppFinishWins}/${oppWins.length} wins — chin not counted` });
+        }
+        else if (koLosses >= Math.ceil(lossesWithMethod.length * 0.5)) {
             score -= 0.7;
             reasons.push({ icon: 'neg', text: `KO/TKO stoppage vulnerability (${koLosses}/${lossesWithMethod.length} losses by stoppage) — opponent may end it early` });
         }

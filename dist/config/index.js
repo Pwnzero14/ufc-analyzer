@@ -844,7 +844,15 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      side hit 50% or less turns off: leans keep their own side and carry ruleShadow, the
 //      rule's side is still graded, and it turns back on at 55%+. Live legs only (snapshot
 //      tags since 544g). On the 10-19 backup each rule has 0-1 graded legs, so all stay on.
-export const MODEL_VERSION = 69;
+//  v70 (2026-10-19) Fight-time lean reads the fight's length. The lean scores both
+//      fighters' chance of passing the line instead of one fighter's raw average. In a
+//      5R fight, lines past 15m = P(reaches 15m) x P(gets through rounds 4-5), the second
+//      from each fighter's own 5-round fights that reached round 4 (shrunk to the league's
+//      78%), never from 3-round decisions. Final-round lines don't use the average. The
+//      chin read is off when the opponent finished under 35% of his wins. Replay on 2026 posted FT lines: 56%
+//      vs 55% overall, 5R fights 47% vs 42%, sides 164 over / 133 under (was 111 / 286).
+//      engine-diag/ft-lean-555.
+export const MODEL_VERSION = 70;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export const SS_PROJECTION_BIAS = 6;
