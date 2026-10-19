@@ -55,9 +55,11 @@ export class StorageService {
             throw error;
         }
     }
-    static async clearLines() {
+    static async clearLines(keys = ['lines_pick6', 'lines_underdog', 'lines_prizepicks', 'lines_draftkings_sportsbook']) {
         try {
-            await this.chromeClear(['lines_pick6', 'lines_underdog', 'lines_prizepicks', 'lines_draftkings_sportsbook']);
+            if (!keys.length)
+                return;
+            await this.chromeClear(keys);
             this.log('Cleared all lines');
         }
         catch (error) {

@@ -9,7 +9,7 @@ export declare class StorageService {
     private static log;
     static getLines(platform?: 'pick6' | 'underdog' | 'betr' | 'prizepicks' | 'draftkings_sportsbook'): Promise<AllLines>;
     static setLines(platform: 'pick6' | 'underdog' | 'betr' | 'prizepicks' | 'draftkings_sportsbook', fighters: any[]): Promise<void>;
-    static clearLines(): Promise<void>;
+    static clearLines(keys?: string[]): Promise<void>;
     static getFightOddsMoneyline(): Promise<Record<string, number>>;
     static setFightOddsMoneyline(oddsByName: Record<string, number>): Promise<void>;
     static getLineDropState(): Promise<LineDropState | null>;

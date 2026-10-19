@@ -41894,6 +41894,375 @@ function bindExclusiveButtons(selector, onActivate) {
         });
     });
 }
+// ── GLOW-UP 552c · one-click card week ─────────────────────────────────────
+// The weekly wrap-up took five clicks in three places: 💾 Backup (⋯ More),
+// ⚡ SETTLE NOW and ▶ Run Learning Cycle (Archive), ✕ Clear All Lines (the popup)
+// and ⚡ Generate Predictions (Archive). 🗓 Card week runs them in that order for
+// the card that just finished and stops at the first one that needs him: results
+// UFCStats hasn't posted, rows the settle couldn't grade, or a next card UFCStats
+// doesn't list yet. Steps done for a card are remembered, so running it again
+// picks up where it stopped.
+//   Backup goes first, before anything changes: it is the week's last full copy.
+//   Clear runs before Generate, so the predictions are a before-lines run, and it
+//   only empties the books still holding the finished card's fighters: a book
+//   that already posted the next card keeps its lines.
+//   Generate never replaces predictions already saved for the next card.
+const CARD_WEEK_KEY = 'card_week_v1';
+const CARD_WEEK_STEPS = [
+    { id: 'backup', name: 'Backup', busy: 'Saving a full copy…' },
+    { id: 'settle', name: 'Settle', busy: 'Fetching results from UFCStats…' },
+    { id: 'learn', name: 'Learning cycle', busy: 'Learning…' },
+    { id: 'clear', name: 'Clear lines', busy: 'Clearing…' },
+    { id: 'predict', name: 'Predictions', busy: 'Finding the next card…' },
+];
+const CARD_WEEK_BOOKS = [
+    ['pick6', 'lines_pick6', 'Pick6'], ['underdog', 'lines_underdog', 'Underdog'],
+    ['prizepicks', 'lines_prizepicks', 'PrizePicks'], ['draftkings_sportsbook', 'lines_draftkings_sportsbook', 'DK'],
+];
+let _cardWeekRun = null;
+const _cw = {
+    finished: null, next: null, msg: '', archive: false, canRun: false,
+    rows: { backup: { st: 'idle', note: '' }, settle: { st: 'idle', note: '' }, learn: { st: 'idle', note: '' }, clear: { st: 'idle', note: '' }, predict: { st: 'idle', note: '' } },
+};
+/** The archive's eventDedupeKey: the two headline surnames, sorted. */
+function cardWeekKey(name) {
+    const m = name.match(/:\s*(.+?)\s+vs\.?\s+(.+)/i);
+    if (!m)
+        return name.toLowerCase().trim();
+    const a = m[1].trim().split(/\s+/).pop().toLowerCase();
+    const b = m[2].trim().split(/\s+/).pop().toLowerCase();
+    return [a, b].sort().join('|');
+}
+/** "UFC 333" for a numbered card, else the headline ("Buckley vs. Malott"). */
+function cardWeekShort(c) {
+    if (!c)
+        return 'the next card';
+    const num = c.event.match(/^UFC\s+\d+/i);
+    if (num)
+        return num[0];
+    const head = c.event.split(':').slice(1).join(':').trim();
+    return head || c.event;
+}
+function cardWeekOnRoster(c, name) {
+    const n = normalizeName(name) || '';
+    return !!n && c.roster.some(r => namesMatch(normalizeName(r) || '', n));
+}
+function cardWeekAgo(ts) {
+    const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+    if (m < 60)
+        return `${m}m ago`;
+    const h = Math.round(m / 60);
+    return h < 48 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
+}
+/** The card to wrap up: of the two UFCStats cards on hand (the upcoming one and the
+ *  last completed one), the latest dated before today, since a card fought today is
+ *  still going. The next card is the upcoming one, if it is a different card. */
+async function cardWeekCards() {
+    const raw = await storageGet(['upcoming_ufc_card', 'last_completed_ufc_card']);
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const today = midnight.getTime();
+    const toCard = (c) => {
+        if (!c?.event || !c.date)
+            return null;
+        const ts = parseEventDateMs(c.date);
+        if (!Number.isFinite(ts))
+            return null;
+        const event = buildEventDisplayName(c.event, c.fighters);
+        return { event, key: cardWeekKey(event), ts, roster: (c.fighters || []).flatMap(f => [f.f1, f.f2]).filter(Boolean) };
+    };
+    const up = toCard(raw['upcoming_ufc_card']);
+    const last = toCard(raw['last_completed_ufc_card']);
+    const past = [up, last].filter((c) => c != null && c.ts < today).sort((a, b) => b.ts - a.ts);
+    const finished = past[0] && today - past[0].ts <= 14 * 86400000 ? past[0] : null;
+    const next = up && up.ts >= today && (!finished || up.key !== finished.key) ? up : null;
+    return { finished, next };
+}
+async function cardWeekState(c) {
+    const raw = await storageGet([CARD_WEEK_KEY]);
+    const st = raw[CARD_WEEK_KEY];
+    return st && st.key === c.key && st.done ? st : { key: c.key, event: c.event, done: {} };
+}
+/** The finished card's lines still without a result: rows on its event, or on one of
+ *  its fighters (a late replacement lands under another headline), from the last
+ *  three weeks and not on the next card. */
+function cardWeekUnresolved(archive, c, next) {
+    const since = c.ts - 21 * 86400000;
+    return archive.filter(r => {
+        if (!(Number(r.line) > 0) || Number.isFinite(Number(r.result)))
+            return false;
+        const k = cardWeekKey(String(r.event || ''));
+        if (next && k === next.key)
+            return false;
+        if (k === c.key)
+            return true;
+        const at = Date.parse(String(r.date || ''));
+        return Number.isFinite(at) && at >= since && cardWeekOnRoster(c, String(r.fighter || ''));
+    });
+}
+function paintCardWeek() {
+    const sub = document.getElementById('cardWeekSub');
+    const list = document.getElementById('cardWeekSteps');
+    const msg = document.getElementById('cardWeekMsg');
+    const run = document.getElementById('cardWeekRunBtn');
+    const arch = document.getElementById('cardWeekArchiveBtn');
+    if (!list)
+        return;
+    const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    if (sub)
+        sub.innerHTML = _cw.finished
+            ? `<span class="cw-route"><b>${esc(cardWeekShort(_cw.finished))}</b> wrap-up <s>→</s> <i>${esc(_cw.next ? cardWeekShort(_cw.next) : 'next card')}</i> ready</span>`
+            : '<span class="cw-route">No finished card yet</span>';
+    const TAG = { idle: 'READY', run: 'RUNNING', done: 'DONE', stop: 'NEEDS YOU', hold: 'WAITING' };
+    list.innerHTML = CARD_WEEK_STEPS.map((s, i) => {
+        const r = _cw.rows[s.id];
+        return `<div class="cw-step" data-st="${r.st}"><span class="cw-num">${r.st === 'done' ? '✓' : r.st === 'stop' ? '!' : i + 1}</span><div class="cw-txt"><b>${s.name}</b><span>${esc(r.note)}</span></div><u class="cw-tag">${TAG[r.st]}</u></div>`;
+    }).join('');
+    if (msg)
+        msg.textContent = _cw.msg;
+    if (arch)
+        arch.hidden = !_cw.archive;
+    if (run) {
+        const busy = _cardWeekRun != null;
+        run.disabled = busy || !_cw.canRun;
+        run.textContent = busy ? '⏳ RUNNING…' : Object.values(_cw.rows).some(r => r.st === 'done') ? '▶ RUN THE REST' : '▶ RUN CARD WEEK';
+    }
+}
+/** Fill the window from storage: which card, which steps are already done. */
+async function loadCardWeekView() {
+    const { finished, next } = await cardWeekCards();
+    _cw.finished = finished;
+    _cw.next = next;
+    _cw.archive = false;
+    const fin = cardWeekShort(finished);
+    const idle = {
+        backup: 'Saves a full copy of storage to Downloads before anything changes.',
+        settle: `Grades ${fin} from UFCStats.`,
+        learn: `Teaches the line predictor from ${fin}.`,
+        clear: `Empties the books still holding ${fin}. The archive, snapshots and placed slips stay.`,
+        predict: next ? `Runs Generate Predictions for ${cardWeekShort(next)}, before its lines post.` : 'Runs Generate Predictions for the next card once UFCStats lists it.',
+    };
+    const state = finished ? await cardWeekState(finished) : null;
+    for (const s of CARD_WEEK_STEPS) {
+        const d = state?.done[s.id];
+        _cw.rows[s.id] = d ? { st: 'done', note: `${d.note} · ${cardWeekAgo(d.at)}` } : { st: 'idle', note: idle[s.id] };
+    }
+    const left = CARD_WEEK_STEPS.filter(s => !state?.done[s.id]).length;
+    _cw.canRun = !!finished && left > 0;
+    _cw.msg = !finished
+        ? `UFCStats has no finished card from the last two weeks. Run this the day after a card.`
+        : left === 0 ? `✓ ${fin} is wrapped up.`
+            : 'It stops and says why if a step needs you. Steps already done for this card are skipped.';
+    paintCardWeek();
+}
+async function openCardWeek() {
+    document.getElementById('cardWeekModal')?.classList.remove('is-hidden');
+    if (_cardWeekRun) {
+        paintCardWeek();
+        return;
+    }
+    await loadCardWeekView();
+}
+async function cardWeekStepRun(id, fin, next, setNote) {
+    const short = cardWeekShort(fin);
+    if (id === 'backup') {
+        const n = await downloadStorageBackup();
+        return { ok: true, note: `Saved ${n} keys to Downloads` };
+    }
+    if (id === 'settle') {
+        let res = null;
+        // Opening the Archive starts its own settle; this one waits for that to finish.
+        for (let i = 0; i < 60; i++) {
+            res = await runtimeSendMessage({ type: 'GRADE_ARCHIVE' });
+            if (!res?.busy)
+                break;
+            setNote('Another settle is running. Waiting for it…');
+            await new Promise(r => setTimeout(r, 5000));
+        }
+        if (!res?.ok || res.busy)
+            return { ok: false, note: 'Settle did not finish', msg: 'The settle could not finish. Check that ufcstats.com loads, then run Card week again.' };
+        _confidenceMemoryCache = null;
+        _fighterArchiveStats = null;
+        _fighterClvDrift = null;
+        const raw = await storageGet(['prop_archive_v1', SETTLE_STUCK_KEY]);
+        const archive = Array.isArray(raw['prop_archive_v1']) ? raw['prop_archive_v1'] : [];
+        const left = cardWeekUnresolved(archive, fin, next);
+        if (left.length) {
+            const ids = new Set(left.map(stuckRowId));
+            const stuck = (raw[SETTLE_STUCK_KEY]?.rows || []).filter(x => ids.has(x.id));
+            const fixable = stuck.filter(x => x.kind !== 'running').length;
+            const n = left.length;
+            if (fixable)
+                return { ok: false, note: `${n} line${n === 1 ? '' : 's'} not graded`, archive: true, msg: `${fixable} line${fixable === 1 ? '' : 's'} on ${short} didn't match a UFCStats result. Open Archive and use FIX ALL, or GRADE or VOID each row, then run Card week again.` };
+            return { ok: false, note: `${n} line${n === 1 ? '' : 's'} waiting on results`, msg: `UFCStats hasn't posted every result for ${short} yet. Run Card week again later. The backup is kept.` };
+        }
+        return { ok: true, note: res.settled ? `Graded ${res.settled} line${res.settled === 1 ? '' : 's'}` : 'Already graded' };
+    }
+    if (id === 'learn') {
+        const preds = await PropLinePredictorService.getPredictions();
+        // A headliner swapped mid-week leaves the predictions under the old title, so
+        // a set whose fighters are mostly this card's counts too.
+        const mine = preds.filter(p => cardWeekKey(p.event) === fin.key
+            || p.predictions.filter(x => cardWeekOnRoster(fin, x.fighter)).length >= Math.max(4, Math.ceil(p.predictions.length / 2)));
+        if (!mine.length)
+            return { ok: true, note: 'No predictions were saved for this card' };
+        const open = mine.find(p => !p.settled);
+        if (!open)
+            return { ok: true, note: 'Already learned' };
+        const raw = await storageGet(['prop_archive_v1']);
+        const archive = Array.isArray(raw['prop_archive_v1']) ? raw['prop_archive_v1'] : [];
+        const result = await PropLinePredictorService.runLearningCycle(open.event, archive);
+        _cachedPredictions = null;
+        _cachedLearningLog = null;
+        if (!result)
+            return { ok: true, note: 'Already learned' };
+        return { ok: true, note: `Learned from ${result.predictions.length} fighters, weights v${(await PropLinePredictorService.getWeights()).version}` };
+    }
+    if (id === 'clear') {
+        const raw = await storageGet(CARD_WEEK_BOOKS.map(b => b[1]));
+        const clear = [], cleared = [], kept = [];
+        for (const [platform, key, label] of CARD_WEEK_BOOKS) {
+            const fighters = raw[key]?.fighters || [];
+            if (!fighters.length)
+                continue;
+            if (fighters.some(f => cardWeekOnRoster(fin, String(f.name || '')))) {
+                clear.push(platform);
+                cleared.push(label);
+            }
+            else
+                kept.push(label);
+        }
+        const keptNote = kept.length ? `kept ${kept.join(', ')} (already on ${next ? cardWeekShort(next) : 'the next card'})` : '';
+        if (!clear.length)
+            return { ok: true, note: keptNote ? `Nothing left from ${short}; ${keptNote}` : 'Nothing to clear' };
+        const res = await runtimeSendMessage({ type: 'CLEAR_LINES', platforms: clear });
+        if (!res?.ok)
+            return { ok: false, note: 'Clear did not finish', msg: 'The extension did not answer. Reload the extension, then run Card week again.' };
+        requestDataReload();
+        return { ok: true, note: `Cleared ${cleared.join(', ')}${keptNote ? `; ${keptNote}` : ''}` };
+    }
+    // predict
+    if (!next)
+        return { ok: false, note: 'No next card yet', msg: `UFCStats doesn't list the card after ${short} yet. Run Card week again once it does. The steps above are kept.` };
+    const saved = async () => (await PropLinePredictorService.getPredictions()).find(p => cardWeekKey(p.event) === next.key);
+    // A Generate clicked by hand may still be running; let it finish and count it.
+    if (_predGenRun) {
+        setNote('Waiting for the Generate already running…');
+        await _predGenRun;
+    }
+    if (await saved())
+        return { ok: true, note: `Already saved for ${cardWeekShort(next)}` };
+    const container = document.getElementById('cardContainer');
+    if (!container)
+        return { ok: false, note: 'Board not ready', msg: 'The board has not loaded yet. Wait for it, then run Card week again.' };
+    startGeneratePredictions(container);
+    const gen = _predGenRun;
+    const tick = setInterval(() => setNote(predGenButtonLabel().replace(/^⏳\s*/, '')), 600);
+    try {
+        if (gen)
+            await gen;
+    }
+    finally {
+        clearInterval(tick);
+    }
+    const made = await saved();
+    if (!made)
+        return { ok: false, note: 'Predictions did not save', msg: 'Generate Predictions stopped before saving; its message says why. Run Card week again to retry.' };
+    return { ok: true, note: `${made.predictions.length} fighters for ${cardWeekShort(next)}` };
+}
+function runCardWeek() {
+    if (_cardWeekRun || !_cw.canRun)
+        return;
+    const go = async () => {
+        _cw.msg = 'Checking UFCStats for the finished and next cards…';
+        _cw.archive = false;
+        paintCardWeek();
+        // Fresh cards (this also refreshes the last completed one), then re-read them.
+        try {
+            await syncUpcomingCardContext(true);
+        }
+        catch { /* the stored cards still work */ }
+        const { finished, next } = await cardWeekCards();
+        if (!finished) {
+            await loadCardWeekView();
+            return;
+        }
+        _cw.finished = finished;
+        _cw.next = next;
+        const state = await cardWeekState(finished);
+        for (let i = 0; i < CARD_WEEK_STEPS.length; i++) {
+            const s = CARD_WEEK_STEPS[i];
+            const prior = state.done[s.id];
+            if (prior) {
+                _cw.rows[s.id] = { st: 'done', note: `${prior.note} · ${cardWeekAgo(prior.at)}` };
+                continue;
+            }
+            _cw.rows[s.id] = { st: 'run', note: s.busy };
+            _cw.msg = `Step ${i + 1} of ${CARD_WEEK_STEPS.length}: ${s.name.toLowerCase()}.`;
+            paintCardWeek();
+            let r;
+            try {
+                r = await cardWeekStepRun(s.id, finished, next, (note) => { _cw.rows[s.id] = { st: 'run', note }; paintCardWeek(); });
+            }
+            catch (err) {
+                r = { ok: false, note: 'Stopped on an error', msg: `${s.name} failed: ${err instanceof Error ? err.message : String(err)}. Run Card week again to retry it.` };
+            }
+            if (!r.ok) {
+                _cw.rows[s.id] = { st: 'stop', note: r.note };
+                for (const later of CARD_WEEK_STEPS.slice(i + 1))
+                    if (_cw.rows[later.id].st !== 'done')
+                        _cw.rows[later.id] = { st: 'hold', note: _cw.rows[later.id].note };
+                _cw.msg = r.msg;
+                _cw.archive = !!r.archive;
+                return;
+            }
+            state.done[s.id] = { at: Date.now(), note: r.note };
+            await storageSet({ [CARD_WEEK_KEY]: state });
+            _cw.rows[s.id] = { st: 'done', note: r.note };
+        }
+        _cw.canRun = false;
+        _cw.msg = `✓ ${cardWeekShort(finished)} is wrapped up${next ? ` and ${cardWeekShort(next)} has predictions` : ''}.`;
+        showToast(_cw.msg);
+    };
+    _cardWeekRun = go()
+        .catch(err => { _cw.msg = `Card week stopped: ${err instanceof Error ? err.message : String(err)}`; })
+        .finally(() => { _cardWeekRun = null; paintCardWeek(); if (currentView === 'archive') {
+        const c = document.getElementById('cardContainer');
+        if (c)
+            void renderArchivePanel(c);
+    } });
+    paintCardWeek();
+}
+/** Full chrome.storage.local copy to Downloads; returns the key count. Shared by
+ *  💾 Backup and Card week. */
+async function downloadStorageBackup() {
+    const all = await new Promise((res) => chrome.storage.local.get(null, (data) => res(data || {})));
+    const keys = Object.keys(all);
+    const payload = {
+        __ufcBackup: true,
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        keyCount: keys.length,
+        storage: all,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ufc-storage-backup-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    void storageSet({ ufc_last_backup_ts: Date.now() });
+    const overflowTrigger = document.getElementById('headerOverflowBtn');
+    if (overflowTrigger) {
+        overflowTrigger.classList.remove('backup-stale');
+        overflowTrigger.title = 'More actions';
+    }
+    return keys.length;
+}
 // ── UI INIT ───────────────────────────────────────────────────────────────
 function initAnalyzerCore() {
     // Load any persisted manual style overrides before predictions/fighter DBs build.
@@ -42007,34 +42376,21 @@ function initAnalyzerCore() {
     });
     document.getElementById('reportCardBtn')?.addEventListener('click', generateReportCard);
     document.getElementById('lineShopBtn')?.addEventListener('click', generateLineShopModal);
+    // GLOW-UP 552c — Card week.
+    document.getElementById('cardWeekBtn')?.addEventListener('click', () => { void openCardWeek(); });
+    document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => runCardWeek());
+    document.getElementById('cardWeekArchiveBtn')?.addEventListener('click', () => {
+        document.getElementById('cardWeekModal')?.classList.add('is-hidden');
+        document.querySelector('.tab-btn[data-view="archive"]')?.click();
+    });
+    const cardWeekModal = document.getElementById('cardWeekModal');
+    document.getElementById('cardWeekClose')?.addEventListener('click', () => cardWeekModal?.classList.add('is-hidden'));
+    cardWeekModal?.addEventListener('click', (e) => { if (e.target === cardWeekModal)
+        cardWeekModal.classList.add('is-hidden'); });
     document.getElementById('backupStorageBtn')?.addEventListener('click', async () => {
         try {
-            const all = await new Promise((res) => chrome.storage.local.get(null, (data) => res(data || {})));
-            const keys = Object.keys(all);
-            const payload = {
-                __ufcBackup: true,
-                version: 1,
-                exportedAt: new Date().toISOString(),
-                keyCount: keys.length,
-                storage: all,
-            };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `ufc-storage-backup-${stamp}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 2000);
-            showToast(`✓ Backup: ${keys.length} keys saved`);
-            void storageSet({ ufc_last_backup_ts: Date.now() });
-            const overflowTrigger = document.getElementById('headerOverflowBtn');
-            if (overflowTrigger) {
-                overflowTrigger.classList.remove('backup-stale');
-                overflowTrigger.title = 'More actions';
-            }
+            const n = await downloadStorageBackup();
+            showToast(`✓ Backup: ${n} keys saved`);
         }
         catch (e) {
             showToast(`Backup failed: ${e instanceof Error ? e.message : String(e)}`);

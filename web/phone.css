@@ -30,6 +30,7 @@ body > #phoneSyncPill { position: fixed; z-index: 99999; left: 10px; bottom: cal
 html.is-phone-web #autoScrapeBtn,
 html.is-phone-web #refreshBtn,
 html.is-phone-web #backupStorageBtn,
+html.is-phone-web #cardWeekBtn,
 html.is-phone-web #restoreStorageBtn,
 html.is-phone-web #resetBaselinesBtn,
 html.is-phone-web #debugToggleBtn,

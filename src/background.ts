@@ -319,9 +319,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   } else if (request.type === 'GET_LINES') {
     sendResponse(store);
   } else if (request.type === 'CLEAR_LINES') {
-    handleClearLines().catch((e) => {
+    // 552c: answer once the stores are empty, so Card week can reload right after.
+    handleClearLines(Array.isArray(request.platforms) ? request.platforms.map(String) : undefined).then(() => sendResponse({ ok: true })).catch((e) => {
       console.error('[UFC] Clear handler error:', e);
+      sendResponse({ ok: false });
     });
+    return true;
   } else if (request.type === 'CLEAR_BETR_LINES') {
     handleClearBetrLines().then(() => sendResponse({ ok: true })).catch((e) => {
       console.error('[UFC] Clear Betr error:', e);
@@ -811,10 +814,11 @@ async function fetchFightDetails(url: string): Promise<Array<{
 }
 
 let _settleInProgress = false;
-async function fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; includeZeroResults?: boolean; recentOnly?: boolean }): Promise<{ settled: number; skipped: number; errors: string[]; purged?: number; stuck?: number }> {
+async function fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; includeZeroResults?: boolean; recentOnly?: boolean }): Promise<{ settled: number; skipped: number; errors: string[]; purged?: number; stuck?: number; busy?: true }> {
   if (_settleInProgress) {
     console.log('[UFC Settle] Already running — skipping concurrent call');
-    return { settled: 0, skipped: 0, errors: [] };
+    // 552c: say so, so a caller that needs the grades (Card week) waits and asks again.
+    return { settled: 0, skipped: 0, errors: [], busy: true };
   }
   _settleInProgress = true;
   try {
@@ -2184,15 +2188,16 @@ async function handleLinesCapturedInner(platform: string, data: any): Promise<vo
   }
 }
 
-async function handleClearLines(): Promise<void> {
-  store.pick6 = null;
-  store.underdog = null;
+async function handleClearLines(platforms?: string[]): Promise<void> {
+  // 552c: Card week names the books still holding the finished card, so a book
+  // that already posted the next card keeps it. No list clears all four.
+  const all = ['pick6', 'underdog', 'prizepicks', 'draftkings_sportsbook'] as const;
+  const which = platforms ? all.filter(p => platforms.includes(p)) : [...all];
   // Betr lines are manually entered — preserve them across clears.
   // They are cleared separately after settlement via handleClearBetrLines().
-  store.prizepicks = null;
-  store.draftkings_sportsbook = null;
+  for (const p of which) store[p] = null;
   autoScrapeInProgress = false; // allow a fresh auto-fetch immediately after clear
-  await StorageService.clearLines();
+  await StorageService.clearLines(which.map(p => `lines_${p}`));
 }
 
 /** Clear Betr lines only — called after event settlement. */

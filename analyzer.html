@@ -50752,6 +50752,65 @@ html:not(.is-phone-web) .dsn-group { border-left: 1px solid var(--border2); padd
 html:not(.is-phone-web) .dsn-group { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }
 html:not(.is-phone-web) .data-subnav { align-items: flex-start; }
 html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
+
+/* ── GLOW-UP 552c · Card week window ──────────────────────────────────────
+   The five weekly steps as glass rows: lit top edge, a heat stripe and a slim
+   tag per step. Gold runs and finishes a step, orange marks the one that
+   needs him, chrome blue is the route in the header. */
+.cardweek-modal-box { max-width: 560px; }
+.cw-route { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text2); }
+.cw-route b { color: var(--gold); font-weight: 700; }
+.cw-route s { text-decoration: none; color: var(--text3); margin: 0 4px; }
+.cw-route i { font-style: normal; font-weight: 700; color: var(--blue); }
+.cw-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.cw-step {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px;
+  padding: 10px 12px 10px 15px; border-radius: 8px;
+  background: linear-gradient(180deg, rgba(28,38,62,0.62), rgba(14,20,36,0.62));
+  border: 1px solid rgba(255,255,255,0.06);
+  transition: border-color 0.2s ease, opacity 0.2s ease;
+}
+.cw-step::before { content: ''; position: absolute; top: 0; left: 6%; right: 6%; height: 1px; background: linear-gradient(90deg, transparent, rgba(86,195,255,0.32), transparent); pointer-events: none; }
+.cw-step::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--border3); }
+.cw-num {
+  position: relative; width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+  color: var(--text2); border: 1px solid var(--border3);
+}
+.cw-txt { min-width: 0; }
+.cw-txt b { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
+.cw-txt span { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4; color: var(--text2); }
+.cw-tag {
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 0.12em;
+  text-decoration: none; padding: 2px 7px; border-radius: 4px; white-space: nowrap;
+  color: var(--text3); border: 1px solid var(--border2);
+}
+.cw-step[data-st="run"] { border-color: color-mix(in srgb, var(--gold) 38%, transparent); }
+.cw-step[data-st="run"]::after, .cw-step[data-st="done"]::after { background: linear-gradient(180deg, var(--gold), var(--gold2)); box-shadow: 0 0 10px rgba(248,198,74,0.45); }
+.cw-step[data-st="run"] .cw-num { color: var(--gold); border-color: var(--gold); }
+.cw-step[data-st="run"] .cw-num::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; box-shadow: 0 0 10px 2px rgba(248,198,74,0.55); animation: cwPulse 1.4s ease-in-out infinite; }
+.cw-step[data-st="run"] .cw-tag { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+.cw-step[data-st="done"] .cw-num { color: #1a1200; background: linear-gradient(180deg, var(--gold), var(--gold2)); border-color: transparent; box-shadow: 0 0 8px rgba(248,198,74,0.4); }
+.cw-step[data-st="done"] .cw-tag { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 35%, transparent); }
+.cw-step[data-st="stop"] { border-color: color-mix(in srgb, var(--orange) 45%, transparent); }
+.cw-step[data-st="stop"]::after { background: var(--orange); box-shadow: 0 0 10px rgba(255,138,61,0.5); }
+.cw-step[data-st="stop"] .cw-num { color: var(--orange); border-color: var(--orange); }
+.cw-step[data-st="stop"] .cw-tag { color: var(--orange); border-color: color-mix(in srgb, var(--orange) 50%, transparent); background: color-mix(in srgb, var(--orange) 10%, transparent); }
+.cw-step[data-st="hold"] { opacity: 0.55; }
+@keyframes cwPulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cw-step[data-st="run"] .cw-num::after { animation: none; } }
+.cw-foot { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.cw-msg { flex: 1; min-width: 0; font-size: 11px; line-height: 1.45; color: var(--text2); }
+.cw-run, .cw-archive {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+  padding: 7px 14px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+}
+.cw-run { color: #1a1200; border: none; background: linear-gradient(180deg, var(--gold), var(--gold2)); box-shadow: 0 0 14px rgba(248,198,74,0.28); }
+.cw-run:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+.cw-archive { color: var(--blue); background: color-mix(in srgb, var(--blue) 8%, transparent); border: 1px solid color-mix(in srgb, var(--blue) 40%, transparent); }
+.cw-archive[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -50802,6 +50861,9 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
         <span>⋯</span> More
       </button>
       <div class="header-overflow-panel" id="headerOverflowPanel" role="menu" hidden>
+        <button class="overflow-item" id="cardWeekBtn" title="After a card: backup, settle, learning cycle, clear lines, then predictions for the next card, in one go">
+          <span>🗓</span> Card week
+        </button>
         <button class="overflow-item" id="exportBtn" title="Export current leans to CSV">
           <span>📄</span> Export
         </button>
@@ -51144,6 +51206,25 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
       <button id="lineShopClose" class="modal-close-btn">✕ CLOSE</button>
     </div>
     <div id="lineShopContent" style="margin-top:16px;overflow-x:auto"></div>
+  </div>
+</div>
+
+<!-- GLOW-UP 552c — CARD WEEK -->
+<div id="cardWeekModal" class="modal-overlay is-hidden">
+  <div class="modal-box cardweek-modal-box">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">🗓 CARD WEEK</div>
+        <div class="modal-sub" id="cardWeekSub"></div>
+      </div>
+      <button id="cardWeekClose" class="modal-close-btn">✕ CLOSE</button>
+    </div>
+    <div id="cardWeekSteps" class="cw-steps"></div>
+    <div class="cw-foot">
+      <span class="cw-msg" id="cardWeekMsg"></span>
+      <button class="cw-archive" id="cardWeekArchiveBtn" type="button" hidden>OPEN ARCHIVE</button>
+      <button class="cw-run" id="cardWeekRunBtn" type="button">▶ RUN CARD WEEK</button>
+    </div>
   </div>
 </div>
 
