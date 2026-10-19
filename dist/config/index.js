@@ -817,13 +817,18 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      the opponent's absorbed rate 0.35 (was 50/50). Replayed on 10 cards against posted
 //      openers, held out a card at a time: SS MAE 8.68 -> 8.39 (all books, better on 9 of
 //      10 cards), DK 8.36 -> 8.15. Predicted lines only; leans and the engine unchanged.
-//  v67 (2026-10-19) Prop Line Predictor fight length: before DK's round props post, a
-//      Total Rounds price (DK's, else BetOnline's, which posts first; read by the content
-//      script on any BetOnline MMA page) sets the market expected minutes at the same
-//      0.75 weight, from a constant-finish-rate survival curve through the posted point.
-//      A total above 3 rounds marks the fight as 5 rounds. Not backtestable (no stored
-//      BetOnline history); fight_total_rounds_bol_v1 keeps each bout's first price for
-//      grading. (v66 is held by 550.)
+//  v67 (2026-10-19) Rounds and Prop Line Predictor fight length (carries 550's v66 rule;
+//      v66 itself went unused).
+//      Rounds: a non-main-event fight is 5R when any book posts a fight-time line above 15
+//      for either fighter (a 3R fight cannot pass 15 minutes), or when a Total Rounds line
+//      above 3 posts. UFC 333's co-main title fight (Yan vs. Dvalishvili, FT 22.5) had been
+//      run as 3R, which capped its expected minutes and every duration-adjusted read.
+//      Fight length: before DK's round props post, a Total Rounds price (DK's, else
+//      BetOnline's, which posts first; Generate Predictions opens BetOnline's MMA page in a
+//      background tab to read it) sets the market expected minutes at the same 0.75
+//      weight, from a constant-finish-rate survival curve through the posted point. Not
+//      backtestable (no stored BetOnline history); fight_total_rounds_bol_v1 keeps each
+//      bout's first price for grading.
 export const MODEL_VERSION = 67;
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */

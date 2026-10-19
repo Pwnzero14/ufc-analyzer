@@ -3671,7 +3671,18 @@ function getScheduledRoundsContext(
     return { rounds: 5, source: 'inferred_main_event' };
   }
 
-  // Non-main-event fights default to 3R. Don't trust scraped 5R — UFCStats
+  // MODEL v66 — a co-main title fight is 5R too. A 3R fight lasts at most 15
+  // minutes, so a fight-time line above 15 on any book for either fighter means
+  // the books are pricing five rounds (UFC 333: Yan vs. Dvalishvili posted FT
+  // 22.5 on Underdog while the board treated it as 3R).
+  const f = allFighters.find((x) => areSameFighter(x.name, fighterName));
+  const opp = f?.opponent ? allFighters.find((x) => areSameFighter(x.name, String(f.opponent))) : null;
+  const ftLines = [f, opp].flatMap((x) => (x ? [x.line_ud_ft, x.line_pp_ft, x.line_p6_ft, x.line_betr_ft, x.line_dk_ft] : []));
+  if (ftLines.some((v) => typeof v === 'number' && Number.isFinite(v) && v > 15)) {
+    return { rounds: 5, source: 'inferred_co_main' };
+  }
+
+  // Other non-main-event fights default to 3R. Don't trust scraped 5R — UFCStats
   // pre-fight pages don't reliably expose round counts.
   return { rounds: 3, source: 'card' };
   return { rounds: null, source: 'unknown' };
@@ -7953,7 +7964,8 @@ function marketExpectedFightMinutesFromLadder(name: string, schedRounds: number 
 
 // ── 551c · fight length from Total Rounds O/U alone ─────────────────────────
 // BetOnline posts every bout's Total Rounds price before DK opens its round props
-// (the content script stores it under fight_total_rounds_bol_v1). Each posted total
+// (Generate Predictions opens BetOnline in a background tab, and the content script
+// stores what it reads under fight_total_rounds_bol_v1). Each posted total
 // is one point on P(fight still going at N.5 × 5 minutes). Holding the finish rate
 // constant between points, and past the last one to the scheduled distance, the
 // expected length is the area under that curve. UFC 333: Yan vs. Dvalishvili
@@ -19423,6 +19435,14 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     return;
   }
 
+  // 551c — BetOnline posts every bout's Total Rounds price first. Read it in a
+  // background tab while the fighters load; building waits for it below.
+  const bolFetch = runtimeSendMessage<{ ok?: boolean; count?: number; matched?: number }>({
+    type: 'FETCH_BOL_TOTALS',
+    eventName: upcomingEventName,
+    pairs: upcomingCardPairs.map(p => ({ f1: p.f1, f2: p.f2 })),
+  });
+
   // Load every fighter up front, a few at a time (ufcstats-fetch caps the requests
   // in flight either way), then retry the ones that failed or came back with fight
   // pages missing. Building starts only once the data is as complete as it will get.
@@ -19455,6 +19475,10 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   }
   const stillFailed = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'failed');
   const stillPartial = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'partial');
+
+  setPredGenState('Reading BetOnline totals...');
+  const bolRes = await Promise.race([bolFetch, new Promise<null>(r => setTimeout(() => r(null), 60000))]);
+  debugLog(`Generate: BetOnline totals for ${bolRes?.matched ?? 0}/${upcomingCardPairs.length} bouts`);
 
   setPredGenState('Building predictions...');
 
