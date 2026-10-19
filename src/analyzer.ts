@@ -20882,12 +20882,9 @@ const RSB_PROP_TYPES: Record<string, string[]> = {
   ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'], kd: ['KD'], ko: ['KO'], sub: ['SUB'],
 };
 
-function ruleScoreboardHtml(
-  snapshots: Array<Record<string, any>>,
-  placed: Record<string, PlacedParlay[]>,
-  rowsForEvent: (key: string) => PropArchiveRecord[],
-  keyOf: (event: string) => string,
-): { html: string; summary: string } {
+/** The settled-leg grader the Rule Scoreboard and the Challengers board share:
+ *  `gradeLeg` is true/false for a settled leg and null for a push or no result. */
+function makeLegGrader(rowsForEvent: (key: string) => PropArchiveRecord[]) {
   const nowTs = Date.now();
   const norm = (n: unknown): string => normalizeName(String(n || ''))?.toLowerCase() || '';
   // The same grader dev/parlay_diag.js uses: the settled result for this fighter
@@ -20912,6 +20909,17 @@ function ruleScoreboardHtml(
     const d = rowsForEvent(ek).map(r => String(r.date || '').slice(0, 10)).filter(Boolean).sort().pop();
     return d || fallback.slice(0, 10);
   };
+  return { resultFor, gradeLeg, cardDate };
+}
+
+function ruleScoreboardHtml(
+  snapshots: Array<Record<string, any>>,
+  placed: Record<string, PlacedParlay[]>,
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+): { html: string; summary: string } {
+  const norm = (n: unknown): string => normalizeName(String(n || ''))?.toLowerCase() || '';
+  const { gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
 
   // One read per fighter and stat per card: the newest snapshot that has it.
   type StatLean = { ek: string; date: string; stat: string; version: number | null; rule: string | null; hit: boolean };
@@ -21062,6 +21070,231 @@ function ruleScoreboardHtml(
   return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
 }
 
+// ── GLOW-UP 552e · CHALLENGERS ───────────────────────────────────────────────
+// Ideas tested live before they can change a pick. Before each card, every call a
+// challenger would make is saved next to what the live model says on the same
+// line, frozen on fight day with the engine's live log, and the Archive grades it
+// once the card settles. Only cards logged after an idea was added count, so the
+// record runs forward and is never a replay fitted to the cards it came from.
+// Display only: a challenger that wins becomes a model change on Abdi's word.
+//
+// The head-to-head counts the legs where the challenger and the live model differ
+// (the live lean on the other side, or no lean there at all): where they agree,
+// switching changes nothing. WINNING and LOSING need at least 12 such legs and a
+// hit rate that a coin would not reach 9 times in 10 (one-sided z of 1.28).
+const SHADOW_LOG_KEY = 'shadow_calls_v1';
+type ShadowSide = 'over' | 'under';
+type ShadowStat = 'fp' | 'ss' | 'td';
+type ShadowCall = { k: string; id: string; event: string; ek: string; cardTs: number; fighter: string; stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null; at: number };
+type ShadowDraft = { stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null };
+interface ShadowChallengerSpec {
+  id: string;
+  tag: string;
+  title: string;
+  what: string;
+  /** Hit % of the challenger's side in the record that suggested it. */
+  built: number;
+  builtNote: string;
+  calls: (f: AnalyzerFighter, opp: AnalyzerFighter | null) => ShadowDraft[];
+}
+const SHADOW_MIN_LEGS = 12;
+
+function shadowSide(l: LeanResult | null | undefined): ShadowSide | null {
+  return l && (l.lean === 'over' || l.lean === 'under') ? l.lean : null;
+}
+/** The line a stat's lean was made at and a book posting it. SS and TD leans carry
+ *  their own line (TD keeps the best of the posted lines); FP uses the active one. */
+function shadowLeanLeg(f: AnalyzerFighter, stat: ShadowStat): { line: number; book: string } | null {
+  const entries = getSourceLineEntries(f, stat);
+  const active = getSourceActivePlatformKey(f, stat);
+  const own = Number(leanForStat(f, stat)?.line);
+  const line = stat !== 'fp' && entries.some(e => e.value === own) ? own : getSourceActiveLine(f, stat);
+  if (line == null || !Number.isFinite(line)) return null;
+  const at = entries.filter(e => e.value === line);
+  return { line, book: (at.find(e => e.platform === active) ?? at[0])?.platform ?? active ?? '' };
+}
+
+const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
+  { id: 'td-dk05', tag: 'TD', title: 'TD 1.5 under when DK posts 0.5',
+    what: 'When DraftKings posts only 0.5 takedowns, take the under at 1.5 on Underdog or PrizePicks',
+    built: 91, builtNote: '21 of 23 fighters went under 1.5 on 11 cards; 10 of 10 on books that take the under',
+    calls: (f, opp) => {
+      if (!(Math.abs(Number(f.line_dk_td) - 0.5) < 1e-9)) return [];
+      const book = Number(f.line_ud_td) === 1.5 ? 'underdog' : Number(f.line_pp_td) === 1.5 ? 'prizepicks' : null;
+      if (!book) return [];
+      // The live TD lean is the best of the posted lines, often DK's 0.5; ask it the 1.5 question too.
+      const live = Number(f.lean_td?.line) === 1.5
+        ? f.lean_td ?? null
+        : calcTDLean(f.name, f.db, 1.5, opp?.db ?? null, f.line_dk_td ?? null, getSourceLineEntries(f, 'td').map(e => e.value), f.moneyline ?? null);
+      return [{ stat: 'td', book, line: 1.5, side: 'under', live: shadowSide(live), conf: live?.conf ?? null }];
+    } },
+  { id: 'fp-fav-over', tag: 'FP', title: 'Strong FP overs on favourites → under',
+    what: 'An FP over at 62+ confidence on a −120 to −249 favourite is called under',
+    built: 75, builtNote: 'those overs hit 2 of 8 over 11 cards, so the under went 6 of 8',
+    calls: (f) => {
+      const l = f.lean, ml = Number(f.moneyline);
+      if (shadowSide(l) !== 'over' || (l.conf || 0) < 62 || l.rule || !(ml <= -120 && ml >= -249)) return [];
+      const leg = shadowLeanLeg(f, 'fp');
+      return leg ? [{ stat: 'fp', ...leg, side: 'under', live: 'over', conf: l.conf || 0 }] : [];
+    } },
+  { id: 'weak-over', tag: 'ALL', title: 'Weak overs → under',
+    what: 'An FP, SS or TD over below 62 confidence that no shipped rule flipped is called under',
+    built: 56, builtNote: 'board overs below 62 hit 44% over 11 cards; unders below 62 hit 60%',
+    calls: (f) => (['fp', 'ss', 'td'] as const).flatMap((stat): ShadowDraft[] => {
+      const l = leanForStat(f, stat);
+      if (!l || shadowSide(l) !== 'over' || (l.conf || 0) >= 62 || l.rule) return [];
+      const leg = shadowLeanLeg(f, stat);
+      return leg ? [{ stat, ...leg, side: 'under', live: 'over', conf: l.conf || 0 }] : [];
+    }) },
+];
+
+async function persistShadowCalls(fighters: AnalyzerFighter[]): Promise<void> {
+  try {
+    const cardTs = upcomingEventTs;
+    const event = (upcomingEventName || '').trim();
+    if (!fighters.length || !event || !Number.isFinite(cardTs) || cardTs <= 0 || Date.now() > cardTs + PE_LIVE_FREEZE_MS) return;
+    const ek = cardWeekKey(event);
+    const now = Date.now();
+    const fresh = new Map<string, ShadowCall>();
+    for (const f of fighters) {
+      if (!isUpcomingCardFighter(f.name) || !f.db?.loaded) continue;
+      const opp = opponentEntryOf(f);
+      const fk = (normalizeName(f.name) || f.name).toLowerCase();
+      for (const spec of SHADOW_CHALLENGERS) {
+        let drafts: ShadowDraft[] = [];
+        try { drafts = spec.calls(f, opp); } catch { drafts = []; }
+        for (const d of drafts) {
+          if (!Number.isFinite(d.line)) continue;
+          const k = `${spec.id}|${ek}|${fk}|${d.stat}`;
+          fresh.set(k, { k, id: spec.id, event, ek, cardTs, fighter: f.name, ...d, conf: d.conf == null ? null : Math.round(d.conf), at: now });
+        }
+      }
+    }
+    // A read with nothing in it (lines still loading) never wipes the card's calls.
+    if (!fresh.size) return;
+    const payload = await storageGet<Record<string, unknown>>([SHADOW_LOG_KEY]);
+    const cur = Array.isArray(payload[SHADOW_LOG_KEY]) ? (payload[SHADOW_LOG_KEY] as ShadowCall[]) : [];
+    const sig = (rows: Iterable<ShadowCall>): string => [...rows].map(r => `${r.k}|${r.book}|${r.line}|${r.side}|${r.live}|${r.conf}`).sort().join('\n');
+    if (sig(cur.filter(r => r.ek === ek)) === sig(fresh.values())) return;
+    // The card's newest read replaces the earlier one, so a call that stops firing
+    // before the freeze (its line moved) drops out.
+    const merged = [...fresh.values(), ...cur.filter(r => r.ek !== ek)].sort((a, b) => b.cardTs - a.cardTs || a.k.localeCompare(b.k)).slice(0, 4000);
+    await storageSet({ [SHADOW_LOG_KEY]: merged });
+  } catch (e) {
+    debugLog(`challenger log save failed: ${(e as Error).message}`);
+  }
+}
+
+function challengersHtml(
+  log: ShadowCall[],
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+): { html: string; summary: string } {
+  const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
+  const pct = (h: number, n: number): number => (n ? Math.round(h / n * 100) : 0);
+  const cardLabel = (ts: number): string => (Number.isFinite(ts) && ts > 0
+    ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
+    : '—');
+  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', td: 'TD' };
+  const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
+
+  let winning = 0, losing = 0, close = 0, early = 0, logged = 0;
+  const pendingCards = new Set<string>();
+  const gradedCards = new Set<string>();
+  const cards = SHADOW_CHALLENGERS.map((spec) => {
+    type Leg = { c: ShadowCall; ek: string; hit: boolean; differs: boolean };
+    const legs: Leg[] = [];
+    const pending: ShadowCall[] = [];
+    for (const c of log) {
+      if (c?.id !== spec.id) continue;
+      const ek = keyOf(String(c.event || '')) || c.ek;
+      if (resultFor(ek, c.fighter, c.stat, c.book) == null) {
+        // Still no result three days after the card: a scratch or a void, not a call.
+        if (Date.now() > (Number(c.cardTs) || 0) + 3 * 86400000) continue;
+        pending.push(c); pendingCards.add(ek); continue;
+      }
+      const hit = gradeLeg(ek, c.fighter, c.stat, c.book, c.side, Number(c.line));
+      if (hit == null) continue; // push
+      legs.push({ c, ek, hit, differs: c.live !== c.side });
+      gradedCards.add(ek);
+    }
+    const diff = legs.filter(l => l.differs);
+    const D = diff.length, W = diff.filter(l => l.hit).length;
+    const agreed = legs.length - D;
+    const z = D ? (W - D / 2) / Math.sqrt(D / 4) : 0;
+    const status = !legs.length ? (pending.length ? 'logged' : 'wait')
+      : D < SHADOW_MIN_LEGS ? 'early'
+      : z >= 1.28 ? 'on' : z <= -1.28 ? 'fail' : 'behind';
+    if (status === 'on') winning++; else if (status === 'fail') losing++; else if (status === 'behind') close++; else if (status === 'early') early++; else logged++;
+    const statusLabel = ({ wait: 'WAITING', logged: 'LOGGED', early: 'EARLY', on: 'WINNING', behind: 'TOO CLOSE', fail: 'LOSING' } as Record<string, string>)[status];
+    const pendCard = pending.length ? cardLabel(Math.max(...pending.map(c => Number(c.cardTs) || 0))) : '';
+    const verdict = status === 'wait'
+      ? 'Logs its first calls before the next card.'
+      : status === 'logged'
+        ? `${pending.length} call${pending.length === 1 ? '' : 's'} logged for the ${pendCard} card; graded once it settles.`
+        : status === 'early'
+          ? `Too few legs to call yet: ${D} of ${SHADOW_MIN_LEGS} where it differs from the live lean.`
+          : status === 'on'
+            ? 'Beating the live lean by more than luck. Ready to offer as a model change.'
+            : status === 'fail'
+              ? 'Losing to the live lean. Drop it.'
+              : 'Too close to call. Keep testing.';
+    const big = D
+      ? `<b>${pct(W, D)}<i>%</i></b><em>${W} of ${D} legs hit where it differs from the live lean${D - W ? ` · the live lean would have hit ${D - W}` : ''}</em>`
+      : `<b class="is-none">--<i>%</i></b><em>no settled legs where it differs from the live lean yet</em>`;
+    const meter = `<div class="rsb-meter" title="0 to 100%. Gold tick: its record before it was added (${spec.built}%). White tick: the 50% line where the live lean wins as often.">
+        <div class="rsb-track"><i style="width:${D ? pct(W, D) : 0}%"></i></div>
+        <span class="rsb-tick is-floor" style="left:50%"><em>LIVE 50</em></span>
+        <span class="rsb-tick is-promise" style="left:${spec.built}%"><em>${spec.built}</em></span>
+      </div>`;
+    const H = legs.filter(l => l.hit).length;
+    const byStat = spec.id === 'weak-over' && legs.length
+      ? ` · ${(['fp', 'ss', 'td'] as const).map(st => { const s = legs.filter(l => l.c.stat === st); return s.length ? `${STAT_LABEL[st]} ${s.filter(l => l.hit).length}/${s.length}` : ''; }).filter(Boolean).join(' · ')}`
+      : '';
+    const callsRow = `<div class="rsb-row" title="Every call it made on a settled card, including the ones where the live lean already said the same.">
+        <span class="rsb-k">ALL CALLS</span>
+        <span class="rsb-v">${legs.length ? `<b class="is-live">${pct(H, legs.length)}%</b> <em>${H}/${legs.length}</em>` : '—'}${agreed ? ` · ${agreed} agreed with the live lean` : ''}</span>
+        <span class="rsb-note">${pending.length ? `${pending.length} waiting on ${pendCard}` : 'none waiting'}${byStat}</span>
+      </div>`;
+
+    const perCard = new Map<string, { ts: number; legs: Leg[] }>();
+    for (const l of diff) (perCard.get(l.ek) || perCard.set(l.ek, { ts: Number(l.c.cardTs) || 0, legs: [] }).get(l.ek)!).legs.push(l);
+    const chips = [...perCard.values()].sort((a, b) => a.ts - b.ts).slice(-5).map(c => {
+      const h = c.legs.filter(l => l.hit).length;
+      const dots = c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}" title="${ctEsc(callLabel(l.c))}: ${l.hit ? 'hit' : 'missed'}"></i>`).join('') + (c.legs.length > 14 ? `<s>+${c.legs.length - 14}</s>` : '');
+      const p = pct(h, c.legs.length);
+      return `<span class="rsb-card-chip ${p >= 60 ? 'is-on' : p > 45 ? 'is-mid' : 'is-low'}" title="${cardLabel(c.ts)}: ${h} of ${c.legs.length} hit where it differs from the live lean"><b>${cardLabel(c.ts)}</b><span class="rsb-dots">${dots}</span><em>${h}/${c.legs.length}</em></span>`;
+    });
+    if (pending.length) {
+      const dots = pending.slice(0, 14).map(c => `<i class="is-pend" title="${ctEsc(callLabel(c))}"></i>`).join('') + (pending.length > 14 ? `<s>+${pending.length - 14}</s>` : '');
+      chips.push(`<span class="rsb-card-chip is-pend" title="${pending.length} calls logged for the ${pendCard} card, waiting for results"><b>${pendCard}</b><span class="rsb-dots">${dots}</span><em>LOGGED</em></span>`);
+    }
+    const strip = chips.length ? chips.join('') : '<span class="rsb-card-empty">Card by card, once its calls settle</span>';
+
+    return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status}">
+        <div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">${statusLabel}</span></div>
+        <div class="rsb-what">${spec.what}.</div>
+        <div class="rsb-main"><div class="rsb-big">${big}</div>${meter}</div>
+        <div class="rsb-rows">
+          <div class="rsb-row"><span class="rsb-k">BUILT ON</span><span class="rsb-v"><b class="is-gold">${spec.built}%</b></span><span class="rsb-note">${spec.builtNote}</span></div>
+          ${callsRow}
+        </div>
+        <div class="rsb-strip">${strip}</div>
+        <div class="rsb-verdict">${verdict}</div>
+      </div>`;
+  });
+
+  const n = SHADOW_CHALLENGERS.length;
+  const summary = winning + losing + close + early === 0
+    ? `${n} challengers · ${pendingCards.size ? `calls logged for ${pendingCards.size} card${pendingCards.size === 1 ? '' : 's'}, waiting for results` : 'logging before the next card'}`
+    : [winning && `${winning} winning`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
+  const html = `<div class="rsb">
+      <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean.</span></div>
+      <div class="rsb-grid">${cards.join('')}</div>
+    </div>`;
+  return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
+}
+
 async function renderArchivePanel(container: HTMLElement): Promise<void> {
   container.innerHTML = loadingSkeleton('Loading prop archive…');
   // PERF laps — window.__archivePerf after a render says where the skeleton time went.
@@ -21089,7 +21322,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // second render. The later load stays (it also drives the auto-correct and
   // the market shift); a second read of storage is cheap.
   const [result, linesPayload, predsEarly] = await Promise.all([
-    storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY]),
+    storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY]),
     storageGet<Record<string, unknown>>(STORAGE_LINE_KEYS as unknown as string[]),
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
   ]);
@@ -23055,6 +23288,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
     return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey);
+  })();
+  // GLOW-UP 552e — ideas tested live, next to the shipped rules.
+  const challengerBoard = (() => {
+    try {
+      const log = Array.isArray(result[SHADOW_LOG_KEY]) ? (result[SHADOW_LOG_KEY] as ShadowCall[]) : [];
+      return challengersHtml(log, rowsForEvent, eventDedupeKey);
+    } catch { return { html: '', summary: '' }; }
   })();
 
   // Returns { hits, total } for AI picks in a snapshot cross-referenced against archive rows for the same event.
@@ -25454,6 +25694,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
+    ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
     ${cSec('events', '', '', 'Per-Event Results', `${resolvedRows.length} resolved`, eventHtml, 'margin-bottom:12px')}
@@ -36088,6 +36329,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
   renderLineMovementSummary();
   void persistAiLeanSnapshot(allFighters);
   void persistPeLiveLog(allFighters);
+  void persistShadowCalls(allFighters);
   void fetchAllFighterNews();
 }
 
