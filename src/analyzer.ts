@@ -21196,6 +21196,7 @@ function challengersHtml(
     ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
     : '—');
   const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', td: 'TD' };
+  const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
 
   let winning = 0, losing = 0, close = 0, early = 0, logged = 0;
   const pendingCards = new Set<string>();
@@ -21260,12 +21261,12 @@ function challengersHtml(
     for (const l of diff) (perCard.get(l.ek) || perCard.set(l.ek, { ts: Number(l.c.cardTs) || 0, legs: [] }).get(l.ek)!).legs.push(l);
     const chips = [...perCard.values()].sort((a, b) => a.ts - b.ts).slice(-5).map(c => {
       const h = c.legs.filter(l => l.hit).length;
-      const dots = c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('') + (c.legs.length > 14 ? `<s>+${c.legs.length - 14}</s>` : '');
+      const dots = c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}" title="${ctEsc(callLabel(l.c))}: ${l.hit ? 'hit' : 'missed'}"></i>`).join('') + (c.legs.length > 14 ? `<s>+${c.legs.length - 14}</s>` : '');
       const p = pct(h, c.legs.length);
       return `<span class="rsb-card-chip ${p >= 60 ? 'is-on' : p > 45 ? 'is-mid' : 'is-low'}" title="${cardLabel(c.ts)}: ${h} of ${c.legs.length} hit where it differs from the live lean"><b>${cardLabel(c.ts)}</b><span class="rsb-dots">${dots}</span><em>${h}/${c.legs.length}</em></span>`;
     });
     if (pending.length) {
-      const dots = pending.slice(0, 14).map(() => '<i class="is-pend"></i>').join('') + (pending.length > 14 ? `<s>+${pending.length - 14}</s>` : '');
+      const dots = pending.slice(0, 14).map(c => `<i class="is-pend" title="${ctEsc(callLabel(c))}"></i>`).join('') + (pending.length > 14 ? `<s>+${pending.length - 14}</s>` : '');
       chips.push(`<span class="rsb-card-chip is-pend" title="${pending.length} calls logged for the ${pendCard} card, waiting for results"><b>${pendCard}</b><span class="rsb-dots">${dots}</span><em>LOGGED</em></span>`);
     }
     const strip = chips.length ? chips.join('') : '<span class="rsb-card-empty">Card by card, once its calls settle</span>';
