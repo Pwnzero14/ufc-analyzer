@@ -50727,6 +50727,21 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 }
 .ssc-row > .pos { border: 1px solid rgba(32,223,143,0.45); background: rgba(32,223,143,0.09); text-shadow: 0 0 8px rgba(32,223,143,0.45); }
 .ssc-row > .neg { border: 1px solid rgba(255,91,120,0.45); background: rgba(255,91,120,0.09); }
+
+/* GLOW-UP 549 · Archive tab row wraps on the laptop.
+   The rail scrolled sideways inside one line, but a mouse wheel scrolls the
+   page, not the rail, and its 4px scrollbar was easy to miss, so once 544g and
+   546d added tabs, MY BETS and everything after it sat past the edge. Groups now
+   wrap onto a second row as whole groups, in the same order, so every tab is
+   always on screen. The phone keeps its swipe row (web/phone.css). */
+html:not(.is-phone-web) .dsn-rail { flex-wrap: wrap; overflow: visible; row-gap: 6px; }
+/* Every group carries the divider and the rail starts 15px left of its box with
+   that strip clipped, so the group opening each row shows no stray divider. */
+html:not(.is-phone-web) .dsn-rail { margin-left: -15px; clip-path: inset(-8px -8px -8px 15px); }
+html:not(.is-phone-web) .dsn-group { border-left: 1px solid var(--border2); padding-left: 14px; }
+html:not(.is-phone-web) .dsn-group { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }
+html:not(.is-phone-web) .data-subnav { align-items: flex-start; }
+html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
 </style>
 </head>
 <body>
