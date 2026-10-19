@@ -41949,6 +41949,8 @@ function cardWeekOnRoster(c, name) {
 }
 function cardWeekAgo(ts) {
     const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+    if (m < 1)
+        return 'just now';
     if (m < 60)
         return `${m}m ago`;
     const h = Math.round(m / 60);
