@@ -21102,6 +21102,33 @@ function checkRuleSwitches(
   })();
   return _ruleSwitchRun;
 }
+function ruleSwitchEventKey(name: string): string {
+  const m = name.match(/:\s*(.+?)\s+vs\.?\s+(.+)/i);
+  if (!m) return name.toLowerCase().trim();
+  const a = m[1].trim().split(/\s+/).pop()!.toLowerCase();
+  const b = m[2].trim().split(/\s+/).pop()!.toLowerCase();
+  return [a, b].sort().join('|');
+}
+let _ruleSwitchRecheckTimer: ReturnType<typeof setTimeout> | null = null;
+/** Re-checks the switch on a fresh read of the settled record, for a settle that
+ *  lands while the Archive is closed (initRecalibrationMap checks only once per
+ *  page). A burst of settle messages collapses into one read. */
+function recheckRuleSwitchesSoon(): void {
+  if (_ruleSwitchRecheckTimer) clearTimeout(_ruleSwitchRecheckTimer);
+  _ruleSwitchRecheckTimer = setTimeout(() => {
+    _ruleSwitchRecheckTimer = null;
+    void (async () => {
+      try {
+        if (_ruleSwitchRun) await _ruleSwitchRun; // a check already running read the record before this settle
+        const p = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_AI_LEAN_SNAPSHOT_KEY]);
+        const rows = Array.isArray(p[STORAGE_PROP_ARCHIVE_KEY]) ? (p[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
+        const snaps = Array.isArray(p[STORAGE_AI_LEAN_SNAPSHOT_KEY]) ? (p[STORAGE_AI_LEAN_SNAPSHOT_KEY] as Array<Record<string, any>>) : [];
+        if (!rows.length || !snaps.length) return;
+        await checkRuleSwitches(snaps, makeRowsByEvent(rows, ruleSwitchEventKey), ruleSwitchEventKey);
+      } catch { /* the next page load re-checks */ }
+    })();
+  }, 2000);
+}
 
 function ruleScoreboardHtml(
   snapshots: Array<Record<string, any>>,
@@ -36531,7 +36558,8 @@ async function initRecalibrationMap(): Promise<void> {
       ? (aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY] as any[]) : [];
 
     if (!allRows.length || !aiSnapshots.length) return;
-    // 552f — the rule switch reads the same settled record, once per page load.
+    // 552f — the rule switch reads the same settled record, once per page load
+    // (a later settle re-checks it from the ARCHIVE_SETTLED message).
     void checkRuleSwitches(aiSnapshots, rowsForEvent, eventDedupeKey);
 
     const londonTs = Date.parse(UFC_LONDON_CUTOFF_ISO);
@@ -37386,6 +37414,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
       _confidenceMemoryCache = null;
       const settled = (msg as any).settled ?? 0;
       showToast(`✓ Archive settled: ${settled} result${settled !== 1 ? 's' : ''} updated`);
+      // 552f — the open Archive re-checks the rule switch as it renders; anywhere else, check here.
+      if (currentView !== 'archive') recheckRuleSwitchesSoon();
       // If archive or calibration panel is open, re-render it
       if (currentView === 'archive' || currentView === 'calibration') {
         const container = document.getElementById('cardContainer');
