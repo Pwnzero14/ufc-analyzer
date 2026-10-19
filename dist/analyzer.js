@@ -9033,13 +9033,13 @@ function calcFTLean(name, db, line_ft, oppDB, dkLine, availableLines = [], money
     }
     if (!db || !db.loaded)
         return null;
-    // MODEL v70 (555) — project each past fight onto THIS fight's length. A fight that
-    // went the distance was never stopped, so in a 5R fight a 3R decision would have
-    // run on toward 25m (88% of 3R distances make it through rounds 4-5); a finish
-    // keeps its time; a 5R war is capped at 15m in a 3R fight. The old read averaged
-    // raw minutes, so a decision fighter in a main event averaged ~15m against a 24.99
-    // line and leaned under whenever a fight-time line sat near the distance (5R lines:
-    // 54/59 unders, 42% right; the books went over 53%).
+    // MODEL v70 (555) — read past fights against THIS fight's length. A finish keeps its
+    // time; a 5R war is capped at 15m in a 3R fight. In a 5R fight a past fight that went
+    // the distance counts as lasting to the end of its own rounds, and whether this fight
+    // gets through rounds 4-5 comes from each fighter's OWN 5-round record (fights that
+    // reached round 4), not from 3-round decisions. The old read averaged raw minutes,
+    // so a decision fighter in a main event averaged ~15m against a 24.99 line and leaned
+    // under whenever a line sat near the distance (5R lines: 54/59 unders, 42% right).
     const mins = history.map(h => (Number(h.timeSecs) / 60));
     const maxMins = schedRounds != null ? schedRounds * 5 : null;
     const isDistance = (h) => {
@@ -9048,42 +9048,46 @@ function calcFTLean(name, db, line_ft, oppDB, dkLine, availableLines = [], money
         const m = Number(h.timeSecs) / 60;
         return Math.abs(m - 15) < 0.05 || Math.abs(m - 25) < 0.05;
     };
-    const projMins = history.map(h => {
-        const m = Number(h.timeSecs) / 60;
-        if (maxMins == null)
-            return m;
-        return isDistance(h) ? maxMins : Math.min(m, maxMins);
-    });
-    const rawAvgFT = mins.reduce((s, v) => s + v, 0) / mins.length;
-    const avgFT = projMins.reduce((s, v) => s + v, 0) / projMins.length;
+    const cappedMins = maxMins != null ? mins.map(v => Math.min(v, maxMins)) : mins;
+    const avgFT = cappedMins.reduce((s, v) => s + v, 0) / cappedMins.length;
     const reasons = [];
     let score = 0;
-    if (maxMins != null && Math.abs(rawAvgFT - avgFT) > 0.3) {
-        reasons.push({ icon: 'neu', text: `${schedRounds}-round fight: past decisions count as the full ${maxMins}m (raw avg ${rawAvgFT.toFixed(1)}m → ${avgFT.toFixed(1)}m)` });
-    }
-    // Fight-level chance of passing the line, from BOTH fighters: a fight only goes
-    // long if neither side finishes it. Weighted hits per past fight: a finish counts
-    // if it came after the line; a distance fight counts if this fight's distance is
-    // past the line (0.88 when it was a shorter-distance decision projected forward).
-    const passWeight = (h) => {
-        const m = Number(h.timeSecs) / 60;
-        if (!isDistance(h) || maxMins == null)
-            return m > line_ft ? 1 : 0;
-        if (maxMins <= line_ft)
-            return 0;
-        return m < maxMins - 0.05 && m <= line_ft ? 0.88 : 1;
+    const fiveRoundRead = schedRounds === 5 && line_ft >= 15;
+    const fiveRoundRecord = (rows) => {
+        const late = rows.filter(h => Number(h.timeSecs) / 60 > 15.01);
+        return { late: late.length, dist: late.filter(isDistance).length };
     };
-    const passRate = (rows) => (rows.reduce((s, h) => s + passWeight(h), 0) + 2) / (rows.length + 4);
+    const passRate = (rows) => {
+        if (fiveRoundRead) {
+            const reach = (rows.filter(h => isDistance(h) || Number(h.timeSecs) / 60 >= 14.95).length + 2) / (rows.length + 4);
+            const r5 = fiveRoundRecord(rows);
+            const goesOn = (r5.dist + 0.78 * 3) / (r5.late + 3);
+            return reach * (goesOn + (1 - goesOn) * Math.max(0, (25 - line_ft) / 10));
+        }
+        const hits = rows.reduce((s, h) => {
+            const m = Number(h.timeSecs) / 60;
+            if (isDistance(h) && maxMins != null)
+                return s + (Math.min(m, maxMins) > line_ft || maxMins > line_ft && m >= maxMins - 0.05 ? 1 : 0);
+            return s + (m > line_ft ? 1 : 0);
+        }, 0);
+        return (hits + 2) / (rows.length + 4);
+    };
     const ownPass = passRate(history);
     const oppHistory = (oppDB?.loaded ? oppDB.history || [] : []).filter(h => Number.isFinite(Number(h.timeSecs)) && Number(h.timeSecs) > 0);
     const oppPass = oppHistory.length >= 3 ? passRate(oppHistory) : null;
     const fightPass = oppPass != null ? (ownPass + oppPass) / 2 : ownPass;
-    const ownDist = history.filter(isDistance).length;
-    const oppDist = oppHistory.filter(isDistance).length;
+    const lastName = (n) => n.split(' ').pop();
+    const recordText = (n, rows) => {
+        if (fiveRoundRead) {
+            const r5 = fiveRoundRecord(rows);
+            return `${lastName(n)} ${r5.dist}/${r5.late} 5-round fights went 25m`;
+        }
+        return `${lastName(n)} ${rows.filter(isDistance).length}/${rows.length} went the distance`;
+    };
     score += (fightPass - 0.5) * 8;
     reasons.push({
         icon: fightPass > 0.56 ? 'pos' : fightPass < 0.44 ? 'neg' : 'neu',
-        text: `${Math.round(fightPass * 100)}% chance this fight passes ${line_ft}m — ${ownDist}/${history.length} of ${name.split(' ').pop()}'s fights went the distance${oppPass != null ? `, ${oppDist}/${oppHistory.length} of the opponent's` : ''}`,
+        text: `${Math.round(fightPass * 100)}% chance this fight passes ${line_ft}m — ${recordText(name, history)}${oppPass != null ? `, ${recordText(String(allFighters.find(x => areSameFighter(x.name, name))?.opponent || 'opponent'), oppHistory)}` : ''}`,
     });
     // Mid-fight lines: the projected average still informs how deep the fight runs.
     // Lines in the final round are a "goes the distance" question, which the chance
@@ -9099,10 +9103,32 @@ function calcFTLean(name, db, line_ft, oppDB, dkLine, availableLines = [], money
     const allHist = db.history || [];
     const lossesWithMethod = allHist.filter(h => h.result === 'loss' && h.method);
     if (lossesWithMethod.length >= 2) {
-        const koLosses = lossesWithMethod.filter(h => /KO|TKO/i.test(h.method || '')).length;
-        if (koLosses >= Math.ceil(lossesWithMethod.length * 0.5)) {
+        // 555b: a KO loss taken within 6 months of an earlier KO loss says more about the
+        // quick turnaround than the chin (Volkanovski: KO'd by Islam, then by Topuria four
+        // months later), so it doesn't count toward the chin read.
+        const isKoLoss = (h) => h.result === 'loss' && /KO|TKO/i.test(h.method || '');
+        const dayOf = (h) => Date.parse(String(h.date || ''));
+        const quickTurnaround = (h) => {
+            const t = dayOf(h);
+            return Number.isFinite(t) && allHist.some(p => isKoLoss(p) && Number.isFinite(dayOf(p)) && dayOf(p) < t && t - dayOf(p) < 183 * 86400000);
+        };
+        const koAll = lossesWithMethod.filter(isKoLoss);
+        const koLosses = koAll.filter(h => !quickTurnaround(h)).length;
+        const skipped = koAll.length - koLosses;
+        // A chin only matters against someone who can finish: past KO losses to proven
+        // finishers say little when this opponent wins on decisions (finish rate under 35%).
+        const oppWins = (oppDB?.loaded ? oppDB.history || [] : []).filter(h => h.result === 'win' && h.method);
+        const oppFinishWins = oppWins.filter(h => isFinish(h.method)).length;
+        const oppNotFinisher = oppWins.length >= 3 && oppFinishWins / oppWins.length < 0.35;
+        if (koLosses >= Math.ceil(lossesWithMethod.length * 0.5) && oppNotFinisher) {
+            reasons.push({ icon: 'neu', text: `${koLosses}/${lossesWithMethod.length} losses by KO/TKO, but this opponent finished only ${oppFinishWins}/${oppWins.length} wins — chin not counted` });
+        }
+        else if (koLosses >= Math.ceil(lossesWithMethod.length * 0.5)) {
             score -= 0.7;
             reasons.push({ icon: 'neg', text: `KO/TKO stoppage vulnerability (${koLosses}/${lossesWithMethod.length} losses by stoppage) — opponent may end it early` });
+        }
+        else if (skipped > 0 && koAll.length >= Math.ceil(lossesWithMethod.length * 0.5)) {
+            reasons.push({ icon: 'neu', text: `${skipped} KO loss${skipped > 1 ? 'es' : ''} came within 6 months of an earlier KO loss — not counted as a chin problem` });
         }
     }
     // Opponent KO threat compounds the chin concern
