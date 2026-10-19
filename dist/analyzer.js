@@ -13591,6 +13591,18 @@ function renderBestPicks(container, renderSeq = 0) {
                 const vintageChip = (bpVin && vintageIsMaterial(bpVin))
                     ? `<span class="bp-vintage ${bpVin.gain > 0 ? 'pos' : 'neg'}" title="Opened ${bpVin.open}, now ${line} — moved ${Math.abs(bpVin.delta).toFixed(1)} ${bpVin.delta > 0 ? 'up' : 'down'}, which makes this ${(el.lean || '').toUpperCase()} ${bpVin.gain > 0 ? 'CHEAPER than it opened — you are getting a better number than the market first offered' : 'MORE EXPENSIVE than it opened — the move has already gone, and you are paying up for it'}. This is the mechanical price effect only; whether the money moving that way AGREES with you is what the RLM tag answers, and the two can legitimately disagree.">${bpVin.delta > 0 ? '↑' : '↓'} <b>${bpVin.open}</b>→${line}</span>`
                     : '';
+                const bpTiming = betTimingFor(el._source, clipBook, el.lean, bpVin);
+                const timingChip = bpTiming
+                    ? (() => {
+                        const d = bpTiming.drift, moved = d.up + d.down;
+                        const share = Math.round(100 * (bpTiming.rising ? d.up : d.down) / moved);
+                        const statLbl = EFFECTIVE_LEAN_STAT_LABEL[el._source || 'fp'] || String(el._source || '').toUpperCase();
+                        const why = `${statLbl} lines at ${LEAN_BOOK_LABEL[clipBook] || clipBook} moved ${bpTiming.rising ? 'up' : 'down'} on ${share}% of the ${moved} moves in your archive (${d.n} lines, average ${d.mean > 0 ? '+' : ''}${d.mean.toFixed(2)} from open to close)`;
+                        return bpTiming.tag === 'now'
+                            ? `<span class="bp-timing now" title="${why}, so this ${(el.lean || '').toUpperCase()} usually gets its best number early. On past cards, betting these at the open beat waiting by ~0.3 points a bet.">⏱ BET NOW</span>`
+                            : `<span class="bp-timing wait" title="${why}, so this ${(el.lean || '').toUpperCase()} usually gets a better number closer to the card. On past cards, waiting beat betting at the open by ~0.3 points a bet. The tag goes away once the line moves.">⏳ WAIT</span>`;
+                    })()
+                    : '';
                 // ── GLOW-UP 305 L2 · the price EV was actually computed from ───────────
                 // A `~` was the only mark separating an EV priced off a real posted number
                 // from one priced off an assumed -110, and it sat on the EV value where it
@@ -13786,7 +13798,7 @@ function renderBestPicks(container, renderSeq = 0) {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -18481,6 +18493,72 @@ function pickLineVintage(name, book, stat, current, lean) {
     if (delta == null)
         return null;
     return { open, delta, gain: lean === 'under' ? delta : -delta, stat };
+}
+// ── GLOW-UP 552b · bet-timing tag ───────────────────────────────────────────
+// Some books drift one way between open and close: on the 10-19 backup SS lines
+// rose on ~2 in 3 moves at PrizePicks, DK and Betr, and FT lines rose at Underdog
+// and fell at PrizePicks. A side the drift runs against gets its best number now;
+// a side the drift runs toward gets it by waiting. Fitted per stat and book from
+// the archive's openLine -> line on past cards. Held out a card at a time
+// (26 cards, 4,156 sides): following the tag got +0.29 points per bet and 2,083
+// hits vs 2,051 for doing the opposite, better on 18 cards, worse on 6. Display
+// only. Shown while the line still sits at its opening number.
+const DRIFT_MIN_MOVES = 40; // moved lines before a stat+book gets a tag
+const DRIFT_MIN_SHARE = 0.62; // share of moves in one direction
+const DRIFT_MIN_MEAN = 0.1; // mean move per posted line, same sign
+const DRIFT_STAT = { SS: 'ss', SS_R1: 'ss_r1', TD: 'td', Fantasy: 'fp', Fantasy_PP: 'fp', FightTime: 'ft', Control: 'ctrl', ctrl: 'ctrl' };
+const _lineDrift = new Map();
+let _lineDriftSig = '';
+function fitLineDrift(archiveRows) {
+    const sig = `${archiveRows.length}`;
+    if (sig === _lineDriftSig)
+        return;
+    _lineDriftSig = sig;
+    _lineDrift.clear();
+    const now = Date.now();
+    const sums = new Map();
+    for (const r of archiveRows) {
+        const stat = DRIFT_STAT[String(r.propType)];
+        const book = String(r.platform || '').toLowerCase();
+        const open = Number(r.openLine), close = Number(r.line);
+        if (!stat || !book || r.dismissed || r.openLine == null || r.line == null || !Number.isFinite(open) || !Number.isFinite(close))
+            continue;
+        const ts = Date.parse(r.date);
+        if (!Number.isFinite(ts) || ts > now)
+            continue; // the upcoming card's moves are still happening
+        const k = `${stat}|${book}`;
+        const a = sums.get(k) || { n: 0, up: 0, down: 0, mean: 0, sum: 0 };
+        a.n++;
+        a.sum += close - open;
+        if (close > open)
+            a.up++;
+        else if (close < open)
+            a.down++;
+        sums.set(k, a);
+    }
+    for (const [k, a] of sums)
+        _lineDrift.set(k, { n: a.n, up: a.up, down: a.down, mean: a.sum / a.n });
+}
+/** 'now' when this stat's lines at this book usually move against the side, 'wait'
+ *  when they usually move toward it; null when the book has no steady drift or the
+ *  line has already moved off its opening number. */
+function betTimingFor(stat, book, lean, vintage) {
+    if (!stat || !book || (lean !== 'over' && lean !== 'under'))
+        return null;
+    if (vintage && vintageIsMaterial(vintage))
+        return null;
+    const d = _lineDrift.get(`${stat}|${book}`);
+    if (!d)
+        return null;
+    const moved = d.up + d.down;
+    if (moved < DRIFT_MIN_MOVES)
+        return null;
+    const rising = d.up / moved >= DRIFT_MIN_SHARE && d.mean >= DRIFT_MIN_MEAN;
+    const falling = d.down / moved >= DRIFT_MIN_SHARE && d.mean <= -DRIFT_MIN_MEAN;
+    if (!rising && !falling)
+        return null;
+    const later = (rising && lean === 'under') || (falling && lean === 'over');
+    return { tag: later ? 'wait' : 'now', drift: d, rising };
 }
 // ── GLOW-UP 305 L5 · per-pick line age ─────────────────────────────────────
 // The masthead already knows the slate is "51.1h old", but that is a slate-wide
@@ -28500,6 +28578,7 @@ function ensureBoardRecalibration(archiveRows, boardSnaps) {
         return;
     _boardRecalSig = sig;
     _boardGraded = gradeBoardHistory(archiveRows, boardSnaps);
+    fitLineDrift(archiveRows);
     _boardRecal = fitBoardRecal(_boardGraded);
     if (_boardRecal)
         debugLog(`Board recalibration: n=${_boardRecal.n} base=${_boardRecal.base.toFixed(1)}% sources=${Object.keys(_boardRecal.bySource).join(',')}`);
