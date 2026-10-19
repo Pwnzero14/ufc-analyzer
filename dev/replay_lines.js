@@ -2,7 +2,7 @@
 // lines books posted. Stored predictions come from whatever model version was live that
 // week (v15..v58), so they cannot say how the current model does; this can.
 //
-//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other]
+//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--dump rows.json] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other]
 //
 // Reads the newest ~/Downloads/ufc-storage-backup-*.json unless a path is given. The
 // predictor code is taken from the compiled dist/ at --ref (default
@@ -222,7 +222,9 @@ function stageDist() {
             const posted = opens.length ? med(opens) : closes.length ? med(closes) : NaN;
             if (!Number.isFinite(posted)) continue;
             const storedLine = stored && stored[st.k] && Number.isFinite(stored[st.k].line) ? stored[st.k].line : null;
-            rows.push({ ev: ev.event, day, f: p.fighter, stat: st.label, raw: x.line, app: app[st.k].line, posted,
+            const byBook = {};
+            for (const r of rr) { const v = Number(r.openLine) > 0 ? Number(r.openLine) : Number(r.line); if (v > 0 && byBook[String(r.platform || '').toLowerCase()] == null) byBook[String(r.platform || '').toLowerCase()] = v; }
+            rows.push({ ev: ev.event, day, f: p.fighter, stat: st.label, raw: x.line, app: app[st.k].line, posted, byBook,
               stored: storedLine, storedVer: stored && stored.modelVersion, hist: db.history.length, rounds, ml, mlSrc, pWin: ml != null ? (oppMl != null ? P.impliedWinProb(ml) / (P.impliedWinProb(ml) + P.impliedWinProb(oppMl)) : P.impliedWinProb(ml)) : null,
               cached: caches.has(norm(p.fighter)), why: x.reasons || [] });
           }
@@ -233,6 +235,7 @@ function stageDist() {
   return rows;
   }
   const rows = replay();
+  if (opt('--dump')) fs.writeFileSync(opt('--dump'), JSON.stringify(rows));
 
   // LOO: per-stat offset = mean(raw - posted) on the OTHER cards, snapped to .5.
   const cards = [...new Set(rows.map(r => r.ev))];
