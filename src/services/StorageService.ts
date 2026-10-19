@@ -62,9 +62,10 @@ export class StorageService {
     }
   }
 
-  static async clearLines(): Promise<void> {
+  static async clearLines(keys: string[] = ['lines_pick6', 'lines_underdog', 'lines_prizepicks', 'lines_draftkings_sportsbook']): Promise<void> {
     try {
-      await this.chromeClear(['lines_pick6', 'lines_underdog', 'lines_prizepicks', 'lines_draftkings_sportsbook']);
+      if (!keys.length) return;
+      await this.chromeClear(keys);
       this.log('Cleared all lines');
     } catch (error) {
       this.logError('Failed to clear lines', error);
