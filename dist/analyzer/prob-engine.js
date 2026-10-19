@@ -248,10 +248,23 @@ function poissonDraw(lam, rnd) {
     return k - 1;
 }
 function gauss(rnd) { const u = Math.max(1e-12, rnd()), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+/** GLOW-UP 528 — a fighter's pace in fights he wins against fights he loses
+ *  (same fighter, UFCStats cache, 2026-10-02: 212 fighters with 2+ of each).
+ *  Winners land ~1.45× the strikes and ~2× the takedowns and control. */
+export const WIN_PACE = { ss: 1.45, td: 2.1, ctrl: 2.0 };
+/** [win, loss] pace multipliers for ratio `R`, centred on his record: `hw` is
+ *  his past win share, so his usual mix of wins and losses still averages ×1. */
+export function winLossPace(R, hw) {
+    const h = Math.max(0.05, Math.min(0.95, hw));
+    const fL = 1 / (h * R + 1 - h);
+    return [R * fL, fL];
+}
 /** Simulate `n` fights: length from `d`; the fighter wins with `pWin`; a finish
  *  before the full length is the winner's KO or SUB (the fighter's own finish
  *  mix when he wins); stats accrue at a pace scaled by one shared per-fight
- *  factor (a fast fight is fast across stats). Each book's FP rules score it. */
+ *  factor (a fast fight is fast across stats). Each book's FP rules score it.
+ *  528 — with `hw` (his past win share) the pace also follows the result: more
+ *  strikes, takedowns and control in the wins, fewer in the losses. */
 export function simulateFP(opts) {
     const n = opts.n ?? 4000;
     const rnd = mulberry32(opts.seed);
@@ -262,6 +275,8 @@ export function simulateFP(opts) {
         cum.push(c);
     }
     const scores = new Map(opts.lines.map(l => [l.platform, []]));
+    const even = [1, 1];
+    const fS = opts.hw != null ? winLossPace(WIN_PACE.ss, opts.hw) : even, fT = opts.hw != null ? winLossPace(WIN_PACE.td, opts.hw) : even, fC = opts.hw != null ? winLossPace(WIN_PACE.ctrl, opts.hw) : even;
     for (let i = 0; i < n; i++) {
         const u = rnd() * c;
         let j = 0;
@@ -273,12 +288,13 @@ export function simulateFP(opts) {
         const method = pt.dec ? 'U-DEC' : (won ? (rnd() < opts.koShare ? 'KO/TKO' : 'SUB') : 'KO/TKO');
         const round = pt.dec ? Math.round(opts.d.maxMin / 5) : Math.max(1, Math.ceil(t / 5));
         const g = Math.exp(gauss(rnd) * opts.r.ss.cv - (opts.r.ss.cv ** 2) / 2); // shared pace factor, mean 1
-        const ss = poissonDraw(opts.r.ss.perMin * t * g, rnd);
-        const nonSig = poissonDraw(opts.r.nonSigPerMin * t * g, rnd);
-        const td = poissonDraw(opts.r.td.perMin * t * g, rnd);
+        const wi = won ? 0 : 1;
+        const ss = poissonDraw(opts.r.ss.perMin * t * g * fS[wi], rnd);
+        const nonSig = poissonDraw(opts.r.nonSigPerMin * t * g * fS[wi], rnd);
+        const td = poissonDraw(opts.r.td.perMin * t * g * fT[wi], rnd);
         const kd = poissonDraw(opts.r.kd.perMin * t * g, rnd) + (won && method === 'KO/TKO' && rnd() < 0.5 ? 1 : 0);
         const sub = poissonDraw(opts.r.subPerMin * t * g, rnd);
-        const ctrl = Math.max(0, opts.r.ctrlSecPerMin * t * g);
+        const ctrl = Math.max(0, opts.r.ctrlSecPerMin * t * g * fC[wi]);
         for (const l of opts.lines) {
             scores.get(l.platform).push(calcFPForPlatform(l.platform, ss, ss + nonSig, ctrl, t * 60, kd, td, 0, sub, won, method, round));
         }
@@ -316,13 +332,16 @@ export function simulateFightJoint(opts) {
             const cv = r.ss.cv;
             const g = Math.exp(cv * (0.6 * z0 + 0.8 * gauss(rnd)) - (cv * cv) / 2);
             const won = winner === w;
-            const r1 = poissonDraw(r.ssR1.perMin * Math.min(5, t) * g, rnd);
-            const ss = r1 + poissonDraw(r.ss.perMin * Math.max(0, t - 5) * g, rnd);
-            const nonSig = poissonDraw(r.nonSigPerMin * t * g, rnd);
-            const td = poissonDraw(r.td.perMin * t * g, rnd);
+            // 528 — pace follows the result (see simulateFP).
+            const wi = won ? 0 : 1, hw = opts.hw?.[w];
+            const fS = hw != null ? winLossPace(WIN_PACE.ss, hw)[wi] : 1, fT = hw != null ? winLossPace(WIN_PACE.td, hw)[wi] : 1, fC = hw != null ? winLossPace(WIN_PACE.ctrl, hw)[wi] : 1;
+            const r1 = poissonDraw(r.ssR1.perMin * Math.min(5, t) * g * fS, rnd);
+            const ss = r1 + poissonDraw(r.ss.perMin * Math.max(0, t - 5) * g * fS, rnd);
+            const nonSig = poissonDraw(r.nonSigPerMin * t * g * fS, rnd);
+            const td = poissonDraw(r.td.perMin * t * g * fT, rnd);
             const kd = poissonDraw(r.kd.perMin * t * g, rnd) + (won && method === 'KO/TKO' && rnd() < 0.5 ? 1 : 0);
             const sub = poissonDraw(r.subPerMin * t * g, rnd);
-            const ctrl = Math.max(0, r.ctrlSecPerMin * t * g);
+            const ctrl = Math.max(0, r.ctrlSecPerMin * t * g * fC);
             return { won, r1, ss, nonSig, td, kd, sub, ctrl };
         });
         let all = true;

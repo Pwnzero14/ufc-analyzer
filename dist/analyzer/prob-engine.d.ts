@@ -107,10 +107,23 @@ export type FpSim = {
     p10: number;
     p90: number;
 };
+/** GLOW-UP 528 — a fighter's pace in fights he wins against fights he loses
+ *  (same fighter, UFCStats cache, 2026-10-02: 212 fighters with 2+ of each).
+ *  Winners land ~1.45× the strikes and ~2× the takedowns and control. */
+export declare const WIN_PACE: {
+    ss: number;
+    td: number;
+    ctrl: number;
+};
+/** [win, loss] pace multipliers for ratio `R`, centred on his record: `hw` is
+ *  his past win share, so his usual mix of wins and losses still averages ×1. */
+export declare function winLossPace(R: number, hw: number): [number, number];
 /** Simulate `n` fights: length from `d`; the fighter wins with `pWin`; a finish
  *  before the full length is the winner's KO or SUB (the fighter's own finish
  *  mix when he wins); stats accrue at a pace scaled by one shared per-fight
- *  factor (a fast fight is fast across stats). Each book's FP rules score it. */
+ *  factor (a fast fight is fast across stats). Each book's FP rules score it.
+ *  528 — with `hw` (his past win share) the pace also follows the result: more
+ *  strikes, takedowns and control in the wins, fewer in the losses. */
 export declare function simulateFP(opts: {
     d: LenDist;
     r: FighterRates;
@@ -122,6 +135,7 @@ export declare function simulateFP(opts: {
     }>;
     seed: number;
     n?: number;
+    hw?: number;
 }): FpSim[];
 export type JointLeg = {
     who: 0 | 1;
@@ -138,6 +152,7 @@ export declare function simulateFightJoint(opts: {
     legs: JointLeg[];
     seed: number;
     n?: number;
+    hw?: [number, number];
 }): {
     joint: number;
     marg: number[];
