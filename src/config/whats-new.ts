@@ -16,6 +16,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '556l', date: '2026-10-20', title: 'Opens where you left off',
+    text: 'After a reload, ↻ UPDATE READY or the phone\'s ↻ Fresh data, the analyzer goes back to the tab you were on, with the same fights open and the same spot on screen. Each device keeps its own. If you scroll before it gets there, your scroll wins.',
+  },
+  {
+    id: '556k', date: '2026-10-20', title: 'Fight-day lines',
+    text: 'Lines kept fetching by themselves only until midnight before a card. Now they refresh every 30 minutes on card day until 10 minutes before the first fight, so late moves, scratches and the closing line come in without Auto-fetch. The first fight\'s time comes from Underdog and PrizePicks, and the Slate Check countdown uses it.',
+    where: 'Slate Check: ⏱ countdown (hover for the first fight\'s time)',
+  },
+  {
     id: '556j', date: '2026-10-20', title: 'Backup tidy-up',
     text: 'After Card week saves its backup, the old ones in Downloads are deleted. It keeps the newest of each kind, the last two days, and the last one before each card. The window shows what stays and why.',
     where: 'More menu › 🧹 Tidy backups', open: '#backupTidyBtn',
