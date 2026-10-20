@@ -347,6 +347,24 @@ export const NAME_ALIASES = {
     // (SS, KD, R1 SS) never graded.
     'Imanol Rodriguez Pillado': 'Imanol Rodriguez',
 };
+// GLOW-UP 556b — name fixes saved from the analyzer (✓ SAME FIGHTER on a name
+// split, or ⋯ More > Name fixes) live in storage under this key, in the same
+// shape as NAME_ALIASES, so a new spelling needs no code change or merge. Both
+// the analyzer and the settle path lay them over the built-in map before use.
+// Built-in entries win: a saved fix can add a spelling, never move one.
+export const USER_NAME_ALIASES_KEY = 'name_aliases_user_v1';
+const BUILT_IN_NAME_ALIASES = { ...NAME_ALIASES };
+export function applyUserNameAliases(user) {
+    for (const k of Object.keys(NAME_ALIASES))
+        if (!(k in BUILT_IN_NAME_ALIASES))
+            delete NAME_ALIASES[k];
+    if (!user || typeof user !== 'object' || Array.isArray(user))
+        return;
+    for (const [k, v] of Object.entries(user)) {
+        if (k && typeof v === 'string' && v && !(k in BUILT_IN_NAME_ALIASES))
+            NAME_ALIASES[k] = v;
+    }
+}
 // ── MODEL VERSION ───────────────────────────────────────────────────────
 // Bump on ANY change to lean scoring, tiering, correlation passes, or EV math.
 // Stamped into Best Picks snapshots (analyzer.ts) and prop predictions

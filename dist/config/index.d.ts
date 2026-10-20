@@ -157,6 +157,8 @@ export declare const PRIZEPICKS_SCORING: {
     };
 };
 export declare const NAME_ALIASES: Record<string, string>;
+export declare const USER_NAME_ALIASES_KEY = "name_aliases_user_v1";
+export declare function applyUserNameAliases(user: unknown): void;
 /** Fold standalone letters NFD cannot decompose. Apply BEFORE the NFD strip so
  *  a folded letter that also carries a combining mark is handled by both. */
 export declare function foldLetters(s: string): string;
