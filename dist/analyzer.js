@@ -43238,6 +43238,45 @@ function bindNameFixes() {
         }
     });
 }
+// ── GLOW-UP 556c · ↻ UPDATE READY ─────────────────────────────────────────
+// After `npm run update` pulls new code, the open analyzer still runs the old
+// code until the extension reloads. It compares the stamp the update script
+// wrote with the one the extension was loaded with (background.ts records it on
+// load) and, when they differ, shows ↻ UPDATE READY in the top bar: one click
+// reloads the extension and the analyzer reopens by itself. Laptop only.
+async function checkForUpdate() {
+    const btn = document.getElementById('updateReadyBtn');
+    if (!btn || document.visibilityState !== 'visible')
+        return;
+    let stamp = null;
+    try {
+        const r = await fetch(chrome.runtime.getURL('update-stamp.json'), { cache: 'no-store' });
+        if (r.ok)
+            stamp = (await r.text()).trim();
+    }
+    catch { /* no stamp: npm run update has not run on this laptop */ }
+    const loaded = (await storageGet(['ext_loaded_update_stamp']))['ext_loaded_update_stamp'];
+    // undefined = this code was loaded before 556c, so nothing to compare against.
+    btn.hidden = !stamp || loaded === undefined || stamp === loaded;
+    if (!btn.hidden) {
+        let commit = '';
+        try {
+            commit = String(JSON.parse(stamp).commit || '');
+        }
+        catch { /* stamp without a commit */ }
+        btn.title = `npm run update pulled new code${commit ? ` (${commit})` : ''}. Click to reload the extension; the analyzer reopens by itself.`;
+    }
+}
+function initUpdateWatch() {
+    if (document.documentElement.classList.contains('is-phone-web') || typeof chrome === 'undefined' || !chrome.runtime?.getURL || !chrome.runtime?.reload)
+        return;
+    document.getElementById('updateReadyBtn')?.addEventListener('click', () => {
+        void storageSet({ reopen_analyzer_after_reload: Date.now() }).then(() => chrome.runtime.reload());
+    });
+    void checkForUpdate();
+    setInterval(() => { void checkForUpdate(); }, 60000);
+    document.addEventListener('visibilitychange', () => { void checkForUpdate(); });
+}
 // ── UI INIT ───────────────────────────────────────────────────────────────
 function initAnalyzerCore() {
     // Load any persisted manual style overrides before predictions/fighter DBs build.
@@ -43351,9 +43390,10 @@ function initAnalyzerCore() {
     });
     document.getElementById('reportCardBtn')?.addEventListener('click', generateReportCard);
     document.getElementById('lineShopBtn')?.addEventListener('click', generateLineShopModal);
-    // GLOW-UP 556 — ＋ Add bet; 556b — name fixes.
+    // GLOW-UP 556 — ＋ Add bet; 556b — name fixes; 556c — update watch.
     bindAddBet();
     bindNameFixes();
+    initUpdateWatch();
     // GLOW-UP 552c — Card week.
     document.getElementById('cardWeekBtn')?.addEventListener('click', () => { void openCardWeek(); });
     document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => runCardWeek());

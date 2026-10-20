@@ -31,3 +31,6 @@ web/wrangler.toml
 web/.wrangler/
 cloud-sync.local.json
 web/.dev.vars
+
+# GLOW-UP 556c: written by npm run update, read by the extension
+update-stamp.json
