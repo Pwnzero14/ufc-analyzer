@@ -4,6 +4,8 @@ import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatTy
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
+import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import type { PropArchiveRecord, PropPrediction, PredictionEvent, LearningResult, LearningPredictionResult, WeightClass, StatPrediction, BacktestCell, PredictorLineBacktest, BookCalibration } from './types/index.js';
@@ -41445,18 +41447,20 @@ async function announceCardWeekAuto(): Promise<void> {
   if (status.at <= seen) return;
   // A run by hand says its own result; only runs the autopilot started need saying.
   if (status.outcome === 'done' && /already wrapped up/.test(status.msg || '')) return;
-  const say = (): void => {
+  whenFree(() => {
     try { localStorage.setItem(CW_AUTO_SEEN_LS, String(status.at)); } catch { /* shown once more next open */ }
     if (status.outcome === 'stop') void openCardWeek();
     else showToast(`🗓 Card week ${cardWeekAutoLine(status).replace(/^✓\s*/, '').replace(/^Ran/, 'ran')}`, 9000);
-  };
-  if (document.visibilityState === 'visible') { say(); return; }
-  const onShow = (): void => {
-    if (document.visibilityState !== 'visible') return;
-    document.removeEventListener('visibilitychange', onShow);
-    say();
-  };
-  document.addEventListener('visibilitychange', onShow);
+  });
+}
+
+/** Runs fn once the tab is on screen and no window is open over the board, so
+ *  two things that open by themselves (Card week, What's new) take turns. */
+function whenFree(fn: () => void): void {
+  const free = (): boolean => document.visibilityState === 'visible'
+    && !document.querySelector('.modal-overlay:not(.is-hidden), #fighterModal.open');
+  if (free()) { fn(); return; }
+  const timer = window.setInterval(() => { if (free()) { clearInterval(timer); fn(); } }, 2000);
 }
 
 /** The phone can't run the steps; it asks the laptop to. */
@@ -41482,6 +41486,69 @@ function bindCardWeekAuto(): void {
   } else {
     void _firstDataLoad.then(() => setTimeout(() => void announceCardWeekAuto(), 1500));
   }
+}
+
+// ── GLOW-UP 556g · What's new ───────────────────────────────────────────────
+// On the first open after an update, the window lists the entries in
+// config/whats-new.ts this device hasn't seen, each with where to find it and an
+// OPEN button where there's something to press. ⋯ More › 📝 What's new lists
+// them all. Seen is kept per device (localStorage), so the phone says it once
+// too after its next deploy.
+const WHATS_NEW_SEEN_LS = 'whats_new_seen_v1';
+
+function whatsNewUnseen(): WhatsNewEntry[] {
+  let seen: string | null = null;
+  try { seen = localStorage.getItem(WHATS_NEW_SEEN_LS); } catch { /* storage blocked: first-run view */ }
+  const base = seen && WHATS_NEW.some(e => e.id === seen) ? seen : WHATS_NEW_FIRST_BASE;
+  const i = WHATS_NEW.findIndex(e => e.id === base);
+  return i < 0 ? WHATS_NEW.slice() : WHATS_NEW.slice(0, i);
+}
+
+function markWhatsNewSeen(): void {
+  try { if (WHATS_NEW[0]) localStorage.setItem(WHATS_NEW_SEEN_LS, WHATS_NEW[0].id); } catch { /* shows again next open */ }
+}
+
+function openWhatsNew(all: boolean): void {
+  const modal = document.getElementById('whatsNewModal');
+  const list = document.getElementById('whatsNewList');
+  if (!modal || !list) return;
+  const fresh = whatsNewUnseen();
+  const rows = all || !fresh.length ? WHATS_NEW : fresh;
+  const isNew = new Set(fresh.map(e => e.id));
+  const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const sub = document.getElementById('whatsNewSub');
+  if (sub) sub.textContent = all ? `Every update · ${WHATS_NEW.length}` : `This update · ${rows.length} new`;
+  list.innerHTML = rows.map(e => `<div class="wn-row${isNew.has(e.id) ? ' is-new' : ''}">
+      <u class="wn-pass">${esc(e.id)}</u>
+      <div class="wn-txt"><b>${esc(e.title)}</b><span>${esc(e.text)}</span>${e.where ? `<i>${esc(e.where)}</i>` : ''}</div>
+      ${e.open ? `<button type="button" class="cw-archive wn-open" data-open="${esc(e.open)}">OPEN</button>` : '<span></span>'}
+    </div>`).join('');
+  const more = document.getElementById('whatsNewAllBtn');
+  if (more) more.hidden = all || rows.length === WHATS_NEW.length;
+  modal.classList.remove('is-hidden');
+}
+
+function closeWhatsNew(): void {
+  markWhatsNewSeen();
+  document.getElementById('whatsNewModal')?.classList.add('is-hidden');
+}
+
+function bindWhatsNew(): void {
+  const modal = document.getElementById('whatsNewModal');
+  if (!modal) return;
+  document.getElementById('whatsNewBtn')?.addEventListener('click', () => openWhatsNew(true));
+  document.getElementById('whatsNewClose')?.addEventListener('click', closeWhatsNew);
+  document.getElementById('whatsNewOkBtn')?.addEventListener('click', closeWhatsNew);
+  document.getElementById('whatsNewAllBtn')?.addEventListener('click', () => openWhatsNew(true));
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) { closeWhatsNew(); return; }
+    const sel = (e.target as HTMLElement).closest<HTMLElement>('.wn-open')?.dataset['open'];
+    if (!sel) return;
+    closeWhatsNew();
+    document.querySelector<HTMLElement>(sel)?.click();
+  });
+  // After the Card week note (if any), once the board has loaded.
+  if (whatsNewUnseen().length) void _firstDataLoad.then(() => setTimeout(() => whenFree(() => openWhatsNew(false)), 2500));
 }
 
 /** Full chrome.storage.local copy to Downloads; returns the key count. Shared by
@@ -42017,6 +42084,8 @@ function initAnalyzerCore(): void {
     else runCardWeek();
   });
   bindCardWeekAuto();
+  // GLOW-UP 556g — What's new.
+  bindWhatsNew();
   document.getElementById('cardWeekArchiveBtn')?.addEventListener('click', () => {
     document.getElementById('cardWeekModal')?.classList.add('is-hidden');
     document.querySelector<HTMLElement>('.tab-btn[data-view="archive"]')?.click();
