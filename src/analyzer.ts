@@ -21421,6 +21421,29 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const leg = shadowLeanLeg(f, 'ss');
       return leg ? [{ stat: 'ss', ...leg, side: 'under', live: 'over', conf: l.conf || 0 }] : [];
     } },
+  // 555f. Two playbook checks that caught the model's SS unders on 6 cards of saved leans.
+  // Found on the same cards they were scored on, so they stay challengers.
+  { id: 'streak-ss-over', tag: 'SS', title: 'Win-streak SS unders → over',
+    what: 'An SS under on a fighter who won their last 3 UFC fights is called over',
+    built: 78, builtNote: 'the model\'s SS unders on fighters who won their last 3 hit 7 of 32 lines over 6 cards; those fighters went over SS 49% vs about 40%',
+    calls: (f) => {
+      const h = f.db?.history || [];
+      if (h.length < 3 || !h.slice(0, 3).every(x => x.result === 'win')) return [];
+      const l = leanForStat(f, 'ss');
+      if (!l || shadowSide(l) !== 'under') return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
+    } },
+  { id: 'five-round-ss-over', tag: 'SS', title: '5-round SS unders → over',
+    what: 'An SS under in a scheduled 5-round fight is called over',
+    built: 74, builtNote: 'the model\'s SS unders in 5-round fights hit 5 of 19 lines over 6 cards; 5-round SS went over 55% (18/33) since March',
+    calls: (f) => {
+      if (getScheduledRoundsContext(f.name).rounds !== 5) return [];
+      const l = leanForStat(f, 'ss');
+      if (!l || shadowSide(l) !== 'under') return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
+    } },
 ];
 
 async function persistShadowCalls(fighters: AnalyzerFighter[]): Promise<void> {
