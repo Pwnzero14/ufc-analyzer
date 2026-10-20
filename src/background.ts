@@ -12,6 +12,8 @@ import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_AL
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync, onPhoneMessage, pushLive } from './services/cloud-sync.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
+import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
+import type { StartSeen, StartSource, CardStart, CardStarted } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
 import type { CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
@@ -2415,6 +2417,8 @@ async function autoBackupOnStartup(): Promise<void> {
           }
         }
       }
+      // 556k — Chrome can drop alarms on a restart; put the line refresh back (a no-op when it is there).
+      if (card?.date && isCardDateUsable(card.date)) void scheduleLineRefresh(card);
 
       // ── Stale pending outcomes auto-detect ─────────────────────────────────
       // Unresolved records from events older than the 28h live window — these
@@ -2782,6 +2786,7 @@ async function fetchUnderdogFromBackground(): Promise<UnderdogCoverage> {
   // authoritative snapshot per endpoint, so the union of a pass is the full set of
   // lines UD still offers — anything stored outside it has been taken down.
   const freshThisPass: Array<any> = [];
+  const starts: StartSeen[] = []; // 556k
   for (const url of endpoints) {
     let parsedAny = false;
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -2790,6 +2795,7 @@ async function fetchUnderdogFromBackground(): Promise<UnderdogCoverage> {
         const res = await fetch(url, { credentials: 'include', signal: AbortSignal.timeout(timeoutMs) });
         if (!res.ok) continue;
         const data = await res.json();
+        starts.push(...startsFromUnderdog(data));
         const fighters = parseUnderdogApiFighters(data);
         if (!fighters.length) continue;
 
@@ -2808,6 +2814,7 @@ async function fetchUnderdogFromBackground(): Promise<UnderdogCoverage> {
       console.warn('[UFC Auto-Scrape] underdog API gave no usable fighters for endpoint:', url);
     }
   }
+  await noteFightStarts('ud', starts);
 
   // Reconcile ONCE, against the union of the whole pass — never per endpoint, or a
   // v1 payload that is a subset of v2 would clear what v2 had just confirmed.
@@ -3405,6 +3412,7 @@ async function fetchPrizePicksFromBackground(): Promise<UnderdogCoverage> {
       });
       if (!res.ok) continue;
       const data = await res.json();
+      await noteFightStarts('pp', startsFromPrizePicks(data));
       const fighters = parsePrizePicksApiFighters(data);
       if (!fighters.length) continue;
 
@@ -5050,6 +5058,7 @@ async function autoScrapeAllPlatforms(): Promise<any> {
               });
               const out = res?.result as { status: number; payload: any } | undefined;
               if (out?.status === 200 && out.payload) {
+                await noteFightStarts('pp', startsFromPrizePicks(out.payload));
                 const fighters = parsePrizePicksApiFighters(out.payload);
                 console.log(`[UFC Auto-Scrape] prizepicks MAIN-world API: ${out.payload.data?.length || 0} UFC projections -> ${fighters.length} fighters`);
                 if (fighters.length > 0) {
@@ -5517,26 +5526,84 @@ function schedulePostEventAlarm(card: UpcomingCardCache): void {
     console.log(`[UFC Settle] Post-event alarm set for ${new Date(alarmTs).toISOString()} ("${card.event}")`);
   }
 
-  // ── Line refresh alarm: auto-scrape lines on fight week/day ──
-  // Stop refreshing once the event starts (lines are locked in).
-  if (now < eventTs) {
-    chrome.alarms.clear(LINE_REFRESH_ALARM, () => {
-      const hoursUntilEvent = msUntilEvent / (60 * 60 * 1000);
-      // Fight day (<24h out): every 45 min. Thu/Fri (1-3 days out): every 90 min.
-      // Earlier fight week (3-7 days): every 4h. Beyond 7 days: don't schedule.
-      let periodMin: number | null = null;
-      if (hoursUntilEvent <= 24)       periodMin = 45;
-      else if (hoursUntilEvent <= 72)  periodMin = 90;
-      else if (hoursUntilEvent <= 168) periodMin = 240;
+  // ── Line refresh alarm: auto-scrape lines on fight week and fight day ──
+  void scheduleLineRefresh(card);
+}
 
-      if (periodMin != null) {
-        chrome.alarms.create(LINE_REFRESH_ALARM, { delayInMinutes: periodMin, periodInMinutes: periodMin });
-        console.log(`[UFC Lines] Line refresh alarm set every ${periodMin} min (${Math.round(hoursUntilEvent)}h until event)`);
-      }
-    });
-  } else {
-    chrome.alarms.clear(LINE_REFRESH_ALARM);
+// ── 556k FIGHT-DAY LINES ─────────────────────────────────────────────
+// The refresh used to stop at the card day's midnight (UFCStats dates a card to
+// the day), so on fight day nothing fetched lines unless he pressed Auto-fetch:
+// Saturday's moves, late scratches and the closing line the ENTRY → CLOSE check
+// grades against all came from Friday night. Now it runs every 30 minutes on card
+// day until 10 minutes before the first fight (the books' own start times), and
+// stops sooner once a fight on the card has graded. With no start time from any
+// book it stops at noon, the old midnight stop's safe side for US cards.
+const CARD_DAY_REFRESH_MIN = 30;
+const FIRST_BELL_LEAD_MS = 10 * 60 * 1000;
+const NO_BELL_STOP_MS = 12 * 60 * 60 * 1000;
+
+/** Fold one fetch's start times in and keep the upcoming card's first bell current. */
+async function noteFightStarts(src: StartSource, seen: StartSeen[]): Promise<void> {
+  if (!seen.length) return;
+  try {
+    const raw = await new Promise<Record<string, any>>((res) =>
+      chrome.storage.local.get([FIGHT_STARTS_KEY, CARD_START_KEY, 'upcoming_ufc_card'], res));
+    const starts = mergeFightStarts(raw[FIGHT_STARTS_KEY], seen, src);
+    const card = raw.upcoming_ufc_card as UpcomingCardCache | undefined;
+    const bell = card ? cardFirstBell(card, starts) : null;
+    const prev = raw[CARD_START_KEY] as CardStart | undefined;
+    const write: Record<string, unknown> = { [FIGHT_STARTS_KEY]: starts };
+    const moved = !!bell && (!prev || prev.at !== bell.at || prev.event !== bell.event || prev.date !== bell.date);
+    if (moved) write[CARD_START_KEY] = bell;
+    await new Promise<void>((res) => chrome.storage.local.set(write, () => res()));
+    if (moved && card && bell) {
+      console.log(`[UFC Lines] First bell for "${card.event}": ${new Date(bell.at).toISOString()} (${bell.src}, ${bell.fighter})`);
+      void scheduleLineRefresh(card);
+    }
+  } catch (e) {
+    console.warn('[UFC Lines] Could not save fight start times:', e);
   }
+}
+
+/** When the line refresh stops for this card: just before its first bell, or now once a fight has graded. */
+async function lineRefreshStopTs(card: UpcomingCardCache, eventTs: number): Promise<number> {
+  const raw = await new Promise<Record<string, any>>((res) =>
+    chrome.storage.local.get([CARD_START_KEY, CARD_STARTED_KEY], res));
+  const started = forCard<CardStarted>(raw[CARD_STARTED_KEY], card);
+  if (started) return Math.min(started.at, eventTs + NO_BELL_STOP_MS);
+  const bell = forCard<CardStart>(raw[CARD_START_KEY], card);
+  return bell ? bell.at - FIRST_BELL_LEAD_MS : eventTs + NO_BELL_STOP_MS;
+}
+
+async function scheduleLineRefresh(card: UpcomingCardCache): Promise<void> {
+  const eventTs = parseEventDateMs(card.date);
+  if (!Number.isFinite(eventTs)) return;
+  const now = Date.now();
+  const stopTs = await lineRefreshStopTs(card, eventTs);
+  if (now >= stopTs) { chrome.alarms.clear(LINE_REFRESH_ALARM); return; }
+  // Fight day: every 30 min. The day before (<24h to the card's date): every 45.
+  // Thu/Fri (1-3 days out): every 90. Earlier fight week (3-7 days): every 4h.
+  const hoursUntilEvent = (eventTs - now) / (60 * 60 * 1000);
+  let periodMin: number | null = null;
+  if (hoursUntilEvent <= 0)        periodMin = CARD_DAY_REFRESH_MIN;
+  else if (hoursUntilEvent <= 24)  periodMin = 45;
+  else if (hoursUntilEvent <= 72)  periodMin = 90;
+  else if (hoursUntilEvent <= 168) periodMin = 240;
+  if (periodMin == null) return;
+  const existing = await new Promise<chrome.alarms.Alarm | undefined>((res) => chrome.alarms.get(LINE_REFRESH_ALARM, res));
+  if (stopTs - now <= periodMin * 60 * 1000) {
+    // The last fetch goes in just before the stop, not up to a whole period early.
+    const when = stopTs - 60 * 1000;
+    if (when <= now + 30 * 1000) { chrome.alarms.clear(LINE_REFRESH_ALARM); return; }
+    if (existing && existing.periodInMinutes == null && Math.abs(existing.scheduledTime - when) < 1000) return;
+    chrome.alarms.create(LINE_REFRESH_ALARM, { when });
+    console.log(`[UFC Lines] Last line refresh before the card at ${new Date(when).toISOString()}`);
+    return;
+  }
+  // Re-scheduling at the same pace would push the next fetch back a whole period.
+  if (existing?.periodInMinutes === periodMin) return;
+  chrome.alarms.create(LINE_REFRESH_ALARM, { delayInMinutes: periodMin, periodInMinutes: periodMin });
+  console.log(`[UFC Lines] Line refresh alarm set every ${periodMin} min (${Math.round(hoursUntilEvent)}h until the card's day, stops ${new Date(stopTs).toISOString()})`);
 }
 
 // Update the extension icon badge with the count of past-event unresolved props.
@@ -5586,14 +5653,17 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
   if (alarm.name === LINE_REFRESH_ALARM) {
     console.log('[UFC Lines] Auto-refresh alarm fired — scraping all platforms...');
-    // Stop refreshing once event has started
-    chrome.storage.local.get(['upcoming_ufc_card'], (res) => {
+    // Stop refreshing once the card's first fight is near (556k: was the card day's midnight)
+    chrome.storage.local.get(['upcoming_ufc_card'], async (res) => {
       const card = res?.upcoming_ufc_card as UpcomingCardCache | undefined;
       const eventTs = card?.date ? parseEventDateMs(card.date) : NaN;
-      if (Number.isFinite(eventTs) && Date.now() >= eventTs) {
-        chrome.alarms.clear(LINE_REFRESH_ALARM);
-        console.log('[UFC Lines] Event started — line refresh alarm cleared');
-        return;
+      if (card && Number.isFinite(eventTs)) {
+        if (Date.now() >= await lineRefreshStopTs(card, eventTs)) {
+          chrome.alarms.clear(LINE_REFRESH_ALARM);
+          console.log('[UFC Lines] Card about to start — line refresh alarm cleared');
+          return;
+        }
+        await scheduleLineRefresh(card); // the fight-day pace starts at midnight
       }
       autoScrapeAllPlatforms().catch(e => console.error('[UFC Lines] Auto-refresh error:', e));
     });
@@ -5630,9 +5700,17 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // every 10 minutes), so the phone's tracker keeps up without a full download.
 async function pushFightNight(): Promise<void> {
   try {
-    const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY]);
+    const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY, CARD_STARTED_KEY]);
     try { applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]); } catch { /* built-in map only */ }
     const state = buildFightNight(raw);
+    // 556k — the card's first graded fight ends the fight-day line refresh, whatever the start times said.
+    const up = raw.upcoming_ufc_card as UpcomingCardCache | undefined;
+    if (state?.live && state.done > 0 && up?.date === state.date && !forCard<CardStarted>(raw[CARD_STARTED_KEY], up)) {
+      const mark: CardStarted = { event: up.event, date: up.date, at: Date.now() };
+      await chrome.storage.local.set({ [CARD_STARTED_KEY]: mark });
+      chrome.alarms.clear(LINE_REFRESH_ALARM);
+      console.log(`[UFC Lines] "${up.event}" has a graded fight — line refresh stopped`);
+    }
     if (state?.live) await pushLive(state);
   } catch (e) {
     console.warn('[UFC Settle] fight night summary failed:', e);

@@ -12,6 +12,8 @@ import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
 import type { FightNightState, FnLeg, FnSlip, FnBout } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
+import { CARD_START_KEY, forCard } from './services/card-start.js';
+import type { CardStart } from './services/card-start.js';
 import type { PropArchiveRecord, PropPrediction, PredictionEvent, LearningResult, LearningPredictionResult, WeightClass, StatPrediction, BacktestCell, PredictorLineBacktest, BookCalibration } from './types/index.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import type { WeightMissSignal, ManualWeightMissMap } from './analyzer/weight-miss.js';
@@ -1093,6 +1095,8 @@ let periodicRefreshTimer: ReturnType<typeof setInterval>|null = null;
 let upcomingCardPairs: Array<{ f1: string; f2: string; weightClass?: WeightClass }> = [];
 let upcomingEventName: string = '';
 let upcomingEventTs: number = 0;
+/** 556k — the card's first fight by the books' own start times (0 = none sent yet). */
+let upcomingFirstBellTs = 0;
 let inferredEventNameFromLines: string = '';
 // Cancelled fighters — excluded from display/archival even if DFS sites still list them
 const CANCELLED_FIGHTERS_KEY = 'cancelled_fighters';
@@ -1309,6 +1313,7 @@ function applyUpcomingCardContext(card: UpcomingCard | null): void {
   if (!card) {
     upcomingCardPairs = [];
     upcomingEventName = '';
+    upcomingFirstBellTs = 0;
     scheduledRoundsMap.clear();
     return;
   }
@@ -1329,11 +1334,24 @@ function applyUpcomingCardContext(card: UpcomingCard | null): void {
     .filter((p): p is { f1: string; f2: string; weightClass?: WeightClass } => p != null);
   upcomingEventName = buildEventDisplayName(card.event || '', card.fighters);
   upcomingEventTs = parseEventDateMs(card.date || '');
+  void loadCardFirstBell(card);
   // Resolve venue/altitude/cage factors from location
   const venueResult = resolveVenueFactor((card as any).location);
   currentVenueFactor = venueResult.factor;
   currentVenueLabel = venueResult.label;
   debugLog(`Venue: "${currentVenueLabel}" alt=${currentVenueFactor.altitudeMeters}m cage=${currentVenueFactor.cageSizeFt}ft`);
+}
+
+/** 556k — the first fight's start time from the books (the background keeps it), if it is this card's. */
+async function loadCardFirstBell(card: UpcomingCard): Promise<void> {
+  let at = 0;
+  try {
+    const raw = await storageGet<Record<string, unknown>>([CARD_START_KEY]);
+    at = forCard<CardStart>(raw[CARD_START_KEY], card)?.at || 0;
+  } catch { /* no start time yet */ }
+  if (at === upcomingFirstBellTs) return;
+  upcomingFirstBellTs = at;
+  void renderQAPanel();
 }
 
 // Locate the headliner (main event) pair by parsing the event title rather than
@@ -10444,10 +10462,14 @@ async function nameJoinHits(): Promise<NameJoinHit[]> {
  * renderQAPanel; the report card would have had to re-derive it, and a fact
  * derived twice drifts (see the two line-staleness checks, and the report card's
  * own screen-vs-export split).
+ *
+ * 556k: once Underdog or PrizePicks has sent the first fight's start time
+ * (card_start_v1, kept by the background), that is used instead of 7pm.
  */
 function eventCountdown(): { msToEvent: number; fightDay: boolean; tMinus: string } {
   let effEventTs = upcomingEventTs;
-  if (effEventTs > 0) {
+  if (upcomingFirstBellTs > 0) effEventTs = upcomingFirstBellTs;
+  else if (effEventTs > 0) {
     const evD = new Date(effEventTs);
     if (evD.getHours() === 0 && evD.getMinutes() === 0) effEventTs += 19 * 3600e3;
   }
@@ -10797,7 +10819,7 @@ async function renderQAPanel(): Promise<void> {
   const tlock = Number.isFinite(msToEvent)
     ? (msToEvent <= 0
       ? `<span class="qa-tlock qa-tlock-hot" title="${upcomingEventName || 'Event'} has started — lines are locked">● LOCKED</span>`
-      : `<span class="qa-tlock${fightDay ? ' qa-tlock-hot' : ''}" title="Time until ${upcomingEventName || 'the event'}${fightDay ? ' — FIGHT DAY: aging lines now count as blockers' : ' — slate must be READY before lock'}">⏱ ${tMinus}</span>`)
+      : `<span class="qa-tlock${fightDay ? ' qa-tlock-hot' : ''}" title="Time until ${upcomingEventName || 'the event'}${upcomingFirstBellTs ? ` (first fight ${new Date(upcomingFirstBellTs).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}, from the books)` : ''}${fightDay ? ' — FIGHT DAY: aging lines now count as blockers' : ' — slate must be READY before lock'}">⏱ ${tMinus}</span>`)
     : '';
 
   // Manual platforms (Betr) don't auto-scrape — excluded from the top stale/missing blocker.
@@ -34968,6 +34990,7 @@ function rememberBoardRows(rows: HTMLElement[], open: boolean): void {
     if (!n) continue;
     if (open) _boardOpenRows.add(n); else { _boardOpenRows.delete(n); _openRowInner.delete(n); }
   }
+  saveLastPlaceSoon(); // 556l
 }
 
 function captureOpenRowInner(container: HTMLElement): void {
@@ -35002,14 +35025,9 @@ function restoreOpenRowScroll(row: HTMLElement): void {
   for (const [i, top, left] of st.panels) { const p = panels[i]; if (p) { p.scrollTop = top; p.scrollLeft = left; } }
 }
 
-/** Before a rebuild: note the fight or row at the top of the screen, and hold
- *  the page height so the empty board in between cannot clamp the scroll. */
-function captureBoardPlace(container: HTMLElement): void {
-  const seq = ++_viewRenderSeq;
-  if (container.dataset['boardView'] !== currentView) { releaseBoardHold(container); _openRowInner.clear(); return; }
-  captureOpenRowInner(container);
-  // A hold from a rebuild moments ago still stands, unless you have scrolled since (then it is stale).
-  if (_boardHold && _boardHold.view === currentView && Date.now() < _boardHold.until && _lastScrollInput <= _boardHold.at) { _boardHold.seq = seq; return; }
+/** The fight or row under the reading line (just below the sticky bars), where it
+ *  sits on screen, and the path down to the panel the line crosses. */
+function readReadingLine(container: HTMLElement): Pick<BoardHold, 'name' | 'offset' | 'path'> {
   const cs = getComputedStyle(document.documentElement);
   const line = (parseFloat(cs.getPropertyValue('--chrome-h')) || 0) + (parseFloat(cs.getPropertyValue('--fhr-h')) || 0) + 8;
   let name: string | null = null;
@@ -35035,6 +35053,18 @@ function captureBoardPlace(container: HTMLElement): void {
     }
     break;
   }
+  return { name, offset, path };
+}
+
+/** Before a rebuild: note the fight or row at the top of the screen, and hold
+ *  the page height so the empty board in between cannot clamp the scroll. */
+function captureBoardPlace(container: HTMLElement): void {
+  const seq = ++_viewRenderSeq;
+  if (container.dataset['boardView'] !== currentView) { releaseBoardHold(container); _openRowInner.clear(); return; }
+  captureOpenRowInner(container);
+  // A hold from a rebuild moments ago still stands, unless you have scrolled since (then it is stale).
+  if (_boardHold && _boardHold.view === currentView && Date.now() < _boardHold.until && _lastScrollInput <= _boardHold.at) { _boardHold.seq = seq; return; }
+  const { name, offset, path } = readReadingLine(container);
   _boardHold = { view: currentView, name, offset, scrollY: window.scrollY, until: Date.now() + BOARD_HOLD_MS, seq, at: performance.now(), path };
   container.style.minHeight = `${container.offsetHeight}px`;
 }
@@ -35102,6 +35132,7 @@ function restoreBoardPlace(container: HTMLElement): void {
     if (scope.classList.contains('research-pair')) levelResearchPair(scope, false);
   }
   for (const row of Array.from(container.querySelectorAll<HTMLElement>('.fighter-row.expanded'))) restoreOpenRowScroll(row);
+  if (applyLastPlace(container)) return; // 556l
   if (!_boardHold) return;
   if (waiting && Date.now() < _boardHold.until) return; // placeholder rows: hold until the real ones land
   applyBoardHold(container);
@@ -35111,7 +35142,96 @@ function restoreBoardPlace(container: HTMLElement): void {
 function restoreViewScroll(container: HTMLElement, seq: number): void {
   if (seq !== _viewRenderSeq) return;
   container.dataset['boardView'] = currentView;
+  if (applyLastPlace(container)) return; // 556l
   applyBoardHold(container);
+}
+
+// ── GLOW-UP 556l · open where you left off ─────────────────────────────
+// A reload (↻ UPDATE READY, the phone's ↻ Fresh data, Chrome reopening the tab)
+// used to land on the main board, at the top. The tab you were on, the fights
+// you had open and the place you were reading are kept on this device
+// (localStorage, so the laptop and the phone each keep their own) and put back
+// once the rows they need have loaded. Scrolling before then wins.
+const LAST_PLACE_KEY = 'ufc_last_place_v1';
+const LAST_PLACE_FRESH_MS = 6 * 3600e3; // older than this, only the tab comes back
+const LAST_PLACE_WAIT_MS = 30_000; // a slow first load; after this the place is let go
+type LastPlace = { v: 1; at: number; view: string; name: string | null; offset: number; scrollY: number; path: BoardHold['path']; open: string[] };
+let _lastPlace: (LastPlace & { until: number; since: number }) | null = null;
+/** A tab Card week's autopilot opened in the background: it keeps nobody's place. */
+const _lastPlaceIgnore = /[?&]cardweek=auto\b/.test(location.search);
+let _lastPlaceTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** The saved place, while it is still waiting to go back and nothing has overtaken it. */
+function lastPlacePending(): typeof _lastPlace {
+  const p = _lastPlace;
+  if (p && (p.view !== currentView || Date.now() > p.until || _lastScrollInput > p.since)) _lastPlace = null;
+  return _lastPlace;
+}
+
+/** After a render: put the saved place back once its rows are there. True when it did. */
+function applyLastPlace(container: HTMLElement): boolean {
+  const p = lastPlacePending();
+  if (!p) return false;
+  const rowOf = (n: string): HTMLElement | null => container.querySelector<HTMLElement>(`.fighter-row[data-name="${CSS.escape(n)}"]`);
+  if (p.name) {
+    const f = allFighters.find((x) => x.name === p.name);
+    if (!f || isPlaceholderFighter(f) || !rowOf(p.name)) return false;
+    // The fights you had open come back first (restoreBoardPlace), or the place lands short.
+    if (p.open.some((n) => { const r = rowOf(n); return !!r && !r.classList.contains('expanded'); })) return false;
+  } else if (document.documentElement.scrollHeight < p.scrollY + window.innerHeight) {
+    return false;
+  }
+  _lastPlace = null;
+  const hold = (): BoardHold => ({ view: p.view, name: p.name, offset: p.offset, scrollY: p.scrollY, path: p.path || [], until: Date.now() + BOARD_HOLD_MS, seq: _viewRenderSeq, at: p.since });
+  _boardHold = hold();
+  applyBoardHold(container);
+  // Panels and pictures that finish loading after this can move the page under
+  // you (the phone most): put the place back a few more times while the page
+  // settles, unless you have scrolled or a rebuild holds its own place.
+  for (const ms of [800, 2000, 4500]) {
+    setTimeout(() => {
+      if (_boardHold || currentView !== p.view || _lastScrollInput > p.since) return;
+      _boardHold = hold();
+      applyBoardHold(container);
+    }, ms);
+  }
+  return true;
+}
+
+function saveLastPlace(): void {
+  if (_lastPlaceTimer) { clearTimeout(_lastPlaceTimer); _lastPlaceTimer = null; }
+  if (_lastPlaceIgnore || lastPlacePending()) return; // what is on screen is still the loading page, not your place
+  const container = document.getElementById('cardContainer');
+  if (!container) return;
+  const rendered = container.dataset['boardView'] === currentView;
+  const place: LastPlace = {
+    v: 1, at: Date.now(), view: currentView, scrollY: rendered ? Math.round(window.scrollY) : 0,
+    ...(rendered ? readReadingLine(container) : { name: null, offset: 0, path: [] }),
+    open: _boardOpenView === currentView ? Array.from(_boardOpenRows) : [],
+  };
+  try { localStorage.setItem(LAST_PLACE_KEY, JSON.stringify(place)); } catch { /* private mode */ }
+}
+function saveLastPlaceSoon(): void {
+  if (_lastPlaceTimer) clearTimeout(_lastPlaceTimer);
+  _lastPlaceTimer = setTimeout(saveLastPlace, 800);
+}
+
+/** At start-up, before the first render: the saved tab, open fights and place. */
+function restoreLastPlace(): void {
+  let p: LastPlace | null = null;
+  try { p = JSON.parse(localStorage.getItem(LAST_PLACE_KEY) || 'null') as LastPlace | null; } catch { p = null; }
+  window.addEventListener('scroll', saveLastPlaceSoon, { passive: true });
+  window.addEventListener('pagehide', saveLastPlace);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLastPlace(); });
+  if (!p || p.v !== 1 || typeof p.view !== 'string') return;
+  const btn = document.querySelector<HTMLElement>(`.tab-btn[data-view="${CSS.escape(p.view)}"]`);
+  if (!btn) return;
+  if (Date.now() - p.at < LAST_PLACE_FRESH_MS) {
+    const open = Array.isArray(p.open) ? p.open.filter((n) => typeof n === 'string') : [];
+    if (open.length) { _boardOpenRows.clear(); open.forEach((n) => _boardOpenRows.add(n)); _boardOpenView = p.view; }
+    if (p.name || p.scrollY > 0) _lastPlace = { ...p, open, until: Date.now() + LAST_PLACE_WAIT_MS, since: performance.now() };
+  }
+  if (p.view !== currentView) btn.click();
 }
 
 function toggleRow(row: HTMLElement): void {
@@ -42581,9 +42701,11 @@ function initAnalyzerCore(): void {
     // immediately on view switch (was lagging until the next heartbeat).
     void renderQAPanel();
     syncDataTabsTrigger();
+    saveLastPlaceSoon(); // 556l
   });
   bindDataTabsTrigger();
   syncDataTabsTrigger();
+  restoreLastPlace(); // 556l — back to the tab and place you were on
 
   // Reset baselines: re-anchor all baselines to current values so deltas become 0.
   // Future real movement will show correctly from this point forward.
