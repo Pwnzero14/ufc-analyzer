@@ -21406,6 +21406,21 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
         return leg ? [{ stat, ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
       });
     } },
+  // 555e. Fights with a -250 or shorter favourite tend to end early, on both sides,
+  // and SS lines don't price it. 12 cards of saved moneylines, so it stays a challenger.
+  { id: 'lopsided-ss-under', tag: 'SS', title: 'Lopsided fight SS overs → under',
+    what: 'An SS over on either fighter in a fight with a −250 or shorter favourite is called under',
+    built: 78, builtNote: 'SS went over for 20 of 90 fighters in those fights over 12 cards (10 of 12 cards under half); the model\'s SS overs there hit 8 of 22',
+    calls: (f, opp) => {
+      const ml = Number(f.moneyline ?? resolveMoneylineFromMap(f.name));
+      const oml = Number(opp?.moneyline ?? (f.opponent ? resolveMoneylineFromMap(f.opponent) : null));
+      const fav = Math.min(Number.isFinite(ml) && ml !== 0 ? ml : Infinity, Number.isFinite(oml) && oml !== 0 ? oml : Infinity);
+      if (!(fav <= -250)) return [];
+      const l = leanForStat(f, 'ss');
+      if (!l || shadowSide(l) !== 'over') return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'under', live: 'over', conf: l.conf || 0 }] : [];
+    } },
 ];
 
 async function persistShadowCalls(fighters: AnalyzerFighter[]): Promise<void> {
