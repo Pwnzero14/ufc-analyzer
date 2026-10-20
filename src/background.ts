@@ -10,7 +10,7 @@ import {
 } from './types/index.js';
 import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
-import { initCloudSync } from './services/cloud-sync.js';
+import { initCloudSync, onPhoneMessage } from './services/cloud-sync.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
@@ -5634,3 +5634,38 @@ function notifyAnalyzerTabs(msg: any): void {
 
 // GLOW-UP 532: mirror storage to the phone website (inert until web/setup.mjs runs).
 initCloudSync();
+// GLOW-UP 556d: GRADE / VOID / FIX ALL tapped on the phone's stuck rows.
+onPhoneMessage(async (msg) => {
+  if (msg.type !== 'RESOLVE_STUCK') return;
+  const fixed = await resolveStuckRows(Array.isArray(msg['items']) ? msg['items'] as Parameters<typeof resolveStuckRows>[0] : []);
+  if (fixed > 0) notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: fixed });
+  void updatePendingBadge();
+  console.log(`[Phone sync] fixed ${fixed} stuck row(s) from the phone`);
+});
+
+// ── GLOW-UP 556c · ↻ UPDATE READY ───────────────────────────────────────────
+// `npm run update` writes update-stamp.json (gitignored) after it pulls. The
+// stamp the extension was loaded with is recorded whenever Chrome loads the code
+// from disk (install, reload, browser start), so the analyzer can tell a pulled
+// update from the code it is running and offer a one-click reload. The click
+// sets UPDATE_REOPEN_KEY first, and the reload's onInstalled reopens the tab.
+const UPDATE_LOADED_KEY = 'ext_loaded_update_stamp';
+const UPDATE_REOPEN_KEY = 'reopen_analyzer_after_reload';
+async function recordLoadedUpdateStamp(): Promise<void> {
+  let stamp: string | null = null;
+  try {
+    const r = await fetch(chrome.runtime.getURL('update-stamp.json'), { cache: 'no-store' });
+    if (r.ok) stamp = (await r.text()).trim();
+  } catch { /* no stamp yet: the laptop has never run npm run update */ }
+  await chrome.storage.local.set({ [UPDATE_LOADED_KEY]: stamp });
+}
+chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); });
+chrome.runtime.onInstalled.addListener(() => {
+  void (async () => {
+    await recordLoadedUpdateStamp();
+    const at = Number((await chrome.storage.local.get(UPDATE_REOPEN_KEY))[UPDATE_REOPEN_KEY]) || 0;
+    if (!at) return;
+    await chrome.storage.local.remove(UPDATE_REOPEN_KEY);
+    if (Date.now() - at < 2 * 60 * 1000) chrome.tabs.create({ url: chrome.runtime.getURL('analyzer.html') });
+  })();
+});

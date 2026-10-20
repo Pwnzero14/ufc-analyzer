@@ -50902,6 +50902,13 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
 .nf-add .ab-field { flex: 1 1 180px; }
 .nf-arrow { padding-bottom: 8px; }
 @media (max-width: 560px) { .nf-arrow { display: none; } }
+/* ── GLOW-UP 556c · ↻ UPDATE READY (top bar, only after npm run update) ── */
+.update-ready-btn {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  color: #1a1200; border: none; border-radius: 6px; padding: 7px 12px; cursor: pointer;
+  background: linear-gradient(180deg, var(--gold), var(--gold2)); box-shadow: 0 0 14px rgba(248,198,74,0.35);
+}
+.update-ready-btn[hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -50944,6 +50951,7 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
     <button class="btn btn-ghost auto-fetch-btn" id="autoScrapeBtn" title="Auto-opens Pick6 + Underdog tabs, scrapes lines, and loads them automatically">
       <span id="autoScrapeIcon">⚡</span> AUTO-FETCH LINES
     </button>
+    <button class="btn update-ready-btn" id="updateReadyBtn" type="button" hidden>↻ UPDATE READY</button>
     <button class="btn btn-ghost refresh-btn" id="refreshBtn">
       <span id="refreshIcon">↻</span> Refresh
     </button>

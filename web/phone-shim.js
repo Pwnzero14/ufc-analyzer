@@ -636,9 +636,17 @@
   // snapshot carries them, outbox entries are laid over the snapshot here, so
   // a reload still shows the bet. Posts that fail wait in localStorage.
   const BET_KEYS = ['parlay_placed_v1', 'best_picks_placed_v1'];
+  // GLOW-UP 556d: the settings the phone's buttons change (a scratched fighter,
+  // a Ready-check ACK, a name fix) go through the same outbox as one whole value
+  // each; the laptop keeps the newest. Only keys written by a tap belong here: a
+  // key the page rewrites by itself would send the phone's older copy back.
+  // Same list as SETTING_KEYS in src/services/cloud-sync.ts and web/worker.js.
+  const SETTING_KEYS = ['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1'];
+  // Background actions the laptop can run for the phone: GRADE / VOID / FIX ALL on stuck rows.
+  const MSG_TYPES = ['RESOLVE_STUCK'];
   const PENDING_LS = 'ufc_phone_bets_pending';
   const betBase = Object.create(null);
-  const snapBets = () => { for (const k of BET_KEYS) betBase[k] = JSON.stringify(store[k] ?? null); };
+  const snapBets = () => { for (const k of [...BET_KEYS, ...SETTING_KEYS]) betBase[k] = JSON.stringify(store[k] ?? null); };
   const itemsOf = (c) => {
     const m = new Map();
     if (Array.isArray(c)) { for (const x of c) if (x && x.id != null) m.set(String(x.id), x); }
@@ -693,6 +701,9 @@
     const seen = new Set(box.map((e) => e.oid));
     for (const e of [...box, ...pendingBets().filter((e) => !seen.has(e.oid))]) {
       if (BET_KEYS.includes(e.key)) store[e.key] = applyBets(store[e.key], e.ops);
+      else if (SETTING_KEYS.includes(e.key) && e.ops[0] && e.ops[0].whole) {
+        if (e.ops[0].value == null) delete store[e.key]; else store[e.key] = e.ops[0].value;
+      }
     }
     snapBets();
   }
@@ -708,20 +719,28 @@
           headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '', 'Content-Type': 'application/json' },
           body: JSON.stringify(list[0]),
         }).catch(() => null);
-        if (!r || !r.ok) { pill(`⚠ ${list.length} bet change${list.length === 1 ? '' : 's'} not sent yet · tap to retry`, () => void flushBets()); return; }
+        if (!r || !r.ok) { pill(`⚠ ${list.length} change${list.length === 1 ? '' : 's'} not sent yet · tap to retry`, () => void flushBets()); return; }
         list = pendingBets().filter((e) => e.oid !== list[0].oid);
         savePending(list);
       }
-      if (manifest) pill('✓ Bet sent · your laptop saves it on its next sync', checkForNew);
+      if (manifest) pill('✓ Sent · your laptop saves it on its next sync', checkForNew);
     } finally { flushing = false; }
+  }
+  function queueEntry(key, ops) {
+    const oid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    savePending([...pendingBets(), { oid, key, ops }]);
+    void flushBets();
+  }
+  function queueWhole(k, v) {
+    const now = JSON.stringify(v ?? null);
+    if (now === betBase[k]) return;
+    betBase[k] = now;
+    queueEntry(k, [{ whole: true, value: v ?? null }]);
   }
   function queueBets(k, v) {
     const ops = diffBets(JSON.parse(betBase[k] ?? 'null'), v);
     betBase[k] = JSON.stringify(v ?? null);
-    if (!ops.length) return;
-    const oid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    savePending([...pendingBets(), { oid, key: k, ops }]);
-    void flushBets();
+    if (ops.length) queueEntry(k, ops);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && pendingBets().length) void flushBets(); });
 
@@ -749,13 +768,14 @@
         await ready;
         for (const [k, v] of Object.entries(items || {})) {
           if (manifest && BET_KEYS.includes(k)) queueBets(k, v);
+          else if (manifest && SETTING_KEYS.includes(k)) queueWhole(k, v);
           store[k] = clone(v);
         }
       }, cb);
     },
     remove(keys, cb) {
       const list = typeof keys === 'string' ? [keys] : Array.isArray(keys) ? keys : [];
-      return wrap(async () => { await ready; for (const k of list) { if (manifest && BET_KEYS.includes(k)) queueBets(k, null); delete store[k]; } }, cb);
+      return wrap(async () => { await ready; for (const k of list) { if (manifest && BET_KEYS.includes(k)) queueBets(k, null); else if (manifest && SETTING_KEYS.includes(k)) queueWhole(k, null); delete store[k]; } }, cb);
     },
     clear(cb) { return wrap(async () => { await ready; for (const k of Object.keys(store)) delete store[k]; }, cb); },
     getBytesInUse(_k, cb) { return wrap(async () => { await ready; return manifest ? manifest.bytes : 0; }, cb); },
@@ -772,9 +792,12 @@
       id: 'ufc-phone',
       lastError: undefined,
       getURL: (p) => '/' + String(p || '').replace(/^\//, ''),
-      sendMessage(_msg, cb) {
-        if (typeof cb === 'function') { setTimeout(() => cb(undefined), 0); return undefined; }
-        return Promise.resolve(undefined);
+      sendMessage(msg, cb) {
+        // 556d: a stuck-row fix goes to the laptop, which runs it on its next pull.
+        let res;
+        if (manifest && msg && MSG_TYPES.includes(msg.type)) { queueEntry('__msg', [{ msg }]); res = { ok: true, fixed: 0, queued: true }; }
+        if (typeof cb === 'function') { setTimeout(() => cb(res), 0); return undefined; }
+        return Promise.resolve(res);
       },
       onMessage: noopEvent,
     },

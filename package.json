@@ -18,7 +18,9 @@
     "checkpoint:save:snapshot": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode save -CreateSnapshot",
     "checkpoint:resume": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode resume",
     "phone:setup": "node web/setup.mjs",
-    "phone:deploy": "npm run build && node web/build.mjs && npx -y wrangler@4 deploy --config web/wrangler.toml"
+    "phone:deploy": "npm run build && node web/build.mjs && npx -y wrangler@4 deploy --config web/wrangler.toml",
+    "phone:study-key": "node web/study-key.mjs",
+    "update": "node scripts/update.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.1.37",
