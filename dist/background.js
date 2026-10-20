@@ -2,6 +2,7 @@ import { StorageService, PropArchiveService, } from './services/index.js';
 import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync, onPhoneMessage } from './services/cloud-sync.js';
+import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
 const store = { pick6: null, underdog: null, betr: null, prizepicks: null, draftkings_sportsbook: null };
@@ -5728,6 +5729,10 @@ async function runSettle() {
 }
 // Fire when the scheduled post-event or live alarm triggers
 chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === CARD_WEEK_AUTO_ALARM) {
+        cardWeekAutoCheck('auto').catch(e => console.warn('[Card week] autopilot check failed:', e));
+        return;
+    }
     if (alarm.name === LINE_REFRESH_ALARM) {
         console.log('[UFC Lines] Auto-refresh alarm fired — scraping all platforms...');
         // Stop refreshing once event has started
@@ -5786,6 +5791,11 @@ globalThis.ufc_data = {
 initCloudSync();
 // GLOW-UP 556d: GRADE / VOID / FIX ALL tapped on the phone's stuck rows.
 onPhoneMessage(async (msg) => {
+    // 556f: ▶ RUN ON LAPTOP tapped in the phone's Card week window.
+    if (msg.type === 'RUN_CARD_WEEK') {
+        await cardWeekAutoCheck('phone');
+        return;
+    }
     if (msg.type !== 'RESOLVE_STUCK')
         return;
     const fixed = await resolveStuckRows(Array.isArray(msg['items']) ? msg['items'] : []);
@@ -5794,6 +5804,60 @@ onPhoneMessage(async (msg) => {
     void updatePendingBadge();
     console.log(`[Phone sync] fixed ${fixed} stuck row(s) from the phone`);
 });
+// ── GLOW-UP 556f · Card week on autopilot ───────────────────────────────────
+// Hourly, 8 AM to 11 PM: if the finished card (the same pick the analyzer's Card
+// week window makes) still has steps left, hand the run to an analyzer tab, or
+// open one in the background, since Generate Predictions runs in the page. The
+// tab records what happened in card_week_auto_v1. After a try it waits 3h when
+// results or the next card weren't up, 12h when a step needs him, and gives up
+// on a card after 6 tries (Card week still works by hand). A run asked for from
+// the phone skips the hours, the waits and the off switch.
+const CARD_WEEK_AUTO_ALARM = 'card_week_auto';
+const CW_AUTO_WAIT_MS = {
+    run: 45 * 60000, wait: 3 * 3600000, stop: 12 * 3600000, done: 0,
+};
+const CW_AUTO_MAX_TRIES = 6;
+async function cardWeekAutoCheck(by) {
+    const raw = await chrome.storage.local.get(['upcoming_ufc_card', 'last_completed_ufc_card', CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY]);
+    const status = (raw[CARD_WEEK_AUTO_KEY] || {});
+    const { finished } = pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
+    if (by === 'auto') {
+        if (raw[CARD_WEEK_AUTOPILOT_KEY]?.on === false)
+            return;
+        const hour = new Date().getHours();
+        if (hour < 8 || hour >= 23)
+            return;
+        if (!finished || !cardWeekStepsLeft(raw[CARD_WEEK_KEY], finished).length)
+            return;
+        if (status.key === finished.key) {
+            if ((status.tries || 0) >= CW_AUTO_MAX_TRIES)
+                return;
+            if (status.at && Date.now() - status.at < CW_AUTO_WAIT_MS[status.outcome || 'done'])
+                return;
+        }
+    }
+    const same = !!finished && status.key === finished.key;
+    const tries = (same ? status.tries || 0 : 0) + (by === 'auto' ? 1 : 0);
+    await chrome.storage.local.set({ [CARD_WEEK_AUTO_KEY]: { ...(same ? status : {}), key: finished?.key, event: finished?.event, at: Date.now(), outcome: 'run', msg: '', by, tries } });
+    const url = chrome.runtime.getURL('analyzer.html');
+    const tabs = (await chrome.tabs.query({})).filter(t => t.id != null && !t.discarded && !!t.url && t.url.startsWith(url));
+    for (const tab of tabs) {
+        try {
+            await chrome.tabs.sendMessage(tab.id, { type: 'CARD_WEEK_AUTO', by });
+            console.log(`[Card week] autopilot (${by}) handed to the open analyzer tab`);
+            return;
+        }
+        catch { /* that tab isn't listening (still loading, or asleep); try the next */ }
+    }
+    await chrome.tabs.create({ url: `${url}?cardweek=auto&by=${by}`, active: false });
+    console.log(`[Card week] autopilot (${by}) opened an analyzer tab to run it`);
+}
+// Created once; re-creating it on every service-worker start would keep pushing
+// the first run back.
+chrome.alarms.get(CARD_WEEK_AUTO_ALARM).then((a) => {
+    if (!a)
+        chrome.alarms.create(CARD_WEEK_AUTO_ALARM, { delayInMinutes: 5, periodInMinutes: 60 });
+}).catch(() => { });
 // ── GLOW-UP 556c · ↻ UPDATE READY ───────────────────────────────────────────
 // `npm run update` writes update-stamp.json (gitignored) after it pulls. The
 // stamp the extension was loaded with is recorded whenever Chrome loads the code

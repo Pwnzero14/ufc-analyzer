@@ -27,7 +27,7 @@ const ID_RE = /^[a-z0-9]{6,32}$/;
 // GLOW-UP 556d: the phone's settings (whole values) and stuck-row fixes ('__msg')
 // ride the same outbox. Same lists as web/phone-shim.js and src/services/cloud-sync.ts.
 const OUTBOX_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1',
-  'cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', '__msg']);
+  'cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1', '__msg']);
 const OUTBOX_MAX = 300;
 
 function sameKey(a, b) {
