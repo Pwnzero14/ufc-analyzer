@@ -30,6 +30,7 @@ body > #phoneSyncPill { position: fixed; z-index: 99999; left: 10px; bottom: cal
 html.is-phone-web #autoScrapeBtn,
 html.is-phone-web #refreshBtn,
 html.is-phone-web #backupStorageBtn,
+html.is-phone-web #backupTidyBtn,
 html.is-phone-web #restoreStorageBtn,
 html.is-phone-web #resetBaselinesBtn,
 html.is-phone-web #debugToggleBtn,
@@ -2730,3 +2731,8 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.03), 0 2px 8px rgba(0,0,0,0.15);
   }
 }
+
+/* ── GLOW-UP 556h: the 📺 fight night chip fits the one-line header (icon and
+   the ✓ / ✗ count), and the window's three tiles stay side by side. ── */
+html.is-phone-web .fight-night-chip { flex: none; white-space: nowrap; padding: 6px 9px; font-size: 10.5px; gap: 5px; min-height: 36px; }
+html.is-phone-web .fight-night-chip .fnc-label { display: none; }

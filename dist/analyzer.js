@@ -3,6 +3,8 @@ import { PropArchiveService, PropLinePredictorService, normalizePropType } from 
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
+import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
@@ -38823,6 +38825,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
             // 552f — the open Archive re-checks the rule switch as it renders; anywhere else, check here.
             if (currentView !== 'archive')
                 recheckRuleSwitchesSoon();
+            // 556h — the fight night chip and window follow each live settle.
+            void refreshFightNight();
             // If archive or calibration panel is open, re-render it
             if (currentView === 'archive' || currentView === 'calibration') {
                 const container = document.getElementById('cardContainer');
@@ -42594,7 +42598,8 @@ async function cardWeekStepRun(id, fin, next, setNote) {
     const short = cardWeekShort(fin);
     if (id === 'backup') {
         const n = await downloadStorageBackup();
-        return { ok: true, note: `Saved ${n} keys to Downloads` };
+        // 556j: then the old ones go, unless the tidy switch is off.
+        return { ok: true, note: `Saved ${n} keys to Downloads${await cardWeekTidy()}` };
     }
     if (id === 'settle') {
         let res = null;
@@ -42988,6 +42993,352 @@ function bindWhatsNew() {
     // After the Card week note (if any), once the board has loaded.
     if (whatsNewUnseen().length)
         void _firstDataLoad.then(() => setTimeout(() => whenFree(() => openWhatsNew(false)), 2500));
+}
+const FN_BOOK_SHORT = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN' };
+let _fn = null;
+let _fnFromPhoneFeed = false;
+let _fnTimer = null;
+const fnIsPhone = () => document.documentElement.classList.contains('is-phone-web');
+const fnPhone = () => window.__ufcPhone;
+/** Build from storage; on the phone, the laptop's live summary wins when it is newer. */
+async function loadFightNight() {
+    const raw = await storageGet(FIGHT_NIGHT_KEYS);
+    let st = buildFightNight(raw);
+    _fnFromPhoneFeed = false;
+    const phone = fnIsPhone() ? fnPhone() : undefined;
+    if (phone?.live) {
+        try {
+            const live = await phone.live();
+            const synced = Date.parse(phone.syncedAt?.() || '') || 0;
+            if (live && live.v === 1 && Array.isArray(live.bouts) && live.at > synced && (!st || live.key === st.key || live.ts >= st.ts)) {
+                st = live;
+                _fnFromPhoneFeed = true;
+            }
+        }
+        catch { /* no live summary yet: the synced copy */ }
+    }
+    _fn = st;
+    return st;
+}
+function fnBetCount(st) {
+    return st ? st.bouts.reduce((a, b) => a + b.legs.length, 0) + st.off.length : 0;
+}
+function fnMoney(v, sign = true) {
+    const a = `$${fmtMoney(Math.abs(v))}`;
+    return !sign ? a : v > 0 ? `+${a}` : v < 0 ? `−${a}` : a;
+}
+function fnLegHtml(l) {
+    const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const book = FN_BOOK_SHORT[String(l.book || '')] || (l.bookLabel || '—').split(' ')[0];
+    const most = l.stat === 'td_most';
+    const side = most ? '<b class="fn-side ov">MOST</b>' : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
+    const what = most ? 'TD' : `${l.line ?? '—'} ${esc(l.label)}`;
+    const res = l.outcome === 'pending' ? '<span class="fn-res">…</span>'
+        : `<span class="fn-res ${l.outcome}">${l.actual != null ? fmtMoney(l.actual) : ''} ${l.outcome === 'hit' ? '✓' : '✗'}</span>`;
+    const tags = [
+        l.slips > 1 ? `<u class="fn-tag" title="In ${l.slips} slips">×${l.slips}</u>` : '',
+        l.stake != null ? `<u class="fn-tag gold" title="Straight bet${l.payout != null ? `, $${fmtMoney(l.payout)} back if it hits` : ''}">${l.stake === 0 ? 'BONUS' : `$${fmtMoney(l.stake)}`}</u>` : '',
+        l.oppChanged ? `<u class="fn-tag warn" title="The bet names ${esc(prettyName(l.opp || ''))}, who isn't this fighter's opponent on the card. If that bout fell off, the book voids the leg.">OPP CHANGED</u>` : '',
+    ].join('');
+    return `<div class="fn-leg" data-o="${l.outcome}">${side}<span class="fn-who">${esc(surnameOf(l.fighter))}</span><span class="fn-what">${what}</span><u class="fn-book">${esc(book)}</u>${tags}${res}</div>`;
+}
+function fnSlipHtml(x) {
+    const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const book = FN_BOOK_SHORT[String(x.book || '')] || (x.bookLabel || '—').split(' ')[0];
+    const names = (a) => a.map(n => esc(surnameOf(n))).join(', ');
+    const money = x.stake == null ? '' : `<span class="fn-slip-money">${x.stake === 0 ? 'bonus' : `$${fmtMoney(x.stake)}`}${x.payout != null ? ` → $${fmtMoney(x.payout)}` : ''}</span>`;
+    const pips = Array.from({ length: x.n }, (_, i) => `<i class="${i < x.hits ? 'hit' : i < x.hits + x.misses ? 'miss' : ''}"></i>`).join('');
+    const net = x.stake == null ? null : (x.returned ?? (x.state === 'cashed' ? x.payout : 0)) ?? null;
+    const status = x.state === 'alive' ? `<u class="fn-st alive">ALIVE</u><span class="fn-note">needs ${names(x.left)}</span>`
+        : x.state === 'open' ? `<u class="fn-st open">${x.n} TO GO</u><span class="fn-note">${names(x.left)}</span>`
+            : x.state === 'cashed' ? `<u class="fn-st cashed">CASHED</u><span class="fn-note">${net != null && x.stake != null ? fnMoney(net - x.stake) : ''}</span>`
+                : x.state === 'dead' ? `<u class="fn-st dead">BUSTED</u><span class="fn-note">✗ ${names(x.missed)}</span>`
+                    : '<u class="fn-st void">VOID</u><span class="fn-note">the book voided it</span>';
+    return `<div class="fn-slip" data-st="${x.state}"><u class="fn-book">${esc(book)}</u><b class="fn-slip-n">${x.n}-LEG</b><span class="fn-pips">${pips}</span>${money}${status}</div>`;
+}
+function fnBoutHtml(b, next, live) {
+    const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const st = b.done ? 'done' : live && b.no === next ? 'next' : 'later';
+    const tag = st === 'done' ? '<u class="fn-st done">DONE</u>' : st === 'next' ? '<u class="fn-st next">NEXT</u>' : '';
+    const legs = b.legs.slice().sort((a, c) => a.fighter.localeCompare(c.fighter));
+    return `<div class="fn-bout${b.legs.length ? '' : ' is-empty'}" data-st="${st}">
+      <div class="fn-bout-head"><span class="fn-no">${b.no}</span><b>${esc(surnameOf(b.f1))} <s>vs</s> ${esc(surnameOf(b.f2))}</b>${b.rounds === 5 ? '<u class="fn-tag">5 RD</u>' : ''}${b.legs.length ? `<span class="fn-count">${b.legs.length} bet${b.legs.length === 1 ? '' : 's'}</span>` : ''}${tag}</div>
+      ${legs.length ? `<div class="fn-legs">${legs.map(fnLegHtml).join('')}</div>` : ''}
+    </div>`;
+}
+function paintFightNight() {
+    const body = document.getElementById('fightNightBody');
+    const sub = document.getElementById('fightNightSub');
+    const msg = document.getElementById('fightNightMsg');
+    if (!body)
+        return;
+    const st = _fn;
+    const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const short = (ev) => ev.match(/^UFC\s+\d+/i)?.[0] || ev.split(':').slice(1).join(':').trim() || ev;
+    if (!st) {
+        if (sub)
+            sub.textContent = 'No card yet';
+        body.innerHTML = '<div class="fn-empty">No card found yet. Once UFCStats lists the next card, your bets on it show up here in fight order.</div>';
+        if (msg)
+            msg.textContent = '';
+        return;
+    }
+    const day = new Date(st.ts).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    if (sub)
+        sub.innerHTML = `<span class="cw-route"><b>${esc(short(st.event))}</b> <s>·</s> <i>${esc(day)}</i>${st.live ? ' <s>·</s> <b>LIVE</b>' : ''}</span>`;
+    const bets = fnBetCount(st);
+    const ago = Math.max(0, Math.round((Date.now() - st.at) / 60000));
+    if (msg)
+        msg.textContent = _fnFromPhoneFeed
+            ? `From your laptop ${ago < 1 ? 'just now' : `${ago}m ago`}. It checks UFCStats every 5 minutes on card day.`
+            : fnIsPhone() ? 'From your last sync. Live updates come from your laptop on card day, if Chrome is open there.'
+                : st.live ? 'Fights grade as UFCStats posts them; your laptop checks every 5 minutes on card day.'
+                    : 'On card day each fight grades as UFCStats posts it.';
+    if (!bets) {
+        body.innerHTML = `<div class="fn-empty">No bets on ${esc(short(st.event))} yet. Bets you place, or add with ＋ Add bet, show up here in fight order.</div>`;
+        return;
+    }
+    const m = st.money;
+    const segs = st.bouts.map(b => `<i class="${b.done ? 'on' : st.live && b.no === st.next ? 'next' : ''}"></i>`).join('');
+    const nextBout = st.next != null ? st.bouts.find(b => b.no === st.next) : undefined;
+    const counts = { alive: 0, open: 0, cashed: 0, dead: 0, void: 0 };
+    for (const x of st.slips)
+        counts[x.state]++;
+    const slipSum = [counts.alive ? `${counts.alive} alive` : '', counts.open ? `${counts.open} to go` : '', counts.cashed ? `${counts.cashed} cashed` : '', counts.dead ? `${counts.dead} busted` : ''].filter(Boolean).join(' · ');
+    body.innerHTML = `
+    <div class="fn-board">
+      <div class="fn-tile"><span>FIGHTS</span><b>${st.done}<s>/${st.fights}</s></b><div class="fn-segs" style="--n:${st.fights}">${segs}</div></div>
+      <div class="fn-tile"><span>SETTLED</span><b class="${m.net > 0 ? 'pos' : m.net < 0 ? 'neg' : ''}">${fnMoney(m.net)}</b><em>${m.settled ? `on ${fnMoney(m.settled, false)}` : 'nothing graded yet'}</em></div>
+      <div class="fn-tile"><span>RIDING</span><b>${fnMoney(m.riding, false)}</b><em>${m.ridingWin ? `${fnMoney(m.ridingWin, false)} back if all land` : 'nothing left open'}</em></div>
+    </div>
+    ${st.live && nextBout ? `<div class="fn-next"><u class="fn-st next">NEXT</u> Fight ${nextBout.no} · ${esc(prettyName(nextBout.f1))} vs ${esc(prettyName(nextBout.f2))}</div>` : ''}
+    ${st.slips.length ? `<div class="fn-sect"><span>SLIPS</span><i>${slipSum}</i></div><div class="fn-slips">${st.slips.map(fnSlipHtml).join('')}</div>` : ''}
+    <div class="fn-sect"><span>FIGHTS</span><i>first fight first</i></div>
+    <div class="fn-bouts">${st.bouts.map(b => fnBoutHtml(b, st.next, st.live)).join('')}</div>
+    ${st.off.length ? `<div class="fn-sect"><span>NOT ON THE CARD</span><i>bout fell off or a name didn't match</i></div><div class="fn-legs fn-off">${st.off.map(fnLegHtml).join('')}</div>` : ''}`;
+}
+/** The top bar chip: on card day (through noon after) when you hold bets on it. */
+function paintFightNightChip() {
+    const chip = document.getElementById('fightNightChip');
+    if (!chip)
+        return;
+    const st = _fn;
+    const on = !!st && st.live && fnBetCount(st) > 0;
+    chip.hidden = !on;
+    if (!on || !st)
+        return;
+    const legs = st.bouts.flatMap(b => b.legs).concat(st.off);
+    const hit = legs.filter(l => l.outcome === 'hit').length, miss = legs.filter(l => l.outcome === 'miss').length;
+    const n = chip.querySelector('.fnc-n');
+    if (n)
+        n.textContent = hit + miss ? `${hit}✓ ${miss}✗` : `${st.done}/${st.fights}`;
+    chip.title = `${st.event}: ${st.done} of ${st.fights} fights graded · ${hit} of your legs hit, ${miss} missed`;
+}
+async function refreshFightNight() {
+    await loadFightNight();
+    paintFightNightChip();
+    if (!document.getElementById('fightNightModal')?.classList.contains('is-hidden'))
+        paintFightNight();
+}
+async function openFightNight() {
+    const modal = document.getElementById('fightNightModal');
+    if (!modal)
+        return;
+    modal.classList.remove('is-hidden');
+    if (_fn)
+        paintFightNight();
+    await refreshFightNight();
+    paintFightNight();
+    // While open: the laptop rebuilds from storage, the phone asks for the live summary.
+    if (_fnTimer == null)
+        _fnTimer = window.setInterval(() => {
+            if (modal.classList.contains('is-hidden')) {
+                if (_fnTimer != null)
+                    clearInterval(_fnTimer);
+                _fnTimer = null;
+                return;
+            }
+            if (document.visibilityState === 'visible')
+                void refreshFightNight();
+        }, 60000);
+}
+function bindFightNight() {
+    const modal = document.getElementById('fightNightModal');
+    if (!modal)
+        return;
+    const close = () => modal.classList.add('is-hidden');
+    document.getElementById('fightNightBtn')?.addEventListener('click', () => { void openFightNight(); });
+    document.getElementById('fightNightChip')?.addEventListener('click', () => { void openFightNight(); });
+    document.getElementById('fightNightClose')?.addEventListener('click', close);
+    document.getElementById('fightNightRefresh')?.addEventListener('click', () => { void refreshFightNight().then(paintFightNight); });
+    modal.addEventListener('click', (e) => { if (e.target === modal)
+        close(); });
+    // The chip: after the first load, then every 5 minutes around a card (a live
+    // settle's ARCHIVE_SETTLED message refreshes it sooner on the laptop).
+    void _firstDataLoad.then(() => {
+        void refreshFightNight();
+        window.setInterval(() => {
+            if (document.visibilityState === 'visible' && _fn && Math.abs(Date.now() - _fn.ts) < 2 * 86400000)
+                void refreshFightNight();
+        }, 5 * 60000);
+    });
+}
+// ── GLOW-UP 556j · 🧹 Backup tidy-up ─────────────────────────────────────────
+// services/backup-tidy.ts decides what stays (the newest of each kind, the last
+// two days, the last backup before each card); this finds the backups through
+// chrome.downloads and deletes the rest. Card week's backup step runs it after
+// saving (the switch in ⋯ More › 🧹 Backups turns that off), and the window
+// shows what stays and why. Laptop only: the phone has no Downloads.
+const fmtBytes = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
+let _btPlan = null;
+async function readBackupTidy() {
+    const raw = await storageGet([BACKUP_TIDY_KEY]);
+    return raw[BACKUP_TIDY_KEY] || {};
+}
+/** Backups Chrome downloaded that are still in Downloads; null without chrome.downloads (the phone). */
+async function backupTidyFiles() {
+    if (fnIsPhone() || !chrome.downloads?.search)
+        return null;
+    const items = await new Promise((res) => chrome.downloads.search({ filenameRegex: 'ufc-(auto|storage)-backup-', exists: true, state: 'complete', limit: 0 }, (r) => res(r || [])));
+    const out = [];
+    for (const i of items) {
+        const kind = backupKindOf(i.filename);
+        const at = Date.parse(i.startTime);
+        if (!kind || !Number.isFinite(at))
+            continue;
+        out.push({ id: i.id, name: i.filename.split(/[\\/]/).pop() || i.filename, kind, at, bytes: Number(i.fileSize || i.totalBytes || 0) });
+    }
+    return out;
+}
+/** Each card's day, from the archive's line rows (two spellings of one card share a day). */
+async function backupTidyCards() {
+    const raw = await storageGet(['prop_archive_v1']);
+    const rows = Array.isArray(raw['prop_archive_v1']) ? raw['prop_archive_v1'] : [];
+    const byDay = new Map();
+    for (const r of rows) {
+        if (!(Number(r.line) > 0))
+            continue;
+        const at = Date.parse(String(r.date || ''));
+        if (!Number.isFinite(at))
+            continue;
+        const d = new Date(at);
+        d.setHours(0, 0, 0, 0);
+        const cur = byDay.get(d.getTime());
+        if (cur)
+            cur.n++;
+        else
+            byDay.set(d.getTime(), { event: String(r.event || ''), n: 1 });
+    }
+    // "UFC 333", else the headliners' surnames ("ALLEN VS DUNCAN").
+    const label = (ev) => {
+        const num = ev.match(/^UFC\s+\d+/i);
+        if (num)
+            return num[0].toUpperCase();
+        const m = ev.match(/:\s*(.+?)\s+vs\.?\s+(.+)/i);
+        const last = (n) => n.trim().split(/\s+/).filter(w => !/^(jr|sr|ii|iii|iv|\d+)\.?$/i.test(w)).pop() || n;
+        return (m ? `${last(m[1])} vs ${last(m[2])}` : ev).toUpperCase();
+    };
+    return [...byDay.entries()].filter(([, c]) => c.n >= 20).map(([ts, c]) => ({ ts, label: label(c.event) }));
+}
+async function planTidy() {
+    const files = await backupTidyFiles();
+    return files ? planBackupTidy(files, await backupTidyCards()) : null;
+}
+/** Deletes what the plan drops (the file, then its line in Chrome's download list). */
+async function runBackupTidy(plan) {
+    let removed = 0, bytes = 0;
+    for (const f of plan.remove) {
+        const ok = await new Promise((res) => chrome.downloads.removeFile(f.id, () => res(!chrome.runtime.lastError)));
+        if (!ok)
+            continue;
+        await new Promise((res) => chrome.downloads.erase({ id: f.id }, () => res()));
+        removed++;
+        bytes += f.bytes;
+    }
+    await storageSet({ [BACKUP_TIDY_KEY]: { ...(await readBackupTidy()), lastAt: Date.now(), lastRemoved: removed, lastBytes: bytes } });
+    return { removed, bytes };
+}
+/** Card week's backup step: tidy after saving, unless the switch is off. Returns a note. */
+async function cardWeekTidy() {
+    if ((await readBackupTidy()).on === false)
+        return '';
+    try {
+        // The copy just saved is kept either way (last two days); this lets Chrome list it.
+        await new Promise(r => setTimeout(r, 1500));
+        const plan = await planTidy();
+        if (!plan?.remove.length)
+            return '';
+        const { removed, bytes } = await runBackupTidy(plan);
+        return removed ? `; deleted ${removed} older backup${removed === 1 ? '' : 's'} (${fmtBytes(bytes)})` : '';
+    }
+    catch (e) {
+        console.warn('[Backup tidy] failed:', e);
+        return '';
+    }
+}
+async function paintBackupTidy() {
+    const list = document.getElementById('backupTidyList');
+    const sub = document.getElementById('backupTidySub');
+    const msg = document.getElementById('backupTidyMsg');
+    const run = document.getElementById('backupTidyRunBtn');
+    const auto = document.getElementById('backupTidyAutoOn');
+    if (!list)
+        return;
+    const set = await readBackupTidy();
+    if (auto)
+        auto.checked = set.on !== false;
+    list.innerHTML = '<div class="fn-empty">Looking in Downloads…</div>';
+    const plan = _btPlan = await planTidy();
+    if (!plan) {
+        list.innerHTML = '<div class="fn-empty">Backups live on your laptop. Open this there.</div>';
+        if (run)
+            run.hidden = true;
+        return;
+    }
+    const all = plan.keep.length + plan.remove.length;
+    const total = [...plan.keep, ...plan.remove].reduce((a, f) => a + f.bytes, 0);
+    const freed = plan.remove.reduce((a, f) => a + f.bytes, 0);
+    if (sub)
+        sub.innerHTML = `<span class="cw-route"><b>${all} backup${all === 1 ? '' : 's'}</b> <s>·</s> <i>${fmtBytes(total)}</i></span>`;
+    const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const when = (at) => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const rows = [...plan.keep.map(f => ({ f, why: f.why })), ...plan.remove.map(f => ({ f, why: '' }))].sort((a, b) => b.f.at - a.f.at);
+    list.innerHTML = all ? rows.map(({ f, why }) => `<div class="bt-row${why ? '' : ' is-drop'}"><span class="bt-when">${when(f.at)}</span><span class="bt-name" title="${esc(f.name)}">${esc(f.name)}</span><span class="bt-size">${fmtBytes(f.bytes)}</span>${why ? `<u class="fn-st done">${esc(why)}</u>` : '<u class="fn-st dead">DELETE</u>'}</div>`).join('')
+        : '<div class="fn-empty">No backups found in Downloads.</div>';
+    if (run) {
+        run.hidden = !plan.remove.length;
+        run.disabled = false;
+        run.textContent = `🧹 DELETE ${plan.remove.length} (${fmtBytes(freed)})`;
+    }
+    if (msg)
+        msg.textContent = plan.remove.length
+            ? `Keeps ${plan.keep.length}: the newest of each kind, the last two days, and the last one before each card.`
+            : set.lastAt ? `Nothing to delete. Last tidy ${cardWeekAgo(set.lastAt)} deleted ${set.lastRemoved || 0} (${fmtBytes(set.lastBytes || 0)}).` : 'Nothing to delete.';
+}
+function bindBackupTidy() {
+    const modal = document.getElementById('backupTidyModal');
+    if (!modal)
+        return;
+    const close = () => modal.classList.add('is-hidden');
+    document.getElementById('backupTidyBtn')?.addEventListener('click', () => { modal.classList.remove('is-hidden'); void paintBackupTidy(); });
+    document.getElementById('backupTidyClose')?.addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal)
+        close(); });
+    document.getElementById('backupTidyAutoOn')?.addEventListener('change', async (e) => {
+        const on = e.target.checked;
+        await storageSet({ [BACKUP_TIDY_KEY]: { ...(await readBackupTidy()), on } });
+        showToast(on ? '🧹 Card week tidies old backups after saving a new one.' : '🧹 Off. Card week keeps every backup.');
+    });
+    document.getElementById('backupTidyRunBtn')?.addEventListener('click', async () => {
+        const run = document.getElementById('backupTidyRunBtn');
+        if (!_btPlan?.remove.length || !run)
+            return;
+        run.disabled = true;
+        run.textContent = '⏳ DELETING…';
+        const { removed, bytes } = await runBackupTidy(_btPlan);
+        showToast(`🧹 Deleted ${removed} old backup${removed === 1 ? '' : 's'} (${fmtBytes(bytes)}).`, 6000);
+        await paintBackupTidy();
+    });
 }
 /** Full chrome.storage.local copy to Downloads; returns the key count. Shared by
  *  💾 Backup and Card week. */
@@ -43622,8 +43973,11 @@ function initAnalyzerCore() {
             runCardWeek();
     });
     bindCardWeekAuto();
-    // GLOW-UP 556g — What's new.
+    // GLOW-UP 556g — What's new; 556h — the fight night tracker.
     bindWhatsNew();
+    bindFightNight();
+    // GLOW-UP 556j — backup tidy-up.
+    bindBackupTidy();
     document.getElementById('cardWeekArchiveBtn')?.addEventListener('click', () => {
         document.getElementById('cardWeekModal')?.classList.add('is-hidden');
         document.querySelector('.tab-btn[data-view="archive"]')?.click();

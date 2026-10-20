@@ -18,8 +18,9 @@ export function cardWeekKey(name) {
     const b = m[2].trim().split(/\s+/).pop().toLowerCase();
     return [a, b].sort().join('|');
 }
-// Same as the analyzer's buildEventDisplayName and parseEventDateMs.
-function eventName(event, fighters) {
+// Same as the analyzer's buildEventDisplayName and parseEventDateMs. 556h's fight
+// night tracker names and dates its card with these too.
+export function cardEventName(event, fighters) {
     if (/\bvs\.?\b/i.test(event))
         return event;
     const pair = fighters?.find(f => f.scheduledRounds === 5) || fighters?.[0];
@@ -28,7 +29,7 @@ function eventName(event, fighters) {
     const lastName = (s) => s.trim().split(/\s+/).pop() || s;
     return `${event}: ${lastName(pair.f1)} vs. ${lastName(pair.f2)}`;
 }
-function eventDateMs(raw) {
+export function cardDateMs(raw) {
     const normalized = raw.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\./gi, '$1');
     const direct = new Date(normalized).getTime();
     if (Number.isFinite(direct))
@@ -46,10 +47,10 @@ export function pickCardWeekCards(upcoming, lastCompleted, now = Date.now()) {
     const toCard = (c) => {
         if (!c?.event || !c.date)
             return null;
-        const ts = eventDateMs(c.date);
+        const ts = cardDateMs(c.date);
         if (!Number.isFinite(ts))
             return null;
-        const event = eventName(c.event, c.fighters);
+        const event = cardEventName(c.event, c.fighters);
         return { event, key: cardWeekKey(event), ts, roster: (c.fighters || []).flatMap(f => [f.f1, f.f2]).filter(Boolean) };
     };
     const up = toCard(upcoming);

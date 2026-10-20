@@ -1,7 +1,8 @@
 import { StorageService, PropArchiveService, } from './services/index.js';
 import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
-import { initCloudSync, onPhoneMessage } from './services/cloud-sync.js';
+import { initCloudSync, onPhoneMessage, pushLive } from './services/cloud-sync.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
@@ -689,6 +690,11 @@ function extractUnderdogSideOdds(line) {
 // Fetches actual fight results from ufcstats.com and settles archived prop lines.
 const POST_EVENT_SETTLE_ALARM = 'ufc_post_event_settle';
 const LIVE_SETTLE_ALARM = 'ufc_live_settle';
+// GLOW-UP 556h: the live settle covers the card's whole day. The card's "start"
+// is the UFCStats date, which has no time, so it is local midnight; the old 8
+// hours ended at 8 AM, before a US card's first fight. It now runs until the
+// post-event pass 28 hours in, so fights grade as UFCStats posts them all night.
+const LIVE_SETTLE_HOURS = 28;
 const LINE_REFRESH_ALARM = 'ufc_line_refresh';
 function parseCtrlTime(ctrl) {
     const m = ctrl.match(/^(\d+):(\d{2})$/);
@@ -2464,7 +2470,7 @@ async function autoBackupOnStartup() {
             const nowTs = Date.now();
             if (card?.date && unresolved.length > 0) {
                 const eventTs = parseEventDateMs(card.date);
-                const liveEndTs = eventTs + 8 * 60 * 60 * 1000; // 8h after event start
+                const liveEndTs = eventTs + LIVE_SETTLE_HOURS * 60 * 60 * 1000; // 556h: the card's whole day
                 const settleEndTs = eventTs + 28 * 60 * 60 * 1000; // 28h after event start
                 if (Number.isFinite(eventTs) && nowTs >= eventTs && nowTs < settleEndTs) {
                     console.log(`[UFC Settle] Startup catch-up: event "${card.event}" in window, ${unresolved.length} unresolved — settling now`);
@@ -5644,9 +5650,9 @@ function schedulePostEventAlarm(card) {
         return;
     }
     const now = Date.now();
-    // ── Live settle: poll UFCStats every 5 min from event start for 8 hours ──
+    // ── Live settle: poll UFCStats every 5 min through the card's day ──
     // UFCStats posts each fight as it completes, so this grades fights in real time.
-    const liveEndTs = eventTs + 8 * 60 * 60 * 1000; // event start + 8h
+    const liveEndTs = eventTs + LIVE_SETTLE_HOURS * 60 * 60 * 1000; // 556h: was 8h, which ended at 8 AM
     if (now < liveEndTs) {
         // Start polling at event time (or immediately if event already started)
         const liveStartTs = Math.max(now + 60000, eventTs); // at least 1 min from now
@@ -5750,26 +5756,45 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     }
     if (alarm.name === LIVE_SETTLE_ALARM) {
         console.log('[UFC Settle] Live alarm fired — checking UFCStats for new results...');
-        // Stop the live alarm once we're past the 8h event window
+        // Stop the live alarm once we're past the live window (556h: the card's whole day)
         const raw = chrome.storage.local.get(['upcoming_ufc_card'], (res) => {
             const card = res?.upcoming_ufc_card;
             const eventTs = card?.date ? parseEventDateMs(card.date) : NaN;
-            if (Number.isFinite(eventTs) && Date.now() > eventTs + 8 * 60 * 60 * 1000) {
+            if (Number.isFinite(eventTs) && Date.now() > eventTs + LIVE_SETTLE_HOURS * 60 * 60 * 1000) {
                 chrome.alarms.clear(LIVE_SETTLE_ALARM);
                 console.log('[UFC Settle] Live alarm window ended — alarm cleared');
             }
         });
         void raw; // suppress unused var
-        runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e));
+        runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => void pushFightNight());
         return;
     }
     if (alarm.name === POST_EVENT_SETTLE_ALARM) {
         console.log('[UFC Settle] Post-event alarm fired — final settle pass from UFCStats...');
         // Cancel live alarm — post-event alarm takes over
         chrome.alarms.clear(LIVE_SETTLE_ALARM);
-        runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e));
+        runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => void pushFightNight());
     }
 });
+// ── GLOW-UP 556h · fight night tracker summary for the phone ─────────────
+// After each live settle, the same summary the analyzer's 📺 Fight night window
+// shows goes to the phone site (cloud-sync pushLive: only when it changed, or
+// every 10 minutes), so the phone's tracker keeps up without a full download.
+async function pushFightNight() {
+    try {
+        const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY]);
+        try {
+            applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]);
+        }
+        catch { /* built-in map only */ }
+        const state = buildFightNight(raw);
+        if (state?.live)
+            await pushLive(state);
+    }
+    catch (e) {
+        console.warn('[UFC Settle] fight night summary failed:', e);
+    }
+}
 // ── NOTIFY ANALYZER TABS ───────────────────────────────────────────────
 function notifyAnalyzerTabs(msg) {
     const analyzerUrl = chrome.runtime.getURL('analyzer.html');
