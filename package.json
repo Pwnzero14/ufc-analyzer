@@ -19,6 +19,7 @@
     "checkpoint:resume": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode resume",
     "phone:setup": "node web/setup.mjs",
     "phone:deploy": "npm run build && node web/build.mjs && npx -y wrangler@4 deploy --config web/wrangler.toml",
+    "phone:study-key": "node web/study-key.mjs",
     "update": "node scripts/update.mjs"
   },
   "devDependencies": {

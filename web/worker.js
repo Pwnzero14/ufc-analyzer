@@ -19,6 +19,9 @@
 //
 //   POST /api/outbox        {key, ops}                  (phone)
 //   GET  /api/outbox        every entry not yet acked   (laptop and phone)
+//
+// GLOW-UP 556e: the weekly study loop in the cloud reads the snapshot with a
+// separate STUDY_KEY that opens GET /api/manifest and /api/part only.
 
 const ID_RE = /^[a-z0-9]{6,32}$/;
 // GLOW-UP 556d: the phone's settings (whole values) and stuck-row fixes ('__msg')
@@ -43,7 +46,12 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
-    if (!env.SYNC_KEY || !sameKey(req.headers.get('X-Sync-Key'), env.SYNC_KEY)) {
+    // GLOW-UP 556e: STUDY_KEY (optional, set by npm run phone:study-key) can only
+    // read the snapshot, so the cloud study loop never holds the phone's key.
+    const given = req.headers.get('X-Sync-Key');
+    const readOnly = req.method === 'GET' && (url.pathname === '/api/manifest' || url.pathname === '/api/part');
+    const studyOk = readOnly && !!env.STUDY_KEY && sameKey(given, env.STUDY_KEY);
+    if (!studyOk && (!env.SYNC_KEY || !sameKey(given, env.SYNC_KEY))) {
       return json({ error: 'wrong key' }, 401);
     }
     const kv = env.UFC_DATA;
