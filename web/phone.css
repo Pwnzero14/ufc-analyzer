@@ -30,7 +30,6 @@ body > #phoneSyncPill { position: fixed; z-index: 99999; left: 10px; bottom: cal
 html.is-phone-web #autoScrapeBtn,
 html.is-phone-web #refreshBtn,
 html.is-phone-web #backupStorageBtn,
-html.is-phone-web #cardWeekBtn,
 html.is-phone-web #restoreStorageBtn,
 html.is-phone-web #resetBaselinesBtn,
 html.is-phone-web #debugToggleBtn,
@@ -40,6 +39,12 @@ html.is-phone-web #archiveRepairBtn,
 html.is-phone-web #predictorGenerateBtn,
 html.is-phone-web #predictorLearnBtn,
 html.is-phone-web #predictorDeleteBtn { display: none !important; }
+
+/* 556f: Card week opens on the phone too; its footer message gets its own line
+   above the buttons instead of a narrow column beside them. */
+html.is-phone-web .cw-foot { flex-wrap: wrap; justify-content: flex-end; }
+html.is-phone-web .cw-msg { flex: 1 1 100%; }
+html.is-phone-web .cw-msg:empty { display: none; }
 
 /* ── Phone width ── */
 @media (max-width: 700px) {

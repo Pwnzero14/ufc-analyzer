@@ -20,7 +20,8 @@
 // GLOW-UP 556d: other phone taps. SETTING_KEYS (a scratched fighter, a Ready
 // check ACK, a name fix) arrive as one whole value each; the newest wins.
 // '__msg' entries are background actions the phone can't run itself (GRADE /
-// VOID / FIX ALL on stuck rows); the background registers a handler for them.
+// VOID / FIX ALL on stuck rows; 556f ▶ RUN ON LAPTOP for Card week); the
+// background registers a handler for them. 556f adds the Card week autopilot switch.
 const ALARM = 'cloud_sync_push';
 const STATE_KEY = 'cloud_sync_state_v1';
 const PUSH_DELAY_MIN = 3;
@@ -28,8 +29,8 @@ const MIN_GAP_MIN = 15;
 const PULL_ALARM = 'cloud_sync_pull';
 const PULL_EVERY_MIN = 2;
 const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1']);
-const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1']);
-const MSG_TYPES = new Set(['RESOLVE_STUCK']);
+const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1']);
+const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK']);
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.

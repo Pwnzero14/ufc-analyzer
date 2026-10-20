@@ -4,6 +4,8 @@ import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatTy
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
+import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import type { PropArchiveRecord, PropPrediction, PredictionEvent, LearningResult, LearningPredictionResult, WeightClass, StatPrediction, BacktestCell, PredictorLineBacktest, BookCalibration } from './types/index.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import type { WeightMissSignal, ManualWeightMissMap } from './analyzer/weight-miss.js';
@@ -381,6 +383,10 @@ let recentLineMoves: LineMovementEvent[] = [];
 let latestValueSpikeByFighter: Record<string, LineMovementEvent> = {};
 let isDataLoadInFlight = false;
 let queuedDataReload = false;
+// 556f: settles once the first loadData finishes, so the Card week autopilot
+// starts on a loaded board.
+let _markFirstDataLoad: (() => void) | null = null;
+const _firstDataLoad = new Promise<void>((r) => { _markFirstDataLoad = r; });
 // Re-render coalescing. An auto-scrape cycle broadcasts ~5 separate messages
 // (LINES_UPDATED per platform + ODDS_UPDATED + BET_HANDLE_UPDATED) seconds apart,
 // each of which used to force its own full UI rebuild → visible repeated "page
@@ -37023,6 +37029,7 @@ async function loadData(): Promise<void> {
   } finally {
     if (icon) icon.classList.remove('spinning');
     isDataLoadInFlight = false;
+    if (_markFirstDataLoad) { _markFirstDataLoad(); _markFirstDataLoad = null; }
     if (queuedDataReload) {
       queuedDataReload = false;
       // Fire one trailing refresh to collapse bursty update events.
@@ -37362,7 +37369,7 @@ let _toastHideTimer: number | null = null;
 let _lastToastMsg = '';
 let _lastToastAt = 0;
 
-function showToast(msg: string): void {
+function showToast(msg: string, visibleMs = TOAST_VISIBLE_MS): void {
   const t = document.getElementById('toast');
   if (!t) return;
   const now = Date.now();
@@ -37382,7 +37389,7 @@ function showToast(msg: string): void {
   _toastHideTimer = window.setTimeout(() => {
     _toastHideTimer = null;
     t.classList.remove('show');
-  }, TOAST_VISIBLE_MS);
+  }, visibleMs);
 }
 
 function setButtonBusyState(
@@ -37479,7 +37486,13 @@ function toWatchedStat(value: string | undefined): WatchedStatType {
 
 // ── CHROME MESSAGE LISTENER ───────────────────────────────────────────────
 if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
-  chrome.runtime.onMessage.addListener((msg: RuntimeAnalyzerMessage) => {
+  chrome.runtime.onMessage.addListener((msg: RuntimeAnalyzerMessage, _sender: unknown, sendResponse: (r?: unknown) => void) => {
+    // 556f: the background hands the Card week autopilot to an open analyzer tab.
+    if (msg.type === 'CARD_WEEK_AUTO') {
+      void runCardWeekAuto((msg as { by?: string }).by === 'phone' ? 'phone' : 'auto');
+      sendResponse({ ok: true });
+      return;
+    }
     if (msg.type === 'LINES_DROPPED') {
       showLineDropAlert(msg);
       setWatcherVisualState('detected', 'Line Alert');
@@ -41081,11 +41094,9 @@ function bindExclusiveButtons(selector: string, onActivate: (el: HTMLElement) =>
 //   only empties the books still holding the finished card's fighters: a book
 //   that already posted the next card keeps its lines.
 //   Generate never replaces predictions already saved for the next card.
-const CARD_WEEK_KEY = 'card_week_v1';
-type CardWeekStep = 'backup' | 'settle' | 'learn' | 'clear' | 'predict';
+// 556f: the card picking and the storage keys live in services/card-week.ts, which
+// the background's autopilot reads too.
 type CardWeekRowState = 'idle' | 'run' | 'done' | 'stop' | 'hold';
-interface CardWeekCard { event: string; key: string; ts: number; roster: string[] }
-interface CardWeekState { key: string; event: string; done: Partial<Record<CardWeekStep, { at: number; note: string }>> }
 type CardWeekResult = { ok: true; note: string } | { ok: false; note: string; msg: string; archive?: boolean };
 const CARD_WEEK_STEPS: Array<{ id: CardWeekStep; name: string; busy: string }> = [
   { id: 'backup', name: 'Backup', busy: 'Saving a full copy…' },
@@ -41106,15 +41117,6 @@ const _cw: {
   finished: null, next: null, msg: '', archive: false, canRun: false,
   rows: { backup: { st: 'idle', note: '' }, settle: { st: 'idle', note: '' }, learn: { st: 'idle', note: '' }, clear: { st: 'idle', note: '' }, predict: { st: 'idle', note: '' } },
 };
-
-/** The archive's eventDedupeKey: the two headline surnames, sorted. */
-function cardWeekKey(name: string): string {
-  const m = name.match(/:\s*(.+?)\s+vs\.?\s+(.+)/i);
-  if (!m) return name.toLowerCase().trim();
-  const a = m[1].trim().split(/\s+/).pop()!.toLowerCase();
-  const b = m[2].trim().split(/\s+/).pop()!.toLowerCase();
-  return [a, b].sort().join('|');
-}
 
 /** "UFC 333" for a numbered card, else the headline ("Buckley vs. Malott"). */
 function cardWeekShort(c: CardWeekCard | null): string {
@@ -41138,26 +41140,10 @@ function cardWeekAgo(ts: number): string {
   return h < 48 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
 }
 
-/** The card to wrap up: of the two UFCStats cards on hand (the upcoming one and the
- *  last completed one), the latest dated before today, since a card fought today is
- *  still going. The next card is the upcoming one, if it is a different card. */
+/** The finished card and the next one (pickCardWeekCards). */
 async function cardWeekCards(): Promise<{ finished: CardWeekCard | null; next: CardWeekCard | null }> {
   const raw = await storageGet<Record<string, UpcomingCard | undefined>>(['upcoming_ufc_card', 'last_completed_ufc_card']);
-  const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
-  const today = midnight.getTime();
-  const toCard = (c: UpcomingCard | undefined): CardWeekCard | null => {
-    if (!c?.event || !c.date) return null;
-    const ts = parseEventDateMs(c.date);
-    if (!Number.isFinite(ts)) return null;
-    const event = buildEventDisplayName(c.event, c.fighters);
-    return { event, key: cardWeekKey(event), ts, roster: (c.fighters || []).flatMap(f => [f.f1, f.f2]).filter(Boolean) };
-  };
-  const up = toCard(raw['upcoming_ufc_card']);
-  const last = toCard(raw['last_completed_ufc_card']);
-  const past = [up, last].filter((c): c is CardWeekCard => c != null && c.ts < today).sort((a, b) => b.ts - a.ts);
-  const finished = past[0] && today - past[0].ts <= 14 * 86_400_000 ? past[0] : null;
-  const next = up && up.ts >= today && (!finished || up.key !== finished.key) ? up : null;
-  return { finished, next };
+  return pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
 }
 
 async function cardWeekState(c: CardWeekCard): Promise<CardWeekState> {
@@ -41203,7 +41189,9 @@ function paintCardWeek(): void {
     const busy = _cardWeekRun != null;
     run.disabled = busy || !_cw.canRun;
     const done = CARD_WEEK_STEPS.filter(s => _cw.rows[s.id].st === 'done').length;
-    run.textContent = busy ? '⏳ RUNNING…' : done === CARD_WEEK_STEPS.length ? '✓ ALL DONE' : done ? '▶ RUN THE REST' : '▶ RUN CARD WEEK';
+    run.textContent = busy ? '⏳ RUNNING…' : done === CARD_WEEK_STEPS.length ? '✓ ALL DONE'
+      : document.documentElement.classList.contains('is-phone-web') ? '▶ RUN ON LAPTOP'
+      : done ? '▶ RUN THE REST' : '▶ RUN CARD WEEK';
   }
 }
 
@@ -41230,7 +41218,14 @@ async function loadCardWeekView(): Promise<void> {
     ? `UFCStats has no finished card from the last two weeks. Run this the day after a card.`
     : left === 0 ? `✓ ${fin} is wrapped up.`
     : 'It stops and says why if a step needs you. Steps already done for this card are skipped.';
+  // 556f: where the autopilot last stopped on this card, so the window says why.
+  const auto = (await readCardWeekAuto()).status;
+  if (finished && left > 0 && auto.key === finished.key && (auto.outcome === 'stop' || auto.outcome === 'wait') && auto.msg) {
+    if (auto.step && _cw.rows[auto.step].st !== 'done') _cw.rows[auto.step] = { st: auto.outcome === 'stop' ? 'stop' : 'hold', note: auto.note || _cw.rows[auto.step].note };
+    _cw.msg = auto.msg; _cw.archive = auto.outcome === 'stop';
+  }
   paintCardWeek();
+  void paintCardWeekAuto();
 }
 
 async function openCardWeek(): Promise<void> {
@@ -41361,6 +41356,132 @@ function runCardWeek(): void {
     .catch(err => { _cw.msg = `Card week stopped: ${err instanceof Error ? err.message : String(err)}`; })
     .finally(() => { _cardWeekRun = null; paintCardWeek(); if (currentView === 'archive') { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); } });
   paintCardWeek();
+}
+
+// ── GLOW-UP 556f · Card week on autopilot ───────────────────────────────────
+// Every hour from 8 AM to 11 PM the background checks whether the finished card
+// still has Card week steps left. If it does, it hands the run to an open analyzer
+// tab (or opens one in the background), and runCardWeekAuto runs the same steps
+// as ▶ RUN CARD WEEK. What happened lands in card_week_auto_v1: the Card week
+// window shows it, the next analyzer open says it once (laptop and phone), and
+// the background waits before trying again (3h while results or the next card
+// aren't up, 12h when a step needs him). The phone's ▶ RUN ON LAPTOP sends
+// RUN_CARD_WEEK through the outbox; the laptop starts it on its next pull.
+const CW_AUTO_SEEN_LS = 'cw_auto_seen_v1';
+let _cwAutoRun: Promise<void> | null = null;
+
+async function readCardWeekAuto(): Promise<{ on: boolean; status: CardWeekAutoStatus }> {
+  const raw = await storageGet<Record<string, unknown>>([CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY]);
+  const sw = raw[CARD_WEEK_AUTOPILOT_KEY] as { on?: boolean } | undefined;
+  return { on: sw?.on !== false, status: (raw[CARD_WEEK_AUTO_KEY] as CardWeekAutoStatus | undefined) || {} };
+}
+
+/** What the autopilot last did, in one line. */
+function cardWeekAutoLine(s: CardWeekAutoStatus): string {
+  if (!s.at || !s.outcome) return '';
+  const when = new Date(s.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const how = s.by === 'phone' ? 'from your phone' : 'by itself';
+  if (s.outcome === 'run') return `Running ${how} since ${when}…`;
+  if (s.outcome === 'done') return `✓ Ran ${how} ${when}. ${(s.msg || '').replace(/^✓\s*/, '')}`.trim();
+  // A pause or stop: the window's footer says why (loadCardWeekView).
+  const step = CARD_WEEK_STEPS.find(x => x.id === s.step);
+  const at = step ? ` at ${step.name.toLowerCase()}` : '';
+  const again = (s.tries || 0) >= 6 ? 'It has stopped trying for this card; run it by hand.'
+    : `It tries again in about ${s.outcome === 'stop' ? 12 : 3} hours.`;
+  return s.outcome === 'stop' ? `Stopped${at} ${when} and needs you, see below. ${again}` : `Paused${at} ${when}, see below. ${again}`;
+}
+
+async function paintCardWeekAuto(): Promise<void> {
+  const tog = document.getElementById('cardWeekAutoOn') as HTMLInputElement | null;
+  const last = document.getElementById('cardWeekAutoLast');
+  if (!tog && !last) return;
+  const { on, status } = await readCardWeekAuto();
+  if (tog) tog.checked = on;
+  if (!last) return;
+  // A pause on another card, or one since finished by hand, is old news.
+  const stale = (status.outcome === 'stop' || status.outcome === 'wait') && (!_cw.finished || status.key !== _cw.finished.key || !_cw.canRun);
+  last.textContent = stale ? '' : cardWeekAutoLine(status);
+  last.hidden = !last.textContent;
+}
+
+function runCardWeekAuto(by: 'auto' | 'phone'): Promise<void> {
+  if (document.documentElement.classList.contains('is-phone-web')) return Promise.resolve();
+  if (_cwAutoRun) return _cwAutoRun;
+  const go = async (): Promise<void> => {
+    // A board still loading has no card context yet; give it up to 5 minutes.
+    await Promise.race([_firstDataLoad, new Promise<void>(r => setTimeout(r, 5 * 60_000))]);
+    if (_cardWeekRun) await _cardWeekRun;
+    const save = async (patch: CardWeekAutoStatus): Promise<void> => {
+      const { status } = await readCardWeekAuto();
+      const card = _cw.finished;
+      await storageSet({ [CARD_WEEK_AUTO_KEY]: { ...status, step: undefined, note: undefined, key: card?.key, event: card?.event, ...patch, at: Date.now(), by } });
+      void paintCardWeekAuto();
+    };
+    await loadCardWeekView();
+    if (!_cw.finished) { await save({ outcome: 'wait', msg: 'UFCStats has no finished card from the last two weeks.' }); return; }
+    if (!_cw.canRun) { await save({ outcome: 'done', msg: `${cardWeekShort(_cw.finished)} was already wrapped up.` }); return; }
+    runCardWeek();
+    if (_cardWeekRun) await _cardWeekRun;
+    if (CARD_WEEK_STEPS.every(s => _cw.rows[s.id].st === 'done')) { await save({ outcome: 'done', msg: _cw.msg }); return; }
+    const stopped = CARD_WEEK_STEPS.find(s => _cw.rows[s.id].st === 'stop');
+    await save({ outcome: _cw.archive ? 'stop' : 'wait', msg: _cw.msg, step: stopped?.id, note: stopped ? _cw.rows[stopped.id].note : undefined });
+  };
+  _cwAutoRun = go()
+    .catch(async (err) => {
+      const { status } = await readCardWeekAuto();
+      await storageSet({ [CARD_WEEK_AUTO_KEY]: { ...status, at: Date.now(), by, outcome: 'wait', msg: `Card week stopped: ${err instanceof Error ? err.message : String(err)}.` } });
+    })
+    .finally(() => { _cwAutoRun = null; void announceCardWeekAuto(); });
+  return _cwAutoRun;
+}
+
+/** Says once (per device) what the autopilot did: a finished run as a toast, a
+ *  stop by opening the Card week window. Waits until the tab is on screen. */
+async function announceCardWeekAuto(): Promise<void> {
+  const { status } = await readCardWeekAuto();
+  if (!status.at || (status.outcome !== 'done' && status.outcome !== 'stop') || Date.now() - status.at > 3 * 86_400_000) return;
+  let seen = 0;
+  try { seen = Number(localStorage.getItem(CW_AUTO_SEEN_LS)) || 0; } catch { /* storage blocked: say it every open */ }
+  if (status.at <= seen) return;
+  // A run by hand says its own result; only runs the autopilot started need saying.
+  if (status.outcome === 'done' && /already wrapped up/.test(status.msg || '')) return;
+  const say = (): void => {
+    try { localStorage.setItem(CW_AUTO_SEEN_LS, String(status.at)); } catch { /* shown once more next open */ }
+    if (status.outcome === 'stop') void openCardWeek();
+    else showToast(`🗓 Card week ${cardWeekAutoLine(status).replace(/^✓\s*/, '').replace(/^Ran/, 'ran')}`, 9000);
+  };
+  if (document.visibilityState === 'visible') { say(); return; }
+  const onShow = (): void => {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', onShow);
+    say();
+  };
+  document.addEventListener('visibilitychange', onShow);
+}
+
+/** The phone can't run the steps; it asks the laptop to. */
+async function askLaptopCardWeek(): Promise<void> {
+  const res = await runtimeSendMessage<{ queued?: boolean }>({ type: 'RUN_CARD_WEEK' });
+  _cw.msg = res?.queued
+    ? '✓ Sent. Your laptop starts Card week on its next sync, within about 2 minutes, if Chrome is open there.'
+    : 'Could not send it. Check your connection and try again.';
+  paintCardWeek();
+}
+
+function bindCardWeekAuto(): void {
+  document.getElementById('cardWeekAutoOn')?.addEventListener('change', (e) => {
+    const on = (e.target as HTMLInputElement).checked;
+    void storageSet({ [CARD_WEEK_AUTOPILOT_KEY]: { on } });
+    showToast(on ? '🗓 Autopilot on: Card week runs by itself the morning after a card.' : '🗓 Autopilot off. Card week still runs when you press its button.');
+  });
+  const params = new URLSearchParams(location.search);
+  if (params.get('cardweek') === 'auto') {
+    // Opened by the background to run it: drop the flag so a reload doesn't repeat it.
+    history.replaceState(null, '', location.pathname);
+    void runCardWeekAuto(params.get('by') === 'phone' ? 'phone' : 'auto');
+  } else {
+    void _firstDataLoad.then(() => setTimeout(() => void announceCardWeekAuto(), 1500));
+  }
 }
 
 /** Full chrome.storage.local copy to Downloads; returns the key count. Shared by
@@ -41889,9 +42010,13 @@ function initAnalyzerCore(): void {
   bindAddBet();
   bindNameFixes();
   initUpdateWatch();
-  // GLOW-UP 552c — Card week.
+  // GLOW-UP 552c — Card week; 556f — its autopilot, and the phone asks the laptop to run it.
   document.getElementById('cardWeekBtn')?.addEventListener('click', () => { void openCardWeek(); });
-  document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => runCardWeek());
+  document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => {
+    if (document.documentElement.classList.contains('is-phone-web')) void askLaptopCardWeek();
+    else runCardWeek();
+  });
+  bindCardWeekAuto();
   document.getElementById('cardWeekArchiveBtn')?.addEventListener('click', () => {
     document.getElementById('cardWeekModal')?.classList.add('is-hidden');
     document.querySelector<HTMLElement>('.tab-btn[data-view="archive"]')?.click();
