@@ -21415,6 +21415,23 @@ const SHADOW_CHALLENGERS = [
             const leg = shadowLeanLeg(f, stat);
             return leg ? [{ stat, ...leg, side: 'under', live: 'over', conf: l.conf || 0 }] : [];
         }) },
+    // 555d. Wrestlers' ground strikes count as SS and their takedowns and control as FP,
+    // which books seem to under-price. Too few graded legs to ship as a rule: the model's
+    // FP unders on wrestlers hit 4/13, but its board overs on them hit 4/13 too.
+    { id: 'wrestler-over', tag: 'FP/SS', title: 'Wrestler unders → over',
+        what: 'An FP or SS under on a fighter averaging 3+ takedowns per 15 is called over',
+        built: 55, builtNote: 'posted lines on wrestlers went over SS 55% (44/80) and FP 53% (39/74) over 25 cards, vs 40% and 38% for everyone',
+        calls: (f) => {
+            if (!(Number(f.db?.avgTD) >= 3))
+                return [];
+            return ['fp', 'ss'].flatMap((stat) => {
+                const l = leanForStat(f, stat);
+                if (!l || shadowSide(l) !== 'under')
+                    return [];
+                const leg = shadowLeanLeg(f, stat);
+                return leg ? [{ stat, ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
+            });
+        } },
 ];
 async function persistShadowCalls(fighters) {
     try {
