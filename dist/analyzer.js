@@ -42789,6 +42789,296 @@ async function downloadStorageBackup() {
     }
     return keys.length;
 }
+// ── GLOW-UP 556 · ＋ Add bet ───────────────────────────────────────────────
+// Bets placed outside the analyzer (FanDuel, Fanatics, a Pick6 or DK slip built
+// on the book's own site) used to need a console snippet written per slip. This
+// window saves them straight into the ledgers: one leg goes to My Placed Ledger
+// as a straight bet with its stake, two or more go to My Parlay Ledger as a
+// slip. Both grade on settle like any other placed bet. On the phone the write
+// goes through the bet outbox (554), so the laptop saves it on its next pull.
+const ADD_BET_BOOKS = [
+    ['draftkings_sportsbook', 'DraftKings'], ['pick6', 'Pick6'], ['underdog', 'Underdog'], ['prizepicks', 'PrizePicks'],
+    ['betr', 'Betr'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['other', 'Other'],
+];
+// FT lines are minutes; KO and SUB are "by KO" / "by SUB" props, so over 0.5.
+const ADD_BET_STATS = [
+    ['ss', '54.5'], ['ss_r1', '18.5'], ['fp', '80.5'], ['td', '1.5'], ['ft', '14.5'], ['ctrl', '2.5'], ['kd', '0.5'], ['ko', '0.5'], ['sub', '0.5'],
+];
+const _ab = {
+    cards: [], card: 0, book: 'draftkings_sportsbook', legs: [], stake: '', payout: '', free: false, msg: '', saving: false,
+};
+const addBetBlankLeg = () => ({ who: '', stat: 'ss', dir: 'OVER', line: '' });
+const abEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** The fighter on the chosen card a typed name points at, with the opponent. */
+function addBetResolve(card, who) {
+    const n = normalizeName(who) || '';
+    if (!card || !n)
+        return null;
+    for (const f of card.fights) {
+        if (namesMatch(normalizeName(f.f1) || '', n))
+            return { name: f.f1, opp: f.f2 };
+        if (namesMatch(normalizeName(f.f2) || '', n))
+            return { name: f.f2, opp: f.f1 };
+    }
+    return null;
+}
+async function openAddBet() {
+    const raw = await storageGet(['upcoming_ufc_card', 'last_completed_ufc_card']);
+    const cards = [];
+    for (const c of [raw['upcoming_ufc_card'], raw['last_completed_ufc_card']]) {
+        if (!c?.event || cards.some(x => cardWeekKey(x.event) === cardWeekKey(c.event)))
+            continue;
+        cards.push({ event: c.event, fights: Array.isArray(c.fighters) ? c.fighters.filter(f => f?.f1 && f?.f2) : [] });
+    }
+    // The board's card when UFCStats hasn't been read yet.
+    if (!cards.length && (upcomingEventName || inferredEventNameFromLines)) {
+        cards.push({ event: upcomingEventName || inferredEventNameFromLines, fights: upcomingCardPairs.map(p => ({ f1: p.f1, f2: p.f2 })) });
+    }
+    _ab.cards = cards;
+    _ab.card = 0;
+    _ab.legs = [addBetBlankLeg()];
+    _ab.stake = '';
+    _ab.payout = '';
+    _ab.free = false;
+    _ab.msg = '';
+    _ab.saving = false;
+    document.getElementById('addBetModal')?.classList.remove('is-hidden');
+    paintAddBet();
+    document.querySelector('#addBetLegs .ab-who')?.focus();
+}
+/** The line under a leg: who the name matched and the opponent, or a warning. */
+function addBetNote(card, who) {
+    if (!who.trim())
+        return '';
+    const hit = addBetResolve(card, who);
+    return hit ? `<span class="ab-vs">vs ${abEsc(prettyName(hit.opp))}</span>` : '<span class="ab-warn">not on this card · saved as typed</span>';
+}
+function paintAddBet() {
+    const card = _ab.cards[_ab.card];
+    const cardSel = document.getElementById('addBetCard');
+    if (cardSel) {
+        cardSel.innerHTML = _ab.cards.length
+            ? _ab.cards.map((c, i) => `<option value="${i}"${i === _ab.card ? ' selected' : ''}>${abEsc(c.event)}${i === 0 ? '' : ' (finished)'}</option>`).join('')
+            : '<option value="0">No card loaded</option>';
+    }
+    const bookSel = document.getElementById('addBetBook');
+    if (bookSel)
+        bookSel.innerHTML = ADD_BET_BOOKS.map(([k, l]) => `<option value="${k}"${k === _ab.book ? ' selected' : ''}>${l}</option>`).join('');
+    const list = document.getElementById('addBetNames');
+    if (list)
+        list.innerHTML = (card?.fights || []).flatMap(f => [f.f1, f.f2]).map(n => `<option value="${abEsc(prettyName(n))}"></option>`).join('');
+    const legsEl = document.getElementById('addBetLegs');
+    if (legsEl) {
+        legsEl.innerHTML = _ab.legs.map((l, i) => {
+            const hint = (ADD_BET_STATS.find(s => s[0] === l.stat) || ['', ''])[1];
+            return `<div class="ab-leg" data-i="${i}">
+        <span class="ab-n">${i + 1}</span>
+        <input class="ab-who" list="addBetNames" placeholder="Fighter" value="${abEsc(l.who)}" autocomplete="off">
+        <select class="ab-stat">${ADD_BET_STATS.map(([s]) => `<option value="${s}"${s === l.stat ? ' selected' : ''}>${EFFECTIVE_LEAN_STAT_LABEL[s]}</option>`).join('')}</select>
+        <button type="button" class="ab-dir" data-dir="${l.dir}">${l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>
+        <input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">
+        <button type="button" class="ab-del" title="Remove this leg"${_ab.legs.length === 1 ? ' hidden' : ''}>✕</button>
+        <div class="ab-note">${addBetNote(card, l.who)}</div>
+      </div>`;
+        }).join('');
+    }
+    const kind = document.getElementById('addBetKind');
+    if (kind)
+        kind.textContent = _ab.legs.length > 1 ? `${_ab.legs.length}-leg slip → My Parlay Ledger` : 'Straight bet → My Placed Ledger';
+    const stakeEl = document.getElementById('addBetStake');
+    if (stakeEl) {
+        stakeEl.value = _ab.free ? '' : _ab.stake;
+        stakeEl.disabled = _ab.free;
+        stakeEl.placeholder = _ab.free ? 'bonus' : '25';
+    }
+    const payEl = document.getElementById('addBetPayout');
+    if (payEl && document.activeElement !== payEl)
+        payEl.value = _ab.payout;
+    const freeEl = document.getElementById('addBetFree');
+    if (freeEl)
+        freeEl.checked = _ab.free;
+    const msg = document.getElementById('addBetMsg');
+    if (msg)
+        msg.textContent = _ab.msg;
+    const save = document.getElementById('addBetSaveBtn');
+    if (save)
+        save.disabled = _ab.saving;
+}
+/** Reads the form, checks it, and writes the bet; problems show in the foot. */
+async function saveAddBet() {
+    if (_ab.saving)
+        return;
+    const card = _ab.cards[_ab.card];
+    if (!card) {
+        _ab.msg = 'No card is loaded yet. Refresh the board, then try again.';
+        paintAddBet();
+        return;
+    }
+    const legs = [];
+    for (let i = 0; i < _ab.legs.length; i++) {
+        const l = _ab.legs[i];
+        const typed = l.line.trim() || (['ko', 'sub', 'kd'].includes(l.stat) ? '0.5' : '');
+        const line = typed ? Number(typed) : NaN;
+        if (!l.who.trim()) {
+            _ab.msg = `Leg ${i + 1} needs a fighter.`;
+            paintAddBet();
+            return;
+        }
+        if (!Number.isFinite(line) || line < 0) {
+            _ab.msg = `Leg ${i + 1} needs a line, like ${(ADD_BET_STATS.find(s => s[0] === l.stat) || ['', '54.5'])[1]}.`;
+            paintAddBet();
+            return;
+        }
+        const hit = addBetResolve(card, l.who);
+        const bookLabel = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
+        legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: EFFECTIVE_LEAN_STAT_LABEL[l.stat] || l.stat.toUpperCase(), line, book: _ab.book, bookLabel });
+    }
+    const stake = _ab.free ? 0 : Number(_ab.stake);
+    const payout = Number(_ab.payout);
+    if (!_ab.free && !(stake > 0)) {
+        _ab.msg = 'Add the stake, or tick Bonus bet.';
+        paintAddBet();
+        return;
+    }
+    if (!(payout > 0)) {
+        _ab.msg = 'Add the To win amount (the total the book pays back, stake included).';
+        paintAddBet();
+        return;
+    }
+    _ab.saving = true;
+    _ab.msg = 'Saving…';
+    paintAddBet();
+    try {
+        const payload = await storageGet([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_PARLAY_PLACED_KEY]);
+        const obj = (k) => { const r = payload[k]; return r && typeof r === 'object' && !Array.isArray(r) ? { ...r } : {}; };
+        const placed = obj(STORAGE_BEST_PICKS_PLACED_KEY);
+        const parlays = obj(STORAGE_PARLAY_PLACED_KEY);
+        // The ledgers key events by lowercased name; reuse the key a ledger already
+        // holds for this card so the bet lands beside the card's other bets.
+        const want = cardWeekKey(card.event);
+        const evKey = [...Object.keys(parlays), ...Object.keys(placed)].find(k => cardWeekKey(k) === want)
+            || (cardWeekKey(bestPicksEventKey()) === want ? bestPicksEventKey() : card.event.toLowerCase());
+        const now = Date.now();
+        let where;
+        if (legs.length === 1) {
+            const l = legs[0];
+            const key = `${l.fighter}|${l.dir.toLowerCase()}|${l.stat}|${l.book}|${l.line}`;
+            const evLegs = { ...(placed[evKey] || {}) };
+            if (evLegs[key]) {
+                _ab.saving = false;
+                _ab.msg = `That bet is already in My Placed Ledger.`;
+                paintAddBet();
+                return;
+            }
+            evLegs[key] = {
+                name: l.fighter, pretty: prettyName(l.fighter), dir: l.dir, source: l.stat, statLabel: l.statLabel, line: l.line, book: l.book, bookLabel: l.bookLabel,
+                clip: `${prettyName(l.fighter)} ${l.dir} ${l.line} ${l.statLabel}`, opponent: l.opponent, opponentRaw: l.opponent, key, placedAt: now,
+                stake, payout,
+            };
+            placed[evKey] = evLegs;
+            await storageSet({ [STORAGE_BEST_PICKS_PLACED_KEY]: placed });
+            await refreshBestPicksPlaced();
+            where = 'My Placed Ledger';
+        }
+        else {
+            const sig = (ls) => ls.map(x => `${x.fighter.toLowerCase()}|${x.stat}|${x.dir.toLowerCase()}|${x.book ?? ''}|${x.line ?? ''}`).sort().join(',');
+            const list = Array.isArray(parlays[evKey]) ? [...parlays[evKey]] : [];
+            if (list.some(p => sig(p.legs || []) === sig(legs)) && !confirm('The same slip is already in My Parlay Ledger. Save this as a second entry?')) {
+                _ab.saving = false;
+                _ab.msg = 'Not saved.';
+                paintAddBet();
+                return;
+            }
+            list.unshift({ id: `${now}_${Math.random().toString(36).slice(2, 7)}`, placedAt: now, legs, stake, payout, modelVersion: MODEL_VERSION });
+            parlays[evKey] = list;
+            await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: parlays });
+            await refreshPlacedParlaysForEvent();
+            where = 'My Parlay Ledger';
+        }
+        document.getElementById('addBetModal')?.classList.add('is-hidden');
+        showToast(`✓ Saved to ${where}${document.documentElement.classList.contains('is-phone-web') ? ' · your laptop saves it on its next sync' : ''}`);
+        if (currentView === 'archive') {
+            const c = document.getElementById('cardContainer');
+            if (c)
+                void renderArchivePanel(c);
+        }
+    }
+    catch (err) {
+        _ab.msg = `Could not save: ${err instanceof Error ? err.message : String(err)}`;
+    }
+    finally {
+        _ab.saving = false;
+        paintAddBet();
+    }
+}
+function bindAddBet() {
+    const modal = document.getElementById('addBetModal');
+    if (!modal)
+        return;
+    document.getElementById('addBetBtn')?.addEventListener('click', () => { void openAddBet(); });
+    document.getElementById('addBetClose')?.addEventListener('click', () => modal.classList.add('is-hidden'));
+    modal.addEventListener('click', (e) => { if (e.target === modal)
+        modal.classList.add('is-hidden'); });
+    document.getElementById('addBetCard')?.addEventListener('change', (e) => { _ab.card = Number(e.target.value) || 0; paintAddBet(); });
+    document.getElementById('addBetBook')?.addEventListener('change', (e) => { _ab.book = e.target.value; });
+    document.getElementById('addBetStake')?.addEventListener('input', (e) => { _ab.stake = e.target.value; });
+    document.getElementById('addBetPayout')?.addEventListener('input', (e) => { _ab.payout = e.target.value; });
+    document.getElementById('addBetFree')?.addEventListener('change', (e) => { _ab.free = e.target.checked; paintAddBet(); });
+    document.getElementById('addBetAddLeg')?.addEventListener('click', () => {
+        const last = _ab.legs[_ab.legs.length - 1];
+        _ab.legs.push({ ...addBetBlankLeg(), stat: last?.stat || 'ss', dir: last?.dir || 'OVER' });
+        paintAddBet();
+        const whos = document.querySelectorAll('#addBetLegs .ab-who');
+        whos[whos.length - 1]?.focus();
+    });
+    document.getElementById('addBetSaveBtn')?.addEventListener('click', () => { void saveAddBet(); });
+    const legs = document.getElementById('addBetLegs');
+    const legOf = (t) => Number(t?.closest('.ab-leg')?.dataset['i'] ?? -1);
+    legs?.addEventListener('input', (e) => {
+        const t = e.target;
+        const i = legOf(t);
+        if (i < 0)
+            return;
+        if (t.classList.contains('ab-line'))
+            _ab.legs[i].line = t.value;
+        if (t.classList.contains('ab-who'))
+            _ab.legs[i].who = t.value;
+    });
+    // The matched opponent shows once the name is done. Only that row's note and
+    // hint change: repainting the list here would drop the field being tabbed into.
+    legs?.addEventListener('change', (e) => {
+        const t = e.target;
+        const i = legOf(t);
+        const row = t.closest('.ab-leg');
+        if (i < 0 || !row)
+            return;
+        if (t.classList.contains('ab-stat')) {
+            _ab.legs[i].stat = t.value;
+            const line = row.querySelector('.ab-line');
+            if (line)
+                line.placeholder = (ADD_BET_STATS.find(s => s[0] === _ab.legs[i].stat) || ['', ''])[1];
+        }
+        if (t.classList.contains('ab-who')) {
+            const note = row.querySelector('.ab-note');
+            if (note)
+                note.innerHTML = addBetNote(_ab.cards[_ab.card], _ab.legs[i].who);
+        }
+    });
+    legs?.addEventListener('click', (e) => {
+        const t = e.target.closest('button');
+        const i = legOf(t);
+        if (!t || i < 0)
+            return;
+        if (t.classList.contains('ab-dir')) {
+            _ab.legs[i].dir = _ab.legs[i].dir === 'OVER' ? 'UNDER' : 'OVER';
+            paintAddBet();
+        }
+        if (t.classList.contains('ab-del')) {
+            _ab.legs.splice(i, 1);
+            paintAddBet();
+        }
+    });
+}
 // ── UI INIT ───────────────────────────────────────────────────────────────
 function initAnalyzerCore() {
     // Load any persisted manual style overrides before predictions/fighter DBs build.
@@ -42902,6 +43192,8 @@ function initAnalyzerCore() {
     });
     document.getElementById('reportCardBtn')?.addEventListener('click', generateReportCard);
     document.getElementById('lineShopBtn')?.addEventListener('click', generateLineShopModal);
+    // GLOW-UP 556 — ＋ Add bet.
+    bindAddBet();
     // GLOW-UP 552c — Card week.
     document.getElementById('cardWeekBtn')?.addEventListener('click', () => { void openCardWeek(); });
     document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => runCardWeek());
