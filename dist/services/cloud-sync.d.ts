@@ -5,7 +5,16 @@ interface PhoneOp {
     del?: boolean;
     set?: Record<string, unknown>;
     unset?: string[];
+    whole?: boolean;
+    value?: unknown;
+    msg?: {
+        type?: string;
+    } & Record<string, unknown>;
 }
+/** 556d: background.ts runs the actions the phone queued ('__msg' entries). */
+export declare function onPhoneMessage(fn: (msg: {
+    type?: string;
+} & Record<string, unknown>) => Promise<void>): void;
 export declare function applyPhoneOps(all: unknown, ops: PhoneOp[]): Record<string, unknown>;
 export declare function initCloudSync(): void;
 export {};

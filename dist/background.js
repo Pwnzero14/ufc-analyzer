@@ -1,7 +1,7 @@
 import { StorageService, PropArchiveService, } from './services/index.js';
 import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
-import { initCloudSync } from './services/cloud-sync.js';
+import { initCloudSync, onPhoneMessage } from './services/cloud-sync.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
 const store = { pick6: null, underdog: null, betr: null, prizepicks: null, draftkings_sportsbook: null };
@@ -5784,6 +5784,16 @@ globalThis.ufc_data = {
 };
 // GLOW-UP 532: mirror storage to the phone website (inert until web/setup.mjs runs).
 initCloudSync();
+// GLOW-UP 556d: GRADE / VOID / FIX ALL tapped on the phone's stuck rows.
+onPhoneMessage(async (msg) => {
+    if (msg.type !== 'RESOLVE_STUCK')
+        return;
+    const fixed = await resolveStuckRows(Array.isArray(msg['items']) ? msg['items'] : []);
+    if (fixed > 0)
+        notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: fixed });
+    void updatePendingBadge();
+    console.log(`[Phone sync] fixed ${fixed} stuck row(s) from the phone`);
+});
 // ── GLOW-UP 556c · ↻ UPDATE READY ───────────────────────────────────────────
 // `npm run update` writes update-stamp.json (gitignored) after it pulls. The
 // stamp the extension was loaded with is recorded whenever Chrome loads the code

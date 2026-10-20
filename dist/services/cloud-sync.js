@@ -16,6 +16,11 @@
 // the placed ledgers to the Worker's outbox; every PULL_EVERY_MIN this reads
 // the outbox (a KV read, not a write), applies entries it has not applied yet,
 // and acks them on the next commit, the first snapshot that carries them.
+//
+// GLOW-UP 556d: other phone taps. SETTING_KEYS (a scratched fighter, a Ready
+// check ACK, a name fix) arrive as one whole value each; the newest wins.
+// '__msg' entries are background actions the phone can't run itself (GRADE /
+// VOID / FIX ALL on stuck rows); the background registers a handler for them.
 const ALARM = 'cloud_sync_push';
 const STATE_KEY = 'cloud_sync_state_v1';
 const PUSH_DELAY_MIN = 3;
@@ -23,6 +28,8 @@ const MIN_GAP_MIN = 15;
 const PULL_ALARM = 'cloud_sync_pull';
 const PULL_EVERY_MIN = 2;
 const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1']);
+const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1']);
+const MSG_TYPES = new Set(['RESOLVE_STUCK']);
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
@@ -30,6 +37,9 @@ const EXCLUDE = /api_key|token|secret|auth|cookie|jwt|password|^cloud_sync_/i;
 // Laptop-only data the phone never reads (GLOW-UP 544 line archive grows every card).
 const SKIP = /^line_history_archive_v1$/;
 let _configPromise = null;
+let _phoneMsgHandler = null;
+/** 556d: background.ts runs the actions the phone queued ('__msg' entries). */
+export function onPhoneMessage(fn) { _phoneMsgHandler = fn; }
 function loadConfig() {
     if (!_configPromise) {
         _configPromise = fetch(chrome.runtime.getURL('cloud-sync.local.json'))
@@ -105,20 +115,51 @@ async function pull() {
             throw new Error(`http ${r.status}`);
         const box = (await r.json());
         const applied = new Set((await getState()).applied || []);
-        const fresh = (Array.isArray(box) ? box : []).filter((e) => e && !applied.has(e.oid) && BET_KEYS.has(e.key) && Array.isArray(e.ops));
+        const known = (k) => BET_KEYS.has(k) || SETTING_KEYS.has(k) || k === '__msg';
+        const fresh = (Array.isArray(box) ? box : []).filter((e) => e && !applied.has(e.oid) && known(e.key) && Array.isArray(e.ops)).sort((a, b) => a.ts - b.ts);
         if (!fresh.length)
             return;
-        const keys = [...new Set(fresh.map((e) => e.key))];
+        const keys = [...new Set(fresh.map((e) => e.key).filter((k) => k !== '__msg'))];
         const cur = await new Promise((res) => chrome.storage.local.get(keys, (d) => res(d || {})));
         const next = {};
+        const gone = [];
         for (const k of keys) {
-            next[k] = fresh.filter((e) => e.key === k).sort((a, b) => a.ts - b.ts).reduce((acc, e) => applyPhoneOps(acc, e.ops), cur[k]);
+            const mine = fresh.filter((e) => e.key === k);
+            if (BET_KEYS.has(k)) {
+                next[k] = mine.reduce((acc, e) => applyPhoneOps(acc, e.ops), cur[k]);
+                continue;
+            }
+            // A setting: the phone's newest value replaces the laptop's.
+            const last = mine[mine.length - 1].ops[0];
+            if (!last?.whole)
+                continue;
+            if (last.value == null)
+                gone.push(k);
+            else
+                next[k] = last.value;
         }
-        await new Promise((res) => chrome.storage.local.set(next, () => res()));
+        if (Object.keys(next).length)
+            await new Promise((res) => chrome.storage.local.set(next, () => res()));
+        if (gone.length)
+            await new Promise((res) => chrome.storage.local.remove(gone, () => res()));
+        for (const e of fresh) {
+            if (e.key !== '__msg')
+                continue;
+            for (const op of e.ops) {
+                if (!op?.msg || !MSG_TYPES.has(String(op.msg.type)) || !_phoneMsgHandler)
+                    continue;
+                try {
+                    await _phoneMsgHandler(op.msg);
+                }
+                catch (err) {
+                    console.warn('[Phone sync] phone action failed:', err);
+                }
+            }
+        }
         for (const e of fresh)
             applied.add(e.oid);
         await setState({ applied: [...applied], lastPull: `ok: ${fresh.length} from phone` });
-        console.log(`[Phone sync] saved ${fresh.length} bet change(s) made on the phone`);
+        console.log(`[Phone sync] saved ${fresh.length} change(s) made on the phone`);
     }
     catch (e) {
         await setState({ lastPull: `error: ${e instanceof Error ? e.message : String(e)}` });

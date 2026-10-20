@@ -27826,6 +27826,11 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
                 return;
             btn.disabled = true;
             const res = await runtimeSendMessage({ type: 'RESOLVE_STUCK', items }).catch(() => null);
+            // 556d: on the phone the fix is queued for the laptop, which runs it on its next sync.
+            if (res?.queued) {
+                showToast(`✓ Sent ${items.length} fix${items.length === 1 ? '' : 'es'} to your laptop · it runs ${items.length === 1 ? 'it' : 'them'} on its next sync`);
+                return;
+            }
             showToast(res?.ok ? `✓ Fixed ${res.fixed} stuck record${res.fixed === 1 ? '' : 's'}` : 'Fix failed — check console');
             _confidenceMemoryCache = null;
             _fighterArchiveStats = null;
@@ -43097,7 +43102,7 @@ function bindAddBet() {
 // the Ready check's name-split row) saves the same mapping in storage instead.
 // The analyzer lays it over NAME_ALIASES on every load, and the settle path in
 // background.ts does the same before it grades, so the fix works on the next
-// Refresh. Saved on the laptop; the phone site reads it from the synced copy.
+// Refresh. A fix saved on the phone reaches the laptop through the outbox (556d).
 let _userAliasSig = '';
 async function loadUserNameAliases() {
     let raw = null;
@@ -43160,13 +43165,13 @@ async function paintNameFixes() {
         return `<div class="nf-row nf-split">
       <span class="nf-names"><b>${esc(prettyName(from))}</b><i>→</i><b>${esc(prettyName(to))}</b></span>
       <span class="nf-why">${h.kind === 'ufcstats' ? 'UFCStats spells them differently' : h.kind === 'event' ? "this card's archive holds both spellings" : 'the archive holds a near-identical name'}</span>
-      ${phone ? '' : `<button type="button" class="nf-same" data-from="${esc(from)}" data-to="${esc(to)}">✓ SAME FIGHTER</button>`}
+      <button type="button" class="nf-same" data-from="${esc(from)}" data-to="${esc(to)}">✓ SAME FIGHTER</button>
     </div>`;
     }).join('');
     const saved = Object.entries(user).sort((a, b) => a[0].localeCompare(b[0]));
     const savedRows = saved.map(([f, t]) => `<div class="nf-row">
       <span class="nf-names"><b>${esc(prettyName(f))}</b><i>→</i><b>${esc(prettyName(t))}</b></span>
-      ${phone ? '' : `<button type="button" class="nf-del" data-from="${esc(f)}" title="Remove this fix">✕</button>`}
+      <button type="button" class="nf-del" data-from="${esc(f)}" title="Remove this fix">✕</button>
     </div>`).join('');
     const names = new Set();
     for (const f of allFighters)
@@ -43180,7 +43185,6 @@ async function paintNameFixes() {
     box.innerHTML = `
     <div class="ab-sect"><span>NAME SPLITS ON THIS CARD</span></div>
     <div class="nf-list">${splitRows || '<div class="nf-empty">✓ No split names on this card.</div>'}</div>
-    ${phone ? '<div class="nf-empty">Fixes are saved on the laptop; the phone uses them after its next sync.</div>' : `
     <div class="ab-sect"><span>ADD A FIX</span></div>
     <datalist id="nameFixNames">${opts}</datalist>
     <div class="nf-add">
@@ -43188,7 +43192,8 @@ async function paintNameFixes() {
       <i class="nf-arrow">→</i>
       <label class="ab-field"><span>COUNTS AS (CARD NAME)</span><input id="nameFixTo" list="nameFixNames" placeholder="Tina Black" autocomplete="off"></label>
       <button type="button" class="cw-run" id="nameFixAddBtn">✓ SAVE</button>
-    </div>`}
+    </div>
+    ${phone ? '<div class="nf-empty">Saved here, a fix goes to your laptop, which uses it from its next sync.</div>' : ''}
     <div class="ab-sect"><span>SAVED FIXES</span><i>${saved.length}</i></div>
     <div class="nf-list">${savedRows || '<div class="nf-empty">None yet. Built-in fixes in the code still apply.</div>'}</div>`;
 }
