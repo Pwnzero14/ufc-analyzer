@@ -1,5 +1,5 @@
 import { StorageService, PropArchiveService, } from './services/index.js';
-import { CONFIG, NAME_ALIASES, foldLetters } from './config/index.js';
+import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync } from './services/cloud-sync.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
@@ -857,6 +857,11 @@ async function _fetchAndSettleFromUFCStats(opts) {
     // without this bridge those siblings never match and settle leaves orphans.
     // Re-normalize both sides of the shared NAME_ALIASES map so lookups agree
     // regardless of how the map's keys/values are cased in config.
+    // 556b: name fixes saved from the analyzer count here too.
+    try {
+        applyUserNameAliases((await chrome.storage.local.get(USER_NAME_ALIASES_KEY))[USER_NAME_ALIASES_KEY]);
+    }
+    catch { /* built-in map only */ }
     const _aliasLC = {};
     for (const [k, v] of Object.entries(NAME_ALIASES))
         _aliasLC[_baseNorm(k)] = _baseNorm(v);

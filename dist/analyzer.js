@@ -1,4 +1,4 @@
-import { NAME_ALIASES, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
+import { NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
@@ -10800,6 +10800,7 @@ async function renderQAPanel() {
             text: `Name split: ${njHits.length} fighter${njHits.length === 1 ? '' : 's'} resolve to two keys — a leg placed on ${njHits.length === 1 ? 'them' : 'them'} may not grade`,
             chip: `${njHits.length} name split${njHits.length === 1 ? '' : 's'}`,
             fighters: njHits.map(h => `${prettyName(h.fighter)}  ⇄  ${prettyName(h.other)}   (${KIND_WHY[h.kind]})`),
+            action: 'names',
             ackKey: 'name-split',
         });
     }
@@ -10838,7 +10839,7 @@ async function renderQAPanel() {
         ? `<div class="qa-issue-chips">${activeIssues.map(i => `<span class="qa-issue-chip qa-issue-${i.level}" title="${i.text.replace(/"/g, '&quot;')}">${i.chip}</span>`).join('')}</div>`
         : '';
     const fixBtnHtml = (i) => i.action
-        ? `<button class="qa-fix" data-fix="${i.action}" title="${i.action === 'fetch' ? 'Run AUTO-FETCH LINES for the auto-scraped books' : 'Open the BETR LINES manual entry flow'}">${i.action === 'fetch' ? '⚡ FETCH' : '✎ BETR'}</button>`
+        ? `<button class="qa-fix" data-fix="${i.action}" title="${i.action === 'fetch' ? 'Run AUTO-FETCH LINES for the auto-scraped books' : i.action === 'names' ? 'Open Name fixes: mark each split as the same fighter' : 'Open the BETR LINES manual entry flow'}">${i.action === 'fetch' ? '⚡ FETCH' : i.action === 'names' ? '🔗 FIX NAMES' : '✎ BETR'}</button>`
         : '';
     // GLOW-UP 163 (level-up 3): expandable rows — issues that know their
     // fighters render a caret + a hidden chip list; a chip jumps to the card.
@@ -10977,6 +10978,10 @@ async function renderQAPanel() {
     panel.querySelectorAll('.qa-fix').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (btn.dataset['fix'] === 'names') {
+                void openNameFixes();
+                return;
+            }
             const target = btn.dataset['fix'] === 'betr' ? 'manualEntryBtn' : 'autoScrapeBtn';
             document.getElementById(target)?.click();
         });
@@ -36920,6 +36925,11 @@ function normalizeName(name) {
     return v;
 }
 function normalizeNameRaw(name) {
+    const n = nameBaseForm(name);
+    return n == null ? null : NAME_ALIASES[n] || n;
+}
+/** normalizeName before the alias lookup: the shape NAME_ALIASES keys are written in. */
+function nameBaseForm(name) {
     if (!name || name === 'null' || name === 'undefined')
         return null;
     let n = name.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '').trim();
@@ -36934,7 +36944,7 @@ function normalizeNameRaw(name) {
     n = n.replace(/\([^)]*\)/g, ' ');
     n = n.replace(/\./g, '').replace(/-/g, ' ').replace(/'/g, '').replace(/\s+/g, ' ').trim();
     n = n.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
-    return NAME_ALIASES[n] || n;
+    return n;
 }
 function dedup(str) { return str.replace(/(.)\1+/g, '$1'); }
 function namesMatch(a, b) {
@@ -38086,6 +38096,7 @@ async function loadData() {
         icon.classList.add('spinning');
     try {
         if (typeof chrome !== 'undefined' && chrome.storage) {
+            await loadUserNameAliases();
             await syncUpcomingCardContext();
             // If scheduledRoundsMap is empty but we have card pairs, cache predates the
             // scheduledRounds scrape change — force a fresh fetch to get round data
@@ -43079,6 +43090,154 @@ function bindAddBet() {
         }
     });
 }
+// ── GLOW-UP 556b · name fixes ──────────────────────────────────────────────
+// A fighter a book lists under another name ("Valesca Machado" for Tina Black) used to
+// need a NAME_ALIASES entry in config, a merge and a pull before his lines
+// joined the card and his legs graded. ⋯ More > 🔗 Name fixes (and FIX NAMES on
+// the Ready check's name-split row) saves the same mapping in storage instead.
+// The analyzer lays it over NAME_ALIASES on every load, and the settle path in
+// background.ts does the same before it grades, so the fix works on the next
+// Refresh. Saved on the laptop; the phone site reads it from the synced copy.
+let _userAliasSig = '';
+async function loadUserNameAliases() {
+    let raw = null;
+    try {
+        raw = (await storageGet([USER_NAME_ALIASES_KEY]))[USER_NAME_ALIASES_KEY] ?? null;
+    }
+    catch {
+        return false;
+    }
+    const sig = JSON.stringify(raw);
+    if (sig === _userAliasSig)
+        return false;
+    _userAliasSig = sig;
+    applyUserNameAliases(raw);
+    // Everything keyed by a normalized name was keyed under the old map.
+    _normNameCache.clear();
+    _nameJoinCache = null;
+    _fighterArchiveStats = null;
+    return true;
+}
+async function readUserNameAliases() {
+    const raw = (await storageGet([USER_NAME_ALIASES_KEY]))[USER_NAME_ALIASES_KEY];
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+}
+/** Saves "from counts as to". Returns null when saved, else why not. */
+async function saveNameFix(from, to) {
+    const f = nameBaseForm(from), t = normalizeName(to);
+    if (!f || !t)
+        return 'Type both names.';
+    if (f === t || normalizeName(from) === t)
+        return `${prettyName(from)} already counts as ${prettyName(t)}.`;
+    const user = await readUserNameAliases();
+    if (NAME_ALIASES[f] && !user[f])
+        return `${prettyName(f)} is already fixed in the built-in list (as ${prettyName(NAME_ALIASES[f])}).`;
+    // Never point a name at itself through another saved fix.
+    if (user[t] && normalizeName(user[t]) === f)
+        return `${prettyName(t)} is already saved as ${prettyName(f)}. Remove that fix first.`;
+    user[f] = t;
+    await storageSet({ [USER_NAME_ALIASES_KEY]: user });
+    await loadUserNameAliases();
+    return null;
+}
+async function removeNameFix(from) {
+    const user = await readUserNameAliases();
+    delete user[from];
+    await storageSet({ [USER_NAME_ALIASES_KEY]: user });
+    await loadUserNameAliases();
+}
+async function paintNameFixes() {
+    const box = document.getElementById('nameFixBody');
+    if (!box)
+        return;
+    const phone = document.documentElement.classList.contains('is-phone-web');
+    const [hits, user] = await Promise.all([nameJoinHits(), readUserNameAliases()]);
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    // A split's fix points the other spelling at the one on the UFCStats card
+    // (that is the spelling settle writes results under), else at the board's.
+    const splitRows = hits.map(h => {
+        const [from, to] = h.kind === 'ufcstats' ? [h.fighter, h.other] : [h.other, h.fighter];
+        return `<div class="nf-row nf-split">
+      <span class="nf-names"><b>${esc(prettyName(from))}</b><i>→</i><b>${esc(prettyName(to))}</b></span>
+      <span class="nf-why">${h.kind === 'ufcstats' ? 'UFCStats spells them differently' : h.kind === 'event' ? "this card's archive holds both spellings" : 'the archive holds a near-identical name'}</span>
+      ${phone ? '' : `<button type="button" class="nf-same" data-from="${esc(from)}" data-to="${esc(to)}">✓ SAME FIGHTER</button>`}
+    </div>`;
+    }).join('');
+    const saved = Object.entries(user).sort((a, b) => a[0].localeCompare(b[0]));
+    const savedRows = saved.map(([f, t]) => `<div class="nf-row">
+      <span class="nf-names"><b>${esc(prettyName(f))}</b><i>→</i><b>${esc(prettyName(t))}</b></span>
+      ${phone ? '' : `<button type="button" class="nf-del" data-from="${esc(f)}" title="Remove this fix">✕</button>`}
+    </div>`).join('');
+    const names = new Set();
+    for (const f of allFighters)
+        if (f.name)
+            names.add(prettyName(f.name));
+    for (const p of upcomingCardPairs) {
+        names.add(prettyName(p.f1));
+        names.add(prettyName(p.f2));
+    }
+    const opts = [...names].sort().map(n => `<option value="${esc(n)}"></option>`).join('');
+    box.innerHTML = `
+    <div class="ab-sect"><span>NAME SPLITS ON THIS CARD</span></div>
+    <div class="nf-list">${splitRows || '<div class="nf-empty">✓ No split names on this card.</div>'}</div>
+    ${phone ? '<div class="nf-empty">Fixes are saved on the laptop; the phone uses them after its next sync.</div>' : `
+    <div class="ab-sect"><span>ADD A FIX</span></div>
+    <datalist id="nameFixNames">${opts}</datalist>
+    <div class="nf-add">
+      <label class="ab-field"><span>BOOK'S SPELLING</span><input id="nameFixFrom" list="nameFixNames" placeholder="Valesca Machado" autocomplete="off"></label>
+      <i class="nf-arrow">→</i>
+      <label class="ab-field"><span>COUNTS AS (CARD NAME)</span><input id="nameFixTo" list="nameFixNames" placeholder="Tina Black" autocomplete="off"></label>
+      <button type="button" class="cw-run" id="nameFixAddBtn">✓ SAVE</button>
+    </div>`}
+    <div class="ab-sect"><span>SAVED FIXES</span><i>${saved.length}</i></div>
+    <div class="nf-list">${savedRows || '<div class="nf-empty">None yet. Built-in fixes in the code still apply.</div>'}</div>`;
+}
+async function openNameFixes() {
+    document.getElementById('nameFixModal')?.classList.remove('is-hidden');
+    const msg = document.getElementById('nameFixMsg');
+    if (msg)
+        msg.textContent = '';
+    await paintNameFixes();
+}
+function bindNameFixes() {
+    const modal = document.getElementById('nameFixModal');
+    if (!modal)
+        return;
+    const say = (s) => { const m = document.getElementById('nameFixMsg'); if (m)
+        m.textContent = s; };
+    // The board, the Ready check and the ledgers all key on normalized names, so
+    // a saved fix reloads the board rather than patching what is on screen.
+    const after = async (text) => {
+        await paintNameFixes();
+        say(text);
+        showToast(text);
+        void loadData();
+    };
+    document.getElementById('nameFixBtn')?.addEventListener('click', () => { void openNameFixes(); });
+    document.getElementById('nameFixClose')?.addEventListener('click', () => modal.classList.add('is-hidden'));
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.classList.add('is-hidden');
+            return;
+        }
+        const btn = e.target.closest('button');
+        if (!btn)
+            return;
+        if (btn.classList.contains('nf-same')) {
+            const from = btn.dataset['from'] || '', to = btn.dataset['to'] || '';
+            void saveNameFix(from, to).then(err => err ? say(err) : after(`✓ ${prettyName(from)} now counts as ${prettyName(to)}`));
+        }
+        else if (btn.classList.contains('nf-del')) {
+            const from = btn.dataset['from'] || '';
+            void removeNameFix(from).then(() => after(`Removed the fix for ${prettyName(from)}`));
+        }
+        else if (btn.id === 'nameFixAddBtn') {
+            const from = document.getElementById('nameFixFrom')?.value.trim() || '';
+            const to = document.getElementById('nameFixTo')?.value.trim() || '';
+            void saveNameFix(from, to).then(err => err ? say(err) : after(`✓ ${prettyName(from)} now counts as ${prettyName(to)}`));
+        }
+    });
+}
 // ── UI INIT ───────────────────────────────────────────────────────────────
 function initAnalyzerCore() {
     // Load any persisted manual style overrides before predictions/fighter DBs build.
@@ -43192,8 +43351,9 @@ function initAnalyzerCore() {
     });
     document.getElementById('reportCardBtn')?.addEventListener('click', generateReportCard);
     document.getElementById('lineShopBtn')?.addEventListener('click', generateLineShopModal);
-    // GLOW-UP 556 — ＋ Add bet.
+    // GLOW-UP 556 — ＋ Add bet; 556b — name fixes.
     bindAddBet();
+    bindNameFixes();
     // GLOW-UP 552c — Card week.
     document.getElementById('cardWeekBtn')?.addEventListener('click', () => { void openCardWeek(); });
     document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => runCardWeek());
