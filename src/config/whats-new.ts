@@ -16,6 +16,21 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '556j', date: '2026-10-20', title: 'Backup tidy-up',
+    text: 'After Card week saves its backup, the old ones in Downloads are deleted. It keeps the newest of each kind, the last two days, and the last one before each card. The window shows what stays and why.',
+    where: 'More menu › 🧹 Tidy backups', open: '#backupTidyBtn',
+  },
+  {
+    id: '556i', date: '2026-10-20', title: 'Sync now on the phone',
+    text: 'Tap the 📱 pill at the top of the phone site. If your laptop already sent newer data it loads; if not, the laptop sends a fresh copy on its next check, about 3 minutes, and the pill says when it is ready.',
+    where: 'Phone: the 📱 pill in the top bar',
+  },
+  {
+    id: '556h', date: '2026-10-20', title: 'Fight night tracker',
+    text: 'Your bets on the card in fight order, each ✓ or ✗ as its fight grades, slips shown alive, cashed or busted, and the night\'s money. Results now grade all card day: the 5-minute check used to stop at 8 AM, before a US card started. On the phone it follows the card within about 5 minutes.',
+    where: 'Top bar on card day: 📺 FIGHT NIGHT · More menu › 📺 Fight night', open: '#fightNightBtn',
+  },
+  {
     id: '556g', date: '2026-10-20', title: "What's new",
     text: 'After an update, this window lists what it brought, once per device. Every past entry stays in the More menu.',
     where: "More menu › 📝 What's new",
@@ -23,7 +38,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '556f', date: '2026-10-20', title: 'Card week on autopilot',
     text: 'The morning after a card, your laptop runs Card week by itself while Chrome is open, and tells you when you next open the analyzer. If a step needs you, the Card week window opens itself. On the phone, ▶ RUN ON LAPTOP starts it.',
-    where: 'More menu › 🗓 Card week (Autopilot switch)', open: '#cardWeekBtn',
+    where: 'More menu › 🗓\uFE0F Card week (Autopilot switch)', open: '#cardWeekBtn',
   },
   {
     id: '556e', date: '2026-10-20', title: 'Weekly study reads your phone data',

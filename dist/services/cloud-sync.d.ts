@@ -16,6 +16,10 @@ export declare function onPhoneMessage(fn: (msg: {
     type?: string;
 } & Record<string, unknown>) => Promise<void>): void;
 export declare function applyPhoneOps(all: unknown, ops: PhoneOp[]): Record<string, unknown>;
+/** 556h: the fight night tracker's summary for the phone (one small KV value). */
+export declare function pushLive(state: {
+    at: number;
+}): Promise<void>;
 export declare function initCloudSync(): void;
 export {};
 //# sourceMappingURL=cloud-sync.d.ts.map

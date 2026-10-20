@@ -23,7 +23,7 @@ export interface CardWeekAutoStatus {
   step?: CardWeekStep; note?: string;
   msg?: string; tries?: number; by?: 'auto' | 'phone';
 }
-type StoredCard = { event?: string; date?: string; fighters?: Array<{ f1: string; f2: string; scheduledRounds?: number }> } | null | undefined;
+export type StoredCard = { event?: string; date?: string; fighters?: Array<{ f1: string; f2: string; scheduledRounds?: number }> } | null | undefined;
 
 /** The archive's eventDedupeKey: the two headline surnames, sorted. */
 export function cardWeekKey(name: string): string {
@@ -34,15 +34,16 @@ export function cardWeekKey(name: string): string {
   return [a, b].sort().join('|');
 }
 
-// Same as the analyzer's buildEventDisplayName and parseEventDateMs.
-function eventName(event: string, fighters: NonNullable<StoredCard>['fighters']): string {
+// Same as the analyzer's buildEventDisplayName and parseEventDateMs. 556h's fight
+// night tracker names and dates its card with these too.
+export function cardEventName(event: string, fighters: NonNullable<StoredCard>['fighters']): string {
   if (/\bvs\.?\b/i.test(event)) return event;
   const pair = fighters?.find(f => f.scheduledRounds === 5) || fighters?.[0];
   if (!pair) return event;
   const lastName = (s: string): string => s.trim().split(/\s+/).pop() || s;
   return `${event}: ${lastName(pair.f1)} vs. ${lastName(pair.f2)}`;
 }
-function eventDateMs(raw: string): number {
+export function cardDateMs(raw: string): number {
   const normalized = raw.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\./gi, '$1');
   const direct = new Date(normalized).getTime();
   if (Number.isFinite(direct)) return direct;
@@ -58,9 +59,9 @@ export function pickCardWeekCards(upcoming: unknown, lastCompleted: unknown, now
   const today = midnight.getTime();
   const toCard = (c: StoredCard): CardWeekCard | null => {
     if (!c?.event || !c.date) return null;
-    const ts = eventDateMs(c.date);
+    const ts = cardDateMs(c.date);
     if (!Number.isFinite(ts)) return null;
-    const event = eventName(c.event, c.fighters);
+    const event = cardEventName(c.event, c.fighters);
     return { event, key: cardWeekKey(event), ts, roster: (c.fighters || []).flatMap(f => [f.f1, f.f2]).filter(Boolean) };
   };
   const up = toCard(upcoming as StoredCard);

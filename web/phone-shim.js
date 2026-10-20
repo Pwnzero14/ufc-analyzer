@@ -13,6 +13,7 @@
   const DB = 'ufc-phone';
   const store = Object.create(null);
   let manifest = null;
+  let asking = false; // 556i: a Sync now request is waiting on the laptop
   let readyResolve;
   const ready = new Promise((r) => { readyResolve = r; });
   document.documentElement.classList.add('is-phone-web');
@@ -130,19 +131,58 @@
         break;
       }
     }
-    if (manifest) { await overlayOutbox(); pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, checkForNew); }
+    if (manifest) { await overlayOutbox(); pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow); }
     readyResolve();
     void flushBets();
   })();
 
   async function checkForNew() {
+    if (asking) return;
     try {
       const m = await api('/api/manifest');
       if (manifest && m.id !== manifest.id) pill('New data synced · tap to load', () => location.reload());
-      else if (manifest) pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, checkForNew);
+      else if (manifest) pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow);
     } catch { /* offline: keep what is shown */ }
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkForNew(); });
+
+  // ── GLOW-UP 556i: Sync now ──
+  // A tap on the 📱 pill loads newer data if the laptop already sent some. If not,
+  // it asks the laptop for a fresh copy: a '__msg' PUSH_NOW in the outbox, which
+  // the laptop reads on its next 2-minute pull and answers with a push. The pill
+  // watches for that copy for 8 minutes, then says if the laptop never answered
+  // (Chrome closed there).
+  async function syncNow() {
+    if (asking || !manifest) return;
+    let m = null;
+    try { m = await api('/api/manifest'); } catch { pill('Couldn’t reach the site · tap to retry', syncNow); return; }
+    if (m.id !== manifest.id) { location.reload(); return; }
+    const oid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const r = await fetch('/api/outbox', {
+      method: 'POST',
+      headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oid, key: '__msg', ops: [{ msg: { type: 'PUSH_NOW' } }] }),
+    }).catch(() => null);
+    if (!r || !r.ok) { pill('Couldn’t reach the site · tap to retry', syncNow); return; }
+    asking = true;
+    pill('📱 Asked laptop · ~3 min');
+    const until = Date.now() + 8 * 60000;
+    const tick = async () => {
+      let now = null;
+      try { now = await api('/api/manifest'); } catch { /* try again next tick */ }
+      if (now && now.id !== manifest.id) { asking = false; pill('↻ Fresh data · tap to load', () => location.reload()); return; }
+      if (Date.now() > until) { asking = false; pill('📱 Laptop didn’t answer · tap to retry', syncNow); return; }
+      setTimeout(tick, 20000);
+    };
+    setTimeout(tick, 20000);
+  }
+
+  // GLOW-UP 556h: the fight night window reads the laptop's live summary, and
+  // compares it with the time of the snapshot on screen.
+  window.__ufcPhone = {
+    live: () => api('/api/live'),
+    syncedAt: () => (manifest ? manifest.exportedAt : null),
+  };
 
   // ── iPhone tab bar (GLOW-UP 533) ──
   // Mirrors the page's own view tabs: each button clicks the real .tab-btn, and
@@ -643,7 +683,8 @@
   // Same list as SETTING_KEYS in src/services/cloud-sync.ts and web/worker.js.
   const SETTING_KEYS = ['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1'];
   // Background actions the laptop can run for the phone: GRADE / VOID / FIX ALL on
-  // stuck rows, and (556f) starting Card week.
+  // stuck rows, and (556f) starting Card week. (556i's PUSH_NOW is posted by the
+  // pill itself, above.)
   const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK'];
   const PENDING_LS = 'ufc_phone_bets_pending';
   const betBase = Object.create(null);
@@ -724,7 +765,7 @@
         list = pendingBets().filter((e) => e.oid !== list[0].oid);
         savePending(list);
       }
-      if (manifest) pill('✓ Sent · your laptop saves it on its next sync', checkForNew);
+      if (manifest) pill('✓ Sent · your laptop saves it on its next sync', syncNow);
     } finally { flushing = false; }
   }
   function queueEntry(key, ops) {

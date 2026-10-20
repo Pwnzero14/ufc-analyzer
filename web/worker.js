@@ -22,6 +22,11 @@
 //
 // GLOW-UP 556e: the weekly study loop in the cloud reads the snapshot with a
 // separate STUDY_KEY that opens GET /api/manifest and /api/part only.
+//
+// GLOW-UP 556h: the fight night tracker's summary, small and replaced whole.
+//
+//   PUT  /api/live          the tracker summary            (laptop, after a live settle)
+//   GET  /api/live          the latest summary             (phone, while the tracker is open)
 
 const ID_RE = /^[a-z0-9]{6,32}$/;
 // GLOW-UP 556d: the phone's settings (whole values) and stuck-row fixes ('__msg')
@@ -90,6 +95,22 @@ export default {
           box.push({ oid: e.oid, ts: Date.now(), key: e.key, ops: e.ops });
           await kv.put('outbox', JSON.stringify(box.slice(-OUTBOX_MAX)));
         }
+        return json({ ok: true });
+      }
+    }
+
+    if (url.pathname === '/api/live') {
+      if (req.method === 'GET') {
+        const live = await kv.get('live', 'json');
+        return live ? json(live) : json({ error: 'nothing live yet' }, 404);
+      }
+      if (req.method === 'PUT') {
+        const text = await req.text();
+        if (text.length > 256 * 1024) return json({ error: 'too big' }, 413);
+        let live = null;
+        try { live = JSON.parse(text); } catch { /* checked below */ }
+        if (!live || typeof live !== 'object' || live.v !== 1) return json({ error: 'bad summary' }, 400);
+        await kv.put('live', text);
         return json({ ok: true });
       }
     }

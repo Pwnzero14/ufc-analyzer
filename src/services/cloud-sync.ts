@@ -22,16 +22,25 @@
 // '__msg' entries are background actions the phone can't run itself (GRADE /
 // VOID / FIX ALL on stuck rows; 556f ▶ RUN ON LAPTOP for Card week); the
 // background registers a handler for them. 556f adds the Card week autopilot switch.
+//
+// GLOW-UP 556h: pushLive sends the fight night tracker's small summary after
+// each live settle, so the phone's tracker follows the card without a full
+// download (a 5-minute full push all card day would pass the free KV writes).
+// 556i: a '__msg' PUSH_NOW (the phone's 📱 pill, "Sync now") pushes on the pull
+// that reads it.
 
 const ALARM = 'cloud_sync_push';
 const STATE_KEY = 'cloud_sync_state_v1';
 const PUSH_DELAY_MIN = 3;
 const MIN_GAP_MIN = 15;
+// 556h: the tracker summary goes up when it changes, or every LIVE_BEAT_MIN so the
+// phone can say how recently the laptop checked.
+const LIVE_BEAT_MIN = 10;
 const PULL_ALARM = 'cloud_sync_pull';
 const PULL_EVERY_MIN = 2;
 const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1']);
 const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1']);
-const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK']);
+const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW']);
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
@@ -40,7 +49,7 @@ const EXCLUDE = /api_key|token|secret|auth|cookie|jwt|password|^cloud_sync_/i;
 const SKIP = /^line_history_archive_v1$/;
 
 interface SyncConfig { url: string; key: string }
-interface SyncState { lastPushTs?: number; lastResult?: string; lastBytes?: number; applied?: string[]; lastPull?: string }
+interface SyncState { lastPushTs?: number; lastResult?: string; lastBytes?: number; applied?: string[]; lastPull?: string; liveSig?: string; liveTs?: number }
 interface PhoneOp { ev: string; id: string; arr?: boolean; del?: boolean; set?: Record<string, unknown>; unset?: string[]; whole?: boolean; value?: unknown; msg?: { type?: string } & Record<string, unknown> }
 interface OutboxEntry { oid: string; ts: number; key: string; ops: PhoneOp[] }
 
@@ -121,16 +130,26 @@ async function pull(): Promise<void> {
     }
     if (Object.keys(next).length) await new Promise<void>((res) => chrome.storage.local.set(next, () => res()));
     if (gone.length) await new Promise<void>((res) => chrome.storage.local.remove(gone, () => res()));
+    let pushNow = false;
     for (const e of fresh) {
       if (e.key !== '__msg') continue;
       for (const op of e.ops) {
-        if (!op?.msg || !MSG_TYPES.has(String(op.msg.type)) || !_phoneMsgHandler) continue;
+        if (!op?.msg || !MSG_TYPES.has(String(op.msg.type))) continue;
+        if (op.msg.type === 'PUSH_NOW') { pushNow = true; continue; }
+        if (!_phoneMsgHandler) continue;
         try { await _phoneMsgHandler(op.msg); } catch (err) { console.warn('[Phone sync] phone action failed:', err); }
       }
     }
     for (const e of fresh) applied.add(e.oid);
     await setState({ applied: [...applied], lastPull: `ok: ${fresh.length} from phone` });
     console.log(`[Phone sync] saved ${fresh.length} change(s) made on the phone`);
+    // 556i: after the state above, so this push acks the request too. Always a
+    // push, even right after another: the phone waits for a snapshot newer than
+    // the one it has on screen.
+    if (pushNow) {
+      await new Promise<boolean>((res) => chrome.alarms.clear(ALARM, res));
+      await push();
+    }
   } catch (e) {
     await setState({ lastPull: `error: ${e instanceof Error ? e.message : String(e)}` });
   }
@@ -185,6 +204,29 @@ async function push(): Promise<void> {
     // Count a failure as a push so a dead Worker is retried on the normal gap, not in a loop.
     await setState({ lastPushTs: Date.now(), lastResult: `error: ${msg}` });
     console.warn('[Phone sync] push failed:', msg);
+  }
+}
+
+/** 556h: the fight night tracker's summary for the phone (one small KV value). */
+export async function pushLive(state: { at: number }): Promise<void> {
+  const cfg = await loadConfig();
+  if (!cfg) return;
+  const text = JSON.stringify({ ...state, at: 0 });
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  const sig = `${text.length}:${h}`;
+  const { liveSig, liveTs = 0 } = await getState();
+  if (sig === liveSig && Date.now() - liveTs < LIVE_BEAT_MIN * 60000) return;
+  try {
+    const r = await fetch(`${cfg.url}/api/live`, {
+      method: 'PUT',
+      headers: { 'X-Sync-Key': cfg.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(state),
+    });
+    if (!r.ok) throw new Error(`http ${r.status}`);
+    await setState({ liveSig: sig, liveTs: Date.now() });
+  } catch (e) {
+    console.warn('[Phone sync] fight night push failed:', e instanceof Error ? e.message : String(e));
   }
 }
 
