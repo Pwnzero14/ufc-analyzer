@@ -714,6 +714,15 @@ function computeFP_PP(stats: {
   return archiveFP(fp);
 }
 
+// GLOW-UP 557: "wins by decision" (a DEC leg from ＋ Add bet): 1 for a decision
+// win, 0 for anything else, a draw included. NaN for a winner whose fight page
+// method didn't read, so the leg waits rather than grading a decision win as a miss.
+function decResult(f: { won: boolean; method: string }): number {
+  if (!f.won) return 0;
+  const m = String(f.method || '').trim();
+  return !m ? NaN : /DEC/i.test(m) ? 1 : 0;
+}
+
 async function fetchFightDetails(url: string): Promise<Array<{
   name: string; won: boolean; ss: number; ssR1: number; totalStr: number; td: number;
   kd: number; rev: number; sub: number; ctrlSecs: number; method: string; round: number;
@@ -1306,7 +1315,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
           ['SS', f.ss], ['SS_R1', f.ssR1], ['ss_body', f.ssBody], ['ss_leg', f.ssLeg],
           ['TD', f.td], ['KD', f.kd], ['Fantasy', fp], ['Fantasy_PP', fpPP],
           ['FightTime', f.fightTimeMins], ['ctrl', ctrlMins],
-          ['KO', koRes], ['SUB', subRes],
+          ['KO', koRes], ['SUB', subRes], ['DEC', decResult(f)],
         ];
         let n = 0;
         let created = 0;
@@ -1449,7 +1458,8 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
                   + applyResult([archiveName], settleEvent, 'FightTime', f.fightTimeMins)
                   + applyResult([archiveName], settleEvent, 'ctrl', ctrlMins)
                   + applyResult([archiveName], settleEvent, 'KO', f.won && /KO|TKO/i.test(String(f.method || '')) ? 1 : 0)
-                  + applyResult([archiveName], settleEvent, 'SUB', f.won && /SUB/i.test(String(f.method || '')) ? 1 : 0);
+                  + applyResult([archiveName], settleEvent, 'SUB', f.won && /SUB/i.test(String(f.method || '')) ? 1 : 0)
+                  + applyResult([archiveName], settleEvent, 'DEC', decResult(f));
           if (n > 0) { console.log(`[UFC Settle] Fallback settled ${archiveName} (→${f.name}) under "${settleEvent}"`); settled++; }
         }
       }

@@ -14,7 +14,7 @@ import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 /** Storage keys buildFightNight reads. */
 export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1'];
-const STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB' };
+const STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
 const LIVE_AFTER_MS = 36 * 3600000;
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 /** The analyzer's normalizeName (nameBaseForm, then NAME_ALIASES), lowercased. */
@@ -59,6 +59,8 @@ function propTypesFor(stat, book) {
         return ['KO'];
     if (stat === 'sub')
         return ['SUB'];
+    if (stat === 'dec')
+        return ['DEC'];
     return [];
 }
 /** The analyzer's normalizeArchiveResult: FT and CTRL rows once stored seconds. */

@@ -53,7 +53,7 @@ type Slip = { id?: string; legs?: SlipLeg[]; stake?: number; payout?: number; re
 type ArchiveRow = { event?: string; fighter?: string; propType?: string; result?: number | null; date?: string };
 type Card = { event: string; key: string; ts: number; date: string; bouts: Array<{ f1: string; f2: string; rounds: number }> };
 
-const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB' };
+const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
 const LIVE_AFTER_MS = 36 * 3_600_000;
 const num = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -88,6 +88,7 @@ function propTypesFor(stat: string, book: string | null): string[] {
   if (stat === 'kd') return ['KD'];
   if (stat === 'ko') return ['KO'];
   if (stat === 'sub') return ['SUB'];
+  if (stat === 'dec') return ['DEC'];
   return [];
 }
 

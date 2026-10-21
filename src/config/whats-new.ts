@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '557', date: '2026-10-21', title: 'DEC legs in Add bet, and a lighter window',
+    text: 'Add bet has a DEC stat: the fighter wins by decision (FanDuel\'s "by Points"). Leave the line blank for 0.5; it grades on settle and in the fight night tracker like KO and SUB. A fight going the distance either way is still FT over. The window also opens on the click, and the board\'s glow pauses behind any open window, so typing in it stays smooth.',
+    where: 'More menu › ＋ Add bet › stat: DEC', open: '#addBetBtn',
+  },
+  {
     id: '556l', date: '2026-10-20', title: 'Opens where you left off',
     text: 'After a reload, ↻ UPDATE READY or the phone\'s ↻ Fresh data, the analyzer goes back to the tab you were on, with the same fights open and the same spot on screen. Each device keeps its own. If you scroll before it gets there, your scroll wins.',
   },
