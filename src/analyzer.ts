@@ -21807,6 +21807,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     if (source === 'kd') return ['KD'];
     if (source === 'ko') return ['KO'];
     if (source === 'sub') return ['SUB'];
+    // 557: "wins by decision", entered in ＋ Add bet. Settle writes a DEC row
+    // per fighter (1 for a decision win) the way it writes KO and SUB.
+    if (source === 'dec') return ['DEC'];
     return [];
   };
   // ── PERF · the Archive's freeze was 246 million string compares ──────────
@@ -42044,10 +42047,15 @@ const ADD_BET_BOOKS: Array<[key: string, label: string]> = [
   ['draftkings_sportsbook', 'DraftKings'], ['pick6', 'Pick6'], ['underdog', 'Underdog'], ['prizepicks', 'PrizePicks'],
   ['betr', 'Betr'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['other', 'Other'],
 ];
-// FT lines are minutes; KO and SUB are "by KO" / "by SUB" props, so over 0.5.
+// FT lines are minutes; KO, SUB and DEC are "wins by KO / SUB / decision" props,
+// so over 0.5. DEC (557) is a book's "by decision" or FanDuel's "by Points";
+// a fight going the distance either way is still FT over 14.5 / 24.5.
 const ADD_BET_STATS: Array<[source: string, hint: string]> = [
-  ['ss', '54.5'], ['ss_r1', '18.5'], ['fp', '80.5'], ['td', '1.5'], ['ft', '14.5'], ['ctrl', '2.5'], ['kd', '0.5'], ['ko', '0.5'], ['sub', '0.5'],
+  ['ss', '54.5'], ['ss_r1', '18.5'], ['fp', '80.5'], ['td', '1.5'], ['ft', '14.5'], ['ctrl', '2.5'], ['kd', '0.5'], ['ko', '0.5'], ['sub', '0.5'], ['dec', '0.5'],
 ];
+// A blank line on these means 0.5.
+const ADD_BET_HALF = ['ko', 'sub', 'dec', 'kd'];
+const addBetStatLabel = (s: string): string => EFFECTIVE_LEAN_STAT_LABEL[s] || s.toUpperCase();
 type AddBetLeg = { who: string; stat: string; dir: 'OVER' | 'UNDER'; line: string };
 interface AddBetCard { event: string; fights: UpcomingCardFighter[] }
 const _ab: { cards: AddBetCard[]; card: number; book: string; legs: AddBetLeg[]; stake: string; payout: string; free: boolean; msg: string; saving: boolean } = {
@@ -42067,32 +42075,44 @@ function addBetResolve(card: AddBetCard | undefined, who: string): { name: strin
   return null;
 }
 
-async function openAddBet(): Promise<void> {
-  const raw = await storageGet<Record<string, UpcomingCard | undefined>>(['upcoming_ufc_card', 'last_completed_ufc_card']);
+/** The upcoming card, then the one just finished; the board's card when
+ *  UFCStats hasn't been read yet. */
+function addBetCards(raw: Record<string, UpcomingCard | undefined>): AddBetCard[] {
   const cards: AddBetCard[] = [];
   for (const c of [raw['upcoming_ufc_card'], raw['last_completed_ufc_card']]) {
     if (!c?.event || cards.some(x => cardWeekKey(x.event) === cardWeekKey(c.event!))) continue;
     cards.push({ event: c.event, fights: Array.isArray(c.fighters) ? c.fighters.filter(f => f?.f1 && f?.f2) : [] });
   }
-  // The board's card when UFCStats hasn't been read yet.
   if (!cards.length && (upcomingEventName || inferredEventNameFromLines)) {
     cards.push({ event: upcomingEventName || inferredEventNameFromLines, fights: upcomingCardPairs.map(p => ({ f1: p.f1, f2: p.f2 })) });
   }
-  _ab.cards = cards; _ab.card = 0;
+  return cards;
+}
+
+// GLOW-UP 557: the window opens on the click. It used to wait for the storage
+// read first, and on the laptop that read can queue behind the background's
+// archive writes, which is busiest just after the analyzer opens. The cards
+// from the last open (or the board's card) show at once; the stored ones
+// replace them when the read lands, without touching what's being typed.
+async function openAddBet(): Promise<void> {
+  if (!_ab.cards.length) _ab.cards = addBetCards({});
+  _ab.card = 0;
   _ab.legs = [addBetBlankLeg()]; _ab.stake = ''; _ab.payout = ''; _ab.free = false; _ab.msg = ''; _ab.saving = false;
-  document.getElementById('addBetModal')?.classList.remove('is-hidden');
+  const modal = document.getElementById('addBetModal');
+  modal?.classList.remove('is-hidden');
   paintAddBet();
   (document.querySelector('#addBetLegs .ab-who') as HTMLInputElement | null)?.focus();
+  const cards = addBetCards(await storageGet<Record<string, UpcomingCard | undefined>>(['upcoming_ufc_card', 'last_completed_ufc_card']));
+  const sig = (cs: AddBetCard[]): string => JSON.stringify(cs);
+  if (sig(cards) === sig(_ab.cards)) return;
+  _ab.cards = cards;
+  if (_ab.card >= cards.length) _ab.card = 0;
+  if (modal && !modal.classList.contains('is-hidden')) paintAddBetCards();
 }
 
-/** The line under a leg: who the name matched and the opponent, or a warning. */
-function addBetNote(card: AddBetCard | undefined, who: string): string {
-  if (!who.trim()) return '';
-  const hit = addBetResolve(card, who);
-  return hit ? `<span class="ab-vs">vs ${abEsc(prettyName(hit.opp))}</span>` : '<span class="ab-warn">not on this card · saved as typed</span>';
-}
-
-function paintAddBet(): void {
+/** The card picker, the name list and each leg's vs-line. Safe mid-typing:
+ *  the leg inputs are left alone. */
+function paintAddBetCards(): void {
   const card = _ab.cards[_ab.card];
   const cardSel = document.getElementById('addBetCard') as HTMLSelectElement | null;
   if (cardSel) {
@@ -42100,10 +42120,35 @@ function paintAddBet(): void {
       ? _ab.cards.map((c, i) => `<option value="${i}"${i === _ab.card ? ' selected' : ''}>${abEsc(c.event)}${i === 0 ? '' : ' (finished)'}</option>`).join('')
       : '<option value="0">No card loaded</option>';
   }
-  const bookSel = document.getElementById('addBetBook') as HTMLSelectElement | null;
-  if (bookSel) bookSel.innerHTML = ADD_BET_BOOKS.map(([k, l]) => `<option value="${k}"${k === _ab.book ? ' selected' : ''}>${l}</option>`).join('');
   const list = document.getElementById('addBetNames');
   if (list) list.innerHTML = (card?.fights || []).flatMap(f => [f.f1, f.f2]).map(n => `<option value="${abEsc(prettyName(n))}"></option>`).join('');
+  document.querySelectorAll<HTMLElement>('#addBetLegs .ab-leg').forEach(row => {
+    const note = row.querySelector('.ab-note');
+    const l = _ab.legs[Number(row.dataset['i'])];
+    if (note && l) note.innerHTML = addBetNote(card, l);
+  });
+}
+
+// 557: a method leg says what it pays on, so DEC (wins by decision) isn't
+// mistaken for the fight going the distance.
+const ADD_BET_METHOD_SAYS: Record<string, string> = { ko: 'KO/TKO', sub: 'submission', dec: 'decision' };
+
+/** The line under a leg: who the name matched and the opponent, or a warning,
+ *  then for KO / SUB / DEC what the leg needs. */
+function addBetNote(card: AddBetCard | undefined, l: AddBetLeg): string {
+  const how = ADD_BET_METHOD_SAYS[l.stat];
+  const says = how ? `<span class="ab-vs">${l.dir === 'OVER' ? 'wins' : "doesn't win"} by ${how}</span>` : '';
+  if (!l.who.trim()) return says;
+  const hit = addBetResolve(card, l.who);
+  return (hit ? `<span class="ab-vs">vs ${abEsc(prettyName(hit.opp))}</span>` : '<span class="ab-warn">not on this card · saved as typed</span>')
+    + (says ? `<span class="ab-vs"> · </span>${says}` : '');
+}
+
+function paintAddBet(): void {
+  const card = _ab.cards[_ab.card];
+  paintAddBetCards();
+  const bookSel = document.getElementById('addBetBook') as HTMLSelectElement | null;
+  if (bookSel) bookSel.innerHTML = ADD_BET_BOOKS.map(([k, l]) => `<option value="${k}"${k === _ab.book ? ' selected' : ''}>${l}</option>`).join('');
   const legsEl = document.getElementById('addBetLegs');
   if (legsEl) {
     legsEl.innerHTML = _ab.legs.map((l, i) => {
@@ -42111,11 +42156,11 @@ function paintAddBet(): void {
       return `<div class="ab-leg" data-i="${i}">
         <span class="ab-n">${i + 1}</span>
         <input class="ab-who" list="addBetNames" placeholder="Fighter" value="${abEsc(l.who)}" autocomplete="off">
-        <select class="ab-stat">${ADD_BET_STATS.map(([s]) => `<option value="${s}"${s === l.stat ? ' selected' : ''}>${EFFECTIVE_LEAN_STAT_LABEL[s]}</option>`).join('')}</select>
+        <select class="ab-stat">${ADD_BET_STATS.map(([s]) => `<option value="${s}"${s === l.stat ? ' selected' : ''}>${addBetStatLabel(s)}</option>`).join('')}</select>
         <button type="button" class="ab-dir" data-dir="${l.dir}">${l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>
         <input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">
         <button type="button" class="ab-del" title="Remove this leg"${_ab.legs.length === 1 ? ' hidden' : ''}>✕</button>
-        <div class="ab-note">${addBetNote(card, l.who)}</div>
+        <div class="ab-note">${addBetNote(card, l)}</div>
       </div>`;
     }).join('');
   }
@@ -42141,13 +42186,13 @@ async function saveAddBet(): Promise<void> {
   const legs: PlacedParlayLeg[] = [];
   for (let i = 0; i < _ab.legs.length; i++) {
     const l = _ab.legs[i];
-    const typed = l.line.trim() || (['ko', 'sub', 'kd'].includes(l.stat) ? '0.5' : '');
+    const typed = l.line.trim() || (ADD_BET_HALF.includes(l.stat) ? '0.5' : '');
     const line = typed ? Number(typed) : NaN;
     if (!l.who.trim()) { _ab.msg = `Leg ${i + 1} needs a fighter.`; paintAddBet(); return; }
     if (!Number.isFinite(line) || line < 0) { _ab.msg = `Leg ${i + 1} needs a line, like ${(ADD_BET_STATS.find(s => s[0] === l.stat) || ['', '54.5'])[1]}.`; paintAddBet(); return; }
     const hit = addBetResolve(card, l.who);
     const bookLabel = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
-    legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: EFFECTIVE_LEAN_STAT_LABEL[l.stat] || l.stat.toUpperCase(), line, book: _ab.book, bookLabel });
+    legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: addBetStatLabel(l.stat), line, book: _ab.book, bookLabel });
   }
   const stake = _ab.free ? 0 : Number(_ab.stake);
   const payout = Number(_ab.payout);
@@ -42166,6 +42211,7 @@ async function saveAddBet(): Promise<void> {
       || (cardWeekKey(bestPicksEventKey()) === want ? bestPicksEventKey() : card.event.toLowerCase());
     const now = Date.now();
     let where: string;
+    let refresh: () => Promise<boolean>;
     if (legs.length === 1) {
       const l = legs[0];
       const key = `${l.fighter}|${l.dir.toLowerCase()}|${l.stat}|${l.book}|${l.line}`;
@@ -42178,7 +42224,7 @@ async function saveAddBet(): Promise<void> {
       };
       placed[evKey] = evLegs;
       await storageSet({ [STORAGE_BEST_PICKS_PLACED_KEY]: placed });
-      await refreshBestPicksPlaced();
+      refresh = refreshBestPicksPlaced;
       where = 'My Placed Ledger';
     } else {
       const sig = (ls: PlacedParlayLeg[]): string => ls.map(x => `${x.fighter.toLowerCase()}|${x.stat}|${x.dir.toLowerCase()}|${x.book ?? ''}|${x.line ?? ''}`).sort().join(',');
@@ -42189,11 +42235,14 @@ async function saveAddBet(): Promise<void> {
       list.unshift({ id: `${now}_${Math.random().toString(36).slice(2, 7)}`, placedAt: now, legs, stake, payout, modelVersion: MODEL_VERSION });
       parlays[evKey] = list;
       await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: parlays });
-      await refreshPlacedParlaysForEvent();
+      refresh = refreshPlacedParlaysForEvent;
       where = 'My Parlay Ledger';
     }
+    // 557: the window closes as soon as the write lands; the in-memory ledger
+    // copy catches up after, not before.
     document.getElementById('addBetModal')?.classList.add('is-hidden');
     showToast(`✓ Saved to ${where}${document.documentElement.classList.contains('is-phone-web') ? ' · your laptop saves it on its next sync' : ''}`);
+    void refresh();
     if (currentView === 'archive') { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); }
   } catch (err) {
     _ab.msg = `Could not save: ${err instanceof Error ? err.message : String(err)}`;
@@ -42240,9 +42289,9 @@ function bindAddBet(): void {
       const line = row.querySelector<HTMLInputElement>('.ab-line');
       if (line) line.placeholder = (ADD_BET_STATS.find(s => s[0] === _ab.legs[i].stat) || ['', ''])[1];
     }
-    if (t.classList.contains('ab-who')) {
+    if (t.classList.contains('ab-who') || t.classList.contains('ab-stat')) {
       const note = row.querySelector('.ab-note');
-      if (note) note.innerHTML = addBetNote(_ab.cards[_ab.card], _ab.legs[i].who);
+      if (note) note.innerHTML = addBetNote(_ab.cards[_ab.card], _ab.legs[i]);
     }
   });
   legs?.addEventListener('click', (e) => {
@@ -42251,6 +42300,41 @@ function bindAddBet(): void {
     if (t.classList.contains('ab-dir')) { _ab.legs[i].dir = _ab.legs[i].dir === 'OVER' ? 'UNDER' : 'OVER'; paintAddBet(); }
     if (t.classList.contains('ab-del')) { _ab.legs.splice(i, 1); paintAddBet(); }
   });
+}
+
+// ── GLOW-UP 557 · the board rests behind an open window ────────────────────
+// About 150 looping glow, shimmer and pulse animations kept running on the
+// board while a window covered it, and every frame they moved made the
+// window's blur redraw over the whole screen. That is what made typing in
+// ＋ Add bet feel heavy. While any window is open they are paused (the board
+// sits behind the blur, so nothing visible changes) and they pick up where
+// they stopped when it closes. Paused one by one rather than with a class on
+// <html>: a class restyles the whole board, a ~150 ms hitch on every open.
+// Only looping CSS animations are touched, so a menu's closing transition or
+// a one-shot fade still finishes, and the toast keeps its timer bar. Ones under
+// the mouse are left running: a hover-only shimmer resumed by play() would stay
+// on after the hover ends.
+function restBoardBehindWindows(): void {
+  const overlays = Array.from(document.querySelectorAll<HTMLElement>('.modal-overlay'));
+  if (!overlays.length || typeof document.getAnimations !== 'function') return;
+  let rested: Animation[] = [];
+  const sync = (): void => {
+    const open = overlays.some(m => !m.classList.contains('is-hidden'));
+    if (open && !rested.length) {
+      rested = document.getAnimations().filter(a => {
+        if (!(a instanceof CSSAnimation) || a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline)) return false;
+        if (a.effect?.getTiming().iterations !== Infinity) return false;
+        const el = (a.effect as KeyframeEffect | null)?.target;
+        return !!el && !el.closest('.modal-overlay, #toast') && !el.matches(':hover');
+      });
+      for (const a of rested) a.pause();
+    } else if (!open && rested.length) {
+      for (const a of rested) if (a.playState === 'paused') a.play();
+      rested = [];
+    }
+  };
+  const mo = new MutationObserver(sync);
+  for (const m of overlays) mo.observe(m, { attributes: true, attributeFilter: ['class'] });
 }
 
 // ── GLOW-UP 556b · name fixes ──────────────────────────────────────────────
@@ -42523,6 +42607,8 @@ function initAnalyzerCore(): void {
   document.getElementById('lineShopBtn')?.addEventListener('click', generateLineShopModal);
 
   // GLOW-UP 556 — ＋ Add bet; 556b — name fixes; 556c — update watch.
+  // 557 — the board's animations pause behind any open window.
+  restBoardBehindWindows();
   bindAddBet();
   bindNameFixes();
   initUpdateWatch();
