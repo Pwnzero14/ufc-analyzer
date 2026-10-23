@@ -1,0 +1,135 @@
+// GLOW-UP 557b — outcome bets for ＋ Add bet.
+// Sportsbook markets that pay on how the fight ends rather than on a count:
+// moneyline, inside the distance, decision type, round betting (exact and the
+// "Round 1 or 2" / "Round 3 or by Decision" alt markets), KO/TKO or submission
+// in a round set (FanDuel's round combos and method & round combos), Gone in
+// 60 Seconds, and the fight-level "won by split or majority / unanimous
+// decision". Settle writes three result rows per fighter for these (WIN, MTH,
+// RND, beside the FightTime row it already writes) and every grader (the two
+// ledgers and the fight night tracker) calls gradeOutcome, so they agree.
+// A round point spread (judges' scores, which UFCStats doesn't publish) and
+// 'hand', anything else in the book's own words, are saved and graded by hand
+// from the Parlay or Placed Ledger.
+
+/** MTH row codes. 0 is never written; a method that didn't read writes no row. */
+export const MTH = { KO: 1, SUB: 2, UDEC: 3, SDEC: 4, MDEC: 5, DQ: 6, NC: 7, DEC: 8 } as const;
+
+/** UFCStats method text → MTH code; NaN when it didn't read. */
+export function methodCode(method: string): number {
+  const m = String(method || '').trim();
+  if (!m) return NaN;
+  if (/KO|TKO/i.test(m)) return MTH.KO;
+  if (/SUB/i.test(m)) return MTH.SUB;
+  if (/U-?DEC|unanimous/i.test(m)) return MTH.UDEC;
+  if (/S-?DEC|split/i.test(m)) return MTH.SDEC;
+  if (/M-?DEC|majority/i.test(m)) return MTH.MDEC;
+  if (/DEC/i.test(m)) return MTH.DEC;
+  if (/DQ|disqualif/i.test(m)) return MTH.DQ;
+  return MTH.NC;
+}
+const isDec = (c: number): boolean => c === MTH.UDEC || c === MTH.SDEC || c === MTH.MDEC || c === MTH.DEC;
+const isFinish = (c: number): boolean => c === MTH.KO || c === MTH.SUB || c === MTH.DQ;
+
+export interface OutcomeKind {
+  key: string;
+  /** Short name in the stat list and on ledger rows. */
+  label: string;
+  /** What a YES needs, said under the leg ("wins by KO/TKO in R1 or R2"). */
+  says: (pick: string) => string;
+  /** Round sets to choose from: value like "1,2" or "3,D", shown label. */
+  picks?: Array<[value: string, label: string]>;
+  /** Either fighter: the bet is on the fight, not on the named fighter. */
+  fight?: boolean;
+  /** Graded by hand: settle has nothing to grade it from. */
+  hand?: boolean;
+  /** Takes a points line beside the round (a round point spread). */
+  spread?: boolean;
+}
+
+const ROUND_ONE: Array<[string, string]> = [['1', 'R1'], ['2', 'R2'], ['3', 'R3'], ['4', 'R4'], ['5', 'R5']];
+const ROUND_SETS: Array<[string, string]> = [
+  ...ROUND_ONE, ['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['1,2,3', 'R1-R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'],
+];
+const pickText = (pick: string): string => pick.split(',').map(p => (p === 'D' ? 'by decision' : `R${p}`)).join(' or ');
+
+export const OUTCOME_KINDS: OutcomeKind[] = [
+  { key: 'ml', label: 'ML', says: () => 'wins the fight (moneyline)' },
+  { key: 'itd', label: 'ITD', says: () => 'wins inside the distance (KO/TKO or SUB)' },
+  { key: 'udec', label: 'U-DEC', says: () => 'wins by unanimous decision' },
+  { key: 'sdec', label: 'S/M-DEC', says: () => 'wins by split or majority decision' },
+  { key: 'rnd', label: 'ROUND', says: p => `wins in ${pickText(p)}`, picks: [...ROUND_ONE, ['D', 'Decision']] },
+  { key: 'altrnd', label: 'ALT ROUND', says: p => `wins in ${pickText(p)}`,
+    picks: [['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'], ['3,D', 'R3 or DEC'], ['5,D', 'R5 or DEC'], ['1,2,3', 'R1-R3']] },
+  { key: 'kornd', label: 'KO + RND', says: p => `wins by KO/TKO in ${pickText(p)}`, picks: ROUND_SETS },
+  { key: 'subrnd', label: 'SUB + RND', says: p => `wins by submission in ${pickText(p)}`, picks: ROUND_SETS },
+  { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
+  { key: 'fsdec', label: 'FIGHT S/M-DEC', says: () => 'fight is won by split or majority decision (either fighter)', fight: true },
+  { key: 'fudec', label: 'FIGHT U-DEC', says: () => 'fight is won by unanimous decision (either fighter)', fight: true },
+  { key: 'rsprd', label: 'RND SPREAD', says: p => `covers the ${p === '…' ? 'round' : `R${p}`} point spread on the judges' cards; you grade it ✓/✗ in the ledger`, picks: ROUND_ONE, hand: true, spread: true },
+  { key: 'hand', label: 'OTHER', says: () => 'type the bet as the book words it; you grade it ✓/✗ in the ledger', hand: true },
+];
+export const outcomeKind = (stat: string): OutcomeKind | undefined => OUTCOME_KINDS.find(k => k.key === stat);
+
+/** The leg's label on ledger rows: "KO + RND R1 or R2", "ML", "R3 SPREAD -1.5",
+ *  or the typed wording. */
+export function outcomeLabel(stat: string, pick: string | null | undefined, line?: number | null): string {
+  const k = outcomeKind(stat);
+  if (!k) return stat.toUpperCase();
+  if (k.spread) return `R${pick || '?'} SPREAD${line != null && Number.isFinite(line) ? ` ${line > 0 ? '+' : ''}${line}` : ''}`;
+  if (k.hand) return String(pick || 'OTHER');
+  if (!k.picks || !pick) return k.label;
+  const shown = (k.picks.find(p => p[0] === pick) || [pick, pickText(pick)])[1];
+  return `${k.label} ${shown}`;
+}
+
+/** Next state of a hand-grade tap: not graded → ✓ → ✗ → not graded. */
+export const nextHandGrade = (cur: 'hit' | 'miss' | 'pending' | null | undefined): 'hit' | 'miss' | null =>
+  cur === 'hit' ? 'miss' : cur === 'miss' ? null : 'hit';
+
+export type OutcomeGrade = { outcome: 'hit' | 'miss' | 'pending'; actual: number | null };
+
+/** Grades one outcome leg. `get` returns the fighter's settled archive value for
+ *  a prop type (WIN, MTH, RND, FightTime), or null. NO flips a YES. A no
+ *  contest, or a draw on a bet that needs a winner named, stays pending so it
+ *  can be graded by hand (books usually void those). */
+export function gradeOutcome(stat: string, pick: string | null | undefined, dir: string, get: (propType: string) => number | null, manual?: 'hit' | 'miss' | null): OutcomeGrade {
+  if (manual === 'hit' || manual === 'miss') return { outcome: manual, actual: null };
+  const k = outcomeKind(stat);
+  if (!k || k.hand) return { outcome: 'pending', actual: null };
+  const win = get('WIN');
+  const mth = get('MTH');
+  if (mth === MTH.NC) return { outcome: 'pending', actual: null };
+  let yes: boolean | null = null;
+  if (k.fight) {
+    if (mth == null || win == null) return { outcome: 'pending', actual: null };
+    yes = win !== 0.5 && (stat === 'fudec' ? mth === MTH.UDEC : mth === MTH.SDEC || mth === MTH.MDEC);
+  } else {
+    if (win == null) return { outcome: 'pending', actual: null };
+    if (win === 0.5) return { outcome: 'pending', actual: null };
+    if (stat === 'ml') yes = win === 1;
+    else if (win !== 1) yes = false;
+    else {
+      if (mth == null) return { outcome: 'pending', actual: null };
+      if (stat === 'itd') yes = mth === MTH.KO || mth === MTH.SUB;
+      else if (stat === 'udec') yes = mth === MTH.UDEC;
+      else if (stat === 'sdec') yes = mth === MTH.SDEC || mth === MTH.MDEC;
+      else if (stat === 'g60') {
+        let ft = get('FightTime');
+        if (ft == null) return { outcome: 'pending', actual: null };
+        if (ft > 25) ft /= 60;
+        yes = (mth === MTH.KO || mth === MTH.SUB) && ft * 60 <= 60;
+      } else {
+        const set = String(pick || '').split(',').filter(Boolean);
+        const rnd = get('RND');
+        if (!set.length) return { outcome: 'pending', actual: null };
+        const byDec = isDec(mth) && set.includes('D');
+        const methodOk = stat === 'kornd' ? mth === MTH.KO : stat === 'subrnd' ? mth === MTH.SUB : isFinish(mth);
+        if (methodOk && rnd == null) return { outcome: 'pending', actual: null };
+        yes = byDec || (methodOk && set.includes(String(rnd)));
+      }
+    }
+  }
+  const hit = String(dir).toUpperCase() === 'UNDER' ? !yes : yes;
+  // No `actual`: there's no count to show beside a YES / NO.
+  return { outcome: hit ? 'hit' : 'miss', actual: null };
+}

@@ -50962,8 +50962,29 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
 }
 .ab-money .ab-field { flex: 1 1 130px; }
 .ab-free { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); padding-bottom: 8px; cursor: pointer; }
+/* 557b: fight-result legs (ML, method, rounds): wider stat list, YES / NO, and a
+   round list (plus a points line for a round spread) or typed wording. */
+.ab-leg.is-outcome { grid-template-columns: 22px minmax(110px, 1fr) 112px 70px 112px 24px; }
+.ab-pickw { display: flex; gap: 4px; min-width: 0; }
+.ab-pickw > * { flex: 1 1 0; min-width: 0; }
+.ab-pickw.has-spread > .ab-line { flex: 0 0 52px; }
+.ab-leg optgroup { font-style: normal; color: var(--gold); }
+.ab-leg optgroup option { color: var(--text); }
+.oc-grade { cursor: pointer; background: none; border: 1px dashed color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 4px; padding: 0 4px; line-height: 1.4; }
+.oc-grade.pending { color: var(--gold); }
+.oc-grade:hover { box-shadow: 0 0 8px rgba(248,198,74,0.35); }
+.plc-bet .bps-stat.st-outcome { grid-column: 2 / -1; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gold); }
 @media (max-width: 560px) {
   .ab-leg { grid-template-columns: 18px 1fr 1fr 1fr 24px; }
+  /* Phone: name, then bet type + YES/NO, then the round list on its own row. */
+  .ab-leg.is-outcome { grid-template-columns: 18px 1.4fr 1fr 24px; }
+  .ab-leg.is-outcome .ab-who { grid-column: 2 / 4; }
+  .ab-leg.is-outcome .ab-del { grid-column: 4; grid-row: 1; }
+  .ab-leg.is-outcome .ab-stat { grid-column: 2; }
+  .ab-leg.is-outcome .ab-dir { grid-column: 3; }
+  .ab-leg.is-outcome .ab-pickw { grid-column: 2 / 4; }
+  .ab-leg.is-outcome .ab-pickw:empty { display: none; }
+  .ab-pickw.has-spread > .ab-line { flex: 0 0 72px; }
   .ab-leg .ab-who { grid-column: 2 / 5; }
   .ab-leg .ab-del { grid-column: 5; grid-row: 1; }
   .ab-leg .ab-stat { grid-column: 2; }

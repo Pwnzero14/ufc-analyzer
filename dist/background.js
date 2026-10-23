@@ -3,6 +3,7 @@ import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, fold
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync, onPhoneMessage, pushLive } from './services/cloud-sync.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
+import { methodCode } from './services/outcome-bets.js';
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
@@ -729,6 +730,13 @@ function decResult(f) {
     const m = String(f.method || '').trim();
     return !m ? NaN : /DEC/i.test(m) ? 1 : 0;
 }
+// GLOW-UP 557b: the rows outcome bets grade from (services/outcome-bets.ts).
+// WIN 1 won, 0 lost, 0.5 draw or no contest; MTH the method code (no row when
+// the method didn't read); RND the round it ended in.
+function outcomeRows(f) {
+    const win = f.res === 'W' ? 1 : f.res === 'L' ? 0 : f.res === 'D' || f.res === 'N' ? 0.5 : NaN;
+    return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', f.round > 0 ? f.round : NaN]];
+}
 async function fetchFightDetails(url) {
     try {
         const html = await ufcstatsFetchText(url, { signal: AbortSignal.timeout(12000) });
@@ -740,7 +748,7 @@ async function fetchFightDetails(url) {
         if (names.length < 2)
             return [];
         // W/L status: first two person-status elements
-        const statusMatches = [...html.matchAll(/person-status[^>]*>\s*([WLD])/gi)];
+        const statusMatches = [...html.matchAll(/person-status[^>]*>\s*([WLDN])/gi)];
         const statuses = statusMatches.slice(0, 2).map(m => m[1].toUpperCase());
         // Method and round — UFCStats structure: <i>Label: </i>value</i>
         // e.g. "Round: </i> 3 </i>" — value is plain text after the label's closing tag
@@ -823,7 +831,7 @@ async function fetchFightDetails(url) {
             const ssBody = bodyM ? parseInt(bodyM[1]) : 0;
             const legM = cellVal(sigCells[5] ?? '', i).match(/(\d+)\s+of\s+\d+/);
             const ssLeg = legM ? parseInt(legM[1]) : 0;
-            result.push({ name: names[i], won: statuses[i] === 'W', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, fightTimeMins, ssBody, ssLeg });
+            result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, fightTimeMins, ssBody, ssLeg });
         }
         return result;
     }
@@ -1334,6 +1342,7 @@ async function _fetchAndSettleFromUFCStats(opts) {
                     ['TD', f.td], ['KD', f.kd], ['Fantasy', fp], ['Fantasy_PP', fpPP],
                     ['FightTime', f.fightTimeMins], ['ctrl', ctrlMins],
                     ['KO', koRes], ['SUB', subRes], ['DEC', decResult(f)],
+                    ...outcomeRows(f),
                 ];
                 let n = 0;
                 let created = 0;
@@ -1488,7 +1497,8 @@ async function _fetchAndSettleFromUFCStats(opts) {
                         + applyResult([archiveName], settleEvent, 'ctrl', ctrlMins)
                         + applyResult([archiveName], settleEvent, 'KO', f.won && /KO|TKO/i.test(String(f.method || '')) ? 1 : 0)
                         + applyResult([archiveName], settleEvent, 'SUB', f.won && /SUB/i.test(String(f.method || '')) ? 1 : 0)
-                        + applyResult([archiveName], settleEvent, 'DEC', decResult(f));
+                        + applyResult([archiveName], settleEvent, 'DEC', decResult(f))
+                        + outcomeRows(f).reduce((t, [prop, v]) => t + applyResult([archiveName], settleEvent, prop, v), 0);
                     if (n > 0) {
                         console.log(`[UFC Settle] Fallback settled ${archiveName} (→${f.name}) under "${settleEvent}"`);
                         settled++;

@@ -10,6 +10,8 @@ export interface FnLeg {
     line: number | null;
     book: string | null;
     bookLabel: string;
+    /** 557b: an outcome bet's round set or wording (services/outcome-bets.ts). */
+    pick?: string;
     outcome: FnOutcome;
     actual: number | null;
     /** Slips holding this exact leg, and its own money when it is a straight bet. */
