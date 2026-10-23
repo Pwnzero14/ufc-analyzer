@@ -21813,7 +21813,7 @@ function ruleScoreboardHtml(
     return `<div class="rsb-card st-${status}">
         <div class="rsb-top"><span class="rsb-ver">v${r.version}</span><span class="rsb-title">${r.title}</span><span class="rsb-status">${statusLabel}</span></div>
         <div class="rsb-what">${r.what}.</div>
-        <div class="rsb-main"><div class="rsb-big">${big}</div>${meter}</div>
+        <div class="rsb-main"><div class="rsb-big" style="--p:${fillW}">${big}</div>${meter}</div>
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">PROMISED</span><span class="rsb-v"><b class="is-gold">${r.promise}%</b></span><span class="rsb-note">${r.promiseNote}</span></div>
           ${statRow}
@@ -22129,7 +22129,7 @@ function challengersHtml(
     return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status}">
         <div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">${statusLabel}</span></div>
         <div class="rsb-what">${spec.what}.</div>
-        <div class="rsb-main"><div class="rsb-big">${big}</div>${meter}</div>
+        <div class="rsb-main"><div class="rsb-big" style="--p:${D ? pct(W, D) : 0}">${big}</div>${meter}</div>
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">BUILT ON</span><span class="rsb-v"><b class="is-gold">${spec.built}%</b></span><span class="rsb-note">${spec.builtNote}</span></div>
           ${callsRow}
@@ -22143,7 +22143,7 @@ function challengersHtml(
   const summary = winning + losing + close + early === 0
     ? `${n} challengers · ${pendingCards.size ? `calls logged for ${pendingCards.size} card${pendingCards.size === 1 ? '' : 's'}, waiting for results` : 'logging before the next card'}`
     : [winning && `${winning} winning`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
-  const html = `<div class="rsb">
+  const html = `<div class="rsb rsb-board-chal">
       <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean.</span></div>
       <div class="rsb-grid">${cards.join('')}</div>
     </div>`;
