@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '571', date: '2026-10-23', title: 'Rule Scoreboard and Challengers glow-up',
+    text: 'Both boards in the Archive get the Report Card look: a faint grid, lit top edges and corner brackets on each card, the big hit rate inside a segmented ring that fills to the number, a taller segmented meter with a 0 to 100 scale and a gold diamond on the promise, lit labels on each row, glass card chips and a glass verdict bar in the status colour. A second layer adds depth: a grid floor under each board, a glass header plate and a bevelled frame on each card, an orbit ring with tick marks around the hit-rate ring, and the meter set in a recessed channel. Same rows, same order, same colours; only the look changed.',
+    where: 'Archive > Rule Scoreboard and Challengers',
+  },
+  {
     id: '569', date: '2026-10-23', title: 'Ledgers keep every bet',
     text: 'Placing a slip from the Parlay Lab used to keep only the newest 30 slips on a card, so your 31st slip on UFC 333 quietly deleted the three oldest Underdog slips ($175 staked). That cap is gone, and so is a hidden 20-card limit on both ledgers that would have started deleting your oldest cards. Nothing else changes.',
     where: 'Archive > Parlays',
