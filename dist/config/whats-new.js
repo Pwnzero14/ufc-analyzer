@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '563', date: '2026-10-23', title: 'Same-fight finder in Parlay Lab',
+        text: 'Parlay Lab now scans every fight on the card for pairs you can put on one app, one leg on each fighter, and prices each one by how often that kind of pair landed on your past cards on that app. Each pair shows that rate and how many past pairs it comes from, the value at the standard 2-pick 3x, the fair payout, and the 🎲 engine\'s check (gold when the engine also has the two landing together much more often than unrelated legs). It shows the best pair per fight. Tap one to add both legs to your slip.',
+        where: 'Parlay Lab › 🎲 Same-Fight Finder (under Synergy Pairs)', open: '[data-view="parlaylab"]',
+    },
+    {
         id: '562', date: '2026-10-23', title: 'Card exposure map',
         text: 'A new Card Exposure section reads every open bet on the card, straight bets and slips from every book, and shows what each fight has to do for your money to come back: go long or end early, and which fighter has to win. Gold marks the side most of your money needs. It also warns when one outcome carries 40% or more of the card, when a slip needs a fight to go long and end early at once, and when two bets need exactly the same outcomes even though the legs are different.',
         where: 'Archive › Card Exposure (just above My Placed Ledger)',
