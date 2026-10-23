@@ -11,6 +11,11 @@ export const WHATS_NEW = [
         where: 'Board › open a fighter › 🧠 Matchup Models & Career',
     },
     {
+        id: '569', date: '2026-10-23', title: 'Ledgers keep every bet',
+        text: 'Placing a slip from the Parlay Lab used to keep only the newest 30 slips on a card, so your 31st slip on UFC 333 quietly deleted the three oldest Underdog slips ($175 staked). That cap is gone, and so is a hidden 20-card limit on both ledgers that would have started deleting your oldest cards. Nothing else changes.',
+        where: 'Archive > Parlays',
+    },
+    {
         id: '566', date: '2026-10-23', title: 'Live pace in the fight night tracker',
         text: 'On card night your laptop now reads the round stats UFCStats posts while a fight is still going (round 1 shows up during round 2) for the fight on now and the next one, if you hold a leg on them. Those are the official counts, so a recount can\'t fool it. Each leg on that fight gets a gold LIVE chip. After round 1, an SS leg shows its count and the chance it lands: on your past cards it was right 89% of the time when it said 80% or more, or 20% or less. A leg already past its line on the official count shows ✓ or ✗ straight away, and a leg down to 25% or less gets a HEDGE? tag. Grading still waits for the result.',
         where: 'Top bar on card day: 📺 FIGHT NIGHT', open: '#fightNightBtn',

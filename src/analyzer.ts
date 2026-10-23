@@ -858,13 +858,10 @@ async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | nul
     if (Number.isFinite(Number(payout)) && Number(payout) > 0) rec.payout = Number(payout);
     if (sameFight && sameFight.length) rec.sameFight = sameFight;
     list.unshift(rec);
-    all[evKey] = list.slice(0, 30);
-    const evKeys = Object.keys(all);
-    if (evKeys.length > 20) {
-      const newest = (ev: string): number => Math.max(0, ...(all[ev] || []).map(p => Number(p.placedAt) || 0));
-      evKeys.sort((a, b) => newest(a) - newest(b));
-      for (const k of evKeys.slice(0, evKeys.length - 20)) delete all[k];
-    }
+    // GLOW-UP 569: no caps. This used to keep only the newest 30 slips per card
+    // and the newest 20 cards, so the 31st slip on UFC 333 silently deleted the
+    // card's oldest slips (money and all). The ledger is a record of real bets.
+    all[evKey] = list;
     await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: all });
     return 'placed';
   } catch { return 'err'; }
@@ -988,13 +985,7 @@ async function persistBestPicksPlaced(): Promise<void> {
         ? { ...(raw as Record<string, Record<string, BestPicksPlacedRecord>>) }
         : {};
     all[bestPicksEventKey()] = Object.fromEntries(bestPicksPlaced);
-    // Cap stored events at 20, dropping the ones with the oldest activity.
-    const evKeys = Object.keys(all);
-    if (evKeys.length > 20) {
-      const newest = (ev: string): number => Math.max(0, ...Object.values(all[ev] || {}).map(r => Number(r?.placedAt) || 0));
-      evKeys.sort((a, b) => newest(a) - newest(b));
-      for (const k of evKeys.slice(0, evKeys.length - 20)) delete all[k];
-    }
+    // GLOW-UP 569: no 20-card cap; it would have deleted the oldest cards' bets.
     await storageSet({ [STORAGE_BEST_PICKS_PLACED_KEY]: all });
   } catch { /* placed tracking is best-effort — never block the render */ }
 }
