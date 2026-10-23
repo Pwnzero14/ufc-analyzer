@@ -11754,7 +11754,9 @@ const HISTORY_READ: Record<HistoryReadStat, { base: number; w: Record<string, nu
   // FP books score on different scales, so FP leaves out the highest/lowest-line signals.
   fp: { base: -0.6, w: { lopsided: 0.21, heavyDog: -0.7, r5: 0.24, lost2: 0.33, wrestler: 0.2, oppWrestler: 0.53, lay1y: -0.32, koWin: 0.16, debut: -0.23, lineCut: 0.21, lineUp: 0.36, goesLong: -0.17, finisherInFight: -0.54 } },
   td: { base: -0.4, w: { r5: 0.22, won3: 0.16, wrestler: 0.23, oppWrestler: -0.22, lay1y: -0.45, koWin: -0.5, subLoss: -0.2, debut: 0.17, highLine: -0.73, lowLine: 0.48, td05: -0.56, finisherInFight: -0.16 } },
-  ft: { base: 0.16, w: { heavyDog: -0.43, r5: 0.35, lost2: -0.51, lay1y: -0.35, quick: -0.17, koWin: -0.64, subLoss: -0.95, debut: 0.24, lineUp: -0.28, highLine: -0.49, lowLine: -0.27, goesLong: 0.45, finisherInFight: 0.16 } },
+  // FT drops "finisher in the fight": the fit gave it +0.16 next to the other length
+  // signals, but on its own a finisher in the fight ends it early 62% of the time.
+  ft: { base: 0.16, w: { heavyDog: -0.43, r5: 0.35, lost2: -0.51, lay1y: -0.35, quick: -0.17, koWin: -0.64, subLoss: -0.95, debut: 0.24, lineUp: -0.28, highLine: -0.49, lowLine: -0.27, goesLong: 0.45 } },
 };
 const HISTORY_READ_LABEL: Record<string, string> = {
   lopsided: '−250 fight', heavyDog: 'Heavy underdog', r5: '5 rounds', won3: 'Won last 3', lost2: 'Lost last 2',
