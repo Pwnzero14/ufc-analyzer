@@ -41923,7 +41923,7 @@ function bindWhatsNew(): void {
 // reads the summary the laptop sends after each live settle (/api/live), every
 // minute while it is open, and falls back to the synced copy.
 type PhoneBridge = { live?: () => Promise<unknown>; syncedAt?: () => string | null };
-const FN_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN' };
+const FN_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN', kalshi: 'KAL' };
 let _fn: FightNightState | null = null;
 let _fnFromPhoneFeed = false;
 let _fnTimer: number | null = null;
@@ -42281,7 +42281,7 @@ async function downloadStorageBackup(): Promise<number> {
 // goes through the bet outbox (554), so the laptop saves it on its next pull.
 const ADD_BET_BOOKS: Array<[key: string, label: string]> = [
   ['draftkings_sportsbook', 'DraftKings'], ['pick6', 'Pick6'], ['underdog', 'Underdog'], ['prizepicks', 'PrizePicks'],
-  ['betr', 'Betr'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['other', 'Other'],
+  ['betr', 'Betr'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['kalshi', 'Kalshi'], ['other', 'Other'],
 ];
 // FT lines are minutes; KO, SUB and DEC are "wins by KO / SUB / decision" props,
 // so over 0.5. DEC (557) is a book's "by decision" or FanDuel's "by Points";
@@ -42598,13 +42598,14 @@ function bindAddBet(): void {
 // the mouse are left running: a hover-only shimmer resumed by play() would stay
 // on after the hover ends.
 //
-// 557d: the board is also hidden behind an open window (.board-rest, opacity 0
-// on body's board children). The window's full-screen blur, stacked on ~40
-// blurred board panels (header, filter bars, tiles, chips), had to be redrawn
-// on every caret blink and keystroke: measured at 4x CPU, each frame's draw
-// took ~185 ms with them and under 3 ms without. The window keeps its own navy
-// glass backdrop instead (.on-rest). Opacity, so nothing moves and the scroll
-// position is kept; a class on each element, so only those ~25 restyle.
+// 557d/557f: an open window sits on a solid navy backdrop (.on-rest) instead of
+// a live blur of the board. The blur, stacked on ~40 blurred board panels
+// (header, filter bars, tiles, chips), was redrawn on every caret blink and
+// keystroke. Solid, because Chrome skips drawing whatever an opaque layer fully
+// covers: each frame's draw went from ~110 ms to ~18 ms with the board left as
+// it is. 557d hid the board too (opacity 0), but on his laptop the top bar, the
+// view tabs and Slate Check then stayed blank after the window closed and
+// typing stalled, so 557f leaves the board alone.
 function restBoardBehindWindows(): void {
   const overlays = Array.from(document.querySelectorAll<HTMLElement>('.modal-overlay'));
   if (!overlays.length) return;
@@ -42612,10 +42613,7 @@ function restBoardBehindWindows(): void {
   let rested: Animation[] = [];
   const sync = (): void => {
     const open = overlays.some(m => !m.classList.contains('is-hidden'));
-    for (const el of Array.from(document.body.children)) {
-      if (el.matches('.modal-overlay, #toast, script')) el.classList.toggle('on-rest', open && el.classList.contains('modal-overlay'));
-      else el.classList.toggle('board-rest', open);
-    }
+    for (const m of overlays) m.classList.toggle('on-rest', open);
     if (!canPause) return;
     if (open && !rested.length) {
       rested = document.getAnimations().filter(a => {
