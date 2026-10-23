@@ -4,7 +4,7 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
-import { OUTCOME_KINDS, outcomeKind, outcomeLabel, gradeOutcome, nextHandGrade } from './services/outcome-bets.js';
+import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
@@ -15998,7 +15998,7 @@ function currentPredictionEvent() {
 // 557b: an outcome leg on a ledger row: YES / NO and what it pays on, in
 // place of side, line and stat. The label can be typed wording, so escaped.
 function outcomeBetHtml(stat, dir, statLabel, fighter) {
-    const label = String(statLabel || outcomeLabel(stat, null)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const label = shownOutcomeLabel(stat, String(statLabel || outcomeLabel(stat, null))).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const yes = String(dir).toUpperCase() === 'OVER';
     const tip = `${prettyName(fighter)}: ${yes ? 'YES' : 'NO'} on ${label}${outcomeKind(stat)?.hand ? ' (graded by hand)' : ''}`.replace(/"/g, '&quot;');
     return `<b class="bps-dir ${yes ? 'ov' : 'un'}">${yes ? 'YES' : 'NO'}</b><i class="bps-stat st-outcome" title="${tip}">${label}</i>`;

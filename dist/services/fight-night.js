@@ -12,7 +12,7 @@
 // has nothing, and over hits only above the line, under only below it.
 import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
-import { outcomeKind, gradeOutcome } from './outcome-bets.js';
+import { outcomeKind, gradeOutcome, shownOutcomeLabel } from './outcome-bets.js';
 /** Storage keys buildFightNight reads. */
 export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1'];
 const STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
@@ -189,7 +189,7 @@ export function buildFightNight(raw, now = Date.now()) {
     for (const s of onCard(raw['parlay_placed_v1'], card.key)) {
         const ls = (s.legs || []).filter(l => l && l.fighter).map(l => {
             const stat = String(l.stat || '').toLowerCase();
-            const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase()), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || ''), ...(l.pick != null ? { pick: String(l.pick) } : {}) }, l.result === 'hit' || l.result === 'miss' ? l.result : undefined);
+            const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || ''), ...(l.pick != null ? { pick: String(l.pick) } : {}) }, l.result === 'hit' || l.result === 'miss' ? l.result : undefined);
             if (!s.voidedAt)
                 leg.slips++;
             return leg;
@@ -210,7 +210,7 @@ export function buildFightNight(raw, now = Date.now()) {
         if (!r.name)
             continue;
         const stat = String(r.source || '').toLowerCase();
-        const leg = addLeg({ fighter: String(r.name), opp: r.opponent ?? null, stat, label: String(r.statLabel || STAT_LABEL[stat] || stat.toUpperCase()), dir: dirOf(r.dir), line: num(r.line), book: r.book ?? null, bookLabel: String(r.bookLabel || ''), ...(r.pick != null ? { pick: String(r.pick) } : {}) });
+        const leg = addLeg({ fighter: String(r.name), opp: r.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(r.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(r.dir), line: num(r.line), book: r.book ?? null, bookLabel: String(r.bookLabel || ''), ...(r.pick != null ? { pick: String(r.pick) } : {}) });
         // The ledger's own grade counts when the archive has nothing (pruned rows).
         if (leg.outcome === 'pending' && (r.outcome === 'hit' || r.outcome === 'miss')) {
             leg.outcome = r.outcome;

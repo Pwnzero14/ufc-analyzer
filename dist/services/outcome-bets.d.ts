@@ -31,6 +31,9 @@ export declare const outcomeKind: (stat: string) => OutcomeKind | undefined;
 /** The leg's label on ledger rows: "KO + RND R1 or R2", "ML", "R3 SPREAD -1.5",
  *  or the typed wording. */
 export declare function outcomeLabel(stat: string, pick: string | null | undefined, line?: number | null): string;
+/** 557g: a saved leg's label as shown. ROUND legs on Decision were saved as
+ *  "ROUND Decision" before he asked for plain "Decision". */
+export declare const shownOutcomeLabel: (stat: string, label: string) => string;
 /** Next state of a hand-grade tap: not graded → ✓ → ✗ → not graded. */
 export declare const nextHandGrade: (cur: "hit" | "miss" | "pending" | null | undefined) => "hit" | "miss" | null;
 export type OutcomeGrade = {

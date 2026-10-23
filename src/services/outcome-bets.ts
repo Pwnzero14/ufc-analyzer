@@ -61,7 +61,7 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
   { key: 'itd', label: 'ITD', says: () => 'wins inside the distance (KO/TKO or SUB)' },
   { key: 'udec', label: 'U-DEC', says: () => 'wins by unanimous decision' },
   { key: 'sdec', label: 'S/M-DEC', says: () => 'wins by split or majority decision' },
-  { key: 'rnd', label: 'ROUND', says: p => `wins in ${pickText(p)}`, picks: [...ROUND_ONE, ['D', 'Decision']] },
+  { key: 'rnd', label: 'ROUND', says: p => (p === 'D' ? 'wins by decision' : `wins in ${pickText(p)}`), picks: [...ROUND_ONE, ['D', 'Decision']] },
   { key: 'altrnd', label: 'ALT ROUND', says: p => `wins in ${pickText(p)}`,
     picks: [['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'], ['3,D', 'R3 or DEC'], ['5,D', 'R5 or DEC'], ['4,5,D', 'R4, R5 or DEC'], ['1,2,3', 'R1-R3']] },
   { key: 'kornd', label: 'KO + RND', says: p => `wins by KO/TKO in ${pickText(p)}`, picks: ROUND_SETS },
@@ -82,9 +82,15 @@ export function outcomeLabel(stat: string, pick: string | null | undefined, line
   if (k.spread) return `R${pick || '?'} SPREAD${line != null && Number.isFinite(line) ? ` ${line > 0 ? '+' : ''}${line}` : ''}`;
   if (k.hand) return String(pick || 'OTHER');
   if (!k.picks || !pick) return k.label;
+  if (stat === 'rnd' && pick === 'D') return 'Decision';
   const shown = (k.picks.find(p => p[0] === pick) || [pick, pickText(pick)])[1];
   return `${k.label} ${shown}`;
 }
+
+/** 557g: a saved leg's label as shown. ROUND legs on Decision were saved as
+ *  "ROUND Decision" before he asked for plain "Decision". */
+export const shownOutcomeLabel = (stat: string, label: string): string =>
+  stat === 'rnd' && /^ROUND Decision$/i.test(label) ? 'Decision' : label;
 
 /** Next state of a hand-grade tap: not graded → ✓ → ✗ → not graded. */
 export const nextHandGrade = (cur: 'hit' | 'miss' | 'pending' | null | undefined): 'hit' | 'miss' | null =>

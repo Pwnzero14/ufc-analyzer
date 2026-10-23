@@ -16,6 +16,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '557g', date: '2026-10-23', title: 'Decision label, round spreads on finishes',
+    text: 'A ROUND bet on Decision now just says Decision, in Add bet and in the ledgers (bets you already saved too). Round spreads grade themselves when the round ends in a finish: the fighter who finished it wins the leg whatever the spread. If the round never starts, the leg says the book voids it. A round that goes to the judges still waits for your ○ tap, until the scorecard reader lands.',
+  },
+  {
     id: '557f', date: '2026-10-23', title: 'Add bet fixed, Kalshi added',
     text: 'Add bet no longer freezes, and the top bar, view tabs and Slate Check no longer go blank after you close a window. The board now stays put behind a window, which sits on solid navy, so typing stays quick. Kalshi is in Add bet\'s book list.',
     where: 'More menu › ＋ Add bet › Book', open: '#addBetBtn',
