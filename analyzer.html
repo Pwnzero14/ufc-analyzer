@@ -6505,12 +6505,12 @@ body::before {
    without it the page stops scrolling first and that chip could never activate.
    :has() scopes it to the DATA views and self-clears when the rail is gone, so
    there's no class to remember to strip on view switch. */
-#cardContainer:has(> .data-subnav) { padding-bottom: 60vh; }
+#cardContainer.cc-subnav { padding-bottom: 60vh; }
 /* The fighter column header sticks to this same offset and labels columns
    (FIGHTER / LINES / AVG FP / LEAN) that the DATA views don't render — it was
    already meaningless there, and the rail would sit on top of it. Scoped from
    body because the header is an EARLIER sibling than #cardContainer. */
-body:has(#cardContainer > .data-subnav) .fighter-header-row { display: none; }
+body.cc-subnav .fighter-header-row { display: none; }
 /* No breakpoint override needed — --chrome-h publishes 0 when the bar is static. */
 
 /* Fighter avatar medallions */
@@ -32113,7 +32113,7 @@ button.ls-cell-val.plat-draftkings_sportsbook:hover { box-shadow: 0 0 0 1px rgba
    already solve this exactly this way — `body:has(#cardContainer > .data-subnav)`
    — so this is the same rule with this view's own marker. `:has()` self-clears
    on view switch, which is why there is no class to remember to strip. */
-body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
+body.cc-parlaylab .fighter-header-row { display: none; }
 
 /* ── GLOW-UP 274 · the sticky head that never stuck ────────────────────────
    `.parlay-pool-head-sticky` is `position: sticky; top: 0` — and it has never
@@ -41006,7 +41006,7 @@ body:has(#cardContainer > .parlay-lab) .fighter-header-row { display: none; }
    below the settle buttons in real Chrome (sections in the viewport never
    painted); the hidden harness pane cannot see paint, so it passed there.
    Left as a note: the rule was
-     #cardContainer:has(> .data-subnav) > .best-picks-section {
+     #cardContainer.cc-subnav > .best-picks-section {
        content-visibility: auto; contain-intrinsic-size: auto 800px; }
    Do not re-enable without a visible-pane paint check. */
 
@@ -43591,7 +43591,7 @@ body.bp-compact .best-pick-name > :is(.bp-top-pick, .bp-badge-extra, .bp-badge-m
 /* L4 — FIGHTER / LINES / AVG FP · SS · TDS · CONSIST / LEAN labels the ALL
    FIGHTERS table. Same fix, same marker shape as 273 did for Parlay Lab:
    `.best-picks-grid` is a direct child of #cardContainer only on this view. */
-body:has(#cardContainer > .best-picks-grid) .fighter-header-row { display: none; }
+body.cc-bpgrid .fighter-header-row { display: none; }
 
 /* L5 — "Considered but cut" kept the shared --space-6 inset that 449 took off
    the two columns, so its edges no longer lined up with theirs. */
@@ -45583,9 +45583,9 @@ body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-spli
    All motion stops under reduced motion. */
 
 /* D1 */
-#cardContainer:has(> .calib-hero) .calib-score-ring { position: relative; }
-#cardContainer:has(> .calib-hero) .calib-score-inner { position: relative; z-index: 1; }
-#cardContainer:has(> .calib-hero) .calib-score-ring::before {
+#cardContainer.cc-calib .calib-score-ring { position: relative; }
+#cardContainer.cc-calib .calib-score-inner { position: relative; z-index: 1; }
+#cardContainer.cc-calib .calib-score-ring::before {
   content: '';
   position: absolute; inset: -4px;
   border-radius: 50%;
@@ -45596,7 +45596,7 @@ body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-spli
   filter: drop-shadow(0 0 6px var(--calib-color, var(--gold)));
   animation: dt-orbit 7s linear infinite;
 }
-#cardContainer:has(> .calib-hero) .calib-score-num { text-shadow: 0 0 14px rgba(248, 198, 74, 0.45); }
+#cardContainer.cc-calib .calib-score-num { text-shadow: 0 0 14px rgba(248, 198, 74, 0.45); }
 @keyframes dt-orbit { to { transform: rotate(1turn); } }
 
 /* D2 */
@@ -45607,24 +45607,24 @@ body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-spli
   z-index: 3; pointer-events: none;
 }
 .calib-be-key { color: rgba(248, 198, 74, 0.8); }
-#cardContainer:has(> .calib-hero) .calib-act {
+#cardContainer.cc-calib .calib-act {
   transform-origin: bottom center;
   animation: dt-rise 0.9s cubic-bezier(.2,.8,.2,1) both;
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 0 12px var(--act-c) !important;
 }
-#cardContainer:has(> .calib-hero) .calib-col:nth-child(2) .calib-act { animation-delay: 0.05s; }
-#cardContainer:has(> .calib-hero) .calib-col:nth-child(3) .calib-act { animation-delay: 0.10s; }
-#cardContainer:has(> .calib-hero) .calib-col:nth-child(4) .calib-act { animation-delay: 0.15s; }
-#cardContainer:has(> .calib-hero) .calib-col:nth-child(5) .calib-act { animation-delay: 0.20s; }
-#cardContainer:has(> .calib-hero) .calib-col:nth-child(6) .calib-act { animation-delay: 0.25s; }
-#cardContainer:has(> .calib-hero) .calib-col:nth-child(7) .calib-act { animation-delay: 0.30s; }
-#cardContainer:has(> .calib-hero) .calib-col:nth-child(8) .calib-act { animation-delay: 0.35s; }
-#cardContainer:has(> .calib-hero) .calib-col:nth-child(9) .calib-act { animation-delay: 0.40s; }
-#cardContainer:has(> .calib-hero) .calib-pred {
+#cardContainer.cc-calib .calib-col:nth-child(2) .calib-act { animation-delay: 0.05s; }
+#cardContainer.cc-calib .calib-col:nth-child(3) .calib-act { animation-delay: 0.10s; }
+#cardContainer.cc-calib .calib-col:nth-child(4) .calib-act { animation-delay: 0.15s; }
+#cardContainer.cc-calib .calib-col:nth-child(5) .calib-act { animation-delay: 0.20s; }
+#cardContainer.cc-calib .calib-col:nth-child(6) .calib-act { animation-delay: 0.25s; }
+#cardContainer.cc-calib .calib-col:nth-child(7) .calib-act { animation-delay: 0.30s; }
+#cardContainer.cc-calib .calib-col:nth-child(8) .calib-act { animation-delay: 0.35s; }
+#cardContainer.cc-calib .calib-col:nth-child(9) .calib-act { animation-delay: 0.40s; }
+#cardContainer.cc-calib .calib-pred {
   border-top: 1px dashed rgba(190, 210, 255, 0.75) !important;
   background: linear-gradient(180deg, rgba(150, 180, 240, 0.16), rgba(125, 145, 190, 0.05)) !important;
 }
-#cardContainer:has(> .calib-hero) .calib-col:hover .calib-act { filter: brightness(1.15); }
+#cardContainer.cc-calib .calib-col:hover .calib-act { filter: brightness(1.15); }
 @keyframes dt-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
 /* D3 */
@@ -45634,24 +45634,24 @@ body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-spli
 }
 
 /* D4 */
-#cardContainer:has(> .calib-hero) .best-picks-section > .best-picks-header { position: relative; }
-#cardContainer:has(> .calib-hero) .best-picks-section > .best-picks-header::after {
+#cardContainer.cc-calib .best-picks-section > .best-picks-header { position: relative; }
+#cardContainer.cc-calib .best-picks-section > .best-picks-header::after {
   content: '';
   position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px;
   pointer-events: none;
   background: linear-gradient(90deg, transparent, rgba(248, 198, 74, 0.8), rgba(94, 229, 224, 0.7), transparent) 0 0 / 20% 100% no-repeat;
   animation: dt-run 8s linear infinite;
 }
-#cardContainer:has(> .calib-hero) .best-picks-section:nth-of-type(odd) > .best-picks-header::after { animation-delay: -4s; }
+#cardContainer.cc-calib .best-picks-section:nth-of-type(odd) > .best-picks-header::after { animation-delay: -4s; }
 @keyframes dt-run { from { background-position: -30% 0; } to { background-position: 130% 0; } }
 
 /* D5 */
-#cardContainer:has(> .calib-hero) .calib-trend-dot-group:last-of-type .calib-trend-dot-halo {
+#cardContainer.cc-calib .calib-trend-dot-group:last-of-type .calib-trend-dot-halo {
   transform-box: fill-box; transform-origin: center;
   animation: dt-ping 2.4s ease-out infinite;
 }
 @keyframes dt-ping { 0% { transform: scale(0.8); opacity: 0.7; } 80%, 100% { transform: scale(2.2); opacity: 0; } }
-#cardContainer:has(> .calib-hero) .calib-event-card-fill {
+#cardContainer.cc-calib .calib-event-card-fill {
   transform-origin: left center;
   animation: dt-grow 0.9s cubic-bezier(.2,.8,.2,1) both;
   box-shadow: 0 0 6px currentColor;
@@ -45659,11 +45659,11 @@ body.bp-compact .best-picks-grid .best-pick-row:has(.bp-proj-split, .bp-dur-spli
 @keyframes dt-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  #cardContainer:has(> .calib-hero) .calib-score-ring::before,
-  #cardContainer:has(> .calib-hero) .calib-act,
-  #cardContainer:has(> .calib-hero) .best-picks-section > .best-picks-header::after,
-  #cardContainer:has(> .calib-hero) .calib-trend-dot-halo,
-  #cardContainer:has(> .calib-hero) .calib-event-card-fill { animation: none; }
+  #cardContainer.cc-calib .calib-score-ring::before,
+  #cardContainer.cc-calib .calib-act,
+  #cardContainer.cc-calib .best-picks-section > .best-picks-header::after,
+  #cardContainer.cc-calib .calib-trend-dot-halo,
+  #cardContainer.cc-calib .calib-event-card-fill { animation: none; }
 }
 
 /* ── Stray outline fix: the scroll progress bar and the top vignette ──────

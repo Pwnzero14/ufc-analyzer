@@ -288,26 +288,78 @@ function applyBpChrome() {
 // it. When the bar is not sticky (below the 1100px breakpoint it goes static)
 // there is no pinned chrome at all and the value is 0 — the followers then pin
 // to the viewport edge, which is what that breakpoint wants.
+//
+// GLOW-UP 568 — the two numbers live on the followers, not on <html>. A custom
+// property set on the root is inherited by every element, so each change
+// restyled the whole page (~8,800 elements, 150-200 ms on the board), and the
+// bar and the header row change height on most tab switches: two full-page
+// restyles per click. The rule below names only the elements that read them,
+// so a change restyles those few. Add a selector here if a new rule reads
+// --chrome-h or --fhr-h.
+const CHROME_VAR_READERS = '.fighter-header-row, .data-subnav, .parlay-pool-head-sticky, .parlay-builder, .fight-spine-filled, .lean-cmd-header';
+let _chromeH = 0;
+let _fhrH = 0;
+let _chromeVarsSheet = null;
 function publishChromeHeight() {
     const bar = document.querySelector('.filter-bar-bottom');
     if (!bar)
         return;
     const pinned = getComputedStyle(bar).position === 'sticky';
     const h = pinned ? Math.round(bar.getBoundingClientRect().height) : 0;
-    const root = document.documentElement;
-    // Writing an unchanged value still invalidates style on some Chrome builds,
-    // and this runs from a ResizeObserver, so guard it.
-    if (root.style.getPropertyValue('--chrome-h') !== `${h}px`) {
-        root.style.setProperty('--chrome-h', `${h}px`);
-    }
     // GLOW-UP 496 — the column-header row (FIGHTER · LINES · AVG FP …) pins
     // flush under the bar on the fighter views. Its measured height, or 0 when
     // hidden, as --fhr-h: the expanded fight's middle column sticks below both.
+    // Both are measured before anything is written, so one pass forces one style.
     const fhr = document.getElementById('fighterHeaderRow');
     const fh = fhr && pinned && getComputedStyle(fhr).display !== 'none' ? Math.round(fhr.getBoundingClientRect().height) : 0;
-    if (root.style.getPropertyValue('--fhr-h') !== `${fh}px`) {
-        root.style.setProperty('--fhr-h', `${fh}px`);
+    // Writing an unchanged value still invalidates style, and this runs from a
+    // ResizeObserver, so guard it.
+    if (_chromeVarsSheet && h === _chromeH && fh === _fhrH)
+        return;
+    _chromeH = h;
+    _fhrH = fh;
+    if (!_chromeVarsSheet) {
+        _chromeVarsSheet = document.createElement('style');
+        _chromeVarsSheet.id = 'chromeStackVars';
+        document.head.appendChild(_chromeVarsSheet);
     }
+    _chromeVarsSheet.textContent = `${CHROME_VAR_READERS} { --chrome-h: ${h}px; --fhr-h: ${fh}px; }`;
+}
+// GLOW-UP 568 — which view the board holds, as classes, instead of
+// `body:has(#cardContainer > …)` and `#cardContainer:has(> …)` in the CSS. With
+// <body> and the container as :has() anchors, Chrome re-checked them on every
+// row it inserted and each time restyled ~2,900 elements across the page (every
+// <b>, <i>, <em>, <td> and ~100 classes), 65-130 ms, several times per tab switch.
+// The observer sees only the container's own children, so it costs nothing and
+// runs before the next frame, like the :has() it replaces.
+const CARD_KID_CLASSES = [
+    ['data-subnav', 'cc-subnav'], ['parlay-lab', 'cc-parlaylab'], ['best-picks-grid', 'cc-bpgrid'], ['calib-hero', 'cc-calib'],
+];
+let _cardKidObserver = null;
+function syncCardKidClasses() {
+    const container = document.getElementById('cardContainer');
+    if (!container)
+        return;
+    for (const [kid, cls] of CARD_KID_CLASSES) {
+        let on = false;
+        for (const el of Array.from(container.children))
+            if (el.classList.contains(kid)) {
+                on = true;
+                break;
+            }
+        if (container.classList.contains(cls) !== on)
+            container.classList.toggle(cls, on);
+        if (document.body.classList.contains(cls) !== on)
+            document.body.classList.toggle(cls, on);
+    }
+}
+function watchCardKids() {
+    const container = document.getElementById('cardContainer');
+    if (!container || _cardKidObserver)
+        return;
+    _cardKidObserver = new MutationObserver(syncCardKidClasses);
+    _cardKidObserver.observe(container, { childList: true });
+    syncCardKidClasses();
 }
 let _chromeObserver = null;
 function watchChromeHeight() {
@@ -18549,7 +18601,7 @@ function buildDataSubNav(container) {
     // (reported "backtest" while sitting on "events"), and "section filling the
     // most screen" let a tall section win from anywhere on the page (6/14 vs
     // 12/14). The last section is reachable because the container reserves
-    // trailing scroll room — see #cardContainer:has(> .data-subnav) in the CSS.
+    // trailing scroll room — see #cardContainer.cc-subnav in the CSS.
     const updateSpy = () => {
         scheduled = false;
         if (!nav.isConnected)
@@ -36570,8 +36622,7 @@ function restoreOpenRowScroll(row) {
 /** The fight or row under the reading line (just below the sticky bars), where it
  *  sits on screen, and the path down to the panel the line crosses. */
 function readReadingLine(container) {
-    const cs = getComputedStyle(document.documentElement);
-    const line = (parseFloat(cs.getPropertyValue('--chrome-h')) || 0) + (parseFloat(cs.getPropertyValue('--fhr-h')) || 0) + 8;
+    const line = _chromeH + _fhrH + 8;
     let name = null;
     let offset = 0;
     const path = [];
@@ -36793,7 +36844,17 @@ function saveLastPlace() {
 function saveLastPlaceSoon() {
     if (_lastPlaceTimer)
         clearTimeout(_lastPlaceTimer);
-    _lastPlaceTimer = setTimeout(saveLastPlace, 800);
+    // GLOW-UP 568 — reading the place measures the page, which forced a restyle of
+    // whatever the last click or scroll left pending (40-130 ms, right while the
+    // new tab was still settling). Wait for an idle moment, when there is none.
+    _lastPlaceTimer = setTimeout(() => {
+        _lastPlaceTimer = null;
+        if (typeof requestIdleCallback === 'function')
+            requestIdleCallback(() => { if (!_lastPlaceTimer)
+                saveLastPlace(); }, { timeout: 4000 });
+        else
+            saveLastPlace();
+    }, 1500);
 }
 /** At start-up, before the first render: the saved tab, open fights and place. */
 function restoreLastPlace() {
@@ -37023,8 +37084,7 @@ window.addEventListener('mousemove', (e) => { _mouseY = e.clientY; }, { passive:
 document.addEventListener('mouseleave', () => { _mouseY = -1; });
 function researchSpot(pair) {
     const pr = pair.getBoundingClientRect();
-    const cs = getComputedStyle(document.documentElement);
-    const topLine = (parseFloat(cs.getPropertyValue('--chrome-h')) || 0) + (parseFloat(cs.getPropertyValue('--fhr-h')) || 0) + 8;
+    const topLine = _chromeH + _fhrH + 8;
     const line = _mouseY > topLine && _mouseY < innerHeight ? _mouseY : topLine;
     // Only a fight that reaches up to your line can move what you are reading.
     if (pr.top > line || pr.bottom < 0)
@@ -45732,6 +45792,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --animation-duration, which no rule reads — a frame callback every 16ms
     // with no reader. The function stays for a future real use.
     void monitorPerformance;
+    watchCardKids(); // 568
     // GLOW-UP 309o — start measuring the control bar so the sticky stack below it
     // keys off its REAL height rather than a hardcoded copy of it.
     watchChromeHeight();

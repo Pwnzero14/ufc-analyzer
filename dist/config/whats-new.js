@@ -6,6 +6,10 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '568', date: '2026-10-23', title: 'Snappier clicking around',
+        text: 'Switching tabs and opening fights is quicker. Each tab switch used to restyle the whole page three to five times over; now it does it once. Looping glows also pause while they are off screen and pick up again as you scroll to them, so an open fight no longer keeps the page busy. Nothing you can see looks different.',
+    },
+    {
         id: '562', date: '2026-10-23', title: 'Card exposure map',
         text: 'A new Card Exposure section reads every open bet on the card, straight bets and slips from every book, and shows what each fight has to do for your money to come back: go long or end early, and which fighter has to win. Gold marks the side most of your money needs. It also warns when one outcome carries 40% or more of the card, when a slip needs a fight to go long and end early at once, and when two bets need exactly the same outcomes even though the legs are different.',
         where: 'Archive › Card Exposure (just above My Placed Ledger)',
