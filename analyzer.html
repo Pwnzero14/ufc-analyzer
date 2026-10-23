@@ -51197,7 +51197,13 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
 .cxp-bar.both { background: rgba(248,198,74,.12); }
 @media (max-width: 520px) {
   .cxp-fights { grid-template-columns: 1fr; }
-  .cxp-axis { grid-template-columns: 46px minmax(0,1fr) 56px minmax(0,1fr); }
+  /* Phone: label on top, both sides on one row, the meter full width under them. */
+  .cxp-axis { grid-template-columns: minmax(0,1fr) minmax(0,1fr); row-gap: 3px; }
+  .cxp-ax { grid-column: 1 / -1; font-size: 9px; }
+  .cxp-l { justify-content: flex-start; text-align: left; }
+  .cxp-r { justify-content: flex-end; }
+  .cxp-bar { grid-column: 1 / -1; grid-row: 3; }
+  .cxp-name { font-size: 12px; }
 }
 </style>
 </head>

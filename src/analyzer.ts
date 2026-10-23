@@ -23784,6 +23784,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const slipRaw = result[STORAGE_PARLAY_PLACED_KEY];
     const slipAll = slipRaw && typeof slipRaw === 'object' && !Array.isArray(slipRaw) ? (slipRaw as Record<string, PlacedParlay[]>) : {};
     const sig = (f: string, dir: string, stat: string): string => `${String(f).toLowerCase()}|${String(dir).toUpperCase()}|${stat}`;
+    // Book spellings differ (Loneer / Lone'er): fights key on the normalized
+    // name, which is also the title-cased spelling shown.
+    const shown = new Map<string, string>();
+    const nk = (raw: string | null | undefined): string | null => {
+      if (!raw) return null;
+      const canon = normalizeName(raw) || raw;
+      const k = canon.toLowerCase();
+      if (!shown.has(k)) shown.set(k, prettyName(canon));
+      return k;
+    };
     const byEvent = new Map<string, { at: number; wagers: ExpWagerIn[] }>();
     for (const evKey of new Set([...Object.keys(placedAll), ...Object.keys(slipAll)])) {
       const evDk = eventDedupeKey(evKey);
@@ -23799,7 +23809,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         for (const l of p.legs) inSlips.add(sig(l.fighter, l.dir, l.stat));
         const books = [...new Set(p.legs.map(l => l.bookLabel).filter(Boolean))];
         wagers.push({ id: p.id, kind: 'slip', book: books.join('/') || '—', stake: p.stake ?? null,
-          legs: p.legs.map(l => ({ fighter: l.fighter, opponent: l.opponent, dir: l.dir, stat: l.stat, pick: l.pick, label: `${prettyName(l.fighter)} ${l.statLabel} ${l.dir === 'OVER' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}` })) });
+          legs: p.legs.map(l => ({ fighter: nk(l.fighter) || l.fighter, opponent: nk(l.opponent), dir: l.dir, stat: l.stat, pick: l.pick, label: `${prettyName(l.fighter)} ${l.statLabel} ${l.dir === 'OVER' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}` })) });
         at = Math.max(at, p.placedAt || 0);
       }
       for (const [legKey, rec] of Object.entries(placedAll[evKey] || {})) {
@@ -23808,7 +23818,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, rec.dir === 'OVER' ? 'over' : 'under', rec.pick);
         if (res.outcome !== 'pending') continue;
         wagers.push({ id: `leg:${legKey}`, kind: 'straight', book: rec.bookLabel || '—', stake: rec.stake ?? null,
-          legs: [{ fighter: rec.name, opponent: rec.opponent, dir: rec.dir, stat: rec.source, pick: rec.pick, label: `${prettyName(rec.name)} ${rec.statLabel} ${rec.dir === 'OVER' ? '▲' : '▼'}${rec.line != null ? ` ${rec.line}` : ''}` }] });
+          legs: [{ fighter: nk(rec.name) || rec.name, opponent: nk(rec.opponent), dir: rec.dir, stat: rec.source, pick: rec.pick, label: `${prettyName(rec.name)} ${rec.statLabel} ${rec.dir === 'OVER' ? '▲' : '▼'}${rec.line != null ? ` ${rec.line}` : ''}` }] });
         at = Math.max(at, rec.placedAt || 0);
       }
       if (wagers.length) byEvent.set(evKey, { at, wagers });
@@ -23818,8 +23828,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const [evKey, { wagers }] = pick;
     const rep = buildExposure(wagers);
     const q = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    const nm = (k: string): string => prettyName(k);
-    const sur = (k: string): string => surnameOf(prettyName(k));
+    const nm = (k: string): string => shown.get(k) || prettyName(k);
+    const sur = (k: string): string => surnameOf(nm(k));
     const money = (s: ExpSide): string => s.dollars > 0 ? `$${Math.round(s.dollars)}` : (s.unpriced ? '$?' : '—');
     const idLabel = new Map(wagers.map(w => [w.id, `${w.kind === 'slip' ? `${w.legs.length}-leg slip` : 'straight'} (${w.book})${w.stake != null ? ` $${w.stake}` : ''}`]));
     const tip = (s: ExpSide, what: string): string => s.wagers.length
@@ -23865,7 +23875,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       ${rep.unpriced ? `<span class="cxp-stat" title="Bets with no stake recorded are counted but carry no dollars. Add the stake in the ledger to price them.">${rep.unpriced} no stake</span>` : ''}</div>`;
     return {
       html: `<div class="cxp">${head}${flags.length ? `<div class="cxp-flags">${flags.join('')}</div>` : ''}<div class="cxp-fights">${rows || '<div class="inline-empty-msg" style="font-size:10px">None of the open bets say anything about how a fight ends (KD and R1 SS legs only).</div>'}</div></div>`,
-      summary: `<span style="font-size:10px;color:var(--text-muted)">${rep.wagers} open bet${rep.wagers === 1 ? '' : 's'}${rep.dollars ? ` · $${Math.round(rep.dollars)}` : ''} · what each fight has to do</span>`,
+      summary: `<span style="font-size:10px;color:var(--text-muted)" title="What each fight has to do for your open bets to cash.">${rep.wagers} open${rep.dollars ? ` · $${Math.round(rep.dollars)}` : ''}</span>`,
     };
   })();
 
