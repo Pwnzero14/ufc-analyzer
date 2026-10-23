@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '570', date: '2026-10-23', title: 'Faster ways around the analyzer',
+    text: 'An open fight now has ‹ PREV and NEXT › above and below it: one tap closes it, opens the next fight on the card and puts it at the top (← / → on the laptop, swipe sideways on the phone). Your bets have their own 🎟 My Bets tab: Card Exposure, both ledgers, Bankroll and your season breakdowns, without going through Archive (Archive still has them too). Press K (or 🔍 Search in the phone\'s Data sheet, or hold the Board tab) to find a fighter, a screen, an Archive section or an action like Add bet. The ⋯ More menu lists the card-week actions first and the upkeep ones under a divider. On the phone, Over and Under moved to chips at the top of the board, and the tab bar is now Board · Picks · Parlay · Bets · Live · Data, where Live opens the fight night tracker.',
+    where: 'Tab row: 🎟 My Bets · press K to search', open: '[data-view="mybets"]',
+  },
+  {
     id: '571', date: '2026-10-23', title: 'Rule Scoreboard and Challengers glow-up',
     text: 'Both boards in the Archive get the Report Card look: a faint grid, lit top edges and corner brackets on each card, the big hit rate inside a segmented ring that fills to the number, a taller segmented meter with a 0 to 100 scale and a gold diamond on the promise, lit labels on each row, glass card chips and a glass verdict bar in the status colour. A second layer adds depth: a grid floor under each board, a glass header plate and a bevelled frame on each card, an orbit ring with tick marks around the hit-rate ring, and the meter set in a recessed channel. Same rows, same order, same colours; only the look changed.',
     where: 'Archive > Rule Scoreboard and Challengers',

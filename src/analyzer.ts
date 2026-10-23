@@ -226,6 +226,9 @@ type FighterStyle = 'striker' | 'grappler' | 'balanced';
 const _fighterStyleOverrides = new Map<string, FighterStyle>();
 
 let currentView = 'all';
+/** GLOW-UP 570 — My Bets is the Archive panel trimmed to your bets, so every
+ *  place that re-renders an open Archive re-renders it too. */
+const isArchiveView = (): boolean => currentView === 'archive' || currentView === 'mybets';
 let currentPlatform = 'pick6';
 let trendWindow: 3 | 5 | 0 = 3; // 0 = career (no windowed chip)
 let allFighters: AnalyzerFighter[] = [];
@@ -461,6 +464,8 @@ function applyBpChrome(): void {
   document.body.classList.toggle('bp-focus', bpFocus && focusView);
   document.body.classList.toggle('bp-focus-keepslate', blocker);
   document.body.classList.toggle('bp-compact', bpCompact && currentView === 'bestpicks');
+  // GLOW-UP 570 — My Bets opens on your bets: the board's status panels step aside.
+  document.body.classList.toggle('view-mybets', currentView === 'mybets');
   publishChromeHeight();
 }
 
@@ -10657,7 +10662,7 @@ async function renderQAPanel(): Promise<void> {
   }
 
   // Only show on the main fighter-card views — archive/calibration/etc. have their own context.
-  const hideForView = currentView === 'archive' || currentView === 'calibration';
+  const hideForView = isArchiveView() || currentView === 'calibration';
   if (!allFighters.length || hideForView) {
     panel.style.display = 'none';
     if (miniVerdict) miniVerdict.hidden = true;
@@ -18587,6 +18592,8 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   bankroll: 'My Bets',
   events: 'Results', 'ai-accuracy': 'Results', grading: 'Results',
   'placed-ledger': 'My Bets', 'parlay-ledger': 'My Bets', 'entry-clv': 'My Bets',
+  // GLOW-UP 570 — these four read your own bets; they sat in an 'Other' group.
+  'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'same-fight-score': 'My Bets',
   'fp-hitrate': 'Hit Rates', 'ss-hitrate': 'Hit Rates', 'td-hitrate': 'Hit Rates',
   calibration: 'Model', backtest: 'Model', bias: 'Model',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
@@ -18599,11 +18606,72 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   bankroll: 'Bankroll',
   events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV',
+  'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
   calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
   'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
+// ── GLOW-UP 570 · My Bets ───────────────────────────────────────────────────
+// The ledgers lived 3 taps deep (Data > Archive > the rail's Placed chip), on
+// the screen opened before, during and after every card. My Bets renders the
+// Archive panel (so every ledger tool, search and settle keeps working) and
+// keeps only your bets' sections, in the order a card week reads them. Archive
+// itself is unchanged.
+const MY_BETS_SECTIONS = ['card-exposure', 'placed-ledger', 'parlay-ledger', 'bankroll', 'season-buckets', 'vs-board', 'same-fight-score'];
+/** Every Archive / Calibration section the quick search can open: id, title, screen. */
+const PALETTE_SECTIONS: Array<[string, string, string]> = [
+  ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
+  ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'],
+  ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
+  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'],
+  ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
+  ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
+  ['entry-clv', 'Board CLV', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
+  ['fp-hitrate', 'FP Hit Rate', 'archive'], ['ss-hitrate', 'SS Hit Rate', 'archive'], ['td-hitrate', 'TD Hit Rate', 'archive'],
+  ['bias', 'Platform Bias', 'archive'], ['calibration', 'Calibration Curve (Archive)', 'archive'], ['backtest', 'Backtesting Dashboard', 'archive'],
+  ['grading', 'Prop Archive Grading', 'archive'],
+  ['cal-curve', 'Calibration Curve', 'calibration'], ['cal-diagnosis', 'Overconfidence Diagnosis', 'calibration'], ['cal-trend', 'Calibration Trend', 'calibration'],
+  ['cal-recal', 'Recalibration Engine', 'calibration'], ['cal-bias', 'Platform Line Bias Tracker', 'calibration'],
+];
+/** Open a screen and land on one of its sections once it has rendered. */
+function goToSection(view: string, id: string): void {
+  if (currentView !== view) document.querySelector<HTMLElement>(`.tab-btn[data-view="${view}"]`)?.click();
+  const t0 = Date.now();
+  const tryLand = (): void => {
+    if (currentView !== view) return;
+    const container = document.getElementById('cardContainer');
+    const sec = container?.querySelector<HTMLElement>(`.best-picks-section[data-section-id="${CSS.escape(id)}"]`);
+    if (!container || !sec) { if (Date.now() - t0 < 8000) setTimeout(tryLand, 120); return; }
+    // The rail's chip opens the section and lands it under the rail (the phone re-lands it under its own).
+    const chip = container.querySelector<HTMLElement>(`.data-subnav .dsn-chip[data-target="${CSS.escape(id)}"]`);
+    if (chip) { chip.click(); return; }
+    if (sec.classList.contains('collapsed')) sec.querySelector<HTMLElement>('.best-picks-header')?.click();
+    window.scrollTo({ top: Math.max(0, sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + 8)), behavior: 'smooth' });
+  };
+  setTimeout(tryLand, 60);
+}
+function trimToMyBets(container: HTMLElement): void {
+  const keep = new Set(MY_BETS_SECTIONS);
+  const secs = new Map<string, HTMLElement>();
+  for (const sec of Array.from(container.querySelectorAll<HTMLElement>('.best-picks-section[data-section-id]'))) {
+    const id = sec.dataset['sectionId'] || '';
+    if (keep.has(id)) secs.set(id, sec); else sec.remove();
+  }
+  container.querySelectorAll('.best-picks-grid').forEach((g) => { if (!g.children.length) g.remove(); });
+  // Archive upkeep buttons stay on Archive; settling grades your bets, so it stays.
+  ['archiveBackfillBtn', 'archiveRepairBtn', 'archiveLineImportBtn'].forEach((id) => document.getElementById(id)?.remove());
+  // Pulse tiles whose section is not on this screen would do nothing.
+  container.querySelectorAll<HTMLElement>('[data-apl-jump]').forEach((t) => { if (!secs.has(t.dataset['aplJump'] || '')) t.remove(); });
+  let after: Element | null = container.querySelector('.a464-bar');
+  for (const id of MY_BETS_SECTIONS) {
+    const sec = secs.get(id);
+    if (!sec) continue;
+    if (after) after.after(sec); else container.appendChild(sec);
+    after = sec;
+  }
+}
+
 // header (54) + sticky filter bar (34). Matches .fighter-header-row's top.
 const DATA_SUBNAV_STICKY_TOP = 88;
 // Held so each rebuild can detach the previous listener instead of stacking one
@@ -20346,7 +20414,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     showToast(`✓ ${predictions.length} predictions generated for ${eventName}`);
   }
   // Moved to another tab while it ran: the saved board shows next time Archive opens.
-  if (currentView === 'archive') void renderArchivePanel(container);
+  if (isArchiveView()) void renderArchivePanel(container);
 }
 
 function renderPredictionsHtml(
@@ -28019,6 +28087,7 @@ Save anyway?`)) return;
     }
   });
 
+  if (currentView === 'mybets') trimToMyBets(container); // 570
   buildDataSubNav(container);
 
   // ── Animate archive bars (grade bars, etc.) on scroll into view ──────
@@ -31042,7 +31111,7 @@ function _renderFightersImpl(): void {
   if (currentView === 'bestpicks') { bestPicksRenderSeq++; void renderBestPicks(container, bestPicksRenderSeq).then(() => restoreViewScroll(container, viewSeq)); return; }
   if (currentView === 'parlaylab') { renderParlayLab(container); restoreViewScroll(container, viewSeq); return; }
   if (currentView === 'calibration') { void renderCalibrationPanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
-  if (currentView === 'archive') { void renderArchivePanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
+  if (isArchiveView()) { void renderArchivePanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
 
   // Load archive stats once per session for per-fighter accuracy badges
   if (_fighterArchiveStats === null) { void loadFighterArchiveStats(); }
@@ -31342,7 +31411,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       const header = document.createElement('div');
       header.className = `fight-group-header fgh-${badgeCls}`;
       const f2Name = b?.name || '';
-      header.innerHTML = `<div class="fight-group-line"></div><span class="fight-badge ${badgeCls}">${badgeText}</span><button class="fight-cancel-btn" title="Mark fight as cancelled — hides both fighters from the slate (use for withdrawals)">× Cancel fight</button><div class="fight-group-line"></div>`;
+      header.innerHTML = `<button class="fgh-step" data-step="-1" type="button" title="Previous fight (←)">‹ PREV</button><div class="fight-group-line"></div><span class="fight-badge ${badgeCls}">${badgeText}</span><span class="fgh-pos"></span><button class="fight-cancel-btn" title="Mark fight as cancelled — hides both fighters from the slate (use for withdrawals)">× Cancel fight</button><div class="fight-group-line"></div><button class="fgh-step" data-step="1" type="button" title="Next fight (→)">NEXT ›</button>`;
       const cancelBtn = header.querySelector('.fight-cancel-btn') as HTMLButtonElement;
       cancelBtn?.addEventListener('click', () => { void cancelFight(a.name, f2Name); });
       frag.appendChild(header);
@@ -31376,6 +31445,18 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       }
       pair.appendChild(rowB);
       frag.appendChild(pair);
+      // GLOW-UP 570 — the same steps at the foot of an open fight, where you
+      // finish reading it.
+      const foot = document.createElement('div');
+      foot.className = 'fight-foot';
+      foot.innerHTML = `<button class="fgh-step" data-step="-1" type="button" title="Previous fight (←)">‹ PREV FIGHT</button><span class="fgh-pos"></span><button class="fgh-step" data-step="1" type="button" title="Next fight (→)">NEXT FIGHT ›</button>`;
+      frag.appendChild(foot);
+      for (const el of [header, foot]) {
+        el.querySelectorAll<HTMLElement>('.fgh-step').forEach((b) => b.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          stepFight(pair, b.dataset['step'] === '-1' ? -1 : 1);
+        }));
+      }
     });
   } else {
     // GLOW-UP 194 — Lean Over/Under triage: command header (L1), rank badges (L2),
@@ -35845,6 +35926,51 @@ function restoreLastPlace(): void {
   if (p.view !== currentView) btn.click();
 }
 
+// ── GLOW-UP 570 · fight to fight ────────────────────────────────────────────
+// Moving down the card meant closing a fight, scrolling to find the next one
+// and opening it. An open fight now carries ‹ PREV / NEXT › above and below it
+// (← / → on the keyboard, a sideways swipe on the phone): one tap closes this
+// fight, opens the next and puts its header at the top of the screen.
+function boardFightPairs(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('#cardContainer > .fight-pair'));
+}
+/** Header above and foot below a fight show the steps while it is open. */
+function markFightOpen(pair: HTMLElement): void {
+  const open = !!pair.querySelector(':scope > .fighter-row.expanded');
+  const head = pair.previousElementSibling as HTMLElement | null;
+  const foot = pair.nextElementSibling as HTMLElement | null;
+  const pairs = open ? boardFightPairs() : [];
+  const i = pairs.indexOf(pair);
+  for (const el of [head, foot]) {
+    if (!el || !el.matches('.fight-group-header, .fight-foot')) continue;
+    if (el.classList.contains('fgh-open') !== open) el.classList.toggle('fgh-open', open);
+    if (!open) continue;
+    const pos = el.querySelector('.fgh-pos');
+    const txt = i >= 0 ? `FIGHT ${i + 1} / ${pairs.length}` : '';
+    if (pos && pos.textContent !== txt) pos.textContent = txt;
+    el.querySelectorAll<HTMLButtonElement>('.fgh-step').forEach((b) => { b.disabled = !pairs[i + (b.dataset['step'] === '-1' ? -1 : 1)]; });
+  }
+}
+function stepFight(from: HTMLElement, dir: 1 | -1): void {
+  const pairs = boardFightPairs();
+  const to = pairs[pairs.indexOf(from) + dir];
+  if (!to) return;
+  const open = from.querySelector<HTMLElement>(':scope > .fighter-row.expanded');
+  if (open) toggleRow(open);
+  const row = to.querySelector<HTMLElement>(':scope > .fighter-row');
+  if (row && !row.classList.contains('expanded')) toggleRow(row);
+  const head = to.previousElementSibling?.classList.contains('fight-group-header') ? to.previousElementSibling as HTMLElement : to;
+  const top = head.getBoundingClientRect().top + window.scrollY - (_chromeH + _fhrH + 4);
+  window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
+}
+/** The open fight under the reading line, else the first open one. */
+function currentOpenFight(): HTMLElement | null {
+  const open = boardFightPairs().filter((p) => p.querySelector(':scope > .fighter-row.expanded'));
+  if (!open.length) return null;
+  const line = _chromeH + _fhrH + 8;
+  return open.find((p) => { const r = p.getBoundingClientRect(); return r.top <= line + 40 && r.bottom > line; }) || open[0];
+}
+
 function toggleRow(row: HTMLElement): void {
   const wasExpanded = row.classList.contains('expanded');
   const desiredExpanded = !wasExpanded;
@@ -35862,6 +35988,7 @@ function toggleRow(row: HTMLElement): void {
       if (desiredExpanded) expandRowDetailPanel(partner);
     }
     if (desiredExpanded) setupResearchPair(pair as HTMLElement);
+    markFightOpen(pair as HTMLElement); // 570
     rememberBoardRows(partner ? [row, partner] : [row], desiredExpanded);
   } else {
     rememberBoardRows([row], desiredExpanded);
@@ -38267,14 +38394,14 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
       const settled = (msg as any).settled ?? 0;
       showToast(`✓ Archive settled: ${settled} result${settled !== 1 ? 's' : ''} updated`);
       // 552f — the open Archive re-checks the rule switch as it renders; anywhere else, check here.
-      if (currentView !== 'archive') recheckRuleSwitchesSoon();
+      if (!isArchiveView()) recheckRuleSwitchesSoon();
       // 556h — the fight night chip and window follow each live settle.
       void refreshFightNight();
       // If archive or calibration panel is open, re-render it
-      if (currentView === 'archive' || currentView === 'calibration') {
+      if (isArchiveView() || currentView === 'calibration') {
         const container = document.getElementById('cardContainer');
         if (container) {
-          if (currentView === 'archive') void renderArchivePanel(container);
+          if (isArchiveView()) void renderArchivePanel(container);
           else void renderCalibrationPanel(container);
         }
       }
@@ -42093,7 +42220,7 @@ function runCardWeek(): void {
   };
   _cardWeekRun = go()
     .catch(err => { _cw.msg = `Card week stopped: ${err instanceof Error ? err.message : String(err)}`; })
-    .finally(() => { _cardWeekRun = null; paintCardWeek(); if (currentView === 'archive') { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); } });
+    .finally(() => { _cardWeekRun = null; paintCardWeek(); if (isArchiveView()) { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); } });
   paintCardWeek();
 }
 
@@ -42900,7 +43027,7 @@ async function saveAddBet(): Promise<void> {
     document.getElementById('addBetModal')?.classList.add('is-hidden');
     showToast(`✓ Saved to ${where}${document.documentElement.classList.contains('is-phone-web') ? ' · your laptop saves it on its next sync' : ''}`);
     void refresh();
-    if (currentView === 'archive') { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); }
+    if (isArchiveView()) { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); }
   } catch (err) {
     _ab.msg = `Could not save: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
@@ -43458,7 +43585,7 @@ function initAnalyzerCore(): void {
   bindExclusiveButtons('.tab-btn[data-view]', (btn) => {
     currentView = btn.dataset['view'] || 'all';
     // Archive and best picks work without lines — ensure container is visible
-    if (currentView === 'archive' || currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration') {
+    if (isArchiveView() || currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration') {
       const empty = document.getElementById('emptyState');
       const container = document.getElementById('cardContainer');
       if (empty) empty.style.display = 'none';
@@ -43665,30 +43792,84 @@ function initAnalyzerCore(): void {
   const cmdResults = document.getElementById('cmdPaletteResults');
   let cmdSel = 0;
   const closePalette = (): void => { cmdPalette?.classList.add('is-hidden'); };
+  // GLOW-UP 570 — the palette finds screens, sections and actions as well as
+  // fighters, so any of them is a word away (K on the laptop, 🔍 on the phone).
+  type PaletteCmd = { key: string; icon: string; label: string; meta: string; words: string; run: () => void };
+  const clickId = (id: string) => () => { document.getElementById(id)?.click(); };
+  const tab = (v: string) => () => { document.querySelector<HTMLElement>(`.tab-btn[data-view="${v}"]`)?.click(); };
+  const shown = (id: string): boolean => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none'; };
+  const paletteCmds = (): PaletteCmd[] => {
+    const screens: Array<[string, string, string, string]> = [
+      ['all', '◉', 'Fight Board', 'all fighters card board'], ['over', '▲', 'Lean Over', 'overs'], ['under', '▼', 'Lean Under', 'unders'],
+      ['bestpicks', '⚡', 'AI Best Picks', 'picks confidence'], ['parlaylab', '🔗', 'Parlay Lab', 'slip parlay legs'],
+      ['mybets', '🎟', 'My Bets', 'ledger placed parlays bankroll exposure'], ['calibration', '📈', 'Calibration', 'accuracy model'], ['archive', '🗂', 'Archive', 'results history'],
+    ];
+    const actions: Array<[string, string, string, string]> = [
+      ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
+      ['lineShopBtn', '🛒', 'Line Shop', 'odds value compare books'], ['reportCardBtn', '📊', 'Report card', 'event breakdown'],
+      ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],
+      ['whatsNewBtn', '📝', "What's new", 'updates'], ['exportBtn', '📄', 'Export leans', 'csv'],
+      ['backupStorageBtn', '💾', 'Backup', 'download storage'], ['backupTidyBtn', '🧹', 'Tidy backups', 'delete old'],
+      ['restoreStorageBtn', '📥', 'Restore backup', 'import storage'],
+    ];
+    const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
+    for (const [id, icon, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon, label, meta: 'ACTION', words, run: clickId(id) });
+    for (const [id, label, view] of PALETTE_SECTIONS) {
+      out.push({ key: `s:${id}`, icon: '§', label, meta: view === 'mybets' ? 'MY BETS' : view === 'calibration' ? 'CALIBRATION' : 'ARCHIVE', words: `${id} ${DATA_SECTION_LABELS[id] || ''}`, run: () => goToSection(view, id) });
+    }
+    return out;
+  };
+  let paletteRun: Array<() => void> = [];
   const renderPalette = (q: string): void => {
     if (!cmdResults) return;
     const ql = q.trim().toLowerCase();
-    const items = allFighters
+    const fighters = allFighters
       .filter(f => !ql || f.name.toLowerCase().includes(ql) || (f.opponent || '').toLowerCase().includes(ql))
-      .slice(0, 12);
-    cmdSel = Math.min(cmdSel, Math.max(0, items.length - 1));
-    cmdResults.innerHTML = items.length ? items.map((f, i) => {
+      .slice(0, ql ? 8 : 12);
+    // A name match ranks above a keyword match ("placed" → My Placed Ledger before My Bets).
+    const cmds = paletteCmds().filter(c => ql
+      ? ql.split(/\s+/).every(w => `${c.label} ${c.words} ${c.meta}`.toLowerCase().includes(w))
+      : c.meta === 'SCREEN' || ['a:addBetBtn', 'a:fightNightBtn', 'a:lineShopBtn', 'a:reportCardBtn'].includes(c.key))
+      .map((c, i) => ({ c, i, r: ql && c.label.toLowerCase().includes(ql) ? 0 : 1 }))
+      .sort((x, y) => x.r - y.r || x.i - y.i).map(x => x.c)
+      .slice(0, ql ? 10 : 12);
+    // Typing a name puts fighters first; anything else, the screens and actions.
+    const fighterFirst = !!ql && fighters.length > 0 && fighters.some(f => f.name.toLowerCase().startsWith(ql) || f.name.toLowerCase().includes(` ${ql}`));
+    paletteRun = [];
+    const fighterHtml = fighters.map((f) => {
       const cl = f.lean?.lean;
       const leanChip = (cl === 'over' || cl === 'under') && f.lean?.conf
         ? `<span class="cmd-item-lean ${cl}">${cl === 'over' ? '▲' : '▼'} ${f.lean.conf}%</span>`
         : '';
+      const name = f.name;
+      paletteRun.push(() => jumpToFighterCard(name));
       return `
-      <div class="cmd-item ${i === cmdSel ? 'sel' : ''}" data-name="${f.name}">
+      <div class="cmd-item" data-name="${f.name}" data-i="${paletteRun.length - 1}">
         <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></span>
         <span class="cmd-item-name">${prettyName(f.name)}</span>${leanChip}
         <span class="cmd-item-meta">${f.db?.record || ''} · vs ${prettyName(f.opponent || '—')}</span>
       </div>`;
-    }).join('') : '<div class="cmd-item-empty">No fighters match</div>';
+    }).join('');
+    const cmdHtml = cmds.map((c) => {
+      paletteRun.push(c.run);
+      return `
+      <div class="cmd-item cmd-item-cmd" data-i="${paletteRun.length - 1}">
+        <span class="cmd-item-icon" aria-hidden="true">${c.icon}</span>
+        <span class="cmd-item-name">${c.label}</span>
+        <span class="cmd-item-meta">${c.meta}</span>
+      </div>`;
+    }).join('');
+    const html = fighterFirst ? fighterHtml + cmdHtml : cmdHtml + fighterHtml;
+    cmdResults.innerHTML = html || '<div class="cmd-item-empty">Nothing matches</div>';
+    const items = Array.from(cmdResults.querySelectorAll<HTMLElement>('.cmd-item'));
+    cmdSel = Math.min(cmdSel, Math.max(0, items.length - 1));
+    items[cmdSel]?.classList.add('sel');
     hydrateAvatarImgs(cmdResults);
-    cmdResults.querySelectorAll<HTMLElement>('.cmd-item').forEach(el => {
-      el.addEventListener('click', () => { closePalette(); jumpToFighterCard(el.dataset['name'] || ''); });
+    items.forEach(el => {
+      el.addEventListener('click', () => { closePalette(); paletteRun[Number(el.dataset['i'])]?.(); });
     });
   };
+  (window as any).__openPalette = (): void => openPalette();
   const openPalette = (): void => {
     if (!cmdPalette || !cmdInput) return;
     cmdSel = 0;
@@ -43710,7 +43891,7 @@ function initAnalyzerCore(): void {
     else if (ev.key === 'ArrowUp') { ev.preventDefault(); movePaletteSel(-1); }
     else if (ev.key === 'Enter') {
       const sel = cmdResults?.querySelectorAll<HTMLElement>('.cmd-item')[cmdSel];
-      if (sel?.dataset['name']) { closePalette(); jumpToFighterCard(sel.dataset['name']); }
+      if (sel?.dataset['i']) { closePalette(); paletteRun[Number(sel.dataset['i'])]?.(); }
     } else if (ev.key === 'Escape') { closePalette(); }
   });
   cmdPalette?.addEventListener('click', (e) => { if (e.target === cmdPalette) closePalette(); });
@@ -43730,7 +43911,12 @@ function initAnalyzerCore(): void {
     }
     if (ev.key === '?') { ev.preventDefault(); kbdHelp?.classList.toggle('is-hidden'); return; }
     if (ev.key === 'k' || ev.key === 'K') { ev.preventDefault(); openPalette(); return; }
-    const viewByKey: Record<string, string> = { '1': 'all', '2': 'over', '3': 'under', '4': 'bestpicks', '5': 'parlaylab' };
+    // GLOW-UP 570 — ← / → step through the card while a fight is open.
+    if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey && !document.querySelector('.modal-overlay:not(.is-hidden), .cmd-palette:not(.is-hidden)')) {
+      const pair = currentOpenFight();
+      if (pair) { ev.preventDefault(); stepFight(pair, ev.key === 'ArrowRight' ? 1 : -1); return; }
+    }
+    const viewByKey: Record<string, string> = { '1': 'all', '2': 'over', '3': 'under', '4': 'bestpicks', '5': 'parlaylab', '6': 'mybets' };
     const view = viewByKey[ev.key];
     if (view) {
       (document.querySelector(`.tab-btn[data-view="${view}"]`) as HTMLElement | null)?.click();

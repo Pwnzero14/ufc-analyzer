@@ -51510,6 +51510,38 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
 .sff-fair { color: var(--text2); }
 .sff-lift.off { color: var(--text3); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); background: transparent; }
 .sff-n { font-style: normal; color: var(--text3); font-weight: 500; }
+/* GLOW-UP 570 — fight to fight. ‹ PREV / NEXT › show on an open fight's header
+   and foot only; closed fights keep their header exactly as before. */
+.fight-group-header .fgh-step, .fight-group-header .fgh-pos { display: none; }
+.fight-group-header.fgh-open .fgh-step, .fight-group-header.fgh-open .fgh-pos { display: inline-flex; }
+.fgh-step {
+  align-items: center; gap: 4px; flex: none; cursor: pointer;
+  font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: .1em;
+  color: var(--gold); padding: 6px 12px; border-radius: 6px;
+  background: linear-gradient(180deg, rgba(248,198,74,.10), rgba(248,198,74,.04));
+  border: 1px solid rgba(248,198,74,.38);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 10px rgba(248,198,74,.10);
+  transition: background .12s, box-shadow .12s;
+}
+.fgh-step:hover:not(:disabled) { background: rgba(248,198,74,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 0 14px rgba(248,198,74,.22); }
+.fgh-step:disabled { opacity: .3; cursor: default; box-shadow: none; }
+.fgh-step:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fgh-pos { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .14em; color: var(--blue); white-space: nowrap; }
+.fight-foot { display: none; }
+.fight-foot.fgh-open { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 2px 4px; }
+/* GLOW-UP 570 — quick search rows for screens, sections and actions */
+.cmd-item-icon { width: 26px; height: 26px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 7px; font-size: 14px; color: var(--gold); background: rgba(248,198,74,.07); box-shadow: inset 0 0 0 1px rgba(248,198,74,.22); }
+.cmd-item-cmd .cmd-item-meta { color: var(--blue); letter-spacing: .12em; }
+/* GLOW-UP 570 — My Bets opens on your bets; My Positions stays (it is your bets vs the lines). */
+body.view-mybets #modelHealthWidget, body.view-mybets #learningDiagnosticsWidget,
+body.view-mybets #lineMovementSummary, body.view-mybets #slateStatusBanner, body.view-mybets #qaMiniVerdict { display: none !important; }
+/* GLOW-UP 570 — the More menu's upkeep divider */
+.overflow-sep {
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--text3); padding: 8px 10px 4px; margin-top: 4px;
+  border-top: 1px solid rgba(255,255,255,.07);
+}
 </style>
 </head>
 <body>
@@ -51562,29 +51594,31 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
         <span>⋯</span> More
       </button>
       <div class="header-overflow-panel" id="headerOverflowPanel" role="menu" hidden>
-        <button class="overflow-item" id="fightNightBtn" title="Your bets on the card in fight order, each graded as UFCStats posts its fight">
-          <span>📺</span> Fight night
-        </button>
+        <!-- GLOW-UP 570: the actions you use every card first, upkeep under a divider -->
         <button class="overflow-item" id="addBetBtn" title="Save a bet you placed on any book (DK, FanDuel, Fanatics, Kalshi, Pick6…) into your ledgers so it grades on settle">
           <span>＋</span> Add bet
         </button>
-        <button class="overflow-item" id="nameFixBtn" title="A book spells a fighter differently? Mark both spellings as the same fighter so his lines join the card and his bets grade">
-          <span>🔗</span> Name fixes
+        <button class="overflow-item" id="fightNightBtn" title="Your bets on the card in fight order, each graded as UFCStats posts its fight">
+          <span>📺</span> Fight night
+        </button>
+        <button class="overflow-item" id="lineShopBtn" title="Compare lines across all platforms — biggest discrepancies first">
+          <span>🛒</span> Shop
+        </button>
+        <button class="overflow-item" id="reportCardBtn" title="Generate pre-event report card with all leans, lines, and matchup summaries">
+          <span>📊</span> Report
         </button>
         <button class="overflow-item" id="cardWeekBtn" title="After a card: backup, settle, learning cycle, clear lines, then predictions for the next card, in one go">
           <span>🗓</span> Card week
+        </button>
+        <div class="overflow-sep" role="separator">Upkeep</div>
+        <button class="overflow-item" id="nameFixBtn" title="A book spells a fighter differently? Mark both spellings as the same fighter so his lines join the card and his bets grade">
+          <span>🔗</span> Name fixes
         </button>
         <button class="overflow-item" id="whatsNewBtn" title="What each update brought, newest first">
           <span>📝</span> What's new
         </button>
         <button class="overflow-item" id="exportBtn" title="Export current leans to CSV">
           <span>📄</span> Export
-        </button>
-        <button class="overflow-item" id="reportCardBtn" title="Generate pre-event report card with all leans, lines, and matchup summaries">
-          <span>📊</span> Report
-        </button>
-        <button class="overflow-item" id="lineShopBtn" title="Compare lines across all platforms — biggest discrepancies first">
-          <span>🛒</span> Shop
         </button>
         <button class="overflow-item" id="backupStorageBtn" title="Download a JSON backup of all extension storage (archive, snapshots, lines). Run before removing the extension in Opera.">
           <span>💾</span> Backup
@@ -51723,6 +51757,7 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
     <button class="tab-btn" data-view="under">▼ Lean Under <span class="tab-count" id="tabCountUnder">—</span></button>
     <button class="tab-btn tab-btn-primary" data-view="bestpicks">⚡ AI Best Picks <span class="tab-count" id="tabCountBestPicks">—</span></button>
     <button class="tab-btn" data-view="parlaylab">🔗 Parlay Lab</button>
+    <button class="tab-btn" data-view="mybets" title="Your bets: Card Exposure, Placed and Parlay ledgers, Bankroll (6)">🎟 My Bets</button>
     <div class="data-tabs-wrap">
       <button class="tab-btn data-tabs-trigger" id="dataTabsTrigger" type="button" aria-haspopup="menu" aria-expanded="false" title="Calibration and Archive views">
         <span id="dataTabsLabel">Data</span>
@@ -52121,8 +52156,9 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
   <div class="kbd-help-box">
     <div class="kbd-help-title">⌨ Keyboard Shortcuts</div>
     <div class="kbd-help-row"><span class="kbd-key">/</span> Focus search</div>
-    <div class="kbd-help-row"><span class="kbd-key">1</span>–<span class="kbd-key">5</span> All · Over · Under · Best Picks · Parlay</div>
-    <div class="kbd-help-row"><span class="kbd-key">K</span> Quick-jump to any fighter</div>
+    <div class="kbd-help-row"><span class="kbd-key">1</span>–<span class="kbd-key">6</span> All · Over · Under · Best Picks · Parlay · My Bets</div>
+    <div class="kbd-help-row"><span class="kbd-key">K</span> Quick search: fighters, screens, sections, actions</div>
+    <div class="kbd-help-row"><span class="kbd-key">←</span> <span class="kbd-key">→</span> Previous / next fight (while a fight is open)</div>
     <div class="kbd-help-row"><span class="kbd-key">?</span> Toggle this help</div>
     <div class="kbd-help-row"><span class="kbd-key">Esc</span> Close</div>
   </div>
@@ -52132,12 +52168,12 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
   <div class="cmd-palette-box">
     <div class="cmd-palette-input-wrap">
       <span class="cmd-palette-icon" aria-hidden="true">🔍</span>
-      <input id="cmdPaletteInput" class="cmd-palette-input" type="text" placeholder="Jump to fighter…" autocomplete="off">
+      <input id="cmdPaletteInput" class="cmd-palette-input" type="text" placeholder="Fighter, screen, section or action…" autocomplete="off">
     </div>
     <div id="cmdPaletteResults" class="cmd-palette-results"></div>
     <div class="cmd-palette-foot">
       <span>↑↓ navigate</span>
-      <span>↵ open card</span>
+      <span>↵ open</span>
       <span>esc close</span>
     </div>
   </div>
