@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '557c', date: '2026-10-23', title: 'R4, R5 or DEC in alt rounds',
+    text: 'ALT ROUND has an R4, R5 or DEC option. It hits when the fighter wins in round 4, round 5 or by decision.',
+    where: 'More menu › ＋ Add bet › stat: ALT ROUND', open: '#addBetBtn',
+  },
+  {
     id: '557b', date: '2026-10-23', title: 'Fight-result bets in Add bet',
     text: 'Add bet\'s stat list has a Fight result group: moneyline (ML), ITD, U-DEC and S/M-DEC wins, ROUND (exact round or decision), ALT ROUND (R1 or R2, R3 or DEC and the like), KO + RND and SUB + RND for method and round combos, GONE IN 60, and FIGHT U-DEC / FIGHT S/M-DEC for how the fight ends either way. Each takes ✓ YES or ✗ NO and a round list where it needs one. They grade on settle, in both ledgers and the fight night tracker. A round point spread (RND SPREAD) and OTHER, typed as the book words it, are graded by you: tap the leg\'s ○ in the ledger for ✓, again for ✗. Cards settled before this update have no result rows to grade from, so add these for upcoming cards.',
     where: 'More menu › ＋ Add bet › stat: Fight result', open: '#addBetBtn',
