@@ -124,7 +124,7 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
       if (rnd === round && isFinish(mth)) yes = win === 1;
       else {
         const margin = get(`RSD${round}`);
-        if (margin == null || line == null || !Number.isFinite(line)) return { outcome: 'pending', actual: null, note: `waiting on the judges' R${round} scores` };
+        if (margin == null || line == null || !Number.isFinite(line)) return { outcome: 'pending', actual: null, note: `waiting on the judges' R${round} scores (read from ufc.com after the card)` };
         if (margin + line === 0) return { outcome: 'pending', actual: null, note: 'a push on the judges\' scores' };
         yes = margin + line > 0;
       }

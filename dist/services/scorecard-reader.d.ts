@@ -1,0 +1,24 @@
+export declare const SCORECARD_WIDTH = 804;
+export interface JudgeCard {
+    /** Index 0 is R1. null: the cell is blank (the round wasn't scored);
+     *  NaN: something is there that didn't read. */
+    red: Array<number | null>;
+    blue: Array<number | null>;
+    /** Rounds with ink in either point-deduction cell. */
+    deducted: boolean[];
+    /** Whether the TOTAL cells agree with the rounds' sums; null when nothing
+     *  was scored. */
+    totalsOk: boolean | null;
+    problems: string[];
+}
+export interface ScorecardRead {
+    /** Round rows printed on the card (3 or 5). */
+    rounds: number;
+    judges: JudgeCard[];
+    /** Per round (index 0 = R1): red's summed score minus blue's, when all three
+     *  judges scored it and every check passed; null otherwise. */
+    margins: Array<number | null>;
+    problems: string[];
+}
+export declare function readScorecard(px: ArrayLike<number>, width: number, height: number): ScorecardRead;
+//# sourceMappingURL=scorecard-reader.d.ts.map
