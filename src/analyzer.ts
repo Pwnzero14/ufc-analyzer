@@ -17828,6 +17828,8 @@ function renderParlayLab(container: HTMLElement): void {
       const l = a.leg;
       const book = String(parlayLegBook(l, a.fighter) ?? '');
       if (!PICKEM.has(book) || !Number.isFinite(Number(l.line))) continue;
+      // Only sides the app actually takes (Pick6 and Betr TD are More only).
+      if (!bookTakesSide(a.fighter, l.stat, l.direction, book)) continue;
       const type = typeOf(String(l.stat), book, Number(l.line));
       if (!type) continue;
       // The history has no record of Underdog's per-leg multipliers, so a leg UD
