@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '557f', date: '2026-10-23', title: 'Add bet fixed, Kalshi added',
+    text: 'Add bet no longer freezes, and the top bar, view tabs and Slate Check no longer go blank after you close a window. The board now stays put behind a window, which sits on solid navy, so typing stays quick. Kalshi is in Add bet\'s book list.',
+    where: 'More menu › ＋ Add bet › Book', open: '#addBetBtn',
+  },
+  {
     id: '557d', date: '2026-10-23', title: 'Smoother windows',
     text: 'Typing and moving around in Add bet (and every other window) no longer lags. The blurred board behind a window had to be redrawn on every keystroke; now the board hides while a window is open and the window sits on plain navy glass. Close it and the board is back where you left it.',
   },
