@@ -9,6 +9,7 @@ import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
+import { OUTCOME_KINDS, outcomeKind, outcomeLabel, gradeOutcome, nextHandGrade } from './services/outcome-bets.js';
 import type { FightNightState, FnLeg, FnSlip, FnBout } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
@@ -581,6 +582,8 @@ type VsBoardTally = { n: number; hit: number; money: number; staked: number };
 type VsBoardCard = { evKey: string; at: number; you: VsBoardTally; board: VsBoardTally; own: VsBoardTally; taken: VsBoardTally; skipped: VsBoardTally; skippedHits: string[]; takenMisses: string[] };
 interface BestPicksPlacedRecord extends BestPicksSlatePick {
   placedAt: number;
+  /** 557b: an outcome bet's round set or typed wording (see PlacedParlayLeg). */
+  pick?: string;
   // GLOW-UP 360 — see PlacedParlay. OPTIONAL BY DESIGN: a leg recorded only
   // because it rides inside a parlay has no stake of its own, and leaving it
   // blank is the correct state, not missing data. Straight bets carry both.
@@ -624,7 +627,10 @@ function aggregatePlacedPersonalRecord(placedRaw: unknown): Map<string, { hits: 
 // actually entered, persisted per event — the multi-leg analog of
 // best_picks_placed_v1. Resolved in the Data view's Parlay Ledger.
 const STORAGE_PARLAY_PLACED_KEY = 'parlay_placed_v1' as const;
-interface PlacedParlayLeg { fighter: string; opponent: string | null; dir: string; stat: string; statLabel: string; line: number | null; book: string | null; bookLabel: string; }
+// 557b: an outcome leg (moneyline, method, rounds; services/outcome-bets.ts)
+// carries its round set or typed wording in `pick`, YES/NO as OVER/UNDER, no
+// line, and `result` once graded by hand from the Parlay Ledger.
+interface PlacedParlayLeg { fighter: string; opponent: string | null; dir: string; stat: string; statLabel: string; line: number | null; book: string | null; bookLabel: string; pick?: string; result?: 'hit' | 'miss'; }
 // GLOW-UP 360 — STAKE + PAYOUT. Until now a slip graded hit/miss only and the
 // ledger could not say what any of it was worth; the schema gap was documented
 // and deliberate. Both are OPTIONAL: a leg that is part of a parlay carries no
@@ -677,6 +683,40 @@ async function setPlacedLegMoney(evKey: string, legKey: string, stake: number | 
     legs[legKey] = next;
     all[evKey] = legs;
     await storageSet({ [STORAGE_BEST_PICKS_PLACED_KEY]: all });
+    return true;
+  } catch { return false; }
+}
+
+// GLOW-UP 557b — grade an outcome leg by hand (a round spread, an OTHER bet,
+// or a result settle left pending, like a no contest). A straight bet's grade
+// is its frozen `outcome`; a slip leg's is `result`. null clears it, so a leg
+// settle can grade goes back to grading itself.
+async function setOutcomeLegGrade(where: 'placed' | 'parlay', evKey: string, key: string, legI: number, grade: 'hit' | 'miss' | null): Promise<boolean> {
+  try {
+    const storeKey = where === 'placed' ? STORAGE_BEST_PICKS_PLACED_KEY : STORAGE_PARLAY_PLACED_KEY;
+    const payload = await storageGet<Record<string, unknown>>([storeKey]);
+    const raw = payload[storeKey];
+    const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, any>) } : {};
+    if (where === 'placed') {
+      const legs = all[evKey] ? { ...all[evKey] } as Record<string, BestPicksPlacedRecord> : null;
+      if (!legs || !legs[key]) return false;
+      const next: BestPicksPlacedRecord = { ...legs[key] };
+      if (grade) { next.outcome = grade; next.actual = null; next.resolvedAt = Date.now(); }
+      else { delete next.outcome; delete next.actual; delete next.resolvedAt; }
+      legs[key] = next;
+      all[evKey] = legs;
+    } else {
+      const list = Array.isArray(all[evKey]) ? [...all[evKey]] as PlacedParlay[] : [];
+      const i = list.findIndex(p => String(p.id) === String(key));
+      if (i < 0 || !list[i].legs?.[legI]) return false;
+      const legs = [...list[i].legs];
+      const leg: PlacedParlayLeg = { ...legs[legI] };
+      if (grade) leg.result = grade; else delete leg.result;
+      legs[legI] = leg;
+      list[i] = { ...list[i], legs };
+      all[evKey] = list;
+    }
+    await storageSet({ [storeKey]: all });
     return true;
   } catch { return false; }
 }
@@ -15937,6 +15977,14 @@ function currentPredictionEvent(): PredictionEvent | null {
  *  `live` gates it to the current card — the projection belongs to the fighters
  *  on the board today, and a fighter who also fought last month would otherwise
  *  have that card's leg annotated with this week's number. */
+// 557b: an outcome leg on a ledger row: YES / NO and what it pays on, in
+// place of side, line and stat. The label can be typed wording, so escaped.
+function outcomeBetHtml(stat: string, dir: string, statLabel: string, fighter: string): string {
+  const label = String(statLabel || outcomeLabel(stat, null)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const yes = String(dir).toUpperCase() === 'OVER';
+  const tip = `${prettyName(fighter)}: ${yes ? 'YES' : 'NO'} on ${label}${outcomeKind(stat)?.hand ? ' (graded by hand)' : ''}`.replace(/"/g, '&quot;');
+  return `<b class="bps-dir ${yes ? 'ov' : 'un'}">${yes ? 'YES' : 'NO'}</b><i class="bps-stat st-outcome" title="${tip}">${label}</i>`;
+}
 function statCellHtml(stat: string, statLabel: string, fighter: string, book: string | null | undefined, heldLine: number | null | undefined, dir: string, live: boolean, actual?: number | null): string {
   // GLOW-UP 375 L6 — on a SETTLED leg the slot the projection would take
   // (live card only, so it is empty here by construction) carries the ACTUAL
@@ -21928,7 +21976,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
              countable: stake != null && st.settled && ret != null };
   };
 
-  type PlacedLedgerRec = { name: string; pretty: string; dir: string; source: string; statLabel: string; line: number | null; book: string | null; bookLabel: string; opponent: string | null; placedAt: number; outcome?: 'hit' | 'miss'; actual?: number | null; resolvedAt?: number; stake?: number; payout?: number; returned?: number };
+  type PlacedLedgerRec = { name: string; pretty: string; dir: string; source: string; pick?: string; statLabel: string; line: number | null; book: string | null; bookLabel: string; opponent: string | null; placedAt: number; outcome?: 'hit' | 'miss'; actual?: number | null; resolvedAt?: number; stake?: number; payout?: number; returned?: number };
   type PlacedOutcomeUpdate = { evKey: string; legKey: string; outcome: 'hit' | 'miss'; actual: number | null };
   // Placed source key → archive PropType candidates. FP is book-aware:
   // PrizePicks scores differently, so it archives as Fantasy_PP. Hoisted to
@@ -22044,6 +22092,19 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const actual = normalizeArchiveResult(String(match.propType), Number(match.result));
     const hit = dir === 'over' ? actual > Number(line) : actual < Number(line);
     return { outcome: hit ? 'hit' : 'miss', actual };
+  };
+  // 557b: outcome legs from ＋ Add bet (moneyline, method, rounds, Gone in 60)
+  // grade from the WIN / MTH / RND rows settle writes per fighter, through the
+  // same gradeOutcome the fight night tracker calls. Anything else is a count
+  // prop and goes to resolveVsArchive as before.
+  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss'): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null } => {
+    if (!outcomeKind(stat)) return resolveVsArchive(evDk, fighterRaw, propTypesFor(stat, book), line, dir);
+    const fighterNorm = normalizeName(fighterRaw)?.toLowerCase() || fighterRaw.toLowerCase();
+    const idx = archiveIdx();
+    return gradeOutcome(stat, pick, dir, pt => {
+      const m = idx.get(`${evDk}|${fighterNorm}|${pt}`);
+      return m ? normalizeArchiveResult(pt, Number(m.result)) : null;
+    }, manual);
   };
   // "Most Takedowns" (DK head-to-head): no line, just whose count is higher.
   // Graded from the same settled TD rows as every other takedown leg, one per
@@ -22211,7 +22272,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // evidence alone - that is exactly the reasoning that produced it.
           // O(1) per leg against the existing index, so it costs nothing.
           const frozenDir = rec.dir === 'OVER' ? 'over' as const : 'under' as const;
-          const now = resolveVsArchive(evDk, rec.name, propTypesFor(rec.source, rec.book), rec.line, frozenDir);
+          const now = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, frozenDir, rec.pick);
           const stored = Number(rec.actual);
           const haveFresh = now.outcome !== 'pending' && now.actual != null;
           const moved = haveFresh
@@ -22233,7 +22294,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           };
         }
         const dir = rec.dir === 'OVER' ? 'over' as const : 'under' as const;
-        const res = resolveVsArchive(evDk, rec.name, propTypesFor(rec.source, rec.book), rec.line, dir);
+        const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, dir, rec.pick);
         if (res.outcome !== 'pending') updates.push({ evKey, legKey, outcome: res.outcome, actual: res.actual });
         // Freshly resolved this render — it cannot be stale, so never marked.
         return { rec, legKey, outcome: res.outcome, actual: res.actual, drift: null };
@@ -22744,7 +22805,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const isGroupHead = fk !== lastFight;
         lastFight = fk;
         const unit = r.source === 'ft' ? 'm' : '';
-        const status = l.outcome === 'hit'
+        const okP = outcomeKind(r.source);
+        const status = okP && (okP.hand || l.outcome === 'pending')
+          // 557b: graded by hand, like a slip's outcome leg.
+          ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
+          : okP && l.outcome !== 'pending'
+          ? `<span class="plg-status ${l.outcome}" title="Settled from the fight result">${l.outcome === 'hit' ? '✓ HIT' : '✗ MISS'}</span>`
+          : l.outcome === 'hit'
           ? `<span class="plg-status hit" title="Settled: actual ${l.actual}${unit} vs line ${r.line} — your ${r.dir} hit">✓ HIT</span>`
           : l.outcome === 'miss'
           ? `<span class="plg-status miss" title="Settled: actual ${l.actual}${unit} vs line ${r.line} — your ${r.dir} missed">✗ MISS</span>`
@@ -22892,7 +22959,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
         return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}</span>
-          <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}><b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}</span>
+          <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
           <span class="plc-tag">${groupTag}${hedgeTag}</span>
@@ -23178,7 +23245,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const dir = l.dir === 'OVER' ? 'over' as const : 'under' as const;
           const res = l.stat === 'td_most'
             ? resolveMostVsArchive(evDk, l.fighter, l.opponent, propTypesFor('td', l.book))
-            : resolveVsArchive(evDk, l.fighter, propTypesFor(l.stat, l.book), l.line, dir);
+            : resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result);
           return { l, outcome: res.outcome, actual: res.actual };
         });
         if (!p.voidedAt && p.sameFight?.length) {
@@ -23252,8 +23319,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // bust rather than shouting equally.
           ? `<span class="plg-status miss${legs.length - hitN === 1 ? ' near' : ''}" title="${legs.length - hitN} leg(s) missed — the full slip busts (in-app partial pick'em payouts may still apply).${legs.length - hitN === 1 ? ` ONE leg away: ${hitN} of ${legs.length} landed. The read was right and the slip was one leg too long — worth checking whether that leg was the one you were least sure of.` : ''}">✗ BUST ${hitN}/${legs.length}${legs.length - hitN === 1 ? ' <i>1 away</i>' : ''}</span>`
           : `<span class="plg-status hit" title="All ${legs.length} legs hit — slip cashes">✓ CASH ${hitN}/${legs.length}</span>`;
-        const legRows = legs.map(x => {
-          const st = x.outcome === 'hit' ? '<span class="plp-mini hit">✓</span>' : x.outcome === 'miss' ? '<span class="plp-mini miss">✗</span>' : '<span class="plp-mini pending">○</span>';
+        const legRows = legs.map((x, li) => {
+          const ok = outcomeKind(x.l.stat);
+          const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : '○';
+          // 557b: an outcome leg settle can't grade (a round spread, OTHER, a no
+          // contest) or one graded by hand takes a tap: ○ → ✓ → ✗ → ○.
+          const st = ok && (ok.hand || x.outcome === 'pending' || x.l.result)
+            ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
+            : `<span class="plp-mini ${x.outcome}">${mark}</span>`;
           // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
           // rather than only summarised on the header, because when you are reading
           // down a slip deciding what hurt, the shared one is the row that matters.
@@ -23269,12 +23342,12 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // 363 with nothing able to truncate it.
           // dir/line/stat share .plc-bet with the placed ledger: one class
           // decides how a bet renders in both, so the two cannot drift.
-          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet">${x.l.stat === 'td_most' ? `<b class="bps-dir ov" title="Most takedowns vs ${prettyName(String(x.l.opponent || 'opponent')).replace(/"/g, '&quot;')}. A tie loses.">MOST</b>` : `<b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>`}${statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
+          return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet">${ok ? outcomeBetHtml(x.l.stat, x.l.dir, x.l.statLabel, x.l.fighter) : x.l.stat === 'td_most' ? `<b class="bps-dir ov" title="Most takedowns vs ${prettyName(String(x.l.opponent || 'opponent')).replace(/"/g, '&quot;')}. A tie loses.">MOST</b>` : `<b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>`}${ok ? '' : statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
         }).join('');
         // Plain-text summary for the confirm dialog — the user should see exactly
         // which slip they are about to drop, not just "this parlay".
         const legSummary = (p.legs || [])
-          .map(l => `${prettyName(l.fighter)} ${l.dir} ${l.line ?? '—'} ${l.statLabel}`)
+          .map(l => outcomeKind(l.stat) ? `${prettyName(l.fighter)} ${l.dir === 'OVER' ? 'YES' : 'NO'} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line ?? '—'} ${l.statLabel}`)
           .join('  +  ');
         const esc = (x: string): string => String(x).replace(/"/g, '&quot;');
         // GLOW-UP 360 — stake / TO WIN / realised P&L.
@@ -26997,6 +27070,16 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
   });
 
   wireLedgerHover();
+  container.querySelectorAll<HTMLElement>('.oc-grade').forEach(btn => {
+    btn.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const d = btn.dataset;
+      const grade = nextHandGrade(d.ocgCur as 'hit' | 'miss' | 'pending');
+      const ok = await setOutcomeLegGrade(d.ocg === 'placed' ? 'placed' : 'parlay', d.ocgEv || '', d.ocgKey || '', Number(d.ocgLeg) || 0, grade);
+      showToast(!ok ? 'Could not save that grade' : grade === 'hit' ? '✓ Graded as won' : grade === 'miss' ? '✗ Graded as lost' : '○ Grade cleared');
+      if (ok) void renderArchivePanel(container);
+    });
+  });
   container.querySelectorAll<HTMLElement>('.plp-remove').forEach(btn => {
     btn.addEventListener('click', async (ev) => {
       ev.stopPropagation();
@@ -41880,8 +41963,10 @@ function fnLegHtml(l: FnLeg): string {
   const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const book = FN_BOOK_SHORT[String(l.book || '')] || (l.bookLabel || '—').split(' ')[0];
   const most = l.stat === 'td_most';
-  const side = most ? '<b class="fn-side ov">MOST</b>' : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
-  const what = most ? 'TD' : `${l.line ?? '—'} ${esc(l.label)}`;
+  // 557b: a fight-result bet reads YES / NO and its label (ML, KO + RND R1 or R2).
+  const yn = !!outcomeKind(l.stat);
+  const side = most ? '<b class="fn-side ov">MOST</b>' : yn ? `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'NO' : 'YES'}</b>` : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
+  const what = most ? 'TD' : yn ? esc(l.label) : `${l.line ?? '—'} ${esc(l.label)}`;
   const res = l.outcome === 'pending' ? '<span class="fn-res">…</span>'
     : `<span class="fn-res ${l.outcome}">${l.actual != null ? fmtMoney(l.actual) : ''} ${l.outcome === 'hit' ? '✓' : '✗'}</span>`;
   const tags = [
@@ -42206,13 +42291,30 @@ const ADD_BET_STATS: Array<[source: string, hint: string]> = [
 ];
 // A blank line on these means 0.5.
 const ADD_BET_HALF = ['ko', 'sub', 'dec', 'kd'];
-const addBetStatLabel = (s: string): string => EFFECTIVE_LEAN_STAT_LABEL[s] || s.toUpperCase();
-type AddBetLeg = { who: string; stat: string; dir: 'OVER' | 'UNDER'; line: string };
+const addBetStatLabel = (s: string): string => outcomeKind(s)?.label || EFFECTIVE_LEAN_STAT_LABEL[s] || s.toUpperCase();
+// 557b: the stat list's second group is bets on how the fight ends (moneyline,
+// method, ITD, rounds, Gone in 60, decision type). Those take YES / NO instead
+// of over / under, a round set from a list instead of a line (a round spread
+// takes both), and OTHER takes the bet in the book's own words.
+const addBetStatOptions = (cur: string): string =>
+  `<optgroup label="Props">${ADD_BET_STATS.map(([s]) => `<option value="${s}"${s === cur ? ' selected' : ''}>${addBetStatLabel(s)}</option>`).join('')}</optgroup>`
+  + `<optgroup label="Fight result">${OUTCOME_KINDS.map(k => `<option value="${k.key}"${k.key === cur ? ' selected' : ''}>${k.label}</option>`).join('')}</optgroup>`;
+/** The leg's pick field: a round-set list, typed wording for OTHER, or nothing. */
+function addBetPickHtml(l: AddBetLeg): string {
+  const k = outcomeKind(l.stat);
+  if (!k) return '';
+  const inner = k.picks
+    ? `<select class="ab-pick"><option value="">Round…</option>${k.picks.map(([v, t]) => `<option value="${v}"${v === l.pick ? ' selected' : ''}>${t}</option>`).join('')}</select>`
+      + (k.spread ? `<input class="ab-line" inputmode="decimal" placeholder="-1.5" value="${abEsc(l.line)}">` : '')
+    : k.hand ? `<input class="ab-pick ab-hand" placeholder="As the book words it" value="${abEsc(l.pick)}">` : '';
+  return `<span class="ab-pickw${k.spread ? ' has-spread' : ''}">${inner}</span>`;
+}
+type AddBetLeg = { who: string; stat: string; dir: 'OVER' | 'UNDER'; line: string; pick: string };
 interface AddBetCard { event: string; fights: UpcomingCardFighter[] }
 const _ab: { cards: AddBetCard[]; card: number; book: string; legs: AddBetLeg[]; stake: string; payout: string; free: boolean; msg: string; saving: boolean } = {
   cards: [], card: 0, book: 'draftkings_sportsbook', legs: [], stake: '', payout: '', free: false, msg: '', saving: false,
 };
-const addBetBlankLeg = (): AddBetLeg => ({ who: '', stat: 'ss', dir: 'OVER', line: '' });
+const addBetBlankLeg = (): AddBetLeg => ({ who: '', stat: 'ss', dir: 'OVER', line: '', pick: '' });
 const abEsc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** The fighter on the chosen card a typed name points at, with the opponent. */
@@ -42288,7 +42390,10 @@ const ADD_BET_METHOD_SAYS: Record<string, string> = { ko: 'KO/TKO', sub: 'submis
  *  then for KO / SUB / DEC what the leg needs. */
 function addBetNote(card: AddBetCard | undefined, l: AddBetLeg): string {
   const how = ADD_BET_METHOD_SAYS[l.stat];
-  const says = how ? `<span class="ab-vs">${l.dir === 'OVER' ? 'wins' : "doesn't win"} by ${how}</span>` : '';
+  const kind = outcomeKind(l.stat);
+  const says = kind
+    ? `<span class="ab-vs">${l.dir === 'OVER' ? 'YES: ' : 'NO: not '}${abEsc(kind.says(l.pick || (kind.picks ? '…' : '')))}</span>`
+    : how ? `<span class="ab-vs">${l.dir === 'OVER' ? 'wins' : "doesn't win"} by ${how}</span>` : '';
   if (!l.who.trim()) return says;
   const hit = addBetResolve(card, l.who);
   return (hit ? `<span class="ab-vs">vs ${abEsc(prettyName(hit.opp))}</span>` : '<span class="ab-warn">not on this card · saved as typed</span>')
@@ -42304,12 +42409,13 @@ function paintAddBet(): void {
   if (legsEl) {
     legsEl.innerHTML = _ab.legs.map((l, i) => {
       const hint = (ADD_BET_STATS.find(s => s[0] === l.stat) || ['', ''])[1];
-      return `<div class="ab-leg" data-i="${i}">
+      const yn = !!outcomeKind(l.stat);
+      return `<div class="ab-leg${yn ? ' is-outcome' : ''}" data-i="${i}">
         <span class="ab-n">${i + 1}</span>
         <input class="ab-who" list="addBetNames" placeholder="Fighter" value="${abEsc(l.who)}" autocomplete="off">
-        <select class="ab-stat">${ADD_BET_STATS.map(([s]) => `<option value="${s}"${s === l.stat ? ' selected' : ''}>${addBetStatLabel(s)}</option>`).join('')}</select>
-        <button type="button" class="ab-dir" data-dir="${l.dir}">${l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>
-        <input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">
+        <select class="ab-stat">${addBetStatOptions(l.stat)}</select>
+        <button type="button" class="ab-dir" data-dir="${l.dir}">${yn ? (l.dir === 'OVER' ? '✓ YES' : '✗ NO') : l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>
+        ${yn ? addBetPickHtml(l) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
         <button type="button" class="ab-del" title="Remove this leg"${_ab.legs.length === 1 ? ' hidden' : ''}>✕</button>
         <div class="ab-note">${addBetNote(card, l)}</div>
       </div>`;
@@ -42337,9 +42443,22 @@ async function saveAddBet(): Promise<void> {
   const legs: PlacedParlayLeg[] = [];
   for (let i = 0; i < _ab.legs.length; i++) {
     const l = _ab.legs[i];
+    if (!l.who.trim()) { _ab.msg = `Leg ${i + 1} needs a fighter.`; paintAddBet(); return; }
+    const kind = outcomeKind(l.stat);
+    if (kind) {
+      const pick = l.pick.trim();
+      if (kind.picks && !pick) { _ab.msg = `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`; paintAddBet(); return; }
+      if (kind.hand && !kind.picks && !pick) { _ab.msg = `Leg ${i + 1} needs the bet, as the book words it.`; paintAddBet(); return; }
+      const spread = kind.spread ? Number(l.line.trim()) : NaN;
+      if (kind.spread && !Number.isFinite(spread)) { _ab.msg = `Leg ${i + 1} needs the spread, like -1.5.`; paintAddBet(); return; }
+      const hitO = addBetResolve(card, l.who);
+      const bookLabelO = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
+      const lineO = kind.spread ? spread : null;
+      legs.push({ fighter: hitO?.name || l.who.trim(), opponent: hitO?.opp || null, dir: l.dir, stat: l.stat, statLabel: outcomeLabel(l.stat, pick, lineO), line: lineO, book: _ab.book, bookLabel: bookLabelO, pick });
+      continue;
+    }
     const typed = l.line.trim() || (ADD_BET_HALF.includes(l.stat) ? '0.5' : '');
     const line = typed ? Number(typed) : NaN;
-    if (!l.who.trim()) { _ab.msg = `Leg ${i + 1} needs a fighter.`; paintAddBet(); return; }
     if (!Number.isFinite(line) || line < 0) { _ab.msg = `Leg ${i + 1} needs a line, like ${(ADD_BET_STATS.find(s => s[0] === l.stat) || ['', '54.5'])[1]}.`; paintAddBet(); return; }
     const hit = addBetResolve(card, l.who);
     const bookLabel = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
@@ -42365,20 +42484,21 @@ async function saveAddBet(): Promise<void> {
     let refresh: () => Promise<boolean>;
     if (legs.length === 1) {
       const l = legs[0];
-      const key = `${l.fighter}|${l.dir.toLowerCase()}|${l.stat}|${l.book}|${l.line}`;
+      const key = `${l.fighter}|${l.dir.toLowerCase()}|${l.stat}|${l.book}|${l.line}${l.pick ? `|${l.pick}` : ''}`;
       const evLegs = { ...(placed[evKey] || {}) } as Record<string, BestPicksPlacedRecord>;
       if (evLegs[key]) { _ab.saving = false; _ab.msg = `That bet is already in My Placed Ledger.`; paintAddBet(); return; }
       evLegs[key] = {
         name: l.fighter, pretty: prettyName(l.fighter), dir: l.dir, source: l.stat, statLabel: l.statLabel, line: l.line, book: l.book, bookLabel: l.bookLabel,
-        clip: `${prettyName(l.fighter)} ${l.dir} ${l.line} ${l.statLabel}`, opponent: l.opponent, opponentRaw: l.opponent, key, placedAt: now,
-        stake, payout,
+        clip: l.pick != null ? `${prettyName(l.fighter)} ${l.dir === 'OVER' ? 'YES' : 'NO'} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line} ${l.statLabel}`,
+        opponent: l.opponent, opponentRaw: l.opponent, key, placedAt: now,
+        stake, payout, ...(l.pick != null ? { pick: l.pick } : {}),
       };
       placed[evKey] = evLegs;
       await storageSet({ [STORAGE_BEST_PICKS_PLACED_KEY]: placed });
       refresh = refreshBestPicksPlaced;
       where = 'My Placed Ledger';
     } else {
-      const sig = (ls: PlacedParlayLeg[]): string => ls.map(x => `${x.fighter.toLowerCase()}|${x.stat}|${x.dir.toLowerCase()}|${x.book ?? ''}|${x.line ?? ''}`).sort().join(',');
+      const sig = (ls: PlacedParlayLeg[]): string => ls.map(x => `${x.fighter.toLowerCase()}|${x.stat}|${x.dir.toLowerCase()}|${x.book ?? ''}|${x.line ?? ''}|${x.pick ?? ''}`).sort().join(',');
       const list = Array.isArray(parlays[evKey]) ? [...parlays[evKey]] as PlacedParlay[] : [];
       if (list.some(p => sig(p.legs || []) === sig(legs)) && !confirm('The same slip is already in My Parlay Ledger. Save this as a second entry?')) {
         _ab.saving = false; _ab.msg = 'Not saved.'; paintAddBet(); return;
@@ -42428,6 +42548,7 @@ function bindAddBet(): void {
     if (i < 0) return;
     if (t.classList.contains('ab-line')) _ab.legs[i].line = t.value;
     if (t.classList.contains('ab-who')) _ab.legs[i].who = t.value;
+    if (t.classList.contains('ab-hand')) _ab.legs[i].pick = t.value;
   });
   // The matched opponent shows once the name is done. Only that row's note and
   // hint change: repainting the list here would drop the field being tabbed into.
@@ -42436,11 +42557,22 @@ function bindAddBet(): void {
     const row = t.closest<HTMLElement>('.ab-leg');
     if (i < 0 || !row) return;
     if (t.classList.contains('ab-stat')) {
+      const was = outcomeKind(_ab.legs[i].stat);
       _ab.legs[i].stat = (t as HTMLSelectElement).value;
+      const now = outcomeKind(_ab.legs[i].stat);
+      // 557b: between a prop and a fight-result bet (or two result bets) the
+      // row's fields change, so that row is redrawn; its fighter stays.
+      if (was || now) {
+        if (was !== now) { _ab.legs[i].pick = ''; if (!now?.spread) _ab.legs[i].line = ''; }
+        paintAddBet();
+        document.querySelector<HTMLSelectElement>(`#addBetLegs .ab-leg[data-i="${i}"] .ab-stat`)?.focus();
+        return;
+      }
       const line = row.querySelector<HTMLInputElement>('.ab-line');
       if (line) line.placeholder = (ADD_BET_STATS.find(s => s[0] === _ab.legs[i].stat) || ['', ''])[1];
     }
-    if (t.classList.contains('ab-who') || t.classList.contains('ab-stat')) {
+    if (t.classList.contains('ab-pick') && !t.classList.contains('ab-hand')) _ab.legs[i].pick = (t as HTMLSelectElement).value;
+    if (t.classList.contains('ab-who') || t.classList.contains('ab-stat') || t.classList.contains('ab-pick')) {
       const note = row.querySelector('.ab-note');
       if (note) note.innerHTML = addBetNote(_ab.cards[_ab.card], _ab.legs[i]);
     }

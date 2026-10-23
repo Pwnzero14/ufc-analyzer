@@ -13,6 +13,7 @@
 import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 import type { StoredCard } from './card-week.js';
+import { outcomeKind, gradeOutcome } from './outcome-bets.js';
 
 /** Storage keys buildFightNight reads. */
 export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1'];
@@ -21,6 +22,8 @@ export type FnOutcome = 'hit' | 'miss' | 'pending';
 export interface FnLeg {
   fighter: string; opp: string | null; stat: string; label: string; dir: 'OVER' | 'UNDER';
   line: number | null; book: string | null; bookLabel: string;
+  /** 557b: an outcome bet's round set or wording (services/outcome-bets.ts). */
+  pick?: string;
   outcome: FnOutcome; actual: number | null;
   /** Slips holding this exact leg, and its own money when it is a straight bet. */
   slips: number; stake: number | null; payout: number | null; returned: number | null;
@@ -47,8 +50,8 @@ export interface FightNightState {
   money: { net: number; settled: number; riding: number; ridingWin: number; bets: number };
 }
 
-type PlacedRec = { name?: string; pretty?: string; dir?: string; source?: string; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string; opponent?: string | null; stake?: number; payout?: number; returned?: number; outcome?: 'hit' | 'miss'; actual?: number | null };
-type SlipLeg = { fighter?: string; opponent?: string | null; dir?: string; stat?: string; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string };
+type PlacedRec = { name?: string; pretty?: string; dir?: string; source?: string; pick?: string; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string; opponent?: string | null; stake?: number; payout?: number; returned?: number; outcome?: 'hit' | 'miss'; actual?: number | null };
+type SlipLeg = { fighter?: string; opponent?: string | null; dir?: string; stat?: string; pick?: string; result?: 'hit' | 'miss'; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string };
 type Slip = { id?: string; legs?: SlipLeg[]; stake?: number; payout?: number; returned?: number; voidedAt?: number };
 type ArchiveRow = { event?: string; fighter?: string; propType?: string; result?: number | null; date?: string };
 type Card = { event: string; key: string; ts: number; date: string; bouts: Array<{ f1: string; f2: string; rounds: number }> };
@@ -167,7 +170,12 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     }
     return null;
   };
-  const grade = (l: { fighter: string; opp: string | null; stat: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null }): { outcome: FnOutcome; actual: number | null } => {
+  const grade = (l: { fighter: string; opp: string | null; stat: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; pick?: string }, manual?: 'hit' | 'miss'): { outcome: FnOutcome; actual: number | null } => {
+    // 557b: moneyline, method and round bets, the same grader the ledgers use.
+    if (outcomeKind(l.stat)) {
+      const who = fnNormName(l.fighter);
+      return gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual);
+    }
     const mine = actualOf(l.fighter, l.stat, l.book);
     if (mine == null) return { outcome: 'pending', actual: null };
     // Most takedowns: whose count is higher; a tie loses.
@@ -181,15 +189,15 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
 
   // One row per bet: a straight bet and the same leg inside slips share it.
   const legs = new Map<string, FnLeg>();
-  const legKey = (fighter: string, stat: string, dir: string, line: number | null, book: string | null): string =>
-    `${fnNormName(fighter)}|${stat}|${dir}|${line ?? ''}|${book ?? ''}`;
-  const addLeg = (l: { fighter: string; opp: string | null; stat: string; label: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; bookLabel: string }): FnLeg => {
-    const k = legKey(l.fighter, l.stat, l.dir, l.line, l.book);
+  const legKey = (fighter: string, stat: string, dir: string, line: number | null, book: string | null, pick?: string): string =>
+    `${fnNormName(fighter)}|${stat}|${dir}|${line ?? ''}|${book ?? ''}${pick ? `|${pick}` : ''}`;
+  const addLeg = (l: { fighter: string; opp: string | null; stat: string; label: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; bookLabel: string; pick?: string }, manual?: 'hit' | 'miss'): FnLeg => {
+    const k = legKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick);
     let leg = legs.get(k);
     if (!leg) {
-      leg = { ...l, ...grade(l), slips: 0, stake: null, payout: null, returned: null };
+      leg = { ...l, ...grade(l, manual), slips: 0, stake: null, payout: null, returned: null };
       legs.set(k, leg);
-    }
+    } else if (leg.outcome === 'pending' && manual) leg.outcome = manual;
     return leg;
   };
   const dirOf = (d: unknown): 'OVER' | 'UNDER' => (String(d || '').toUpperCase() === 'UNDER' ? 'UNDER' : 'OVER');
@@ -198,7 +206,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
   for (const s of onCard<Slip>(raw['parlay_placed_v1'], card.key)) {
     const ls = (s.legs || []).filter(l => l && l.fighter).map(l => {
       const stat = String(l.stat || '').toLowerCase();
-      const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase()), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || '') });
+      const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase()), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || ''), ...(l.pick != null ? { pick: String(l.pick) } : {}) }, l.result === 'hit' || l.result === 'miss' ? l.result : undefined);
       if (!s.voidedAt) leg.slips++;
       return leg;
     });
@@ -216,7 +224,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
   for (const r of onCard<PlacedRec>(raw['best_picks_placed_v1'], card.key)) {
     if (!r.name) continue;
     const stat = String(r.source || '').toLowerCase();
-    const leg = addLeg({ fighter: String(r.name), opp: r.opponent ?? null, stat, label: String(r.statLabel || STAT_LABEL[stat] || stat.toUpperCase()), dir: dirOf(r.dir), line: num(r.line), book: r.book ?? null, bookLabel: String(r.bookLabel || '') });
+    const leg = addLeg({ fighter: String(r.name), opp: r.opponent ?? null, stat, label: String(r.statLabel || STAT_LABEL[stat] || stat.toUpperCase()), dir: dirOf(r.dir), line: num(r.line), book: r.book ?? null, bookLabel: String(r.bookLabel || ''), ...(r.pick != null ? { pick: String(r.pick) } : {}) });
     // The ledger's own grade counts when the archive has nothing (pruned rows).
     if (leg.outcome === 'pending' && (r.outcome === 'hit' || r.outcome === 'miss')) { leg.outcome = r.outcome; leg.actual = num(r.actual); }
     const stake = num(r.stake);

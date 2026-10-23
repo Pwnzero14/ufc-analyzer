@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '557b', date: '2026-10-23', title: 'Fight-result bets in Add bet',
+    text: 'Add bet\'s stat list has a Fight result group: moneyline (ML), ITD, U-DEC and S/M-DEC wins, ROUND (exact round or decision), ALT ROUND (R1 or R2, R3 or DEC and the like), KO + RND and SUB + RND for method and round combos, GONE IN 60, and FIGHT U-DEC / FIGHT S/M-DEC for how the fight ends either way. Each takes ✓ YES or ✗ NO and a round list where it needs one. They grade on settle, in both ledgers and the fight night tracker. A round point spread (RND SPREAD) and OTHER, typed as the book words it, are graded by you: tap the leg\'s ○ in the ledger for ✓, again for ✗. Cards settled before this update have no result rows to grade from, so add these for upcoming cards.',
+    where: 'More menu › ＋ Add bet › stat: Fight result', open: '#addBetBtn',
+  },
+  {
     id: '560', date: '2026-10-23', title: 'History read on every lean',
     text: 'The SS, TD, FT and FP panels on a fight card now show a History read. It starts from how often that stat\'s posted lines went over since March when none of the signals applied, then moves the number by each playbook signal that applies to this fighter (a -250 fight, a 3-fight win streak, 5 rounds, a year out, a line cut, the highest line posted and so on), each by what it was worth on settled lines. A gold AGREES or blue QUESTIONS THIS LEAN tag says whether it backs the model. It\'s a check on the lean, not a pick: tested as a pick on its own, it tied the model.',
     where: 'Open a fight › SS, TD, FT and FP panels',
