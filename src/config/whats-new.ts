@@ -21,6 +21,10 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'Top bar on card day: 📺 FIGHT NIGHT', open: '#fightNightBtn',
   },
   {
+    id: '565', date: '2026-10-23', title: 'Snappier clicking around',
+    text: 'Switching tabs and opening fights is quicker. Each tab switch used to restyle the whole page three to five times over, and every row it drew set off another restyle across the page; now it restyles once. Nothing you can see looks different.',
+  },
+  {
     id: '564', date: '2026-10-23', title: 'OFF FORECAST chip',
     text: 'Generate Predictions now also works out where DraftKings should open each fighter\'s SS and TD lines, from the price, the rounds and how much UFC history they have. When a book posts a line 15% or more above that, the fighter\'s row gets a gold ▼ OFF FORECAST chip. On your past cards lines like that went under 69% of the time on SS and 75% on TD. Hover it to see the forecast and which books are high. It is a check on the board: the leans don\'t use it. Run Generate Predictions once after updating so the forecasts exist.',
     where: 'Fighter rows on the board, next to the other chips',
