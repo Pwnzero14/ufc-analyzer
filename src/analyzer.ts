@@ -13622,6 +13622,16 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
               : `<span class="bp-timing wait" title="${why}, so this ${(el.lean || '').toUpperCase()} usually gets a better number closer to the card. On past cards, waiting beat betting at the open by ~0.3 points a bet. The tag goes away once the line moves.">⏳ WAIT</span>`;
           })()
         : '';
+      // 558 — the under on the highest posted line is the measured edge (64%), so an
+      // SS / R1 SS / TD under says when it is that line, or which book posts higher.
+      const bpHl = el.lean === 'under' && (el._source === 'ss' || el._source === 'ss_r1' || el._source === 'td') && line != null
+        ? highLineUnder(f, el._source) : null;
+      const highLineChip = !bpHl ? ''
+        : line === bpHl.line
+          ? `<span class="bp-highline" title="Books disagree on this line (${bpHl.low} to ${bpHl.line}) and this is the highest. Unders on the highest line hit 64% since March (571 of 898), 70% when Pick6 was the high book.">▲ HIGH LINE</span>`
+          : bpHl.line > (line as number)
+            ? `<span class="bp-highline is-alt" title="${LEAN_BOOK_LABEL[bpHl.book] || bpHl.book} posts ${bpHl.line}, higher than ${line}. Unders on the highest line hit 64% since March (571 of 898), 70% when Pick6 was the high book.">▲ ${BOOK_ABBR[bpHl.book] || bpHl.book} ${bpHl.line}</span>`
+            : '';
       // ── GLOW-UP 305 L2 · the price EV was actually computed from ───────────
       // A `~` was the only mark separating an EV priced off a real posted number
       // from one priced off an assumed -110, and it sat on the EV value where it
@@ -13812,7 +13822,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -21395,6 +21405,23 @@ function shadowLeanLeg(f: AnalyzerFighter, stat: ShadowStat): { line: number; bo
   return { line, book: (at.find(e => e.platform === active) ?? at[0])?.platform ?? active ?? '' };
 }
 
+// ── 558 · HIGH-LINE UNDER ───────────────────────────────────────────────────
+// When books disagree on a fighter's SS, R1 SS or TD line, the under on the highest
+// line hit 64% (571/898 since March), against about 59% for any under, and 70%
+// (149/214) when Pick6 was the high book. Overs on the lowest line hit only 43%.
+// This names that under and the book posting it, whatever the model leans. FP is
+// left out because PrizePicks scores it on its own scale.
+function highLineUnder(f: AnalyzerFighter, stat: 'ss' | 'ss_r1' | 'td'): { book: SourcePlatformKey; line: number; low: number } | null {
+  const entries = getSourceLineEntries(f, stat).filter(e => Number.isFinite(e.value));
+  if (entries.length < 2) return null;
+  const hi = Math.max(...entries.map(e => e.value));
+  const low = Math.min(...entries.map(e => e.value));
+  if (!(hi > low)) return null;
+  const top = entries.filter(e => e.value === hi && statUnderBookOffered(f, stat, e.platform));
+  if (!top.length) return null;
+  return { book: (top.find(e => e.platform === 'pick6') ?? top[0]).platform, line: hi, low };
+}
+
 const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
   { id: 'td-dk05', tag: 'TD', title: 'TD 1.5 under when DK posts 0.5',
     what: 'When DraftKings posts only 0.5 takedowns, take the under at 1.5 on Underdog or PrizePicks',
@@ -21457,6 +21484,17 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const leg = shadowLeanLeg(f, 'ss');
       return leg ? [{ stat: 'ss', ...leg, side: 'under', live: 'over', conf: l.conf || 0 }] : [];
     } },
+  // 558. Fades whichever book posts the highest number, which is not the 552d book
+  // gap finder (that one followed DK's moves and lost).
+  { id: 'high-line-under', tag: 'SS/TD', title: 'Under on the highest line',
+    what: 'When books post different SS or TD lines for a fighter, the under on the highest one is called, whatever the model leans',
+    built: 64, builtNote: '571 of 898 unders on the highest line hit since March (Pick6 high: 149 of 214); overs on the lowest line hit 43%',
+    calls: (f) => (['ss', 'td'] as const).flatMap((stat): ShadowDraft[] => {
+      const hl = highLineUnder(f, stat);
+      if (!hl) return [];
+      const l = leanForStat(f, stat);
+      return [{ stat, book: hl.book, line: hl.line, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    }) },
   // 555f. Two playbook checks that caught the model's SS unders on 6 cards of saved leans.
   // Found on the same cards they were scored on, so they stay challengers.
   { id: 'streak-ss-over', tag: 'SS', title: 'Win-streak SS unders → over',
@@ -32474,13 +32512,16 @@ function generateLineShopModal(): void {
     if (sv.dir === 'none') {
       return `<span class="ls-cell-val ${cls}" title="${tag} ${sv.label} ${c.val} — no lean on this prop, so no side to take."><span class="ls-plat-tag">${tag}</span>${c.val}</span>`;
     }
+    // 558 — the highest of disagreeing SS/TD lines, where the under hit 64%.
+    const hlMark = (sv.key === 'ss' || sv.key === 'td') && sv.spread > 0 && c.val === sv.hi && statUnderBookOffered(f, sv.key, c.bk)
+      ? `<i class="ls-hl" title="Highest ${sv.label} line posted: unders here hit 64% since March">▲</i>` : '';
     const built = buildSlatePickFor(f, sv.key, sv.dir as 'over' | 'under', c.val, c.bk);
     _leanSlateData.set(built.key, built.pick);
     const inSlate = bestPicksSlate.has(built.key);
     const tip = blocked
       ? `${tag} does not offer the ${sv.dir.toUpperCase()} side of this ${sv.label} prop for ${prettyName(f.name)} — queue it anyway if you have it somewhere.`
       : `${inSlate ? 'Remove from' : 'Add to'} My Slate: ${prettyName(f.name)} ${sv.dir.toUpperCase()} ${c.val} ${sv.label} @ ${LEAN_BOOK_LABEL[c.bk] || tag}`;
-    return `<button class="ls-cell-val ${cls}${inSlate ? ' ls-on' : ''}" data-ls-take="${built.key.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}"><span class="ls-plat-tag">${tag}</span>${c.val}${inSlate ? '<i class="ls-check">✓</i>' : ''}</button>`;
+    return `<button class="ls-cell-val ${cls}${inSlate ? ' ls-on' : ''}" data-ls-take="${built.key.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}"><span class="ls-plat-tag">${tag}</span>${c.val}${hlMark}${inSlate ? '<i class="ls-check">✓</i>' : ''}</button>`;
   };
 
   // V3 — magnitude as position. Two numbers and a subtraction is arithmetic the
