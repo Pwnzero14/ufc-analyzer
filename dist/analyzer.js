@@ -8,6 +8,8 @@ import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutco
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
+import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
+import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
@@ -749,6 +751,25 @@ async function refreshBestPicksPlaced() {
 // BEFORE: hydrated on every Parlay Lab render (the view-scoped hydration rule -
 // a cache another view owns is not a source), signature-gated so the re-render
 // it triggers cannot loop. Only the current event's slips are held.
+// 563 — same-fight pair-type rates for the Same-Fight Finder, built from the
+// archive once per session (and again after 6 hours). Settling a card adds a
+// handful of pairs to thousands, so a session-old table is still the table.
+let _sfRates = null;
+let _sfRatesAt = 0;
+async function refreshSameFightRates() {
+    if (_sfRates && Date.now() - _sfRatesAt < 6 * 3600 * 1000)
+        return false;
+    _sfRatesAt = Date.now();
+    try {
+        const payload = await storageGet([STORAGE_PROP_ARCHIVE_KEY]);
+        const rows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY]) ? payload[STORAGE_PROP_ARCHIVE_KEY] : [];
+        _sfRates = buildSameFightRates(rows, (s) => (normalizeName(s) || s).toLowerCase());
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
 let _placedParlaysForEvent = [];
 let _placedParlaysSig = '';
 async function refreshPlacedParlaysForEvent() {
@@ -2296,6 +2317,74 @@ function ssStackBadgeHtml(f) {
     const opp = s.a.f === f ? s.b.f : s.a.f;
     const rec = s.rank === 1 ? SS_STACK_STATS.r1 : s.rank === 2 ? SS_STACK_STATS.r2 : SS_STACK_STATS.r3;
     return `<span class="style-matchup-chip ssk-chip${s.rank === 1 ? ' strong' : ''}" title="SS stack #${s.rank} on this card: ${prettyName(f.name)} and ${prettyName(opp.name)} both over their SS lines. On your past full cards the #${s.rank} stack hit ${rec} (any fight ${SS_STACK_STATS.base}). Listed under Best Picks.">⇈ SS STACK #${s.rank}</span>`;
+}
+// GLOW-UP 564 — OFF FORECAST chip. Generate Predictions stores where DK should
+// open SS and TD (services/line-forecast.ts); a book posted 15%+ above that went
+// under 69% on SS and 75% on TD on past cards. Only books that take the under are
+// named. Display only: no lean, confidence or price reads it.
+let _forecastMemo = null;
+function forecastPredOf(f) {
+    const now = Date.now();
+    const ev = currentPredictionEvent();
+    if (!_forecastMemo || now - _forecastMemo.at > 1000 || _forecastMemo.ev !== ev) {
+        const byName = new Map();
+        for (const p of ev?.predictions || [])
+            if (p.forecast)
+                byName.set((normalizeName(p.fighter) || p.fighter).toLowerCase(), p);
+        _forecastMemo = { at: now, ev, byName };
+    }
+    return _forecastMemo.byName.get((normalizeName(f.name) || f.name).toLowerCase()) ?? null;
+}
+function offForecastBadgeHtml(f) {
+    let pred = null;
+    try {
+        pred = forecastPredOf(f);
+    }
+    catch {
+        return '';
+    }
+    if (!pred?.forecast)
+        return '';
+    const abbr = (b) => BP_SLATE_BOOK_ABBR[b] || b.toUpperCase();
+    const chips = [];
+    for (const [src, stat, fc] of [['ss', 'SS', pred.forecast.ss], ['td', 'TD', pred.forecast.td]]) {
+        if (fc == null)
+            continue;
+        const hits = getSourceLineEntries(f, src)
+            .map(e => ({ ...e, gap: offForecastGap(e.value, fc) }))
+            .filter((e) => e.gap != null && sideOfferedOnBook(f, src, 'under', e.platform))
+            .sort((a, b) => b.gap - a.gap);
+        if (!hits.length)
+            continue;
+        const fit = FORECAST_FIT[stat];
+        const base = stat === 'SS' ? '59%' : '69%';
+        const books = hits.map(h => `${abbr(h.platform)} ${h.value} (+${Math.round(h.gap * 100)}%)`).join(', ');
+        chips.push(`<span class="style-matchup-chip ofc-chip" title="Where DK should open ${prettyName(f.name)}'s ${stat}: about ${fc}, from the price, the rounds and their UFC history. ${books} ${hits.length === 1 ? 'is' : 'are'} 15% or more above that. On ${fit.cards} past cards a line like this went under ${fit.offUnder} of ${fit.offN} (${Math.round((fit.offUnder / fit.offN) * 100)}%), against about ${base} for any ${stat} under. A check on the board, not a pick: the lean and confidence don't use it.">▼ OFF FORECAST ${stat} <b>+${Math.round(hits[0].gap * 100)}%</b></span>`);
+    }
+    return chips.join('');
+}
+// The board can draw before the predictions are read (a cold open), and a
+// background load must not rebuild it, so the chip sits in a slot that the
+// first load fills in place.
+let _ofcLoading = false;
+function fillOffForecastSlots() {
+    _forecastMemo = null;
+    document.querySelectorAll('.ofc-slot[data-ofc]').forEach((slot) => {
+        const f = allFighters.find((x) => x.name === slot.dataset['ofc']);
+        if (f)
+            slot.innerHTML = offForecastBadgeHtml(f);
+    });
+}
+function offForecastSlotHtml(f) {
+    if (!_cachedPredictions && !_ofcLoading) {
+        _ofcLoading = true;
+        void PropLinePredictorService.getPredictions()
+            .then((p) => { if (!_cachedPredictions)
+            _cachedPredictions = p; requestAnimationFrame(fillOffForecastSlots); })
+            .catch(() => undefined)
+            .finally(() => { _ofcLoading = false; });
+    }
+    return `<span class="ofc-slot" data-ofc="${f.name.replace(/"/g, '&quot;')}">${offForecastBadgeHtml(f)}</span>`;
 }
 function ssStacksHtml(fighters, bets = new Map()) {
     let list = [];
@@ -15863,6 +15952,8 @@ function buildRankedParlayLeg(f, lean, stat) {
             : (best.book ?? getSourceActivePlatformKey(f, stat) ?? null),
     };
 }
+/** 563 — the engine's lift per listed pair, so a click in the Lab doesn't re-simulate. */
+const _sffCache = new Map();
 function sameFightEngineCheck(legs, fighterFor) {
     const groups = new Map();
     const skipped = [];
@@ -16395,6 +16486,10 @@ function renderParlayLab(container) {
     // Same again for the card's placed SLIPS, which feed the exposure preview.
     void backfillSameFightSnaps();
     void refreshPlacedParlaysForEvent().then((changed) => {
+        if (changed && currentView === 'parlaylab')
+            renderParlayLab(container);
+    });
+    void refreshSameFightRates().then((changed) => {
         if (changed && currentView === 'parlaylab')
             renderParlayLab(container);
     });
@@ -17886,6 +17981,139 @@ function renderParlayLab(container) {
       ${pairCards}
     </div>`;
     }
+    // ── GLOW-UP 563 · SAME-FIGHT FINDER ───────────────────────────────────────
+    // Synergy pairs above are the deck's rule-based read on the ranked pool. This
+    // scans EVERY placeable side on the card (ranked and off-board) and pairs the
+    // two fighters of each fight on the same pick'em app (the apps won't take one
+    // fighter twice). Each pair is priced from YOUR archive: how often that pair
+    // type on that book both landed on past cards (services/same-fight-rates.ts;
+    // held out by card, types rated 40%+ hit 44% against 33% to break even at 3x).
+    // The leg model's own chances aren't used: they sit near 56% for any side,
+    // which is right for legs you pick and far too high for an over nobody leaned
+    // (SS overs land 41%). Valued at the standard 2-pick 3x; Underdog legs priced
+    // off standard are left out. The 🎲 engine plays each listed fight out once
+    // more and its lift is shown as a check, not as the price. Display only.
+    const sameFightFinderHtml = (() => {
+        if (!_sfRates)
+            return '';
+        const PICKEM = new Set(['pick6', 'underdog', 'prizepicks', 'betr']);
+        const typeOf = (stat, book, line) => stat === 'ss' ? 'SS' : stat === 'ss_r1' ? 'SS_R1' : stat === 'td' ? 'TD' : stat === 'ft' ? sfLegType('FightTime', line) : stat === 'fp' ? (book === 'prizepicks' ? 'Fantasy_PP' : 'Fantasy') : null;
+        // One leg per fighter, stat, side and app: the friendliest number that app posts.
+        const best = new Map();
+        for (const a of poolLegs) {
+            const l = a.leg;
+            const book = String(parlayLegBook(l, a.fighter) ?? '');
+            if (!PICKEM.has(book) || !Number.isFinite(Number(l.line)))
+                continue;
+            // Only sides the app actually takes (Pick6 and Betr TD are More only).
+            if (!bookTakesSide(a.fighter, l.stat, l.direction, book))
+                continue;
+            const type = typeOf(String(l.stat), book, Number(l.line));
+            if (!type)
+                continue;
+            // The history has no record of Underdog's per-leg multipliers, so a leg UD
+            // prices off standard (its own read that the side is likelier or less
+            // likely than usual) is one the pair rates can't speak for.
+            if (book === 'underdog') {
+                const m = udSideMult(a.fighter, l.stat, l.direction);
+                if (m != null && Math.abs(m - 1) > 0.05)
+                    continue;
+            }
+            const k = `${legNorm(l.fighter)}|${l.stat}|${l.direction}|${book}`;
+            const cur = best.get(k);
+            if (!cur || (l.direction === 'over' ? Number(l.line) < Number(cur.leg.line) : Number(l.line) > Number(cur.leg.line)))
+                best.set(k, { leg: l, f: a.fighter, book, type });
+        }
+        const byFight = new Map();
+        for (const c of best.values()) {
+            const o = opponentEntryOf(c.f);
+            if (!o)
+                continue;
+            const k = [legNorm(c.f.name), legNorm(o.name)].sort().join('|');
+            byFight.set(k, [...(byFight.get(k) || []), c]);
+        }
+        const found = [];
+        for (const [fk, cands] of byFight) {
+            const an = legNorm(cands[0].f.name);
+            const la = cands.filter(c => legNorm(c.f.name) === an), lb = cands.filter(c => legNorm(c.f.name) !== an);
+            for (const a of la)
+                for (const b of lb) {
+                    if (a.book !== b.book)
+                        continue;
+                    const t = sfPairType(a.type, a.leg.direction === 'over' ? 'O' : 'U', b.type, b.leg.direction === 'over' ? 'O' : 'U');
+                    const h = t ? sameFightRate(_sfRates, a.book, t) : null;
+                    if (!h)
+                        continue;
+                    const mult = 3;
+                    found.push({ fight: fk, a, b, p: h.p, n: h.n, cards: h.cards, ev: h.p * mult - 1, mult, lift: null });
+                }
+        }
+        if (!found.length)
+            return '';
+        found.sort((x, y) => y.ev - x.ev);
+        // The best pair per fight, so one bout can't fill the list.
+        const seenFight = new Set();
+        const top = [];
+        for (const x of found) {
+            if (seenFight.has(x.fight))
+                continue;
+            seenFight.add(x.fight);
+            top.push(x);
+            if (top.length >= 6)
+                break;
+        }
+        const platOf = (book) => book === 'underdog' ? 'underdog' : book === 'prizepicks' ? 'prizepicks' : book === 'betr' ? 'betr' : 'pick6';
+        for (const x of top) {
+            const sig = [parlayLegKeyOf(x.a.leg), parlayLegKeyOf(x.b.leg)].sort().join(',') + `@${x.a.leg.line}/${x.b.leg.line}`;
+            let lift = _sffCache.get(sig);
+            if (lift === undefined) {
+                lift = null;
+                try {
+                    const A = x.a.f, B = x.b.f;
+                    const mA = engineModel(A, B, false), mB = engineModel(B, A, false);
+                    const stOk = (s) => s !== 'ctrl';
+                    if (mA && mB && stOk(x.a.leg.stat) && stOk(x.b.leg.stat)) {
+                        const jl = [
+                            { who: 0, stat: x.a.leg.stat, dir: x.a.leg.direction, line: Number(x.a.leg.line) || 0, platform: platOf(x.a.book) },
+                            { who: 1, stat: x.b.leg.stat, dir: x.b.leg.direction, line: Number(x.b.leg.line) || 0, platform: platOf(x.b.book) },
+                        ];
+                        const r = simulateFightJoint({ d: mA.d, r: [mA.r, mB.r], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], legs: jl, seed: seedOf(sig), hw: [mA.hw, mB.hw] });
+                        const naive = r.marg[0] * r.marg[1];
+                        lift = naive > 0.01 ? r.joint / naive : null;
+                    }
+                }
+                catch {
+                    lift = null;
+                }
+                if (_sffCache.size > 300)
+                    _sffCache.clear();
+                _sffCache.set(sig, lift);
+            }
+            x.lift = lift;
+        }
+        const st = (s) => (s === 'ss_r1' ? 'R1 SS' : s.toUpperCase());
+        const legHtml = (c) => `<span class="synergy-pair-leg"><span class="parlay-leg-name">${prettyName(c.leg.fighter)}</span> <span class="parlay-leg-dir ${c.leg.direction}">${c.leg.direction.toUpperCase()}</span> <span class="parlay-leg-stat">${st(c.leg.stat)}</span> <span class="parlay-leg-line">${c.leg.line}</span></span>`;
+        const cards = top.map(x => {
+            const k1 = parlayLegKeyOf(x.a.leg), k2 = parlayLegKeyOf(x.b.leg);
+            const both = parlaySelectedLegs.has(k1) && parlaySelectedLegs.has(k2);
+            const ev = Math.round(x.ev * 100);
+            const bookLbl = LEAN_BOOK_LABEL[x.a.book] || x.a.book;
+            const multTxt = `${Math.round(x.mult * 100) / 100}x`;
+            const engTxt = x.lift == null ? 'The engine could not play this fight out (no history).'
+                : `The 🎲 engine, playing this fight out, has these two landing together ${x.lift.toFixed(2)}x as often as unrelated legs${x.lift < 1 ? ', so it disagrees with the history here' : ''}.`;
+            const tip = `On ${bookLbl}, this pair type (one fighter's ${st(x.a.leg.stat)} ${x.a.leg.direction}, the other's ${st(x.b.leg.stat)} ${x.b.leg.direction}) both landed ${Math.round(x.p * 100)}% of the time over ${x.n} past pairs on ${x.cards} cards. At ${multTxt} that is ${ev >= 0 ? '+' : ''}${ev}% per entry; you need 33% to break even at 3x. Fair payout ${(1 / x.p).toFixed(2)}x. ${engTxt} Check the multiplier in the app; promos change it.`.replace(/"/g, '&quot;');
+            return `<div class="synergy-pair-card sff-card${both ? ' synergy-active' : ''}" data-synergy-key1="${k1}" data-synergy-key2="${k2}" title="${tip}">
+        <div class="synergy-pair-legs">${legHtml(x.a)}<span class="synergy-pair-plus">+</span>${legHtml(x.b)}<span class="synergy-pair-scope same-fight">${bookLbl.toUpperCase()}</span></div>
+        <div class="synergy-pair-meta"><span class="synergy-pair-conf">both ${Math.round(x.p * 100)}% <i class="sff-n">${x.n} past</i></span><span class="synergy-pair-ev ${ev >= 0 ? 'pos' : 'neg'}">${multTxt} <b>${ev >= 0 ? '+' : ''}${ev}%</b></span>${x.lift != null ? `<span class="sff-lift${x.lift >= 1.15 ? ' hot' : x.lift < 1 ? ' off' : ''}">🎲 ×${x.lift.toFixed(2)}</span>` : ''}<span class="sff-fair">fair ${(1 / x.p).toFixed(2)}x</span>${both ? '<span class="synergy-pair-added">IN SLIP</span>' : ''}</div>
+      </div>`;
+        }).join('');
+        const pos = top.filter(x => x.ev >= 0).length;
+        return `<div class="synergy-pairs-section sff-section">
+      <div class="synergy-pairs-title">🎲 SAME-FIGHT FINDER</div>
+      <div class="synergy-pairs-subtitle">One leg on each fighter of a fight, same app, priced by how often that pair type landed on your past cards. ${pos ? `${pos} of ${top.length} clear break-even.` : 'None clear break-even right now.'} Best pair per fight; tap one to add both legs.</div>
+      ${cards}
+    </div>`;
+    })();
     // ── GLOW-UP 281 — stop reserving a column for nothing ─────────────────
     // The marginal-delta chip only exists once the slip has two legs to re-score
     // against; below that EVERY row renders the empty placeholder, and the track
@@ -17950,6 +18178,7 @@ function renderParlayLab(container) {
         </div>
         ${suggestHtml}
         ${synergyHtml}
+        ${sameFightFinderHtml}
       </div>
     </div>
   </div>`;
@@ -20155,6 +20384,34 @@ async function generatePredictions(container) {
         // the anchor above. Only fires when the fighter has no history at all (SS / R1 SS).
         p1 = PropLinePredictorService.applyDebutMoneylineSplit(p1, ml1, !!(f1DB?.history?.length));
         p2 = PropLinePredictorService.applyDebutMoneylineSplit(p2, ml2, !!(f2DB?.history?.length));
+        // ── GLOW-UP 564 — where DK should open (services/line-forecast.ts) ─────────────
+        // Built from the pre-line number exactly as dev/replay_lines.js builds it, the
+        // number the forecaster was fit on: no market length, no learned trends, no
+        // anchor. Using the stored line instead would forecast from a number that has
+        // already been pulled toward the book.
+        try {
+            const iw = (ml) => PropLinePredictorService.impliedWinProb(ml);
+            const pwOf = (ml, oppMl) => ml == null ? null : oppMl != null ? iw(ml) / (iw(ml) + iw(oppMl)) : iw(ml);
+            let q1 = PropLinePredictorService.predictFighter(pair.f1, pair.f2, f1DB, f2DB, rounds, weights, null, pair.weightClass, f1Book, null, null);
+            let q2 = PropLinePredictorService.predictFighter(pair.f2, pair.f1, f2DB, f1DB, rounds, weights, null, pair.weightClass, f2Book, null, null);
+            q1 = PropLinePredictorService.applyMoneylineShade(q1, ml1, ml2, f1DB?.history?.length ?? 0);
+            q2 = PropLinePredictorService.applyMoneylineShade(q2, ml2, ml1, f2DB?.history?.length ?? 0);
+            for (const [q, name, ml, oppMl] of [[q1, pair.f1, ml1, ml2], [q2, pair.f2, ml2, ml1]]) {
+                q.ss = PropLinePredictorService.applyBookPrior(q.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS');
+                q.td = PropLinePredictorService.applyBookPrior(q.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
+                const shaped = PropLinePredictorService.applyStrikeShape(q, ml, oppMl, rounds);
+                q.ss = shaped.ss;
+            }
+            q1 = PropLinePredictorService.applyDebutMoneylineSplit(q1, ml1, !!(f1DB?.history?.length));
+            q2 = PropLinePredictorService.applyDebutMoneylineSplit(q2, ml2, !!(f2DB?.history?.length));
+            for (const [p, q, db, ml, oppMl] of [[p1, q1, f1DB, ml1, ml2], [p2, q2, f2DB, ml2, ml1]]) {
+                const hist = db?.history?.length ?? 0, pw = pwOf(ml, oppMl);
+                p.forecast = { ss: lineForecast('SS', q.ss.line, pw, rounds, hist), td: lineForecast('TD', q.td.line, pw, rounds, hist) };
+            }
+        }
+        catch (e) {
+            debugLog('Line forecast skipped: ' + String(e));
+        }
         predictions.push(p1, p2);
     }
     // ── MODEL v41 · calibrate to what books actually post ───────────────────────
@@ -35816,7 +36073,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${offForecastSlotHtml(f)}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}

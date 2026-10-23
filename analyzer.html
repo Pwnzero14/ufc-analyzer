@@ -926,6 +926,9 @@ body {
 @media (max-width: 1100px) { .ssk-fight { flex: 1 1 100%; } }
 .style-matchup-chip.ssk-chip { margin-left: 4px; font-size: 9px; padding: 1px 6px; background: rgba(86,195,255,0.08); color: var(--blue); border: 1px solid rgba(86,195,255,0.38); cursor: help; }
 .style-matchup-chip.ssk-chip.strong { background: rgba(248,198,74,0.10); color: var(--gold); border-color: rgba(248,198,74,0.45); text-shadow: 0 0 6px rgba(248,198,74,0.35); }
+.style-matchup-chip.ofc-chip { margin-left: 4px; font-size: 9px; padding: 1px 6px; white-space: nowrap; background: rgba(248,198,74,0.08); color: var(--gold); border: 1px solid rgba(248,198,74,0.42); cursor: help; }
+.ofc-slot { display: contents; }
+.style-matchup-chip.ofc-chip b { color: #ff6b6b; font-weight: 700; }
 /* 546d — your own SS UNDER on a stack leg, and the Archive's SS Stack Scorecard */
 .ssk-bet { font-size: 8px; font-weight: 800; letter-spacing: .06em; color: var(--red); border: 1px solid rgba(255,91,120,0.45); background: rgba(255,91,120,0.10); border-radius: 3px; padding: 0 4px; }
 .ssk-betflag { margin-left: auto; flex-shrink: 0; cursor: help; font-family: 'JetBrains Mono', monospace; font-size: 8px; font-weight: 800; letter-spacing: .06em; color: var(--red); text-shadow: 0 0 6px rgba(255,91,120,0.4); }
@@ -51205,6 +51208,14 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
   .cxp-bar { grid-column: 1 / -1; grid-row: 3; }
   .cxp-name { font-size: 12px; }
 }
+/* GLOW-UP 563 — Same-Fight Finder: synergy cards with the archive's pair rate, the engine's lift and the fair price. */
+.sff-section { margin-top: 12px; }
+.sff-lift, .sff-fair { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 1px 6px; border-radius: 3px;
+  color: var(--blue); background: rgba(86,195,255,.08); box-shadow: inset 0 0 0 1px rgba(86,195,255,.26); }
+.sff-lift.hot { color: var(--gold); background: rgba(248,198,74,.09); box-shadow: inset 0 0 0 1px rgba(248,198,74,.45), 0 0 8px rgba(248,198,74,.18); }
+.sff-fair { color: var(--text2); }
+.sff-lift.off { color: var(--text3); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); background: transparent; }
+.sff-n { font-style: normal; color: var(--text3); font-weight: 500; }
 </style>
 </head>
 <body>
