@@ -18467,6 +18467,24 @@ function renderParlayLab(container) {
     });
 }
 let _archiveAutoSettleFired = false;
+// GLOW-UP 573: the Archive keeps prop_archive_v1 (~9 MB, 52k rows) in memory
+// between opens instead of reading it from storage every time. Any write to the
+// key (a settle, a fetch, a fix) drops the copy, and the next open reads fresh.
+// The generation guards a read that was in flight when a write landed. Laptop
+// only: the phone's storage hands back its own objects already, and its
+// onChanged never fires, so a copy there could go stale.
+let _archiveRowsMemo = null;
+let _archiveRowsGen = 0;
+const _archiveMemoOn = typeof chrome !== 'undefined' && !!chrome.storage?.onChanged
+    && !document.documentElement.classList.contains('is-phone-web');
+if (_archiveMemoOn) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && STORAGE_PROP_ARCHIVE_KEY in changes) {
+            _archiveRowsMemo = null;
+            _archiveRowsGen++;
+        }
+    });
+}
 let _archiveBiasSortKey = 'avgEdge';
 const _archiveCollapsedSections = new Set();
 // ── GLOW-UP 344 · per-EVENT collapse inside the two ledgers ──────────────────
@@ -18895,7 +18913,10 @@ function buildDataSubNav(container) {
     // you are reading.
     if (_dataSubNavScrollHandler)
         window.removeEventListener('scroll', _dataSubNavScrollHandler);
-    const anchor = DATA_SUBNAV_STICKY_TOP + nav.offsetHeight + 12;
+    // GLOW-UP 573: measured on the first spy frame, not here. Reading the rail's
+    // height while the freshly built archive was still unlaid-out forced a full
+    // layout of it (~0.6 s), and the browser laid it out again for the paint.
+    let anchor = NaN;
     const chips = Array.from(nav.querySelectorAll('.dsn-chip'));
     let scheduled = false;
     let lastActive = '';
@@ -18910,6 +18931,8 @@ function buildDataSubNav(container) {
         scheduled = false;
         if (!nav.isConnected)
             return;
+        if (!Number.isFinite(anchor))
+            anchor = DATA_SUBNAV_STICKY_TOP + nav.offsetHeight + 12;
         let activeId = sections[0]?.dataset.sectionId || '';
         let bestTop = -Infinity;
         for (const sec of sections) {
@@ -18938,7 +18961,7 @@ function buildDataSubNav(container) {
         requestAnimationFrame(updateSpy);
     };
     window.addEventListener('scroll', _dataSubNavScrollHandler, { passive: true });
-    updateSpy();
+    _dataSubNavScrollHandler();
 }
 // ── Cached backtest results (computed once per renderArchivePanel call) ────
 let _cachedBacktestResults = null;
@@ -22282,15 +22305,19 @@ async function renderArchivePanel(container) {
     // an Auto-Fetch — the view-scoped hydration bug, invisible to tsc and to the
     // second render. The later load stays (it also drives the auto-correct and
     // the market shift); a second read of storage is cheap.
+    const memoRows = _archiveMemoOn ? _archiveRowsMemo : null;
+    const memoGen = _archiveRowsGen;
     const [result, linesPayload, predsEarly] = await Promise.all([
-        storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY]),
+        storageGet([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY]),
         storageGet(STORAGE_LINE_KEYS),
         PropLinePredictorService.getPredictions().catch(() => []),
     ]);
     _cachedPredictions = predsEarly;
     __lap('storage');
-    const allRowsRaw = result[STORAGE_PROP_ARCHIVE_KEY];
+    const allRowsRaw = memoRows ?? result[STORAGE_PROP_ARCHIVE_KEY];
     const allRows = Array.isArray(allRowsRaw) ? allRowsRaw : [];
+    if (_archiveMemoOn && !memoRows && memoGen === _archiveRowsGen)
+        _archiveRowsMemo = allRows;
     _btRows = allRows; // 510 — the engine backtest replays these on demand
     const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
     __lap('rowsByEvent');
@@ -22368,19 +22395,25 @@ async function renderArchivePanel(container) {
             return { key: 'd1', label: '1D', order: 2 };
         return { key: 'dayof', label: 'DAY OF', order: 3 };
     };
+    // GLOW-UP 573: one pass over the archive builds event -> earliest date. The
+    // old per-call scan ran once per placed leg (52k rows each time) and was 3 of
+    // the Archive's 5.5 seconds to open.
+    let evDateIdx = null;
     const ledgerEvDate = (evKey) => {
-        const k = String(evKey).trim().toLowerCase();
-        let best = null;
-        for (const r of allRows) {
-            if (String(r?.event ?? '').trim().toLowerCase() !== k)
-                continue;
-            const t = Date.parse(String(r?.date ?? ''));
-            if (!Number.isFinite(t))
-                continue;
-            if (best === null || t < best)
-                best = t;
+        if (!evDateIdx) {
+            evDateIdx = new Map();
+            for (const r of allRows) {
+                const t = Date.parse(String(r?.date ?? ''));
+                if (!Number.isFinite(t))
+                    continue;
+                const k = String(r?.event ?? '').trim().toLowerCase();
+                const cur = evDateIdx.get(k);
+                if (cur === undefined || t < cur)
+                    evDateIdx.set(k, t);
+            }
         }
-        return best;
+        const best = evDateIdx.get(String(evKey).trim().toLowerCase());
+        return best === undefined ? null : best;
     };
     const fmtEvDate = (ms) => {
         if (ms === null)
@@ -27259,12 +27292,12 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
             // L6 — sticky column heads: the offset is the stuck sub-nav's bottom edge
             // (its own top plus its height), measured once per bind.
             // GLOW-UP 433 L12 / L13 — the rail: the open chip in view, the wheel scrolling it sideways.
+            // GLOW-UP 573: the scroll-into-view waits for the next frame, so it reads a layout the paint needs anyway instead of forcing one (~0.9 s on a fresh Archive).
             {
                 const rail = dgRoot.querySelector('.dg-cards');
                 if (rail) {
-                    const on = rail.querySelector('.dg-card.on');
-                    if (on && (on.offsetLeft + on.offsetWidth > rail.scrollLeft + rail.clientWidth || on.offsetLeft < rail.scrollLeft))
-                        rail.scrollLeft = Math.max(0, on.offsetLeft - 80);
+                    requestAnimationFrame(() => { const on = rail.querySelector('.dg-card.on'); if (on && (on.offsetLeft + on.offsetWidth > rail.scrollLeft + rail.clientWidth || on.offsetLeft < rail.scrollLeft))
+                        rail.scrollLeft = Math.max(0, on.offsetLeft - 80); });
                     rail.addEventListener('wheel', (ev) => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && rail.scrollWidth > rail.clientWidth) {
                         rail.scrollLeft += ev.deltaY;
                         ev.preventDefault();
@@ -40605,6 +40638,8 @@ async function archivePerformanceForRosterFighter(name, ufcData, opts) {
             return;
     }
     const records = [];
+    // GLOW-UP 573: collected and written in one pass (PropArchiveService.updateResults).
+    const updates = [];
     for (const fight of ufcData.fightHistory) {
         const dateIso = toIsoDateOrNull(fight.date);
         if (!dateIso)
@@ -40631,16 +40666,16 @@ async function archivePerformanceForRosterFighter(name, ufcData, opts) {
                 records.push({ fighter: fighterNorm, opponent, event: eventName, date: dateIso, propType: 'Control', result: ctrlMinsOf(fight.ctrlSecs) });
             if (fight.timeSecs != null)
                 records.push({ fighter: fighterNorm, opponent, event: eventName, date: dateIso, propType: 'FightTime', result: parseFloat((Number(fight.timeSecs) / 60).toFixed(2)) });
-            await PropArchiveService.updateResult(fighterNorm, eventName, 'Fantasy', fantasy, { date: dateIso, opponent });
-            await PropArchiveService.updateResult(fighterNorm, eventName, 'Fantasy_PP', fantasyPP, { date: dateIso, opponent });
+            updates.push({ fighter: fighterNorm, event: eventName, propType: 'Fantasy', result: fantasy, options: { date: dateIso, opponent } });
+            updates.push({ fighter: fighterNorm, event: eventName, propType: 'Fantasy_PP', result: fantasyPP, options: { date: dateIso, opponent } });
             if (fight.sigStr != null)
-                await PropArchiveService.updateResult(fighterNorm, eventName, 'SS', Number(fight.sigStr), { date: dateIso, opponent });
+                updates.push({ fighter: fighterNorm, event: eventName, propType: 'SS', result: Number(fight.sigStr), options: { date: dateIso, opponent } });
             if (fight.td != null)
-                await PropArchiveService.updateResult(fighterNorm, eventName, 'TD', Number(fight.td), { date: dateIso, opponent });
+                updates.push({ fighter: fighterNorm, event: eventName, propType: 'TD', result: Number(fight.td), options: { date: dateIso, opponent } });
             if (fight.ctrlSecs != null)
-                await PropArchiveService.updateResult(fighterNorm, eventName, 'Control', ctrlMinsOf(fight.ctrlSecs), { date: dateIso, opponent });
+                updates.push({ fighter: fighterNorm, event: eventName, propType: 'Control', result: ctrlMinsOf(fight.ctrlSecs), options: { date: dateIso, opponent } });
             if (fight.timeSecs != null)
-                await PropArchiveService.updateResult(fighterNorm, eventName, 'FightTime', parseFloat((Number(fight.timeSecs) / 60).toFixed(2)), { date: dateIso, opponent });
+                updates.push({ fighter: fighterNorm, event: eventName, propType: 'FightTime', result: parseFloat((Number(fight.timeSecs) / 60).toFixed(2)), options: { date: dateIso, opponent } });
         }
         const oppStats = fight.oppStats;
         const oppName = normalizeName(oppStats?.oppName || opponent) || String(oppStats?.oppName || opponent || 'Unknown Opponent');
@@ -40658,18 +40693,20 @@ async function archivePerformanceForRosterFighter(name, ufcData, opts) {
                 records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Control', result: ctrlMinsOf(oppStats.ctrlSecs) });
             if (fight.timeSecs != null)
                 records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'FightTime', result: parseFloat((Number(fight.timeSecs) / 60).toFixed(2)) });
-            await PropArchiveService.updateResult(oppName, eventName, 'Fantasy', oppFantasy, { date: dateIso, opponent: fighterNorm });
-            await PropArchiveService.updateResult(oppName, eventName, 'Fantasy_PP', oppFantasyPP, { date: dateIso, opponent: fighterNorm });
+            updates.push({ fighter: oppName, event: eventName, propType: 'Fantasy', result: oppFantasy, options: { date: dateIso, opponent: fighterNorm } });
+            updates.push({ fighter: oppName, event: eventName, propType: 'Fantasy_PP', result: oppFantasyPP, options: { date: dateIso, opponent: fighterNorm } });
             if (oppStats.sigStr != null)
-                await PropArchiveService.updateResult(oppName, eventName, 'SS', Number(oppStats.sigStr), { date: dateIso, opponent: fighterNorm });
+                updates.push({ fighter: oppName, event: eventName, propType: 'SS', result: Number(oppStats.sigStr), options: { date: dateIso, opponent: fighterNorm } });
             if (oppStats.td != null)
-                await PropArchiveService.updateResult(oppName, eventName, 'TD', Number(oppStats.td), { date: dateIso, opponent: fighterNorm });
+                updates.push({ fighter: oppName, event: eventName, propType: 'TD', result: Number(oppStats.td), options: { date: dateIso, opponent: fighterNorm } });
             if (oppStats.ctrlSecs != null)
-                await PropArchiveService.updateResult(oppName, eventName, 'Control', ctrlMinsOf(oppStats.ctrlSecs), { date: dateIso, opponent: fighterNorm });
+                updates.push({ fighter: oppName, event: eventName, propType: 'Control', result: ctrlMinsOf(oppStats.ctrlSecs), options: { date: dateIso, opponent: fighterNorm } });
             if (fight.timeSecs != null)
-                await PropArchiveService.updateResult(oppName, eventName, 'FightTime', parseFloat((Number(fight.timeSecs) / 60).toFixed(2)), { date: dateIso, opponent: fighterNorm });
+                updates.push({ fighter: oppName, event: eventName, propType: 'FightTime', result: parseFloat((Number(fight.timeSecs) / 60).toFixed(2)), options: { date: dateIso, opponent: fighterNorm } });
         }
     }
+    if (updates.length)
+        await PropArchiveService.updateResults(updates);
     if (!records.length)
         return;
     await PropArchiveService.addProps(records);

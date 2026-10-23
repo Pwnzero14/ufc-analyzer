@@ -32,6 +32,7 @@
   });
   const cacheGet = () => idb('readonly', (s) => s.get('last')).catch(() => null);
   const cachePut = (v) => idb('readwrite', (s) => s.put(v, 'last')).catch(() => null);
+  const cacheDrop = () => idb('readwrite', (s) => s.delete('last')).catch(() => null);
 
   const api = async (path, as) => {
     const r = await fetch(path, { headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '' }, cache: 'no-store' });
@@ -57,20 +58,48 @@
     }
   }
 
+  // GLOW-UP 573: the saved copy draws straight away and the site is checked
+  // after (checkSaved), instead of waiting on the Worker before anything shows.
+  // A newer copy downloads in the background. If you haven't touched the page
+  // yet it reloads onto it (instant, from the saved copy); once you have, a pill
+  // offers it so the page never jumps under your finger. A save that fails
+  // falls back to the old wait-and-download for one load, so it can't loop.
+  const SKIP_SAVED = 'ufc_phone_skip_saved';
+  let touched = false;
+  for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, () => { touched = true; }, { capture: true, passive: true, once: true });
   async function load() {
-    const cached = await cacheGet();
-    let m = null;
-    try { m = await api('/api/manifest'); } catch (e) {
-      if (e.code === 401) throw e;
-      if (cached) { manifest = cached.manifest; fill(cached.payload); pill(`Offline · showing ${ago(manifest.exportedAt)}`); return; }
-      throw e;
+    let skipSaved = false;
+    try { skipSaved = sessionStorage.getItem(SKIP_SAVED) === '1'; sessionStorage.removeItem(SKIP_SAVED); } catch { /* private mode */ }
+    const cached = skipSaved ? null : await cacheGet();
+    if (cached && cached.manifest && cached.payload) {
+      manifest = cached.manifest;
+      fill(cached.payload);
+      checking = true;
+      return;
     }
+    const m = await api('/api/manifest');
     manifest = m;
-    if (cached && cached.manifest && cached.manifest.id === m.id) { fill(cached.payload); return; }
     pill('Downloading your data…');
     const payload = await download(m);
     fill(payload);
     void cachePut({ manifest: m, payload });
+  }
+  let checking = false;
+  async function checkSaved() {
+    let m = null;
+    try { m = await api('/api/manifest'); } catch (e) {
+      if (e.code === 401) { await cacheDrop(); localStorage.removeItem(KEY_LS); location.reload(); return; }
+      pill(`Offline · showing ${ago(manifest.exportedAt)}`, () => location.reload());
+      return;
+    }
+    if (m.id === manifest.id) return;
+    pill('↻ Getting newer data…');
+    let payload = null;
+    try { payload = await download(m); } catch { pill('New data synced · tap to load', () => location.reload()); return; }
+    const saved = await cachePut({ manifest: m, payload });
+    if (saved == null) { try { sessionStorage.setItem(SKIP_SAVED, '1'); } catch { /* private mode */ } }
+    if (!touched) location.reload();
+    else pill('↻ Fresh data · tap to load', () => location.reload());
   }
 
   // ── sign-in gate and sync pill ──
@@ -133,6 +162,7 @@
     }
     if (manifest) { await overlayOutbox(); pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow); }
     readyResolve();
+    if (checking) void checkSaved();
     void flushBets();
   })();
 
@@ -828,6 +858,7 @@
     flushing = true;
     try {
       let list = pendingBets();
+      let sent = 0;
       while (list.length) {
         const r = await fetch('/api/outbox', {
           method: 'POST',
@@ -837,8 +868,10 @@
         if (!r || !r.ok) { pill(`⚠ ${list.length} change${list.length === 1 ? '' : 's'} not sent yet · tap to retry`, () => void flushBets()); return; }
         list = pendingBets().filter((e) => e.oid !== list[0].oid);
         savePending(list);
+        sent++;
       }
-      if (manifest) pill('✓ Sent · your laptop saves it on its next sync', syncNow);
+      // 573: only after something went; on every open it hid the sync age.
+      if (manifest && sent) pill('✓ Sent · your laptop saves it on its next sync', syncNow);
     } finally { flushing = false; }
   }
   function queueEntry(key, ops) {
