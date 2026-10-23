@@ -22075,7 +22075,7 @@ function challengersHtml(
   const summary = winning + losing + close + early === 0
     ? `${n} challengers · ${pendingCards.size ? `calls logged for ${pendingCards.size} card${pendingCards.size === 1 ? '' : 's'}, waiting for results` : 'logging before the next card'}`
     : [winning && `${winning} winning`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
-  const html = `<div class="rsb">
+  const html = `<div class="rsb rsb-board-chal">
       <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean.</span></div>
       <div class="rsb-grid">${cards.join('')}</div>
     </div>`;
