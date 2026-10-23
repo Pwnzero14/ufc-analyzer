@@ -14,6 +14,8 @@ import type { FightNightState, FnLeg, FnSlip, FnBout } from './services/fight-ni
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
+import { buildExposure } from './services/card-exposure.js';
+import type { ExpWagerIn, ExpSide } from './services/card-exposure.js';
 import type { CardStart } from './services/card-start.js';
 import type { PropArchiveRecord, PropPrediction, PredictionEvent, LearningResult, LearningPredictionResult, WeightClass, StatPrediction, BacktestCell, PredictorLineBacktest, BookCalibration } from './types/index.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
@@ -23771,6 +23773,102 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     ? `<span style="font-size:10px;color:var(--text-muted)" title="${parlayLedgerData.near ? `${parlayLedgerData.near} of the ${parlayLedgerData.settled - parlayLedgerData.cashed} busted slips missed by exactly one leg.` : ''}">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.near ? ` · ${parlayLedgerData.near} one-away` : ''}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>${ledgerSpark(parlayLedgerData.perEvent, 'cashed')}`
     : `<span style="font-size:10px;color:var(--text-muted)">no placed parlays yet</span>`;
 
+  // ── GLOW-UP 562 · CARD EXPOSURE MAP ───────────────────────────────────────
+  // Every OPEN straight bet and slip on the card, across every book, turned into
+  // what each fight has to do for the money to come back (services/card-exposure.ts).
+  // One card: the newest one still holding open wagers. A stakeless straight leg
+  // that also rides in one of that card's slips is the slip's leg, not a second bet.
+  const cardExposure = ((): { html: string; summary: string } => {
+    const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
+    const placedAll = placedRaw && typeof placedRaw === 'object' && !Array.isArray(placedRaw) ? (placedRaw as Record<string, Record<string, PlacedLedgerRec>>) : {};
+    const slipRaw = result[STORAGE_PARLAY_PLACED_KEY];
+    const slipAll = slipRaw && typeof slipRaw === 'object' && !Array.isArray(slipRaw) ? (slipRaw as Record<string, PlacedParlay[]>) : {};
+    const sig = (f: string, dir: string, stat: string): string => `${String(f).toLowerCase()}|${String(dir).toUpperCase()}|${stat}`;
+    const byEvent = new Map<string, { at: number; wagers: ExpWagerIn[] }>();
+    for (const evKey of new Set([...Object.keys(placedAll), ...Object.keys(slipAll)])) {
+      const evDk = eventDedupeKey(evKey);
+      const wagers: ExpWagerIn[] = [];
+      let at = 0;
+      const inSlips = new Set<string>();
+      const slips = Array.isArray(slipAll[evKey]) ? slipAll[evKey]! : [];
+      for (const p of slips) {
+        if (!p || p.voidedAt || p.returned != null || !(p.legs || []).length) continue;
+        const oc = p.legs.map(l => l.stat === 'td_most' ? 'pending'
+          : resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result).outcome);
+        if (oc.includes('miss') || oc.every(o => o === 'hit')) continue;
+        for (const l of p.legs) inSlips.add(sig(l.fighter, l.dir, l.stat));
+        const books = [...new Set(p.legs.map(l => l.bookLabel).filter(Boolean))];
+        wagers.push({ id: p.id, kind: 'slip', book: books.join('/') || '—', stake: p.stake ?? null,
+          legs: p.legs.map(l => ({ fighter: l.fighter, opponent: l.opponent, dir: l.dir, stat: l.stat, pick: l.pick, label: `${prettyName(l.fighter)} ${l.statLabel} ${l.dir === 'OVER' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}` })) });
+        at = Math.max(at, p.placedAt || 0);
+      }
+      for (const [legKey, rec] of Object.entries(placedAll[evKey] || {})) {
+        if (!rec || rec.outcome) continue;
+        if (rec.stake == null && inSlips.has(sig(rec.name, rec.dir, rec.source))) continue;
+        const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, rec.dir === 'OVER' ? 'over' : 'under', rec.pick);
+        if (res.outcome !== 'pending') continue;
+        wagers.push({ id: `leg:${legKey}`, kind: 'straight', book: rec.bookLabel || '—', stake: rec.stake ?? null,
+          legs: [{ fighter: rec.name, opponent: rec.opponent, dir: rec.dir, stat: rec.source, pick: rec.pick, label: `${prettyName(rec.name)} ${rec.statLabel} ${rec.dir === 'OVER' ? '▲' : '▼'}${rec.line != null ? ` ${rec.line}` : ''}` }] });
+        at = Math.max(at, rec.placedAt || 0);
+      }
+      if (wagers.length) byEvent.set(evKey, { at, wagers });
+    }
+    const pick = [...byEvent.entries()].sort((a, b) => b[1].at - a[1].at)[0];
+    if (!pick) return { html: '<div class="inline-empty-msg" style="font-size:10px">No open bets right now. Once you place bets for a card, this shows what each fight has to do for them to cash.</div>', summary: 'no open bets' };
+    const [evKey, { wagers }] = pick;
+    const rep = buildExposure(wagers);
+    const q = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const nm = (k: string): string => prettyName(k);
+    const sur = (k: string): string => surnameOf(prettyName(k));
+    const money = (s: ExpSide): string => s.dollars > 0 ? `$${Math.round(s.dollars)}` : (s.unpriced ? '$?' : '—');
+    const idLabel = new Map(wagers.map(w => [w.id, `${w.kind === 'slip' ? `${w.legs.length}-leg slip` : 'straight'} (${w.book})${w.stake != null ? ` $${w.stake}` : ''}`]));
+    const tip = (s: ExpSide, what: string): string => s.wagers.length
+      ? q(`${s.wagers.length} open bet${s.wagers.length === 1 ? '' : 's'} need ${what}${s.dollars > 0 ? `, $${Math.round(s.dollars)} staked` : ''}${s.unpriced ? ` (${s.unpriced} with no stake recorded)` : ''}: ${[...new Set(s.legs)].join(', ')}.`)
+      : q(`No open bet needs ${what}.`);
+    // A two-sided meter: each side's share of the stake this fight's needs carry.
+    const pair = (lab: string, l: ExpSide, lName: string, lWhat: string, r: ExpSide, rName: string, rWhat: string): string => {
+      if (!l.wagers.length && !r.wagers.length) return '';
+      const wl = l.dollars + l.unpriced, wr = r.dollars + r.unpriced;
+      const lw = l.dollars || r.dollars ? l.dollars : wl, rw = l.dollars || r.dollars ? r.dollars : wr;
+      const tot = lw + rw || 1;
+      const both = l.wagers.length && r.wagers.length;
+      return `<div class="cxp-axis"><span class="cxp-ax">${lab}</span>
+        <span class="cxp-side cxp-l${lw >= rw && lw ? ' lead' : ''}" title="${tip(l, lWhat)}"><b>${lName}</b><i>${money(l)}</i></span>
+        <span class="cxp-bar${both ? ' both' : ''}"><i class="cxp-fl${lw >= rw && lw ? ' lead' : ''}" style="width:${Math.round((lw / tot) * 100)}%"></i><i class="cxp-fr${rw > lw ? ' lead' : ''}" style="width:${Math.round((rw / tot) * 100)}%"></i></span>
+        <span class="cxp-side cxp-r${rw > lw ? ' lead' : ''}" title="${tip(r, rWhat)}"><i>${money(r)}</i><b>${rName}</b></span></div>`;
+    };
+    const hedgedFights = new Set(rep.selfHedged.map(h => h.fight));
+    const rows = rep.fights.filter(f => f.long.wagers.length || f.short.wagers.length || f.winA.wagers.length || f.winB.wagers.length).map(f => {
+      const share = rep.dollars ? Math.round((f.dollars / rep.dollars) * 100) : 0;
+      return `<div class="cxp-fight${hedgedFights.has(f.key) ? ' self' : ''}">
+        <div class="cxp-head"><span class="cxp-name">${nm(f.a)} <em>vs</em> ${nm(f.b)}</span>
+          <span class="cxp-meta" title="${q(`${f.wagers} open bet${f.wagers === 1 ? '' : 's'} touch this fight${f.dollars ? `, $${Math.round(f.dollars)} staked in all (${share}% of the card's open money; a slip counts its whole stake on every fight it touches)` : ''}.`)}">${f.wagers} BET${f.wagers === 1 ? '' : 'S'}${f.dollars ? ` · $${Math.round(f.dollars)} · ${share}%` : ''}</span></div>
+        ${pair('LENGTH', f.long, 'GOES LONG', 'this fight to go long', f.short, 'ENDS EARLY', 'this fight to end early')}
+        ${pair('WINNER', f.winA, sur(f.a), `${nm(f.a)} to win`, f.winB, sur(f.b), `${nm(f.b)} to win`)}
+      </div>`;
+    }).join('');
+    const fightName = (k: string): string => { const [a, b] = k.split('|'); return `${sur(a || '')} vs ${sur(b || '')}`; };
+    const flags: string[] = [];
+    if (rep.top && rep.top.share >= 0.4 && rep.wagers > 1) {
+      const t = rep.top;
+      const what = t.axis === 'length' ? `${fightName(t.fight)} ${t.side === 'long' ? 'going long' : 'ending early'}` : `${sur(t.side)} winning`;
+      flags.push(`<span class="cxp-flag hot" title="${q(`$${Math.round(t.dollars)} of the card's $${Math.round(rep.dollars)} open money needs ${what}. If that goes the other way, all of it goes together.`)}">◉ ${Math.round(t.share * 100)}% NEEDS ${q(what.toUpperCase())}</span>`);
+    }
+    for (const h of rep.selfHedged) flags.push(`<span class="cxp-flag self" title="${q(`${idLabel.get(h.id) || 'A slip'} needs ${fightName(h.fight)} to ${h.axis === 'length' ? 'go long and end early' : 'be won by both fighters'} at once, so at least one of its legs is very likely dead before the fight starts.`)}">⚠ FIGHTS ITSELF · ${q(fightName(h.fight))}</span>`);
+    for (const g of rep.sameBet) {
+      const what = g.needs.map(n => n.axis === 'length' ? `${fightName(n.fight)} ${n.side === 'long' ? 'long' : 'early'}` : `${sur(n.side)} wins`).join(' + ');
+      flags.push(`<span class="cxp-flag same" title="${q(`${g.ids.length} open bets need exactly the same outcomes (${what}), even though the legs differ: ${g.ids.map(id => idLabel.get(id) || id).join('; ')}. They cash or bust together, so treat them as one bet.`)}">⧉ SAME BET ×${g.ids.length} · ${q(what)}</span>`);
+    }
+    const head = `<div class="cxp-top"><span class="cxp-card">${q(evKey.toUpperCase())}</span>
+      <span class="cxp-stat"><b>${rep.wagers}</b> open bet${rep.wagers === 1 ? '' : 's'}</span>
+      ${rep.dollars ? `<span class="cxp-stat"><b>$${Math.round(rep.dollars)}</b> at risk</span>` : ''}
+      ${rep.unpriced ? `<span class="cxp-stat" title="Bets with no stake recorded are counted but carry no dollars. Add the stake in the ledger to price them.">${rep.unpriced} no stake</span>` : ''}</div>`;
+    return {
+      html: `<div class="cxp">${head}${flags.length ? `<div class="cxp-flags">${flags.join('')}</div>` : ''}<div class="cxp-fights">${rows || '<div class="inline-empty-msg" style="font-size:10px">None of the open bets say anything about how a fight ends (KD and R1 SS legs only).</div>'}</div></div>`,
+      summary: `<span style="font-size:10px;color:var(--text-muted)">${rep.wagers} open bet${rep.wagers === 1 ? '' : 's'}${rep.dollars ? ` · $${Math.round(rep.dollars)}` : ''} · what each fight has to do</span>`,
+    };
+  })();
+
   __lap('bankroll');
   // ── Per-event breakdown ────────────────────────────────────────────────
   // key = dedup key, value includes display name, date, and counts
@@ -26263,6 +26361,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${(() => { const sc = sameFightScorecardHtml(parlayLedgerData.sfGrades); return cSec('same-fight-score', '', '', 'Same-Fight Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${sc.n} settled same-fight groups · deck rule vs 🎲 engine</span>`, sc.html, 'margin-bottom:12px'); })()}
     ${cSec('engine-backtest', '', '', 'Engine Backtest', `<span style="font-size:10px;color:var(--text-muted)">the 🎲 Probability Engine replayed on settled lines</span>`, `<div class="bt-host">${engineBacktestHtml(_btReport)}</div>`, 'margin-bottom:12px')}
     ${cSec('miss-autopsy', '', '', 'Miss Autopsy', `<span style="font-size:10px;color:var(--text-muted)">${autopsyHtml.n} misses · why each one missed</span>`, autopsyHtml.html, 'margin-bottom:12px')}
+    ${cSec('card-exposure', '', '', 'Card Exposure', cardExposure.summary, cardExposure.html, 'margin-bottom:12px')}
     ${cSec('placed-ledger', '', '', 'My Placed Ledger', placedLedgerSummary, placedLedgerData.html, 'margin-bottom:12px')}
     ${cSec('parlay-ledger', '', '', 'My Parlay Ledger', parlayLedgerSummary, parlayLedgerData.html, 'margin-bottom:12px')}
     ${cSec('bankroll', '', '', 'Bankroll', bankrollData.summary, bankrollData.html, 'margin-bottom:12px')}

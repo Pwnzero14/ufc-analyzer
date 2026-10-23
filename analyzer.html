@@ -51159,6 +51159,46 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
   .fn-legs { padding-left: 0; }
   .fn-leg { flex-wrap: wrap; row-gap: 2px; }
 }
+/* GLOW-UP 562 — Card Exposure. Report Card look: faint grid, glass fight rows
+   with a lit top edge, two-sided segmented meter per axis. Gold marks the side
+   most of the money needs, chrome blue the other; no green/red (not over/under). */
+.cxp { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 2px;
+  background-image: linear-gradient(rgba(86,195,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(86,195,255,.035) 1px, transparent 1px);
+  background-size: 22px 22px; }
+.cxp-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text2); }
+.cxp-card { font-family: 'Chakra Petch', 'Orbitron', sans-serif; font-weight: 700; letter-spacing: .12em; color: var(--gold); text-shadow: 0 0 10px rgba(248,198,74,.35); }
+.cxp-stat b { color: var(--text); font-weight: 700; }
+.cxp-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.cxp-flag { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 4px;
+  color: var(--blue); background: rgba(86,195,255,.08); box-shadow: inset 0 0 0 1px rgba(86,195,255,.28); cursor: help; }
+.cxp-flag.hot, .cxp-flag.self { color: var(--gold); background: rgba(248,198,74,.09); box-shadow: inset 0 0 0 1px rgba(248,198,74,.45), 0 0 10px rgba(248,198,74,.15); }
+.cxp-fights { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; }
+.cxp-fight { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 9px 12px 10px; border-radius: 8px;
+  background: linear-gradient(180deg, rgba(27,36,57,.72), rgba(13,18,33,.72)); box-shadow: inset 0 0 0 1px rgba(86,195,255,.13); }
+.cxp-fight::before { content: ""; position: absolute; left: 10px; right: 10px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(86,195,255,.75), transparent); }
+.cxp-fight.self { box-shadow: inset 0 0 0 1px rgba(248,198,74,.4); }
+.cxp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cxp-name { font-family: 'Chakra Petch', 'Orbitron', sans-serif; font-weight: 700; font-size: 12.5px; color: var(--text); letter-spacing: .02em; }
+.cxp-name em { font-style: normal; color: var(--text3); font-weight: 500; padding: 0 2px; }
+.cxp-meta { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text2); white-space: nowrap; cursor: help; }
+.cxp-axis { display: grid; grid-template-columns: 52px minmax(0,1fr) 84px minmax(0,1fr); align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 10px; }
+.cxp-ax { color: var(--text3); letter-spacing: .1em; font-weight: 700; }
+.cxp-side { display: flex; align-items: baseline; gap: 5px; min-width: 0; color: var(--text2); cursor: help; }
+.cxp-side b { font-weight: 700; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cxp-side i { font-style: normal; color: var(--text); }
+.cxp-l { justify-content: flex-end; text-align: right; }
+.cxp-side.lead b { color: var(--gold); }
+.cxp-bar { display: flex; height: 7px; gap: 2px; border-radius: 2px; background: rgba(86,195,255,.10);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
+.cxp-bar i { display: block; height: 100%; }
+.cxp-fl { background: var(--blue); }
+.cxp-fr { background: var(--blue); margin-left: auto; }
+.cxp-bar i.lead { background: var(--gold); box-shadow: 0 0 6px rgba(248,198,74,.55); }
+.cxp-bar.both { background: rgba(248,198,74,.12); }
+@media (max-width: 520px) {
+  .cxp-fights { grid-template-columns: 1fr; }
+  .cxp-axis { grid-template-columns: 46px minmax(0,1fr) 56px minmax(0,1fr); }
+}
 </style>
 </head>
 <body>
