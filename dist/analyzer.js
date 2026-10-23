@@ -8,6 +8,7 @@ import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutco
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
+import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
@@ -2264,6 +2265,51 @@ function ssStackBadgeHtml(f) {
     const opp = s.a.f === f ? s.b.f : s.a.f;
     const rec = s.rank === 1 ? SS_STACK_STATS.r1 : s.rank === 2 ? SS_STACK_STATS.r2 : SS_STACK_STATS.r3;
     return `<span class="style-matchup-chip ssk-chip${s.rank === 1 ? ' strong' : ''}" title="SS stack #${s.rank} on this card: ${prettyName(f.name)} and ${prettyName(opp.name)} both over their SS lines. On your past full cards the #${s.rank} stack hit ${rec} (any fight ${SS_STACK_STATS.base}). Listed under Best Picks.">⇈ SS STACK #${s.rank}</span>`;
+}
+// GLOW-UP 564 — OFF FORECAST chip. Generate Predictions stores where DK should
+// open SS and TD (services/line-forecast.ts); a book posted 15%+ above that went
+// under 69% on SS and 75% on TD on past cards. Only books that take the under are
+// named. Display only: no lean, confidence or price reads it.
+let _forecastMemo = null;
+function forecastPredOf(f) {
+    const now = Date.now();
+    const ev = currentPredictionEvent();
+    if (!_forecastMemo || now - _forecastMemo.at > 1000 || _forecastMemo.ev !== ev) {
+        const byName = new Map();
+        for (const p of ev?.predictions || [])
+            if (p.forecast)
+                byName.set((normalizeName(p.fighter) || p.fighter).toLowerCase(), p);
+        _forecastMemo = { at: now, ev, byName };
+    }
+    return _forecastMemo.byName.get((normalizeName(f.name) || f.name).toLowerCase()) ?? null;
+}
+function offForecastBadgeHtml(f) {
+    let pred = null;
+    try {
+        pred = forecastPredOf(f);
+    }
+    catch {
+        return '';
+    }
+    if (!pred?.forecast)
+        return '';
+    const abbr = (b) => BP_SLATE_BOOK_ABBR[b] || b.toUpperCase();
+    const chips = [];
+    for (const [src, stat, fc] of [['ss', 'SS', pred.forecast.ss], ['td', 'TD', pred.forecast.td]]) {
+        if (fc == null)
+            continue;
+        const hits = getSourceLineEntries(f, src)
+            .map(e => ({ ...e, gap: offForecastGap(e.value, fc) }))
+            .filter((e) => e.gap != null && sideOfferedOnBook(f, src, 'under', e.platform))
+            .sort((a, b) => b.gap - a.gap);
+        if (!hits.length)
+            continue;
+        const fit = FORECAST_FIT[stat];
+        const base = stat === 'SS' ? '59%' : '69%';
+        const books = hits.map(h => `${abbr(h.platform)} ${h.value} (+${Math.round(h.gap * 100)}%)`).join(', ');
+        chips.push(`<span class="style-matchup-chip ofc-chip" title="Where DK should open ${prettyName(f.name)}'s ${stat}: about ${fc}, from the price, the rounds and their UFC history. ${books} ${hits.length === 1 ? 'is' : 'are'} 15% or more above that. On ${fit.cards} past cards a line like this went under ${fit.offUnder} of ${fit.offN} (${Math.round((fit.offUnder / fit.offN) * 100)}%), against about ${base} for any ${stat} under. A check on the board, not a pick: the lean and confidence don't use it.">▼ OFF FORECAST ${stat} <b>+${Math.round(hits[0].gap * 100)}%</b></span>`);
+    }
+    return chips.join('');
 }
 function ssStacksHtml(fighters, bets = new Map()) {
     let list = [];
@@ -20263,6 +20309,34 @@ async function generatePredictions(container) {
         // the anchor above. Only fires when the fighter has no history at all (SS / R1 SS).
         p1 = PropLinePredictorService.applyDebutMoneylineSplit(p1, ml1, !!(f1DB?.history?.length));
         p2 = PropLinePredictorService.applyDebutMoneylineSplit(p2, ml2, !!(f2DB?.history?.length));
+        // ── GLOW-UP 564 — where DK should open (services/line-forecast.ts) ─────────────
+        // Built from the pre-line number exactly as dev/replay_lines.js builds it, the
+        // number the forecaster was fit on: no market length, no learned trends, no
+        // anchor. Using the stored line instead would forecast from a number that has
+        // already been pulled toward the book.
+        try {
+            const iw = (ml) => PropLinePredictorService.impliedWinProb(ml);
+            const pwOf = (ml, oppMl) => ml == null ? null : oppMl != null ? iw(ml) / (iw(ml) + iw(oppMl)) : iw(ml);
+            let q1 = PropLinePredictorService.predictFighter(pair.f1, pair.f2, f1DB, f2DB, rounds, weights, null, pair.weightClass, f1Book, null, null);
+            let q2 = PropLinePredictorService.predictFighter(pair.f2, pair.f1, f2DB, f1DB, rounds, weights, null, pair.weightClass, f2Book, null, null);
+            q1 = PropLinePredictorService.applyMoneylineShade(q1, ml1, ml2, f1DB?.history?.length ?? 0);
+            q2 = PropLinePredictorService.applyMoneylineShade(q2, ml2, ml1, f2DB?.history?.length ?? 0);
+            for (const [q, name, ml, oppMl] of [[q1, pair.f1, ml1, ml2], [q2, pair.f2, ml2, ml1]]) {
+                q.ss = PropLinePredictorService.applyBookPrior(q.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS');
+                q.td = PropLinePredictorService.applyBookPrior(q.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
+                const shaped = PropLinePredictorService.applyStrikeShape(q, ml, oppMl, rounds);
+                q.ss = shaped.ss;
+            }
+            q1 = PropLinePredictorService.applyDebutMoneylineSplit(q1, ml1, !!(f1DB?.history?.length));
+            q2 = PropLinePredictorService.applyDebutMoneylineSplit(q2, ml2, !!(f2DB?.history?.length));
+            for (const [p, q, db, ml, oppMl] of [[p1, q1, f1DB, ml1, ml2], [p2, q2, f2DB, ml2, ml1]]) {
+                const hist = db?.history?.length ?? 0, pw = pwOf(ml, oppMl);
+                p.forecast = { ss: lineForecast('SS', q.ss.line, pw, rounds, hist), td: lineForecast('TD', q.td.line, pw, rounds, hist) };
+            }
+        }
+        catch (e) {
+            debugLog('Line forecast skipped: ' + String(e));
+        }
         predictions.push(p1, p2);
     }
     // ── MODEL v41 · calibrate to what books actually post ───────────────────────
@@ -35924,7 +35998,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${offForecastBadgeHtml(f)}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
