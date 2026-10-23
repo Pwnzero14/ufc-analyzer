@@ -478,7 +478,7 @@ function applyBpChrome(): void {
 // there is no pinned chrome at all and the value is 0 — the followers then pin
 // to the viewport edge, which is what that breakpoint wants.
 //
-// GLOW-UP 568 — the two numbers live on the followers, not on <html>. A custom
+// GLOW-UP 565 — the two numbers live on the followers, not on <html>. A custom
 // property set on the root is inherited by every element, so each change
 // restyled the whole page (~8,800 elements, 150-200 ms on the board), and the
 // bar and the header row change height on most tab switches: two full-page
@@ -513,7 +513,7 @@ function publishChromeHeight(): void {
   _chromeVarsSheet.textContent = `${CHROME_VAR_READERS} { --chrome-h: ${h}px; --fhr-h: ${fh}px; }`;
 }
 
-// GLOW-UP 568 — which view the board holds, as classes, instead of
+// GLOW-UP 565 — which view the board holds, as classes, instead of
 // `body:has(#cardContainer > …)` and `#cardContainer:has(> …)` in the CSS. With
 // <body> and the container as :has() anchors, Chrome re-checked them on every
 // row it inserted and each time restyled ~2,900 elements across the page (every
@@ -35602,7 +35602,7 @@ function saveLastPlace(): void {
 }
 function saveLastPlaceSoon(): void {
   if (_lastPlaceTimer) clearTimeout(_lastPlaceTimer);
-  // GLOW-UP 568 — reading the place measures the page, which forced a restyle of
+  // GLOW-UP 565 — reading the place measures the page, which forced a restyle of
   // whatever the last click or scroll left pending (40-130 ms, right while the
   // new tab was still settling). Wait for an idle moment, when there is none.
   _lastPlaceTimer = setTimeout(() => {
@@ -44109,7 +44109,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --animation-duration, which no rule reads — a frame callback every 16ms
   // with no reader. The function stays for a future real use.
   void monitorPerformance;
-  watchCardKids(); // 568
+  watchCardKids(); // 565
   // GLOW-UP 309o — start measuring the control bar so the sticky stack below it
   // keys off its REAL height rather than a hardcoded copy of it.
   watchChromeHeight();

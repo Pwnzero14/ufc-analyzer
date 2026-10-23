@@ -16,7 +16,7 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '568', date: '2026-10-23', title: 'Snappier clicking around',
+    id: '565', date: '2026-10-23', title: 'Snappier clicking around',
     text: 'Switching tabs and opening fights is quicker. Each tab switch used to restyle the whole page three to five times over, and every row it drew set off another restyle across the page; now it restyles once. Nothing you can see looks different.',
   },
   {
