@@ -47,7 +47,7 @@ export const OUTCOME_KINDS = [
     { key: 'sdec', label: 'S/M-DEC', says: () => 'wins by split or majority decision' },
     { key: 'rnd', label: 'ROUND', says: p => `wins in ${pickText(p)}`, picks: [...ROUND_ONE, ['D', 'Decision']] },
     { key: 'altrnd', label: 'ALT ROUND', says: p => `wins in ${pickText(p)}`,
-        picks: [['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'], ['3,D', 'R3 or DEC'], ['5,D', 'R5 or DEC'], ['1,2,3', 'R1-R3']] },
+        picks: [['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'], ['3,D', 'R3 or DEC'], ['5,D', 'R5 or DEC'], ['4,5,D', 'R4, R5 or DEC'], ['1,2,3', 'R1-R3']] },
     { key: 'kornd', label: 'KO + RND', says: p => `wins by KO/TKO in ${pickText(p)}`, picks: ROUND_SETS },
     { key: 'subrnd', label: 'SUB + RND', says: p => `wins by submission in ${pickText(p)}`, picks: ROUND_SETS },
     { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
