@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '566', date: '2026-10-23', title: 'Live pace in the fight night tracker',
+        text: 'On card night your laptop now reads the round stats UFCStats posts while a fight is still going (round 1 shows up during round 2) for the fight on now and the next one, if you hold a leg on them. Those are the official counts, so a recount can\'t fool it. Each leg on that fight gets a gold LIVE chip. After round 1, an SS leg shows its count and the chance it lands: on your past cards it was right 89% of the time when it said 80% or more, or 20% or less. A leg already past its line on the official count shows ✓ or ✗ straight away, and a leg down to 25% or less gets a HEDGE? tag. Grading still waits for the result.',
+        where: 'Top bar on card day: 📺 FIGHT NIGHT', open: '#fightNightBtn',
+    },
+    {
         id: '564', date: '2026-10-23', title: 'OFF FORECAST chip',
         text: 'Generate Predictions now also works out where DraftKings should open each fighter\'s SS and TD lines, from the price, the rounds and how much UFC history they have. When a book posts a line 15% or more above that, the fighter\'s row gets a gold ▼ OFF FORECAST chip. On your past cards lines like that went under 69% of the time on SS and 75% on TD. Hover it to see the forecast and which books are high. It is a check on the board: the leans don\'t use it. Run Generate Predictions once after updating so the forecasts exist.',
         where: 'Fighter rows on the board, next to the other chips',
