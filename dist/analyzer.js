@@ -303,7 +303,7 @@ function applyBpChrome() {
 // restyles per click. The rule below names only the elements that read them,
 // so a change restyles those few. Add a selector here if a new rule reads
 // --chrome-h or --fhr-h.
-const CHROME_VAR_READERS = '.fighter-header-row, .data-subnav, .parlay-pool-head-sticky, .parlay-builder, .fight-spine-filled, .lean-cmd-header';
+const CHROME_VAR_READERS = '.fighter-header-row, .data-subnav, .parlay-pool-head-sticky, .parlay-builder, .fight-spine-filled, .lean-cmd-header, .fight-hub';
 let _chromeH = 0;
 let _fhrH = 0;
 let _chromeVarsSheet = null;
@@ -32766,6 +32766,7 @@ function _renderFightersImpl() {
             rowA.classList.add('fight-pair-fighter-a');
             rowB.classList.add('fight-pair-fighter-b');
             pair.appendChild(rowA);
+            pair.appendChild(buildFightHub(a.name, b.name, pair)); // 572
             if (hasSpine) {
                 pair.appendChild(buildFightSpine(fight));
             }
@@ -36401,7 +36402,8 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         const rest = i > 0 ? verdict.slice(i + 3) : '';
         return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}</div>`;
     };
-    const lpPanel = (state) => `detail-panel lean-panel lp-${state}`;
+    // GLOW-UP 572 — data-fk names the fight tab(s) a lean panel belongs to.
+    const lpPanel = (state, fk = '') => `detail-panel lean-panel lp-${state}"${fk ? ` data-fk="${fk}` : ''}`;
     // The model's confidence drawn as a meter along the panel's top edge; the
     // stylesheet reads it from --lp-conf. Passes carry none.
     const lpConf = (on, conf) => on && conf != null ? ` style="--lp-conf:${Math.max(0, Math.min(100, conf))}"` : '';
@@ -36434,7 +36436,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         const dir = mlean && mlean.lean === 'over' ? 'over' : null;
         const label = kind === 'ko' ? 'KO' : 'SUB';
         const full = kind === 'ko' ? 'Knockouts' : 'Submissions';
-        return `<div class="${lpPanel(dir ? 'over' : 'none')}"${lpConf(!!dir, mlean?.conf)}>${lpFx}
+        return `<div class="${lpPanel(dir ? 'over' : 'none', 'kd')}"${lpConf(!!dir, mlean?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">${label} ${mlean ? 'Lean' : 'Line'}</span>${lpDir(dir, mlean?.conf, !!mlean)}${lpBooks([['P6', line]])}${mult != null ? ` <span class="mov-mult${mult >= 1 ? ' boost' : ''}" title="Pick6's per-pick multiplier — the price of this prop">${mult}x</span>` : assumed ? ` <span class="mov-mult" title="Pick6 posts every fighter at 0.5 on the ${full} tab; the multiplier was not captured on the last fetch, so the price is unknown here — check it on the card before entering.">0.5 assumed · price ?</span>` : ''}${buildBookPlacementControl(f, kind, dir)}</div>
           <div class="ctrl-overonly-note" title="Pick6 posts ${full} More-only. The OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; there is no under side to take.">↑ More-only — the OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; the confidence shown is the model's chance of that exact outcome, read against the multiplier.</div>
           ${mlean ? buildLeanFactorBlock(mlean.reasons, mlean.lean) : ''}
@@ -36442,7 +36444,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         </div>`;
     };
     const kdPanel = (f.lean_kd || f.line_pp_kd != null)
-        ? `<div class="${lpPanel(kdStandard && kdDir ? kdDir : 'none')}"${lpConf(kdStandard && !!kdDir, f.lean_kd?.conf)}>${lpFx}
+        ? `<div class="${lpPanel(kdStandard && kdDir ? kdDir : 'none', 'kd')}"${lpConf(kdStandard && !!kdDir, f.lean_kd?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">KD ${f.lean_kd ? 'Lean' : 'Lines'}</span>${lpDir(kdDir, f.lean_kd?.conf, !!f.lean_kd)}${lpBooks([['PP', f.line_pp_kd]])}${kdStandard && kdDir ? buildPlacementChip(f, 'kd', kdDir) : ''}${buildSidePicker(f, 'kd', kdDir)}</div>
           ${kdStandard
             ? ''
@@ -36462,11 +36464,11 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         // some other stat, fantasy points had no home in the panel stack and no way to
         // be queued from either side. Minimal by design: per-book FP lines plus a side
         // picker, no factor block — the FP rationale is already the row's main verdict.
-        (f.line_p6 != null || f.line_ud != null || f.line_pp != null || f.line_betr != null) ? `<div class="${lpPanel(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under') ? lean.lean : 'none')} lp-fp"${lpConf(!!(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under')), lean?.conf)}>${lpFx}
+        (f.line_p6 != null || f.line_ud != null || f.line_pp != null || f.line_betr != null) ? `<div class="${lpPanel(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under') ? lean.lean : 'none')} lp-fp" data-fk="fp"${lpConf(!!(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under')), lean?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">FP Lines</span>${buildFpBookPickers(f, lean && lean._source === 'fp' ? lean.lean : null)}</div>
           ${historyReadHtml(f, 'fp', leanForStat(f, 'fp'))}
         </div>` : '',
-        (f.lean_ss || ssHasLine) ? `<div class="${lpPanel(ssDir ?? 'none')}"${lpConf(!!ssDir, f.lean_ss?.conf)}>${lpFx}
+        (f.lean_ss || ssHasLine) ? `<div class="${lpPanel(ssDir ?? 'none', 'ss')}"${lpConf(!!ssDir, f.lean_ss?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">SS ${f.lean_ss ? 'Lean' : 'Lines'}</span>${lpDir(ssDir, f.lean_ss?.conf, !!f.lean_ss)}${lpBooks([['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]])}${buildBookPlacementControl(f, 'ss', ssDir)}</div>
           ${f.lean_ss ? buildLeanFactorBlock(f.lean_ss.reasons, f.lean_ss.lean) : ''}
           ${historyReadHtml(f, 'ss', f.lean_ss)}
@@ -36483,14 +36485,14 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         // than an edge case: Lucas Fernando held an Underdog R1 SS 16.5 that had
         // already been bet, with nothing on the card to track it against.
         // FP gates on lines and KD gates on `lean || line` — R1 SS now matches.
-        (f.lean_ss_r1 || r1HasLine) ? `<div class="${lpPanel(r1Dir ?? 'none')}"${lpConf(!!r1Dir, f.lean_ss_r1?.conf)}>${lpFx}
+        (f.lean_ss_r1 || r1HasLine) ? `<div class="${lpPanel(r1Dir ?? 'none', 'ss')}"${lpConf(!!r1Dir, f.lean_ss_r1?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">R1 SS ${f.lean_ss_r1 ? 'Lean' : 'Lines'}</span>${lpDir(r1Dir, f.lean_ss_r1?.conf, !!f.lean_ss_r1)}${lpBooks([['PP', f.line_pp_ss_r1], ['UD', f.line_ud_ss_r1], ['DK', f.line_dk_ss_r1]])}${buildBookPlacementControl(f, 'ss_r1', r1Dir)}</div>
           ${f.lean_ss_r1 ? buildLeanFactorBlock(f.lean_ss_r1.reasons, f.lean_ss_r1.lean) : ''}
           ${f.lean_ss_r1
             ? lpVerdict(f.lean_ss_r1.lean, f.lean_ss_r1.verdict)
             : '<div class="ctrl-noplay">No round-one read — the model needs round-one history this fighter does not have, so it takes no side. The line is live and either side can still be queued.</div>'}
         </div>` : '',
-        (f.lean_td || tdHasLine) ? `<div class="${lpPanel(tdDir ?? 'none')}"${lpConf(!!tdDir, f.lean_td?.conf)}>${lpFx}
+        (f.lean_td || tdHasLine) ? `<div class="${lpPanel(tdDir ?? 'none', 'td')}"${lpConf(!!tdDir, f.lean_td?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">TD ${f.lean_td ? 'Lean' : 'Lines'}</span>${lpDir(tdDir, f.lean_td?.conf, !!f.lean_td)}${lpBooks([['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]])}${buildBookPlacementControl(f, 'td', tdDir)}</div>
           ${f.lean_td ? buildLeanFactorBlock(f.lean_td.reasons, f.lean_td.lean) : ''}
           ${historyReadHtml(f, 'td', f.lean_td)}
@@ -36498,7 +36500,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
             ? lpVerdict(f.lean_td.lean, f.lean_td.verdict)
             : noReadNote('takedown')}
         </div>` : '',
-        (f.lean_ft || ftHasLine) ? `<div class="${lpPanel(ftDir ?? 'none')}"${lpConf(!!ftDir, f.lean_ft?.conf)}>${lpFx}
+        (f.lean_ft || ftHasLine) ? `<div class="${lpPanel(ftDir ?? 'none', 'ft')}"${lpConf(!!ftDir, f.lean_ft?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">FT ${f.lean_ft ? 'Lean' : 'Lines'}</span>${lpDir(ftDir, f.lean_ft?.conf, !!f.lean_ft)}${lpBooks([['P6', f.line_p6_ft], ['UD', f.line_ud_ft], ['PP', f.line_pp_ft], ['BT', f.line_betr_ft], ['DK', f.line_dk_ft]])}${buildBookPlacementControl(f, 'ft', ftDir)}</div>
           ${f.lean_ft ? buildLeanFactorBlock(f.lean_ft.reasons, f.lean_ft.lean) : ''}
           ${historyReadHtml(f, 'ft', f.lean_ft)}
@@ -36510,7 +36512,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         // lean panel, so its verdict was computed and never shown. The over-only rule
         // is stated ON the panel rather than left implicit: when the model lands on
         // UNDER, the honest answer is "no play", not a pick you can't enter.
-        (f.lean_ctrl || ctrlHasLine) ? `<div class="${lpPanel(ctrlDir === 'over' ? 'over' : 'none')}"${lpConf(ctrlDir === 'over', f.lean_ctrl?.conf)}>${lpFx}
+        (f.lean_ctrl || ctrlHasLine) ? `<div class="${lpPanel(ctrlDir === 'over' ? 'over' : 'none', 'ctrl')}"${lpConf(ctrlDir === 'over', f.lean_ctrl?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">CTRL ${f.lean_ctrl ? 'Lean' : 'Lines'}</span>${ctrlDir === 'under' ? `<span class="lp-dir none" title="The model leans UNDER, but the under side is not offered, so there is no play">▼ UNDER · NO PLAY</span>` : lpDir(ctrlDir === 'over' ? 'over' : null, f.lean_ctrl?.conf, !!f.lean_ctrl)}${lpBooks([['P6', f.line_p6_ctrl], ['UD', f.line_ud_ctrl], ['PP', f.line_pp_ctrl], ['BT', f.line_betr_ctrl], ['DK', f.line_dk_ctrl]])}${buildBookPlacementControl(f, 'ctrl', ctrlDir)}</div>
           <div class="ctrl-overonly-note" title="Control-time props are More-only in practice — Pick6 is the primary CTRL book and posts no Less button, and no other book reliably offers the under. So CTRL contributes OVER picks to the board and nothing else; an under lean is information, not a play.">⚠ OVER-ONLY market — the under side isn't offered, so only an OVER can become a pick.</div>
           ${f.lean_ctrl ? buildLeanFactorBlock(f.lean_ctrl.reasons, f.lean_ctrl.lean) : ''}
@@ -37241,15 +37243,90 @@ function restoreLastPlace() {
 function boardFightPairs() {
     return Array.from(document.querySelectorAll('#cardContainer > .fight-pair'));
 }
+// ── GLOW-UP 572 · Fight Hub: one stat at a time ────────────────────────────
+// An open fight ran about 10,500px on the laptop (12 screens): the leans, the
+// engine, nine stat histories, the trend timeline and the models, every one
+// stacked. A bar pinned to the top of the open fight names the two fighters,
+// steps along the card and switches the fight between tabs: ALL (as before),
+// LEANS, one stat (its lean panels and its histories), TRENDS or MODELS. The
+// panels are the same; a tab only hides the ones it isn't about (CSS keyed on
+// the pair's data-ftab). The tab you pick stays picked for every fight.
+const FIGHT_TABS = [
+    ['all', 'ALL'], ['leans', 'LEANS'], ['fp', 'FP'], ['ss', 'SS'], ['td', 'TD'], ['ctrl', 'CTRL'],
+    ['ft', 'FT'], ['kd', 'KD'], ['trends', 'TRENDS'], ['models', 'MODELS'],
+];
+const FIGHT_TAB_KEY = 'ufc_fight_tab_v1';
+let _fightTab = (() => {
+    try {
+        const t = localStorage.getItem(FIGHT_TAB_KEY) || 'all';
+        return FIGHT_TABS.some(([k]) => k === t) ? t : 'all';
+    }
+    catch {
+        return 'all';
+    }
+})();
+function buildFightHub(nameA, nameB, pair) {
+    const hub = document.createElement('div');
+    hub.className = 'fight-hub';
+    const surname = (n) => { const p = prettyName(n).split(/\s+/); return p[p.length - 1] || n; };
+    hub.innerHTML = `<button class="fgh-step fhub-step" data-step="-1" type="button" title="Previous fight (←)">‹</button>`
+        + `<div class="fhub-names" title="${prettyName(nameA)} vs ${prettyName(nameB)}"><b>${surname(nameA)}</b><i>vs</i><b>${surname(nameB)}</b></div>`
+        + `<div class="fhub-tabs" role="tablist">${FIGHT_TABS.map(([k, label]) => `<button type="button" role="tab" data-ftab="${k}">${label}</button>`).join('')}</div>`
+        + `<span class="fgh-pos fhub-pos"></span>`
+        + `<button class="fgh-step fhub-step" data-step="1" type="button" title="Next fight (→)">›</button>`;
+    hub.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const t = ev.target;
+        const step = t.closest('.fgh-step');
+        if (step) {
+            stepFight(pair, step.dataset['step'] === '-1' ? -1 : 1);
+            return;
+        }
+        const tab = t.closest('[data-ftab]');
+        if (tab)
+            setFightTab(tab.dataset['ftab'] || 'all', pair);
+    });
+    return hub;
+}
+function setFightTab(tab, from) {
+    _fightTab = tab;
+    try {
+        localStorage.setItem(FIGHT_TAB_KEY, tab);
+    }
+    catch { /* private mode */ }
+    for (const p of boardFightPairs())
+        if (p.classList.contains('fp-open'))
+            applyFightTab(p);
+    // Stuck to the top part-way down the fight: start the new tab from its top.
+    const hub = from.querySelector(':scope > .fight-hub');
+    if (hub && from.getBoundingClientRect().top < 0) {
+        window.scrollTo({ top: Math.max(0, from.getBoundingClientRect().top + window.scrollY - (_chromeH + _fhrH + 4)), behavior: 'instant' });
+    }
+}
+function applyFightTab(pair) {
+    if (pair.dataset['ftab'] !== _fightTab)
+        pair.dataset['ftab'] = _fightTab;
+    pair.querySelectorAll(':scope > .fight-hub [data-ftab]').forEach((b) => {
+        const on = b.dataset['ftab'] === _fightTab;
+        if (b.classList.contains('on') !== on) {
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-selected', String(on));
+        }
+    });
+}
 /** Header above and foot below a fight show the steps while it is open. */
 function markFightOpen(pair) {
     const open = !!pair.querySelector(':scope > .fighter-row.expanded');
+    if (pair.classList.contains('fp-open') !== open)
+        pair.classList.toggle('fp-open', open); // 572
+    if (open)
+        applyFightTab(pair);
     const head = pair.previousElementSibling;
     const foot = pair.nextElementSibling;
     const pairs = open ? boardFightPairs() : [];
     const i = pairs.indexOf(pair);
-    for (const el of [head, foot]) {
-        if (!el || !el.matches('.fight-group-header, .fight-foot'))
+    for (const el of [head, foot, pair.querySelector(':scope > .fight-hub')]) {
+        if (!el || !el.matches('.fight-group-header, .fight-foot, .fight-hub'))
             continue;
         if (el.classList.contains('fgh-open') !== open)
             el.classList.toggle('fgh-open', open);

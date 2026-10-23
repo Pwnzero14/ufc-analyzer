@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '572', date: '2026-10-23', title: 'Fight Hub: tabs inside an open fight',
+    text: 'An open fight now has a bar across its top that stays in view while you scroll through it: the two fighters, ‹ and › to step to the fight before or after, and tabs for ALL · LEANS · FP · SS · TD · CTRL · FT · KD · TRENDS · MODELS. A tab shows only that part of the fight (SS shows the SS and round 1 leans and both fighters\' SS histories), so you don\'t scroll past 30 panels to reach one stat. ALL shows everything, as before. The tab you pick stays picked as you step from fight to fight and next time you open the analyzer. Closed fights look the same.',
+    where: 'Fight Board: open any fight',
+  },
+  {
     id: '570', date: '2026-10-23', title: 'Faster ways around the analyzer',
     text: 'An open fight now has ‹ PREV and NEXT › above and below it: one tap closes it, opens the next fight on the card and puts it at the top (← / → on the laptop, swipe sideways on the phone). Your bets have their own 🎟 My Bets tab: Card Exposure, both ledgers, Bankroll and your season breakdowns, without going through Archive (Archive still has them too). Press K (or 🔍 Search in the phone\'s Data sheet, or hold the Board tab) to find a fighter, a screen, an Archive section or an action like Add bet. The ⋯ More menu lists the card-week actions first and the upkeep ones under a divider. On the phone, Over and Under moved to chips at the top of the board, and the tab bar is now Board · Picks · Parlay · Bets · Live · Data, where Live opens the fight night tracker.',
     where: 'Tab row: 🎟 My Bets · press K to search', open: '[data-view="mybets"]',
