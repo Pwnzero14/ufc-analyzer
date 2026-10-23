@@ -7,7 +7,7 @@
 export const WHATS_NEW = [
     {
         id: '568', date: '2026-10-23', title: 'Snappier clicking around',
-        text: 'Switching tabs and opening fights is quicker. Each tab switch used to restyle the whole page three to five times over; now it does it once. Looping glows also pause while they are off screen and pick up again as you scroll to them, so an open fight no longer keeps the page busy. Nothing you can see looks different.',
+        text: 'Switching tabs and opening fights is quicker. Each tab switch used to restyle the whole page three to five times over, and every row it drew set off another restyle across the page; now it restyles once. Nothing you can see looks different.',
     },
     {
         id: '562', date: '2026-10-23', title: 'Card exposure map',
