@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '561', date: '2026-10-23', title: 'Fan intel on every fighter',
+    text: 'Fighter rows now carry the weekly study loop\'s read. A gold arc chip (↗ RISING, ▲ PEAK, → PLATEAU, ↘ FADING) gives Claude\'s read of where the fighter\'s career is heading, and blue tags come from the fighter encyclopedia (WRESTLER, KO POWER, SUB THREAT, CHIN?, GOES LONG, ENDS EARLY, 5R record, NEVER FINISHED, 3-SKID). A gold ⚑ CHECK chip means a playbook check disagrees with one of the fighter\'s leans. The leans don\'t change, and each check grades itself in the Archive\'s Challengers, including a new one for TD overs that run into a playbook check. Hover any chip to see why it\'s there. The study loop updates these every Thursday.',
+    where: 'Open a fight › chips under the fighter\'s name',
+  },
+  {
     id: '557b', date: '2026-10-23', title: 'Fight-result bets in Add bet',
     text: 'Add bet\'s stat list has a Fight result group: moneyline (ML), ITD, U-DEC and S/M-DEC wins, ROUND (exact round or decision), ALT ROUND (R1 or R2, R3 or DEC and the like), KO + RND and SUB + RND for method and round combos, GONE IN 60, and FIGHT U-DEC / FIGHT S/M-DEC for how the fight ends either way. Each takes ✓ YES or ✗ NO and a round list where it needs one. They grade on settle, in both ledgers and the fight night tracker. A round point spread (RND SPREAD) and OTHER, typed as the book words it, are graded by you: tap the leg\'s ○ in the ledger for ✓, again for ✗. Cards settled before this update have no result rows to grade from, so add these for upcoming cards.',
     where: 'More menu › ＋ Add bet › stat: Fight result', open: '#addBetBtn',

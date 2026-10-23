@@ -12,6 +12,7 @@ import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews,
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
+import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
@@ -21708,7 +21709,66 @@ const SHADOW_CHALLENGERS = [
             const leg = shadowLeanLeg(f, 'ss');
             return leg ? [{ stat: 'ss', ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
         } },
+    // 561. Round thirteen's TD checks. Each one sided with the model's TD unders 88-100%
+    // of the time on 6 cards, and its TD overs against a check went 0 of 2 fighters.
+    { id: 'td-check-under', tag: 'TD', title: 'TD overs against a playbook check → under',
+        what: 'A TD over is called under when the opponent stops 80%+ of takedowns, the line is 0.5, the fighter won by KO last time, or is back from a year out',
+        built: 79, builtNote: 'the model\'s TD unders hit 19 of 22 and its overs 4 of 10 over 6 cards; overs against one of these checks went 0 of 2',
+        calls: (f, opp) => {
+            const l = leanForStat(f, 'td');
+            if (!l || shadowSide(l) !== 'over')
+                return [];
+            const leg = shadowLeanLeg(f, 'td');
+            if (!leg || !tdUnderChecks(f, opp, leg.line).length)
+                return [];
+            return [{ stat: 'td', ...leg, side: 'under', live: 'over', conf: l.conf || 0 }];
+        } },
 ];
+/** 561 · Round thirteen's TD under checks that apply to a fighter at a line. */
+function tdUnderChecks(f, opp, line) {
+    const out = [];
+    const tdd = Number(opp?.db?.tdDef);
+    if (tdd >= 80)
+        out.push(`opponent stops ${Math.round(tdd)}% of takedowns`);
+    if (Math.abs(line - 0.5) < 1e-9)
+        out.push('the line is 0.5 (overs at 0.5 hit 25%)');
+    const last = f.db?.history?.[0];
+    if (last && String(last.result).toLowerCase() === 'win' && /KO|TKO/i.test(String(last.method || '')))
+        out.push('won by KO last time (TD over 20% after one)');
+    const c = comebackInfo(f.db?.history);
+    if (c && c.days >= 365)
+        out.push(`back from ${Math.round(c.days / 30.4)} months out`);
+    return out;
+}
+// ── 561 · PLAYBOOK CHECK CHIP ───────────────────────────────────────────────
+// The challengers built from the study loop's playbook checks, shown on the fighter
+// when one disagrees with a live lean, so the disagreement is seen while researching.
+// Display only: the lean keeps its side; each challenger grades itself in the Archive.
+const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under']);
+function playbookCheckChipHtml(f, opp) {
+    const lines = [];
+    for (const spec of SHADOW_CHALLENGERS) {
+        if (!PLAYBOOK_CHECK_IDS.has(spec.id))
+            continue;
+        let drafts = [];
+        try {
+            drafts = spec.calls(f, opp);
+        }
+        catch {
+            drafts = [];
+        }
+        for (const d of drafts) {
+            if (!d.live || d.live === d.side)
+                continue;
+            const why = spec.id === 'td-check-under' ? ` (${tdUnderChecks(f, opp, d.line).join('; ')})` : '';
+            lines.push(`${d.stat.toUpperCase()} ${d.line}: the lean says ${d.live.toUpperCase()}, the playbook says ${d.side.toUpperCase()}. ${spec.title}${why}. ${spec.builtNote}.`);
+        }
+    }
+    if (!lines.length)
+        return '';
+    const tip = `Playbook checks that disagree with the model here. These are Challengers, not picks: the lean keeps its side, and each check is graded in the Archive as cards settle.\n\n${lines.join('\n\n')}`;
+    return `<span class="style-matchup-chip fi-chip fi-check" title="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">⚑ ${lines.length > 1 ? `${lines.length} CHECKS` : 'CHECK'}</span>`;
+}
 async function persistShadowCalls(fighters) {
     try {
         const cardTs = upcomingEventTs;
@@ -35645,7 +35705,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
