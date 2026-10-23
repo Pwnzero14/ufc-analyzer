@@ -1,0 +1,98 @@
+// GLOW-UP 563 — same-fight pair rates from the settled archive.
+// For every settled card, both fighters' posted lines on the same book are
+// paired, one leg on each fighter, and each pair TYPE is counted per book: how
+// often "A's SS under + B's SS under" both landed, how often "A's fight time over
+// + B's SS over" did, and so on. These are the numbers the Same-Fight Finder
+// prices a live pair with.
+//
+// Checked held out by card on the 10-22 backup (38 cards, pick'em books only):
+// pair types this rated 40%+ both hit 1129/2570 (44%), against 33% to break
+// even at a 2-pick 3x. Fight time on both fighters is one quantity, never a
+// pair. Pushes (result on the line) are left out.
+//
+// Pure: no storage, no DOM.
+/** Stats a pair can carry, as archive propTypes. */
+export const SF_PROP_TYPES = ['SS', 'SS_R1', 'TD', 'FightTime', 'Fantasy', 'Fantasy_PP'];
+const key = (s) => String(s || '').trim().toLowerCase();
+const isFt = (t) => t.startsWith('FightTime');
+/** "SS:O" + "TD:U" in a fixed order, so A/B and B/A are one type. */
+export function sfPairType(a, aDir, b, bDir) {
+    const x = `${a}:${aDir}`, y = `${b}:${bDir}`;
+    if (isFt(a) && isFt(b))
+        return null;
+    return x < y ? `${x}+${y}` : `${y}+${x}`;
+}
+/** Book-specific pair-type counts. `norm` maps a raw name to its canonical form. */
+export function buildSameFightRates(rows, norm = key) {
+    const types = new Set(SF_PROP_TYPES);
+    const legs = new Map(); // ev|book|fighter -> propType -> leg
+    const opp = new Map(); // ev|fighter -> opponent
+    for (const r of rows) {
+        if (!r || r.result == null || r.line == null || !types.has(String(r.propType)))
+            continue;
+        const line = Number(r.line), result = Number(r.result);
+        if (!Number.isFinite(line) || !Number.isFinite(result) || line === result)
+            continue;
+        const ev = key(r.event), book = key(r.platform), f = norm(String(r.fighter || ''));
+        if (!ev || !book || !f)
+            continue;
+        const k = `${ev}|${book}|${f}`;
+        let m = legs.get(k);
+        if (!m) {
+            m = new Map();
+            legs.set(k, m);
+        }
+        m.set(String(r.propType), { line, result });
+        const o = r.opponent ? norm(String(r.opponent)) : '';
+        if (o && o !== 'unknown opponent')
+            opp.set(`${ev}|${f}`, o);
+    }
+    const out = new Map();
+    const cardsOf = new Map();
+    const done = new Set();
+    for (const [k, mine] of legs) {
+        const [ev, book, f] = k.split('|');
+        const o = opp.get(`${ev}|${f}`);
+        if (!o)
+            continue;
+        const theirs = legs.get(`${ev}|${book}|${o}`);
+        if (!theirs)
+            continue;
+        const pk = `${ev}|${book}|${[f, o].sort().join('~')}`;
+        if (done.has(pk))
+            continue;
+        done.add(pk);
+        for (const [pa, la] of mine)
+            for (const [pb, lb] of theirs) {
+                for (const da of ['O', 'U'])
+                    for (const db of ['O', 'U']) {
+                        const t = sfPairType(pa, da, pb, db);
+                        if (!t)
+                            continue;
+                        const ha = da === 'O' ? la.result > la.line : la.result < la.line;
+                        const hb = db === 'O' ? lb.result > lb.line : lb.result < lb.line;
+                        const rk = `${book}|${t}`;
+                        const cur = out.get(rk) || { n: 0, both: 0, cards: 0 };
+                        cur.n++;
+                        if (ha && hb)
+                            cur.both++;
+                        out.set(rk, cur);
+                        const cs = cardsOf.get(rk) || new Set();
+                        cs.add(ev);
+                        cardsOf.set(rk, cs);
+                    }
+            }
+    }
+    for (const [rk, r] of out)
+        r.cards = cardsOf.get(rk)?.size ?? 0;
+    return out;
+}
+/** Both-hit chance for a pair type on a book, shrunk toward the 3x break-even
+ *  (1/3) by 20 pairs so a thin type can't look better than it is. Null under 30. */
+export function sameFightRate(rates, book, type) {
+    const r = rates.get(`${key(book)}|${type}`);
+    if (!r || r.n < 30)
+        return null;
+    return { p: (r.both + 20 / 3) / (r.n + 20), n: r.n, both: r.both, cards: r.cards };
+}
+//# sourceMappingURL=same-fight-rates.js.map
