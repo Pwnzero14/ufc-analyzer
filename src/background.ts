@@ -13,6 +13,9 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync, onPhoneMessage, pushLive } from './services/cloud-sync.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
+import { fnNormName } from './services/fight-night.js';
+import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
+import type { ScorecardsState, SpreadRow } from './services/scorecards.js';
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import type { StartSeen, StartSource, CardStart, CardStarted } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
@@ -410,8 +413,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: result.settled });
         }
         void updatePendingBadge();
+        void roundSpreadScorecards().catch(() => {});
         sendResponse({ ok: true, ...result });
       })
+      .catch(e => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  } else if (request.type === 'SCORECARDS_NOW') {
+    // 557e: read ufc.com's scorecards for waiting round spread legs right away.
+    roundSpreadScorecards(true)
+      .then(r => sendResponse({ ok: true, ...r }))
       .catch(e => sendResponse({ ok: false, error: String(e) }));
     return true;
   } else if (request.type === 'FORCE_BACKFILL') {
@@ -5670,6 +5680,7 @@ async function runSettle(): Promise<void> {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === CARD_WEEK_AUTO_ALARM) {
     cardWeekAutoCheck('auto').catch(e => console.warn('[Card week] autopilot check failed:', e));
+    roundSpreadScorecards().catch(e => console.warn('[Scorecards] check failed:', e));
     return;
   }
   if (alarm.name === LINE_REFRESH_ALARM) {
@@ -5703,7 +5714,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
       }
     });
     void raw; // suppress unused var
-    runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => void pushFightNight());
+    runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards().catch(() => {}); });
     return;
   }
 
@@ -5711,7 +5722,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     console.log('[UFC Settle] Post-event alarm fired — final settle pass from UFCStats...');
     // Cancel live alarm — post-event alarm takes over
     chrome.alarms.clear(LIVE_SETTLE_ALARM);
-    runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => void pushFightNight());
+    runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards().catch(() => {}); });
   }
 });
 
@@ -5736,6 +5747,73 @@ async function pushFightNight(): Promise<void> {
   } catch (e) {
     console.warn('[UFC Settle] fight night summary failed:', e);
   }
+}
+
+// ── GLOW-UP 557e · round spreads from ufc.com's Official Scorecards ──────
+// A round spread leg whose round went to the judges waits on each judge's
+// score for that round. After the card's settle, this reads ufc.com's Official
+// Scorecards for every fight that has such a leg and writes RSD<round> rows
+// (services/scorecards.ts). It runs after each live and post-card settle, on
+// SETTLE, and on the hourly card-week tick, but only while a leg is waiting,
+// at most every 30 minutes per card, and not past 5 days after the card.
+// What each try found sits in scorecards_v1; SCORECARDS_NOW runs it at once
+// and answers with the same notes.
+let _scorecardsRun: Promise<{ wrote: number; notes: string[] }> | null = null;
+function roundSpreadScorecards(force = false): Promise<{ wrote: number; notes: string[] }> {
+  if (!_scorecardsRun) _scorecardsRun = readRoundSpreadScorecards(force).finally(() => { _scorecardsRun = null; });
+  return _scorecardsRun;
+}
+
+async function readRoundSpreadScorecards(force: boolean): Promise<{ wrote: number; notes: string[] }> {
+  const raw = await chrome.storage.local.get(['best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', SCORECARDS_KEY, USER_NAME_ALIASES_KEY]);
+  try { applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]); } catch { /* built-in map only */ }
+  const archive = Array.isArray(raw.prop_archive_v1) ? raw.prop_archive_v1 as PropArchiveRecord[] : [];
+  const byEvent = spreadFights(raw.best_picks_placed_v1, raw.parlay_placed_v1, archive);
+  if (!byEvent.size) return { wrote: 0, notes: ['no round spread leg is waiting on the judges'] };
+  const now = Date.now();
+  const state: ScorecardsState = { ...((raw[SCORECARDS_KEY] as ScorecardsState | undefined) || {}) };
+  const text = async (url: string): Promise<string> => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000), headers: { 'Accept': 'text/html' } });
+    if (!res.ok) throw new Error(`${new URL(url).pathname} answered ${res.status}`);
+    return res.text();
+  };
+  const rows: SpreadRow[] = [];
+  const notes: string[] = [];
+  for (const [event, fights] of byEvent) {
+    const prev = state[event];
+    const cardTs = Date.parse(fights[0].date);
+    if (!force && Number.isFinite(cardTs) && now - cardTs > SCORECARDS_GIVE_UP_MS) continue;
+    if (!force && prev && now - prev.at < SCORECARDS_RETRY_MS) continue;
+    let got: { rows: SpreadRow[]; notes: string[]; article: string | null };
+    try {
+      got = await readCardScorecards(event, fights, { text, pixels: scorecardPixels });
+    } catch (e) {
+      got = { rows: [], notes: [`${event}: ${e instanceof Error ? e.message : String(e)}`], article: null };
+    }
+    rows.push(...got.rows);
+    notes.push(...got.notes);
+    state[event] = { at: now, tries: (prev?.tries || 0) + 1, ...(got.article ? { article: got.article } : {}), notes: got.notes };
+    console.log(`[Scorecards] ${event}: ${got.notes.join(' | ')}`);
+  }
+  for (const [k, v] of Object.entries(state)) if (now - (v?.at || 0) > 30 * 86_400_000) delete state[k];
+  await chrome.storage.local.set({ [SCORECARDS_KEY]: state });
+  let wrote = 0;
+  if (rows.length) {
+    await PropArchiveService.mutate((fresh) => {
+      const have = new Set(fresh.filter(r => String(r.propType || '').startsWith('RSD'))
+        .map(r => `${fnNormName(r.fighter)}|${String(r.event || '').toLowerCase()}|${r.propType}`));
+      for (const r of rows) {
+        const k = `${fnNormName(r.fighter)}|${r.event.toLowerCase()}|${r.propType}`;
+        if (have.has(k)) continue;
+        have.add(k);
+        fresh.push({ fighter: r.fighter, opponent: r.opponent, event: r.event, date: r.date, propType: r.propType as PropArchiveRecord['propType'], result: r.result } as PropArchiveRecord);
+        wrote++;
+      }
+      return fresh;
+    });
+    if (wrote) notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: wrote });
+  }
+  return { wrote, notes };
 }
 
 // ── NOTIFY ANALYZER TABS ───────────────────────────────────────────────

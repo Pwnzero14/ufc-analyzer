@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '557e', date: '2026-10-23', title: 'Round spreads grade from the scorecards',
+        text: 'After a card, your laptop opens the card\'s Official Scorecards page on ufc.com, reads each judge\'s score for the round your RND SPREAD bet is on, and grades the leg: the fighter\'s three-judge total for that round minus the opponent\'s, plus your spread. It checks the cards against the result and the totals before it trusts a number, and leaves a leg for your ○ tap if a card is missing, a point was taken or it can\'t tell which corner is which. It keeps trying for five days after the card, since ufc.com posts the scorecards a while after the fights.',
+        where: 'Archive › My Placed Ledger and My Parlay Ledger',
+    },
+    {
         id: '557g', date: '2026-10-23', title: 'Decision label, round spreads on finishes',
         text: 'A ROUND bet on Decision now just says Decision, in Add bet and in the ledgers (bets you already saved too). Round spreads grade themselves when the round ends in a finish: the fighter who finished it wins the leg whatever the spread. If the round never starts, the leg says the book voids it. A round that goes to the judges still waits for your ○ tap, until the scorecard reader lands.',
     },
