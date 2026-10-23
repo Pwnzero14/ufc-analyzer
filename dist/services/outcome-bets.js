@@ -7,9 +7,13 @@
 // decision". Settle writes three result rows per fighter for these (WIN, MTH,
 // RND, beside the FightTime row it already writes) and every grader (the two
 // ledgers and the fight night tracker) calls gradeOutcome, so they agree.
-// A round point spread (judges' scores, which UFCStats doesn't publish) and
-// 'hand', anything else in the book's own words, are saved and graded by hand
-// from the Parlay or Placed Ledger.
+// A round point spread grades itself when the fighter wins inside that round
+// (settled as won or lost whatever the spread) and from RSD<round> rows, the
+// fighter's judges' total for the round minus the opponent's, once a
+// scorecard reader writes them (557e). A round that never starts is void at the
+// book and stays ○ with a note. 'hand', anything else in the book's own words,
+// is graded by hand from the Parlay or Placed Ledger; so is any outcome leg
+// settle leaves pending.
 /** MTH row codes. 0 is never written; a method that didn't read writes no row. */
 export const MTH = { KO: 1, SUB: 2, UDEC: 3, SDEC: 4, MDEC: 5, DQ: 6, NC: 7, DEC: 8 };
 /** UFCStats method text → MTH code; NaN when it didn't read. */
@@ -53,7 +57,7 @@ export const OUTCOME_KINDS = [
     { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
     { key: 'fsdec', label: 'FIGHT S/M-DEC', says: () => 'fight is won by split or majority decision (either fighter)', fight: true },
     { key: 'fudec', label: 'FIGHT U-DEC', says: () => 'fight is won by unanimous decision (either fighter)', fight: true },
-    { key: 'rsprd', label: 'RND SPREAD', says: p => `covers the ${p === '…' ? 'round' : `R${p}`} point spread on the judges' cards; you grade it ✓/✗ in the ledger`, picks: ROUND_ONE, hand: true, spread: true },
+    { key: 'rsprd', label: 'RND SPREAD', says: p => `wins ${p === '…' ? 'the round' : `R${p}`} inside the distance, or covers the spread on the judges' cards for it`, picks: ROUND_ONE, spread: true },
     { key: 'hand', label: 'OTHER', says: () => 'type the bet as the book words it; you grade it ✓/✗ in the ledger', hand: true },
 ];
 export const outcomeKind = (stat) => OUTCOME_KINDS.find(k => k.key === stat);
@@ -78,7 +82,7 @@ export const nextHandGrade = (cur) => cur === 'hit' ? 'miss' : cur === 'miss' ? 
  *  a prop type (WIN, MTH, RND, FightTime), or null. NO flips a YES. A no
  *  contest, or a draw on a bet that needs a winner named, stays pending so it
  *  can be graded by hand (books usually void those). */
-export function gradeOutcome(stat, pick, dir, get, manual) {
+export function gradeOutcome(stat, pick, dir, get, manual, line) {
     if (manual === 'hit' || manual === 'miss')
         return { outcome: manual, actual: null };
     const k = outcomeKind(stat);
@@ -99,7 +103,25 @@ export function gradeOutcome(stat, pick, dir, get, manual) {
             return { outcome: 'pending', actual: null };
         if (win === 0.5)
             return { outcome: 'pending', actual: null };
-        if (stat === 'ml')
+        if (stat === 'rsprd') {
+            const round = Number(pick);
+            const rnd = get('RND');
+            if (!(round >= 1) || rnd == null || mth == null)
+                return { outcome: 'pending', actual: null };
+            if (rnd < round)
+                return { outcome: 'pending', actual: null, note: `R${round} never started, so the book voids this leg` };
+            if (rnd === round && isFinish(mth))
+                yes = win === 1;
+            else {
+                const margin = get(`RSD${round}`);
+                if (margin == null || line == null || !Number.isFinite(line))
+                    return { outcome: 'pending', actual: null, note: `waiting on the judges' R${round} scores` };
+                if (margin + line === 0)
+                    return { outcome: 'pending', actual: null, note: 'a push on the judges\' scores' };
+                yes = margin + line > 0;
+            }
+        }
+        else if (stat === 'ml')
             yes = win === 1;
         else if (win !== 1)
             yes = false;

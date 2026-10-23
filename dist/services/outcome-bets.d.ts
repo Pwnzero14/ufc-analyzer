@@ -36,10 +36,11 @@ export declare const nextHandGrade: (cur: "hit" | "miss" | "pending" | null | un
 export type OutcomeGrade = {
     outcome: 'hit' | 'miss' | 'pending';
     actual: number | null;
+    note?: string;
 };
 /** Grades one outcome leg. `get` returns the fighter's settled archive value for
  *  a prop type (WIN, MTH, RND, FightTime), or null. NO flips a YES. A no
  *  contest, or a draw on a bet that needs a winner named, stays pending so it
  *  can be graded by hand (books usually void those). */
-export declare function gradeOutcome(stat: string, pick: string | null | undefined, dir: string, get: (propType: string) => number | null, manual?: 'hit' | 'miss' | null): OutcomeGrade;
+export declare function gradeOutcome(stat: string, pick: string | null | undefined, dir: string, get: (propType: string) => number | null, manual?: 'hit' | 'miss' | null, line?: number | null): OutcomeGrade;
 //# sourceMappingURL=outcome-bets.d.ts.map

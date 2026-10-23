@@ -22097,14 +22097,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // grade from the WIN / MTH / RND rows settle writes per fighter, through the
   // same gradeOutcome the fight night tracker calls. Anything else is a count
   // prop and goes to resolveVsArchive as before.
-  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss'): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null } => {
+  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss'): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string } => {
     if (!outcomeKind(stat)) return resolveVsArchive(evDk, fighterRaw, propTypesFor(stat, book), line, dir);
     const fighterNorm = normalizeName(fighterRaw)?.toLowerCase() || fighterRaw.toLowerCase();
     const idx = archiveIdx();
     return gradeOutcome(stat, pick, dir, pt => {
       const m = idx.get(`${evDk}|${fighterNorm}|${pt}`);
       return m ? normalizeArchiveResult(pt, Number(m.result)) : null;
-    }, manual);
+    }, manual, line);
   };
   // "Most Takedowns" (DK head-to-head): no line, just whose count is higher.
   // Graded from the same settled TD rows as every other takedown leg, one per
@@ -22297,7 +22297,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, dir, rec.pick);
         if (res.outcome !== 'pending') updates.push({ evKey, legKey, outcome: res.outcome, actual: res.actual });
         // Freshly resolved this render — it cannot be stale, so never marked.
-        return { rec, legKey, outcome: res.outcome, actual: res.actual, drift: null };
+        return { rec, legKey, outcome: res.outcome, actual: res.actual, drift: null, note: res.note };
       });
       events.push({ evKey, newest: Math.max(0, ...legEntries.map(([, r]) => Number(r.placedAt) || 0)), legs });
     }
@@ -22808,7 +22808,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const okP = outcomeKind(r.source);
         const status = okP && (okP.hand || l.outcome === 'pending')
           // 557b: graded by hand, like a slip's outcome leg.
-          ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
+          ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="${'note' in l && l.note ? `${String(l.note).replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
           : okP && l.outcome !== 'pending'
           ? `<span class="plg-status ${l.outcome}" title="Settled from the fight result">${l.outcome === 'hit' ? '✓ HIT' : '✗ MISS'}</span>`
           : l.outcome === 'hit'
@@ -23246,7 +23246,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const res = l.stat === 'td_most'
             ? resolveMostVsArchive(evDk, l.fighter, l.opponent, propTypesFor('td', l.book))
             : resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result);
-          return { l, outcome: res.outcome, actual: res.actual };
+          return { l, outcome: res.outcome, actual: res.actual, note: 'note' in res ? res.note : undefined };
         });
         if (!p.voidedAt && p.sameFight?.length) {
           const byKey = new Map(legs.map(x => [legKeyOf(x.l), x.outcome]));
@@ -23325,7 +23325,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // 557b: an outcome leg settle can't grade (a round spread, OTHER, a no
           // contest) or one graded by hand takes a tap: ○ → ✓ → ✗ → ○.
           const st = ok && (ok.hand || x.outcome === 'pending' || x.l.result)
-            ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
+            ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
             : `<span class="plp-mini ${x.outcome}">${mark}</span>`;
           // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
           // rather than only summarised on the header, because when you are reading

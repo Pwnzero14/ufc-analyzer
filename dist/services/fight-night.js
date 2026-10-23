@@ -156,7 +156,7 @@ export function buildFightNight(raw, now = Date.now()) {
         // 557b: moneyline, method and round bets, the same grader the ledgers use.
         if (outcomeKind(l.stat)) {
             const who = fnNormName(l.fighter);
-            return gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual);
+            return gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line);
         }
         const mine = actualOf(l.fighter, l.stat, l.book);
         if (mine == null)
