@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '563', date: '2026-10-23', title: 'Same-fight finder in Parlay Lab',
-    text: 'Parlay Lab now scans every fight on the card for pairs you can put on one app, one leg on each fighter, and prices each one by how often that kind of pair landed on your past cards on that app. Each pair shows that rate and how many past pairs it comes from, the value at the 2-pick 3x (Underdog scaled by its multipliers), the fair payout, and the 🎲 engine\'s check (gold when the engine also has the two landing together much more often than unrelated legs). It shows the best pair per fight. Tap one to add both legs to your slip.',
+    text: 'Parlay Lab now scans every fight on the card for pairs you can put on one app, one leg on each fighter, and prices each one by how often that kind of pair landed on your past cards on that app. Each pair shows that rate and how many past pairs it comes from, the value at the standard 2-pick 3x, the fair payout, and the 🎲 engine\'s check (gold when the engine also has the two landing together much more often than unrelated legs). It shows the best pair per fight. Tap one to add both legs to your slip.',
     where: 'Parlay Lab › 🎲 Same-Fight Finder (under Synergy Pairs)', open: '[data-view="parlaylab"]',
   },
   {

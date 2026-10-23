@@ -8,7 +8,7 @@ import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutco
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
-import { buildSameFightRates, sameFightRate, sfPairType } from './services/same-fight-rates.js';
+import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
@@ -17869,21 +17869,32 @@ function renderParlayLab(container) {
     // held out by card, types rated 40%+ hit 44% against 33% to break even at 3x).
     // The leg model's own chances aren't used: they sit near 56% for any side,
     // which is right for legs you pick and far too high for an over nobody leaned
-    // (SS overs land 41%). The 🎲 engine plays each listed fight out once more
-    // and its lift is shown as a check, not as the price. Display only.
+    // (SS overs land 41%). Valued at the standard 2-pick 3x; Underdog legs priced
+    // off standard are left out. The 🎲 engine plays each listed fight out once
+    // more and its lift is shown as a check, not as the price. Display only.
     const sameFightFinderHtml = (() => {
         if (!_sfRates)
             return '';
         const PICKEM = new Set(['pick6', 'underdog', 'prizepicks', 'betr']);
-        const typeOf = (stat, book) => stat === 'ss' ? 'SS' : stat === 'ss_r1' ? 'SS_R1' : stat === 'td' ? 'TD' : stat === 'ft' ? 'FightTime' : stat === 'fp' ? (book === 'prizepicks' ? 'Fantasy_PP' : 'Fantasy') : null;
+        const typeOf = (stat, book, line) => stat === 'ss' ? 'SS' : stat === 'ss_r1' ? 'SS_R1' : stat === 'td' ? 'TD' : stat === 'ft' ? sfLegType('FightTime', line) : stat === 'fp' ? (book === 'prizepicks' ? 'Fantasy_PP' : 'Fantasy') : null;
         // One leg per fighter, stat, side and app: the friendliest number that app posts.
         const best = new Map();
         for (const a of poolLegs) {
             const l = a.leg;
             const book = String(parlayLegBook(l, a.fighter) ?? '');
-            const type = typeOf(String(l.stat), book);
-            if (!type || !PICKEM.has(book) || !Number.isFinite(Number(l.line)))
+            if (!PICKEM.has(book) || !Number.isFinite(Number(l.line)))
                 continue;
+            const type = typeOf(String(l.stat), book, Number(l.line));
+            if (!type)
+                continue;
+            // The history has no record of Underdog's per-leg multipliers, so a leg UD
+            // prices off standard (its own read that the side is likelier or less
+            // likely than usual) is one the pair rates can't speak for.
+            if (book === 'underdog') {
+                const m = udSideMult(a.fighter, l.stat, l.direction);
+                if (m != null && Math.abs(m - 1) > 0.05)
+                    continue;
+            }
             const k = `${legNorm(l.fighter)}|${l.stat}|${l.direction}|${book}`;
             const cur = best.get(k);
             if (!cur || (l.direction === 'over' ? Number(l.line) < Number(cur.leg.line) : Number(l.line) > Number(cur.leg.line)))
@@ -17909,8 +17920,7 @@ function renderParlayLab(container) {
                     const h = t ? sameFightRate(_sfRates, a.book, t) : null;
                     if (!h)
                         continue;
-                    const scale = a.book === 'underdog' ? (udSideMult(a.f, a.leg.stat, a.leg.direction) ?? 1) * (udSideMult(b.f, b.leg.stat, b.leg.direction) ?? 1) : 1;
-                    const mult = 3 * scale;
+                    const mult = 3;
                     found.push({ fight: fk, a, b, p: h.p, n: h.n, cards: h.cards, ev: h.p * mult - 1, mult, lift: null });
                 }
         }

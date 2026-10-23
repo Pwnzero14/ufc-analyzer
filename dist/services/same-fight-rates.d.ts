@@ -10,6 +10,8 @@ export interface SfArchiveRow {
 /** Stats a pair can carry, as archive propTypes. */
 export declare const SF_PROP_TYPES: readonly ["SS", "SS_R1", "TD", "FightTime", "Fantasy", "Fantasy_PP"];
 export type SfPropType = typeof SF_PROP_TYPES[number];
+/** The pair-type name for one leg: its propType, with fight time split by line. */
+export declare function sfLegType(propType: string, line: number): string;
 export interface SfRate {
     n: number;
     both: number;

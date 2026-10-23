@@ -5,10 +5,14 @@
 // + B's SS over" did, and so on. These are the numbers the Same-Fight Finder
 // prices a live pair with.
 //
+// Fight time is split by line (under 7.5, 7.5 to 15, 15 and up): an FT 2.5 under
+// is a first-round finish, an FT 12.5 under is "doesn't go the distance", and
+// pooling them priced one as the other. Fight time on both fighters is one
+// quantity, never a pair. Pushes (result on the line) are left out.
+//
 // Checked held out by card on the 10-22 backup (38 cards, pick'em books only):
-// pair types this rated 40%+ both hit 1129/2570 (44%), against 33% to break
-// even at a 2-pick 3x. Fight time on both fighters is one quantity, never a
-// pair. Pushes (result on the line) are left out.
+// pair types this rated 40%+ both hit 1081/2455 (44%), against 33% to break
+// even at a 2-pick 3x.
 //
 // Pure: no storage, no DOM.
 
@@ -17,6 +21,12 @@ export interface SfArchiveRow { event?: string; fighter?: string; opponent?: str
 /** Stats a pair can carry, as archive propTypes. */
 export const SF_PROP_TYPES = ['SS', 'SS_R1', 'TD', 'FightTime', 'Fantasy', 'Fantasy_PP'] as const;
 export type SfPropType = typeof SF_PROP_TYPES[number];
+
+/** The pair-type name for one leg: its propType, with fight time split by line. */
+export function sfLegType(propType: string, line: number): string {
+  if (propType !== 'FightTime') return propType;
+  return line < 7.5 ? 'FightTimeLo' : line < 15 ? 'FightTimeMid' : 'FightTimeHi';
+}
 
 export interface SfRate { n: number; both: number; cards: number }
 
@@ -44,7 +54,7 @@ export function buildSameFightRates(rows: SfArchiveRow[], norm: (s: string) => s
     const k = `${ev}|${book}|${f}`;
     let m = legs.get(k);
     if (!m) { m = new Map(); legs.set(k, m); }
-    m.set(String(r.propType), { line, result });
+    m.set(sfLegType(String(r.propType), line), { line, result });
     const o = r.opponent ? norm(String(r.opponent)) : '';
     if (o && o !== 'unknown opponent') opp.set(`${ev}|${f}`, o);
   }
