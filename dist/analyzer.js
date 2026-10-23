@@ -44175,13 +44175,30 @@ function bindAddBet() {
 // a one-shot fade still finishes, and the toast keeps its timer bar. Ones under
 // the mouse are left running: a hover-only shimmer resumed by play() would stay
 // on after the hover ends.
+//
+// 557d: the board is also hidden behind an open window (.board-rest, opacity 0
+// on body's board children). The window's full-screen blur, stacked on ~40
+// blurred board panels (header, filter bars, tiles, chips), had to be redrawn
+// on every caret blink and keystroke: measured at 4x CPU, each frame's draw
+// took ~185 ms with them and under 3 ms without. The window keeps its own navy
+// glass backdrop instead (.on-rest). Opacity, so nothing moves and the scroll
+// position is kept; a class on each element, so only those ~25 restyle.
 function restBoardBehindWindows() {
     const overlays = Array.from(document.querySelectorAll('.modal-overlay'));
-    if (!overlays.length || typeof document.getAnimations !== 'function')
+    if (!overlays.length)
         return;
+    const canPause = typeof document.getAnimations === 'function';
     let rested = [];
     const sync = () => {
         const open = overlays.some(m => !m.classList.contains('is-hidden'));
+        for (const el of Array.from(document.body.children)) {
+            if (el.matches('.modal-overlay, #toast, script'))
+                el.classList.toggle('on-rest', open && el.classList.contains('modal-overlay'));
+            else
+                el.classList.toggle('board-rest', open);
+        }
+        if (!canPause)
+            return;
         if (open && !rested.length) {
             rested = document.getAnimations().filter(a => {
                 if (!(a instanceof CSSAnimation) || a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline))
@@ -44204,6 +44221,7 @@ function restBoardBehindWindows() {
     const mo = new MutationObserver(sync);
     for (const m of overlays)
         mo.observe(m, { attributes: true, attributeFilter: ['class'] });
+    sync();
 }
 // ── GLOW-UP 556b · name fixes ──────────────────────────────────────────────
 // A fighter a book lists under another name ("Valesca Machado" for Tina Black) used to

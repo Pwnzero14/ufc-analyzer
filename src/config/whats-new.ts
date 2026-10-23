@@ -16,6 +16,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '557d', date: '2026-10-23', title: 'Smoother windows',
+    text: 'Typing and moving around in Add bet (and every other window) no longer lags. The blurred board behind a window had to be redrawn on every keystroke; now the board hides while a window is open and the window sits on plain navy glass. Close it and the board is back where you left it.',
+  },
+  {
     id: '557c', date: '2026-10-23', title: 'R4, R5 or DEC in alt rounds',
     text: 'ALT ROUND has an R4, R5 or DEC option. It hits when the fighter wins in round 4, round 5 or by decision.',
     where: 'More menu › ＋ Add bet › stat: ALT ROUND', open: '#addBetBtn',

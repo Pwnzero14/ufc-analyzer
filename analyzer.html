@@ -6646,6 +6646,19 @@ body.compact-view .fighter-avatar-flag { font-size: 12px; }
   backdrop-filter: blur(10px) saturate(1.3);
 }
 .modal-box { box-shadow: 0 24px 80px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(255,255,255,0.04); }
+/* 557d: with a window open the board behind it is hidden (.board-rest on each
+   of body's board children, set in restBoardBehindWindows) and the window sits
+   on its own navy glass instead of a live blur of the board, which redrew the
+   whole screen on every keystroke. A class per element, not one on <body>: a
+   body class made Chrome restyle all ~4,600 board elements on every open. */
+.board-rest { opacity: 0 !important; }
+.modal-overlay.on-rest {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(86,195,255,0.08), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(248,198,74,0.05), transparent 70%),
+    linear-gradient(180deg, rgba(8,13,26,0.97), rgba(4,7,16,0.98));
+}
 
 /* Confidence meter track */
 .confidence-meter { background: rgba(255,255,255,0.07); }
