@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '562', date: '2026-10-23', title: 'Card exposure map',
+        text: 'A new Card Exposure section reads every open bet on the card, straight bets and slips from every book, and shows what each fight has to do for your money to come back: go long or end early, and which fighter has to win. Gold marks the side most of your money needs. It also warns when one outcome carries 40% or more of the card, when a slip needs a fight to go long and end early at once, and when two bets need exactly the same outcomes even though the legs are different.',
+        where: 'Archive › Card Exposure (just above My Placed Ledger)',
+    },
+    {
         id: '557e', date: '2026-10-23', title: 'Round spreads grade from the scorecards',
         text: 'After a card, your laptop opens the card\'s Official Scorecards page on ufc.com, reads each judge\'s score for the round your RND SPREAD bet is on, and grades the leg: the fighter\'s three-judge total for that round minus the opponent\'s, plus your spread. It checks the cards against the result and the totals before it trusts a number, and leaves a leg for your ○ tap if a card is missing, a point was taken or it can\'t tell which corner is which. It keeps trying for five days after the card, since ufc.com posts the scorecards a while after the fights.',
         where: 'Archive › My Placed Ledger and My Parlay Ledger',
