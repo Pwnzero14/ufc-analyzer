@@ -42349,9 +42349,22 @@ function fnLegHtml(l: FnLeg): string {
   const yn = !!outcomeKind(l.stat);
   const side = most ? '<b class="fn-side ov">MOST</b>' : yn ? `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'NO' : 'YES'}</b>` : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
   const what = most ? 'TD' : yn ? esc(l.label) : `${l.line ?? '—'} ${esc(l.label)}`;
-  const res = l.outcome === 'pending' ? '<span class="fn-res">…</span>'
+  // 566: a fight still running reads from the rounds UFCStats has posted (services/live-pace.ts).
+  const lv = l.outcome === 'pending' ? l.live : undefined;
+  const thru = lv ? `thru R${lv.k}` : '';
+  const sofar = lv ? (l.stat === 'ft' ? `${lv.sofar}+ min` : String(lv.sofar ?? '')) : '';
+  const liveTip = !lv ? '' : lv.state !== 'live'
+    ? `UFCStats' official count ${thru}: ${sofar}, already ${l.dir === 'OVER' ? 'past' : 'over'} the ${l.line} line, so this leg ${lv.state === 'hit' ? 'has landed' : 'has lost'}. It grades when the fight's result posts.`
+    : lv.p != null
+      ? `${sofar} after round 1 on UFCStats' official count. Tested on 957 past SS lines (25 cards, one card held out at a time), a round 1 like this ends ${l.dir === 'OVER' ? 'over' : 'under'} the ${l.line} line about ${Math.round(lv.p * 100)}% of the time. Calls at 80%+ or 20% and under were right 89%. Updates about every 5 minutes; grading waits for the result.`
+      : `${sofar} ${thru} on UFCStats' official count, against a ${l.line} line. Only round 1 has a tested chance; later rounds show the count.`;
+  const res = lv
+    ? `<span class="fn-res ${lv.state === 'live' ? 'live' : lv.state}" title="${esc(liveTip)}">${esc(sofar)}${lv.state === 'live' ? (lv.p != null ? ` · ${Math.round(lv.p * 100)}%` : ` <i>${thru}</i>`) : ` ${lv.state === 'hit' ? '✓' : '✗'}`}</span>`
+    : l.outcome === 'pending' ? '<span class="fn-res">…</span>'
     : `<span class="fn-res ${l.outcome}">${l.actual != null ? fmtMoney(l.actual) : ''} ${l.outcome === 'hit' ? '✓' : '✗'}</span>`;
   const tags = [
+    lv ? `<u class="fn-tag live" title="${esc(liveTip)}">LIVE R${lv.k}</u>` : '',
+    lv?.p != null && lv.p <= 0.25 && (l.stake != null || l.slips > 0) ? `<u class="fn-tag warn" title="This leg is down to about ${Math.round(lv.p * 100)}% after round 1. If you can hedge it, now is when the price moves.">HEDGE?</u>` : '',
     l.slips > 1 ? `<u class="fn-tag" title="In ${l.slips} slips">×${l.slips}</u>` : '',
     l.stake != null ? `<u class="fn-tag gold" title="Straight bet${l.payout != null ? `, $${fmtMoney(l.payout)} back if it hits` : ''}">${l.stake === 0 ? 'BONUS' : `$${fmtMoney(l.stake)}`}</u>` : '',
     l.oppChanged ? `<u class="fn-tag warn" title="The bet names ${esc(prettyName(l.opp || ''))}, who isn't this fighter's opponent on the card. If that bout fell off, the book voids the leg.">OPP CHANGED</u>` : '',

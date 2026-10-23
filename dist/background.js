@@ -5,6 +5,7 @@ import { initCloudSync, onPhoneMessage, pushLive } from './services/cloud-sync.j
 import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
+import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
 import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
@@ -5876,7 +5877,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
             }
         });
         void raw; // suppress unused var
-        runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards().catch(() => { }); });
+        runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => { void readLiveRounds().finally(() => { void pushFightNight(); }); void roundSpreadScorecards().catch(() => { }); });
         return;
     }
     if (alarm.name === POST_EVENT_SETTLE_ALARM) {
@@ -5886,6 +5887,54 @@ chrome.alarms.onAlarm.addListener((alarm) => {
         runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards().catch(() => { }); });
     }
 });
+// ── GLOW-UP 566 · live pace: the rounds UFCStats has posted so far ─────────
+// On each live tick, after the settle, the card's UFCStats event page says which
+// bouts have a result. The two lowest without one (the fight on now and the one
+// after it) are read when you hold a leg on them, and their posted rounds go to
+// live_rounds_v1 (services/live-pace.ts) for the fight night tracker. Written
+// only when a round changed, so a quiet tick doesn't trigger a phone sync.
+async function readLiveRounds() {
+    try {
+        const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY]);
+        try {
+            applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]);
+        }
+        catch { /* built-in map only */ }
+        const st = buildFightNight(raw);
+        const card = raw.upcoming_ufc_card;
+        if (!st?.live || !card?.url || !/ufcstats\.com\/event-details\//i.test(card.url))
+            return;
+        const held = st.bouts.filter(b => !b.done && b.legs.some(l => l.outcome === 'pending')).map(b => [fnNormName(b.f1), fnNormName(b.f2)]);
+        if (!held.length)
+            return;
+        const evHtml = await ufcstatsFetchText(card.url, { signal: AbortSignal.timeout(12000) });
+        if (!evHtml)
+            return;
+        const prev = raw[LIVE_ROUNDS_KEY];
+        const bouts = prev?.v === 1 && prev.key === st.key ? { ...prev.bouts } : {};
+        let changed = !(prev?.v === 1 && prev.key === st.key);
+        for (const l of eventBoutLinks(evHtml).filter(x => !x.done).slice(-2)) {
+            const [a, b] = l.names.map(fnNormName);
+            if (!held.some(([x, y]) => (x === a && y === b) || (x === b && y === a)))
+                continue;
+            const html = await ufcstatsFetchText(l.url, { signal: AbortSignal.timeout(12000) });
+            const lb = html ? parseLiveRounds(html, l.url, Date.now()) : null;
+            if (!lb)
+                continue;
+            const was = bouts[l.url];
+            if (!was || was.final !== lb.final || JSON.stringify(was.rounds) !== JSON.stringify(lb.rounds)) {
+                bouts[l.url] = lb;
+                changed = true;
+            }
+            console.log(`[Live pace] ${l.names.join(' vs ')}: ${lb.rounds[0].length} round(s) posted${lb.final ? ', final' : ''}`);
+        }
+        if (changed)
+            await chrome.storage.local.set({ [LIVE_ROUNDS_KEY]: { v: 1, key: st.key, at: Date.now(), bouts } });
+    }
+    catch (e) {
+        console.warn('[Live pace] read failed:', e instanceof Error ? e.message : String(e));
+    }
+}
 // ── GLOW-UP 556h · fight night tracker summary for the phone ─────────────
 // After each live settle, the same summary the analyzer's 📺 Fight night window
 // shows goes to the phone site (cloud-sync pushLive: only when it changed, or

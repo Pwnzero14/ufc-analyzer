@@ -14,9 +14,11 @@ import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 import type { StoredCard } from './card-week.js';
 import { outcomeKind, gradeOutcome, shownOutcomeLabel } from './outcome-bets.js';
+import { LIVE_ROUNDS_KEY, liveRead } from './live-pace.js';
+import type { FnLive, LiveRoundsState } from './live-pace.js';
 
 /** Storage keys buildFightNight reads. */
-export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1'];
+export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', LIVE_ROUNDS_KEY];
 
 export type FnOutcome = 'hit' | 'miss' | 'pending';
 export interface FnLeg {
@@ -29,6 +31,8 @@ export interface FnLeg {
   slips: number; stake: number | null; payout: number | null; returned: number | null;
   /** The opponent on the bet isn't the one on the card: the original bout fell off. */
   oppChanged?: boolean;
+  /** 566: the fight in progress, from the rounds UFCStats has posted (services/live-pace.ts). */
+  live?: FnLive;
 }
 export interface FnBout { no: number; f1: string; f2: string; rounds: number; done: boolean; legs: FnLeg[] }
 export interface FnSlip {
@@ -249,6 +253,25 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     bouts[i].legs.push(leg);
   }
   bouts.forEach((b, i) => { b.done = graded.has(norm[i][0]) || graded.has(norm[i][1]) || b.legs.some(l => l.outcome !== 'pending'); });
+  // 566: legs on a fight still running, against the rounds posted so far.
+  const lr = raw[LIVE_ROUNDS_KEY] as LiveRoundsState | undefined;
+  if (lr?.v === 1 && lr.key === card.key && lr.bouts) {
+    const lbs = Object.values(lr.bouts).filter(x => x && !x.final && Array.isArray(x.rounds));
+    bouts.forEach((b, i) => {
+      if (b.done || !b.legs.length) return;
+      const [a, c] = norm[i];
+      const lb = lbs.find(x => { const [p, q] = x.names.map(fnNormName); return (sameFighter(p, a) && sameFighter(q, c)) || (sameFighter(p, c) && sameFighter(q, a)); });
+      if (!lb) return;
+      const p0 = fnNormName(lb.names[0]);
+      for (const leg of b.legs) {
+        if (leg.outcome !== 'pending') continue;
+        const who = fnNormName(leg.fighter);
+        const mine = sameFighter(p0, sameFighter(a, who) ? a : c) ? 0 : 1;
+        const read = liveRead(leg, lb.rounds[mine], b.rounds);
+        if (read) leg.live = read;
+      }
+    });
+  }
   const done = bouts.filter(b => b.done).length;
   const nextBout = done ? bouts.find(b => !b.done) : undefined;
 

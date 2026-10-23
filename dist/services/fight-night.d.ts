@@ -1,3 +1,4 @@
+import type { FnLive } from './live-pace.js';
 /** Storage keys buildFightNight reads. */
 export declare const FIGHT_NIGHT_KEYS: string[];
 export type FnOutcome = 'hit' | 'miss' | 'pending';
@@ -21,6 +22,8 @@ export interface FnLeg {
     returned: number | null;
     /** The opponent on the bet isn't the one on the card: the original bout fell off. */
     oppChanged?: boolean;
+    /** 566: the fight in progress, from the rounds UFCStats has posted (services/live-pace.ts). */
+    live?: FnLive;
 }
 export interface FnBout {
     no: number;
