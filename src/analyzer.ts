@@ -2468,6 +2468,27 @@ function offForecastBadgeHtml(f: AnalyzerFighter): string {
   }
   return chips.join('');
 }
+// The board can draw before the predictions are read (a cold open), and a
+// background load must not rebuild it, so the chip sits in a slot that the
+// first load fills in place.
+let _ofcLoading = false;
+function fillOffForecastSlots(): void {
+  _forecastMemo = null;
+  document.querySelectorAll<HTMLElement>('.ofc-slot[data-ofc]').forEach((slot) => {
+    const f = allFighters.find((x) => x.name === slot.dataset['ofc']);
+    if (f) slot.innerHTML = offForecastBadgeHtml(f);
+  });
+}
+function offForecastSlotHtml(f: AnalyzerFighter): string {
+  if (!_cachedPredictions && !_ofcLoading) {
+    _ofcLoading = true;
+    void PropLinePredictorService.getPredictions()
+      .then((p) => { if (!_cachedPredictions) _cachedPredictions = p; requestAnimationFrame(fillOffForecastSlots); })
+      .catch(() => undefined)
+      .finally(() => { _ofcLoading = false; });
+  }
+  return `<span class="ofc-slot" data-ofc="${f.name.replace(/"/g, '&quot;')}">${offForecastBadgeHtml(f)}</span>`;
+}
 function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = new Map()): string {
   let list: SsStack[] = [];
   try { list = ssStacksOnCard(fighters).slice(0, 3); } catch { list = []; }
@@ -34817,7 +34838,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${offForecastBadgeHtml(f)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${offForecastSlotHtml(f)}</div>
           ${sharpBadgeHtml}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
