@@ -792,6 +792,48 @@ body {
 .hr-chip.up { color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, transparent); background: color-mix(in srgb, var(--green) 7%, transparent); }
 .hr-chip.down { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, transparent); background: color-mix(in srgb, var(--red) 7%, transparent); }
 
+/* GLOW-UP 567 — skill ratings, a tale of the tape. Report Card look: faint grid,
+   lit-line labels, a glass panel with a lit top edge, segmented glowing meters that
+   fill toward the label. Gold is this fighter, chrome blue the opponent; no green
+   or red (nothing here is an over or under). Static: no animation. */
+.fighter-row .detail-grid > .sr-panel { grid-column: 1 / -1; }
+.sr-panel { position: relative; display: grid; gap: 6px; padding: 10px 12px 9px; border-radius: 8px;
+  background-color: rgba(16, 22, 38, .78);
+  background-image: linear-gradient(rgba(86,195,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(86,195,255,.035) 1px, transparent 1px);
+  background-size: 22px 22px; box-shadow: inset 0 0 0 1px rgba(86,195,255,.16); }
+.sr-panel.sr-empty { display: none !important; }
+.sr-panel::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(86,195,255,.75), rgba(248,198,74,.7), transparent); }
+.sr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+.sr-title { font-family: 'Chakra Petch', 'Orbitron', sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .14em; color: var(--gold); text-shadow: 0 0 10px rgba(248,198,74,.35); }
+.sr-who { display: flex; gap: 6px; align-items: baseline; font-family: 'Chakra Petch', 'Orbitron', sans-serif; font-size: 11.5px; font-weight: 700; min-width: 0; }
+.sr-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-who b.me { color: var(--gold); }
+.sr-who b.opp { color: var(--blue); }
+.sr-who em { font-style: normal; font-weight: 500; color: var(--text3); }
+.sr-sub { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--text3); }
+.sr-rows { display: grid; gap: 3px; }
+.sr-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 92px minmax(0, 1fr) 24px; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 4px; }
+.sr-row.edge-me { background: linear-gradient(90deg, rgba(248,198,74,.09), transparent 60%); }
+.sr-row.edge-opp { background: linear-gradient(270deg, rgba(86,195,255,.09), transparent 60%); }
+.sr-k { text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: .12em; color: var(--text2); white-space: nowrap; }
+.sr-n { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; cursor: help; }
+.sr-n.me { color: var(--gold); text-align: right; }
+.sr-n.opp { color: var(--blue); text-align: left; }
+/* 20 segments; the fill is a whole number of them (--k), so its tiles sit on the track's */
+.sr-bar { position: relative; display: block; height: 7px; cursor: help;
+  background: linear-gradient(90deg, rgba(86,195,255,.13) 0 75%, transparent 75%) 0 0 / 5% 100% repeat-x; }
+.sr-bar.me { background-image: linear-gradient(90deg, rgba(248,198,74,.11) 0 75%, transparent 75%); }
+.sr-bar i { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, var(--blue) 0 75%, transparent 75%) 0 0 / calc(100% / var(--k, 1)) 100% repeat-x; }
+.sr-bar.me i { right: 0; background-image: linear-gradient(90deg, var(--gold) 0 75%, transparent 75%); filter: drop-shadow(0 0 3px rgba(248,198,74,.6)); }
+.sr-bar.opp i { left: 0; filter: drop-shadow(0 0 3px rgba(86,195,255,.6)); }
+.sr-n.thin, .sr-bar.thin { opacity: .55; }
+.sr-n.none, .sr-bar.none { opacity: .35; }
+.sr-foot { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text3); cursor: help; }
+@media (max-width: 560px) {
+  .sr-row { grid-template-columns: 22px minmax(0, 1fr) 72px minmax(0, 1fr) 22px; gap: 4px; }
+  .sr-k { font-size: 8px; letter-spacing: .05em; }
+}
+
 .bp-price {
   display: inline-flex; align-items: center; gap: 3px;
   padding: 1px 6px; border-radius: 4px;

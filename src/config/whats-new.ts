@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '567', date: '2026-10-23', title: 'Skill ratings on fight panels',
+    text: 'Open a fighter and the Matchup Models section now starts with a tale of the tape: striking, defence, wrestling, TD defence, durability and cardio (whether a fighter pulls ahead or fades after round 1) for both fighters, as percentiles among active fighters in their division. Each rating is adjusted for who the fights were against, from every UFC fight on UFCStats, and your laptop rebuilds them every few days. Hover a number to see the rating itself. Gold is the fighter you opened, blue the opponent. It is a read on the matchup only: tested on your past cards, it did not call more overs or unders right, so the leans do not use it.',
+    where: 'Board › open a fighter › 🧠 Matchup Models & Career',
+  },
+  {
     id: '566', date: '2026-10-23', title: 'Live pace in the fight night tracker',
     text: 'On card night your laptop now reads the round stats UFCStats posts while a fight is still going (round 1 shows up during round 2) for the fight on now and the next one, if you hold a leg on them. Those are the official counts, so a recount can\'t fool it. Each leg on that fight gets a gold LIVE chip. After round 1, an SS leg shows its count and the chance it lands: on your past cards it was right 89% of the time when it said 80% or more, or 20% or less. A leg already past its line on the official count shows ✓ or ✗ straight away, and a leg down to 25% or less gets a HEDGE? tag. Grading still waits for the result.',
     where: 'Top bar on card day: 📺 FIGHT NIGHT', open: '#fightNightBtn',

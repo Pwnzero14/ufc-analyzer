@@ -16,6 +16,8 @@ import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from '
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
+import { SKILL_RATINGS_KEY, SKILL_ORDER, skillKey } from './services/skill-ratings.js';
+import type { SkillRatingsState, SkillEntry } from './services/skill-ratings.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
 import type { SfRate, SfArchiveRow } from './services/same-fight-rates.js';
 import type { ExpWagerIn, ExpSide } from './services/card-exposure.js';
@@ -2532,6 +2534,108 @@ function offForecastSlotHtml(f: AnalyzerFighter): string {
       .finally(() => { _ofcLoading = false; });
   }
   return `<span class="ofc-slot" data-ofc="${f.name.replace(/"/g, '&quot;')}">${offForecastBadgeHtml(f)}</span>`;
+}
+// ── 567 · SKILL RATINGS ─────────────────────────────────────────────────────
+// A tale-of-the-tape panel on each fight's detail: six opponent-adjusted ratings
+// (services/skill-ratings.ts) as percentiles within the division, this fighter in
+// gold, the opponent in chrome. The laptop rebuilds skill_ratings_v1 every few
+// days; the panel is a read only, the leans never see it. Drawn into a slot
+// because a detail can open before the ratings have loaded.
+let _skillRatings: SkillRatingsState | null = null;
+let _skillLoad: Promise<void> | null = null;
+let _skillIdx: Map<string, string[]> | null = null;
+const SKILL_LABEL = ['STRIKING', 'DEFENCE', 'WRESTLING', 'TD DEFENCE', 'DURABILITY', 'CARDIO'];
+function loadSkillRatings(): void {
+  if (_skillLoad) return;
+  _skillLoad = new Promise<void>((res) => {
+    try {
+      chrome.storage.local.get([SKILL_RATINGS_KEY], (d) => {
+        const st = d?.[SKILL_RATINGS_KEY] as SkillRatingsState | undefined;
+        _skillRatings = st && st.fighters ? st : null;
+        _skillIdx = null;
+        res();
+      });
+    } catch { res(); }
+  }).then(() => { requestAnimationFrame(fillSkillSlots); });
+}
+function skillEntryOf(name: string): SkillEntry | null {
+  const st = _skillRatings;
+  if (!st || !name) return null;
+  for (const n of [name, normalizeName(name)]) {
+    const e = n ? st.fighters[skillKey(n)] : undefined;
+    if (e) return e;
+  }
+  // "First Last" spelled another way: same surname and first initial, when only one fighter fits
+  if (!_skillIdx) {
+    _skillIdx = new Map();
+    for (const k of Object.keys(st.fighters)) {
+      const w = k.split(' ');
+      const ik = `${w[w.length - 1]}|${w[0][0] || ''}`;
+      const list = _skillIdx.get(ik);
+      if (list) list.push(k); else _skillIdx.set(ik, [k]);
+    }
+  }
+  const w = skillKey(normalizeName(name) || name).split(' ');
+  const hits = _skillIdx.get(`${w[w.length - 1]}|${w[0][0] || ''}`) || [];
+  return hits.length === 1 ? st.fighters[hits[0]] : null;
+}
+function skillTip(name: string, e: SkillEntry, k: number): string {
+  const st = _skillRatings!;
+  const v = e.v[k], med = st.med?.[k];
+  if (v == null) return `${name}: not enough rounds to rate`;
+  const typ = med != null ? ` (typical active fighter ${k === 5 && med > 0 ? '+' : ''}${med})` : '';
+  const what = [
+    `lands ${v} sig strikes a minute against an average opponent${typ}`,
+    `absorbs ${v} sig strikes a minute against an average striker${typ}; fewer is better`,
+    `lands ${v} takedowns per 15 minutes against average TD defence${typ}`,
+    `gives up ${v} takedowns per 15 minutes against an average wrestler${typ}; fewer is better`,
+    `gets dropped or stopped ${v} times per 15 minutes against average power${typ}; fewer is better`,
+    `${v >= 0 ? 'pulls' : 'falls'} ${Math.abs(v)} sig strikes a minute ${v >= 0 ? 'further ahead' : 'further behind'} of opponents in the full rounds after round 1 than in round 1${typ}`,
+  ][k];
+  const p = e.p[k];
+  const pool = e.wc ? `active ${e.wc.toLowerCase()}s` : 'active UFC fighters';
+  return `${name}: ${what}. ${p != null ? `${p}th percentile among ${pool}` : 'No percentile'} · ${e.n} UFC fight${e.n === 1 ? '' : 's'}${e.n < 3 ? ', so this is a thin read' : ''}.`;
+}
+function skillRatingsInner(meName: string, oppName: string): string {
+  const st = _skillRatings;
+  if (!st) return '';
+  const me = skillEntryOf(meName), opp = skillEntryOf(oppName);
+  if (!me && !opp) return '';
+  const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const meP = prettyName(meName), oppP = prettyName(oppName || 'Opponent');
+  // This fighter reads number then bar (the bar fills toward the label), the opponent bar then number.
+  const side = (e: SkillEntry | null, nm: string, k: number, cls: 'me' | 'opp'): string => {
+    const tip = esc(e ? skillTip(nm, e, k) : `${nm}: no UFC fights to rate yet`);
+    const p = e ? e.p[k] : null;
+    const mod = !e ? ' none' : e.n < 3 ? ' thin' : '';
+    const num = `<span class="sr-n ${cls}${mod}" title="${tip}">${p ?? '—'}</span>`;
+    const seg = Math.round((p ?? 0) / 5);
+    const bar = `<span class="sr-bar ${cls}${mod}" title="${tip}"><i style="width:${seg * 5}%;--k:${seg || 1}"></i></span>`;
+    return cls === 'me' ? num + bar : bar + num;
+  };
+  const rows = SKILL_ORDER.map((_, k) => {
+    const a = me?.p[k], b = opp?.p[k];
+    const edge = a != null && b != null && Math.abs(a - b) >= 30 ? (a > b ? ' edge-me' : ' edge-opp') : '';
+    return `<div class="sr-row${edge}">${side(me, meP, k, 'me')}<b class="sr-k">${SKILL_LABEL[k]}</b>${side(opp, oppP, k, 'opp')}</div>`;
+  }).join('');
+  const div = me?.wc || opp?.wc;
+  return `<div class="sr-head"><span class="sr-title">🎯 SKILL RATINGS</span><span class="sr-who"><b class="me">${esc(meP)}</b><em>vs</em><b class="opp">${esc(oppP)}</b></span></div>
+    <div class="sr-sub">Percentile among active ${div ? esc(div.toLowerCase()) + 's' : 'UFC fighters'}, adjusted for who each fight was against · every UFC fight through ${st.through}</div>
+    <div class="sr-rows">${rows}</div>
+    <div class="sr-foot" title="Tested on your 24 cards with book lines: adding these to the predictor moved lines a little closer to DK's but did not call more overs or unders right, so the leans don't use them.">A read on the matchup, not a pick: the leans don't use these.</div>`;
+}
+function fillSkillSlots(): void {
+  document.querySelectorAll<HTMLElement>('.sr-panel[data-sr]').forEach((el) => {
+    const html = skillRatingsInner(el.dataset['sr'] || '', el.dataset['sro'] || '');
+    el.innerHTML = html;
+    el.classList.toggle('sr-empty', !html);
+  });
+}
+function skillRatingsSlotHtml(meName: string, oppName: string): string {
+  loadSkillRatings();
+  const html = skillRatingsInner(meName, oppName);
+  const q = (x: string): string => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return `<div class="sr-panel${html ? '' : ' sr-empty'}" data-sr="${q(meName)}" data-sro="${q(oppName || '')}">${html}</div>`;
 }
 function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = new Map()): string {
   let list: SsStack[] = [];
@@ -35302,6 +35406,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         </div>
         ${(() => { try { return buildCareerTrendHtml(f, fights, oppEntry?.db?.history || [], historyPlatform, { ss: ssLine ?? null, fp: activeLine ?? null, td: tdLine ?? null }); } catch (e) { console.warn('[career trend]', e); return ''; } })()}
         <div class="detail-section-head dsh-models">🧠 Matchup Models &amp; Career</div>
+        ${skillRatingsSlotHtml(f.name, oppName || '')}
         <div class="panel-pair">
         ${ssAnalysisHtml}
         ${ctrlAnalysisHtml}

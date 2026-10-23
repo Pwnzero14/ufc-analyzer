@@ -3,6 +3,7 @@
 // week (v15..v58), so they cannot say how the current model does; this can.
 //
 //   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--dump rows.json] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other]
+//                            [--all-cards [--opps opps.json]]
 //
 // Reads the newest ~/Downloads/ufc-storage-backup-*.json unless a path is given. The
 // predictor code is taken from the compiled dist/ at --ref (default
@@ -18,6 +19,12 @@
 //
 // Calibration variants: RAW (none), APP (bookCalibration as the app computes it today from
 // stored predictions), LOO (per-stat offset measured on this replay's other cards).
+//
+// --all-cards also replays every card that has book lines in the archive but no stored
+// predictions, pairing fighters from the archive rows. Older rows say "Unknown Opponent",
+// so --opps maps "<day>|<normalised fighter>" to { opp, rounds } from UFCStats (rows
+// without an opponent are skipped; rounds default to 3). Dumped rows carry `actual`
+// (the settled count).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -36,6 +43,8 @@ const file = argv.find(a => a.endsWith('.json')) || newestBackup();
 const REF = opt('--ref') || 'origin/claude/project-thread-e6voxd';
 const DIST = opt('--dist');
 const USE_TRENDS = argv.includes('--trends');
+const ALL_CARDS = argv.includes('--all-cards');
+const OPPS = opt('--opps') ? JSON.parse(fs.readFileSync(opt('--opps'), 'utf8')) : {};
 const WHY = argv.includes('--why') ? { stat: opt('--why'), n: Number(argv[argv.indexOf('--why') + 2]) || 10 } : null;
 
 const MODULES = ['services/PropLinePredictorService.js', 'config/index.js', 'analyzer/fantasy-scoring.js', 'analyzer/analytics-helpers.js'];
@@ -167,9 +176,42 @@ function stageDist() {
     return hit ? hit : null;
   };
 
+  // Cards with book lines but no stored predictions, rebuilt from the archive rows.
+  function archiveEvents() {
+    const covered = new Set();
+    for (const ev of s.prop_predictions_v1 || []) {
+      const key = norm(ev.event).slice(0, 20);
+      for (const r of archive) if (norm(r.event).includes(key)) { const d = dayOf(r); if (d) covered.add(d); }
+    }
+    const byDay = new Map();
+    for (const r of archive) {
+      const d = dayOf(r);
+      if (!d || !r.platform || !r.fighter || covered.has(d)) continue;
+      if (!byDay.has(d)) byDay.set(d, []);
+      byDay.get(d).push(r);
+    }
+    const out = [];
+    for (const [, rs] of byDay) {
+      const names = new Map();
+      for (const r of rs) names.set(r.event, (names.get(r.event) || 0) + 1);
+      const event = [...names].sort((a, b) => b[1] - a[1])[0][0];
+      const pairs = new Map();
+      for (const r of rs) {
+        const known = OPPS[dayOf(r) + '|' + norm(r.fighter)];
+        const opponent = known ? known.opp : /unknown/i.test(r.opponent) ? null : r.opponent;
+        if (!opponent) continue;
+        const k = [norm(r.fighter), norm(opponent)].sort().join('|');
+        if (!pairs.has(k)) pairs.set(k, { fighter: r.fighter, opponent, scheduledRounds: (known && known.rounds) || 3 });
+      }
+      if (pairs.size >= 3) out.push({ event, predictions: [...pairs.values()] });
+    }
+    return out;
+  }
+
   function replay() {
   const rows = [];
-  for (const ev of s.prop_predictions_v1 || []) {
+  const events = [...(s.prop_predictions_v1 || []), ...(ALL_CARDS ? archiveEvents() : [])];
+  for (const ev of events) {
     const key = norm(ev.event).slice(0, 20);
     const counts = new Map();
     for (const r of archive) if (norm(r.event).includes(key)) { const d = dayOf(r); if (d) counts.set(d, (counts.get(d) || 0) + 1); }
@@ -220,13 +262,14 @@ function stageDist() {
             const opens = rr.map(r => Number(r.openLine)).filter(v => Number.isFinite(v) && v > 0);
             const closes = rr.map(r => Number(r.line)).filter(v => Number.isFinite(v) && v > 0);
             const posted = opens.length ? med(opens) : closes.length ? med(closes) : NaN;
+            const results = rr.map(r => Number(r.result)).filter(Number.isFinite);
             if (!Number.isFinite(posted)) continue;
             const storedLine = stored && stored[st.k] && Number.isFinite(stored[st.k].line) ? stored[st.k].line : null;
             const byBook = {};
             for (const r of rr) { const v = Number(r.openLine) > 0 ? Number(r.openLine) : Number(r.line); if (v > 0 && byBook[String(r.platform || '').toLowerCase()] == null) byBook[String(r.platform || '').toLowerCase()] = v; }
             rows.push({ ev: ev.event, day, f: p.fighter, stat: st.label, raw: x.line, app: app[st.k].line, posted, byBook,
               stored: storedLine, storedVer: stored && stored.modelVersion, hist: db.history.length, rounds, ml, mlSrc, pWin: ml != null ? (oppMl != null ? P.impliedWinProb(ml) / (P.impliedWinProb(ml) + P.impliedWinProb(oppMl)) : P.impliedWinProb(ml)) : null,
-              cached: caches.has(norm(p.fighter)), why: x.reasons || [] });
+              cached: caches.has(norm(p.fighter)), actual: results.length ? med(results) : null, opp: p === p1 ? f2 : f1, why: x.reasons || [] });
           }
         }
       }

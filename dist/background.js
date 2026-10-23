@@ -6,6 +6,7 @@ import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
 import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
+import { SKILL_RATINGS_KEY, SKILL_DATA_BASE, SKILL_DATA_FILES, SKILL_REFRESH_DAYS, fightsFromCsv, computeSkillRatings } from './services/skill-ratings.js';
 import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
@@ -413,6 +414,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             void roundSpreadScorecards().catch(() => { });
             sendResponse({ ok: true, ...result });
         })
+            .catch(e => sendResponse({ ok: false, error: String(e) }));
+        return true;
+    }
+    else if (request.type === 'SKILL_RATINGS_NOW') {
+        // 567: rebuild the skill ratings from the public UFCStats copy right away.
+        refreshSkillRatings(true)
+            .then(r => sendResponse({ ok: true, ...r }))
             .catch(e => sendResponse({ ok: false, error: String(e) }));
         return true;
     }
@@ -5845,6 +5853,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === CARD_WEEK_AUTO_ALARM) {
         cardWeekAutoCheck('auto').catch(e => console.warn('[Card week] autopilot check failed:', e));
         roundSpreadScorecards().catch(e => console.warn('[Scorecards] check failed:', e));
+        refreshSkillRatings().catch(e => console.warn('[Skill ratings] refresh failed:', e));
         return;
     }
     if (alarm.name === LINE_REFRESH_ALARM) {
@@ -5887,6 +5896,42 @@ chrome.alarms.onAlarm.addListener((alarm) => {
         runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards().catch(() => { }); });
     }
 });
+// ── GLOW-UP 567 · skill ratings ─────────────────────────────────────────────
+// Every few days the hourly card-week tick reads the public copy of every UFCStats
+// fight (services/skill-ratings.ts) and rebuilds the ratings the fight panels show.
+// About 10 MB over three files; skipped while the last build is fresh, and a
+// failed read keeps the ratings already stored.
+let _skillBusy = false;
+async function refreshSkillRatings(force = false) {
+    if (_skillBusy)
+        return { skipped: 'busy' };
+    const prev = (await chrome.storage.local.get(SKILL_RATINGS_KEY))[SKILL_RATINGS_KEY];
+    if (!force && prev?.at && Date.now() - prev.at < SKILL_REFRESH_DAYS * 86400e3)
+        return { skipped: 'fresh' };
+    _skillBusy = true;
+    try {
+        const get = async (f) => {
+            const r = await fetch(SKILL_DATA_BASE + f, { cache: 'no-store' });
+            if (!r.ok)
+                throw new Error(`${f}: http ${r.status}`);
+            return r.text();
+        };
+        const [ev, res, st] = await Promise.all([get(SKILL_DATA_FILES.events), get(SKILL_DATA_FILES.results), get(SKILL_DATA_FILES.stats)]);
+        const fights = fightsFromCsv(ev, res, st);
+        if (fights.length < 5000)
+            throw new Error(`only ${fights.length} fights parsed`);
+        const ratings = computeSkillRatings(fights);
+        await chrome.storage.local.set({ [SKILL_RATINGS_KEY]: ratings });
+        const n = Object.keys(ratings.fighters).length;
+        console.log(`[Skill ratings] ${n} fighters from ${fights.length} fights through ${ratings.through}`);
+        return { fighters: n, through: ratings.through };
+    }
+    finally {
+        _skillBusy = false;
+    }
+}
+// The first build after an update or reload runs right away, not at the next hourly tick.
+chrome.runtime.onInstalled.addListener(() => { refreshSkillRatings().catch(e => console.warn('[Skill ratings] refresh failed:', e)); });
 // ── GLOW-UP 566 · live pace: the rounds UFCStats has posted so far ─────────
 // On each live tick, after the settle, the card's UFCStats event page says which
 // bouts have a result. The two lowest without one (the fight on now and the one

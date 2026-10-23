@@ -29,6 +29,7 @@
     "https://ufc.com/*",
     "https://news.google.com/*",
     "https://*.workers.dev/*",
+    "https://raw.githubusercontent.com/*",
     "https://*.betonline.ag/*"
   ],
   "background": {
