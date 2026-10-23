@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '564', date: '2026-10-23', title: 'OFF FORECAST chip',
+    text: 'Generate Predictions now also works out where DraftKings should open each fighter\'s SS and TD lines, from the price, the rounds and how much UFC history they have. When a book posts a line 15% or more above that, the fighter\'s row gets a gold ▼ OFF FORECAST chip. On your past cards lines like that went under 69% of the time on SS and 75% on TD. Hover it to see the forecast and which books are high. It is a check on the board: the leans don\'t use it. Run Generate Predictions once after updating so the forecasts exist.',
+    where: 'Fighter rows on the board, next to the other chips',
+  },
+  {
     id: '563', date: '2026-10-23', title: 'Same-fight finder in Parlay Lab',
     text: 'Parlay Lab now scans every fight on the card for pairs you can put on one app, one leg on each fighter, and prices each one by how often that kind of pair landed on your past cards on that app. Each pair shows that rate and how many past pairs it comes from, the value at the standard 2-pick 3x, the fair payout, and the 🎲 engine\'s check (gold when the engine also has the two landing together much more often than unrelated legs). It shows the best pair per fight. Tap one to add both legs to your slip.',
     where: 'Parlay Lab › 🎲 Same-Fight Finder (under Synergy Pairs)', open: '[data-view="parlaylab"]',

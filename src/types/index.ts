@@ -410,6 +410,9 @@ export interface PropPrediction {
    *  so the learning cycle can score the prediction BY PRICE ROLE later, when the odds
    *  map has already flipped to the next card. Absent before v47. */
   moneyline?: number | null;
+  /** GLOW-UP 564 — where DK should open SS / TD (services/line-forecast.ts), from
+   *  the pre-line number before any market input. Absent before 564. */
+  forecast?: { ss?: number | null; td?: number | null };
 }
 
 export interface PredictionEvent {
