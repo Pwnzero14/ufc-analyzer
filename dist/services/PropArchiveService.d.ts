@@ -17,6 +17,19 @@ export declare class PropArchiveService {
         date?: string;
         opponent?: string | null;
     }): Promise<boolean>;
+    static updateResults(updates: Array<{
+        fighter: string;
+        event: string;
+        propType: PropType;
+        result: number;
+        options?: {
+            date?: string;
+            opponent?: string | null;
+        };
+    }>): Promise<number>;
+    private static resultQuery;
+    /** Picks the rows one result belongs to among that fighter's rows of that stat, and writes it on them. */
+    private static applyResult;
     static getFighterHistory(fighter: string): Promise<PropArchiveRecord[]>;
     static getPlatformHistory(fighter: string, platform: string, propType?: PropType): Promise<PropArchiveRecord[]>;
     static fighterHasFantasyLineHistory(fighter: string): Promise<boolean>;

@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '573', date: '2026-10-23', title: 'Archive, My Bets and the phone open faster',
+    text: 'The Archive and 🎟 My Bets open about three times faster: the Placed ledger was looking up each leg\'s card date by reading all 52,000 archive rows once per leg, and the page measured itself twice before drawing. On the laptop the Archive also keeps its rows in memory between opens and reads them again only after a settle or fetch changes them. Every page load also used to re-file the past fight results of everyone on the card by reading the whole 9 MB archive about 2,600 times and writing it back almost as often, even when nothing had changed, which kept the laptop busy in the background for a long while after each open. Now it is one read per fighter and a write only when a result actually changes. The phone site now shows its saved copy straight away and checks for newer data after. If newer data is there and you haven\'t touched the screen yet, it switches to it on its own; once you have, the pill offers ↻ Fresh data · tap to load. The pill also stops saying "✓ Sent" every time you open the site when nothing was sent. Nothing looks different.',
+    where: 'Data > Archive · 🎟 My Bets · phone site', open: '[data-view="mybets"]',
+  },
+  {
     id: '572', date: '2026-10-23', title: 'Fight Hub: tabs inside an open fight',
     text: 'An open fight now has a bar across its top that stays in view while you scroll through it: the two fighters, ‹ and › to step to the fight before or after, and tabs for ALL · LEANS · FP · SS · TD · CTRL · FT · KD · TRENDS · MODELS. A tab shows only that part of the fight (SS shows the SS and round 1 leans and both fighters\' SS histories), so you don\'t scroll past 30 panels to reach one stat. ALL shows everything, as before. The tab you pick stays picked as you step from fight to fight and next time you open the analyzer. Closed fights look the same.',
     where: 'Fight Board: open any fight',
