@@ -11667,6 +11667,102 @@ function buildLeanFactorBlock(reasons, leanDir, chipClass = 'lean-factor') {
     return `<div class="lean-factors">${chips}</div>
     <details class="lean-prose"><summary>Full rationale · ${all.length} point${all.length === 1 ? '' : 's'}</summary><div class="lean-reason">${proseRows}</div></details>`;
 }
+const HISTORY_READ = {
+    ss: { base: -0.36, w: { lopsided: -0.32, heavyDog: -0.27, r5: 0.27, won3: 0.5, wrestler: 0.28, oppWrestler: -0.16, lay1y: -0.48, lineCut: -0.26, highLine: -0.17, lowLine: 0.16, aboveL5: -0.52, goesLong: 0.57, oppTdAllowLow: 0.18 } },
+    // FP books score on different scales, so FP leaves out the highest/lowest-line signals.
+    fp: { base: -0.6, w: { lopsided: 0.21, heavyDog: -0.7, r5: 0.24, lost2: 0.33, wrestler: 0.2, oppWrestler: 0.53, lay1y: -0.32, koWin: 0.16, debut: -0.23, lineCut: 0.21, lineUp: 0.36, goesLong: -0.17, finisherInFight: -0.54 } },
+    td: { base: -0.4, w: { r5: 0.22, won3: 0.16, wrestler: 0.23, oppWrestler: -0.22, lay1y: -0.45, koWin: -0.5, subLoss: -0.2, debut: 0.17, highLine: -0.73, lowLine: 0.48, td05: -0.56, finisherInFight: -0.16 } },
+    // FT drops "finisher in the fight": the fit gave it +0.16 next to the other length
+    // signals, but on its own a finisher in the fight ends it early 62% of the time.
+    ft: { base: 0.16, w: { heavyDog: -0.43, r5: 0.35, lost2: -0.51, lay1y: -0.35, quick: -0.17, koWin: -0.64, subLoss: -0.95, debut: 0.24, lineUp: -0.28, highLine: -0.49, lowLine: -0.27, goesLong: 0.45 } },
+};
+const HISTORY_READ_LABEL = {
+    lopsided: '−250 fight', heavyDog: 'Heavy underdog', r5: '5 rounds', won3: 'Won last 3', lost2: 'Lost last 2',
+    wrestler: 'Wrestler', oppWrestler: 'Opponent wrestles', lay1y: 'Out 1y+', quick: 'Back inside 4 months',
+    koWin: 'KO win last time', subLoss: 'Tapped last time', debut: 'UFC debut', lineCut: 'Line cut since open',
+    lineUp: 'Line raised since open', highLine: 'Highest line posted', lowLine: 'Lowest line posted',
+    aboveL5: 'Line 25%+ over last-5 avg', td05: '0.5 line', goesLong: 'Both go the distance',
+    finisherInFight: 'Finisher in the fight', oppTdAllowLow: 'Opponent rarely taken down',
+};
+function historyReadSignals(f, stat, line) {
+    const opp = opponentEntryOf(f);
+    const byDate = (h) => [...(h || [])].filter(x => Number.isFinite(Date.parse(String(x.date || '')))).sort((a, b) => Date.parse(String(b.date)) - Date.parse(String(a.date)));
+    const h = byDate(f.db?.history), ho = byDate(opp?.db?.history);
+    const isDec = (m) => /dec/i.test(String(m || ''));
+    const decRate = (x) => (x.length >= 3 ? x.filter(r => isDec(r.method)).length / x.length : null);
+    const finishShare = (x) => { const w = x.filter(r => r.result === 'win'); return w.length >= 3 ? w.filter(r => !isDec(r.method)).length / w.length : 0; };
+    const ml = Number(f.moneyline ?? resolveMoneylineFromMap(f.name));
+    const oml = Number(opp?.moneyline ?? (f.opponent ? resolveMoneylineFromMap(f.opponent) : null));
+    const okMl = (v) => Number.isFinite(v) && v !== 0;
+    const last = h[0];
+    const layDays = last ? (Date.now() - Date.parse(String(last.date))) / 86400000 : null;
+    const book = getSourceActivePlatformKey(f, stat);
+    const vin = line != null ? pickLineVintage(f.name, book, stat, line, null) : null;
+    const entries = stat === 'fp' ? [] : getSourceLineEntries(f, stat).filter(e => Number.isFinite(e.value));
+    const hi = entries.length >= 2 ? Math.max(...entries.map(e => e.value)) : null;
+    const lo = entries.length >= 2 ? Math.min(...entries.map(e => e.value)) : null;
+    const l5 = h.slice(0, 5).map(r => Number(r.sigStr)).filter(Number.isFinite);
+    const a5 = l5.length ? l5.reduce((a, b) => a + b, 0) / l5.length : null;
+    const tdAllowed = (() => {
+        const m = ho.reduce((a, r) => a + (Number(r.timeSecs) || 0) / 60, 0);
+        return ho.length >= 3 && m > 0 ? ho.reduce((a, r) => a + (Number(r.oppStats?.td) || 0), 0) / m * 15 : null;
+    })();
+    const on = {
+        lopsided: Math.min(okMl(ml) ? ml : Infinity, okMl(oml) ? oml : Infinity) <= -250,
+        heavyDog: okMl(ml) && ml >= 250,
+        r5: getScheduledRoundsContext(f.name).rounds === 5,
+        won3: h.length >= 3 && h.slice(0, 3).every(r => r.result === 'win'),
+        lost2: h.length >= 2 && h.slice(0, 2).every(r => r.result === 'loss'),
+        wrestler: Number(f.db?.avgTD) >= 3,
+        oppWrestler: Number(opp?.db?.avgTD) >= 3,
+        lay1y: layDays != null && layDays >= 365,
+        quick: layDays != null && layDays < 120,
+        koWin: !!last && last.result === 'win' && /ko/i.test(String(last.method || '')),
+        subLoss: !!last && last.result === 'loss' && /sub/i.test(String(last.method || '')),
+        debut: !!f.db?.loaded && h.length === 0,
+        lineCut: !!vin && vin.delta < 0,
+        lineUp: !!vin && vin.delta > 0,
+        highLine: hi != null && lo != null && hi > lo && line === hi,
+        lowLine: hi != null && lo != null && hi > lo && line === lo,
+        aboveL5: stat === 'ss' && line != null && a5 != null && h.length >= 3 && (line - a5) / Math.max(a5, 1) > 0.25,
+        td05: stat === 'td' && line === 0.5,
+        goesLong: (decRate(h) ?? 0) >= 0.6 && (decRate(ho) ?? 0) >= 0.6,
+        finisherInFight: Math.max(finishShare(h), finishShare(ho)) >= 0.8,
+        oppTdAllowLow: tdAllowed != null && tdAllowed < 0.6,
+    };
+    return Object.keys(HISTORY_READ[stat].w).filter(k => on[k]);
+}
+function historyReadHtml(f, stat, lean) {
+    if (!f.db?.loaded)
+        return '';
+    const leanLine = Number(lean?.line);
+    const line = Number.isFinite(leanLine) ? leanLine : getSourceActiveLine(f, stat);
+    if (line == null)
+        return '';
+    const { base, w } = HISTORY_READ[stat];
+    const sig = (z) => 1 / (1 + Math.exp(-z));
+    const fired = historyReadSignals(f, stat, line).sort((a, b) => Math.abs(w[b]) - Math.abs(w[a]));
+    let z = base;
+    const p0 = Math.round(sig(base) * 100);
+    const steps = fired.map(k => { const before = sig(z); z += w[k]; return { k, d: Math.round((sig(z) - before) * 100) }; });
+    const pEnd = Math.round(sig(z) * 100);
+    const dir = lean?.lean === 'over' || lean?.lean === 'under' ? lean.lean : null;
+    const readSide = pEnd > 55 ? 'over' : pEnd < 45 ? 'under' : null;
+    const tag = !fired.length ? { cls: 'is-none', txt: 'NO SIGNALS' }
+        : !dir ? { cls: 'is-none', txt: readSide ? `NO LEAN · READS ${readSide.toUpperCase()}` : 'NO LEAN' }
+            : !readSide ? { cls: 'is-none', txt: 'NEUTRAL' }
+                : readSide === dir ? { cls: 'is-agree', txt: 'AGREES' }
+                    : { cls: 'is-against', txt: 'QUESTIONS THIS LEAN' };
+    const statLbl = EFFECTIVE_LEAN_STAT_LABEL[stat] || stat.toUpperCase();
+    const chips = steps.map(s => `<span class="hr-chip ${w[s.k] > 0 ? 'up' : 'down'}" title="${HISTORY_READ_LABEL[s.k]}: ${statLbl} lines with this went ${w[s.k] > 0 ? 'over' : 'under'} more often since March">${HISTORY_READ_LABEL[s.k]} <b>${s.d > 0 ? '+' : ''}${s.d}</b></span>`).join('');
+    const lo = Math.min(p0, pEnd), hi = Math.max(p0, pEnd);
+    const tip = `History read: ${statLbl} posted lines with none of these signals went over ${p0}% since March. Each signal that applies to this fighter moves that by what it was worth on settled lines, ending at ${pEnd}%. It tied the model when tested as a pick on its own, so read it as a check on the lean, not a pick.`;
+    return `<div class="hr-read ${tag.cls}" title="${tip}">
+      <div class="hr-head"><span class="hr-k">HISTORY READ</span><span class="hr-v">lines like this went over <b>${pEnd}%</b></span><span class="hr-tag">${tag.txt}</span></div>
+      <div class="hr-track"><span class="hr-mid"></span><i class="hr-fill ${pEnd >= p0 ? 'up' : 'down'}" style="left:${lo}%;width:${hi - lo}%"></i><i class="hr-base" style="left:${p0}%" title="No signals: ${p0}% over"></i><i class="hr-end" style="left:${pEnd}%"></i></div>
+      ${chips ? `<div class="hr-chips"><span class="hr-from" title="${statLbl} lines with none of these signals went over ${p0}%">no signals ${p0}%</span>${chips}</div>` : ''}
+    </div>`;
+}
 {
     const runs = () => window.__bpTrace || [];
     const w = window;
@@ -13657,6 +13753,16 @@ function renderBestPicks(container, renderSeq = 0) {
                             : `<span class="bp-timing wait" title="${why}, so this ${(el.lean || '').toUpperCase()} usually gets a better number closer to the card. On past cards, waiting beat betting at the open by ~0.3 points a bet. The tag goes away once the line moves.">⏳ WAIT</span>`;
                     })()
                     : '';
+                // 558 — the under on the highest posted line is the measured edge (64%), so an
+                // SS / R1 SS / TD under says when it is that line, or which book posts higher.
+                const bpHl = el.lean === 'under' && (el._source === 'ss' || el._source === 'ss_r1' || el._source === 'td') && line != null
+                    ? highLineUnder(f, el._source) : null;
+                const highLineChip = !bpHl ? ''
+                    : line === bpHl.line
+                        ? `<span class="bp-highline" title="Books disagree on this line (${bpHl.low} to ${bpHl.line}) and this is the highest. Unders on the highest line hit 64% since March (571 of 898), 70% when Pick6 was the high book.">▲ HIGH LINE</span>`
+                        : bpHl.line > line
+                            ? `<span class="bp-highline is-alt" title="${LEAN_BOOK_LABEL[bpHl.book] || bpHl.book} posts ${bpHl.line}, higher than ${line}. Unders on the highest line hit 64% since March (571 of 898), 70% when Pick6 was the high book.">▲ ${BOOK_ABBR[bpHl.book] || bpHl.book} ${bpHl.line}</span>`
+                            : '';
                 // ── GLOW-UP 305 L2 · the price EV was actually computed from ───────────
                 // A `~` was the only mark separating an EV priced off a real posted number
                 // from one priced off an assumed -110, and it sat on the EV value where it
@@ -13852,7 +13958,7 @@ function renderBestPicks(container, renderSeq = 0) {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -21415,6 +21521,25 @@ function shadowLeanLeg(f, stat) {
     const at = entries.filter(e => e.value === line);
     return { line, book: (at.find(e => e.platform === active) ?? at[0])?.platform ?? active ?? '' };
 }
+// ── 558 · HIGH-LINE UNDER ───────────────────────────────────────────────────
+// When books disagree on a fighter's SS, R1 SS or TD line, the under on the highest
+// line hit 64% (571/898 since March), against about 59% for any under, and 70%
+// (149/214) when Pick6 was the high book. Overs on the lowest line hit only 43%.
+// This names that under and the book posting it, whatever the model leans. FP is
+// left out because PrizePicks scores it on its own scale.
+function highLineUnder(f, stat) {
+    const entries = getSourceLineEntries(f, stat).filter(e => Number.isFinite(e.value));
+    if (entries.length < 2)
+        return null;
+    const hi = Math.max(...entries.map(e => e.value));
+    const low = Math.min(...entries.map(e => e.value));
+    if (!(hi > low))
+        return null;
+    const top = entries.filter(e => e.value === hi && statUnderBookOffered(f, stat, e.platform));
+    if (!top.length)
+        return null;
+    return { book: (top.find(e => e.platform === 'pick6') ?? top[0]).platform, line: hi, low };
+}
 const SHADOW_CHALLENGERS = [
     { id: 'td-dk05', tag: 'TD', title: 'TD 1.5 under when DK posts 0.5',
         what: 'When DraftKings posts only 0.5 takedowns, take the under at 1.5 on Underdog or PrizePicks',
@@ -21485,6 +21610,18 @@ const SHADOW_CHALLENGERS = [
             const leg = shadowLeanLeg(f, 'ss');
             return leg ? [{ stat: 'ss', ...leg, side: 'under', live: 'over', conf: l.conf || 0 }] : [];
         } },
+    // 558. Fades whichever book posts the highest number, which is not the 552d book
+    // gap finder (that one followed DK's moves and lost).
+    { id: 'high-line-under', tag: 'SS/TD', title: 'Under on the highest line',
+        what: 'When books post different SS or TD lines for a fighter, the under on the highest one is called, whatever the model leans',
+        built: 64, builtNote: '571 of 898 unders on the highest line hit since March (Pick6 high: 149 of 214); overs on the lowest line hit 43%',
+        calls: (f) => ['ss', 'td'].flatMap((stat) => {
+            const hl = highLineUnder(f, stat);
+            if (!hl)
+                return [];
+            const l = leanForStat(f, stat);
+            return [{ stat, book: hl.book, line: hl.line, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        }) },
     // 555f. Two playbook checks that caught the model's SS unders on 6 cards of saved leans.
     // Found on the same cards they were scored on, so they stay challengers.
     { id: 'streak-ss-over', tag: 'SS', title: 'Win-streak SS unders → over',
@@ -33671,13 +33808,16 @@ function generateLineShopModal() {
         if (sv.dir === 'none') {
             return `<span class="ls-cell-val ${cls}" title="${tag} ${sv.label} ${c.val} — no lean on this prop, so no side to take."><span class="ls-plat-tag">${tag}</span>${c.val}</span>`;
         }
+        // 558 — the highest of disagreeing SS/TD lines, where the under hit 64%.
+        const hlMark = (sv.key === 'ss' || sv.key === 'td') && sv.spread > 0 && c.val === sv.hi && statUnderBookOffered(f, sv.key, c.bk)
+            ? `<i class="ls-hl" title="Highest ${sv.label} line posted: unders here hit 64% since March">▲</i>` : '';
         const built = buildSlatePickFor(f, sv.key, sv.dir, c.val, c.bk);
         _leanSlateData.set(built.key, built.pick);
         const inSlate = bestPicksSlate.has(built.key);
         const tip = blocked
             ? `${tag} does not offer the ${sv.dir.toUpperCase()} side of this ${sv.label} prop for ${prettyName(f.name)} — queue it anyway if you have it somewhere.`
             : `${inSlate ? 'Remove from' : 'Add to'} My Slate: ${prettyName(f.name)} ${sv.dir.toUpperCase()} ${c.val} ${sv.label} @ ${LEAN_BOOK_LABEL[c.bk] || tag}`;
-        return `<button class="ls-cell-val ${cls}${inSlate ? ' ls-on' : ''}" data-ls-take="${built.key.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}"><span class="ls-plat-tag">${tag}</span>${c.val}${inSlate ? '<i class="ls-check">✓</i>' : ''}</button>`;
+        return `<button class="ls-cell-val ${cls}${inSlate ? ' ls-on' : ''}" data-ls-take="${built.key.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}"><span class="ls-plat-tag">${tag}</span>${c.val}${hlMark}${inSlate ? '<i class="ls-check">✓</i>' : ''}</button>`;
     };
     // V3 — magnitude as position. Two numbers and a subtraction is arithmetic the
     // reader shouldn't have to do: every comparable book becomes a dot on the
@@ -35711,10 +35851,12 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         // picker, no factor block — the FP rationale is already the row's main verdict.
         (f.line_p6 != null || f.line_ud != null || f.line_pp != null || f.line_betr != null) ? `<div class="${lpPanel(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under') ? lean.lean : 'none')} lp-fp"${lpConf(!!(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under')), lean?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">FP Lines</span>${buildFpBookPickers(f, lean && lean._source === 'fp' ? lean.lean : null)}</div>
+          ${historyReadHtml(f, 'fp', leanForStat(f, 'fp'))}
         </div>` : '',
         (f.lean_ss || ssHasLine) ? `<div class="${lpPanel(ssDir ?? 'none')}"${lpConf(!!ssDir, f.lean_ss?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">SS ${f.lean_ss ? 'Lean' : 'Lines'}</span>${lpDir(ssDir, f.lean_ss?.conf, !!f.lean_ss)}${lpBooks([['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]])}${buildBookPlacementControl(f, 'ss', ssDir)}</div>
           ${f.lean_ss ? buildLeanFactorBlock(f.lean_ss.reasons, f.lean_ss.lean) : ''}
+          ${historyReadHtml(f, 'ss', f.lean_ss)}
           ${f.lean_ss
             ? lpVerdict(f.lean_ss.lean, f.lean_ss.verdict)
             : noReadNote('significant strikes')}
@@ -35738,6 +35880,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         (f.lean_td || tdHasLine) ? `<div class="${lpPanel(tdDir ?? 'none')}"${lpConf(!!tdDir, f.lean_td?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">TD ${f.lean_td ? 'Lean' : 'Lines'}</span>${lpDir(tdDir, f.lean_td?.conf, !!f.lean_td)}${lpBooks([['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]])}${buildBookPlacementControl(f, 'td', tdDir)}</div>
           ${f.lean_td ? buildLeanFactorBlock(f.lean_td.reasons, f.lean_td.lean) : ''}
+          ${historyReadHtml(f, 'td', f.lean_td)}
           ${f.lean_td
             ? lpVerdict(f.lean_td.lean, f.lean_td.verdict)
             : noReadNote('takedown')}
@@ -35745,6 +35888,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         (f.lean_ft || ftHasLine) ? `<div class="${lpPanel(ftDir ?? 'none')}"${lpConf(!!ftDir, f.lean_ft?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">FT ${f.lean_ft ? 'Lean' : 'Lines'}</span>${lpDir(ftDir, f.lean_ft?.conf, !!f.lean_ft)}${lpBooks([['P6', f.line_p6_ft], ['UD', f.line_ud_ft], ['PP', f.line_pp_ft], ['BT', f.line_betr_ft], ['DK', f.line_dk_ft]])}${buildBookPlacementControl(f, 'ft', ftDir)}</div>
           ${f.lean_ft ? buildLeanFactorBlock(f.lean_ft.reasons, f.lean_ft.lean) : ''}
+          ${historyReadHtml(f, 'ft', f.lean_ft)}
           ${f.lean_ft
             ? lpVerdict(f.lean_ft.lean, f.lean_ft.verdict)
             : noReadNote('fight-time')}

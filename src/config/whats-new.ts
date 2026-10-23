@@ -16,6 +16,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '560', date: '2026-10-23', title: 'History read on every lean',
+    text: 'The SS, TD, FT and FP panels on a fight card now show a History read. It starts from how often that stat\'s posted lines went over since March when none of the signals applied, then moves the number by each playbook signal that applies to this fighter (a -250 fight, a 3-fight win streak, 5 rounds, a year out, a line cut, the highest line posted and so on), each by what it was worth on settled lines. A gold AGREES or blue QUESTIONS THIS LEAN tag says whether it backs the model. It\'s a check on the lean, not a pick: tested as a pick on its own, it tied the model.',
+    where: 'Open a fight › SS, TD, FT and FP panels',
+  },
+  {
+    id: '558', date: '2026-10-23', title: 'High-line unders',
+    text: 'When books post different SS, R1 SS or TD lines for a fighter, the under on the highest one hit 64% since March (70% when Pick6 was the high book). Best Picks unders now show a gold ▲ HIGH LINE tag when they are on that line, or a blue ▲ tag naming the book that posts higher. The Line Shop marks the highest SS and TD line with a gold ▲. A new Challenger, Under on the highest line, grades the idea on every card before it can change a pick.',
+    where: 'Best Picks tags · Line Shop · Archive › Challengers',
+  },
+  {
     id: '557', date: '2026-10-21', title: 'DEC legs in Add bet, and a lighter window',
     text: 'Add bet has a DEC stat: the fighter wins by decision (FanDuel\'s "by Points"). Leave the line blank for 0.5; it grades on settle and in the fight night tracker like KO and SUB. A fight going the distance either way is still FT over. The window also opens on the click, and the board\'s glow pauses behind any open window, so typing in it stays smooth.',
     where: 'More menu › ＋ Add bet › stat: DEC', open: '#addBetBtn',
