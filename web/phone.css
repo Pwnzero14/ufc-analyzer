@@ -2736,3 +2736,39 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
    the ✓ / ✗ count), and the window's three tiles stay side by side. ── */
 html.is-phone-web .fight-night-chip { flex: none; white-space: nowrap; padding: 6px 9px; font-size: 10.5px; gap: 5px; min-height: 36px; }
 html.is-phone-web .fight-night-chip .fnc-label { display: none; }
+
+/* ── GLOW-UP 570 · Board chips, Bets and Live tabs, fight to fight ──
+   Over and Under left the tab bar for chips at the top of the board, in the
+   tab bar's own glass and gold. */
+#phoneBoardSeg { display: none; }
+html.is-phone-web[data-phone-view="all"] #phoneBoardSeg,
+html.is-phone-web[data-phone-view="over"] #phoneBoardSeg,
+html.is-phone-web[data-phone-view="under"] #phoneBoardSeg {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  margin: 8px 0 10px; padding: 4px; border-radius: 14px;
+  background: rgba(9,13,24,.92); border: 1px solid rgba(86,195,255,.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+}
+html.is-phone-web #phoneBoardSeg button {
+  min-height: 38px; border: 0; border-radius: 10px; background: none;
+  color: #7f8fb2; font: 600 13px/1 'Space Grotesk', sans-serif; letter-spacing: .03em;
+  -webkit-tap-highlight-color: transparent;
+}
+html.is-phone-web #phoneBoardSeg button[data-view="over"] { color: #20df8f; }
+html.is-phone-web #phoneBoardSeg button[data-view="under"] { color: #ff5b78; }
+html.is-phone-web #phoneBoardSeg button.on { background: rgba(248,198,74,.10); box-shadow: inset 0 0 0 1px rgba(248,198,74,.40); color: #f8c64a; }
+html.is-phone-web #phoneBoardSeg button i { font: 700 10px/1 'JetBrains Mono', monospace; font-style: normal; color: #f4f7ff; opacity: .75; margin-left: 4px; }
+html.is-phone-web #phoneBoardSeg button i:empty { display: none; }
+/* An open fight's header: steps on the ends, the card line gives them room. */
+html.is-phone-web .fight-group-header.fgh-open { gap: 6px !important; }
+html.is-phone-web .fight-group-header.fgh-open .fight-group-line { display: none; }
+html.is-phone-web .fight-group-header.fgh-open .fight-badge { margin: 0 auto; }
+html.is-phone-web .fight-group-header.fgh-open .fgh-pos { display: none; }
+html.is-phone-web .fgh-step { min-height: 36px; padding: 0 12px; font-size: 11px; border-radius: 10px; }
+html.is-phone-web .fight-foot.fgh-open { padding: 12px 0 6px; }
+html.is-phone-web .cmd-palette { padding-top: calc(10px + env(safe-area-inset-top)); align-items: flex-start; }
+html.is-phone-web .cmd-palette-box { width: calc(100vw - 24px); }
+html.is-phone-web .cmd-palette-results { max-height: 52vh; }
+html.is-phone-web .cmd-item { min-height: 46px; }
+html.is-phone-web .cmd-palette-foot { display: none; }
+

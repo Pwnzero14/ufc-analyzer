@@ -188,14 +188,18 @@
   // Mirrors the page's own view tabs: each button clicks the real .tab-btn, and
   // a MutationObserver copies their counts and active state back, so the board
   // logic is untouched. Data opens a small sheet for Calibration and Archive.
+  // GLOW-UP 570: Over and Under are the board filtered, so they became chips at
+  // the top of the board (#phoneBoardSeg) and their two slots went to My Bets
+  // and Live (the fight night tracker). Long-press Board for quick search.
   const TABS = [
-    { view: 'all', icon: '◉', label: 'All', count: 'tabCountAll' },
-    { view: 'over', icon: '▲', label: 'Over', count: 'tabCountOver' },
-    { view: 'under', icon: '▼', label: 'Under', count: 'tabCountUnder' },
+    { view: 'all', icon: '◉', label: 'Board', count: 'tabCountAll' },
     { view: 'bestpicks', icon: '⚡', label: 'Picks', count: 'tabCountBestPicks' },
     { view: 'parlaylab', icon: '🔗', label: 'Parlay' },
+    { view: 'mybets', icon: '🎟', label: 'Bets' },
+    { view: 'live', icon: '📺', label: 'Live' },
     { view: 'data', icon: '📈', label: 'Data' },
   ];
+  const BOARD_VIEWS = ['all', 'over', 'under'];
   function buildTabBar() {
     if (document.getElementById('phoneTabBar')) return;
     const bar = document.createElement('nav');
@@ -207,13 +211,35 @@
     sheet.innerHTML = '<div class="pds-card"><button type="button" data-view="calibration">📈 Calibration</button><button type="button" data-view="archive">🗂 Archive</button></div>';
     document.body.appendChild(sheet);
     document.body.appendChild(bar);
+    // Board filter chips: All · ▲ Over · ▼ Under, the old tabs' job.
+    const seg = document.createElement('div');
+    seg.id = 'phoneBoardSeg';
+    seg.innerHTML = '<button type="button" data-view="all">All <i></i></button><button type="button" data-view="over">▲ Over <i></i></button><button type="button" data-view="under">▼ Under <i></i></button>';
+    const cc = document.getElementById('cardContainer');
+    if (cc && cc.parentElement) cc.parentElement.insertBefore(seg, cc);
+    seg.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-view]');
+      if (b && !b.classList.contains('on')) { realTab(b.dataset.view)?.click(); sync(); }
+    });
+    const SEG_COUNTS = { all: 'tabCountAll', over: 'tabCountOver', under: 'tabCountUnder' };
     const realTab = (v) => document.querySelector(`.view-tabs .tab-btn[data-view="${v}"]`);
     const go = (v) => { realTab(v)?.click(); sheet.hidden = true; window.scrollTo({ top: 0 }); sync(); };
+    let pressTimer = 0, pressed = false;
     bar.addEventListener('click', (ev) => {
       const b = ev.target.closest('button'); if (!b) return;
+      if (pressed) { pressed = false; return; } // the long-press already opened search
       if (b.dataset.view === 'data') { sheet.hidden = !sheet.hidden; return; }
+      if (b.dataset.view === 'live') { sheet.hidden = true; document.getElementById('fightNightBtn')?.click(); return; }
       go(b.dataset.view);
     });
+    // Long-press Board: quick search (fighters, screens, sections, actions).
+    bar.addEventListener('touchstart', (ev) => {
+      const b = ev.target.closest('button[data-view="all"]'); if (!b) return;
+      pressed = false;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => { pressed = true; sheet.hidden = true; window.__openPalette?.(); }, 450);
+    }, { passive: true });
+    for (const t of ['touchend', 'touchmove', 'touchcancel']) bar.addEventListener(t, () => clearTimeout(pressTimer), { passive: true });
     sheet.addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-view]');
       if (b) go(b.dataset.view); else sheet.hidden = true;
@@ -222,10 +248,20 @@
       const active = document.querySelector('.view-tabs .tab-btn.active[data-view]')?.dataset.view || 'all';
       // GLOW-UP 535: phone.css scopes per-screen rules with html[data-phone-view]
       // (Best Picks, Archive and Calibration share panel classes).
-      document.documentElement.dataset.phoneView = active;
+      // 570: My Bets is the Archive panel trimmed, so it wears Archive's phone
+      // layout; data-phone-screen names the screen itself.
+      document.documentElement.dataset.phoneScreen = active;
+      document.documentElement.dataset.phoneView = active === 'mybets' ? 'archive' : active;
+      for (const b of seg.querySelectorAll('button')) {
+        const v = b.dataset.view;
+        b.classList.toggle('on', v === active);
+        const n = (document.getElementById(SEG_COUNTS[v])?.textContent || '').trim();
+        const c = b.querySelector('i');
+        if (c) c.textContent = /^\d+$/.test(n) ? n : '';
+      }
       for (const b of bar.querySelectorAll('button')) {
         const v = b.dataset.view;
-        b.classList.toggle('on', v === active || (v === 'data' && (active === 'calibration' || active === 'archive')));
+        b.classList.toggle('on', v === active || (v === 'all' && BOARD_VIEWS.includes(active)) || (v === 'data' && (active === 'calibration' || active === 'archive')));
         const t = TABS.find((x) => x.view === v);
         const c = b.querySelector('.ptb-count');
         if (t && t.count && c) { const n = (document.getElementById(t.count)?.textContent || '').trim(); c.textContent = /^\d+$/.test(n) && n !== '0' ? n : ''; }
@@ -413,6 +449,15 @@
   // page animates each section with two forced layouts of the whole archive,
   // so its ⊟ NONE held the screen for half a minute on a 22-section archive.
   const dataOpen = new Set();
+  // 570: My Bets opens on the card's exposure and the placed ledger; a section
+  // closed there stays closed until the site reloads, like the rest.
+  const BETS_OPEN = new Set(['card-exposure', 'placed-ledger']);
+  const betsShut = new Set();
+  const onBets = () => document.documentElement.dataset.phoneScreen === 'mybets';
+  const remember = (id, open) => {
+    if (open) dataOpen.add(id); else dataOpen.delete(id);
+    if (onBets() && BETS_OPEN.has(id)) { if (open) betsShut.delete(id); else betsShut.add(id); }
+  };
   // The page closes its ⋯ menu and popovers on any tap outside them; taps the
   // phone handles itself (and stops) close them here instead.
   const POPOVERS = [['headerOverflowPanel', 'headerOverflowBtn'], ['densityPopover', 'densityTrigger'], ['sortTrendPopover', 'sortTrendTrigger']];
@@ -437,7 +482,8 @@
     for (const sec of document.querySelectorAll(DATA_SECS)) {
       if (sec.dataset.pfData) continue;
       sec.dataset.pfData = '1';
-      setSection(sec, dataOpen.has(sec.dataset.sectionId), false);
+      const id = sec.dataset.sectionId;
+      setSection(sec, dataOpen.has(id) || (onBets() && BETS_OPEN.has(id) && !betsShut.has(id)), false);
     }
   }
   document.addEventListener('click', (ev) => {
@@ -451,21 +497,21 @@
     if (act) {
       const open = act.dataset.dsnAction === 'expand';
       for (const sec of document.querySelectorAll(DATA_SECS)) {
-        if (open) dataOpen.add(sec.dataset.sectionId); else dataOpen.delete(sec.dataset.sectionId);
+        remember(sec.dataset.sectionId, open);
         setSection(sec, open, false);
       }
       return;
     }
     const sec = head.parentElement;
     const open = sec.classList.contains('collapsed');
-    if (open) dataOpen.add(sec.dataset.sectionId); else dataOpen.delete(sec.dataset.sectionId);
+    remember(sec.dataset.sectionId, open);
     setSection(sec, open, true);
   }, true);
 
   // Compact nav bar: once the large header scrolls away, a slim glass bar
   // names the screen; tapping it scrolls back to the top (the iPhone's
   // tap-the-clock gesture).
-  const SCREEN_NAMES = { all: 'Fight Board', over: 'Overs', under: 'Unders', bestpicks: 'Best Picks', parlaylab: 'Parlay Lab', calibration: 'Calibration', archive: 'Archive' };
+  const SCREEN_NAMES = { all: 'Fight Board', over: 'Overs', under: 'Unders', bestpicks: 'Best Picks', parlaylab: 'Parlay Lab', mybets: 'My Bets', calibration: 'Calibration', archive: 'Archive' };
   function buildNavBar() {
     if (document.getElementById('phoneNavBar')) return;
     const nav = document.createElement('button');
@@ -482,7 +528,7 @@
   }
   function navTitle() {
     const t = document.querySelector('#phoneNavBar .pnb-title');
-    const name = SCREEN_NAMES[document.documentElement.dataset.phoneView] || 'UFC Analyzer';
+    const name = SCREEN_NAMES[document.documentElement.dataset.phoneScreen || document.documentElement.dataset.phoneView] || 'UFC Analyzer';
     // an unchanged title is left alone: rewriting it is a DOM change the observer would answer
     if (t && t.textContent !== name) t.textContent = name;
   }
@@ -570,12 +616,15 @@
     if (!card || card.querySelector('[data-tool]')) return;
     card.insertAdjacentHTML('afterbegin', '<div class="pds-label">Screens</div>');
     card.insertAdjacentHTML('beforeend', '<div class="pds-label">Tools</div>'
+      + '<button type="button" data-tool="search">🔍 Search</button>'
       + '<button type="button" data-tool="reportCardBtn">📊 Report card</button>'
-      + '<button type="button" data-tool="lineShopBtn">🛒 Line shop</button>');
+      + '<button type="button" data-tool="lineShopBtn">🛒 Line shop</button>'
+      + '<button type="button" data-tool="addBetBtn">＋ Add bet</button>');
     card.addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-tool]');
       if (!b) return;
       document.getElementById('phoneDataSheet').hidden = true;
+      if (b.dataset.tool === 'search') { window.__openPalette?.(); return; }
       document.getElementById(b.dataset.tool)?.click();
     });
   }
@@ -592,6 +641,30 @@
   document.addEventListener('load', (ev) => {
     if (ev.target && ev.target.classList && ev.target.classList.contains('h2h-img')) ev.target.classList.remove('pf-img-broken');
   }, true);
+
+  // GLOW-UP 570: on an open fight, a sideways swipe steps to the next (swipe
+  // left) or previous (swipe right) fight, through the header's own buttons.
+  // A panel that scrolls sideways keeps its swipe.
+  let swipe = null;
+  document.addEventListener('touchstart', (ev) => {
+    swipe = null;
+    if (ev.touches.length !== 1 || !ev.target.closest) return;
+    const pair = ev.target.closest('#cardContainer > .fight-pair');
+    if (!pair || !pair.querySelector(':scope > .fighter-row.expanded')) return;
+    for (let n = ev.target; n && n !== pair; n = n.parentElement) {
+      if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return;
+    }
+    const t = ev.touches[0];
+    swipe = { pair, x: t.clientX, y: t.clientY, at: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (ev) => {
+    const s = swipe; swipe = null;
+    if (!s || !ev.changedTouches[0]) return;
+    const dx = ev.changedTouches[0].clientX - s.x, dy = ev.changedTouches[0].clientY - s.y;
+    if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5 || Date.now() - s.at > 700) return;
+    const head = s.pair.previousElementSibling;
+    head?.querySelector(`.fgh-step[data-step="${dx < 0 ? '1' : '-1'}"]`)?.click();
+  }, { passive: true });
 
   // Tapping the tab you are on scrolls that screen to the top (iOS tab bars do).
   document.addEventListener('click', (ev) => {
