@@ -51542,6 +51542,68 @@ body.view-mybets #lineMovementSummary, body.view-mybets #slateStatusBanner, body
   color: var(--text3); padding: 8px 10px 4px; margin-top: 4px;
   border-top: 1px solid rgba(255,255,255,.07);
 }
+/* GLOW-UP 572 — Fight Hub. A bar pinned to the top of an open fight: the two
+   fighters, ‹ › along the card, and tabs that show one part of the fight at a
+   time. Closed fights don't draw it (display: none), so they are unchanged.
+   order: -1 puts it on the pair's first grid row across every column. */
+.fight-hub { display: none; }
+.fight-pair.fp-open > .fight-hub {
+  order: -1; grid-column: 1 / -1;
+  position: sticky; top: calc(var(--chrome-h, 40px) + var(--fhr-h, 0px)); z-index: 30;
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 8px;
+  background: linear-gradient(180deg, #0e1426, #090d1a);
+  border: 1px solid rgba(86,195,255,.22); border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(248,198,74,.28), 0 8px 22px rgba(0,0,0,.45);
+}
+.fight-pair.fp-open > .fight-hub::before, .fight-pair.fp-open > .fight-hub::after {
+  content: ""; position: absolute; width: 10px; height: 10px; pointer-events: none;
+  border-color: rgba(248,198,74,.6); border-style: solid;
+}
+.fight-pair.fp-open > .fight-hub::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; border-top-left-radius: 10px; }
+.fight-pair.fp-open > .fight-hub::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; border-bottom-right-radius: 10px; }
+.fhub-step { padding: 6px 11px; font-size: 13px; }
+.fhub-names { display: flex; align-items: baseline; gap: 6px; flex: none; white-space: nowrap;
+  font-family: 'Space Grotesk', sans-serif; font-size: 13px; letter-spacing: .04em; color: var(--text); }
+.fhub-names b { font-weight: 700; }
+.fhub-names b:first-child { color: #5ee5e0; }
+.fhub-names b:last-child { color: #ffd24a; }
+.fhub-names i { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--text3); letter-spacing: .14em; text-transform: uppercase; }
+.fhub-tabs { display: flex; gap: 3px; flex: 1; min-width: 0; justify-content: center; overflow-x: auto; scrollbar-width: none; }
+.fhub-tabs::-webkit-scrollbar { display: none; }
+.fhub-tabs button {
+  flex: none; cursor: pointer; padding: 6px 10px; border-radius: 6px; border: 1px solid transparent; background: none;
+  font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; color: var(--text2);
+  transition: background .12s, color .12s;
+}
+.fhub-tabs button:hover:not(.on) { color: var(--text); background: rgba(86,195,255,.08); }
+.fhub-tabs button.on { color: var(--gold); background: rgba(248,198,74,.10); border-color: rgba(248,198,74,.45); box-shadow: 0 0 10px rgba(248,198,74,.16); }
+.fhub-tabs button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.fhub-pos { display: inline-flex; flex: none; }
+/* the filled spine pins under the hub instead of under it */
+.fight-pair.fp-open > .fight-spine .fight-spine-filled { top: calc(var(--chrome-h, 41px) + var(--fhr-h, 0px) + 56px) !important; }
+@media (max-width: 1180px) { .fhub-pos { display: none; } }
+/* tabs: each hides the panels it isn't about */
+.fight-pair[data-ftab="fp"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+.fight-pair[data-ftab="fp"] .detail-grid > .stat-pair:not([data-stat="fp"]),
+.fight-pair[data-ftab="fp"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="fp"])),
+.fight-pair[data-ftab="ss"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+.fight-pair[data-ftab="ss"] .detail-grid > .stat-pair:not([data-stat="ss"]):not([data-stat="r1"]):not([data-stat="body"]):not([data-stat="leg"]),
+.fight-pair[data-ftab="ss"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="ss"])),
+.fight-pair[data-ftab="td"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+.fight-pair[data-ftab="td"] .detail-grid > .stat-pair:not([data-stat="td"]),
+.fight-pair[data-ftab="td"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="td"])),
+.fight-pair[data-ftab="ctrl"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+.fight-pair[data-ftab="ctrl"] .detail-grid > .stat-pair:not([data-stat="ctrl"]),
+.fight-pair[data-ftab="ctrl"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="ctrl"])),
+.fight-pair[data-ftab="ft"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+.fight-pair[data-ftab="ft"] .detail-grid > .stat-pair:not([data-stat="ft"]),
+.fight-pair[data-ftab="ft"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="ft"])),
+.fight-pair[data-ftab="kd"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+.fight-pair[data-ftab="kd"] .detail-grid > .stat-pair:not([data-stat="kd"]),
+.fight-pair[data-ftab="kd"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="kd"])),
+.fight-pair[data-ftab="leans"] .detail-grid > :is(.stat-pair, .detail-section-head, .ct-wrap, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+.fight-pair[data-ftab="trends"] .detail-grid > :not(.dsh-trend):not(.ct-wrap),
+.fight-pair[data-ftab="models"] .detail-grid > :not(.dsh-models):not(.panel-pair):not(.line-timeline-panel):not(.style-matchup-panel) { display: none !important; }
 </style>
 </head>
 <body>
