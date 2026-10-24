@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '576', date: '2026-10-24', title: 'Prop Radar, quick view and one book control',
+    text: 'PROP RADAR is the new first chip above the board. It opens the whole card on one screen: a row per fighter, a cell per prop (FP, SS, R1, TD, CTRL, FT, KD), each with the model\'s side (▲ over, ▼ under) and its confidence. Cells at 72 or more are gold and 80 or more are lit gold; a dashed cell is a side no book takes; a gold dot is a prop you already bet. Tap a cell to open that fight on that stat\'s tab, or a name to open it on LEANS. Hold any fighter\'s row on the board, in Best Picks or in Parlay Lab for half a second to get a quick view: his lean, every prop\'s line against his last five fights, and your bets on him, without opening the fight. Each book pill now has a ⋯ menu that makes it the active book, hides it from the board, shows only it, or brings every book back. A hidden pill says HIDDEN; tap it to bring it back as the active book. The Sources 5/5 button is gone, since the pills do its job.',
+    where: 'Fight Board: PROP RADAR chip · hold a row · ⋯ on the book pills',
+  },
+  {
     id: '575', date: '2026-10-24', title: 'Archive tabs',
     text: 'The Archive\'s groups are now tabs across the top of the jump rail: ALL · SCOREBOARDS · FORECAST · RESULTS · MY BETS · HIT RATES · MODEL. A tab shows only its own sections, so each group is a short page instead of one 25,000px scroll, and the Archive draws about twice as fast on a light tab. The row under the tabs lists that group\'s sections to jump to, and ⊞ ALL / ⊟ NONE open or fold just those. ALL shows every section on one page, as before. The Archive remembers your tab. A pulse tile, a search result or a link to a section on another tab opens that tab for you. Rule Scoreboard, Challengers, SS Stack Scorecard, Engine Backtest and Miss Autopsy, which sat under "Other", are now the Scoreboards group.',
     where: 'Data > Archive', open: '[data-view="archive"]',
