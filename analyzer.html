@@ -51891,6 +51891,113 @@ body.view-mybets #lineMovementSummary, body.view-mybets #slateStatusBanner, body
 .bm-item:hover:not(:disabled) b { color: var(--gold); }
 .bm-item:disabled { cursor: default; opacity: .45; }
 .bm-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+/* GLOW-UP 577 — Compare drawer. Pinned fighters ride in a glass bar at the foot
+   of the board; with two pinned it opens into a mirrored table, each side
+   reading outward from the prop name in the middle. Gold outlines the stronger
+   lean on each prop; green and red only mark over and under. */
+.compare-dock {
+  position: fixed; z-index: 9300; left: 0; right: 0; bottom: 14px; margin: 0 auto;
+  width: fit-content; max-width: calc(100vw - 32px); border-radius: 12px;
+  border: 1px solid rgba(86,195,255,.26);
+  background: linear-gradient(180deg, #0f1629, #0a1020);
+  box-shadow: inset 0 1px 0 rgba(248,198,74,.34), 0 18px 40px rgba(0,0,0,.6);
+}
+.compare-dock[hidden] { display: none; }
+.compare-dock[data-state="bar"] { display: flex; align-items: stretch; gap: 4px; padding: 4px; }
+.compare-dock[data-state="open"] {
+  width: min(820px, calc(100vw - 32px)); max-height: min(72vh, 620px);
+  overflow: auto; overscroll-behavior: contain; padding: 10px 12px 12px; border-radius: 14px;
+}
+.cmp-bar {
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 0 12px;
+  cursor: pointer; font: inherit; color: var(--text); background: none; border: 1px solid transparent; border-radius: 9px;
+}
+.cmp-bar:hover { border-color: rgba(248,198,74,.45); background: linear-gradient(180deg, rgba(248,198,74,.10), rgba(248,198,74,.025)); }
+.cmp-k { flex: none; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: .16em; white-space: nowrap; color: var(--gold); text-shadow: 0 0 8px rgba(248,198,74,.35); }
+.cmp-bar b { font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.cmp-bar i { font-style: normal; font-size: 11px; color: var(--text3); }
+.cmp-bar em { font-style: normal; font-size: 11.5px; white-space: nowrap; color: var(--text3); }
+.cmp-chev { font-size: 11px; color: #7fb2ff; }
+.cmp-bar-x, .cmp-btn, .cmp-unpin {
+  flex: none; cursor: pointer; border-radius: 8px; color: var(--text2);
+  background: rgba(86,195,255,.06); border: 1px solid rgba(86,195,255,.2);
+}
+.cmp-bar-x { width: 36px; font-size: 12px; }
+.cmp-bar-x:hover, .cmp-btn:hover, .cmp-unpin:hover { color: var(--text); border-color: rgba(86,195,255,.45); }
+.cmp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cmp-score { flex: 1; min-width: 0; margin-left: 4px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text3); }
+.cmp-score b { font-weight: 600; color: var(--text2); }
+.cmp-btn { min-width: 30px; height: 28px; padding: 0 9px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; }
+/* sides, then the prop in the middle, on every line of the table */
+.cmp-whos, .cmp-cap, .cmp-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); align-items: center; gap: 6px; }
+.cmp-whos { margin-bottom: 8px; }
+.cmp-who {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name x" "sub x";
+  align-items: center; column-gap: 8px; min-width: 0; padding: 6px 8px 6px 11px; border-radius: 10px;
+  border: 1px solid rgba(86,195,255,.14);
+  background: linear-gradient(180deg, rgba(86,195,255,.06), rgba(86,195,255,.015));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+}
+.cmp-who.cmp-a { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "x name" "x sub"; padding: 6px 11px 6px 8px; text-align: right; }
+.cmp-name {
+  grid-area: name; min-width: 0; padding: 0; cursor: pointer; text-align: inherit; background: none; border: 0;
+  font-family: 'Space Grotesk', sans-serif; font-size: 14.5px; font-weight: 700; letter-spacing: .01em; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cmp-name:hover { color: var(--gold); }
+.cmp-sub { grid-area: sub; min-width: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text3); }
+.cmp-unpin { grid-area: x; width: 26px; height: 26px; font-size: 11px; color: var(--text3); }
+.cmp-vs, .cmp-stat { text-align: center; font-family: 'JetBrains Mono', monospace; font-weight: 700; white-space: nowrap; }
+.cmp-vs { font-size: 10px; letter-spacing: .14em; color: var(--text3); }
+.cmp-stat { font-size: 10.5px; letter-spacing: .1em; color: #7fb2ff; }
+.cmp-cap { padding-bottom: 4px; font-family: 'JetBrains Mono', monospace; font-size: 8.5px; font-weight: 700; letter-spacing: .12em; white-space: nowrap; color: var(--text3); }
+.cmp-cap .cmp-stat { font-size: 8.5px; letter-spacing: .12em; color: var(--text3); }
+/* line, lean, last-5 average, overs: mirrored on the left side */
+.cmp-capside, .cmp-side { display: grid; grid-template-columns: 62px 50px minmax(0, 1fr) 34px; align-items: center; gap: 6px; padding: 0 10px; }
+.cmp-capside.cmp-a, .cmp-side.cmp-a { grid-template-columns: 34px minmax(0, 1fr) 50px 62px; text-align: right; }
+.cmp-capside.cmp-b, .cmp-side.cmp-b { text-align: left; }
+.cmp-capside { padding: 0 11px; } /* the sides' 1px border */
+.cmp-capside.cmp-a > :first-child, .cmp-side.cmp-a .cmp-hits { text-align: left; }
+.cmp-capside.cmp-b > :last-child, .cmp-side.cmp-b .cmp-hits { text-align: right; }
+.cmp-rows { display: grid; gap: 4px; }
+.cmp-side {
+  width: 100%; min-width: 0; min-height: 36px; cursor: pointer; font: inherit; color: var(--text); border-radius: 8px;
+  border: 1px solid rgba(86,195,255,.12);
+  background: linear-gradient(180deg, rgba(86,195,255,.06), rgba(86,195,255,.015));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+}
+.cmp-side:not(.cmp-none):hover { border-color: rgba(86,195,255,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0 10px rgba(86,195,255,.14); }
+.cmp-side.cmp-edge { border-color: rgba(248,198,74,.55); background: linear-gradient(180deg, rgba(248,198,74,.11), rgba(248,198,74,.025)); box-shadow: inset 0 1px 0 rgba(248,198,74,.3), 0 0 12px rgba(248,198,74,.14); }
+.cmp-side.cmp-edge:hover { border-color: rgba(248,198,74,.85); }
+.cmp-side.cmp-np { opacity: .55; border-style: dashed; }
+.cmp-side.cmp-none { display: flex; align-items: center; justify-content: center; cursor: default; font-size: 11px; color: var(--text3); border-style: dashed; border-color: rgba(86,195,255,.1); background: none; box-shadow: none; }
+.cmp-line, .cmp-dir, .cmp-avg, .cmp-hits { min-width: 0; font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+.cmp-line { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.cmp-line i { font-style: normal; margin-left: 4px; font-size: 8.5px; letter-spacing: .08em; color: var(--text3); }
+.cmp-dir { font-size: 12px; font-weight: 700; color: var(--text2); }
+.cmp-dir i { font-style: normal; margin-right: 2px; font-size: 10px; }
+.cmp-dir.over i { color: var(--green); }
+.cmp-dir.under i { color: var(--red); }
+.cmp-dir.hi { color: var(--gold); text-shadow: 0 0 8px rgba(248,198,74,.4); }
+.cmp-dir.none { color: var(--text3); }
+.cmp-avg { overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; color: var(--text2); }
+.cmp-avg i { font-style: normal; margin-left: 5px; font-size: 10.5px; font-weight: 700; color: var(--text3); }
+.cmp-avg.over i { color: var(--green); }
+.cmp-avg.under i { color: var(--red); }
+.cmp-hits { font-size: 11px; font-weight: 700; color: var(--text2); }
+.cmp-muted { padding: 14px 6px; text-align: center; font-size: 12px; color: var(--text3); }
+.cmp-bar:focus-visible, .cmp-bar-x:focus-visible, .cmp-btn:focus-visible, .cmp-name:focus-visible,
+.cmp-unpin:focus-visible, .cmp-side:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* the hold card's pin, beside OPEN FIGHT */
+.qv-foot { gap: 8px; }
+.qv-pin { cursor: pointer; padding: 8px 12px; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #7fb2ff; background: rgba(86,195,255,.07); border: 1px solid rgba(86,195,255,.3); }
+.qv-pin:hover { color: var(--text); border-color: rgba(86,195,255,.6); }
+.qv-pin.on { color: var(--gold); border-color: rgba(248,198,74,.5); background: rgba(248,198,74,.08); }
+.qv-pin:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.toast.over-dock { bottom: 70px; }
+/* a faded toast slides down onto the bar; it must not catch the bar's clicks */
+.toast.over-dock:not(.show) { pointer-events: none; }
 </style>
 </head>
 <body>
