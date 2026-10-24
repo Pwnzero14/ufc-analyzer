@@ -7,7 +7,7 @@
 export const WHATS_NEW = [
     {
         id: '578', date: '2026-10-24', title: 'Updates without the click',
-        text: 'After `npm run update`, your laptop reloads the extension by itself once nobody is using it (no typing or mouse for 2 minutes, or the screen locked), and an open analyzer comes back where it was. If you\'re at the laptop with the analyzer open, it leaves that to the ↻ UPDATE READY button as before. On the phone, ⋯ More › ↻ Reload laptop asks for the reload right away; it lands on the laptop\'s next sync, within about 2 minutes.',
+        text: 'After `npm run update`, your laptop reloads the extension by itself once nobody is using it (no typing or mouse for 2 minutes, or the screen locked), and an open analyzer comes back where it was. If you\'re at the laptop with the analyzer open, it leaves that to the ↻ UPDATE READY button as before. On the phone, ⋯ More › ↻ Reload laptop asks for the reload right away; it lands on the laptop\'s next sync, within about 2 minutes. The phone\'s My Parlay Ledger also has each slip\'s ⊘ void and ✕ remove buttons now, so a slip saved twice by mistake can be deleted there.',
         where: 'Phone: More menu › ↻ Reload laptop', open: '#reloadLaptopBtn',
     },
     {

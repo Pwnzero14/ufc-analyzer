@@ -1553,11 +1553,15 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="archive"] [data-section-id="placed-ledger"] .plg-ev-inner { width: max-content !important; min-width: 100% !important; }
   html.is-phone-web[data-phone-view="archive"] [data-section-id="placed-ledger"] .plg-leg > .plc-name { position: sticky !important; left: 0; z-index: 2; background: #0b1020; }
 
-  /* 8 · My Parlay Ledger: slip header wraps so the stake → payout shows;
-     void / remove stay hidden as before (laptop edits) */
+  /* 8 · My Parlay Ledger: slip header wraps so the stake → payout shows.
+     578: ⊘ void and ✕ remove show too, sized for a thumb and lit (no hover on
+     a phone). Like any phone edit they reach the laptop on its next pull. */
   html.is-phone-web[data-phone-view="archive"] .plp-head { flex-wrap: wrap !important; row-gap: 6px !important; height: auto !important; }
   html.is-phone-web[data-phone-view="archive"] .plp-head > .plp-void,
-  html.is-phone-web[data-phone-view="archive"] .plp-head > .plp-remove { display: none !important; }
+  html.is-phone-web[data-phone-view="archive"] .plp-head > .plp-remove {
+    display: inline-flex !important; justify-content: center; opacity: 1 !important;
+    height: 28px !important; min-width: 32px; font-size: 13px !important; margin-left: 6px !important;
+  }
 
   /* 9 · Post-card digest: The Read stacks (hurt, worked, context), slip rows wrap instead of clipping */
   html.is-phone-web[data-phone-view="archive"] .dg-read { grid-template-columns: minmax(0, 1fr) !important; row-gap: 8px !important; }
