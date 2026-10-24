@@ -5960,6 +5960,9 @@ initCloudSync();
 onPhoneMessage(async (msg) => {
   // 556f: ▶ RUN ON LAPTOP tapped in the phone's Card week window.
   if (msg.type === 'RUN_CARD_WEEK') { await cardWeekAutoCheck('phone'); return; }
+  // 584: 📱 Sync now on the phone also reads waiting round spreads' scorecards
+  // first, so the snapshot it brings back has them graded.
+  if (msg.type === 'PUSH_NOW') { await roundSpreadScorecards(true).catch(() => null); return; }
   // 578: ↻ Reload laptop. From an alarm, so this pull records the request as
   // done before the reload ends the service worker.
   if (msg.type === 'RELOAD_EXTENSION') { void chrome.alarms.create(UPDATE_RELOAD_ALARM, { delayInMinutes: 0.5 }); return; }
@@ -6038,8 +6041,11 @@ async function readUpdateStamp(): Promise<string | null> {
 async function recordLoadedUpdateStamp(): Promise<void> {
   await chrome.storage.local.set({ [UPDATE_LOADED_KEY]: await readUpdateStamp() });
 }
-chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); });
+// 584: a reload or a fresh start looks for waiting round spreads' scorecards
+// at once rather than at the next settle or hourly tick.
+chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void roundSpreadScorecards().catch(() => {}); });
 chrome.runtime.onInstalled.addListener(() => {
+  void roundSpreadScorecards().catch(() => {});
   void (async () => {
     await recordLoadedUpdateStamp();
     const raw = await chrome.storage.local.get([UPDATE_REOPEN_KEY, UPDATE_AUTO_KEY]);
