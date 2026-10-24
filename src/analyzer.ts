@@ -43121,7 +43121,7 @@ const ADD_BET_BOOKS: Array<[key: string, label: string]> = [
 ];
 // FT lines are minutes; KO, SUB and DEC are "wins by KO / SUB / decision" props,
 // so over 0.5. DEC (557) is a book's "by decision" or FanDuel's "by Points";
-// a fight going the distance either way is still FT over 14.5 / 24.5.
+// a fight going the distance either way is GOES THE DISTANCE (557h).
 const ADD_BET_STATS: Array<[source: string, hint: string]> = [
   ['ss', '54.5'], ['ss_r1', '18.5'], ['fp', '80.5'], ['td', '1.5'], ['ft', '14.5'], ['ctrl', '2.5'], ['kd', '0.5'], ['ko', '0.5'], ['sub', '0.5'], ['dec', '0.5'],
 ];
@@ -43144,6 +43144,15 @@ function addBetPickHtml(l: AddBetLeg): string {
       + (k.spread ? `<input class="ab-line" inputmode="decimal" placeholder="-1.5" value="${abEsc(l.line)}">` : '')
     : k.hand ? `<input class="ab-pick ab-hand" placeholder="As the book words it" value="${abEsc(l.pick)}">` : '';
   return `<span class="ab-pickw${k.spread ? ' has-spread' : ''}">${inner}</span>`;
+}
+// 557h: a bet on the fight itself (goes the distance, decision type) picks the
+// bout, not a fighter, so it can't read as that fighter needing to win. It
+// saves under the fighter picked, whose result rows grade the whole fight.
+function addBetWhoHtml(card: AddBetCard | undefined, l: AddBetLeg): string {
+  const fights = card?.fights || [];
+  if (!outcomeKind(l.stat)?.fight || !fights.length) return `<input class="ab-who" list="addBetNames" placeholder="Fighter" value="${abEsc(l.who)}" autocomplete="off">`;
+  const at = addBetResolve(card, l.who);
+  return `<select class="ab-who ab-bout" title="The fight this bet is on"><option value="">Fight…</option>${fights.map(f => `<option value="${abEsc(f.f1)}"${at && (at.name === f.f1 || at.name === f.f2) ? ' selected' : ''}>${abEsc(surnameOf(f.f1))} v ${abEsc(surnameOf(f.f2))}</option>`).join('')}</select>`;
 }
 type AddBetLeg = { who: string; stat: string; dir: 'OVER' | 'UNDER'; line: string; pick: string };
 interface AddBetCard { event: string; fights: UpcomingCardFighter[] }
@@ -43214,6 +43223,8 @@ function paintAddBetCards(): void {
   document.querySelectorAll<HTMLElement>('#addBetLegs .ab-leg').forEach(row => {
     const note = row.querySelector('.ab-note');
     const l = _ab.legs[Number(row.dataset['i'])];
+    const bout = row.querySelector('.ab-bout');
+    if (bout && l) bout.outerHTML = addBetWhoHtml(card, l);
     if (note && l) note.innerHTML = addBetNote(card, l);
   });
 }
@@ -43230,8 +43241,8 @@ function addBetNote(card: AddBetCard | undefined, l: AddBetLeg): string {
   const says = kind
     ? `<span class="ab-vs">${l.dir === 'OVER' ? 'YES: ' : 'NO: not '}${abEsc(kind.says(l.pick || (kind.picks ? '…' : '')))}</span>`
     : how ? `<span class="ab-vs">${l.dir === 'OVER' ? 'wins' : "doesn't win"} by ${how}</span>` : '';
-  if (!l.who.trim()) return says;
   const hit = addBetResolve(card, l.who);
+  if (!l.who.trim() || (kind?.fight && hit)) return says;
   return (hit ? `<span class="ab-vs">vs ${abEsc(prettyName(hit.opp))}</span>` : '<span class="ab-warn">not on this card · saved as typed</span>')
     + (says ? `<span class="ab-vs"> · </span>${says}` : '');
 }
@@ -43245,10 +43256,11 @@ function paintAddBet(): void {
   if (legsEl) {
     legsEl.innerHTML = _ab.legs.map((l, i) => {
       const hint = (ADD_BET_STATS.find(s => s[0] === l.stat) || ['', ''])[1];
-      const yn = !!outcomeKind(l.stat);
-      return `<div class="ab-leg${yn ? ' is-outcome' : ''}" data-i="${i}">
+      const ok = outcomeKind(l.stat);
+      const yn = !!ok;
+      return `<div class="ab-leg${yn ? ' is-outcome' : ''}${ok && !ok.picks && !ok.hand ? ' no-pick' : ''}" data-i="${i}">
         <span class="ab-n">${i + 1}</span>
-        <input class="ab-who" list="addBetNames" placeholder="Fighter" value="${abEsc(l.who)}" autocomplete="off">
+        ${addBetWhoHtml(card, l)}
         <select class="ab-stat">${addBetStatOptions(l.stat)}</select>
         <button type="button" class="ab-dir" data-dir="${l.dir}">${yn ? (l.dir === 'OVER' ? '✓ YES' : '✗ NO') : l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>
         ${yn ? addBetPickHtml(l) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
@@ -43279,8 +43291,8 @@ async function saveAddBet(): Promise<void> {
   const legs: PlacedParlayLeg[] = [];
   for (let i = 0; i < _ab.legs.length; i++) {
     const l = _ab.legs[i];
-    if (!l.who.trim()) { _ab.msg = `Leg ${i + 1} needs a fighter.`; paintAddBet(); return; }
     const kind = outcomeKind(l.stat);
+    if (!l.who.trim() || (kind?.fight && card.fights.length && !addBetResolve(card, l.who))) { _ab.msg = `Leg ${i + 1} needs ${kind?.fight ? 'the fight' : 'a fighter'}.`; paintAddBet(); return; }
     if (kind) {
       const pick = l.pick.trim();
       if (kind.picks && !pick) { _ab.msg = `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`; paintAddBet(); return; }

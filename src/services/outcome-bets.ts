@@ -4,7 +4,7 @@
 // "Round 1 or 2" / "Round 3 or by Decision" alt markets), KO/TKO or submission
 // in a round set (FanDuel's round combos and method & round combos), Gone in
 // 60 Seconds, and the fight-level "won by split or majority / unanimous
-// decision". Settle writes three result rows per fighter for these (WIN, MTH,
+// decision" and "will the fight go the distance" (557h). Settle writes three result rows per fighter for these (WIN, MTH,
 // RND, beside the FightTime row it already writes) and every grader (the two
 // ledgers and the fight night tracker) calls gradeOutcome, so they agree.
 // A round point spread grades itself when the fighter wins inside that round
@@ -67,6 +67,7 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
   { key: 'kornd', label: 'KO + RND', says: p => `wins by KO/TKO in ${pickText(p)}`, picks: ROUND_SETS },
   { key: 'subrnd', label: 'SUB + RND', says: p => `wins by submission in ${pickText(p)}`, picks: ROUND_SETS },
   { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
+  { key: 'gtd', label: 'GOES THE DISTANCE', says: () => 'the fight goes the distance, whoever wins (a draw counts)', fight: true },
   { key: 'fsdec', label: 'FIGHT S/M-DEC', says: () => 'fight is won by split or majority decision (either fighter)', fight: true },
   { key: 'fudec', label: 'FIGHT U-DEC', says: () => 'fight is won by unanimous decision (either fighter)', fight: true },
   { key: 'rsprd', label: 'RND SPREAD', says: p => `wins ${p === '…' ? 'the round' : `R${p}`} inside the distance, or covers the spread on the judges' cards for it`, picks: ROUND_ONE, spread: true },
@@ -112,7 +113,8 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
   let yes: boolean | null = null;
   if (k.fight) {
     if (mth == null || win == null) return { outcome: 'pending', actual: null };
-    yes = win !== 0.5 && (stat === 'fudec' ? mth === MTH.UDEC : mth === MTH.SDEC || mth === MTH.MDEC);
+    // 557h: going the distance is any decision, a draw included.
+    yes = stat === 'gtd' ? isDec(mth) : win !== 0.5 && (stat === 'fudec' ? mth === MTH.UDEC : mth === MTH.SDEC || mth === MTH.MDEC);
   } else {
     if (win == null) return { outcome: 'pending', actual: null };
     if (win === 0.5) return { outcome: 'pending', actual: null };

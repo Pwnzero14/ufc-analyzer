@@ -51271,6 +51271,10 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
 /* 557b: fight-result legs (ML, method, rounds): wider stat list, YES / NO, and a
    round list (plus a points line for a round spread) or typed wording. */
 .ab-leg.is-outcome { grid-template-columns: 22px minmax(110px, 1fr) 112px 70px 112px 24px; }
+/* 557h: a result bet with no round list (ML, ITD, GOES THE DISTANCE…)
+   gives that space to the bet type, so its name reads in full. */
+.ab-leg.is-outcome.no-pick { grid-template-columns: 22px minmax(110px, 1fr) 200px 70px 24px; }
+.ab-leg.is-outcome.no-pick .ab-pickw { display: none; }
 .ab-pickw { display: flex; gap: 4px; min-width: 0; }
 .ab-pickw > * { flex: 1 1 0; min-width: 0; }
 .ab-pickw.has-spread > .ab-line { flex: 0 0 52px; }
@@ -51284,6 +51288,7 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
   .ab-leg { grid-template-columns: 18px 1fr 1fr 1fr 24px; }
   /* Phone: name, then bet type + YES/NO, then the round list on its own row. */
   .ab-leg.is-outcome { grid-template-columns: 18px 1.4fr 1fr 24px; }
+  .ab-leg.is-outcome.no-pick { grid-template-columns: 18px 1.75fr 0.8fr 24px; }
   .ab-leg.is-outcome .ab-who { grid-column: 2 / 4; }
   .ab-leg.is-outcome .ab-del { grid-column: 4; grid-row: 1; }
   .ab-leg.is-outcome .ab-stat { grid-column: 2; }

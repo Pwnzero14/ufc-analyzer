@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '557h', date: '2026-10-24', title: 'Fight goes the distance in Add bet',
+    text: 'Add bet has a GOES THE DISTANCE bet in the Fight result group, for a book\'s "Will the fight go the distance?". Pick it and the name box turns into a list of the card\'s fights, so the leg is on the fight, not on a fighter winning. YES hits when the fight goes to the judges, whoever wins, a draw included; NO hits on a finish. FIGHT U-DEC and FIGHT S/M-DEC pick the fight the same way. A fighter winning by decision ("by Points") is still DEC.',
+    where: 'More menu › ＋ Add bet › stat: GOES THE DISTANCE', open: '#addBetBtn',
+  },
+  {
     id: '577', date: '2026-10-24', title: 'Compare drawer, steadier board, faster phone',
     text: 'Hold any fighter\'s row on the board and tap ⇄ COMPARE to pin that fighter. Pin a second one, from any fight, and the Compare drawer opens at the foot of the board: the two side by side, prop by prop (FP, SS, R1 SS, TD, CTRL, FT, KD), each with the line, the model\'s side and confidence, the last five fights\' average against the line, and how many of them went over. Gold outlines the stronger lean a book takes on each prop, and the top line counts them. ⇄ SWAP flips the sides, ▾ or Esc folds the drawer to a bar, ✕ clears it, and tapping a cell opens that fight on that stat. The pins stay until you clear them. The drawer lives on the board views, not in Best Picks or Parlay Lab, which keep their slip trays there. When lines or odds move, the board now redraws only the fights that changed: an open fight stays open where you were reading it, with no jump, and the page stalls for about 0.2 s instead of 0.4 to 1.6 s. The phone site shows the board about four times sooner. Every open, it was redoing the laptop\'s archive upkeep (a full pass of the 9 MB archive for each fighter on the card) and then throwing the result away; now only the laptop does it, so nothing on the phone reads differently.',
     where: 'Fight Board: hold a row, then ⇄ COMPARE · phone site',
