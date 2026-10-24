@@ -34,6 +34,8 @@ const ID_RE = /^[a-z0-9]{6,32}$/;
 const OUTBOX_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1',
   'cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1', '__msg']);
 const OUTBOX_MAX = 300;
+// 589: parts expire after 30 days; the laptop commits a new snapshot far sooner.
+const PART_TTL_S = 30 * 86400;
 
 function sameKey(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -73,7 +75,9 @@ export default {
       const key = `snap:${id}:${i}`;
       if (req.method === 'PUT') {
         const buf = await req.arrayBuffer();
-        await kv.put(key, buf);
+        // 589: a part that never gets committed (an upload cut short, or one
+        // overtaken by a newer push) expires instead of being swept by a commit.
+        await kv.put(key, buf, { expirationTtl: PART_TTL_S });
         return json({ ok: true, bytes: buf.byteLength });
       }
       if (req.method === 'GET') {
@@ -122,16 +126,22 @@ export default {
         if (!(await kv.get(`snap:${m.id}:${i}`, 'arrayBuffer'))) return json({ error: `part ${i} missing` }, 409);
       }
       const manifest = { id: m.id, parts: m.parts, bytes: m.bytes, exportedAt: m.exportedAt, keyCount: m.keyCount, committedAt: new Date().toISOString() };
+      // 589: two pushes can overlap (Sync now, a reload and the timed push on a
+      // card night). Each commit used to delete every other snapshot's parts,
+      // including a newer upload still in flight, which then committed a
+      // manifest whose parts were gone: the phone got 404s and kept old data.
+      // Now a commit only replaces an older snapshot and deletes only the one it
+      // replaces; uncommitted parts expire on their own.
+      const prev = await kv.get('current', 'json');
+      if (prev && prev.id !== m.id && String(prev.exportedAt || '') > String(m.exportedAt || '')) return json({ ok: true, stale: true });
       await kv.put('current', JSON.stringify(manifest));
       if (Array.isArray(m.ack) && m.ack.length) {
         const box = (await kv.get('outbox', 'json')) || [];
         const left = box.filter((x) => !m.ack.includes(x.oid));
         if (left.length !== box.length) await kv.put('outbox', JSON.stringify(left));
       }
-      // Drop every older snapshot, including parts of uploads that never committed.
-      const listed = await kv.list({ prefix: 'snap:' });
-      for (const { name } of listed.keys) {
-        if (!name.startsWith(`snap:${m.id}:`)) await kv.delete(name);
+      if (prev && prev.id !== m.id && Number.isInteger(prev.parts)) {
+        for (let i = 0; i < prev.parts; i++) await kv.delete(`snap:${prev.id}:${i}`);
       }
       return json({ ok: true });
     }
