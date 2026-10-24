@@ -90,7 +90,7 @@ export interface FightNightState {
 }
 
 type PlacedRec = { name?: string; pretty?: string; dir?: string; source?: string; pick?: string; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string; opponent?: string | null; stake?: number; payout?: number; returned?: number; outcome?: 'hit' | 'miss'; actual?: number | null };
-type SlipLeg = { fighter?: string; opponent?: string | null; dir?: string; stat?: string; pick?: string; result?: 'hit' | 'miss'; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string };
+type SlipLeg = { odds?: number; fighter?: string; opponent?: string | null; dir?: string; stat?: string; pick?: string; result?: 'hit' | 'miss'; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string };
 type Slip = { id?: string; legs?: SlipLeg[]; stake?: number; payout?: number; returned?: number; voidedAt?: number };
 type ArchiveRow = { event?: string; fighter?: string; propType?: string; result?: number | null; date?: string };
 type Card = { event: string; key: string; ts: number; date: string; bouts: Array<{ f1: string; f2: string; rounds: number }> };
@@ -260,7 +260,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     const state: FnSlip['state'] = s.voidedAt || voids === ls.length ? 'void' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
     const slip: FnSlip = {
       id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,
-      stake: num(s.stake), payout: voidReducedPayout(num(s.stake), num(s.payout), ls.length, voids), returned: num(s.returned), state,
+      stake: num(s.stake), payout: voidReducedPayout(num(s.stake), num(s.payout), ls.length, voids, (s.legs || []).filter(l => l && l.fighter).filter((_, i) => !ls[i].void).map(l => l.odds)), returned: num(s.returned), state,
       left: [...new Set(left.map(l => l.fighter))], missed: missed.map(l => l.fighter),
     };
     slips.push(slip);

@@ -113,12 +113,24 @@ export function roundEnded(get: (propType: string) => number | null): number | n
  *  that doesn't know voids, and slips leave it out. */
 export type OutcomeGrade = { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string; void?: boolean };
 
+/** American odds → decimal; null when it isn't a price (|odds| under 100). */
+export function decimalOdds(american: unknown): number | null {
+  const a = Number(american);
+  if (!Number.isFinite(a) || Math.abs(a) < 100) return null;
+  return a > 0 ? 1 + a / 100 : 1 + 100 / -a;
+}
+
 /** 587: what a slip pays once `voids` of its `n` legs are voided, when the
- *  book's actual return isn't recorded. The book reprices without those legs;
- *  their prices aren't kept, so each leg is taken at the slip's average price. */
-export function voidReducedPayout(stake: number | null, payout: number | null, n: number, voids: number): number | null {
-  if (stake == null || payout == null || !(stake > 0) || !(payout > 0) || n < 1 || voids < 1) return payout;
+ *  book's actual return isn't recorded. The book reprices without those legs:
+ *  588: with each kept leg's own price (`keptOdds`, American) that is exact,
+ *  the stake times their decimal odds; without them each leg is taken at the
+ *  slip's average price. */
+export function voidReducedPayout(stake: number | null, payout: number | null, n: number, voids: number, keptOdds?: unknown[]): number | null {
+  if (stake == null || !(stake > 0) || n < 1 || voids < 1) return payout;
   if (voids >= n) return stake;
+  const dec = (keptOdds || []).map(decimalOdds);
+  if (dec.length === n - voids && dec.every(d => d != null)) return Math.round(stake * dec.reduce<number>((a, d) => a * (d as number), 1) * 100) / 100;
+  if (payout == null || !(payout > 0)) return payout;
   return Math.round(stake * Math.pow(payout / stake, (n - voids) / n) * 100) / 100;
 }
 

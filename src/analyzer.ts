@@ -9,7 +9,7 @@ import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
-import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout } from './services/outcome-bets.js';
+import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
 import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
@@ -684,7 +684,7 @@ const STORAGE_PARLAY_PLACED_KEY = 'parlay_placed_v1' as const;
 // 557b: an outcome leg (moneyline, method, rounds; services/outcome-bets.ts)
 // carries its round set or typed wording in `pick`, YES/NO as OVER/UNDER, no
 // line, and `result` once graded by hand from the Parlay Ledger.
-interface PlacedParlayLeg { fighter: string; opponent: string | null; dir: string; stat: string; statLabel: string; line: number | null; book: string | null; bookLabel: string; pick?: string; result?: 'hit' | 'miss'; }
+interface PlacedParlayLeg { fighter: string; opponent: string | null; dir: string; stat: string; statLabel: string; line: number | null; book: string | null; bookLabel: string; pick?: string; result?: 'hit' | 'miss'; /** 588: the leg's own American price, from ＋ Add bet. */ odds?: number; }
 // GLOW-UP 360 — STAKE + PAYOUT. Until now a slip graded hit/miss only and the
 // ledger could not say what any of it was worth; the schema gap was documented
 // and deliberate. Both are OPTIONAL: a leg that is part of a parlay carries no
@@ -23821,7 +23821,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // until the slip actually settles; a pending slip shows the wager only.
         // wagerMoney() holds the rules — see its comment. Identical behaviour to
         // the inline version this replaces.
-        const pPayout = voidReducedPayout(Number.isFinite(Number(p.stake)) ? Number(p.stake) : null, Number.isFinite(Number(p.payout)) ? Number(p.payout) : null, legs.length, voidN);
+        const pPayout = voidReducedPayout(Number.isFinite(Number(p.stake)) ? Number(p.stake) : null, Number.isFinite(Number(p.payout)) ? Number(p.payout) : null, legs.length, voidN, legs.filter(x => !x.void).map(x => x.l.odds));
         const pm = wagerMoney(voidN ? { ...p, payout: pPayout ?? undefined } : p, { settled: done, lost: anyMiss });
         const pStake = pm.stake;
         const pReturned = Number.isFinite(Number(p.returned)) ? Number(p.returned) : null;
@@ -43336,12 +43336,12 @@ function addBetWhoHtml(card: AddBetCard | undefined, l: AddBetLeg): string {
   const at = addBetResolve(card, l.who);
   return `<select class="ab-who ab-bout" title="The fight this bet is on"><option value="">Fight…</option>${fights.map(f => `<option value="${abEsc(f.f1)}"${at && (at.name === f.f1 || at.name === f.f2) ? ' selected' : ''}>${abEsc(surnameOf(f.f1))} v ${abEsc(surnameOf(f.f2))}</option>`).join('')}</select>`;
 }
-type AddBetLeg = { who: string; stat: string; dir: 'OVER' | 'UNDER'; line: string; pick: string };
+type AddBetLeg = { who: string; stat: string; dir: 'OVER' | 'UNDER'; line: string; pick: string; odds: string };
 interface AddBetCard { event: string; fights: UpcomingCardFighter[] }
 const _ab: { cards: AddBetCard[]; card: number; book: string; legs: AddBetLeg[]; stake: string; payout: string; free: boolean; msg: string; saving: boolean } = {
   cards: [], card: 0, book: 'draftkings_sportsbook', legs: [], stake: '', payout: '', free: false, msg: '', saving: false,
 };
-const addBetBlankLeg = (): AddBetLeg => ({ who: '', stat: 'ss', dir: 'OVER', line: '', pick: '' });
+const addBetBlankLeg = (): AddBetLeg => ({ who: '', stat: 'ss', dir: 'OVER', line: '', pick: '', odds: '' });
 const abEsc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** The fighter on the chosen card a typed name points at, with the opponent. */
@@ -43448,6 +43448,7 @@ function paintAddBet(): void {
         ${yn ? addBetPickHtml(l) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
         <button type="button" class="ab-del" title="Remove this leg"${_ab.legs.length === 1 ? ' hidden' : ''}>✕</button>
         <div class="ab-note">${addBetNote(card, l)}</div>
+        ${_ab.legs.length > 1 ? `<label class="ab-oddsw">ODDS <input class="ab-odds" inputmode="text" placeholder="+120" value="${abEsc(l.odds)}"><span>optional · the leg's own price, so a slip with a voided leg pays out exactly</span></label>` : ''}
       </div>`;
     }).join('');
   }
@@ -43468,6 +43469,8 @@ function paintAddBet(): void {
 /** Reads the form, checks it, and writes the bet; problems show in the foot. */
 async function saveAddBet(): Promise<void> {
   if (_ab.saving) return;
+  // 588: a leg's own American price, kept only when it reads as one.
+  const legOdds = (l: AddBetLeg): { odds?: number } => { const n = Number(String(l.odds || '').replace(/[\s+]/g, '')); return decimalOdds(n) != null ? { odds: n } : {}; };
   const card = _ab.cards[_ab.card];
   if (!card) { _ab.msg = 'No card is loaded yet. Refresh the board, then try again.'; paintAddBet(); return; }
   const legs: PlacedParlayLeg[] = [];
@@ -43484,7 +43487,7 @@ async function saveAddBet(): Promise<void> {
       const hitO = addBetResolve(card, l.who);
       const bookLabelO = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
       const lineO = kind.spread ? spread : null;
-      legs.push({ fighter: hitO?.name || l.who.trim(), opponent: hitO?.opp || null, dir: l.dir, stat: l.stat, statLabel: outcomeLabel(l.stat, pick, lineO), line: lineO, book: _ab.book, bookLabel: bookLabelO, pick });
+      legs.push({ fighter: hitO?.name || l.who.trim(), opponent: hitO?.opp || null, dir: l.dir, stat: l.stat, statLabel: outcomeLabel(l.stat, pick, lineO), line: lineO, book: _ab.book, bookLabel: bookLabelO, pick, ...legOdds(l) });
       continue;
     }
     const typed = l.line.trim() || (ADD_BET_HALF.includes(l.stat) ? '0.5' : '');
@@ -43492,7 +43495,7 @@ async function saveAddBet(): Promise<void> {
     if (!Number.isFinite(line) || line < 0) { _ab.msg = `Leg ${i + 1} needs a line, like ${(ADD_BET_STATS.find(s => s[0] === l.stat) || ['', '54.5'])[1]}.`; paintAddBet(); return; }
     const hit = addBetResolve(card, l.who);
     const bookLabel = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
-    legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: addBetStatLabel(l.stat), line, book: _ab.book, bookLabel });
+    legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: addBetStatLabel(l.stat), line, book: _ab.book, bookLabel, ...legOdds(l) });
   }
   const stake = _ab.free ? 0 : Number(_ab.stake);
   const payout = Number(_ab.payout);
@@ -43579,6 +43582,7 @@ function bindAddBet(): void {
     if (t.classList.contains('ab-line')) _ab.legs[i].line = t.value;
     if (t.classList.contains('ab-who')) _ab.legs[i].who = t.value;
     if (t.classList.contains('ab-hand')) _ab.legs[i].pick = t.value;
+    if (t.classList.contains('ab-odds')) _ab.legs[i].odds = t.value;
   });
   // The matched opponent shows once the name is done. Only that row's note and
   // hint change: repainting the list here would drop the field being tabbed into.

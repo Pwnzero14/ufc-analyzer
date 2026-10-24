@@ -2302,6 +2302,32 @@ async function removeStorageKeys(keys: string[]): Promise<void> {
   });
 }
 
+// 588: leg prices for slips saved before ＋ Add bet took them, read off the
+// book's slip, so a slip with voided legs works out what the book paid. Each
+// fix runs once its slip is found; ids in ledger_fixes_v1 are skipped.
+const LEDGER_FIXES_KEY = 'ledger_fixes_v1';
+const LEDGER_FIXES: Array<{ id: string; event: string; slip: string; odds: number[] }> = [
+  // UFC 333 DK R3 spreads (Yan, Kavanagh, Pico, Rowston, Dawson): three legs
+  // voided on R1 finishes; DK paid $50.70 on Yan +120 and Dawson +130.
+  { id: '588-ufc333-dk-r3', event: 'ufc 333: volkanovski vs. evloev', slip: '1792736844988_oupxt', odds: [120, -105, -110, 135, 130] },
+];
+async function applyLedgerFixes(): Promise<void> {
+  const rec = await getStorageRecord([LEDGER_FIXES_KEY, 'parlay_placed_v1']);
+  const done = new Set<string>(Array.isArray(rec[LEDGER_FIXES_KEY]) ? rec[LEDGER_FIXES_KEY] : []);
+  const todo = LEDGER_FIXES.filter(f => !done.has(f.id));
+  if (!todo.length) return;
+  const book = rec['parlay_placed_v1'] && typeof rec['parlay_placed_v1'] === 'object' ? rec['parlay_placed_v1'] as Record<string, Array<{ id?: string; legs?: Array<{ odds?: number }> }>> : {};
+  let changed = false;
+  for (const f of todo) {
+    const slip = (book[f.event] || []).find(p => p.id === f.slip);
+    if (slip?.legs?.length === f.odds.length) {
+      slip.legs.forEach((l, i) => { if (l.odds == null) { l.odds = f.odds[i]; changed = true; } });
+      done.add(f.id);
+    }
+  }
+  await setStorageRecord({ ...(changed ? { parlay_placed_v1: book } : {}), [LEDGER_FIXES_KEY]: [...done] });
+}
+
 async function runStartupMigrationIfNeeded(): Promise<void> {
   const record = await getStorageRecord([STARTUP_MIGRATION_KEY]);
   const applied = String(record[STARTUP_MIGRATION_KEY] || '');
@@ -2384,6 +2410,7 @@ async function autoBackupOnStartup(): Promise<void> {
 (async () => {
   try {
     await runStartupMigrationIfNeeded();
+    await applyLedgerFixes().catch(e => console.warn('[UFC] ledger fixes:', e));
 
     const lines = await StorageService.getLines();
     const normalizePersistedPlatform = async (platform: 'pick6' | 'underdog' | 'prizepicks' | 'draftkings_sportsbook') => {
