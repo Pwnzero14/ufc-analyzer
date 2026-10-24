@@ -416,6 +416,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
         void updatePendingBadge();
         void roundSpreadScorecards().catch(() => {});
+        void pushFightNight(); // 579: a hand settle reaches the phone's tracker too
         sendResponse({ ok: true, ...result });
       })
       .catch(e => sendResponse({ ok: false, error: String(e) }));
@@ -5238,7 +5239,15 @@ function isCardDateUsable(raw: string | null | undefined): boolean {
 
 async function fetchUpcomingUFCCard(forceRefresh = false): Promise<UpcomingCardCache | null> {
   const hit = await StorageService.getUpcomingCard();
-  if (!forceRefresh && hit && hit.fetchedAt && Date.now() - hit.fetchedAt < 2 * 60 * 60 * 1000 && isCardDateUsable(hit.date)) {
+  // 579: a cached LATER card while the last completed one is still in its card
+  // day is the swap below gone wrong (an older build made it): look again.
+  let liveBehind = false;
+  if (hit && parseEventDateMs(hit.date) > Date.now()) {
+    const last = (await chrome.storage.local.get(['last_completed_ufc_card'])).last_completed_ufc_card as UpcomingCardCache | undefined;
+    const lastTs = last?.date ? parseEventDateMs(last.date) : NaN;
+    liveBehind = Number.isFinite(lastTs) && lastTs <= Date.now() && Date.now() < lastTs + LIVE_SETTLE_HOURS * 60 * 60 * 1000;
+  }
+  if (!forceRefresh && !liveBehind && hit && hit.fetchedAt && Date.now() - hit.fetchedAt < 2 * 60 * 60 * 1000 && isCardDateUsable(hit.date)) {
     return hit as UpcomingCardCache;
   }
 
@@ -5312,6 +5321,24 @@ async function fetchUpcomingUFCCard(forceRefresh = false): Promise<UpcomingCardC
         console.log(`[UFC Card] Upcoming page had no close event; using completed page: ${closeEnough[0].name}`);
         nextEvent = closeEnough[0];
       }
+    }
+
+    // ── GLOW-UP 579 · the card that is on now stays the card ──────────────
+    // UFCStats moves a card to its completed page once the first results post.
+    // From then the upcoming page's first row is next week's card, and the 7-day
+    // check above only falls back when that card is over 7 days off. For a US
+    // night card it is (midnight to midnight plus the hours since), but UFC 333 in
+    // Abu Dhabi started at 10 AM ET: by fight 3 next Saturday was 6.5 days away,
+    // the card swapped mid-card, schedulePostEventAlarm moved the live settle to
+    // next week, and the 📺 Fight night tracker froze at 2 of 14. Through its
+    // card day (the live settle's window) the card that has started wins.
+    const liveWindowMs = LIVE_SETTLE_HOURS * 60 * 60 * 1000;
+    const onNow = (await loadCompletedEvents())
+      .filter((e) => e.ts <= now && now < e.ts + liveWindowMs)
+      .sort((a, b) => b.ts - a.ts)[0];
+    if (onNow && (!nextEvent || nextEvent.ts > onNow.ts)) {
+      console.log(`[UFC Card] "${onNow.name}" is on today; keeping it over "${nextEvent?.name ?? 'nothing'}"`);
+      nextEvent = onNow;
     }
 
     // ── Cache the most recently completed event. ──────────────────────────
