@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '575', date: '2026-10-24', title: 'Archive tabs',
+        text: 'The Archive\'s groups are now tabs across the top of the jump rail: ALL · SCOREBOARDS · FORECAST · RESULTS · MY BETS · HIT RATES · MODEL. A tab shows only its own sections, so each group is a short page instead of one 25,000px scroll, and the Archive draws about twice as fast on a light tab. The row under the tabs lists that group\'s sections to jump to, and ⊞ ALL / ⊟ NONE open or fold just those. ALL shows every section on one page, as before. The Archive remembers your tab. A pulse tile, a search result or a link to a section on another tab opens that tab for you. Rule Scoreboard, Challengers, SS Stack Scorecard, Engine Backtest and Miss Autopsy, which sat under "Other", are now the Scoreboards group.',
+        where: 'Data > Archive', open: '[data-view="archive"]',
+    },
+    {
         id: '574', date: '2026-10-24', title: 'Status strip and What\'s due',
         text: 'The four panels stacked above the board (Slate check, Learning, Line movers, My positions) are now one row of chips, so the first fight is on your first screen (it started about 1,100px lower on the laptop). Each chip shows the panel\'s headline, like NOT READY · 64% · 1 blocker or 59 movers · 22 steam; tap it and the full panel opens over the board, tap it again or press Esc to close. A Slate check blocker keeps its chip lit gold. In the top bar, the new What\'s due light says ALL CLEAR, or how many things need you: a Slate check blocker, the last card\'s wrap-up still to run, or an update waiting. Tap it for the list, each with its button. On the phone the chips scroll sideways and a panel opens as a sheet above the tab bar.',
         where: 'Fight Board: chips above the first fight · top bar: What\'s due',
