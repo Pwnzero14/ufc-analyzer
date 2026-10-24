@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '584', date: '2026-10-24', title: 'Sync now grades round spreads too',
+    text: 'Tapping 📱 Sync now on the phone, or reloading the laptop, now also reads ufc.com\'s scorecards for any round spread still waiting, so it grades right then instead of at the next check.',
+    where: 'Phone: 📱 Sync now',
+  },
+  {
     id: '583', date: '2026-10-24', title: 'Round spreads grade minutes after the fight',
     text: 'On card night the laptop now checks ufc.com\'s scorecards on every live settle (about every 5 minutes), so a round spread grades soon after its fight\'s scorecard goes up, and it reads them once more when the card is over. A scorecard with a hand-corrected point deduction (Dawson vs Aliev R1) no longer throws out the whole card: the other rounds still grade.',
     where: 'Placed Ledger / Parlay Ledger',

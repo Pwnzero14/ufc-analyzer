@@ -135,7 +135,7 @@ async function pull(): Promise<void> {
       if (e.key !== '__msg') continue;
       for (const op of e.ops) {
         if (!op?.msg || !MSG_TYPES.has(String(op.msg.type))) continue;
-        if (op.msg.type === 'PUSH_NOW') { pushNow = true; continue; }
+        if (op.msg.type === 'PUSH_NOW') pushNow = true; // 584: the handler also gets it, before the push
         if (!_phoneMsgHandler) continue;
         try { await _phoneMsgHandler(op.msg); } catch (err) { console.warn('[Phone sync] phone action failed:', err); }
       }
