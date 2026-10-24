@@ -16,6 +16,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '585', date: '2026-10-24', title: 'Scorecards always read fresh',
+    text: 'The laptop was reading an old saved copy of ufc.com\'s scorecards page, from before later fights were added, so Merab\'s R1 spread kept waiting. It now fetches the page fresh every time.',
+  },
+  {
     id: '584', date: '2026-10-24', title: 'Sync now grades round spreads too',
     text: 'Tapping 📱 Sync now on the phone, or reloading the laptop, now also reads ufc.com\'s scorecards for any round spread still waiting, so it grades right then instead of at the next check.',
     where: 'Phone: 📱 Sync now',
