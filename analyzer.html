@@ -51688,6 +51688,47 @@ body.view-mybets #lineMovementSummary, body.view-mybets #slateStatusBanner, body
 .dp-text { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.4; color: var(--text); }
 .dp-act { flex: none; cursor: pointer; padding: 6px 10px; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: .1em; color: var(--gold); background: rgba(248,198,74,.1); border: 1px solid rgba(248,198,74,.45); }
 .dp-act:hover { background: rgba(248,198,74,.18); }
+/* GLOW-UP 575 — Data tabs. On the Archive the rail's groups are tabs: one
+   group's sections at a time, ALL for the old long page. Each tab wears the
+   group colour its rail chips and section headers already use; the row under
+   the tabs lists the open group's sections, and ⊞ ALL / ⊟ NONE act on them. */
+#cardContainer .best-picks-section.dsn-off, #cardContainer .best-picks-grid.dsn-off, .data-subnav .dsn-group.dsn-off { display: none !important; }
+/* A grid, not a wrapping flex row: the rail's -15px margin (549) let it squeeze
+   onto the tabs' line as a 3px column. */
+.data-subnav.dsn-tabbed { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 10px; row-gap: 7px; }
+/* Taller now, so the page no longer shows through it: the rail's own colour at full strength. */
+.data-subnav.dsn-tabbed { background: rgb(9,13,24); }
+.dsn-tabs {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px;
+  padding-bottom: 7px; border-bottom: 1px solid rgba(86,195,255,.14);
+}
+.dsn-tab {
+  --grp: 248,198,74;
+  flex: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 11px; border-radius: 6px; border: 1px solid transparent; background: none;
+  font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--text2);
+  transition: background .12s, color .12s, border-color .12s;
+}
+/* Scoreboards (was 'Other') had no colour, so its active chip fell back to white. */
+.dsn-group[data-dgrp="scoreboards"] { --grp: 248,198,74; }
+.dsn-tab[data-dgrp="forecast"]  { --grp: 56,217,245; }
+.dsn-tab[data-dgrp="my-bets"]   { --grp: 122,162,255; }
+.dsn-tab[data-dgrp="hit-rates"] { --grp: 38,208,124; }
+.dsn-tab[data-dgrp="model"]     { --grp: 181,140,255; }
+.dsn-tab i {
+  font-style: normal; font-size: 9px; letter-spacing: .04em; padding: 1px 5px; border-radius: 3px;
+  color: rgba(var(--grp),.85); border: 1px solid rgba(var(--grp),.3); background: rgba(var(--grp),.06);
+}
+.dsn-tab:hover:not(.on) { color: var(--text); background: rgba(var(--grp),.07); }
+.dsn-tab.on {
+  color: rgb(var(--grp)); background: rgba(var(--grp),.10); border-color: rgba(var(--grp),.5);
+  box-shadow: 0 0 10px rgba(var(--grp),.16), inset 0 1px 0 rgba(var(--grp),.25);
+}
+.dsn-tab.dsn-empty:not(.on) { opacity: .5; }
+.dsn-tab:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* the open tab already names its group */
+.data-subnav.dsn-tabbed:not([data-dtab="all"]) .dsn-group-label { display: none; }
 </style>
 </head>
 <body>

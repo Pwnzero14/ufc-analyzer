@@ -528,7 +528,8 @@
     closePopovers();
     if (act) {
       const open = act.dataset.dsnAction === 'expand';
-      for (const sec of document.querySelectorAll(DATA_SECS)) {
+      // 575: only the open Data tab's sections
+      for (const sec of document.querySelectorAll(`${DATA_SECS}:not(.dsn-off)`)) {
         remember(sec.dataset.sectionId, open);
         setSection(sec, open, false);
       }
@@ -571,7 +572,7 @@
   // page's scroll-spy line (88 + rail + 12), or a tall top inset would light
   // the previous section's chip.
   document.addEventListener('click', (ev) => {
-    const jump = ev.target.closest && ev.target.closest('.data-subnav .dsn-chip, #cardContainer [data-apl-jump]');
+    const jump = ev.target.closest && ev.target.closest('.data-subnav .dsn-chip, .data-subnav .dsn-tab, #cardContainer [data-apl-jump]');
     if (!jump) return;
     const id = jump.dataset.target || jump.dataset.aplJump || '';
     const sec = document.querySelector(`#cardContainer .best-picks-section[data-section-id="${CSS.escape(id)}"]`);

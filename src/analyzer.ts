@@ -18613,6 +18613,11 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'same-fight-score': 'My Bets',
   'fp-hitrate': 'Hit Rates', 'ss-hitrate': 'Hit Rates', 'td-hitrate': 'Hit Rates',
   calibration: 'Model', backtest: 'Model', bias: 'Model',
+  // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
+  // made a poor tab name once the groups became tabs. No colour rule is keyed
+  // to it, so their headers keep the default gold.
+  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', 'ss-stack-score': 'Scoreboards',
+  'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
 };
@@ -18663,6 +18668,7 @@ function goToSection(view: string, id: string): void {
     // The rail's chip opens the section and lands it under the rail (the phone re-lands it under its own).
     const chip = container.querySelector<HTMLElement>(`.data-subnav .dsn-chip[data-target="${CSS.escape(id)}"]`);
     if (chip) { chip.click(); return; }
+    revealDataSection(sec);
     if (sec.classList.contains('collapsed')) sec.querySelector<HTMLElement>('.best-picks-header')?.click();
     window.scrollTo({ top: Math.max(0, sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + 8)), behavior: 'smooth' });
   };
@@ -18695,7 +18701,30 @@ const DATA_SUBNAV_STICKY_TOP = 88;
 // per archive re-render.
 let _dataSubNavScrollHandler: (() => void) | null = null;
 
+// ── GLOW-UP 575 · Data tabs ────────────────────────────────────────────────
+// The rail's groups are tabs: a screen with two or more groups shows one
+// group's sections at a time (ALL keeps the one long page), and remembers the
+// tab per screen. Hidden sections are display:none, so the browser lays out
+// one group instead of the whole 25,000px Archive.
+const DATA_TAB_KEY = 'ufc_data_tab_v1';
+let _dataTabSwitch: ((tab: string) => void) | null = null;
+function readDataTab(view: string): string {
+  try { return (JSON.parse(localStorage.getItem(DATA_TAB_KEY) || '{}') as Record<string, string>)[view] || ''; } catch { return ''; }
+}
+function saveDataTab(view: string, tab: string): void {
+  try {
+    const m = JSON.parse(localStorage.getItem(DATA_TAB_KEY) || '{}') as Record<string, string>;
+    m[view] = tab;
+    localStorage.setItem(DATA_TAB_KEY, JSON.stringify(m));
+  } catch { /* storage off: the tab just isn't remembered */ }
+}
+/** A jump to a section another tab is hiding opens that section's tab first. */
+function revealDataSection(sec: HTMLElement): void {
+  if (sec.classList.contains('dsn-off')) _dataTabSwitch?.(sec.dataset.dgrp || 'all');
+}
+
 function buildDataSubNav(container: HTMLElement): void {
+  _dataTabSwitch = null;
   container.querySelector('.data-subnav')?.remove();
   const sections = Array.from(container.querySelectorAll<HTMLElement>('.best-picks-section[data-section-id]'));
   if (sections.length < 3) return;   // a short view navigates fine by scrolling
@@ -18725,9 +18754,17 @@ function buildDataSubNav(container: HTMLElement): void {
     }
   }
 
+  const slug = (g: string) => g.toLowerCase().replace(/[^a-z]+/g, '-');
+  const tabbed = groups.size >= 2;
   const nav = document.createElement('div');
-  nav.className = 'data-subnav';
+  nav.className = tabbed ? 'data-subnav dsn-tabbed' : 'data-subnav';
+  // Each tab carries its first section as data-target, so the phone lands a
+  // tab exactly as it lands a chip.
   nav.innerHTML = `
+    ${tabbed ? `<div class="dsn-tabs" role="tablist" aria-label="Sections">
+      <button class="dsn-tab" type="button" role="tab" data-dtab="all" data-target="${sections[0]?.dataset.sectionId || ''}" title="Every section on one page">ALL<i>${sections.length}</i></button>
+      ${Array.from(groups.entries()).map(([group, items]) => `<button class="dsn-tab${items.every(i => i.empty) ? ' dsn-empty' : ''}" type="button" role="tab" data-dtab="${slug(group)}" data-dgrp="${slug(group)}" data-target="${items[0]?.id || ''}" title="${items.map(i => i.label).join(' · ')}">${group}<i>${items.length}</i></button>`).join('')}
+    </div>` : ''}
     <div class="dsn-rail">
       ${Array.from(groups.entries()).map(([group, items]) => `
         <div class="dsn-group" data-dgrp="${group.toLowerCase().replace(/[^a-z]+/g, '-')}">
@@ -18748,21 +18785,85 @@ function buildDataSubNav(container: HTMLElement): void {
   const expand = (sec: HTMLElement) => {
     if (sec.classList.contains('collapsed')) sec.querySelector<HTMLElement>('.best-picks-header')?.click();
   };
+  const landUnderRail = (sec: HTMLElement, behavior: ScrollBehavior) => {
+    const top = sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + nav.offsetHeight + 8);
+    window.scrollTo({ top: Math.max(0, top), behavior });
+  };
+
+  // Scroll-spy state, declared ahead of the tabs because a tab switch resets it.
+  // GLOW-UP 573: anchor is measured on the first spy frame, not here. Reading
+  // the rail's height while the freshly built archive was still unlaid-out
+  // forced a full layout of it (~0.6 s), and the browser laid it out again for
+  // the paint.
+  let anchor = NaN;
+  let lastActive = '';
+  let scheduled = false;
+  // GLOW-UP 575 — the sections the current tab shows (all of them on ALL).
+  let shown = sections;
+  if (tabbed) {
+    const tabs = Array.from(nav.querySelectorAll<HTMLElement>('.dsn-tab'));
+    const railGroups = Array.from(nav.querySelectorAll<HTMLElement>('.dsn-group'));
+    const grids = Array.from(container.querySelectorAll<HTMLElement>('.best-picks-grid'));
+    const apply = (tab: string) => {
+      const all = tab === 'all';
+      nav.dataset.dtab = tab;
+      for (const t of tabs) {
+        const on = t.dataset.dtab === tab;
+        t.classList.toggle('on', on);
+        t.setAttribute('aria-selected', String(on));
+      }
+      for (const g of railGroups) g.classList.toggle('dsn-off', !all && g.dataset.dgrp !== tab);
+      for (const sec of sections) sec.classList.toggle('dsn-off', !all && sec.dataset.dgrp !== tab);
+      // A grid row whose every section is hidden would leave its margin behind.
+      for (const grid of grids) {
+        const kids = Array.from(grid.children).filter(k => k.classList.contains('best-picks-section'));
+        grid.classList.toggle('dsn-off', kids.length > 0 && kids.every(k => k.classList.contains('dsn-off')));
+      }
+      shown = all ? sections : sections.filter(sec => sec.dataset.dgrp === tab);
+      // The rail's height changes with its tab (ALL lists every chip).
+      anchor = NaN;
+      lastActive = '';
+      _dataSubNavScrollHandler?.();
+      // The phone's tab row swipes sideways: bring the open tab into view.
+      requestAnimationFrame(() => {
+        const on = tabs.find(t => t.classList.contains('on'));
+        const row = on?.parentElement;
+        if (!on || !row || row.scrollWidth <= row.clientWidth + 1) return;
+        const r = row.getBoundingClientRect(); const c = on.getBoundingClientRect();
+        if (c.left >= r.left + 12 && c.right <= r.right - 12) return;
+        row.scrollLeft += (c.left - r.left) - (r.width - c.width) / 2;
+      });
+    };
+    const saved = readDataTab(currentView);
+    apply(tabs.some(t => t.dataset.dtab === saved) ? saved : (tabs[1]?.dataset.dtab || 'all'));
+    const view = currentView;
+    _dataTabSwitch = (tab: string) => { apply(tab); saveDataTab(view, tab); };
+    for (const t of tabs) {
+      t.addEventListener('click', () => {
+        const tab = t.dataset.dtab || 'all';
+        if (nav.dataset.dtab !== tab) { apply(tab); saveDataTab(view, tab); }
+        // A tab is a new page: land its first section under the rail at once.
+        const first = shown[0];
+        if (first) landUnderRail(first, 'auto');
+      });
+    }
+  }
 
   nav.querySelectorAll<HTMLElement>('.dsn-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       const sec = sectionById(chip.dataset.target || '');
       if (!sec) return;
+      revealDataSection(sec);
       expand(sec);
-      const top = sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + nav.offsetHeight + 8);
-      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      landUnderRail(sec, 'smooth');
     });
   });
 
   nav.querySelectorAll<HTMLElement>('.dsn-action').forEach(btn => {
     btn.addEventListener('click', () => {
       const wantCollapsed = btn.dataset.dsnAction === 'collapse';
-      sections.forEach(sec => {
+      // GLOW-UP 575 — the current tab's sections only.
+      shown.forEach(sec => {
         if (sec.classList.contains('collapsed') !== wantCollapsed) {
           sec.querySelector<HTMLElement>('.best-picks-header')?.click();
         }
@@ -18778,13 +18879,7 @@ function buildDataSubNav(container: HTMLElement): void {
   // Semantics: the last section whose top has passed under the rail is the one
   // you are reading.
   if (_dataSubNavScrollHandler) window.removeEventListener('scroll', _dataSubNavScrollHandler);
-  // GLOW-UP 573: measured on the first spy frame, not here. Reading the rail's
-  // height while the freshly built archive was still unlaid-out forced a full
-  // layout of it (~0.6 s), and the browser laid it out again for the paint.
-  let anchor = NaN;
   const chips = Array.from(nav.querySelectorAll<HTMLElement>('.dsn-chip'));
-  let scheduled = false;
-  let lastActive = '';
   // Active = the last section whose top has passed under the rail, i.e. the one
   // you are reading. Two alternatives were measured and rejected: an
   // IntersectionObserver visible-set went stale on these very tall sections
@@ -18796,9 +18891,9 @@ function buildDataSubNav(container: HTMLElement): void {
     scheduled = false;
     if (!nav.isConnected) return;
     if (!Number.isFinite(anchor)) anchor = DATA_SUBNAV_STICKY_TOP + nav.offsetHeight + 12;
-    let activeId = sections[0]?.dataset.sectionId || '';
+    let activeId = shown[0]?.dataset.sectionId || '';
     let bestTop = -Infinity;
-    for (const sec of sections) {
+    for (const sec of shown) {
       const top = sec.getBoundingClientRect().top;
       // Strict > keeps the first of a side-by-side pair (ss/td hit rates share
       // a .best-picks-grid row, so their tops are identical).
@@ -26751,6 +26846,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     btn.addEventListener('click', () => {
       const sec = container.querySelector<HTMLElement>(`.best-picks-section[data-section-id="${btn.dataset.aplJump}"]`);
       if (!sec) return;
+      revealDataSection(sec); // 575: its tab may be hidden
       if (sec.classList.contains('collapsed')) sec.querySelector<HTMLElement>('.best-picks-header')?.click();
       const nav = document.querySelector<HTMLElement>('.data-subnav');
       const top = sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + (nav?.offsetHeight || 0) + 8);
@@ -26975,14 +27071,14 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       const t = ev.target as HTMLElement;
       if (t.closest('.dg-filter-clear')) { ev.stopPropagation(); delete dgRoot.dataset['filter']; _digestFilter = ''; applyFilter(); return; }
       if ((ev.ctrlKey || ev.metaKey) && t.closest('.dg-read-grp.ctx .dg-bkm[data-join="sidestat"]')) { ev.stopPropagation(); (document.querySelector('.tab-btn[data-view="bestpicks"]') as HTMLElement | null)?.click(); return; }
-      if (t.closest('.dg-fold em.nx')) { ev.stopPropagation(); const sec = container.querySelector<HTMLElement>('[data-section-id="predictions"]'); if (sec) { sec.classList.remove('collapsed'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+      if (t.closest('.dg-fold em.nx')) { ev.stopPropagation(); const sec = container.querySelector<HTMLElement>('[data-section-id="predictions"]'); if (sec) { revealDataSection(sec); sec.classList.remove('collapsed'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       if (t.closest('.dg-fold') && !dgRoot.classList.contains('is-new')) { ev.stopPropagation(); container.querySelector<HTMLElement>('.dg-ack')?.click(); return; }
       if (t.closest('.dg-title u')) { ev.stopPropagation(); container.querySelector<HTMLElement>('.dg-ack')?.click(); return; }
       if (t.closest('.dg-ksum')) { ev.stopPropagation(); setFilter('killer=1', false); return; }
       const nxc = t.closest<HTMLElement>('.dg-next-card');
       if (nxc && t.closest('[data-dg-board]')) { ev.stopPropagation(); (document.querySelector('.tab-btn[data-view="bestpicks"]') as HTMLElement | null)?.click(); return; }
       if (nxc && (ev.ctrlKey || ev.metaKey)) { ev.stopPropagation(); (document.querySelector('.tab-btn[data-view="all"]') as HTMLElement | null)?.click(); return; }
-      if (nxc) { ev.stopPropagation(); const sec = container.querySelector<HTMLElement>('[data-section-id="predictions"]'); if (sec) { sec.classList.remove('collapsed'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+      if (nxc) { ev.stopPropagation(); const sec = container.querySelector<HTMLElement>('[data-section-id="predictions"]'); if (sec) { revealDataSection(sec); sec.classList.remove('collapsed'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       const nx = t.closest<HTMLElement>('.dg-next');
       if (nx) { ev.stopPropagation(); drill('placed', nx.dataset['name'] || ''); return; }
       // GLOW-UP 426 L4 — the LAST CARD row opens that card.
@@ -27075,7 +27171,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       if (!lgr || !box) return;
       box.value = name;
       box.dispatchEvent(new Event('input', { bubbles: true }));
-      lgr.closest<HTMLElement>('.best-picks-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const sec = lgr.closest<HTMLElement>('.best-picks-section');
+      if (sec) { revealDataSection(sec); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     };
     // GLOW-UP 439 L12 — the hover lights that were `.dg:has(... :hover)` rules are root classes now:
     // a :has() on the digest root made EVERY class toggle inside it a full-subtree recalc (measured
@@ -27119,7 +27216,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       ev.stopPropagation(); ev.stopImmediatePropagation();
       const i = Number(btn.dataset['dgCard'] || 0); const card = placedLedgerData.digests[i]; if (!card) return;
       const target = container.querySelector<HTMLElement>(`.plg-event[data-ledger="placed"][data-evkey="${card.evKey.replace(/"/g, '\\"')}"]`);
-      if (target) { target.classList.remove('ev-collapsed'); target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (target) { const sec = target.closest<HTMLElement>('.best-picks-section'); if (sec) revealDataSection(sec); target.classList.remove('ev-collapsed'); target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     }, true));
     dgRoot.addEventListener('click', (ev) => {
       const t = ev.target as HTMLElement;
