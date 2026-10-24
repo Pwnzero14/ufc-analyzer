@@ -789,9 +789,9 @@
   // Same list as SETTING_KEYS in src/services/cloud-sync.ts and web/worker.js.
   const SETTING_KEYS = ['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1'];
   // Background actions the laptop can run for the phone: GRADE / VOID / FIX ALL on
-  // stuck rows, and (556f) starting Card week. (556i's PUSH_NOW is posted by the
-  // pill itself, above.)
-  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK'];
+  // stuck rows, (556f) starting Card week, and (578) reloading the extension.
+  // (556i's PUSH_NOW is posted by the pill itself, above.)
+  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'RELOAD_EXTENSION'];
   const PENDING_LS = 'ufc_phone_bets_pending';
   const betBase = Object.create(null);
   const snapBets = () => { for (const k of [...BET_KEYS, ...SETTING_KEYS]) betBase[k] = JSON.stringify(store[k] ?? null); };

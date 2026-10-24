@@ -411,6 +411,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             }
             void updatePendingBadge();
             void roundSpreadScorecards().catch(() => { });
+            void pushFightNight(); // 579: a hand settle reaches the phone's tracker too
             sendResponse({ ok: true, ...result });
         })
             .catch(e => sendResponse({ ok: false, error: String(e) }));
@@ -5381,7 +5382,15 @@ function isCardDateUsable(raw) {
 }
 async function fetchUpcomingUFCCard(forceRefresh = false) {
     const hit = await StorageService.getUpcomingCard();
-    if (!forceRefresh && hit && hit.fetchedAt && Date.now() - hit.fetchedAt < 2 * 60 * 60 * 1000 && isCardDateUsable(hit.date)) {
+    // 579: a cached LATER card while the last completed one is still in its card
+    // day is the swap below gone wrong (an older build made it): look again.
+    let liveBehind = false;
+    if (hit && parseEventDateMs(hit.date) > Date.now()) {
+        const last = (await chrome.storage.local.get(['last_completed_ufc_card'])).last_completed_ufc_card;
+        const lastTs = last?.date ? parseEventDateMs(last.date) : NaN;
+        liveBehind = Number.isFinite(lastTs) && lastTs <= Date.now() && Date.now() < lastTs + LIVE_SETTLE_HOURS * 60 * 60 * 1000;
+    }
+    if (!forceRefresh && !liveBehind && hit && hit.fetchedAt && Date.now() - hit.fetchedAt < 2 * 60 * 60 * 1000 && isCardDateUsable(hit.date)) {
         return hit;
     }
     try {
@@ -5455,6 +5464,23 @@ async function fetchUpcomingUFCCard(forceRefresh = false) {
                 console.log(`[UFC Card] Upcoming page had no close event; using completed page: ${closeEnough[0].name}`);
                 nextEvent = closeEnough[0];
             }
+        }
+        // ── GLOW-UP 579 · the card that is on now stays the card ──────────────
+        // UFCStats moves a card to its completed page once the first results post.
+        // From then the upcoming page's first row is next week's card, and the 7-day
+        // check above only falls back when that card is over 7 days off. For a US
+        // night card it is (midnight to midnight plus the hours since), but UFC 333 in
+        // Abu Dhabi started at 10 AM ET: by fight 3 next Saturday was 6.5 days away,
+        // the card swapped mid-card, schedulePostEventAlarm moved the live settle to
+        // next week, and the 📺 Fight night tracker froze at 2 of 14. Through its
+        // card day (the live settle's window) the card that has started wins.
+        const liveWindowMs = LIVE_SETTLE_HOURS * 60 * 60 * 1000;
+        const onNow = (await loadCompletedEvents())
+            .filter((e) => e.ts <= now && now < e.ts + liveWindowMs)
+            .sort((a, b) => b.ts - a.ts)[0];
+        if (onNow && (!nextEvent || nextEvent.ts > onNow.ts)) {
+            console.log(`[UFC Card] "${onNow.name}" is on today; keeping it over "${nextEvent?.name ?? 'nothing'}"`);
+            nextEvent = onNow;
         }
         // ── Cache the most recently completed event. ──────────────────────────
         // *** THIS USED TO FILTER `events`, WHICH IS THE UPCOMING LIST. *** UFCStats
@@ -6066,6 +6092,12 @@ onPhoneMessage(async (msg) => {
         await cardWeekAutoCheck('phone');
         return;
     }
+    // 578: ↻ Reload laptop. From an alarm, so this pull records the request as
+    // done before the reload ends the service worker.
+    if (msg.type === 'RELOAD_EXTENSION') {
+        void chrome.alarms.create(UPDATE_RELOAD_ALARM, { delayInMinutes: 0.5 });
+        return;
+    }
     if (msg.type !== 'RESOLVE_STUCK')
         return;
     const fixed = await resolveStuckRows(Array.isArray(msg['items']) ? msg['items'] : []);
@@ -6136,26 +6168,83 @@ chrome.alarms.get(CARD_WEEK_AUTO_ALARM).then((a) => {
 // sets UPDATE_REOPEN_KEY first, and the reload's onInstalled reopens the tab.
 const UPDATE_LOADED_KEY = 'ext_loaded_update_stamp';
 const UPDATE_REOPEN_KEY = 'reopen_analyzer_after_reload';
-async function recordLoadedUpdateStamp() {
-    let stamp = null;
+async function readUpdateStamp() {
     try {
         const r = await fetch(chrome.runtime.getURL('update-stamp.json'), { cache: 'no-store' });
         if (r.ok)
-            stamp = (await r.text()).trim();
+            return (await r.text()).trim();
     }
     catch { /* no stamp yet: the laptop has never run npm run update */ }
-    await chrome.storage.local.set({ [UPDATE_LOADED_KEY]: stamp });
+    return null;
+}
+async function recordLoadedUpdateStamp() {
+    await chrome.storage.local.set({ [UPDATE_LOADED_KEY]: await readUpdateStamp() });
 }
 chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); });
 chrome.runtime.onInstalled.addListener(() => {
     void (async () => {
         await recordLoadedUpdateStamp();
-        const at = Number((await chrome.storage.local.get(UPDATE_REOPEN_KEY))[UPDATE_REOPEN_KEY]) || 0;
+        const raw = await chrome.storage.local.get([UPDATE_REOPEN_KEY, UPDATE_AUTO_KEY]);
+        const at = Number(raw[UPDATE_REOPEN_KEY]) || 0;
         if (!at)
             return;
         await chrome.storage.local.remove(UPDATE_REOPEN_KEY);
+        // 578: a reload nobody clicked puts the analyzer back where it was: in front
+        // only if it was the tab in front.
+        const auto = raw[UPDATE_AUTO_KEY];
+        const front = auto && Math.abs((auto.at || 0) - at) < 5000 ? !!auto.front : true;
         if (Date.now() - at < 2 * 60 * 1000)
-            chrome.tabs.create({ url: chrome.runtime.getURL('analyzer.html') });
+            chrome.tabs.create({ url: chrome.runtime.getURL('analyzer.html'), active: front });
     })();
 });
+// ── GLOW-UP 578 · updates without the click ─────────────────────────────────
+// `npm run update` run from the phone (through a laptop Claude session) leaves
+// the extension on the old code until someone clicks ↻ UPDATE READY. Every 2
+// minutes this compares update-stamp.json with the stamp the code was loaded
+// with, and when they differ it reloads by itself, but only while nobody is
+// using the laptop (no input for 2 minutes, or locked) or no analyzer tab is
+// open; someone at the keyboard with the analyzer open keeps the button. An
+// open analyzer reopens itself afterwards. At most one such reload per 10
+// minutes, so a stamp that can't be read the same way twice can't loop it.
+// The phone's ↻ Reload laptop (RELOAD_EXTENSION) reloads whatever the state.
+const UPDATE_WATCH_ALARM = 'update_watch';
+const UPDATE_RELOAD_ALARM = 'update_reload';
+const UPDATE_AUTO_KEY = 'update_auto_reload_v1';
+async function reloadExtension(why) {
+    const url = chrome.runtime.getURL('analyzer.html');
+    const open = (await chrome.tabs.query({})).some(t => !!t.url && t.url.startsWith(url));
+    const front = (await chrome.tabs.query({ active: true, lastFocusedWindow: true })).some(t => !!t.url && t.url.startsWith(url));
+    const at = Date.now();
+    await chrome.storage.local.set({ [UPDATE_AUTO_KEY]: { at, why, front }, ...(open ? { [UPDATE_REOPEN_KEY]: at } : {}) });
+    console.log(`[Update] reloading the extension (${why === 'phone' ? 'asked from the phone' : 'new code on disk'})`);
+    chrome.runtime.reload();
+}
+async function updateWatch() {
+    const raw = await chrome.storage.local.get([UPDATE_LOADED_KEY, UPDATE_AUTO_KEY]);
+    // undefined: loaded before 556c recorded stamps, so there's nothing to compare.
+    if (raw[UPDATE_LOADED_KEY] === undefined)
+        return;
+    const stamp = await readUpdateStamp();
+    if (!stamp || stamp === raw[UPDATE_LOADED_KEY])
+        return;
+    const last = Number(raw[UPDATE_AUTO_KEY]?.at) || 0;
+    if (Date.now() - last < 10 * 60000)
+        return;
+    if ((await chrome.idle.queryState(120)) === 'active') {
+        const url = chrome.runtime.getURL('analyzer.html');
+        if ((await chrome.tabs.query({})).some(t => !!t.url && t.url.startsWith(url)))
+            return;
+    }
+    await reloadExtension('update');
+}
+chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === UPDATE_WATCH_ALARM)
+        void updateWatch().catch(e => console.warn('[Update] watch failed:', e));
+    else if (alarm.name === UPDATE_RELOAD_ALARM)
+        void reloadExtension('phone');
+});
+chrome.alarms.get(UPDATE_WATCH_ALARM).then((a) => {
+    if (!a)
+        chrome.alarms.create(UPDATE_WATCH_ALARM, { delayInMinutes: 2, periodInMinutes: 2 });
+}).catch(() => { });
 //# sourceMappingURL=background.js.map

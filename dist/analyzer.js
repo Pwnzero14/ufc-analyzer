@@ -45379,7 +45379,22 @@ async function checkForUpdate() {
         btn.title = `npm run update pulled new code${commit ? ` (${commit})` : ''}. Click to reload the extension; the analyzer reopens by itself.`;
     }
 }
+// GLOW-UP 578: the phone's ↻ Reload laptop. After an update run from the phone,
+// the laptop reloads by itself once nobody is using it; this asks for the reload
+// now. It goes through the outbox, so it lands on the laptop's next pull.
+function bindReloadLaptop() {
+    const btn = document.getElementById('reloadLaptopBtn');
+    if (!btn || !document.documentElement.classList.contains('is-phone-web'))
+        return;
+    btn.addEventListener('click', async () => {
+        const res = await runtimeSendMessage({ type: 'RELOAD_EXTENSION' });
+        showToast(res?.queued
+            ? '↻ Sent. Your laptop reloads the extension on its next sync, within about 2 minutes, if Chrome is open there.'
+            : 'Could not send it. Check your connection and try again.', 6000);
+    });
+}
 function initUpdateWatch() {
+    bindReloadLaptop();
     if (document.documentElement.classList.contains('is-phone-web') || typeof chrome === 'undefined' || !chrome.runtime?.getURL || !chrome.runtime?.reload)
         return;
     document.getElementById('updateReadyBtn')?.addEventListener('click', () => {
@@ -46935,7 +46950,7 @@ function initAnalyzerCore() {
             ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
             ['lineShopBtn', '🛒', 'Line Shop', 'odds value compare books'], ['reportCardBtn', '📊', 'Report card', 'event breakdown'],
             ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],
-            ['whatsNewBtn', '📝', "What's new", 'updates'], ['exportBtn', '📄', 'Export leans', 'csv'],
+            ['whatsNewBtn', '📝', "What's new", 'updates'], ['reloadLaptopBtn', '↻', 'Reload laptop', 'extension update refresh'], ['exportBtn', '📄', 'Export leans', 'csv'],
             ['backupStorageBtn', '💾', 'Backup', 'download storage'], ['backupTidyBtn', '🧹', 'Tidy backups', 'delete old'],
             ['restoreStorageBtn', '📥', 'Restore backup', 'import storage'],
         ];

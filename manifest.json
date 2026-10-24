@@ -9,7 +9,8 @@
     "tabs",
     "scripting",
     "alarms",
-    "downloads"
+    "downloads",
+    "idle"
   ],
   "host_permissions": [
     "https://*.draftkings.com/*",

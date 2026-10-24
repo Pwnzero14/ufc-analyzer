@@ -40,7 +40,7 @@ const PULL_ALARM = 'cloud_sync_pull';
 const PULL_EVERY_MIN = 2;
 const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1']);
 const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1']);
-const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW']);
+const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD_EXTENSION']);
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.

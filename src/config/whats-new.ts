@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '578', date: '2026-10-24', title: 'Updates without the click',
+    text: 'After `npm run update`, your laptop reloads the extension by itself once nobody is using it (no typing or mouse for 2 minutes, or the screen locked), and an open analyzer comes back where it was. If you\'re at the laptop with the analyzer open, it leaves that to the ↻ UPDATE READY button as before. On the phone, ⋯ More › ↻ Reload laptop asks for the reload right away; it lands on the laptop\'s next sync, within about 2 minutes. The phone\'s My Parlay Ledger also has each slip\'s ⊘ void and ✕ remove buttons now, so a slip saved twice by mistake can be deleted there.',
+    where: 'Phone: More menu › ↻ Reload laptop', open: '#reloadLaptopBtn',
+  },
+  {
     id: '579', date: '2026-10-24', title: 'Live tracking keeps going on early cards',
     text: 'On a card that starts early in the day (UFC 333 in Abu Dhabi began at 10 AM ET), the laptop switched to next week\'s card as soon as UFCStats moved this one to its completed page, which stopped the 5-minute live grading after the first fights. The card that is on now stays the card until 4 AM the next morning. ⚡ Settle from UFCStats now also sends the 📺 Fight night tracker to the phone right away.',
     where: 'More menu › 📺 Fight night',
