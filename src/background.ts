@@ -354,7 +354,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   } else if (request.type === 'AUTO_SCRAPE_STATUS') {
     sendResponse({ inProgress: autoScrapeInProgress });
   } else if (request.type === 'GET_UPCOMING_CARD') {
-    fetchUpcomingUFCCard(Boolean(request.forceRefresh))
+    fetchUpcomingUFCCard(Boolean(request.forceRefresh), { skipFinished: Boolean(request.skipFinished) })
       .then((card) => sendResponse({ card }))
       .catch((e) => {
         console.error('[UFC] GET_UPCOMING_CARD error:', e);
@@ -5277,7 +5277,7 @@ function isCardDateUsable(raw: string | null | undefined): boolean {
   return ts >= now - 30 * 60 * 60 * 1000;
 }
 
-async function fetchUpcomingUFCCard(forceRefresh = false): Promise<UpcomingCardCache | null> {
+async function fetchUpcomingUFCCard(forceRefresh = false, opts: { skipFinished?: boolean } = {}): Promise<UpcomingCardCache | null> {
   const hit = await StorageService.getUpcomingCard();
   // 579: a cached LATER card while the last completed one is still in its card
   // day is the swap below gone wrong (an older build made it): look again.
@@ -5379,6 +5379,26 @@ async function fetchUpcomingUFCCard(forceRefresh = false): Promise<UpcomingCardC
     if (onNow && (!nextEvent || nextEvent.ts > onNow.ts)) {
       console.log(`[UFC Card] "${onNow.name}" is on today; keeping it over "${nextEvent?.name ?? 'nothing'}"`);
       nextEvent = onNow;
+    }
+
+    // ── GLOW-UP 590 · Generate Predictions skips a card that is over ─────────
+    // The card-day hold above (and the 7-day fallback) keep a card until 4 AM
+    // the next morning, so Generate Predictions rebuilt UFC 333 the evening it
+    // ended instead of Moicano vs. Nolan. Generate asks with skipFinished: once
+    // UFCStats has a result for every bout, the next card on the upcoming page
+    // wins. That answer is NOT stored and moves no alarm, so the live settle,
+    // scorecards and 📺 Fight night stay on the finished card through its day.
+    let transient = false;
+    const held = nextEvent;
+    if (opts.skipFinished && held && held.ts <= now) {
+      const html = await ufcstatsFetchText(held.url);
+      const bouts = html ? eventBoutLinks(html) : [];
+      const later = events.filter((e) => e.ts > held.ts).sort((a, b) => a.ts - b.ts)[0];
+      if (bouts.length && bouts.every((b) => b.done) && later) {
+        console.log(`[UFC Card] "${held.name}" is over; using "${later.name}" for predictions`);
+        nextEvent = later;
+        transient = true;
+      }
     }
 
     // ── Cache the most recently completed event. ──────────────────────────
@@ -5500,6 +5520,7 @@ async function fetchUpcomingUFCCard(forceRefresh = false): Promise<UpcomingCardC
       fetchedAt: Date.now(),
       location,
     };
+    if (transient) return card;
     await StorageService.setUpcomingCard(card);
     schedulePostEventAlarm(card);
     return card;

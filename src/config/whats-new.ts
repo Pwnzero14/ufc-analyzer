@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '590', date: '2026-10-24', title: 'Generate builds the next card once a card is over',
+    text: 'The app keeps a card as the current one until about 4 AM the morning after, so the live settle and Fight night can finish it. Generate Predictions used to follow that and rebuild the card that just ended. Now, once UFCStats has a result for every bout, Generate builds the next card on UFCStats (no book lines needed). The rest of the app moves over the next morning as before.',
+    where: 'Archive > Prop Line Predictions',
+  },
+  {
     id: '589', date: '2026-10-24', title: 'Phone sync no longer loses a snapshot',
     text: 'When two syncs overlapped (Sync now, a reload and the timed sync on a card night), the phone site could be left pointing at a copy whose pieces had been deleted, so it kept showing older numbers. The laptop now sends one sync at a time, and the phone site never deletes a copy that is still arriving.',
   },

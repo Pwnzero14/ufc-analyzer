@@ -1500,9 +1500,14 @@ function findHeadlinerPair(): { f1: string; f2: string } | null {
   return null;
 }
 
-async function syncUpcomingCardContext(forceRefresh = false): Promise<UpcomingCard | null> {
+// 590: the card a Generate Predictions run is building. A lines reload during the
+// run would otherwise put the stored card (the one that just finished) back.
+let _predGenCard: UpcomingCard | null = null;
+
+async function syncUpcomingCardContext(forceRefresh = false, skipFinished = false): Promise<UpcomingCard | null> {
   if (typeof chrome === 'undefined' || !chrome.runtime) return null;
-  const resp = await runtimeSendMessage<UpcomingCardResponse>({ type: 'GET_UPCOMING_CARD', forceRefresh });
+  if (_predGenCard) { applyUpcomingCardContext(_predGenCard); return _predGenCard; }
+  const resp = await runtimeSendMessage<UpcomingCardResponse>({ type: 'GET_UPCOMING_CARD', forceRefresh, skipFinished });
   const cached = await storageGet<Record<string, UpcomingCard | null>>(['upcoming_ufc_card']);
   const runtimeCard = isUsableUpcomingCard(resp?.card) ? resp!.card! : null;
   const cachedCard = isUsableUpcomingCard(cached['upcoming_ufc_card']) ? cached['upcoming_ufc_card'] : null;
@@ -20250,7 +20255,11 @@ function startGeneratePredictions(container: HTMLElement): void {
   setPredGenState('Finding upcoming card...');
   _predGenRun = generatePredictions(container)
     .catch(err => { showToast('Prediction error — ' + (err instanceof Error ? err.message : String(err))); })
-    .finally(() => { _predGenRun = null; _predGenState = null; paintPredGenButtons(); });
+    .finally(() => {
+      _predGenRun = null; _predGenState = null; paintPredGenButtons();
+      // The board goes back to the stored card (its lines are still loaded).
+      if (_predGenCard) { _predGenCard = null; void syncUpcomingCardContext().catch(() => undefined); }
+    });
   paintPredGenButtons();
 }
 
@@ -20258,13 +20267,15 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   // Always force-refresh to get the nearest upcoming event (not a stale cached card).
   // The background fetch walks several UFCStats pages and gives up on the first one
   // that fails, so a rate-limited moment reads as "no card". Retry before believing it.
+  // 590: skipFinished — a card whose every bout has a result gives way to the next one,
+  // even on its own card day, and the run holds that card until it ends.
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) {
       setPredGenState(`Retrying card lookup (${attempt + 1}/3)...`);
       await new Promise<void>(r => setTimeout(r, 2000 * attempt));
     }
-    await syncUpcomingCardContext(true);
-    if (upcomingCardPairs.length) break;
+    const card = await syncUpcomingCardContext(true, true);
+    if (upcomingCardPairs.length) { _predGenCard = card; break; }
   }
   if (!upcomingCardPairs.length) {
     showToast('No upcoming card found — UFCStats did not return an upcoming event after 3 tries. Check that ufcstats.com loads, then click again.');
