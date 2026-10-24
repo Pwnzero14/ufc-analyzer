@@ -2260,7 +2260,10 @@ async function fetchFighterStats(name: string): Promise<FighterDB> {
   if (statsCache[name] !== undefined) return statsCache[name];
   if (name in statsCachePromises) return statsCachePromises[name];
   const promise = fetchFromUFCStats(name).then(ufcData => {
-    archivePerformanceForRosterFighter(name, ufcData).catch((e) => {
+    // GLOW-UP 577 — not on the phone site: its writes stay in the tab and are
+    // gone on reload (the laptop keeps the archive), and the pass reads the whole
+    // archive once per fighter, which held the phone's board back by seconds.
+    if (!document.documentElement.classList.contains('is-phone-web')) archivePerformanceForRosterFighter(name, ufcData).catch((e) => {
       debugLog(`archive error ${name}: ${(e as Error).message}`);
     });
     const db = buildFighterDB(name, ufcData);
@@ -30377,9 +30380,11 @@ function updateViewTabCounts(): void {
       if (!shouldSkipFpSideForFighter(f, el._source, 'under', el._platform)) bestUnder++;
     }
   }
+  // GLOW-UP 577 — an unchanged count is left alone: rewriting it dirties the
+  // page, and the board is still on screen when this runs.
   const setText = (id: string, n: number): void => {
     const el = document.getElementById(id);
-    if (el) el.textContent = String(n);
+    if (el && el.textContent !== String(n)) el.textContent = String(n);
   };
   // Best Picks panel caps each section at 8; this approximates the visible pick count.
   setText('tabCountAll', allFighters.length);
@@ -31211,6 +31216,95 @@ function buildFightSpine(fight: FightPair): HTMLDivElement {
   return spine;
 }
 
+// ── GLOW-UP 577 · the board updates only the fights that changed ────────────
+// A line or odds update rebuilt every row and re-opened the open fight: about
+// 0.45 s of frozen page with every fight closed and 1 to 1.6 s with one open,
+// measured on the 23 Oct card, when one row of 28 had changed. The rows are
+// still built as before, but each piece of the board (a fight's header, pair
+// and foot, or a row) is compared, as built, with the same piece on screen.
+// One that came out the same stays exactly as it is: open or closed, same
+// panels, same scroll, nothing re-levelled. One that differs takes the new
+// markup in place (adoptBoardNode).
+type BoardUnit = { key: string; sigs: string[]; nodes: HTMLElement[] };
+let _boardUnits: { mode: string; units: BoardUnit[] } | null = null;
+
+/** The nodes, and everything inside them, that match `sel`. */
+function nodesMatching(nodes: HTMLElement[], sel: string): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (const n of nodes) {
+    if (n.matches(sel)) out.push(n);
+    out.push(...Array.from(n.querySelectorAll<HTMLElement>(sel)));
+  }
+  return out;
+}
+
+/** Makes `live` (on the board) into `next` (just built) where it stands: next's
+ *  attributes and children. Taking a fight off the middle of #cardContainer and
+ *  putting a new one in restyled every element after it (21k with a fight open,
+ *  0.3 s); a change inside one fight restyles that fight. */
+function adoptBoardNode(live: HTMLElement, next: HTMLElement): void {
+  for (const a of Array.from(live.attributes)) if (!next.hasAttribute(a.name)) live.removeAttribute(a.name);
+  for (const a of Array.from(next.attributes)) if (live.getAttribute(a.name) !== a.value) live.setAttribute(a.name, a.value);
+  // An open fight's layout state goes out with its old insides.
+  _researchObservers.get(live)?.disconnect();
+  _researchObservers.delete(live);
+  _researchSeen.delete(live);
+  const builder = _pendingDetailBuilders.get(next);
+  if (builder) _pendingDetailBuilders.set(live, builder); else _pendingDetailBuilders.delete(live);
+  live.replaceChildren(...Array.from(next.childNodes));
+}
+
+/** A piece that stays: its rows not opened yet build their panels from this render's data. */
+function keepBoardNode(live: HTMLElement, next: HTMLElement): void {
+  const built = new Map(nodesMatching([next], '.fighter-row').map((r) => [r.dataset['name'] || '', r]));
+  for (const r of nodesMatching([live], '.fighter-row')) {
+    const twin = built.get(r.dataset['name'] || '');
+    const builder = twin ? _pendingDetailBuilders.get(twin) : undefined;
+    if (builder && _pendingDetailBuilders.has(r)) _pendingDetailBuilders.set(r, builder);
+  }
+}
+
+/** Puts the board on screen and returns the nodes whose insides are new (the
+ *  handlers below are bound on those alone). With the same pieces in the same
+ *  order as last time (same view, same fights) only the changed ones change;
+ *  otherwise the board is replaced whole. */
+function boardCommit(container: HTMLElement, frag: DocumentFragment, units: BoardUnit[], mode: string): HTMLElement[] {
+  // Markup as built: before anything opens, fills or loads into it.
+  for (const u of units) u.sigs = u.nodes.map((n) => n.outerHTML);
+  const prev = _boardUnits;
+  _boardUnits = { mode, units };
+  const onScreen = prev ? prev.units.reduce((s, u) => s + u.nodes.length, 0) : -1;
+  const same = !!prev && prev.mode === mode && container.dataset['boardView'] === currentView
+    && prev.units.length === units.length && container.childElementCount === onScreen
+    && prev.units.every((u, i) => u.key === units[i].key && u.nodes.length === units[i].nodes.length
+      && u.nodes.every((n, j) => n.parentNode === container && n.tagName === units[i].nodes[j].tagName));
+  if (!same) {
+    container.innerHTML = '';
+    container.appendChild(frag);
+    return units.flatMap((u) => u.nodes);
+  }
+  const open = _boardOpenView === currentView ? _boardOpenRows : new Set<string>();
+  const fresh: HTMLElement[] = [];
+  units.forEach((u, i) => {
+    const old = prev!.units[i];
+    // A row has to be in the state it is meant to be in (open or closed); a piece where one is not is redone.
+    const astray = nodesMatching(old.nodes, '.fighter-row').some((r) => r.classList.contains('expanded') !== open.has(r.dataset['name'] || ''));
+    let changed = false;
+    u.nodes.forEach((next, j) => {
+      const live = old.nodes[j];
+      if (!astray && u.sigs[j] === old.sigs[j]) { keepBoardNode(live, next); return; }
+      adoptBoardNode(live, next);
+      fresh.push(live);
+      changed = true;
+    });
+    u.nodes = old.nodes;
+    // An open fight whose header or foot was redone: put their open state back.
+    const pair = changed ? u.nodes.find((n) => n.classList.contains('fight-pair')) : undefined;
+    if (pair && pair.querySelector(':scope > .fighter-row.expanded')) markFightOpen(pair);
+  });
+  return fresh;
+}
+
 function _renderFightersImpl(): void {
   const container = document.getElementById('cardContainer');
   if (!container) return;
@@ -31236,9 +31330,13 @@ function _renderFightersImpl(): void {
   const viewSeq = _viewRenderSeq;
   primeCaches();
   updateViewTabCounts();
-  container.innerHTML = '';
+  // GLOW-UP 577 — the board views keep their rows on screen until the new ones
+  // are built and compared (see the commit below); the other views start empty.
+  const boardView = !(currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration' || isArchiveView());
+  if (!boardView) { container.innerHTML = ''; _boardUnits = null; }
   applyBpChrome();
   syncPropRadar(); // GLOW-UP 576
+  syncCompareDock(); // GLOW-UP 577
   if (currentView === 'bestpicks') { bestPicksRenderSeq++; void renderBestPicks(container, bestPicksRenderSeq).then(() => restoreViewScroll(container, viewSeq)); return; }
   if (currentView === 'parlaylab') { renderParlayLab(container); restoreViewScroll(container, viewSeq); return; }
   if (currentView === 'calibration') { void renderCalibrationPanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
@@ -31301,6 +31399,7 @@ function _renderFightersImpl(): void {
 
   if (fighters.length === 0) {
     container.innerHTML = '<div class="inline-empty-msg">No fighters match this filter</div>';
+    _boardUnits = null;
     container.dataset['boardView'] = currentView;
     releaseBoardHold(container);
     renderModelHealthWidget();
@@ -31494,9 +31593,17 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
   // when the fragment is committed at the end. Direct container.appendChild
   // per row triggers a layout pass per row (~80 passes for a 26-fighter card).
   const frag = document.createDocumentFragment();
+  // GLOW-UP 577 — what the board is made of, in order: its header, then one
+  // unit per fight (header, pair, foot) or per row. boardCommit changes only
+  // the pieces that differ from the ones on screen.
+  const units: BoardUnit[] = [];
+  const addUnit = (key: string, ...nodes: HTMLElement[]): void => {
+    units.push({ key, sigs: [], nodes });
+    for (const n of nodes) frag.appendChild(n);
+  };
 
-  if (isSlateView && preLinesMode) frag.appendChild(buildPreLinesBanner());
-  else if (isSlateView) frag.appendChild(buildSlateViewHeader(activeFighters, _slateTotalBeforeFilter));
+  if (isSlateView && preLinesMode) addUnit('prelines', buildPreLinesBanner());
+  else if (isSlateView) addUnit('slate-head', buildSlateViewHeader(activeFighters, _slateTotalBeforeFilter));
 
   // A filter breaks opponent adjacency, so fall back to the flat list — same
   // reason an active search does.
@@ -31545,12 +31652,11 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       header.innerHTML = `<button class="fgh-step" data-step="-1" type="button" title="Previous fight (←)">‹ PREV</button><div class="fight-group-line"></div><span class="fight-badge ${badgeCls}">${badgeText}</span><span class="fgh-pos"></span><button class="fight-cancel-btn" title="Mark fight as cancelled — hides both fighters from the slate (use for withdrawals)">× Cancel fight</button><div class="fight-group-line"></div><button class="fgh-step" data-step="1" type="button" title="Next fight (→)">NEXT ›</button>`;
       const cancelBtn = header.querySelector('.fight-cancel-btn') as HTMLButtonElement;
       cancelBtn?.addEventListener('click', () => { void cancelFight(a.name, f2Name); });
-      frag.appendChild(header);
 
       const rowA = buildRowForFighter(a, idx * 2, idx);
 
       if (!b) {
-        frag.appendChild(rowA);
+        addUnit(`fight:${a.name}`, header, rowA);
         return;
       }
 
@@ -31564,7 +31670,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       rowB.classList.add('fight-pair-fighter-b');
 
       pair.appendChild(rowA);
-      pair.appendChild(buildFightHub(a.name, b.name, pair)); // 572
+      pair.appendChild(buildFightHub(a.name, b.name)); // 572
       if (hasSpine) {
         pair.appendChild(buildFightSpine(fight));
       } else {
@@ -31576,17 +31682,20 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
         pair.appendChild(emptySpine);
       }
       pair.appendChild(rowB);
-      frag.appendChild(pair);
       // GLOW-UP 570 — the same steps at the foot of an open fight, where you
       // finish reading it.
       const foot = document.createElement('div');
       foot.className = 'fight-foot';
       foot.innerHTML = `<button class="fgh-step" data-step="-1" type="button" title="Previous fight (←)">‹ PREV FIGHT</button><span class="fgh-pos"></span><button class="fgh-step" data-step="1" type="button" title="Next fight (→)">NEXT FIGHT ›</button>`;
-      frag.appendChild(foot);
+      addUnit(`fight:${a.name}|${b.name}`, header, pair, foot);
+      // 577: the steps act on the pair beside their bar when clicked, which is
+      // the one on screen after a board update moves these buttons into it.
       for (const el of [header, foot]) {
         el.querySelectorAll<HTMLElement>('.fgh-step').forEach((b) => b.addEventListener('click', (ev) => {
           ev.stopPropagation();
-          stepFight(pair, b.dataset['step'] === '-1' ? -1 : 1);
+          const bar = b.closest<HTMLElement>('.fight-group-header, .fight-foot');
+          const at = bar?.classList.contains('fight-foot') ? bar.previousElementSibling : bar?.nextElementSibling;
+          if (at instanceof HTMLElement && at.classList.contains('fight-pair')) stepFight(at, b.dataset['step'] === '-1' ? -1 : 1);
         }));
       }
     });
@@ -31595,7 +31704,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
     // same-fight correlation flags (L4), one-click add-to-slip (L5).
     if (isLeanView) {
       _leanSlateData.clear();
-      frag.appendChild(buildLeanViewHeader(activeFighters, currentView as 'over' | 'under'));
+      addUnit('lean-head', buildLeanViewHeader(activeFighters, currentView as 'over' | 'under'));
     }
     const inViewNames = isLeanView ? new Set(activeFighters.map(x => normalizeName(x.name))) : null;
     // GLOW-UP 502 — rank of each fighter in this view, so a corr flag can name
@@ -31609,6 +31718,8 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
     let lastLeanTier = '';
     activeFighters.forEach((f, i) => {
       const row = buildRowForFighter(f, i, Math.floor(i / 2));
+      const nodes: HTMLElement[] = []; // 577: this row's unit
+      let unitKey = `row:${f.name}`;
       if (isLeanView) {
         const tier = leanTierOf(f);
         if (tier !== lastLeanTier) {
@@ -31617,7 +31728,8 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
           div.className = `lean-tier-div lean-tier-${tier}`;
           div.id = `leanTier-${tier}`;
           div.innerHTML = `<span class="ltd-label">${tier.toUpperCase()}</span><span class="ltd-band">${tier === 'high' ? `≥${LEAN_TIER_HIGH}%` : tier === 'med' ? `58–${LEAN_TIER_HIGH - 1}%` : '&lt;58%'}</span><span class="ltd-n">${leanTierCount[tier]}</span>`;
-          frag.appendChild(div);
+          nodes.push(div);
+          unitKey += `|${tier}`;
         }
         row.classList.add('lean-view-row');
         const lean = getEffectiveLean(f);
@@ -31661,14 +31773,16 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
           hit?.classList.add('is-pick');
         }
       }
-      frag.appendChild(row);
+      nodes.push(row);
       // 502: the pair spacer groups rows two by two, which means fights in the
       // card views and nothing in a ranked lean list.
       if (!isLeanView && i % 2 === 1 && i < activeFighters.length - 1) {
         const sp = document.createElement('div');
         sp.style.cssText = 'height:8px';
-        frag.appendChild(sp);
+        nodes.push(sp);
+        unitKey += '|gap';
       }
+      addUnit(unitKey, ...nodes);
     });
   }
 
@@ -31677,7 +31791,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
     const cancelHeader = document.createElement('div');
     cancelHeader.className = 'fight-group-header';
     cancelHeader.innerHTML = `<div class="fight-group-line"></div><span class="fight-badge cancelled">CANCELLED</span><div class="fight-group-line"></div>`;
-    frag.appendChild(cancelHeader);
+    const cancelled: HTMLElement[] = [cancelHeader];
     for (const pair of cancelledFightPairs) {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 8px;opacity:0.5;font-size:12px;color:var(--text3);';
@@ -31687,22 +31801,26 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       restoreBtn.textContent = 'Restore';
       restoreBtn.addEventListener('click', () => { void restoreCancelledFight(pair.f1, pair.f2); });
       row.appendChild(restoreBtn);
-      frag.appendChild(row);
+      cancelled.push(row);
     }
+    addUnit(`cancelled:${cancelledFightPairs.map((p) => `${p.f1}|${p.f2}`).join(',')}`, ...cancelled);
   }
 
-  // Commit the entire fragment in one DOM operation.
-  container.appendChild(frag);
+  // GLOW-UP 577 — commit: the whole board when it is new, else only what changed.
+  // `fresh` holds the nodes with new insides; the handlers below are bound on
+  // those alone, since a piece kept from the last render still has its own.
+  const fresh = boardCommit(container, frag, units, `${currentView}|${showFightGroups ? 'fights' : isLeanView ? 'lean' : 'rows'}`);
+  const inFresh = (sel: string): HTMLElement[] => nodesMatching(fresh, sel);
 
   // GLOW-UP 198 L2/L3 — slate filter + density handlers. Bound after the commit
   // because the header lives inside the fragment.
   container.classList.toggle('slate-compact', isSlateView && _slateCompact);
   if (isSlateView) {
-    container.querySelector<HTMLElement>('[data-slate-compact]')?.addEventListener('click', () => {
+    inFresh('[data-slate-compact]').forEach((b) => b.addEventListener('click', () => {
       _slateCompact = !_slateCompact;
       renderFighters();
-    });
-    container.querySelectorAll<HTMLElement>('[data-slate-filter]').forEach(btn => {
+    }));
+    inFresh('[data-slate-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
         const next = (btn.dataset['slateFilter'] || 'all') as SlateFilter;
         // Re-clicking the active chip clears it, so the filter is never a trap.
@@ -31712,14 +31830,14 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
     });
     // The My Slate tray is built inside the Best Picks render path only, so adding
     // from here has nowhere to show itself. Jump the user to the tray instead.
-    container.querySelector<HTMLElement>('[data-slate-jump]')?.addEventListener('click', (e) => {
+    inFresh('[data-slate-jump]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       bestPicksSlateOpen = true;
       (document.querySelector('.tab-btn[data-view="bestpicks"]') as HTMLElement | null)?.click();
-    });
+    }));
     // L5 — same toggle semantics as the lean views' .lean-slate-btn. stopPropagation
     // matters: the row itself is clickable and would otherwise expand underneath.
-    container.querySelectorAll<HTMLElement>('.slate-slip-btn').forEach(btn => {
+    inFresh('.slate-slip-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const key = btn.dataset['slateKey'] || '';
@@ -31738,7 +31856,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
   container.classList.toggle('lean-triage', isLeanView);
   container.classList.toggle('lean-compact', isLeanView && _leanCompact);
   if (isLeanView) {
-    container.querySelectorAll<HTMLElement>('.lean-slate-btn').forEach(btn => {
+    inFresh('.lean-slate-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const key = btn.dataset['slateKey'] || '';
@@ -31751,24 +31869,24 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
         renderFighters();
       });
     });
-    container.querySelector<HTMLElement>('[data-lean-compact]')?.addEventListener('click', (e) => {
+    inFresh('[data-lean-compact]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       _leanCompact = !_leanCompact;
       renderFighters();
-    });
+    }));
     // 502 — a header tier count jumps to its divider.
-    container.querySelectorAll<HTMLElement>('.lch-tier.has[data-lean-tier]').forEach(el => {
+    inFresh('.lch-tier.has[data-lean-tier]').forEach(el => {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         document.getElementById(`leanTier-${el.dataset['leanTier']}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });
-    // 502 — hovering a corr flag outlines the same-fight partner row.
-    container.querySelectorAll<HTMLElement>('.lean-corr-flag[data-corr-with]').forEach(el => {
-      const partner = container.querySelector<HTMLElement>(`.lean-view-row[data-lean-rank="${el.dataset['corrWith']}"]`);
-      if (!partner) return;
-      el.addEventListener('mouseenter', () => partner.classList.add('lean-corr-partner'));
-      el.addEventListener('mouseleave', () => partner.classList.remove('lean-corr-partner'));
+    // 502 — hovering a corr flag outlines the same-fight partner row. Found on
+    // hover (577): the partner may be a row swapped in after this one.
+    inFresh('.lean-corr-flag[data-corr-with]').forEach(el => {
+      const partner = (): HTMLElement | null => container.querySelector<HTMLElement>(`.lean-view-row[data-lean-rank="${el.dataset['corrWith']}"]`);
+      el.addEventListener('mouseenter', () => partner()?.classList.add('lean-corr-partner'));
+      el.addEventListener('mouseleave', () => partner()?.classList.remove('lean-corr-partner'));
     });
   }
 
@@ -31798,10 +31916,10 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       });
     }, { threshold: 0.1 });
 
-    container.querySelectorAll('.fighter-row').forEach(row => barObserver.observe(row));
+    inFresh('.fighter-row').forEach(row => barObserver.observe(row));
   } else {
     // Fallback: fill all bars immediately
-    fillBarsInElement(container);
+    fresh.forEach(fillBarsInElement);
   }
 
   restoreBoardPlace(container); // GLOW-UP 544h
@@ -35573,11 +35691,13 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
 
   // Async fighter headshot — same cached pipeline as the H2H modal.
   // Falls back silently to the flag emoji when no image resolves.
+  // The avatar and badge are found now, not when the fetch lands: a board
+  // update (577) can move this row's insides into the row already on screen.
+  const av = row.querySelector('.fighter-avatar');
+  const img = row.querySelector('.fighter-avatar-img') as HTMLImageElement | null;
   void fetchFighterImageUrl(f.name)
     .then(url => {
       if (!url) return;
-      const av = row.querySelector('.fighter-avatar');
-      const img = row.querySelector('.fighter-avatar-img') as HTMLImageElement | null;
       if (av && img) {
         img.onload = () => av.classList.add('has-img');
         img.src = url;
@@ -35588,15 +35708,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   // Country badge: DK's representing-country code wins (it's what fans expect —
   // Pereira BRA, Topuria GEO), ufc.com birthplace is the fallback.
   const dkCc = resolveFromDkMap(dkCountryByName, f.name);
+  const badge = row.querySelector<HTMLElement>('.fighter-avatar-country');
   if (dkCc) {
-    const badge = row.querySelector('.fighter-avatar-country');
-    if (badge) { badge.textContent = dkCc; (badge as HTMLElement).title = `Representing: ${dkCc} (DK)`; }
+    if (badge) { badge.textContent = dkCc; badge.title = `Representing: ${dkCc} (DK)`; }
   } else {
     void fetchFighterCountry(f.name)
       .then(c => {
         if (!c) return;
-        const badge = row.querySelector('.fighter-avatar-country');
-        if (badge) { badge.textContent = countryShort(c); (badge as HTMLElement).title = c; }
+        if (badge) { badge.textContent = countryShort(c); badge.title = c; }
       })
       .catch(() => { /* cosmetic only */ });
   }
@@ -36084,7 +36203,7 @@ const FIGHT_TAB_KEY = 'ufc_fight_tab_v1';
 let _fightTab = ((): string => {
   try { const t = localStorage.getItem(FIGHT_TAB_KEY) || 'all'; return FIGHT_TABS.some(([k]) => k === t) ? t : 'all'; } catch { return 'all'; }
 })();
-function buildFightHub(nameA: string, nameB: string, pair: HTMLElement): HTMLElement {
+function buildFightHub(nameA: string, nameB: string): HTMLElement {
   const hub = document.createElement('div');
   hub.className = 'fight-hub';
   const surname = (n: string): string => { const p = prettyName(n).split(/\s+/); return p[p.length - 1] || n; };
@@ -36095,6 +36214,9 @@ function buildFightHub(nameA: string, nameB: string, pair: HTMLElement): HTMLEle
     + `<button class="fgh-step fhub-step" data-step="1" type="button" title="Next fight (→)">›</button>`;
   hub.addEventListener('click', (ev) => {
     ev.stopPropagation();
+    // 577: the fight the bar sits in when clicked (a board update can move it into the one on screen).
+    const pair = hub.parentElement;
+    if (!pair) return;
     const t = ev.target as HTMLElement;
     const step = t.closest<HTMLElement>('.fgh-step');
     if (step) { stepFight(pair, step.dataset['step'] === '-1' ? -1 : 1); return; }
@@ -36194,6 +36316,7 @@ function toggleRow(row: HTMLElement): void {
 // off there.
 const RESEARCH_STAT: Record<string, string> = { fp: 'FP', ss: 'SS', r1: 'R1 SS', body: 'Body SS', leg: 'Leg SS', td: 'TD', kd: 'KD', ctrl: 'CTRL', ft: 'Fight time' };
 const _researchObservers = new WeakMap<HTMLElement, ResizeObserver>();
+const _researchFreshBound = new WeakSet<HTMLElement>();
 
 function isOppPanel(panel: Element): boolean {
   return /^\s*⚔/.test(panel.querySelector(':scope > .detail-panel-title')?.textContent || '');
@@ -36239,9 +36362,13 @@ function setupResearchPair(pair: HTMLElement): void {
     _researchObservers.set(pair, ro);
     // Anything you do inside the fight (a fold, SIGNAL ONLY, a book chip) is a
     // real change, so it clears the loop guard's memory of past sizes.
-    const fresh = (): void => { _researchSeen.delete(pair); };
-    pair.addEventListener('click', fresh, true);
-    pair.addEventListener('toggle', fresh, true);
+    // Once per pair (577: a board update can set the same pair up again).
+    if (!_researchFreshBound.has(pair)) {
+      _researchFreshBound.add(pair);
+      const fresh = (): void => { _researchSeen.delete(pair); };
+      pair.addEventListener('click', fresh, true);
+      pair.addEventListener('toggle', fresh, true);
+    }
     // First open: level before the first frame paints.
     scheduleResearchLevel(pair);
   }
@@ -37697,9 +37824,13 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
   void loadPeCalib();
   renderFighters();
   renderLineMovementSummary();
-  void persistAiLeanSnapshot(allFighters);
-  void persistPeLiveLog(allFighters);
-  void persistShadowCalls(allFighters);
+  // GLOW-UP 577 — the laptop's records of each board; the phone site would only
+  // write them into its own tab, where a reload drops them.
+  if (!document.documentElement.classList.contains('is-phone-web')) {
+    void persistAiLeanSnapshot(allFighters);
+    void persistPeLiveLog(allFighters);
+    void persistShadowCalls(allFighters);
+  }
   void fetchAllFighterNews();
 }
 
@@ -43580,6 +43711,7 @@ function openStatusPane(id: StatusPane | null): boolean {
   const drawer = document.getElementById('statusDrawer');
   if (!dock || !drawer) return false;
   _statusOpen = id && id !== _statusOpen ? id : null;
+  if (_statusOpen && _cmp.open && document.documentElement.classList.contains('is-phone-web')) setCompareOpen(false); // 577: one sheet at a time
   if (_statusOpen === 'radar') renderPropRadar(); // 576: built on open, so a closed radar costs the board nothing
   dock.dataset['open'] = _statusOpen || '';
   drawer.hidden = !_statusOpen;
@@ -43951,7 +44083,7 @@ function quickViewHtml(f: AnalyzerFighter): string {
       ? `<div class="qv-cap"><span>PROP</span><span>LINE</span><span>LEAN</span><span>LAST 5, OLDEST → NEWEST</span><span>OVER</span></div><div class="qv-stats">${rows}</div>`
       : '<div class="qv-muted">No lines posted for him yet.</div>')
     + '<div class="qv-bets"><div class="qv-sec">YOUR BETS</div><div class="qv-muted">Checking…</div></div>'
-    + '<div class="qv-foot"><button type="button" class="qv-open" data-qt="">OPEN FIGHT ›</button></div>';
+    + `<div class="qv-foot">${compareOnBoard() ? `<button type="button" class="qv-pin${_cmp.pins.includes(f.name) ? ' on' : ''}" data-qpin title="${_cmp.pins.includes(f.name) ? 'Take this fighter out of the comparison' : 'Pin to compare side by side with another fighter'}">${_cmp.pins.includes(f.name) ? '✓ COMPARING' : '⇄ COMPARE'}</button>` : ''}<button type="button" class="qv-open" data-qt="">OPEN FIGHT ›</button></div>`;
 }
 
 function closeQuickView(): void {
@@ -44015,6 +44147,8 @@ function initQuickView(): void {
   qv.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('.qv-x')) { closeQuickView(); return; }
+    // 577 — pin the fighter to the Compare drawer.
+    if (t.closest('[data-qpin]')) { const name = _qvName; closeQuickView(); toggleComparePin(name); return; }
     const go = t.closest<HTMLElement>('[data-qt]');
     if (!go) return;
     const name = _qvName, tab = go.dataset['qt'] || '';
@@ -44067,6 +44201,183 @@ function initQuickView(): void {
   }, true);
   document.addEventListener('contextmenu', (e) => { if (timer || Date.now() < _qvSwallowUntil) e.preventDefault(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !qv.hidden) closeQuickView(); });
+}
+
+// ── GLOW-UP 577 · Compare drawer ─────────────────────────────────────────────
+// Two fighters side by side, prop by prop, from any two fights: for SS stacks
+// and "which over is better" calls. ⇄ COMPARE on the hold card pins a fighter;
+// pinning a second opens the drawer. A third replaces the second, so the first
+// stays the one you compare against (⇄ swaps them). Each side reads the same
+// numbers as the hold card: the board's line, the model's side and confidence,
+// the last five fights' average against that line, and how many went over.
+// Gold marks the stronger placeable lean on each prop. The pins, and whether
+// the drawer is open, stay on this device.
+const CMP_KEY = 'ufc_compare_v1';
+let _cmp: { pins: string[]; open: boolean } = { pins: [], open: false };
+try {
+  const v = JSON.parse(localStorage.getItem(CMP_KEY) || 'null') as { pins?: unknown; open?: unknown } | null;
+  if (v && Array.isArray(v.pins)) _cmp = { pins: v.pins.filter((n): n is string => typeof n === 'string').slice(0, 2), open: !!v.open };
+} catch { /* private mode */ }
+let _cmpPaint = 0;
+
+function saveCompare(): void {
+  try { localStorage.setItem(CMP_KEY, JSON.stringify(_cmp)); } catch { /* private mode */ }
+}
+
+/** The drawer lives on the board views: Best Picks and Parlay Lab keep their slip trays at the foot of the screen. */
+function compareOnBoard(): boolean {
+  return !(currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration' || isArchiveView());
+}
+
+function toggleComparePin(name: string): void {
+  const i = _cmp.pins.indexOf(name);
+  if (i >= 0) _cmp.pins.splice(i, 1);
+  else if (_cmp.pins.length < 2) _cmp.pins.push(name);
+  else _cmp.pins[1] = name;
+  if (i < 0 && _cmp.pins.length === 2) _cmp.open = true;
+  saveCompare();
+  renderCompareDock();
+  if (i < 0 && _cmp.pins.length === 1) showToast(`⇄ ${prettyName(name)} pinned. Hold another fighter's row and tap ⇄ COMPARE.`);
+}
+
+function setCompareOpen(open: boolean): void {
+  if (_cmp.open === open) return;
+  _cmp.open = open;
+  saveCompare();
+  renderCompareDock();
+}
+
+type CmpCell = RadarCell & { avg: number | null; hits: string; clock: boolean };
+function compareCell(f: AnalyzerFighter, s: (typeof FVL_STATS)[number]): CmpCell | null {
+  const c = radarCell(f, s.key);
+  if (!c) return null;
+  const line = c.line;
+  const pts = line != null ? fvlPoints(f, s.key, c.book) : [];
+  const avg = pts.length ? pts.reduce((t, p) => t + p.v, 0) / pts.length : null;
+  return { ...c, avg, hits: line != null && pts.length ? `${pts.filter((p) => p.v > line).length}/${pts.length}` : '', clock: s.clock };
+}
+
+function compareSideHtml(c: CmpCell | null, edge: boolean, name: string, s: (typeof FVL_STATS)[number], side: 'a' | 'b'): string {
+  const esc = (x: string): string => x.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
+  const tab = s.key === 'ss_r1' ? 'ss' : s.key;
+  if (!c) return `<span class="cmp-side cmp-${side} cmp-none">no line</span>`;
+  // Whole points for FP, as on the hold card, so the numbers fit a phone.
+  const num = (v: number): string => (!c.clock && Math.abs(v) >= 10 ? String(Math.round(v)) : fvlFmt(v, c.clock));
+  const d = c.avg != null && c.line != null ? c.avg - c.line : null;
+  const dTxt = d == null ? '' : `${d > 0 ? '+' : d < 0 ? '−' : '±'}${num(Math.abs(d))}`;
+  const parts = [
+    `<span class="cmp-line">${c.line != null ? `${fvlFmt(c.line, c.clock)}<i>${c.book ? BP_SLATE_BOOK_ABBR[c.book] || '' : ''}</i>` : '—'}</span>`,
+    `<span class="cmp-dir ${c.dir || 'none'}${c.dir && c.conf >= RADAR_CUT ? ' hi' : ''}">${c.dir ? `<i>${c.dir === 'over' ? '▲' : '▼'}</i>${c.conf}` : '·'}</span>`,
+    `<span class="cmp-avg${d != null && d > 0 ? ' over' : d != null && d < 0 ? ' under' : ''}">${c.avg != null ? `${num(c.avg)}${dTxt ? `<i>${dTxt}</i>` : ''}` : '—'}</span>`,
+    `<span class="cmp-hits">${c.hits}</span>`,
+  ];
+  // Mirrored: each side reads outward from the prop name in the middle.
+  if (side === 'a') parts.reverse();
+  const tip = `${prettyName(name)} ${s.label}: ${c.line != null ? `line ${fvlFmt(c.line, c.clock)}` : 'no line'}`
+    + `${c.dir ? `, the model leans ${c.dir.toUpperCase()} at ${c.conf}` : ', no lean'}${c.why ? ` (${c.why})` : ''}`
+    + `${c.avg != null ? `, last ${c.hits.split('/')[1] || ''} fights average ${num(c.avg)}${c.hits ? `, ${c.hits.split('/')[0]} over the line` : ''}` : ''}. Opens the fight on ${tab.toUpperCase()}.`;
+  return `<button type="button" class="cmp-side cmp-${side}${edge ? ' cmp-edge' : ''}${c.why ? ' cmp-np' : ''}" data-cn="${esc(name)}" data-ct="${tab}" title="${esc(tip)}">${parts.join('')}</button>`;
+}
+
+function compareDockHtml(fs: AnalyzerFighter[]): string {
+  const esc = (x: string): string => x.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
+  const surname = (n: string): string => { const p = prettyName(n).split(/\s+/); return p[p.length - 1] || n; };
+  const [a, b] = fs;
+  if (!_cmp.open || !b) {
+    return `<button type="button" class="cmp-bar" data-copen title="${b ? 'Open the comparison' : 'Hold another fighter\'s row and tap ⇄ COMPARE'}">`
+      + `<span class="cmp-k">⇄ COMPARE</span><b>${esc(surname(a.name))}</b><i>vs</i>${b ? `<b>${esc(surname(b.name))}</b>` : '<em>hold another fighter</em>'}`
+      + `<span class="cmp-chev">${b ? '▴' : ''}</span></button>`
+      + `<button type="button" class="cmp-bar-x" data-cclear title="Clear the comparison" aria-label="Clear the comparison">✕</button>`;
+  }
+  const who = (f: AnalyzerFighter, side: 'a' | 'b'): string => {
+    const opp = findOpponentFromUpcomingCard(f.name);
+    const sub = [opp ? `vs ${prettyName(opp)}` : '', f.db?.loaded && f.db.record && f.db.record !== '—' ? f.db.record : ''].filter(Boolean).join(' · ');
+    return `<div class="cmp-who cmp-${side}"><button type="button" class="cmp-name" data-cn="${esc(f.name)}" data-ct="leans" title="Open ${esc(prettyName(f.name))}'s fight">${esc(prettyName(f.name))}</button>`
+      + `${sub ? `<span class="cmp-sub">${esc(sub)}</span>` : ''}<button type="button" class="cmp-unpin" data-cx="${side}" title="Take ${esc(prettyName(f.name))} out" aria-label="Unpin">✕</button></div>`;
+  };
+  let edgesA = 0, edgesB = 0;
+  const rows = FVL_STATS.map((s) => {
+    const ca = compareCell(a, s), cb = compareCell(b, s);
+    if (!ca && !cb) return '';
+    const ea = ca && ca.dir && !ca.why ? ca.conf : 0;
+    const eb = cb && cb.dir && !cb.why ? cb.conf : 0;
+    const edgeA = ea > eb, edgeB = eb > ea;
+    if (edgeA) edgesA++;
+    if (edgeB) edgesB++;
+    return `<div class="cmp-row">${compareSideHtml(ca, edgeA, a.name, s, 'a')}<span class="cmp-stat">${s.key === 'ss_r1' ? 'R1 SS' : s.label}</span>${compareSideHtml(cb, edgeB, b.name, s, 'b')}</div>`;
+  }).join('');
+  const caps = ['LINE', 'LEAN', 'L5 AVG', 'OVER'];
+  return `<div class="cmp-head"><span class="cmp-k">⇄ COMPARE</span>`
+    + `<span class="cmp-score" title="Props where each fighter has the stronger lean the books take">stronger lean · <b>${esc(surname(a.name))} ${edgesA}</b> · <b>${esc(surname(b.name))} ${edgesB}</b></span>`
+    + `<button type="button" class="cmp-btn" data-cswap title="Swap sides">⇄ SWAP</button>`
+    + `<button type="button" class="cmp-btn" data-cmin title="Fold the drawer (Esc)">▾</button>`
+    + `<button type="button" class="cmp-btn" data-cclear title="Clear the comparison">✕</button></div>`
+    + `<div class="cmp-whos">${who(a, 'a')}<span class="cmp-vs">vs</span>${who(b, 'b')}</div>`
+    + `<div class="cmp-cap"><span class="cmp-capside cmp-a">${[...caps].reverse().map((c) => `<span>${c}</span>`).join('')}</span><span class="cmp-stat">PROP</span><span class="cmp-capside cmp-b">${caps.map((c) => `<span>${c}</span>`).join('')}</span></div>`
+    + `<div class="cmp-rows">${rows || '<div class="cmp-muted">No lines posted for either fighter yet.</div>'}</div>`;
+}
+
+function renderCompareDock(): void {
+  _cmpPaint = 0;
+  const dock = document.getElementById('compareDock');
+  if (!dock) return;
+  // A pin whose fighter left the board (a new card) goes, once the board has its rows.
+  if (allFighters.some((f) => !isPlaceholderFighter(f))) {
+    const keep = _cmp.pins.filter((n) => !!quickViewFighter(n));
+    if (keep.length !== _cmp.pins.length) { _cmp.pins = keep; saveCompare(); }
+  }
+  const fs = _cmp.pins.map(quickViewFighter);
+  const shown = fs.length > 0 && fs.every((f) => !!f) && compareOnBoard();
+  // Toasts rise above the bar instead of covering it.
+  document.getElementById('toast')?.classList.toggle('over-dock', shown);
+  if (!shown) { if (!dock.hidden) dock.hidden = true; return; }
+  const state = _cmp.open && fs.length === 2 ? 'open' : 'bar';
+  // The phone shows one sheet at a time above the tab bar: opening this one closes the status drawer.
+  if (state === 'open' && dock.dataset['state'] !== 'open' && _statusOpen && document.documentElement.classList.contains('is-phone-web')) openStatusPane(null);
+  if (dock.dataset['state'] !== state) dock.dataset['state'] = state;
+  const html = compareDockHtml(fs as AnalyzerFighter[]);
+  // Board renders call this each time; leave the drawer alone when nothing in it changed.
+  if (dock.dataset['sig'] !== html) { dock.dataset['sig'] = html; dock.innerHTML = html; }
+  if (dock.hidden) dock.hidden = false;
+}
+
+/** Board renders call this: the drawer follows the board's lines and leans. */
+function syncCompareDock(): void {
+  if (!_cmp.pins.length || _cmpPaint) return;
+  _cmpPaint = requestAnimationFrame(renderCompareDock);
+}
+
+function initCompareDock(): void {
+  if (document.getElementById('compareDock')) return;
+  const dock = document.createElement('div');
+  dock.id = 'compareDock';
+  dock.className = 'compare-dock';
+  dock.setAttribute('role', 'region');
+  dock.setAttribute('aria-label', 'Compare two fighters');
+  dock.hidden = true;
+  document.body.appendChild(dock);
+  dock.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-cclear]')) { _cmp.pins = []; _cmp.open = false; saveCompare(); renderCompareDock(); return; }
+    if (t.closest('[data-cmin]')) { setCompareOpen(false); return; }
+    if (t.closest('[data-copen]')) { if (_cmp.pins.length === 2) setCompareOpen(true); return; }
+    if (t.closest('[data-cswap]')) { _cmp.pins.reverse(); saveCompare(); renderCompareDock(); return; }
+    const x = t.closest<HTMLElement>('[data-cx]');
+    if (x) { const n = _cmp.pins[x.dataset['cx'] === 'b' ? 1 : 0]; if (n) toggleComparePin(n); return; }
+    const go = t.closest<HTMLElement>('[data-cn]');
+    if (go) {
+      // Fold first, so the fight it opens is in view.
+      setCompareOpen(false);
+      openFightOnTab(go.dataset['cn'] || '', go.dataset['ct'] || '');
+    }
+  });
+  // Capture: this runs before the hold card's own Esc closes it, so one Esc closes only the card.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !_cmp.open || dock.hidden) return;
+    if (!document.getElementById('quickView')?.hidden) return;
+    setCompareOpen(false);
+  }, true);
+  renderCompareDock();
 }
 
 // ── GLOW-UP 576 · one book control ────────────────────────────────────────
@@ -44330,6 +44641,8 @@ function initAnalyzerCore(): void {
   // GLOW-UP 576 — hold a row for the quick view; the book pills' ⋯ menu.
   initQuickView();
   initBookControl();
+  // GLOW-UP 577 — two fighters side by side.
+  initCompareDock();
   // GLOW-UP 552c — Card week; 556f — its autopilot, and the phone asks the laptop to run it.
   document.getElementById('cardWeekBtn')?.addEventListener('click', () => { void openCardWeek(); });
   document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => {
@@ -44727,6 +45040,10 @@ function initAnalyzerCore(): void {
     if (document.querySelector<HTMLElement>('.ss-chip[data-pane="radar"]')?.hidden === false) {
       out.push({ key: 'a:radar', icon: '📡', label: 'Prop Radar', meta: 'ACTION', words: 'every prop grid leans card overview', run: () => { if (_statusOpen !== 'radar') openStatusPane('radar'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     }
+    // 577 — the Compare drawer, once two fighters are pinned.
+    if (_cmp.pins.length === 2) {
+      out.push({ key: 'a:compare', icon: '⇄', label: 'Compare drawer', meta: 'ACTION', words: `side by side ${_cmp.pins.join(' ')}`, run: () => setCompareOpen(true) });
+    }
     for (const [id, label, view] of PALETTE_SECTIONS) {
       out.push({ key: `s:${id}`, icon: '§', label, meta: view === 'mybets' ? 'MY BETS' : view === 'calibration' ? 'CALIBRATION' : 'ARCHIVE', words: `${id} ${DATA_SECTION_LABELS[id] || ''}`, run: () => goToSection(view, id) });
     }
@@ -44894,7 +45211,7 @@ function initAnalyzerCore(): void {
   // Initial data load
   requestDataReload();
   startPeriodicDataReload(60000);
-  void runArchiveBackfillPass();
+  if (!document.documentElement.classList.contains('is-phone-web')) void runArchiveBackfillPass(); // 577: the laptop's job
 
   // Fighter modal
   document.getElementById('modalClose')?.addEventListener('click', () => {
