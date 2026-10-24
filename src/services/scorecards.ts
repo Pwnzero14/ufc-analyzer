@@ -250,7 +250,7 @@ export function rowsFromCard(f: SpreadFight, read: ScorecardRead, fighterRed: bo
 /** The image's pixels at SCORECARD_WIDTH, on white (a transparent PNG would
  *  otherwise read as black). */
 export async function scorecardPixels(url: string): Promise<{ px: Uint8ClampedArray; w: number; h: number }> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const bmp = await createImageBitmap(await res.blob());
   const w = SCORECARD_WIDTH, h = Math.round(bmp.height * w / bmp.width);

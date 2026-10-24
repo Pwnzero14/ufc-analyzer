@@ -5888,7 +5888,9 @@ async function readRoundSpreadScorecards(force: boolean): Promise<{ wrote: numbe
   const now = Date.now();
   const state: ScorecardsState = { ...((raw[SCORECARDS_KEY] as ScorecardsState | undefined) || {}) };
   const text = async (url: string): Promise<string> => {
-    const res = await fetch(url, { signal: AbortSignal.timeout(15_000), headers: { 'Accept': 'text/html' } });
+    // 585: no-store, or Chrome hands back the copy from the first read (UFC 333's
+    // article before Merab's card was added) for hours.
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: 'no-store', headers: { 'Accept': 'text/html' } });
     if (!res.ok) throw new Error(`${new URL(url).pathname} answered ${res.status}`);
     return res.text();
   };
