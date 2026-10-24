@@ -236,7 +236,18 @@ function readJudge(j: number, b: Comp, glyphs: Comp[], g: Float32Array, lab: Int
   const rel = (c: Comp): number => (cx(c) - b.x0) / b.w;
   // Round numbers: digit-sized marks down the middle column. The column
   // header, TOTAL and the judge's name are other sizes.
-  const labels = inBox.filter(c => rel(c) > 0.42 && rel(c) < 0.58 && c.h >= 8 && c.h <= 12 && c.w <= 8).sort((a, z) => a.y0 - z.y0);
+  // 586: a 5-round card's taller box reaches the judge's name, whose letters
+  // are the same size, so only the run of labels from the top that keeps one
+  // column and one pitch counts.
+  const marks = inBox.filter(c => rel(c) > 0.42 && rel(c) < 0.58 && c.h >= 8 && c.h <= 12 && c.w <= 8).sort((a, z) => a.y0 - z.y0);
+  const labels: Comp[] = marks.slice(0, 1);
+  for (const c of marks.slice(1)) {
+    if (Math.abs(cx(c) - cx(labels[0])) > 3) continue;
+    const gap = cy(c) - cy(labels[labels.length - 1]);
+    const step = labels.length > 1 ? cy(labels[1]) - cy(labels[0]) : gap;
+    if (gap > 40 || Math.abs(gap - step) > step * 0.2) break;
+    labels.push(c);
+  }
   if (labels.length < 1 || labels.length > 5) { card.problems.push(`judge ${j + 1}: ${labels.length} round rows`); return card; }
   const gaps = labels.slice(1).map((l, i) => cy(l) - cy(labels[i]));
   const pitch = gaps.length ? gaps.slice().sort((a, z) => a - z)[gaps.length >> 1] : 25;
