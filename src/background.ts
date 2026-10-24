@@ -744,14 +744,15 @@ function decResult(f: { won: boolean; method: string }): number {
 // GLOW-UP 557b: the rows outcome bets grade from (services/outcome-bets.ts).
 // WIN 1 won, 0 lost, 0.5 draw or no contest; MTH the method code (no row when
 // the method didn't read); RND the round it ended in.
-function outcomeRows(f: { res: string; method: string; round: number }): Array<[string, number]> {
+function outcomeRows(f: { res: string; method: string; round: number; roundRead?: number }): Array<[string, number]> {
   const win = f.res === 'W' ? 1 : f.res === 'L' ? 0 : f.res === 'D' || f.res === 'N' ? 0.5 : NaN;
-  return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', f.round > 0 ? f.round : NaN]];
+  const rnd = f.roundRead ?? f.round;
+  return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', rnd > 0 ? rnd : NaN]];
 }
 
 async function fetchFightDetails(url: string): Promise<Array<{
   name: string; won: boolean; res: string; ss: number; ssR1: number; totalStr: number; td: number;
-  kd: number; rev: number; sub: number; ctrlSecs: number; method: string; round: number;
+  kd: number; rev: number; sub: number; ctrlSecs: number; method: string; round: number; roundRead?: number;
   fightTimeMins: number; ssBody: number; ssLeg: number;
 }>> {
   try {
@@ -800,6 +801,10 @@ async function fetchFightDetails(url: string): Promise<Array<{
     // fight that ended in round 1 or 2 cannot have gone to the cards.
     const method = methodM ? methodM[1].trim() : '';
     const round  = roundM  ? parseInt(roundM[1]) : 3;
+    // 582: the round it ended in only when the page says it. The 3 above stays
+    // for the scorers, but as an RND row it graded a round-1 TKO (Kavanagh vs
+    // Temirov, UFC 333) as if it reached round 3.
+    const roundRead = roundM ? round : NaN;
     // Total fight time in minutes: completed rounds + time in last round
     const lastRoundMins = timeM ? (parseInt(timeM[1]) + parseInt(timeM[2]) / 60) : 5;
     const fightTimeMins = Math.round(((round - 1) * 5 + lastRoundMins) * 100) / 100;
@@ -850,7 +855,7 @@ async function fetchFightDetails(url: string): Promise<Array<{
       const ssBody  = bodyM ? parseInt(bodyM[1]) : 0;
       const legM    = cellVal(sigCells[5] ?? '', i).match(/(\d+)\s+of\s+\d+/);
       const ssLeg   = legM ? parseInt(legM[1]) : 0;
-      result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, fightTimeMins, ssBody, ssLeg });
+      result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, roundRead, fightTimeMins, ssBody, ssLeg });
     }
     return result;
   } catch {
@@ -1130,7 +1135,11 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         if (!nNames.has(_normName(String(row.fighter || '')))) continue;
         if (_normEvent(String(row.event || '')) !== nEvent) continue;
         if (_normProp(String(row.propType || '')) !== nProp) continue;
-        if (Number.isFinite(Number(row.result)) && !opts?.includeZeroResults) continue; // already resolved
+        // 582: how the fight ended (WIN, MTH, RND) always takes the newest read,
+        // so a row written from a half-posted fight page is put right on the
+        // next settle instead of standing.
+        const outcome = nProp === _normProp('WIN') || nProp === _normProp('MTH') || nProp === _normProp('RND');
+        if (Number.isFinite(Number(row.result)) && !opts?.includeZeroResults && !(outcome && Number(row.result) !== result)) continue; // already resolved
         row.result = result;
         resolvedKeys.set(_resKey(String(row.fighter || ''), nEvent, nProp), result);
         resolvedDupe.set(_dupeResKey(String(row.fighter || ''), String(row.event || ''), nProp, String(row.date || '')), result);

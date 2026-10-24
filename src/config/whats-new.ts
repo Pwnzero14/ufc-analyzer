@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '582', date: '2026-10-24', title: 'Round bets use the round the fight really ended in',
+    text: 'UFC 333 wrote Kavanagh vs Temirov as ending in round 3 when it was a 4:28 round-1 TKO, so the R1 spreads on that fight waited on judges\' scores that don\'t exist. Round bets now go by the fight\'s finish time when it puts the end in an earlier round, and a settle always rewrites how a fight ended with the newest read from UFCStats. Temirov\'s R1 spreads now grade (Kavanagh won inside R1), and a leg on a round that never started shows as void.',
+    where: 'Archive › Placed Ledger / Parlay Ledger',
+  },
+  {
     id: '581', date: '2026-10-24', title: 'Round spreads find their scorecards',
     text: 'A round spread (like R1 SPREAD -1.5) that went to the judges grades from ufc.com\'s Official Scorecards. The laptop now also looks for the scorecards article at the addresses ufc.com usually gives it, so it no longer depends on one list page. ⚡ Settle from UFCStats now reads the scorecards right away too, and a toast says what it found for each fight (scores read, or why not yet). Hover a ○ GRADE to see what the leg is waiting on; you can still tap it to grade by hand.',
     where: 'Archive › ⚡ Settle from UFCStats',
