@@ -6,13 +6,18 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '580', date: '2026-10-24', title: 'Fight night, amplified',
+        text: 'The 📺 Fight night window does more on card night. Your laptop now checks the fight that\'s on every 2 minutes (was 5) and the phone asks for news every 30 seconds while the window is open. Each live slip shows its chance to cash from here. A strike or takedown leg on the fight in progress shows what it still needs per round, with a meter that turns gold when it\'s on pace. Each fight still to come has a WANT line (who you need to win, finish or distance, whose numbers over or under) and flags bets that pull against each other, plus an estimated walkout time. A slip down to its last leg gets ⇄ HEDGE: type the other side\'s price and it tells you what to bet to lock a result either way. NIGHT P/L charts your net after each fight, and once every fight has a result a NIGHT RECAP shows your record, best and worst bet, slips lost by one leg and near misses (also saved for the weekly study).',
+        where: 'More menu › 📺 Fight night',
+    },
+    {
         id: '578', date: '2026-10-24', title: 'Updates without the click',
         text: 'After `npm run update`, your laptop reloads the extension by itself once nobody is using it (no typing or mouse for 2 minutes, or the screen locked), and an open analyzer comes back where it was. If you\'re at the laptop with the analyzer open, it leaves that to the ↻ UPDATE READY button as before. On the phone, ⋯ More › ↻ Reload laptop asks for the reload right away; it lands on the laptop\'s next sync, within about 2 minutes. The phone\'s My Parlay Ledger also has each slip\'s ⊘ void and ✕ remove buttons now, so a slip saved twice by mistake can be deleted there.',
         where: 'Phone: More menu › ↻ Reload laptop', open: '#reloadLaptopBtn',
     },
     {
         id: '579', date: '2026-10-24', title: 'Live tracking keeps going on early cards',
-        text: 'On a card that starts early in the day (UFC 333 in Abu Dhabi began at 10 AM ET), the laptop switched to next week\'s card as soon as UFCStats moved this one to its completed page, which stopped the 5-minute live grading after the first fights. The card that is on now stays the card until 4 AM the next morning. ⚡ Settle from UFCStats now also sends the 📺 Fight night tracker to the phone right away.',
+        text: 'On a card that starts early in the day (UFC 333 in Abu Dhabi began at 10 AM ET), the laptop switched to next week\'s card as soon as UFCStats moved this one to its completed page, which stopped the 5-minute live grading after the first fights. The card that is on now stays the card until 4 AM the next morning. ⚡ Settle from UFCStats now also sends the 📺 Fight night tracker to the phone right away. A fight nobody had lines on now counts as over once a later fight is, so NEXT moves on instead of sticking on it.',
         where: 'More menu › 📺 Fight night',
     },
     {

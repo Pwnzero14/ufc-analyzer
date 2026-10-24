@@ -19,6 +19,16 @@
 // after round 1 reads about 37% and went over 25%. Round 2 and later have no
 // stored history to fit, so they get counts only.
 export const LIVE_ROUNDS_KEY = 'live_rounds_v1';
+/** 580c: what a live count leg still needs, per scheduled round left. */
+function paceRead(sofar, k, rounds, line, over) {
+    const left = rounds - k;
+    if (left <= 0)
+        return {};
+    // Lines are halves: an over needs the next whole number, an under stays a whole number below.
+    const need = over ? Math.floor(line) + 1 - sofar : Math.ceil(line) - 1 - sofar;
+    const pace = Math.round((sofar / k) * rounds * 10) / 10;
+    return { need, per: Math.round((need / left) * 10) / 10, pace, on: over ? pace > line : pace < line };
+}
 /** Over chance after round 1 = logistic(w · [1, lr, r5, lr·r5]), lr = ln((r1 + 1) / (line + 1)).
  *  Refit with dev/fit_live_pace.js and paste its weights here. */
 export const SS_AFTER_R1_FIT = { w: [3.183, 2.828, 0.832, -0.816], n: 957, cards: 25 };
@@ -98,17 +108,17 @@ export function liveRead(leg, me, rounds) {
                 return { k, sofar: s, state: decided(true) };
             if (k === 1) {
                 const pOver = ssOverChanceAfterR1(me[0].ss, line, rounds);
-                return { k, sofar: s, state: 'live', p: over ? pOver : 1 - pOver };
+                return { k, sofar: s, state: 'live', p: over ? pOver : 1 - pOver, ...paceRead(s, k, rounds, line, over) };
             }
-            return { k, sofar: s, state: 'live' };
+            return { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) };
         }
         case 'td': {
             const s = sum(r => r.td);
-            return { k, sofar: s, state: decided(s > line) };
+            return s > line ? { k, sofar: s, state: decided(true) } : { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) };
         }
         case 'kd': {
             const s = sum(r => r.kd);
-            return { k, sofar: s, state: decided(s > line) };
+            return s > line ? { k, sofar: s, state: decided(true) } : { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) };
         }
         // The newest posted round may be the one the fight ended in (the result can
         // post a little later), but every round before it went the full 5 minutes.

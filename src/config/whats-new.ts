@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '580', date: '2026-10-24', title: 'Fight night, amplified',
+    text: 'The 📺 Fight night window does more on card night. Your laptop now checks the fight that\'s on every 2 minutes (was 5) and the phone asks for news every 30 seconds while the window is open. Each live slip shows its chance to cash from here. A strike or takedown leg on the fight in progress shows what it still needs per round, with a meter that turns gold when it\'s on pace. Each fight still to come has a WANT line (who you need to win, finish or distance, whose numbers over or under) and flags bets that pull against each other, plus an estimated walkout time. A slip down to its last leg gets ⇄ HEDGE: type the other side\'s price and it tells you what to bet to lock a result either way. NIGHT P/L charts your net after each fight, and once every fight has a result a NIGHT RECAP shows your record, best and worst bet, slips lost by one leg and near misses (also saved for the weekly study).',
+    where: 'More menu › 📺 Fight night',
+  },
+  {
     id: '578', date: '2026-10-24', title: 'Updates without the click',
     text: 'After `npm run update`, your laptop reloads the extension by itself once nobody is using it (no typing or mouse for 2 minutes, or the screen locked), and an open analyzer comes back where it was. If you\'re at the laptop with the analyzer open, it leaves that to the ↻ UPDATE READY button as before. On the phone, ⋯ More › ↻ Reload laptop asks for the reload right away; it lands on the laptop\'s next sync, within about 2 minutes. The phone\'s My Parlay Ledger also has each slip\'s ⊘ void and ✕ remove buttons now, so a slip saved twice by mistake can be deleted there.',
     where: 'Phone: More menu › ↻ Reload laptop', open: '#reloadLaptopBtn',

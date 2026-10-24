@@ -26,6 +26,14 @@ export interface FnLive {
     sofar: number | null;
     state: 'hit' | 'miss' | 'live';
     p?: number;
+    /** 580c: an SS / TD / KD leg still live with rounds to go, if the fight goes the
+     *  distance. need = what an over still needs to land (an under: what it can
+     *  still give up), per = that per round left, pace = the count so far carried
+     *  over every scheduled round, on = that pace ends on the leg's side. */
+    need?: number;
+    per?: number;
+    pace?: number;
+    on?: boolean;
 }
 /** Over chance after round 1 = logistic(w · [1, lr, r5, lr·r5]), lr = ln((r1 + 1) / (line + 1)).
  *  Refit with dev/fit_live_pace.js and paste its weights here. */

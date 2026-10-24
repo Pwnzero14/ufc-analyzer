@@ -3,7 +3,7 @@ import { PropArchiveService, PropLinePredictorService, normalizePropType } from 
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
-import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
@@ -44342,6 +44342,9 @@ const FN_BOOK_SHORT = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT
 let _fn = null;
 let _fnFromPhoneFeed = false;
 let _fnTimer = null;
+// 580g: the hedge helper's open slip and typed prices survive the minute repaint.
+let _fnHedgeOpen = null;
+const _fnHedgeOdds = new Map();
 const fnIsPhone = () => document.documentElement.classList.contains('is-phone-web');
 const fnPhone = () => window.__ufcPhone;
 /** Build from storage; on the phone, the laptop's live summary wins when it is newer. */
@@ -44392,8 +44395,15 @@ function fnLegHtml(l) {
         ? `<span class="fn-res ${lv.state === 'live' ? 'live' : lv.state}" title="${esc(liveTip)}">${esc(sofar)}${lv.state === 'live' ? (lv.p != null ? ` · ${Math.round(lv.p * 100)}%` : ` <i>${thru}</i>`) : ` ${lv.state === 'hit' ? '✓' : '✗'}`}</span>`
         : l.outcome === 'pending' ? '<span class="fn-res">…</span>'
             : `<span class="fn-res ${l.outcome}">${l.actual != null ? fmtMoney(l.actual) : ''} ${l.outcome === 'hit' ? '✓' : '✗'}</span>`;
+    // 580c: what a live count leg still needs per round left, if the fight goes the distance.
+    const unit = l.stat === 'td' ? 'TD' : l.stat === 'kd' ? 'KD' : '';
+    const paceTip = lv?.per == null ? '' : l.dir === 'OVER'
+        ? `Needs ${lv.need} more ${unit || 'strikes'} to pass ${l.line}: about ${lv.per} a round over the rounds left, if the fight goes the distance. At the pace so far (${lv.sofar} in ${lv.k} round${lv.k === 1 ? '' : 's'}) it ends near ${lv.pace}, ${lv.on ? 'over the line' : 'short of the line'}.`
+        : `Can give up ${lv.need} more ${unit || 'strikes'} and stay under ${l.line}: about ${lv.per} a round over the rounds left, if the fight goes the distance. At the pace so far (${lv.sofar} in ${lv.k} round${lv.k === 1 ? '' : 's'}) it ends near ${lv.pace}, ${lv.on ? 'under the line' : 'over the line'}.`;
+    const meter = lv?.per != null && l.line ? `<span class="fn-meter${lv.on ? ' on' : ''}" title="${esc(paceTip)}"><i style="width:${Math.min(100, Math.round(((lv.sofar ?? 0) / l.line) * 100))}%"></i></span>` : '';
     const tags = [
         lv ? `<u class="fn-tag live" title="${esc(liveTip)}">LIVE R${lv.k}</u>` : '',
+        lv?.per != null ? `<u class="fn-tag ${lv.on ? 'pace' : 'warn'}" title="${esc(paceTip)}">${l.dir === 'OVER' ? 'NEEDS' : 'ROOM'} ${lv.per}/RD${unit ? ` ${unit}` : ''}</u>${meter}` : '',
         lv?.p != null && lv.p <= 0.25 && (l.stake != null || l.slips > 0) ? `<u class="fn-tag warn" title="This leg is down to about ${Math.round(lv.p * 100)}% after round 1. If you can hedge it, now is when the price moves.">HEDGE?</u>` : '',
         l.slips > 1 ? `<u class="fn-tag" title="In ${l.slips} slips">×${l.slips}</u>` : '',
         l.stake != null ? `<u class="fn-tag gold" title="Straight bet${l.payout != null ? `, $${fmtMoney(l.payout)} back if it hits` : ''}">${l.stake === 0 ? 'BONUS' : `$${fmtMoney(l.stake)}`}</u>` : '',
@@ -44413,15 +44423,153 @@ function fnSlipHtml(x) {
             : x.state === 'cashed' ? `<u class="fn-st cashed">CASHED</u><span class="fn-note">${net != null && x.stake != null ? fnMoney(net - x.stake) : ''}</span>`
                 : x.state === 'dead' ? `<u class="fn-st dead">BUSTED</u><span class="fn-note">✗ ${names(x.missed)}</span>`
                     : '<u class="fn-st void">VOID</u><span class="fn-note">the book voided it</span>';
-    return `<div class="fn-slip" data-st="${x.state}"><u class="fn-book">${esc(book)}</u><b class="fn-slip-n">${x.n}-LEG</b><span class="fn-pips">${pips}</span>${money}${status}</div>`;
+    // 580b: the chance it cashes from here.
+    const chanceTip = x.chance == null ? '' : `About ${Math.round(x.chance * 100)}% to cash from here. Legs that already hit count as in; ${x.liveLegs ? `${x.liveLegs} leg${x.liveLegs === 1 ? '' : 's'} on the fight in progress use${x.liveLegs === 1 ? 's' : ''} UFCStats' official count (round 1's tested chance, or already past the line); ` : ''}the rest use ${x.stake && x.payout && x.payout > x.stake ? "the book's own price per leg (what this slip pays, spread evenly over its legs)" : '56% a leg, where the model prices legs'}.`;
+    const chance = x.chance == null ? '' : `<u class="fn-tag ${x.chance >= 0.5 ? 'gold' : ''} fn-chance" title="${esc(chanceTip)}">${Math.round(x.chance * 100)}% TO CASH</u>`;
+    // 580g: the hedge helper, on a slip down to its last leg.
+    const canHedge = !!x.last && x.stake != null && x.stake > 0 && x.payout != null && x.payout > x.stake && (x.state === 'alive' || x.state === 'open');
+    const hedgeBtn = canHedge ? `<button type="button" class="fn-hedge-btn${_fnHedgeOpen === x.id ? ' is-on' : ''}" data-hedge="${esc(x.id)}" title="Work out a hedge on the last leg">⇄ HEDGE</button>` : '';
+    const hedge = canHedge && _fnHedgeOpen === x.id && x.last ? `<div class="fn-hedge">
+      <span class="fn-hedge-q">Price on the other side (${esc(fnOtherSide(x.last))})</span>
+      <input class="fn-hedge-odds" data-slip="${esc(x.id)}" type="text" inputmode="text" autocomplete="off" placeholder="-150 or +130" value="${esc(_fnHedgeOdds.get(x.id) || '')}">
+      <span class="fn-hedge-out" data-slip="${esc(x.id)}">${fnHedgeText(x, _fnHedgeOdds.get(x.id) || '')}</span>
+    </div>` : '';
+    return `<div class="fn-slip" data-st="${x.state}" data-id="${esc(x.id)}"><u class="fn-book">${esc(book)}</u><b class="fn-slip-n">${x.n}-LEG</b><span class="fn-pips">${pips}</span>${money}${chance}${status}${hedgeBtn}${hedge}</div>`;
 }
-function fnBoutHtml(b, next, live) {
+/** 580g: the other side of a slip's last leg, in words. */
+function fnOtherSide(l) {
+    const who = surnameOf(l.fighter);
+    if (l.stat === 'ml')
+        return l.dir === 'OVER' ? `against ${who}` : `${who} ML`;
+    if (l.stat === 'td_most')
+        return `${who}'s opponent most TD`;
+    if (outcomeKind(l.stat))
+        return `${l.dir === 'OVER' ? 'NO' : 'YES'} on ${who} ${l.label}`;
+    return `${who} ${l.dir === 'OVER' ? 'Under' : 'Over'} ${l.line ?? ''} ${l.label}`;
+}
+/** 580g: an equal-result hedge. American odds in, the bet that makes both
+ *  outcomes pay the same, and what each way then nets. */
+function fnHedgeText(x, oddsText) {
+    const stake = x.stake ?? 0, pay = x.payout ?? 0;
+    const m = String(oddsText).replace(/\s/g, '').match(/^([+-]?)(\d{3,5})$/);
+    if (!m)
+        return `Type the other side's price, like -150 or +130. If you let it ride: ${fnMoney(pay - stake)} if the leg lands, ${fnMoney(-stake)} if it doesn't.`;
+    const o = Number(m[2]) * (m[1] === '-' ? -1 : 1);
+    if (Math.abs(o) < 100)
+        return 'American odds are 100 or more, like -150 or +130.';
+    const dec = o > 0 ? 1 + o / 100 : 1 + 100 / Math.abs(o);
+    const h = pay / dec;
+    const lock = pay - stake - h;
+    const half = h / 2;
+    const halfWin = pay - stake - half, halfLose = half * dec - half - stake;
+    return `Bet <b>$${fmtMoney(Math.round(h * 100) / 100)}</b> at ${o > 0 ? '+' : ''}${o} and you ${lock >= 0 ? `lock <b class="pos">${fnMoney(lock)}</b>` : `lose <b class="neg">${fnMoney(lock)}</b>`} either way. Half that ($${fmtMoney(Math.round(half * 100) / 100)}): ${fnMoney(halfWin)} if the leg lands, ${fnMoney(halfLose)} if it doesn't.`;
+}
+/** 580d: what your bets on a fight want, in a few words (who wins, finish or
+ *  distance, whose numbers go over or under), and whether they pull against each other. */
+function fnRootHtml(b) {
+    const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const open = b.legs.filter(l => l.outcome === 'pending');
+    if (!open.length)
+        return '';
+    const sur = (n) => surnameOf(n);
+    const other = (n) => { const s0 = fnNormName(n), a = fnNormName(b.f1); return s0 === a || a.split(' ').pop() === s0.split(' ').pop() ? b.f2 : b.f1; };
+    const winners = new Set(), long = [], short = [];
+    const overs = new Map(), unders = new Map();
+    for (const l of open) {
+        const yes = l.dir === 'OVER';
+        const k = outcomeKind(l.stat);
+        const what = `${sur(l.fighter)} ${l.label}`;
+        if (yes && k && !k.fight && !k.hand && l.stat !== 'rsprd')
+            winners.add(sur(l.fighter));
+        if (!yes && l.stat === 'ml')
+            winners.add(sur(other(l.fighter)));
+        if (l.stat === 'td_most')
+            winners.add(`${sur(l.fighter)} (most TD)`);
+        const toDec = (yes && (l.stat === 'gtd' || l.stat === 'fudec' || l.stat === 'fsdec' || l.stat === 'udec' || l.stat === 'sdec' || (l.stat === 'rnd' && l.pick === 'D')))
+            || (!yes && (l.stat === 'itd' || l.stat === 'g60')) || (l.stat === 'ft' && yes);
+        const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D')))
+            || (!yes && l.stat === 'gtd') || (l.stat === 'ft' && !yes);
+        if (toDec)
+            long.push(what);
+        if (finish)
+            short.push(what);
+        // Count props: whose numbers you need up, whose down.
+        if (!k && l.stat !== 'td_most' && l.stat !== 'ft' && l.stat !== 'ko' && l.stat !== 'sub') {
+            const m = yes ? overs : unders;
+            if (!m.has(sur(l.fighter)))
+                m.set(sur(l.fighter), new Set());
+            m.get(sur(l.fighter)).add(l.label);
+        }
+    }
+    const parts = [];
+    const win = [...winners].filter(w => !w.includes('(most TD)'));
+    if (win.length === 1)
+        parts.push(`<b>${esc(win[0])}</b> wins`);
+    if (short.length && !long.length)
+        parts.push('a finish');
+    if (long.length && !short.length)
+        parts.push('goes the distance');
+    for (const [who, st] of overs)
+        parts.push(`<b>${esc(who)}</b> ${esc([...st].join('/'))} <em class="ov">over</em>`);
+    for (const [who, st] of unders)
+        parts.push(`<b>${esc(who)}</b> ${esc([...st].join('/'))} <em class="un">under</em>`);
+    for (const w of winners)
+        if (w.includes('(most TD)'))
+            parts.push(`<b>${esc(w.replace(' (most TD)', ''))}</b> most TD`);
+    const clash = win.length > 1 ? `${win.join(' and ')} both need to win` : long.length && short.length ? `${long[0]} needs it to go long, ${short[0]} needs it to end early` : '';
+    if (!parts.length && !clash)
+        return '';
+    return `<div class="fn-root"><u class="fn-tag gold">WANT</u><span>${parts.join(' <s>·</s> ')}</span>${clash ? `<u class="fn-tag warn" title="${esc(`Your bets on this fight pull against each other: ${clash}. One side of it loses whatever happens.`)}">PULLS BOTH WAYS</u>` : ''}</div>`;
+}
+/** 580e: a walkout time, "~9:40 PM". */
+function fnClock(ms) {
+    return `~${new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+/** 580h: the night's net after each fight, as a small line. */
+function fnTimelineHtml(st) {
+    const tl = st.timeline || [];
+    if (tl.length < 2)
+        return '';
+    const W = 600, H = 84, pad = 8;
+    const vals = tl.map(p => p.net);
+    const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+    const span = hi - lo || 1;
+    const x = (i) => pad + (i / Math.max(1, st.fights)) * (W - pad * 2);
+    const y = (v) => pad + (1 - (v - lo) / span) * (H - pad * 2);
+    const pts = tl.map((p, i) => `${x(i).toFixed(1)},${y(p.net).toFixed(1)}`).join(' ');
+    const last = tl[tl.length - 1];
+    const area = `${x(0).toFixed(1)},${y(0).toFixed(1)} ${pts} ${x(tl.length - 1).toFixed(1)},${y(0).toFixed(1)}`;
+    const dots = tl.slice(1).map((p, i) => `<circle cx="${x(i + 1).toFixed(1)}" cy="${y(p.net).toFixed(1)}" r="3"><title>After fight ${p.no}: ${fnMoney(p.net)}</title></circle>`).join('');
+    return `<div class="fn-pl">
+      <div class="fn-pl-head"><span>NIGHT P/L</span><b class="${last.net > 0 ? 'pos' : last.net < 0 ? 'neg' : ''}">${fnMoney(last.net)}</b><i>after fight ${last.no} of ${st.fights}</i></div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Net after each fight"><line class="fn-pl-zero" x1="${pad}" x2="${W - pad}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><polygon class="fn-pl-area" points="${area}"/><polyline class="fn-pl-line" points="${pts}"/>${dots}</svg>
+    </div>`;
+}
+/** 580f: the night in one place once every fight has a result. */
+function fnRecapHtml(r) {
+    const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const rate = r.hits + r.misses ? Math.round((r.hits / (r.hits + r.misses)) * 100) : 0;
+    const near = r.near.slice(0, 8).map(n => `<div class="fn-near"><b class="fn-side ${n.dir === 'UNDER' ? 'un' : 'ov'}">${n.dir === 'UNDER' ? 'U' : 'O'}</b><span class="fn-who">${esc(surnameOf(n.fighter))}</span><span class="fn-what">${n.line} ${esc(n.label)}</span><span class="fn-res miss">${fmtMoney(n.actual)} · ${n.by} ${esc(n.unit)} ${n.dir === 'OVER' ? 'short' : 'too many'}</span></div>`).join('');
+    return `<div class="fn-sect"><span>NIGHT RECAP</span><i>every fight has a result</i></div>
+    <div class="fn-board fn-recap">
+      <div class="fn-tile"><span>LEGS</span><b>${r.hits}<s>-${r.misses}</s></b><em>${rate}% hit</em></div>
+      <div class="fn-tile"><span>BEST</span><b class="${r.best ? 'pos' : ''}">${r.best ? fnMoney(r.best.net) : '—'}</b><em>${r.best ? esc(r.best.what) : 'no winning bet with a stake'}</em></div>
+      <div class="fn-tile"><span>WORST</span><b class="${r.worst ? 'neg' : ''}">${r.worst ? fnMoney(r.worst.net) : '—'}</b><em>${r.worst ? esc(r.worst.what) : 'no losing bet with a stake'}</em></div>
+    </div>
+    ${r.oneAway ? `<div class="fn-next"><u class="fn-st dead">ONE AWAY</u> ${r.oneAway} slip${r.oneAway === 1 ? '' : 's'} lost by a single leg${r.oneAwayPay ? ` (${fnMoney(r.oneAwayPay, false)} ${r.oneAway === 1 ? 'it' : 'they'} would have paid)` : ''}</div>` : ''}
+    ${near ? `<div class="fn-sub-sect">NEAR MISSES <i>lost by 2 strikes, 1 takedown, 3 points or a minute or less · saved for the weekly study</i></div><div class="fn-legs fn-off">${near}</div>` : ''}`;
+}
+function fnBoutHtml(b, next, live, shift = 0) {
     const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const st = b.done ? 'done' : live && b.no === next ? 'next' : 'later';
-    const tag = st === 'done' ? '<u class="fn-st done">DONE</u>' : st === 'next' ? '<u class="fn-st next">NEXT</u>' : '';
+    // 580e: ON NOW once UFCStats posts its rounds; otherwise the estimated walkout.
+    const when = b.done ? '' : b.onNow ? '<u class="fn-st next" title="UFCStats has posted rounds for this fight">ON NOW</u>'
+        : b.eta != null ? `<span class="fn-eta" title="Estimated walkout: the card's first bell from Underdog / PrizePicks start times, then each fight before it at its real length (or an average one) plus about 15 minutes of walkouts. Moves later when the night runs behind.">${fnClock(b.eta + shift)}</span>` : '';
+    const tag = (st === 'done' ? '<u class="fn-st done">DONE</u>' : st === 'next' && !b.onNow ? '<u class="fn-st next">NEXT</u>' : '') + when;
     const legs = b.legs.slice().sort((a, c) => a.fighter.localeCompare(c.fighter));
     return `<div class="fn-bout${b.legs.length ? '' : ' is-empty'}" data-st="${st}">
       <div class="fn-bout-head"><span class="fn-no">${b.no}</span><b>${esc(surnameOf(b.f1))} <s>vs</s> ${esc(surnameOf(b.f2))}</b>${b.rounds === 5 ? '<u class="fn-tag">5 RD</u>' : ''}${b.legs.length ? `<span class="fn-count">${b.legs.length} bet${b.legs.length === 1 ? '' : 's'}</span>` : ''}${tag}</div>
+      ${!b.done ? fnRootHtml(b) : ''}
       ${legs.length ? `<div class="fn-legs">${legs.map(fnLegHtml).join('')}</div>` : ''}
     </div>`;
 }
@@ -44449,9 +44597,9 @@ function paintFightNight() {
     const ago = Math.max(0, Math.round((Date.now() - st.at) / 60000));
     if (msg)
         msg.textContent = _fnFromPhoneFeed
-            ? `From your laptop ${ago < 1 ? 'just now' : `${ago}m ago`}. It checks UFCStats every 5 minutes on card day.`
+            ? `From your laptop ${ago < 1 ? 'just now' : `${ago}m ago`}. It checks UFCStats every 2 minutes while a fight you bet is on.`
             : fnIsPhone() ? 'From your last sync. Live updates come from your laptop on card day, if Chrome is open there.'
-                : st.live ? 'Fights grade as UFCStats posts them; your laptop checks every 5 minutes on card day.'
+                : st.live ? 'Fights grade as UFCStats posts them; your laptop checks every 2 minutes while a fight you bet is on.'
                     : 'On card day each fight grades as UFCStats posts it.';
     if (!bets) {
         body.innerHTML = `<div class="fn-empty">No bets on ${esc(short(st.event))} yet. Bets you place, or add with ＋ Add bet, show up here in fight order.</div>`;
@@ -44460,20 +44608,30 @@ function paintFightNight() {
     const m = st.money;
     const segs = st.bouts.map(b => `<i class="${b.done ? 'on' : st.live && b.no === st.next ? 'next' : ''}"></i>`).join('');
     const nextBout = st.next != null ? st.bouts.find(b => b.no === st.next) : undefined;
+    // 580e: when the night runs behind, the fights still to come move back by as much.
+    const first = st.bouts.find(b => !b.done);
+    let shift = 0;
+    if (st.live && first?.eta != null) {
+        const k = Math.max(0, ...first.legs.map(l => l.live?.k ?? 0));
+        const started = first.onNow ? Date.now() - k * 6 * 60000 : Date.now();
+        shift = Math.max(0, started - first.eta);
+    }
     const counts = { alive: 0, open: 0, cashed: 0, dead: 0, void: 0 };
     for (const x of st.slips)
         counts[x.state]++;
     const slipSum = [counts.alive ? `${counts.alive} alive` : '', counts.open ? `${counts.open} to go` : '', counts.cashed ? `${counts.cashed} cashed` : '', counts.dead ? `${counts.dead} busted` : ''].filter(Boolean).join(' · ');
     body.innerHTML = `
+    ${st.recap ? fnRecapHtml(st.recap) : ''}
     <div class="fn-board">
       <div class="fn-tile"><span>FIGHTS</span><b>${st.done}<s>/${st.fights}</s></b><div class="fn-segs" style="--n:${st.fights}">${segs}</div></div>
       <div class="fn-tile"><span>SETTLED</span><b class="${m.net > 0 ? 'pos' : m.net < 0 ? 'neg' : ''}">${fnMoney(m.net)}</b><em>${m.settled ? `on ${fnMoney(m.settled, false)}` : 'nothing graded yet'}</em></div>
       <div class="fn-tile"><span>RIDING</span><b>${fnMoney(m.riding, false)}</b><em>${m.ridingWin ? `${fnMoney(m.ridingWin, false)} back if all land` : 'nothing left open'}</em></div>
     </div>
-    ${st.live && nextBout ? `<div class="fn-next"><u class="fn-st next">NEXT</u> Fight ${nextBout.no} · ${esc(prettyName(nextBout.f1))} vs ${esc(prettyName(nextBout.f2))}</div>` : ''}
+    ${st.live && nextBout ? `<div class="fn-next"><u class="fn-st next">${nextBout.onNow ? 'ON NOW' : 'NEXT'}</u> Fight ${nextBout.no} · ${esc(prettyName(nextBout.f1))} vs ${esc(prettyName(nextBout.f2))}${!nextBout.onNow && nextBout.eta != null ? ` <span class="fn-eta">${fnClock(nextBout.eta + shift)}</span>` : ''}</div>` : ''}
+    ${fnTimelineHtml(st)}
     ${st.slips.length ? `<div class="fn-sect"><span>SLIPS</span><i>${slipSum}</i></div><div class="fn-slips">${st.slips.map(fnSlipHtml).join('')}</div>` : ''}
     <div class="fn-sect"><span>FIGHTS</span><i>first fight first</i></div>
-    <div class="fn-bouts">${st.bouts.map(b => fnBoutHtml(b, st.next, st.live)).join('')}</div>
+    <div class="fn-bouts">${st.bouts.map(b => fnBoutHtml(b, st.next, st.live, shift)).join('')}</div>
     ${st.off.length ? `<div class="fn-sect"><span>NOT ON THE CARD</span><i>bout fell off or a name didn't match</i></div><div class="fn-legs fn-off">${st.off.map(fnLegHtml).join('')}</div>` : ''}`;
 }
 /** The top bar chip: on card day (through noon after) when you hold bets on it. */
@@ -44496,6 +44654,9 @@ function paintFightNightChip() {
 async function refreshFightNight() {
     await loadFightNight();
     paintFightNightChip();
+    // 580g: a repaint would drop the hedge price being typed.
+    if (document.activeElement?.classList.contains('fn-hedge-odds'))
+        return;
     if (!document.getElementById('fightNightModal')?.classList.contains('is-hidden'))
         paintFightNight();
 }
@@ -44519,7 +44680,7 @@ async function openFightNight() {
             }
             if (document.visibilityState === 'visible')
                 void refreshFightNight();
-        }, 60000);
+        }, fnIsPhone() ? 30000 : 60000); // 580a: the phone asks every 30 seconds
 }
 function bindFightNight() {
     const modal = document.getElementById('fightNightModal');
@@ -44532,6 +44693,34 @@ function bindFightNight() {
     document.getElementById('fightNightRefresh')?.addEventListener('click', () => { void refreshFightNight().then(paintFightNight); });
     modal.addEventListener('click', (e) => { if (e.target === modal)
         close(); });
+    // 580a: back on the page (the phone woken, a tab switched back) with the window open: catch up now.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && !modal.classList.contains('is-hidden'))
+            void refreshFightNight();
+    });
+    // 580g: the hedge helper.
+    const fnBody = document.getElementById('fightNightBody');
+    fnBody?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-hedge]');
+        if (!btn)
+            return;
+        const id = btn.dataset.hedge || '';
+        _fnHedgeOpen = _fnHedgeOpen === id ? null : id;
+        paintFightNight();
+        if (_fnHedgeOpen)
+            fnBody.querySelector(`.fn-hedge-odds[data-slip="${CSS.escape(id)}"]`)?.focus();
+    });
+    fnBody?.addEventListener('input', (e) => {
+        const inp = e.target;
+        if (!inp.classList?.contains('fn-hedge-odds'))
+            return;
+        const id = inp.dataset.slip || '';
+        _fnHedgeOdds.set(id, inp.value);
+        const slip = _fn?.slips.find(x => x.id === id);
+        const out = fnBody.querySelector(`.fn-hedge-out[data-slip="${CSS.escape(id)}"]`);
+        if (slip && out)
+            out.innerHTML = fnHedgeText(slip, inp.value);
+    });
     // The chip: after the first load, then every 5 minutes around a card (a live
     // settle's ARCHIVE_SETTLED message refreshes it sooner on the laptop).
     void _firstDataLoad.then(() => {

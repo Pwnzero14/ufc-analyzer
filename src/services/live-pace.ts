@@ -26,7 +26,24 @@ export interface LiveBout { at: number; url: string; names: [string, string]; ro
 export interface LiveRoundsState { v: 1; key: string; at: number; bouts: Record<string, LiveBout> }
 
 /** What a held leg looks like with the rounds posted so far. */
-export interface FnLive { k: number; sofar: number | null; state: 'hit' | 'miss' | 'live'; p?: number }
+export interface FnLive {
+  k: number; sofar: number | null; state: 'hit' | 'miss' | 'live'; p?: number;
+  /** 580c: an SS / TD / KD leg still live with rounds to go, if the fight goes the
+   *  distance. need = what an over still needs to land (an under: what it can
+   *  still give up), per = that per round left, pace = the count so far carried
+   *  over every scheduled round, on = that pace ends on the leg's side. */
+  need?: number; per?: number; pace?: number; on?: boolean;
+}
+
+/** 580c: what a live count leg still needs, per scheduled round left. */
+function paceRead(sofar: number, k: number, rounds: number, line: number, over: boolean): Pick<FnLive, 'need' | 'per' | 'pace' | 'on'> {
+  const left = rounds - k;
+  if (left <= 0) return {};
+  // Lines are halves: an over needs the next whole number, an under stays a whole number below.
+  const need = over ? Math.floor(line) + 1 - sofar : Math.ceil(line) - 1 - sofar;
+  const pace = Math.round((sofar / k) * rounds * 10) / 10;
+  return { need, per: Math.round((need / left) * 10) / 10, pace, on: over ? pace > line : pace < line };
+}
 
 /** Over chance after round 1 = logistic(w · [1, lr, r5, lr·r5]), lr = ln((r1 + 1) / (line + 1)).
  *  Refit with dev/fit_live_pace.js and paste its weights here. */
@@ -105,12 +122,12 @@ export function liveRead(leg: { stat: string; dir: 'OVER' | 'UNDER'; line: numbe
       if (s > line) return { k, sofar: s, state: decided(true) };
       if (k === 1) {
         const pOver = ssOverChanceAfterR1(me[0].ss, line, rounds);
-        return { k, sofar: s, state: 'live', p: over ? pOver : 1 - pOver };
+        return { k, sofar: s, state: 'live', p: over ? pOver : 1 - pOver, ...paceRead(s, k, rounds, line, over) };
       }
-      return { k, sofar: s, state: 'live' };
+      return { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) };
     }
-    case 'td': { const s = sum(r => r.td); return { k, sofar: s, state: decided(s > line) }; }
-    case 'kd': { const s = sum(r => r.kd); return { k, sofar: s, state: decided(s > line) }; }
+    case 'td': { const s = sum(r => r.td); return s > line ? { k, sofar: s, state: decided(true) } : { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) }; }
+    case 'kd': { const s = sum(r => r.kd); return s > line ? { k, sofar: s, state: decided(true) } : { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) }; }
     // The newest posted round may be the one the fight ended in (the result can
     // post a little later), but every round before it went the full 5 minutes.
     case 'ft': { const mins = (k - 1) * 5; return k > 1 ? { k, sofar: mins, state: decided(mins > line) } : null; }
