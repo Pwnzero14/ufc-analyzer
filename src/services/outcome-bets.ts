@@ -97,6 +97,18 @@ export const shownOutcomeLabel = (stat: string, label: string): string =>
 export const nextHandGrade = (cur: 'hit' | 'miss' | 'pending' | null | undefined): 'hit' | 'miss' | null =>
   cur === 'hit' ? 'miss' : cur === 'miss' ? null : 'hit';
 
+/** 582: the round the fight ended in. The RND row, unless the FightTime row
+ *  (total minutes, read with the finish time) puts the end in an earlier round:
+ *  a half-posted UFCStats page once wrote RND 3 for a 4:28 round-1 TKO. */
+export function roundEnded(get: (propType: string) => number | null): number | null {
+  const rnd = get('RND');
+  let ft = get('FightTime');
+  if (rnd == null || ft == null || !(ft > 0)) return rnd;
+  if (ft > 25) ft /= 60;
+  const byTime = Math.max(1, Math.ceil(ft / 5 - 1e-6));
+  return byTime < rnd ? byTime : rnd;
+}
+
 export type OutcomeGrade = { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string };
 
 /** Grades one outcome leg. `get` returns the fighter's settled archive value for
@@ -120,7 +132,7 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
     if (win === 0.5) return { outcome: 'pending', actual: null };
     if (stat === 'rsprd') {
       const round = Number(pick);
-      const rnd = get('RND');
+      const rnd = roundEnded(get);
       if (!(round >= 1) || rnd == null || mth == null) return { outcome: 'pending', actual: null };
       if (rnd < round) return { outcome: 'pending', actual: null, note: `R${round} never started, so the book voids this leg` };
       if (rnd === round && isFinish(mth)) yes = win === 1;
@@ -144,7 +156,7 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
         yes = (mth === MTH.KO || mth === MTH.SUB) && ft * 60 <= 60;
       } else {
         const set = String(pick || '').split(',').filter(Boolean);
-        const rnd = get('RND');
+        const rnd = roundEnded(get);
         if (!set.length) return { outcome: 'pending', actual: null };
         const byDec = isDec(mth) && set.includes('D');
         const methodOk = stat === 'kornd' ? mth === MTH.KO : stat === 'subrnd' ? mth === MTH.SUB : isFinish(mth);

@@ -19,7 +19,7 @@
 import { readScorecard, SCORECARD_WIDTH } from './scorecard-reader.js';
 import type { ScorecardRead } from './scorecard-reader.js';
 import { fnNormName } from './fight-night.js';
-import { MTH } from './outcome-bets.js';
+import { MTH, roundEnded } from './outcome-bets.js';
 
 export const SCORECARDS_KEY = 'scorecards_v1';
 export const SCORECARDS_LIST_URL = 'https://www.ufc.com/scorecards';
@@ -78,7 +78,7 @@ export function spreadFights(placed: unknown, parlays: unknown, archive: Row[], 
   const rnd = new Map<string, Row>();
   for (const r of archive) {
     const pt = String(r.propType || '');
-    if (pt !== 'RND' && pt !== 'MTH' && pt !== 'WIN' && !pt.startsWith('RSD')) continue;
+    if (pt !== 'RND' && pt !== 'MTH' && pt !== 'WIN' && pt !== 'FightTime' && !pt.startsWith('RSD')) continue;
     const ts = Date.parse(String(r.date || ''));
     if (!Number.isFinite(ts) || now - ts > 10 * 86_400_000 || finite(r.result) == null) continue;
     const who = fnNormName(r.fighter);
@@ -92,7 +92,7 @@ export function spreadFights(placed: unknown, parlays: unknown, archive: Row[], 
     if (!r || !(leg.round >= 1)) continue;
     const ev = String(r.event || '');
     const get = (pt: string): number | null => finite(rows.get(`${who}|${ev.toLowerCase()}|${pt}`)?.result);
-    const ended = Number(r.result), mth = get('MTH');
+    const ended = roundEnded(pt => (pt === 'RND' ? finite(r.result) : get(pt))) ?? Number(r.result), mth = get('MTH');
     if (leg.round > ended || (leg.round === ended && isFinish(mth)) || get(`RSD${leg.round}`) != null) continue;
     const list = out.get(ev) || [];
     let f = list.find(x => fnNormName(x.fighter) === who || fnNormName(x.opponent) === who);
