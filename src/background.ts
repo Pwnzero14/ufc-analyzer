@@ -16,7 +16,7 @@ import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
 import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
 import type { LiveBout, LiveRoundsState } from './services/live-pace.js';
-import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
+import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECARDS_CARD_NIGHT_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import type { ScorecardsState, SpreadRow } from './services/scorecards.js';
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import type { StartSeen, StartSource, CardStart, CardStarted } from './services/card-start.js';
@@ -5776,7 +5776,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     // Cancel live alarm — post-event alarm takes over
     chrome.alarms.clear(LIVE_SETTLE_ALARM);
     chrome.alarms.clear(LIVE_PACE_ALARM);
-    runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards().catch(() => {}); });
+    // 583: and one last read of the scorecards once the card is over, whatever the wait.
+    runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards(true).catch(() => {}); });
   }
 });
 
@@ -5897,7 +5898,10 @@ async function readRoundSpreadScorecards(force: boolean): Promise<{ wrote: numbe
     const prev = state[event];
     const cardTs = Date.parse(fights[0].date);
     if (!force && Number.isFinite(cardTs) && now - cardTs > SCORECARDS_GIVE_UP_MS) continue;
-    if (!force && prev && now - prev.at < SCORECARDS_RETRY_MS) continue;
+    // 583: on card night every live settle (5 min) looks, so a spread grades
+    // within minutes of its fight's scorecard going up; later, every 30 min.
+    const gap = Number.isFinite(cardTs) && now - cardTs < SCORECARDS_CARD_NIGHT_MS ? SCORECARDS_LIVE_RETRY_MS : SCORECARDS_RETRY_MS;
+    if (!force && prev && now - prev.at < gap) continue;
     let got: { rows: SpreadRow[]; notes: string[]; article: string | null };
     try {
       got = await readCardScorecards(event, fights, { text, pixels: scorecardPixels });

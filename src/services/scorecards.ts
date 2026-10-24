@@ -26,6 +26,10 @@ export const SCORECARDS_LIST_URL = 'https://www.ufc.com/scorecards';
 /** Retry a card no sooner than this, and give up this long after it. */
 export const SCORECARDS_RETRY_MS = 30 * 60_000;
 export const SCORECARDS_GIVE_UP_MS = 5 * 86_400_000;
+/** 583: within this long of the card's date (its whole night, in any time
+ *  zone), each live settle tick reads again, at most this often. */
+export const SCORECARDS_CARD_NIGHT_MS = 36 * 3_600_000;
+export const SCORECARDS_LIVE_RETRY_MS = 4 * 60_000;
 
 type Row = { fighter?: string; opponent?: string; event?: string; date?: string; propType?: string; result?: unknown };
 
@@ -196,11 +200,15 @@ export function imageFor(images: ArticleImage[], f: SpreadFight): { image: Artic
 function cardsWinnerRed(read: ScorecardRead): boolean | null {
   let red = 0, blue = 0;
   for (const j of read.judges) {
-    if (j.problems.length) return null;
-    const sum = (xs: Array<number | null>): number => xs.reduce<number>((t, x) => t + (x ?? 0), 0);
+    // 583: a judge with a round that didn't read (a hand-corrected deduction)
+    // still says who led, from the rounds that did, when all three agree.
+    const partial = j.bad.some(Boolean);
+    if (j.problems.some(p => !/^judge \d+ R\d+:/.test(p))) return null;
+    const sum = (xs: Array<number | null>): number => xs.reduce<number>((t, x, i) => t + (j.bad[i] || !Number.isFinite(x ?? 0) ? 0 : (x ?? 0)), 0);
     const d = sum(j.red) - sum(j.blue);
-    if (d > 0) red++; else if (d < 0) blue++;
+    if (d > 0) red++; else if (d < 0) blue++; else if (partial) return null;
   }
+  if (read.judges.some(j => j.bad.some(Boolean)) && red !== 3 && blue !== 3) return null;
   return red === blue ? null : red > blue;
 }
 

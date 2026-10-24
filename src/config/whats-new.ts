@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '583', date: '2026-10-24', title: 'Round spreads grade minutes after the fight',
+    text: 'On card night the laptop now checks ufc.com\'s scorecards on every live settle (about every 5 minutes), so a round spread grades soon after its fight\'s scorecard goes up, and it reads them once more when the card is over. A scorecard with a hand-corrected point deduction (Dawson vs Aliev R1) no longer throws out the whole card: the other rounds still grade.',
+    where: 'Placed Ledger / Parlay Ledger',
+  },
+  {
     id: '582', date: '2026-10-24', title: 'Round bets use the round the fight really ended in',
     text: 'UFC 333 wrote Kavanagh vs Temirov as ending in round 3 when it was a 4:28 round-1 TKO, so the R1 spreads on that fight waited on judges\' scores that don\'t exist. Round bets now go by the fight\'s finish time when it puts the end in an earlier round, and a settle always rewrites how a fight ended with the newest read from UFCStats. Temirov\'s R1 spreads now grade (Kavanagh won inside R1), and a leg on a round that never started shows as void.',
     where: 'Archive › Placed Ledger / Parlay Ledger',

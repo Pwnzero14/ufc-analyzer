@@ -28,6 +28,9 @@ export interface JudgeCard {
   blue: Array<number | null>;
   /** Rounds with ink in either point-deduction cell. */
   deducted: boolean[];
+  /** 583: rounds whose own scores didn't read or check out. Only these are
+   *  lost when the rest of the card is clean apart from them. */
+  bad: boolean[];
   /** Whether the TOTAL cells agree with the rounds' sums; null when nothing
    *  was scored. */
   totalsOk: boolean | null;
@@ -228,7 +231,7 @@ const THIN = [0.78, 0.62, 0.5];
 interface JudgeRead extends JudgeCard { rounds: number }
 
 function readJudge(j: number, b: Comp, glyphs: Comp[], g: Float32Array, lab: Int32Array, width: number, thin: number): JudgeRead {
-  const card: JudgeRead = { rounds: 0, red: [], blue: [], deducted: [], totalsOk: null, problems: [] };
+  const card: JudgeRead = { rounds: 0, red: [], blue: [], deducted: [], bad: [], totalsOk: null, problems: [] };
   const inBox = glyphs.filter(c => c.x0 > b.x0 && c.x1 < b.x1 && c.y0 > b.y0 && c.y1 < b.y1);
   const rel = (c: Comp): number => (cx(c) - b.x0) / b.w;
   // Round numbers: digit-sized marks down the middle column. The column
@@ -245,16 +248,20 @@ function readJudge(j: number, b: Comp, glyphs: Comp[], g: Float32Array, lab: Int
     card.red.push(cellScore(row.filter(c => rel(c) < 0.21), g, lab, width, thin));
     card.blue.push(cellScore(row.filter(c => rel(c) > 0.79), g, lab, width, thin));
     card.deducted.push(row.some(c => (rel(c) > 0.21 && rel(c) < 0.42) || (rel(c) > 0.58 && rel(c) < 0.79)));
+    card.bad.push(false);
   }
   // Each scored round: both sides read, one of them 10, the other 7-10.
   let sumR = 0, sumB = 0, scored = 0;
   for (let r = 0; r < labels.length; r++) {
     const a = card.red[r], z = card.blue[r];
     if (a == null && z == null) continue;
-    if (a == null || z == null || !Number.isFinite(a) || !Number.isFinite(z)) { card.problems.push(`judge ${j + 1} R${r + 1}: a score didn't read`); continue; }
-    if (Math.max(a, z) !== 10 || Math.min(a, z) < 7) { card.problems.push(`judge ${j + 1} R${r + 1}: ${a}-${z} isn't a round score`); continue; }
+    if (a == null || z == null || !Number.isFinite(a) || !Number.isFinite(z)) { card.problems.push(`judge ${j + 1} R${r + 1}: a score didn't read`); card.bad[r] = true; continue; }
+    if (Math.max(a, z) !== 10 || Math.min(a, z) < 7) { card.problems.push(`judge ${j + 1} R${r + 1}: ${a}-${z} isn't a round score`); card.bad[r] = true; continue; }
     sumR += a; sumB += z; scored++;
   }
+  // A card with a round that didn't read (a hand-corrected point deduction)
+  // skips the TOTAL check, which can't add up without that round; its other
+  // rounds still count, each on its own 10 and 7-9.
   if (!scored || card.problems.length) return card;
   // TOTAL row, one pitch below the last round. Its last digits move when any
   // round is misread by a point, so its loops have to agree with the sums.
@@ -295,7 +302,10 @@ export function readScorecard(px: ArrayLike<number>, width: number, height: numb
     let m = 0, ok = out.judges.length === 3;
     for (const c of out.judges) {
       const a = c.red[r], z = c.blue[r];
-      if (c.problems.length || c.deducted[r] || a == null || z == null || !Number.isFinite(a) || !Number.isFinite(z)) { ok = false; break; }
+      // 583: only a problem in this round, or one with the whole card (rows,
+      // totals, round count), costs this round.
+      const whole = c.problems.some(p => !/^judge \d+ R\d+:/.test(p));
+      if (whole || c.bad[r] || c.deducted[r] || a == null || z == null || !Number.isFinite(a) || !Number.isFinite(z)) { ok = false; break; }
       m += a - z;
     }
     out.margins.push(ok ? m : null);
