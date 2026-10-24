@@ -170,7 +170,22 @@ async function gzip(text: string): Promise<ArrayBuffer> {
   return new Response(stream).arrayBuffer();
 }
 
+// 589: one push at a time. Sync now, a reload and the timed push could run
+// together, and two snapshots committing at once lost the newer one's parts. A
+// push asked for while one runs runs once after it, with the newest storage.
+let _pushing: Promise<void> | null = null;
+let _pushAgain = false;
 async function push(): Promise<void> {
+  if (_pushing) { _pushAgain = true; return _pushing; }
+  _pushing = (async () => {
+    try {
+      do { _pushAgain = false; await pushOnce(); } while (_pushAgain);
+    } finally { _pushing = null; }
+  })();
+  return _pushing;
+}
+
+async function pushOnce(): Promise<void> {
   const cfg = await loadConfig();
   if (!cfg) return;
   // Read before the storage, so every entry acked is already in this snapshot.

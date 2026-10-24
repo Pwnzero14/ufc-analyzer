@@ -16,6 +16,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '589', date: '2026-10-24', title: 'Phone sync no longer loses a snapshot',
+    text: 'When two syncs overlapped (Sync now, a reload and the timed sync on a card night), the phone site could be left pointing at a copy whose pieces had been deleted, so it kept showing older numbers. The laptop now sends one sync at a time, and the phone site never deletes a copy that is still arriving.',
+  },
+  {
     id: '588', date: '2026-10-24', title: 'Voided legs pay out exactly',
     text: 'A slip with a voided leg now works out what the book paid from each kept leg\'s own odds. Your UFC 333 DK 5-leg now shows the $50.70 DraftKings paid (Yan +120 × Dawson +130), with nothing to type. ＋ Add bet has an optional ODDS box on each leg of a slip for this.',
     where: '⋯ More > ＋ Add bet',
