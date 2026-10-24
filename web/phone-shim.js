@@ -385,6 +385,8 @@
   function applyFolds() {
     for (const f of FOLDS) {
       for (const el of document.querySelectorAll(f.sel)) {
+        // 574: a panel opened from the status strip shows whole; folding it there hides what you tapped for.
+        if (el.closest('#statusDrawer')) { el.classList.remove('pf-closed'); continue; }
         if (el.dataset.pf) continue;
         const head = f.head ? el.querySelector(f.head) : el;
         if (!head) continue;
