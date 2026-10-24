@@ -83,6 +83,9 @@ export function legNeeds(leg) {
             if (over)
                 len('long');
             break;
+        case 'gtd':
+            len(over ? 'long' : 'short');
+            break;
         case 'rnd':
         case 'altrnd':
             if (!over)
