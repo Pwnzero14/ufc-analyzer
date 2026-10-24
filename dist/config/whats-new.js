@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '574', date: '2026-10-24', title: 'Status strip and What\'s due',
+        text: 'The four panels stacked above the board (Slate check, Learning, Line movers, My positions) are now one row of chips, so the first fight is on your first screen (it started about 1,100px lower on the laptop). Each chip shows the panel\'s headline, like NOT READY · 64% · 1 blocker or 59 movers · 22 steam; tap it and the full panel opens over the board, tap it again or press Esc to close. A Slate check blocker keeps its chip lit gold. In the top bar, the new What\'s due light says ALL CLEAR, or how many things need you: a Slate check blocker, the last card\'s wrap-up still to run, or an update waiting. Tap it for the list, each with its button. On the phone the chips scroll sideways and a panel opens as a sheet above the tab bar.',
+        where: 'Fight Board: chips above the first fight · top bar: What\'s due',
+    },
+    {
         id: '573', date: '2026-10-23', title: 'Archive, My Bets and the phone open faster',
         text: 'The Archive and 🎟 My Bets open about three times faster: the Placed ledger was looking up each leg\'s card date by reading all 52,000 archive rows once per leg, and the page measured itself twice before drawing. On the laptop the Archive also keeps its rows in memory between opens and reads them again only after a settle or fetch changes them. Every page load also used to re-file the past fight results of everyone on the card by reading the whole 9 MB archive about 2,600 times and writing it back almost as often, even when nothing had changed, which kept the laptop busy in the background for a long while after each open. Now it is one read per fighter and a write only when a result actually changes. The phone site now shows its saved copy straight away and checks for newer data after. If newer data is there and you haven\'t touched the screen yet, it switches to it on its own; once you have, the pill offers ↻ Fresh data · tap to load. The pill also stops saying "✓ Sent" every time you open the site when nothing was sent. Nothing looks different.',
         where: 'Data > Archive · 🎟 My Bets · phone site', open: '[data-view="mybets"]',

@@ -2787,3 +2787,20 @@ html.is-phone-web .fight-hub .fhub-pos { display: none; }
 /* the fighter cards sit on rows 2-46 of the phone grid; an open fight shifts them down one so the hub gets row 2 */
 @media (max-width: 700px) { html.is-phone-web .fight-pair.fp-open > .fighter-row { grid-row: 3 / span 45; } }
 
+
+/* ── GLOW-UP 574 · status strip on the phone: one row of chips that scrolls
+   sideways, and the drawer as a sheet above the tab bar ── */
+html.is-phone-web .status-dock { margin: 8px 16px 8px; }
+/* Slate check normally folds behind its chip on the phone; in the drawer it is what you opened. */
+html.is-phone-web #statusDrawer #qaPanel:not([style*="display: none"]) { display: block !important; }
+html.is-phone-web .status-strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px; gap: 6px; }
+html.is-phone-web .status-strip::-webkit-scrollbar { display: none; }
+html.is-phone-web .ss-chip { flex: none; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 48px; padding: 7px 12px; }
+html.is-phone-web .ss-v { max-width: 62vw; font-size: 13px; }
+html.is-phone-web .ss-car { display: none; }
+html.is-phone-web .status-drawer {
+  position: fixed; left: 8px; right: 8px; top: auto; z-index: 8990;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px)); max-height: 66vh; padding: 8px;
+}
+html.is-phone-web .due-light { padding: 6px 9px; font-size: 10.5px; }
+html.is-phone-web .due-pop { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; width: auto; }

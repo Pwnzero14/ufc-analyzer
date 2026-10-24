@@ -10619,6 +10619,11 @@ async function renderQAPanel() {
     if (miniVerdict && !miniVerdict.dataset['wired']) {
         miniVerdict.dataset['wired'] = '1';
         miniVerdict.addEventListener('click', () => {
+            // 574: Slate check lives in the status strip's drawer now.
+            if (openStatusPane(_statusOpen === 'slate' ? null : 'slate')) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
             document.getElementById('qaPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
     }
@@ -36897,6 +36902,7 @@ function withFillWidths(html) {
 function jumpToFighterCard(name) {
     if (!name)
         return;
+    openStatusPane(null); // 574: a jump from a status-strip panel lands on the board, not under its drawer
     const go = (attempt = 0) => {
         const row = document.querySelector(`.fighter-row[data-name="${CSS.escape(name)}"]`);
         if (!row) {
@@ -45112,6 +45118,220 @@ function initUpdateWatch() {
     setInterval(() => { void checkForUpdate(); }, 60000);
     document.addEventListener('visibilitychange', () => { void checkForUpdate(); });
 }
+const STATUS_PANES = [
+    { id: 'slate', el: 'slateStatusBanner', label: 'SLATE' },
+    { id: 'learn', el: 'learningDiagnosticsWidget', label: 'LEARNING' },
+    { id: 'moves', el: 'lineMovementSummary', label: 'LINE MOVERS' },
+    { id: 'pos', el: 'myPositions', label: 'MY POSITIONS' },
+];
+let _statusOpen = null;
+let _statusPaintQueued = false;
+function statusChipText(id) {
+    const txt = (sel) => (document.querySelector(sel)?.textContent || '').replace(/\s+/g, ' ').trim();
+    if (id === 'slate') {
+        const qa = document.getElementById('qaPanel');
+        if (qa && qa.style.display !== 'none' && qa.childElementCount > 0) {
+            const verdict = txt('#qaPanel .qa-verdict').replace(/^[^A-Za-z0-9]+/, '');
+            const tone = qa.classList.contains('qa-err') ? 'err' : qa.classList.contains('qa-warn') ? 'warn' : 'ok';
+            return { v: [verdict, txt('#qaPanel .qa-sum-err')].filter(Boolean).join(' · '), tone };
+        }
+        return { v: `${txt('#mhHitRate')} hit · ${txt('#mhCoverage')} leans`, tone: '' };
+    }
+    if (id === 'learn') {
+        const target = txt('#ldDrilldownTitle .ld-target');
+        if (!target)
+            return { v: txt('#ldDrilldownTitle'), tone: '' };
+        return { v: `${document.querySelector('#ldDrilldownTitle .ld-chip-fade') ? '▼ FADE' : '▲'} ${target}`, tone: '' };
+    }
+    const mini = txt(id === 'moves' ? '#movementSummaryMini' : '#myPositionsMini');
+    return { v: mini.split(' · ').slice(0, 2).join(' · '), tone: '' };
+}
+function paintStatusStrip() {
+    _statusPaintQueued = false;
+    const strip = document.getElementById('statusStrip');
+    if (!strip)
+        return;
+    let any = false;
+    for (const p of STATUS_PANES) {
+        const chip = strip.querySelector(`.ss-chip[data-pane="${p.id}"]`);
+        const el = document.getElementById(p.el);
+        if (!chip || !el)
+            continue;
+        // A panel's own display, not its pane's: the drawer hides the panes, the
+        // views and bp-focus hide the panels.
+        const shown = getComputedStyle(el).display !== 'none' && !el.classList.contains('is-hidden');
+        if (chip.hidden !== !shown)
+            chip.hidden = !shown;
+        if (!shown) {
+            if (_statusOpen === p.id)
+                openStatusPane(null);
+            continue;
+        }
+        any = true;
+        const { v, tone } = statusChipText(p.id);
+        const vEl = chip.querySelector('.ss-v');
+        if (vEl && vEl.textContent !== v) {
+            vEl.textContent = v;
+            chip.title = `${p.label}: ${v}`;
+        }
+        if ((chip.dataset['tone'] || '') !== tone)
+            chip.dataset['tone'] = tone;
+    }
+    const dock = document.getElementById('statusDock');
+    if (dock && dock.hidden === any)
+        dock.hidden = !any;
+}
+function queueStatusPaint() {
+    if (_statusPaintQueued)
+        return;
+    _statusPaintQueued = true;
+    requestAnimationFrame(paintStatusStrip);
+}
+/** Opens a chip's panel (the open one again, or null, closes it). False when there is no strip. */
+function openStatusPane(id) {
+    const dock = document.getElementById('statusDock');
+    const drawer = document.getElementById('statusDrawer');
+    if (!dock || !drawer)
+        return false;
+    _statusOpen = id && id !== _statusOpen ? id : null;
+    dock.dataset['open'] = _statusOpen || '';
+    drawer.hidden = !_statusOpen;
+    if (_statusOpen)
+        drawer.scrollTop = 0;
+    dock.querySelectorAll('.ss-chip').forEach(c => {
+        const on = c.dataset['pane'] === _statusOpen;
+        c.classList.toggle('on', on);
+        c.setAttribute('aria-expanded', String(on));
+    });
+    return true;
+}
+function initStatusDock() {
+    const first = document.getElementById('slateStatusBanner');
+    if (!first?.parentElement || document.getElementById('statusDock'))
+        return;
+    const dock = document.createElement('div');
+    dock.id = 'statusDock';
+    dock.className = 'status-dock';
+    dock.hidden = true;
+    dock.innerHTML = `<div id="statusStrip" class="status-strip" role="toolbar" aria-label="Board status">${STATUS_PANES.map(p => `<button type="button" class="ss-chip" data-pane="${p.id}" aria-expanded="false" aria-controls="statusDrawer" hidden><span class="ss-k">${p.label}</span><span class="ss-v"></span><span class="ss-car" aria-hidden="true">▾</span></button>`).join('')}</div>`
+        + `<div id="statusDrawer" class="status-drawer" role="region" aria-label="Status panel" hidden>${STATUS_PANES.map(p => `<div class="sd-pane" data-pane="${p.id}"></div>`).join('')}</div>`;
+    first.parentElement.insertBefore(dock, first);
+    const mo = new MutationObserver(queueStatusPaint);
+    for (const p of STATUS_PANES) {
+        const el = document.getElementById(p.el);
+        dock.querySelector(`.sd-pane[data-pane="${p.id}"]`)?.appendChild(el);
+        if (el)
+            mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+    }
+    // View switches and bp-focus flip classes on body.
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    dock.querySelector('#statusStrip')?.addEventListener('click', (e) => {
+        const chip = e.target.closest('.ss-chip');
+        if (chip)
+            openStatusPane(chip.dataset['pane']);
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && _statusOpen)
+        openStatusPane(null); });
+    document.addEventListener('click', (e) => {
+        if (_statusOpen && !e.target.closest?.('#statusDock, #dueLight, #duePop, #qaMiniVerdict'))
+            openStatusPane(null);
+    }, true);
+    document.querySelectorAll('.tab-btn[data-view]').forEach(b => b.addEventListener('click', () => openStatusPane(null)));
+    queueStatusPaint();
+}
+let _dueItems = [];
+let _dueTimer = null;
+async function collectDueItems() {
+    const items = [];
+    const qa = document.getElementById('qaPanel');
+    if (qa && qa.classList.contains('qa-err') && qa.style.display !== 'none') {
+        const n = (qa.querySelector('.qa-sum-err')?.textContent || '').trim() || 'a blocker';
+        const next = (qa.querySelector('.qa-next-text')?.textContent || '').replace(/\s+/g, ' ').trim();
+        items.push({ tone: 'err', text: `Slate check has ${n}${next ? `: ${next}` : ''}`, act: 'OPEN', run: () => { openStatusPane('slate'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    }
+    const upd = document.getElementById('updateReadyBtn');
+    if (upd && !upd.hidden)
+        items.push({ tone: 'due', text: 'New code is downloaded: reload the extension to run it', act: 'RELOAD', run: () => upd.click() });
+    try {
+        const { finished } = await cardWeekCards();
+        if (finished) {
+            const st = await cardWeekState(finished);
+            const left = CARD_WEEK_STEPS.filter(s => !st.done[s.id]);
+            if (left.length)
+                items.push({ tone: 'due', text: `${cardWeekShort(finished)} wrap-up: ${left.map(s => s.name.toLowerCase()).join(', ')} still to run`, act: 'CARD WEEK', run: () => { void openCardWeek(); } });
+        }
+    }
+    catch { /* no card context yet */ }
+    return items;
+}
+async function paintDueLight() {
+    const btn = document.getElementById('dueLight');
+    if (!btn)
+        return;
+    _dueItems = await collectDueItems();
+    const tone = _dueItems.some(i => i.tone === 'err') ? 'err' : _dueItems.length ? 'due' : 'ok';
+    btn.dataset['tone'] = tone;
+    const label = btn.querySelector('.dl-t');
+    if (label)
+        label.textContent = _dueItems.length ? `${_dueItems.length} DUE` : 'ALL CLEAR';
+    btn.title = _dueItems.length ? _dueItems.map(i => i.text).join('\n') : 'Nothing needs doing';
+    const pop = document.getElementById('duePop');
+    if (pop && !pop.hidden)
+        paintDuePop();
+}
+function paintDuePop() {
+    const pop = document.getElementById('duePop');
+    if (!pop)
+        return;
+    const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    pop.innerHTML = `<div class="dp-head">WHAT'S DUE</div>` + (_dueItems.length
+        ? _dueItems.map((it, i) => `<div class="dp-row" data-tone="${it.tone}"><span class="dp-dot" aria-hidden="true"></span><span class="dp-text">${esc(it.text)}</span><button type="button" class="dp-act" data-due="${i}">${esc(it.act)}</button></div>`).join('')
+        : `<div class="dp-row dp-clear"><span class="dp-dot" aria-hidden="true"></span><span class="dp-text">Nothing needs doing. Slate check is clear, the last card is wrapped up and the code is current.</span></div>`);
+}
+function queueDuePaint() {
+    if (_dueTimer)
+        return;
+    _dueTimer = setTimeout(() => { _dueTimer = null; void paintDueLight(); }, 1500);
+}
+function initDueLight() {
+    const right = document.querySelector('.header-right');
+    if (!right || document.getElementById('dueLight'))
+        return;
+    const wrap = document.createElement('div');
+    wrap.className = 'due-wrap';
+    wrap.innerHTML = `<button type="button" id="dueLight" class="due-light" data-tone="ok" aria-haspopup="true" aria-expanded="false"><i class="dl-dot" aria-hidden="true"></i><span class="dl-t">ALL CLEAR</span></button><div id="duePop" class="due-pop" role="dialog" aria-label="What's due" hidden></div>`;
+    right.insertBefore(wrap, right.querySelector('#autoScrapeBtn') || right.firstChild);
+    const btn = wrap.querySelector('#dueLight');
+    const pop = wrap.querySelector('#duePop');
+    const show = (on) => { pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on)
+        paintDuePop(); };
+    btn.addEventListener('click', () => { show(pop.hidden); void paintDueLight(); });
+    pop.addEventListener('click', (e) => {
+        const b = e.target.closest('.dp-act');
+        if (!b)
+            return;
+        const it = _dueItems[Number(b.dataset['due'])];
+        show(false);
+        it?.run();
+    });
+    document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest?.('.due-wrap'))
+        show(false); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden)
+        show(false); });
+    // Repaints: the Slate check and the update button change on their own; the
+    // card week state changes after a run. A minute's poll catches the rest.
+    const qa = document.getElementById('qaPanel');
+    if (qa)
+        new MutationObserver(queueDuePaint).observe(qa, { attributes: true, attributeFilter: ['class', 'style'], childList: true });
+    const upd = document.getElementById('updateReadyBtn');
+    if (upd)
+        new MutationObserver(queueDuePaint).observe(upd, { attributes: true, attributeFilter: ['hidden'] });
+    setInterval(() => { if (document.visibilityState === 'visible')
+        void paintDueLight(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible')
+        queueDuePaint(); });
+    void paintDueLight();
+}
 // ── UI INIT ───────────────────────────────────────────────────────────────
 function initAnalyzerCore() {
     // Load any persisted manual style overrides before predictions/fighter DBs build.
@@ -45231,6 +45451,9 @@ function initAnalyzerCore() {
     bindAddBet();
     bindNameFixes();
     initUpdateWatch();
+    // GLOW-UP 574 — status strip over the board, What's due light in the top bar.
+    initStatusDock();
+    initDueLight();
     // GLOW-UP 552c — Card week; 556f — its autopilot, and the phone asks the laptop to run it.
     document.getElementById('cardWeekBtn')?.addEventListener('click', () => { void openCardWeek(); });
     document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => {
