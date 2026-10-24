@@ -205,7 +205,7 @@ function stageDist() {
           if (typeof P.applyStrikeShape === 'function') {   // MODEL v60+
             const [ml, oppMl] = p === p1 ? [ml1, ml2] : [ml2, ml1];
             const shaped = P.applyStrikeShape(p, ml, oppMl, rounds);
-            p.ss = shaped.ss; p.ss_r1 = shaped.ss_r1;
+            p.ss = shaped.ss; p.ss_r1 = shaped.ss_r1; p.td = shaped.td;
           }
         }
         p1 = P.applyDebutMoneylineSplit(p1, ml1, db1.history.length > 0);

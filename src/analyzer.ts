@@ -20455,6 +20455,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
       const shaped = PropLinePredictorService.applyStrikeShape(p, ml, oppMl, rounds);
       p.ss = shaped.ss;
       p.ss_r1 = shaped.ss_r1;
+      p.td = shaped.td;   // MODEL v71: TD gets the 5-round scale too
       p.ss = PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6);
       p.td = PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5);
       if (p.ss_r1) p.ss_r1 = PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3);
@@ -20484,6 +20485,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
         q.td = PropLinePredictorService.applyBookPrior(q.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
         const shaped = PropLinePredictorService.applyStrikeShape(q, ml, oppMl, rounds);
         q.ss = shaped.ss;
+        q.td = shaped.td;
       }
       q1 = PropLinePredictorService.applyDebutMoneylineSplit(q1, ml1, !!(f1DB?.history?.length));
       q2 = PropLinePredictorService.applyDebutMoneylineSplit(q2, ml2, !!(f2DB?.history?.length));
