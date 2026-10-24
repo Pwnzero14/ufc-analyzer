@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '581', date: '2026-10-24', title: 'Round spreads find their scorecards',
+    text: 'A round spread (like R1 SPREAD -1.5) that went to the judges grades from ufc.com\'s Official Scorecards. The laptop now also looks for the scorecards article at the addresses ufc.com usually gives it, so it no longer depends on one list page. ⚡ Settle from UFCStats now reads the scorecards right away too, and a toast says what it found for each fight (scores read, or why not yet). Hover a ○ GRADE to see what the leg is waiting on; you can still tap it to grade by hand.',
+    where: 'Archive › ⚡ Settle from UFCStats',
+  },
+  {
     id: '580', date: '2026-10-24', title: 'Fight night, amplified',
     text: 'The 📺 Fight night window does more on card night. Your laptop now checks the fight that\'s on every 2 minutes (was 5) and the phone asks for news every 30 seconds while the window is open. Each live slip shows its chance to cash from here. A strike or takedown leg on the fight in progress shows what it still needs per round, with a meter that turns gold when it\'s on pace. Each fight still to come has a WANT line (who you need to win, finish or distance, whose numbers over or under) and flags bets that pull against each other, plus an estimated walkout time. A slip down to its last leg gets ⇄ HEDGE: type the other side\'s price and it tells you what to bet to lock a result either way. NIGHT P/L charts your net after each fight, and once every fight has a result a NIGHT RECAP shows your record, best and worst bet, slips lost by one leg and near misses (also saved for the weekly study).',
     where: 'More menu › 📺 Fight night',
