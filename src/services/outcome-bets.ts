@@ -11,7 +11,7 @@
 // (settled as won or lost whatever the spread) and from RSD<round> rows, the
 // fighter's judges' total for the round minus the opponent's, once a
 // scorecard reader writes them (557e). A round that never starts is void at the
-// book and stays ○ with a note. 'hand', anything else in the book's own words,
+// book: the leg comes back `void` (587), a slip drops it and pays on the rest. 'hand', anything else in the book's own words,
 // is graded by hand from the Parlay or Placed Ledger; so is any outcome leg
 // settle leaves pending.
 
@@ -109,7 +109,18 @@ export function roundEnded(get: (propType: string) => number | null): number | n
   return byTime < rnd ? byTime : rnd;
 }
 
-export type OutcomeGrade = { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string };
+/** `void`: the book voided the leg (587), so it stays 'pending' for any reader
+ *  that doesn't know voids, and slips leave it out. */
+export type OutcomeGrade = { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string; void?: boolean };
+
+/** 587: what a slip pays once `voids` of its `n` legs are voided, when the
+ *  book's actual return isn't recorded. The book reprices without those legs;
+ *  their prices aren't kept, so each leg is taken at the slip's average price. */
+export function voidReducedPayout(stake: number | null, payout: number | null, n: number, voids: number): number | null {
+  if (stake == null || payout == null || !(stake > 0) || !(payout > 0) || n < 1 || voids < 1) return payout;
+  if (voids >= n) return stake;
+  return Math.round(stake * Math.pow(payout / stake, (n - voids) / n) * 100) / 100;
+}
 
 /** Grades one outcome leg. `get` returns the fighter's settled archive value for
  *  a prop type (WIN, MTH, RND, FightTime), or null. NO flips a YES. A no
@@ -134,7 +145,7 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
       const round = Number(pick);
       const rnd = roundEnded(get);
       if (!(round >= 1) || rnd == null || mth == null) return { outcome: 'pending', actual: null };
-      if (rnd < round) return { outcome: 'pending', actual: null, note: `R${round} never started, so the book voids this leg` };
+      if (rnd < round) return { outcome: 'pending', actual: null, note: `R${round} never started, so the book voids this leg`, void: true };
       if (rnd === round && isFinish(mth)) yes = win === 1;
       else {
         const margin = get(`RSD${round}`);
