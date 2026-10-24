@@ -16,6 +16,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '586', date: '2026-10-24', title: '5-round scorecards read',
+    text: 'Round spreads on 5-round fights (main events like Yan vs Dvalishvili) now grade from the ufc.com scorecard. The reader was counting letters of the judge\'s name as extra rounds and giving up.',
+  },
+  {
     id: '585', date: '2026-10-24', title: 'Scorecards always read fresh',
     text: 'The laptop was reading an old saved copy of ufc.com\'s scorecards page, from before later fights were added, so Merab\'s R1 spread kept waiting. It now fetches the page fresh every time.',
   },
