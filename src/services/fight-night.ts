@@ -253,6 +253,10 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     bouts[i].legs.push(leg);
   }
   bouts.forEach((b, i) => { b.done = graded.has(norm[i][0]) || graded.has(norm[i][1]) || b.legs.some(l => l.outcome !== 'pending'); });
+  // 579b: a bout with no line rows and no legs has nothing to grade, so it never
+  // read as done and stayed NEXT all night (UFC 333's Santos vs Oki). Fights go
+  // in order: one before a finished fight is over too.
+  for (let i = bouts.length - 1, later = false; i >= 0; i--) { if (later) bouts[i].done = true; else if (bouts[i].done) later = true; }
   // 566: legs on a fight still running, against the rounds posted so far.
   const lr = raw[LIVE_ROUNDS_KEY] as LiveRoundsState | undefined;
   if (lr?.v === 1 && lr.key === card.key && lr.bouts) {
