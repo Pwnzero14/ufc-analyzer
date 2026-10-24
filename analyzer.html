@@ -51302,6 +51302,8 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
   .ab-leg .ab-dir { grid-column: 3; }
   .ab-leg .ab-line { grid-column: 4; }
 }
+/* 578: ↻ Reload laptop asks the laptop to reload; the laptop itself has ↻ UPDATE READY. */
+html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 /* ── GLOW-UP 556b · Name fixes window (shares the Add bet field styles) ── */
 .nf-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .nf-row {
@@ -52077,6 +52079,9 @@ body.view-mybets #lineMovementSummary, body.view-mybets #slateStatusBanner, body
         </button>
         <button class="overflow-item" id="whatsNewBtn" title="What each update brought, newest first">
           <span>📝</span> What's new
+        </button>
+        <button class="overflow-item" id="reloadLaptopBtn" title="Reload the extension on your laptop so it runs the code the last update pulled">
+          <span>↻</span> Reload laptop
         </button>
         <button class="overflow-item" id="exportBtn" title="Export current leans to CSV">
           <span>📄</span> Export

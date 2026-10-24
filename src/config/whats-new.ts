@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '578', date: '2026-10-24', title: 'Updates without the click',
+    text: 'After `npm run update`, your laptop reloads the extension by itself once nobody is using it (no typing or mouse for 2 minutes, or the screen locked), and an open analyzer comes back where it was. If you\'re at the laptop with the analyzer open, it leaves that to the ↻ UPDATE READY button as before. On the phone, ⋯ More › ↻ Reload laptop asks for the reload right away; it lands on the laptop\'s next sync, within about 2 minutes.',
+    where: 'Phone: More menu › ↻ Reload laptop', open: '#reloadLaptopBtn',
+  },
+  {
     id: '557h', date: '2026-10-24', title: 'Fight goes the distance in Add bet',
     text: 'Add bet has a GOES THE DISTANCE bet in the Fight result group, for a book\'s "Will the fight go the distance?". Pick it and the name box turns into a list of the card\'s fights, so the leg is on the fight, not on a fighter winning. YES hits when the fight goes to the judges, whoever wins, a draw included; NO hits on a finish. FIGHT U-DEC and FIGHT S/M-DEC pick the fight the same way. A fighter winning by decision ("by Points") is still DEC.',
     where: 'More menu › ＋ Add bet › stat: GOES THE DISTANCE', open: '#addBetBtn',
