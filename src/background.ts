@@ -11,7 +11,7 @@ import {
 import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync, onPhoneMessage, pushLive } from './services/cloud-sync.js';
-import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
 import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
@@ -692,6 +692,10 @@ const LIVE_SETTLE_ALARM       = 'ufc_live_settle';
 // hours ended at 8 AM, before a US card's first fight. It now runs until the
 // post-event pass 28 hours in, so fights grade as UFCStats posts them all night.
 const LIVE_SETTLE_HOURS = 28;
+// GLOW-UP 580a: between the 5-minute live settles, a lighter tick every 2 minutes
+// reads only the fight on now (UFCStats' posted rounds) and sends the tracker to
+// the phone when it changed. It runs while the live settle does.
+const LIVE_PACE_ALARM = 'ufc_live_pace';
 const LINE_REFRESH_ALARM      = 'ufc_line_refresh';
 
 function parseCtrlTime(ctrl: string): number {
@@ -5731,6 +5735,14 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     return;
   }
 
+  if (alarm.name === LIVE_PACE_ALARM) {
+    chrome.alarms.get(LIVE_SETTLE_ALARM, (live) => {
+      if (!live) { chrome.alarms.clear(LIVE_PACE_ALARM); return; }
+      void readLiveRounds().finally(() => { void pushFightNight(); });
+    });
+    return;
+  }
+
   if (alarm.name === LIVE_SETTLE_ALARM) {
     console.log('[UFC Settle] Live alarm fired — checking UFCStats for new results...');
     // Stop the live alarm once we're past the live window (556h: the card's whole day)
@@ -5739,7 +5751,10 @@ chrome.alarms.onAlarm.addListener((alarm) => {
       const eventTs = card?.date ? parseEventDateMs(card.date) : NaN;
       if (Number.isFinite(eventTs) && Date.now() > eventTs + LIVE_SETTLE_HOURS * 60 * 60 * 1000) {
         chrome.alarms.clear(LIVE_SETTLE_ALARM);
+        chrome.alarms.clear(LIVE_PACE_ALARM);
         console.log('[UFC Settle] Live alarm window ended — alarm cleared');
+      } else {
+        chrome.alarms.get(LIVE_PACE_ALARM, (a) => { if (!a) chrome.alarms.create(LIVE_PACE_ALARM, { delayInMinutes: 2, periodInMinutes: 2 }); });
       }
     });
     void raw; // suppress unused var
@@ -5751,6 +5766,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     console.log('[UFC Settle] Post-event alarm fired — final settle pass from UFCStats...');
     // Cancel live alarm — post-event alarm takes over
     chrome.alarms.clear(LIVE_SETTLE_ALARM);
+    chrome.alarms.clear(LIVE_PACE_ALARM);
     runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards().catch(() => {}); });
   }
 });
@@ -5761,7 +5777,11 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // after it) are read when you hold a leg on them, and their posted rounds go to
 // live_rounds_v1 (services/live-pace.ts) for the fight night tracker. Written
 // only when a round changed, so a quiet tick doesn't trigger a phone sync.
+let _liveReadBusy = false;
 async function readLiveRounds(): Promise<void> {
+  // 580a: the 2-minute tick and the live settle can land together; one read at a time.
+  if (_liveReadBusy) return;
+  _liveReadBusy = true;
   try {
     const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY]);
     try { applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]); } catch { /* built-in map only */ }
@@ -5788,6 +5808,8 @@ async function readLiveRounds(): Promise<void> {
     if (changed) await chrome.storage.local.set({ [LIVE_ROUNDS_KEY]: { v: 1, key: st.key, at: Date.now(), bouts } satisfies LiveRoundsState });
   } catch (e) {
     console.warn('[Live pace] read failed:', e instanceof Error ? e.message : String(e));
+  } finally {
+    _liveReadBusy = false;
   }
 }
 
@@ -5809,6 +5831,17 @@ async function pushFightNight(): Promise<void> {
       console.log(`[UFC Lines] "${up.event}" has a graded fight — line refresh stopped`);
     }
     if (state?.live) await pushLive(state);
+    // 580f: a finished card's recap stays for the weekly study (near misses, best and worst bets).
+    if (state?.recap) {
+      const prev = ((await chrome.storage.local.get([FIGHT_NIGHT_RECAP_KEY]))[FIGHT_NIGHT_RECAP_KEY] || {}) as Record<string, { at?: number }>;
+      const entry = { event: state.event, date: state.date, ...state.recap };
+      const was = prev[state.key] as Record<string, unknown> | undefined;
+      if (!was || JSON.stringify({ ...was, at: 0 }) !== JSON.stringify({ ...entry, at: 0 })) {
+        const next = { ...prev, [state.key]: { ...entry, at: Date.now() } };
+        const keep = Object.entries(next).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 12);
+        await chrome.storage.local.set({ [FIGHT_NIGHT_RECAP_KEY]: Object.fromEntries(keep) });
+      }
+    }
   } catch (e) {
     console.warn('[UFC Settle] fight night summary failed:', e);
   }

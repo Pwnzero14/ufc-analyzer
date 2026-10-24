@@ -16,9 +16,18 @@ import type { StoredCard } from './card-week.js';
 import { outcomeKind, gradeOutcome, shownOutcomeLabel } from './outcome-bets.js';
 import { LIVE_ROUNDS_KEY, liveRead } from './live-pace.js';
 import type { FnLive, LiveRoundsState } from './live-pace.js';
+import { cardFirstBell } from './card-start.js';
+import type { FightStarts } from './card-start.js';
+
+// 580e: card-start.ts imports fnNormName from here, so its key constants are
+// spelled out rather than imported (a circular import's constants aren't set yet).
+const FIGHT_STARTS = 'fight_starts_v1';
+const CARD_START = 'card_start_v1';
+/** 580f: each finished card's recap, kept for the weekly study (newest 12 cards). */
+export const FIGHT_NIGHT_RECAP_KEY = 'fight_night_recap_v1';
 
 /** Storage keys buildFightNight reads. */
-export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', LIVE_ROUNDS_KEY];
+export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', LIVE_ROUNDS_KEY, FIGHT_STARTS, CARD_START];
 
 export type FnOutcome = 'hit' | 'miss' | 'pending';
 export interface FnLeg {
@@ -34,13 +43,33 @@ export interface FnLeg {
   /** 566: the fight in progress, from the rounds UFCStats has posted (services/live-pace.ts). */
   live?: FnLive;
 }
-export interface FnBout { no: number; f1: string; f2: string; rounds: number; done: boolean; legs: FnLeg[] }
+export interface FnBout {
+  no: number; f1: string; f2: string; rounds: number; done: boolean; legs: FnLeg[];
+  /** 580e: estimated walkout (ms), from the card's first bell and the fights before it. */
+  eta?: number;
+  /** 580e: UFCStats has posted rounds for it and it has no result yet. */
+  onNow?: boolean;
+}
 export interface FnSlip {
   id: string; book: string | null; bookLabel: string; n: number; hits: number; misses: number;
   stake: number | null; payout: number | null; returned: number | null;
   state: 'cashed' | 'dead' | 'alive' | 'open' | 'void';
   /** Fighters still to land, and the legs that missed. */
   left: string[]; missed: string[];
+  /** 580b: chance it cashes from here (alive / open slips), and how many of the
+   *  open legs had a live read behind it. */
+  chance?: number; liveLegs?: number;
+  /** 580g: the one leg left, for the hedge helper. */
+  last?: { fighter: string; label: string; dir: 'OVER' | 'UNDER'; line: number | null; stat: string };
+}
+/** 580f: one leg that missed by a hair. */
+export interface FnNear { fighter: string; label: string; dir: 'OVER' | 'UNDER'; line: number; actual: number; by: number; unit: string }
+export interface FnRecap {
+  hits: number; misses: number; net: number; staked: number;
+  best: { what: string; net: number } | null; worst: { what: string; net: number } | null;
+  near: FnNear[];
+  /** Busted slips that lost only one leg, and what they would have paid. */
+  oneAway: number; oneAwayPay: number;
 }
 export interface FightNightState {
   v: 1; at: number; event: string; key: string; date: string; ts: number;
@@ -52,6 +81,10 @@ export interface FightNightState {
   /** The first fight without a result, once any fight has one. */
   next: number | null;
   money: { net: number; settled: number; riding: number; ridingWin: number; bets: number };
+  /** 580h: the night's net after each finished fight, first fight first (fight 0 = before the card). */
+  timeline: Array<{ no: number; net: number }>;
+  /** 580f: once every fight has a result. */
+  recap?: FnRecap;
 }
 
 type PlacedRec = { name?: string; pretty?: string; dir?: string; source?: string; pick?: string; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string; opponent?: string | null; stake?: number; payout?: number; returned?: number; outcome?: 'hit' | 'miss'; actual?: number | null };
@@ -207,6 +240,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
   const dirOf = (d: unknown): 'OVER' | 'UNDER' => (String(d || '').toUpperCase() === 'UNDER' ? 'UNDER' : 'OVER');
 
   const slips: FnSlip[] = [];
+  const slipLegs = new Map<FnSlip, FnLeg[]>();
   for (const s of onCard<Slip>(raw['parlay_placed_v1'], card.key)) {
     const ls = (s.legs || []).filter(l => l && l.fighter).map(l => {
       const stat = String(l.stat || '').toLowerCase();
@@ -219,11 +253,13 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     const missed = ls.filter(l => l.outcome === 'miss');
     const left = ls.filter(l => l.outcome === 'pending');
     const state: FnSlip['state'] = s.voidedAt ? 'void' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
-    slips.push({
+    const slip: FnSlip = {
       id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,
       stake: num(s.stake), payout: num(s.payout), returned: num(s.returned), state,
       left: [...new Set(left.map(l => l.fighter))], missed: missed.map(l => l.fighter),
-    });
+    };
+    slips.push(slip);
+    slipLegs.set(slip, ls);
   }
   for (const r of onCard<PlacedRec>(raw['best_picks_placed_v1'], card.key)) {
     if (!r.name) continue;
@@ -266,6 +302,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
       const [a, c] = norm[i];
       const lb = lbs.find(x => { const [p, q] = x.names.map(fnNormName); return (sameFighter(p, a) && sameFighter(q, c)) || (sameFighter(p, c) && sameFighter(q, a)); });
       if (!lb) return;
+      if (lb.rounds[0].length) b.onNow = true;
       const p0 = fnNormName(lb.names[0]);
       for (const leg of b.legs) {
         if (leg.outcome !== 'pending') continue;
@@ -294,6 +331,116 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
   for (const l of legs.values()) count(l.stake, l.payout, l.returned, l.outcome === 'hit' ? 'won' : l.outcome === 'miss' ? 'lost' : 'open');
   for (const k of ['net', 'settled', 'riding', 'ridingWin'] as const) money[k] = Math.round(money[k] * 100) / 100;
 
+  // 580b / 580g: each open slip's chance to cash from here, and the one leg left.
+  // A leg already decided on the official count is in or out; one with a round-1
+  // read takes it; any other leg takes the book's own price per leg (stake over
+  // payout, split evenly across the legs), or 56% without a payout, which is
+  // where the model's leg prices sit (v63: a flat 56% scored the same).
+  for (const [slip, ls] of slipLegs) {
+    if (slip.state !== 'alive' && slip.state !== 'open') continue;
+    const base = slip.stake != null && slip.stake > 0 && slip.payout != null && slip.payout > slip.stake
+      ? Math.min(0.85, Math.max(0.3, Math.pow(slip.stake / slip.payout, 1 / slip.n))) : 0.56;
+    let p = 1, liveLegs = 0;
+    const open = ls.filter(l => l.outcome === 'pending');
+    for (const l of open) {
+      const lv = l.live;
+      if (lv) liveLegs++;
+      // A live read's hit / miss is already the leg's own side.
+      p *= lv?.state === 'hit' ? 1 : lv?.state === 'miss' ? 0 : lv?.p != null ? lv.p : base;
+    }
+    slip.chance = Math.round(p * 1000) / 1000;
+    slip.liveLegs = liveLegs;
+    if (open.length === 1) { const l = open[0]; slip.last = { fighter: l.fighter, label: l.label, dir: l.dir, line: l.line, stat: l.stat }; }
+  }
+
+  // 580h: the night's net after each finished fight. A straight bet lands on its
+  // fight; a slip on the fight that busted it, or the last one it needed.
+  const legBout = new Map<FnLeg, number>();
+  bouts.forEach((b, i) => b.legs.forEach(l => legBout.set(l, i)));
+  const at = (l: FnLeg): number => legBout.get(l) ?? bouts.length;
+  const back = (stake: number | null, payout: number | null, returned: number | null, won: boolean): number | null => {
+    if (stake == null || stake < 0 || (stake === 0 && payout == null && returned == null)) return null;
+    const r = returned ?? (won ? payout : 0);
+    return r == null ? null : r - stake;
+  };
+  const items: Array<{ i: number; net: number; what: string }> = [];
+  const book = (b: string | null, label: string): string => (b === 'draftkings_sportsbook' ? 'DK' : (label || b || '').split(' ')[0]);
+  for (const [slip, ls] of slipLegs) {
+    if (slip.state !== 'cashed' && slip.state !== 'dead') continue;
+    const net = back(slip.stake, slip.payout, slip.returned, slip.state === 'cashed');
+    if (net == null) continue;
+    const i = slip.state === 'cashed' ? Math.max(...ls.map(at)) : Math.min(...ls.filter(l => l.outcome === 'miss').map(at));
+    items.push({ i, net, what: `${slip.n}-leg ${book(slip.book, slip.bookLabel)} slip`.trim() });
+  }
+  const sur = (n: string): string => n.split(' ').slice(-1)[0];
+  for (const l of legs.values()) {
+    if (l.outcome === 'pending') continue;
+    const net = back(l.stake, l.payout, l.returned, l.outcome === 'hit');
+    if (net == null) continue;
+    items.push({ i: at(l), net, what: `${sur(l.fighter)} ${l.line != null && !outcomeKind(l.stat) ? `${l.dir === 'OVER' ? 'O' : 'U'} ${l.line} ` : ''}${l.label}` });
+  }
+  const timeline: FightNightState['timeline'] = [];
+  const lastDone = bouts.map(b => b.done).lastIndexOf(true);
+  if (items.length && lastDone >= 0) {
+    let run = 0;
+    timeline.push({ no: 0, net: 0 });
+    for (let i = 0; i <= lastDone; i++) {
+      for (const it of items) if (it.i === i || (i === lastDone && it.i > lastDone)) run += it.net;
+      timeline.push({ no: bouts[i].no, net: Math.round(run * 100) / 100 });
+    }
+  }
+
+  // 580f: once every fight has a result, the night in one place.
+  let recap: FnRecap | undefined;
+  if (bouts.length && bouts.every(b => b.done)) {
+    const all = [...legs.values()];
+    const near: FnNear[] = [];
+    for (const l of all) {
+      if (l.outcome !== 'miss' || l.line == null || l.actual == null || !['ss', 'ss_r1', 'td', 'kd', 'fp', 'ft', 'ctrl'].includes(l.stat)) continue;
+      const over = l.dir === 'OVER';
+      // Counts: how many more (an over) or fewer (an under) would have hit. Minutes and points: the gap.
+      const count = l.stat === 'ss' || l.stat === 'ss_r1' || l.stat === 'td' || l.stat === 'kd';
+      const by = count ? (over ? Math.floor(l.line) + 1 - l.actual : l.actual - (Math.ceil(l.line) - 1)) : Math.round(Math.abs(l.actual - l.line) * 10) / 10;
+      const cap = l.stat === 'ss' || l.stat === 'ss_r1' ? 2 : l.stat === 'fp' ? 3 : 1;
+      if (by <= 0 || by > cap) continue;
+      const unit = l.stat === 'ss' || l.stat === 'ss_r1' ? (by === 1 ? 'strike' : 'strikes') : l.stat === 'td' ? (by === 1 ? 'takedown' : 'takedowns') : l.stat === 'kd' ? 'knockdown' : l.stat === 'fp' ? 'pts' : 'min';
+      near.push({ fighter: l.fighter, label: l.label, dir: l.dir, line: l.line, actual: l.actual, by, unit });
+    }
+    near.sort((a, b) => a.by - b.by);
+    const dead1 = slips.filter(x => x.state === 'dead' && x.misses === 1);
+    const sorted = items.slice().sort((a, b) => b.net - a.net);
+    recap = {
+      hits: all.filter(l => l.outcome === 'hit').length, misses: all.filter(l => l.outcome === 'miss').length,
+      net: money.net, staked: money.settled,
+      best: sorted.length && sorted[0].net > 0 ? { what: sorted[0].what, net: Math.round(sorted[0].net * 100) / 100 } : null,
+      worst: sorted.length && sorted[sorted.length - 1].net < 0 ? { what: sorted[sorted.length - 1].what, net: Math.round(sorted[sorted.length - 1].net * 100) / 100 } : null,
+      near, oneAway: dead1.length, oneAwayPay: Math.round(dead1.reduce((a, x) => a + (x.payout ?? 0), 0) * 100) / 100,
+    };
+  }
+
+  // 580e: walkout estimates. The card's first bell (Underdog / PrizePicks start
+  // times, 556k); each fight after it starts once the one before ends, at its
+  // real length when it's done or an average one when not (3 rounds about 11
+  // minutes, 5 rounds about 18), plus about 15 minutes of walkouts and the
+  // decision read. A book's later start time for a fight (the main card) wins
+  // when it's later. The analyzer pushes the rest back when a fight runs late.
+  const stored = [raw['upcoming_ufc_card'], raw['last_completed_ufc_card']].find(c => { const k = toCard(c as StoredCard); return k && k.key === card.key && k.date === card.date; }) as StoredCard | undefined;
+  const starts = raw[FIGHT_STARTS] as FightStarts | undefined;
+  const cs = raw[CARD_START] as { date?: string; at?: number } | undefined;
+  const bell = cs?.date === card.date && Number.isFinite(cs.at) ? Number(cs.at) : stored ? cardFirstBell(stored, starts)?.at ?? null : null;
+  if (bell != null) {
+    let t = bell;
+    bouts.forEach((b, i) => {
+      let booked: number | null = null;
+      for (const f of [b.f1, b.f2]) for (const v of Object.values(starts?.[fnNormName(f)] || {})) {
+        if (v && v.at > bell && v.at < bell + 12 * 3_600_000 && (booked == null || v.at < booked)) booked = v.at;
+      }
+      b.eta = Math.max(t, booked ?? t);
+      const ft = b.done ? idx.get(`${norm[i][0]}|FightTime`) ?? idx.get(`${norm[i][1]}|FightTime`) : undefined;
+      t = b.eta + ((ft != null && ft > 0 && ft <= 25 ? ft : b.rounds === 5 ? 18 : 11) + 15) * 60_000;
+    });
+  }
+
   // Live slips first, then cashed, busted, void; bigger stakes first within each.
   const ORDER: Record<FnSlip['state'], number> = { alive: 0, open: 1, cashed: 2, dead: 3, void: 4 };
   slips.sort((a, b) => ORDER[a.state] - ORDER[b.state] || (b.stake ?? 0) - (a.stake ?? 0));
@@ -302,5 +449,6 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     v: 1, at: now, event: card.event, key: card.key, date: card.date, ts: card.ts,
     live: card.ts <= now && now < card.ts + LIVE_AFTER_MS,
     bouts, off, slips, fights: bouts.length, done, next: nextBout ? nextBout.no : null, money,
+    timeline, ...(recap ? { recap } : {}),
   };
 }
