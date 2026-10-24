@@ -1540,6 +1540,7 @@ function updateSourceToggleUI(): void {
     const enabled = !!sourceVisibility[key];
     btn.classList.toggle('active', enabled);
   });
+  syncBookPills(); // GLOW-UP 576
 }
 
 let sourceButtonsExpanded = false;
@@ -31237,6 +31238,7 @@ function _renderFightersImpl(): void {
   updateViewTabCounts();
   container.innerHTML = '';
   applyBpChrome();
+  syncPropRadar(); // GLOW-UP 576
   if (currentView === 'bestpicks') { bestPicksRenderSeq++; void renderBestPicks(container, bestPicksRenderSeq).then(() => restoreViewScroll(container, viewSeq)); return; }
   if (currentView === 'parlaylab') { renderParlayLab(container); restoreViewScroll(container, viewSeq); return; }
   if (currentView === 'calibration') { void renderCalibrationPanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
@@ -43507,8 +43509,9 @@ function initUpdateWatch(): void {
 // moves. The panels are MOVED into the drawer, not rebuilt: every renderer still
 // finds them by id and keeps its own state. Each chip reads its summary from its
 // panel's text and hides whenever its panel would be hidden (a view, bp-focus).
-type StatusPane = 'slate' | 'learn' | 'moves' | 'pos';
+type StatusPane = 'radar' | 'slate' | 'learn' | 'moves' | 'pos';
 const STATUS_PANES: Array<{ id: StatusPane; el: string; label: string }> = [
+  { id: 'radar', el: 'propRadar', label: 'PROP RADAR' }, // 576
   { id: 'slate', el: 'slateStatusBanner', label: 'SLATE' },
   { id: 'learn', el: 'learningDiagnosticsWidget', label: 'LEARNING' },
   { id: 'moves', el: 'lineMovementSummary', label: 'LINE MOVERS' },
@@ -43519,6 +43522,10 @@ let _statusPaintQueued = false;
 
 function statusChipText(id: StatusPane): { v: string; tone: string } {
   const txt = (sel: string): string => (document.querySelector<HTMLElement>(sel)?.textContent || '').replace(/\s+/g, ' ').trim();
+  if (id === 'radar') {
+    const { leans, strong } = _radarCounts;
+    return { v: leans ? `${leans} lean${leans === 1 ? '' : 's'} · ${strong} at ${RADAR_CUT}+` : 'lines, no leans yet', tone: '' };
+  }
   if (id === 'slate') {
     const qa = document.getElementById('qaPanel');
     if (qa && qa.style.display !== 'none' && qa.childElementCount > 0) {
@@ -43573,6 +43580,7 @@ function openStatusPane(id: StatusPane | null): boolean {
   const drawer = document.getElementById('statusDrawer');
   if (!dock || !drawer) return false;
   _statusOpen = id && id !== _statusOpen ? id : null;
+  if (_statusOpen === 'radar') renderPropRadar(); // 576: built on open, so a closed radar costs the board nothing
   dock.dataset['open'] = _statusOpen || '';
   drawer.hidden = !_statusOpen;
   if (_statusOpen) drawer.scrollTop = 0;
@@ -43587,6 +43595,17 @@ function openStatusPane(id: StatusPane | null): boolean {
 function initStatusDock(): void {
   const first = document.getElementById('slateStatusBanner');
   if (!first?.parentElement || document.getElementById('statusDock')) return;
+  // 576 — the Prop Radar has no panel of its own on the page; it is made here
+  // and moved into its pane with the others.
+  const radar = document.createElement('div');
+  radar.id = 'propRadar';
+  radar.className = 'prop-radar';
+  radar.style.display = 'none';
+  first.parentElement.insertBefore(radar, first);
+  radar.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rn]');
+    if (b) openFightOnTab(b.dataset['rn'] || '', b.dataset['rt'] || '');
+  });
   const dock = document.createElement('div');
   dock.id = 'statusDock';
   dock.className = 'status-dock';
@@ -43613,6 +43632,181 @@ function initStatusDock(): void {
   }, true);
   document.querySelectorAll<HTMLElement>('.tab-btn[data-view]').forEach(b => b.addEventListener('click', () => openStatusPane(null)));
   queueStatusPaint();
+}
+
+// ── GLOW-UP 576 · Prop Radar ──────────────────────────────────────────────
+// The whole card against every prop on one screen: a row per fighter, a cell
+// per stat, each holding the model's side (▲ over, ▼ under) and its confidence,
+// gold from 72 (the cutoff above which leans have hit ~61%). It opens from the
+// status strip like the other panels. A cell opens that fight on that stat's
+// tab; a name opens it on LEANS. Same leans and lines the fight panels show.
+const RADAR_COLS: Array<{ key: FvlStat; label: string; full: string; tab: string; clock: boolean }> = [
+  { key: 'fp', label: 'FP', full: 'FP', tab: 'fp', clock: false },
+  { key: 'ss', label: 'SS', full: 'SS', tab: 'ss', clock: false },
+  { key: 'ss_r1', label: 'R1', full: 'R1 SS', tab: 'ss', clock: false },
+  { key: 'td', label: 'TD', full: 'TD', tab: 'td', clock: false },
+  { key: 'ctrl', label: 'CTRL', full: 'CTRL', tab: 'ctrl', clock: true },
+  { key: 'ft', label: 'FT', full: 'FT', tab: 'ft', clock: true },
+  { key: 'kd', label: 'KD', full: 'KD', tab: 'kd', clock: false },
+];
+const RADAR_CUT = WIN_CELL_CUT;
+const RADAR_HOT = 80;
+let _radarCounts = { leans: 0, strong: 0 };
+/** "fighter|stat|dir" for every leg you hold on this card, read when the radar opens. */
+let _radarHeld = new Set<string>();
+const radarKey = (name: string, stat: string, dir: string): string =>
+  `${(normalizeName(name) || name).toLowerCase()}|${stat}|${dir.toLowerCase()}`;
+
+/** The line the board shows for a prop: the active book's, else the next book in
+ *  the same order, skipping books hidden from the board. */
+function boardLineFor(f: AnalyzerFighter, stat: LeanSource): { line: number; book: SourcePlatformKey } | null {
+  const entries = getSourceLineEntries(f, stat).filter(e => sourceVisibility[OPEN_PLAT_TOKEN[e.platform] as BookKey]);
+  for (const p of getSourcePlatformPriority(stat)) {
+    const e = entries.find(x => x.platform === p);
+    if (e) return { line: e.value, book: p };
+  }
+  return entries[0] ? { line: entries[0].value, book: entries[0].platform } : null;
+}
+
+type RadarCell = { dir: 'over' | 'under' | null; conf: number; line: number | null; book: SourcePlatformKey | null; why: string };
+/** null when the prop has neither a line nor a lean. `why` is set when no book takes the side. */
+function radarCell(f: AnalyzerFighter, stat: FvlStat): RadarCell | null {
+  const lean = leanForStat(f, stat);
+  const dir = lean && (lean.lean === 'over' || lean.lean === 'under') ? lean.lean : null;
+  const at = boardLineFor(f, stat);
+  if (!dir && !at) return null;
+  const why = !dir ? ''
+    : stat === 'kd' && f.kd_under_available !== true ? 'PrizePicks posts it More-only, so it is display-only'
+    : leanBestBook(f, stat, dir).book == null ? 'no book takes this side' : '';
+  return { dir, conf: dir ? Math.round(lean?.conf || 0) : 0, line: at?.line ?? null, book: at?.book ?? null, why };
+}
+
+function radarFighters(): AnalyzerFighter[] {
+  return applySourceVisibilityFilter(allFighters.filter(f => !isCancelledFighter(f.name)));
+}
+
+/** Board renders call this: the chip's counts, and the radar itself when it is open. */
+function syncPropRadar(): void {
+  const el = document.getElementById('propRadar');
+  if (!el) return;
+  let leans = 0, strong = 0, cells = 0;
+  if (currentView === 'all' || currentView === 'over' || currentView === 'under') {
+    for (const f of radarFighters()) {
+      for (const c of RADAR_COLS) {
+        const cell = radarCell(f, c.key);
+        if (!cell) continue;
+        cells++;
+        if (!cell.dir || cell.why) continue;
+        leans++;
+        if (cell.conf >= RADAR_CUT) strong++;
+      }
+    }
+  }
+  _radarCounts = { leans, strong };
+  const want = cells ? '' : 'none';
+  if (el.style.display !== want) el.style.display = want;
+  if (cells && _statusOpen === 'radar') requestAnimationFrame(() => renderPropRadar(false));
+  queueStatusPaint();
+}
+
+function renderPropRadar(readHeld = true): void {
+  const el = document.getElementById('propRadar');
+  if (!el) return;
+  const esc = (x: string): string => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+  const fights = buildFights(orderFightersByCard(radarFighters()))
+    .map(fp => [fp.fighterA, fp.fighterB]
+      .filter((x): x is AnalyzerFighter => !!x)
+      .map(f => ({ f, cells: RADAR_COLS.map(c => radarCell(f, c.key)) })))
+    .filter(rows => rows.some(r => r.cells.some(Boolean)));
+  // A stat no fighter on the card has a line or a lean for takes no column.
+  const used = RADAR_COLS.map((_, i) => fights.some(rows => rows.some(r => r.cells[i])));
+  const cols = RADAR_COLS.filter((_, i) => used[i]);
+  const cellHtml = (f: AnalyzerFighter, c: typeof RADAR_COLS[number], cell: RadarCell | null): string => {
+    if (!cell) return '<span class="pr-cell pr-empty" aria-hidden="true"></span>';
+    const who = esc(prettyName(f.name));
+    const line = cell.line != null ? fvlFmt(cell.line, c.clock) : '';
+    const at = line ? ` ${line}${cell.book ? ` (${BP_SLATE_BOOK_ABBR[cell.book] || ''})` : ''}` : '';
+    const attrs = `data-rn="${esc(f.name)}" data-rt="${c.tab}"`;
+    if (!cell.dir) return `<button type="button" class="pr-cell pr-none" ${attrs} title="${who} · ${c.full}${at} · no lean. Tap to open the fight on ${c.tab.toUpperCase()}"><b>·</b><small>${line}</small></button>`;
+    const held = _radarHeld.has(radarKey(f.name, c.key, cell.dir));
+    const tier = cell.conf >= RADAR_HOT ? ' pr-hi pr-hot' : cell.conf >= RADAR_CUT ? ' pr-hi' : '';
+    const tip = `${who} · ${c.full} ${cell.dir.toUpperCase()}${at} · confidence ${cell.conf}${cell.why ? ` · ${cell.why}` : ''}${held ? ' · you hold this' : ''}. Tap to open the fight on ${c.tab.toUpperCase()}`;
+    return `<button type="button" class="pr-cell ${cell.dir}${tier}${cell.why ? ' pr-np' : ''}${held ? ' pr-held' : ''}" ${attrs} title="${tip}"><b><i>${cell.dir === 'over' ? '▲' : '▼'}</i>${cell.conf}</b><small>${line}</small></button>`;
+  };
+  const nameHtml = (f: AnalyzerFighter): string => {
+    const parts = prettyName(f.name).split(/\s+/);
+    const last = displaySurname(prettyName(f.name));
+    const firstPart = parts.slice(0, Math.max(0, parts.length - last.split(/\s+/).length)).join(' ');
+    return `<button type="button" class="pr-name" data-rn="${esc(f.name)}" data-rt="leans" title="Open ${esc(prettyName(f.name))}'s fight on LEANS">${firstPart ? `<span class="pr-first">${esc(firstPart)} </span>` : ''}<b>${esc(last)}</b></button>`;
+  };
+  el.innerHTML = `<div class="pr-head"><span class="pr-k">PROP RADAR</span><span class="pr-legend"><b class="over">▲</b> over · <b class="under">▼</b> under · the number is the model's confidence · <b class="pr-g">gold</b> ${RADAR_CUT}+ · dashed: no book takes it · <b class="pr-g">●</b> you hold it · tap a cell to open that fight on that stat</span></div>`
+    + (fights.length
+      ? `<div class="pr-grid" role="table" aria-label="Prop Radar" style="--pr-cols:${cols.length}">`
+        + `<div class="pr-row pr-colhead" role="row"><span class="pr-ch pr-ch-name" role="columnheader">FIGHTER</span>${cols.map(c => `<span class="pr-ch" role="columnheader">${c.label}</span>`).join('')}</div>`
+        + fights.map(rows => `<div class="pr-fight">${rows.map(r => `<div class="pr-row" role="row">${nameHtml(r.f)}${RADAR_COLS.map((c, i) => used[i] ? cellHtml(r.f, c, r.cells[i]) : '').join('')}</div>`).join('')}</div>`).join('')
+        + '</div>'
+      : '<div class="pr-none-msg">No lines or leans on the card yet.</div>');
+  // The legs you hold: read on each open, painted again if they changed.
+  if (!readHeld) return;
+  void readHeldLegs().then((legs) => {
+    const next = new Set(legs.map(l => radarKey(l.name, l.stat, l.dir)));
+    const same = next.size === _radarHeld.size && [...next].every(k => _radarHeld.has(k));
+    _radarHeld = next;
+    if (!same && _statusOpen === 'radar') renderPropRadar(false);
+  });
+}
+
+/** Opens a fighter's fight on one of its tabs (Prop Radar cells, quick view rows). */
+function openFightOnTab(name: string, tab: string): void {
+  if (!name) return;
+  if (tab && tab !== _fightTab && FIGHT_TABS.some(([k]) => k === tab)) {
+    _fightTab = tab;
+    try { localStorage.setItem(FIGHT_TAB_KEY, tab); } catch { /* private mode */ }
+    for (const p of boardFightPairs()) if (p.classList.contains('fp-open')) applyFightTab(p);
+  }
+  jumpToFighterCard(name);
+}
+
+type HeldLeg = { name: string; stat: string; dir: string; leg: string; parlay: number; stake: number | null };
+/** The legs you placed on this card, straight (parlay 0) and inside parlays (the
+ *  slip's leg count); voided slips left out. `leg` reads like the ledgers. */
+async function readHeldLegs(): Promise<HeldLeg[]> {
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_PARLAY_PLACED_KEY]);
+    const ev = bestPicksEventKey();
+    const forEvent = (k: string): unknown => {
+      const raw = payload[k];
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>)[ev] : undefined;
+    };
+    const legText = (stat: string, statLabel: string | undefined, dir: string, line: number | null | undefined, book: string | undefined): string => {
+      const what = outcomeKind(stat)
+        ? `${String(dir).toUpperCase() === 'OVER' ? 'YES' : 'NO'} ${shownOutcomeLabel(stat, String(statLabel || outcomeLabel(stat, null)))}`
+        : `${statLabel || stat.toUpperCase()} ${String(dir || '').toUpperCase()} ${line ?? ''}`.trim();
+      return `${what}${book ? ` · ${book}` : ''}`;
+    };
+    const num = (v: unknown): number | null => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+    const out: HeldLeg[] = [];
+    const straight = forEvent(STORAGE_BEST_PICKS_PLACED_KEY);
+    if (straight && typeof straight === 'object') {
+      for (const r of Object.values(straight as Record<string, BestPicksPlacedRecord>)) {
+        if (!r || typeof r !== 'object' || !r.name) continue;
+        const stat = String(r.source || '');
+        out.push({ name: r.name, stat, dir: String(r.dir || ''), leg: legText(stat, r.statLabel, r.dir, r.line, r.bookLabel), parlay: 0, stake: num(r.stake) });
+      }
+    }
+    const slips = forEvent(STORAGE_PARLAY_PLACED_KEY);
+    if (Array.isArray(slips)) {
+      for (const p of slips as PlacedParlay[]) {
+        if (!p || !Array.isArray(p.legs) || p.voidedAt) continue;
+        for (const l of p.legs) {
+          if (!l?.fighter) continue;
+          const stat = String(l.stat || '');
+          out.push({ name: l.fighter, stat, dir: String(l.dir || ''), leg: legText(stat, l.statLabel, l.dir, l.line, l.bookLabel), parlay: p.legs.length, stake: num(p.stake) });
+        }
+      }
+    }
+    return out;
+  } catch { return []; }
 }
 
 // What's due: one light in the top bar for what needs doing now: a Slate check
@@ -43699,6 +43893,324 @@ function initDueLight(): void {
   setInterval(() => { if (document.visibilityState === 'visible') void paintDueLight(); }, 60_000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') queueDuePaint(); });
   void paintDueLight();
+}
+
+// ── GLOW-UP 576 · quick view ──────────────────────────────────────────────
+// Hold a fighter's row (the board, Best Picks, Parlay Lab) for half a second and
+// a card opens over it: his lean, each prop's line against his last five fights,
+// and what you already hold on him. The row itself does not open. A prop row in
+// the card opens the fight on that stat; OPEN FIGHT opens it on your tab. Tap
+// outside, ✕ or Esc closes it.
+const QV_HOLD_MS = 480;
+const QV_SLOP_PX = 8;
+const QV_ROWS = '.fighter-row .fighter-main, .best-pick-row[data-jump], .parlay-leg-row[data-fighter]';
+const QV_SKIP = 'button, a, input, select, textarea, label, [contenteditable], .fighter-detail';
+let _qvSwallowUntil = 0;
+let _qvName = '';
+
+function quickViewFighter(name: string): AnalyzerFighter | null {
+  return allFighters.find(f => f.name === name) || _fighterByNorm?.get((normalizeName(name) || name).toLowerCase()) || null;
+}
+
+function quickViewHtml(f: AnalyzerFighter): string {
+  const esc = (x: string): string => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+  const opp = findOpponentFromUpcomingCard(f.name);
+  const sub = [opp ? `vs ${prettyName(opp)}` : '', f.db?.loaded && f.db.record && f.db.record !== '—' ? f.db.record : '', f.db?.loaded ? f.db.style : ''].filter(Boolean).join(' · ');
+  const el = getEffectiveLean(f);
+  const dir = el.lean === 'over' || el.lean === 'under' ? el.lean : null;
+  const mainAt = dir ? boardLineFor(f, el._source) : null;
+  const mainClock = el._source === 'ft' || el._source === 'ctrl';
+  const lean = dir
+    ? `<div class="qv-lean ${dir}" title="The board's lean for ${esc(prettyName(f.name))}. ${displayedConfFor(f, el)}% is how often leans like it have hit; the model's own confidence is ${Math.round(el.conf || 0)}."><b>${dir === 'over' ? '▲ OVER' : '▼ UNDER'}</b><span>${EFFECTIVE_LEAN_STAT_LABEL[el._source] || el._source.toUpperCase()}${mainAt ? ` ${fvlFmt(mainAt.line, mainClock)}` : ''}</span><em>${displayedConfFor(f, el)}%</em></div>`
+    : '<div class="qv-lean none"><span>No lean on the board for him yet</span></div>';
+  const rows = FVL_STATS.map((s) => {
+    const sl = fvlLeanFor(f, s.key);
+    const d = sl && (sl.lean === 'over' || sl.lean === 'under') ? sl.lean : null;
+    const at = boardLineFor(f, s.key);
+    if (!d && !at) return '';
+    const conf = d ? Math.round(sl?.conf || 0) : 0;
+    const pts = at ? fvlPoints(f, s.key, at.book) : [];
+    const overs = at ? pts.filter(p => p.v > at.line).length : 0;
+    // FP to the whole point so five fit across a phone; the colour and the
+    // hover keep the exact number against the line.
+    const shown = (v: number): string => (!s.clock && Math.abs(v) >= 10 ? String(Math.round(v)) : fvlFmt(v, s.clock));
+    const l5 = !at ? '' : pts.length
+      ? pts.map(p => `<em class="${p.v > at.line ? 'over' : p.v < at.line ? 'under' : 'push'}" title="${fvlFightTip(p, at.line, s.clock, s.label)}">${shown(p.v)}</em>`).join('')
+      : '<span class="qv-nolog">no fights logged</span>';
+    const tab = s.key === 'ss_r1' ? 'ss' : s.key;
+    return `<button type="button" class="qv-row" data-qt="${tab}" title="Open the fight on ${tab.toUpperCase()}">`
+      + `<span class="qv-k">${s.key === 'ss_r1' ? 'R1<i> SS</i>' : s.label}</span>`
+      + `<span class="qv-line">${at ? `${fvlFmt(at.line, s.clock)}<i>${BP_SLATE_BOOK_ABBR[at.book] || ''}</i>` : '—'}</span>`
+      + `<span class="qv-dir ${d || 'none'}${d && conf >= RADAR_CUT ? ' hi' : ''}">${d ? `<i>${d === 'over' ? '▲' : '▼'}</i>${conf}` : '·'}</span>`
+      + `<span class="qv-l5">${l5}</span>`
+      + `<span class="qv-hits">${at && pts.length ? `${overs}/${pts.length}` : ''}</span></button>`;
+  }).join('');
+  return `<div class="qv-head"><div class="qv-id"><b class="qv-name">${esc(prettyName(f.name))}</b>${sub ? `<span class="qv-sub">${esc(sub)}</span>` : ''}</div><button type="button" class="qv-x" aria-label="Close">✕</button></div>`
+    + lean
+    + (rows
+      ? `<div class="qv-cap"><span>PROP</span><span>LINE</span><span>LEAN</span><span>LAST 5, OLDEST → NEWEST</span><span>OVER</span></div><div class="qv-stats">${rows}</div>`
+      : '<div class="qv-muted">No lines posted for him yet.</div>')
+    + '<div class="qv-bets"><div class="qv-sec">YOUR BETS</div><div class="qv-muted">Checking…</div></div>'
+    + '<div class="qv-foot"><button type="button" class="qv-open" data-qt="">OPEN FIGHT ›</button></div>';
+}
+
+function closeQuickView(): void {
+  const qv = document.getElementById('quickView');
+  if (qv && !qv.hidden) qv.hidden = true;
+  _qvName = '';
+}
+
+function openQuickView(name: string, row: HTMLElement, x: number): void {
+  const qv = document.getElementById('quickView');
+  const f = quickViewFighter(name);
+  if (!qv || !f) return;
+  _qvName = f.name;
+  qv.innerHTML = quickViewHtml(f);
+  qv.hidden = false;
+  if (!document.documentElement.classList.contains('is-phone-web')) {
+    // Beside the row: under it when there is room, else over it.
+    const r = row.getBoundingClientRect();
+    const w = qv.offsetWidth, h = qv.offsetHeight;
+    const left = Math.max(12, Math.min(window.innerWidth - w - 12, x - w / 2));
+    const below = r.bottom + 8;
+    const top = below + h <= window.innerHeight - 12 ? below : Math.max(12, r.top - h - 8);
+    qv.style.left = `${Math.round(left)}px`;
+    qv.style.top = `${Math.round(top)}px`;
+  }
+  const norm = (normalizeName(f.name) || f.name).toLowerCase();
+  void readHeldLegs().then((legs) => {
+    if (_qvName !== f.name) return;
+    const box = qv.querySelector<HTMLElement>('.qv-bets');
+    if (!box) return;
+    // One line per bet you made on him; the same leg in three parlays is one line.
+    const byLeg = new Map<string, { straight: Array<number | null>; parlays: number }>();
+    for (const l of legs) {
+      if ((normalizeName(l.name) || l.name).toLowerCase() !== norm) continue;
+      const g = byLeg.get(l.leg) || { straight: [], parlays: 0 };
+      if (l.parlay) g.parlays++; else g.straight.push(l.stake);
+      byLeg.set(l.leg, g);
+    }
+    const esc = (x: string): string => x.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+    box.innerHTML = '<div class="qv-sec">YOUR BETS</div>' + (byLeg.size
+      ? [...byLeg].map(([leg, g]) => {
+        const how = [
+          ...g.straight.map(st => `straight${st != null ? ` $${st}` : ''}`),
+          g.parlays ? `in ${g.parlays === 1 ? 'a parlay' : `${g.parlays} parlays`}` : '',
+        ].filter(Boolean).join(' · ');
+        return `<div class="qv-bet"><b>${esc(leg)}</b><span>${esc(how)}</span></div>`;
+      }).join('')
+      : '<div class="qv-muted">None on him this card.</div>');
+  });
+}
+
+function initQuickView(): void {
+  if (document.getElementById('quickView')) return;
+  const qv = document.createElement('div');
+  qv.id = 'quickView';
+  qv.className = 'quick-view';
+  qv.setAttribute('role', 'dialog');
+  qv.setAttribute('aria-label', 'Quick view');
+  qv.hidden = true;
+  document.body.appendChild(qv);
+  qv.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('.qv-x')) { closeQuickView(); return; }
+    const go = t.closest<HTMLElement>('[data-qt]');
+    if (!go) return;
+    const name = _qvName, tab = go.dataset['qt'] || '';
+    closeQuickView();
+    if (tab) openFightOnTab(name, tab);
+    else jumpToFighterCard(name);
+  });
+  let timer = 0, sx = 0, sy = 0, fired = false, dismissing = false;
+  const cancel = (): void => { if (timer) { clearTimeout(timer); timer = 0; } };
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target as HTMLElement;
+    cancel();
+    fired = false;
+    // A tap outside only closes the card; it doesn't also open what was under it.
+    dismissing = !qv.hidden && !qv.contains(t);
+    if (dismissing) { closeQuickView(); _qvSwallowUntil = Date.now() + 10_000; }
+    if (e.button !== 0 || !e.isPrimary) return;
+    const row = t.closest<HTMLElement>(QV_ROWS);
+    if (!row || t.closest(QV_SKIP)) return;
+    const name = row.closest<HTMLElement>('.fighter-row')?.dataset['name'] || row.dataset['jump'] || row.dataset['fighter'] || '';
+    if (!name) return;
+    sx = e.clientX; sy = e.clientY;
+    timer = window.setTimeout(() => {
+      timer = 0;
+      fired = true;
+      _qvSwallowUntil = Date.now() + 10_000; // until the finger or button comes up
+      openQuickView(name, row, sx);
+      try { navigator.vibrate?.(8); } catch { /* no vibration */ }
+    }, QV_HOLD_MS);
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > QV_SLOP_PX) cancel();
+  }, { passive: true });
+  const release = (e: PointerEvent): void => {
+    cancel();
+    // A scroll that began as a dismissing touch sends no click to swallow.
+    if (fired || (dismissing && e.type === 'pointerup')) _qvSwallowUntil = Date.now() + 450;
+    else if (dismissing) _qvSwallowUntil = 0;
+    fired = dismissing = false;
+  };
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
+  // The click that ends a hold must not also open the row (window: ahead of every
+  // document listener).
+  window.addEventListener('click', (e) => {
+    if (Date.now() >= _qvSwallowUntil) return;
+    _qvSwallowUntil = 0;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  document.addEventListener('contextmenu', (e) => { if (timer || Date.now() < _qvSwallowUntil) e.preventDefault(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !qv.hidden) closeQuickView(); });
+}
+
+// ── GLOW-UP 576 · one book control ────────────────────────────────────────
+// The book pills chose which book leads the board, and a second control
+// (Sources n/5, folded away on the phone) hid books from it. Now each pill has a
+// ⋯ menu that does both: make it the active book, hide it from the board, show
+// only it, or show every book. A hidden pill stays in the row, dimmed and marked
+// HIDDEN; tapping it brings it back as the active book. One book always stays on.
+type BookKey = 'p6' | 'ud' | 'pp' | 'betr' | 'dk';
+const PILL_BOOK: Record<string, BookKey> = { pick6: 'p6', underdog: 'ud', prizepicks: 'pp', betr: 'betr', draftkings_sportsbook: 'dk' };
+const PILL_ORDER = ['pick6', 'underdog', 'prizepicks', 'draftkings_sportsbook', 'betr'];
+
+function pillName(platform: string): string {
+  return document.querySelector(`.platform-pill[data-platform="${platform}"] > span`)?.textContent?.trim() || LEAN_BOOK_LABEL[platform] || platform;
+}
+
+/** Pills mirror the board's hidden books (called from updateSourceToggleUI). */
+function syncBookPills(): void {
+  document.querySelectorAll<HTMLElement>('.platform-pill[data-platform]').forEach((p) => {
+    const key = PILL_BOOK[p.dataset['platform'] || ''];
+    if (!key) return;
+    const off = !sourceVisibility[key];
+    if (p.classList.contains('pill-off') !== off) p.classList.toggle('pill-off', off);
+  });
+}
+
+function afterBookChange(): void {
+  updateSourceToggleUI();
+  updateSourceRowVisibility(true);
+  renderFighters();
+}
+
+/** The active book left the board: the first visible book with lines leads it. */
+function leadWithVisibleBook(): void {
+  if (sourceVisibility[PILL_BOOK[currentPlatform]]) return;
+  const has = (p: string): boolean => !!document.querySelector(`.platform-pill[data-platform="${p}"]`)?.classList.contains('active');
+  const next = PILL_ORDER.find(p => sourceVisibility[PILL_BOOK[p]] && has(p)) || PILL_ORDER.find(p => sourceVisibility[PILL_BOOK[p]]);
+  if (next) setActivePlatform(next);
+}
+
+/** False when it would hide the last book on the board. */
+function setSourceVisible(key: BookKey, on: boolean): boolean {
+  if (sourceVisibility[key] === on) return true;
+  if (!on && !(Object.keys(sourceVisibility) as BookKey[]).some(k => k !== key && sourceVisibility[k])) return false;
+  sourceVisibility[key] = on;
+  leadWithVisibleBook();
+  afterBookChange();
+  return true;
+}
+
+function closeBookMenu(): void {
+  const m = document.getElementById('bookMenu');
+  if (!m || m.hidden) return;
+  m.hidden = true;
+  document.querySelectorAll('.pill-more[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+}
+
+function openBookMenu(pill: HTMLElement, btn: HTMLElement): void {
+  const menu = document.getElementById('bookMenu');
+  const plat = pill.dataset['platform'] || '';
+  const key = PILL_BOOK[plat];
+  if (!menu || !key) return;
+  if (!menu.hidden && menu.dataset['for'] === plat) { closeBookMenu(); return; }
+  closeBookMenu();
+  const name = pillName(plat);
+  const on = sourceVisibility[key];
+  const shown = (Object.keys(sourceVisibility) as BookKey[]).filter(k => sourceVisibility[k]).length;
+  const last = on && shown === 1;
+  const item = (act: string, label: string, sub: string, disabled = false): string =>
+    `<button type="button" class="bm-item" role="menuitem" data-bm="${act}"${disabled ? ' disabled' : ''}><b>${label}</b><span>${sub}</span></button>`;
+  menu.dataset['for'] = plat;
+  menu.innerHTML = `<div class="bm-head">${name.replace(/</g, '&lt;')}</div>`
+    + (on && plat !== currentPlatform ? item('lead', 'Make it the active book', 'its lines lead the board and the line history panels') : '')
+    + (on ? item('hide', 'Hide on the board', last ? 'one book always stays on the board' : 'its lines and fighters leave the board until you show it', last)
+      : item('show', 'Show on the board', 'and make it the active book'))
+    + item('only', `Show only ${name.replace(/</g, '&lt;')}`, 'every other book leaves the board', on && shown === 1)
+    + (shown < 5 ? item('all', 'Show all books', `${5 - shown} hidden now`) : '');
+  menu.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect();
+  const w = menu.offsetWidth;
+  menu.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)))}px`;
+  menu.style.top = `${Math.round(r.bottom + 6)}px`;
+}
+
+function initBookControl(): void {
+  const row = document.querySelector<HTMLElement>('.platform-pills-row');
+  if (!row || document.getElementById('bookMenu')) return;
+  row.querySelectorAll<HTMLElement>('.platform-pill[data-platform]').forEach((p) => {
+    const name = pillName(p.dataset['platform'] || '');
+    const tag = document.createElement('span');
+    tag.className = 'pill-hidden-tag';
+    tag.textContent = 'HIDDEN';
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'pill-more';
+    more.textContent = '⋯';
+    more.title = `${name}: active book, show or hide on the board`;
+    more.setAttribute('aria-label', `${name} options`);
+    more.setAttribute('aria-haspopup', 'menu');
+    more.setAttribute('aria-expanded', 'false');
+    more.addEventListener('click', (e) => { e.stopPropagation(); openBookMenu(p, more); });
+    p.append(tag, more);
+  });
+  // A hidden pill comes back when tapped; its own handler then makes it active.
+  row.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const pill = t.closest<HTMLElement>('.platform-pill.pill-off');
+    if (!pill || t.closest('.pill-more')) return;
+    const key = PILL_BOOK[pill.dataset['platform'] || ''];
+    if (key) { sourceVisibility[key] = true; updateSourceToggleUI(); updateSourceRowVisibility(true); }
+  }, true);
+  const menu = document.createElement('div');
+  menu.id = 'bookMenu';
+  menu.className = 'book-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  document.body.appendChild(menu);
+  menu.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('.bm-item');
+    const plat = menu.dataset['for'] || '';
+    const key = PILL_BOOK[plat];
+    if (!b || b.disabled || !key) return;
+    const act = b.dataset['bm'];
+    closeBookMenu();
+    if (act === 'lead') setActivePlatform(plat);
+    else if (act === 'hide') setSourceVisible(key, false);
+    else if (act === 'show') { sourceVisibility[key] = true; setActivePlatform(plat); afterBookChange(); }
+    else if (act === 'only') {
+      for (const k of Object.keys(sourceVisibility) as BookKey[]) sourceVisibility[k] = k === key;
+      if (currentPlatform !== plat) setActivePlatform(plat);
+      afterBookChange();
+    } else if (act === 'all') {
+      for (const k of Object.keys(sourceVisibility) as BookKey[]) sourceVisibility[k] = true;
+      afterBookChange();
+    }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target as HTMLElement;
+    if (!menu.hidden && !menu.contains(t) && !t.closest('.pill-more')) closeBookMenu();
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBookMenu(); });
+  window.addEventListener('scroll', closeBookMenu, { passive: true });
+  syncBookPills();
 }
 
 // ── UI INIT ───────────────────────────────────────────────────────────────
@@ -43815,6 +44327,9 @@ function initAnalyzerCore(): void {
   // GLOW-UP 574 — status strip over the board, What's due light in the top bar.
   initStatusDock();
   initDueLight();
+  // GLOW-UP 576 — hold a row for the quick view; the book pills' ⋯ menu.
+  initQuickView();
+  initBookControl();
   // GLOW-UP 552c — Card week; 556f — its autopilot, and the phone asks the laptop to run it.
   document.getElementById('cardWeekBtn')?.addEventListener('click', () => { void openCardWeek(); });
   document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => {
@@ -44208,6 +44723,10 @@ function initAnalyzerCore(): void {
     ];
     const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
     for (const [id, icon, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon, label, meta: 'ACTION', words, run: clickId(id) });
+    // 576 — the Prop Radar, while its chip shows (the board, with lines posted).
+    if (document.querySelector<HTMLElement>('.ss-chip[data-pane="radar"]')?.hidden === false) {
+      out.push({ key: 'a:radar', icon: '📡', label: 'Prop Radar', meta: 'ACTION', words: 'every prop grid leans card overview', run: () => { if (_statusOpen !== 'radar') openStatusPane('radar'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    }
     for (const [id, label, view] of PALETTE_SECTIONS) {
       out.push({ key: `s:${id}`, icon: '§', label, meta: view === 'mybets' ? 'MY BETS' : view === 'calibration' ? 'CALIBRATION' : 'ARCHIVE', words: `${id} ${DATA_SECTION_LABELS[id] || ''}`, run: () => goToSection(view, id) });
     }
