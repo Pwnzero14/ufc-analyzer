@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '591', date: '2026-10-24', title: 'Predicted R1 strike and takedown lines fit 5-round fights better',
+    text: 'Retested on the last 10 cards through UFC 333. Predicted R1 strike lines in 5-round fights ran about 1.3 low and now sit on the books (miss 2.8 -> 2.3). Predicted takedown lines in 5-round fights ran high and now take 0.8x (miss 0.59 -> 0.36). Full-fight strike lines are unchanged: a bigger 5-round bump made the other fights worse. Run Generate Predictions to see it.',
+    where: 'Archive > Prop Line Predictions',
+  },
+  {
     id: '590', date: '2026-10-24', title: 'Generate builds the next card once a card is over',
     text: 'The app keeps a card as the current one until about 4 AM the morning after, so the live settle and Fight night can finish it. Generate Predictions used to follow that and rebuild the card that just ended. Now, once UFCStats has a result for every bout, Generate builds the next card on UFCStats (no book lines needed). The rest of the app moves over the next morning as before.',
     where: 'Archive > Prop Line Predictions',

@@ -884,7 +884,12 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      chin read is off when the opponent finished under 35% of his wins. Replay on 2026 posted FT lines: 56%
 //      vs 55% overall, 5R fights 47% vs 42%, sides 164 over / 133 under (was 111 / 286).
 //      engine-diag/ft-lean-555.
-export const MODEL_VERSION = 70;
+//  v71 (2026-10-24) 5-round line shape refit after UFC 333 (pass 591). R1 SS lines lose
+//      the 0.9 five-round cut (5R bias -1.25 -> ~0) and TD lines take x0.8 in 5-round
+//      fights (5R bias +0.23 -> -0.14); each held out a card at a time on the 10 cards
+//      through UFC 333. SS keeps its 0.9: a bigger SS scale lost held out. Predicted
+//      lines only (TD / R1 SS leans compare against them where no book line exists).
+export const MODEL_VERSION = 71;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
