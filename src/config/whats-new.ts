@@ -22,7 +22,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     id: '579', date: '2026-10-24', title: 'Live tracking keeps going on early cards',
-    text: 'On a card that starts early in the day (UFC 333 in Abu Dhabi began at 10 AM ET), the laptop switched to next week\'s card as soon as UFCStats moved this one to its completed page, which stopped the 5-minute live grading after the first fights. The card that is on now stays the card until 4 AM the next morning. ⚡ Settle from UFCStats now also sends the 📺 Fight night tracker to the phone right away.',
+    text: 'On a card that starts early in the day (UFC 333 in Abu Dhabi began at 10 AM ET), the laptop switched to next week\'s card as soon as UFCStats moved this one to its completed page, which stopped the 5-minute live grading after the first fights. The card that is on now stays the card until 4 AM the next morning. ⚡ Settle from UFCStats now also sends the 📺 Fight night tracker to the phone right away. A fight nobody had lines on now counts as over once a later fight is, so NEXT moves on instead of sticking on it.',
     where: 'More menu › 📺 Fight night',
   },
   {
