@@ -13,7 +13,7 @@
 import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 import type { StoredCard } from './card-week.js';
-import { outcomeKind, gradeOutcome, shownOutcomeLabel } from './outcome-bets.js';
+import { outcomeKind, gradeOutcome, shownOutcomeLabel, voidReducedPayout } from './outcome-bets.js';
 import { LIVE_ROUNDS_KEY, liveRead } from './live-pace.js';
 import type { FnLive, LiveRoundsState } from './live-pace.js';
 import { cardFirstBell } from './card-start.js';
@@ -36,6 +36,8 @@ export interface FnLeg {
   /** 557b: an outcome bet's round set or wording (services/outcome-bets.ts). */
   pick?: string;
   outcome: FnOutcome; actual: number | null;
+  /** 587: the book voided it (a round bet whose round never started). */
+  void?: boolean;
   /** Slips holding this exact leg, and its own money when it is a straight bet. */
   slips: number; stake: number | null; payout: number | null; returned: number | null;
   /** The opponent on the bet isn't the one on the card: the original bout fell off. */
@@ -207,11 +209,12 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     }
     return null;
   };
-  const grade = (l: { fighter: string; opp: string | null; stat: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; pick?: string }, manual?: 'hit' | 'miss'): { outcome: FnOutcome; actual: number | null } => {
+  const grade = (l: { fighter: string; opp: string | null; stat: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; pick?: string }, manual?: 'hit' | 'miss'): { outcome: FnOutcome; actual: number | null; void?: boolean } => {
     // 557b: moneyline, method and round bets, the same grader the ledgers use.
     if (outcomeKind(l.stat)) {
       const who = fnNormName(l.fighter);
-      return gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line);
+      const g = gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line);
+      return { outcome: g.outcome, actual: g.actual, ...(g.void ? { void: true } : {}) };
     }
     const mine = actualOf(l.fighter, l.stat, l.book);
     if (mine == null) return { outcome: 'pending', actual: null };
@@ -251,11 +254,13 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     if (!ls.length) continue;
     const hits = ls.filter(l => l.outcome === 'hit').length;
     const missed = ls.filter(l => l.outcome === 'miss');
-    const left = ls.filter(l => l.outcome === 'pending');
-    const state: FnSlip['state'] = s.voidedAt ? 'void' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
+    // 587: a leg the book voided drops out; the slip pays on the rest.
+    const voids = ls.filter(l => l.void).length;
+    const left = ls.filter(l => l.outcome === 'pending' && !l.void);
+    const state: FnSlip['state'] = s.voidedAt || voids === ls.length ? 'void' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
     const slip: FnSlip = {
       id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,
-      stake: num(s.stake), payout: num(s.payout), returned: num(s.returned), state,
+      stake: num(s.stake), payout: voidReducedPayout(num(s.stake), num(s.payout), ls.length, voids), returned: num(s.returned), state,
       left: [...new Set(left.map(l => l.fighter))], missed: missed.map(l => l.fighter),
     };
     slips.push(slip);
@@ -328,7 +333,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     money.settled += stake; money.net += back - stake;
   };
   for (const s of slips) if (s.state !== 'void') count(s.stake, s.payout, s.returned, s.state === 'cashed' ? 'won' : s.state === 'dead' ? 'lost' : 'open');
-  for (const l of legs.values()) count(l.stake, l.payout, l.returned, l.outcome === 'hit' ? 'won' : l.outcome === 'miss' ? 'lost' : 'open');
+  for (const l of legs.values()) if (!l.void) count(l.stake, l.payout, l.returned, l.outcome === 'hit' ? 'won' : l.outcome === 'miss' ? 'lost' : 'open');
   for (const k of ['net', 'settled', 'riding', 'ridingWin'] as const) money[k] = Math.round(money[k] * 100) / 100;
 
   // 580b / 580g: each open slip's chance to cash from here, and the one leg left.
@@ -341,7 +346,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     const base = slip.stake != null && slip.stake > 0 && slip.payout != null && slip.payout > slip.stake
       ? Math.min(0.85, Math.max(0.3, Math.pow(slip.stake / slip.payout, 1 / slip.n))) : 0.56;
     let p = 1, liveLegs = 0;
-    const open = ls.filter(l => l.outcome === 'pending');
+    const open = ls.filter(l => l.outcome === 'pending' && !l.void);
     for (const l of open) {
       const lv = l.live;
       if (lv) liveLegs++;

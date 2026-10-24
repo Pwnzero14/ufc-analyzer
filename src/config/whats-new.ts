@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '587', date: '2026-10-24', title: 'Void round legs, one money total',
+    text: 'A round bet whose round never started (an earlier finish) is now voided by itself, as the book does: a slip drops that leg and settles on the rest (⊘ on the leg). Until you record what the book paid, the slip\'s return is an estimate; tap its $ chip and enter the RETURNED amount. A slip with a missed leg also counts as lost right away in the digest and ledgers, even if a leg still waits on a hand grade, so the digest and Fight night show the same money.',
+    where: 'Parlay Ledger and Fight night',
+  },
+  {
     id: '586', date: '2026-10-24', title: '5-round scorecards read',
     text: 'Round spreads on 5-round fights (main events like Yan vs Dvalishvili) now grade from the ufc.com scorecard. The reader was counting letters of the judge\'s name as extra rounds and giving up.',
   },

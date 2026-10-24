@@ -9,7 +9,7 @@ import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
-import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade } from './services/outcome-bets.js';
+import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout } from './services/outcome-bets.js';
 import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
@@ -22556,7 +22556,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // grade from the WIN / MTH / RND rows settle writes per fighter, through the
   // same gradeOutcome the fight night tracker calls. Anything else is a count
   // prop and goes to resolveVsArchive as before.
-  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss'): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string } => {
+  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss'): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string; void?: boolean } => {
     if (!outcomeKind(stat)) return resolveVsArchive(evDk, fighterRaw, propTypesFor(stat, book), line, dir);
     const fighterNorm = normalizeName(fighterRaw)?.toLowerCase() || fighterRaw.toLowerCase();
     const idx = archiveIdx();
@@ -23705,8 +23705,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const res = l.stat === 'td_most'
             ? resolveMostVsArchive(evDk, l.fighter, l.opponent, propTypesFor('td', l.book))
             : resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result);
-          return { l, outcome: res.outcome, actual: res.actual, note: 'note' in res ? res.note : undefined };
+          return { l, outcome: res.outcome, actual: res.actual, note: 'note' in res ? res.note : undefined, void: 'void' in res && !!res.void };
         });
+        // 587: a leg the book voided (its round never started) drops out of the
+        // slip, which settles on the rest at a reduced price.
+        const voidN = legs.filter(x => x.void).length;
         if (!p.voidedAt && p.sameFight?.length) {
           const byKey = new Map(legs.map(x => [legKeyOf(x.l), x.outcome]));
           for (const g of p.sameFight) {
@@ -23717,18 +23720,21 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         }
         const settledN = legs.filter(x => x.outcome !== 'pending').length;
         const hitN = legs.filter(x => x.outcome === 'hit').length;
-        const anyPending = legs.some(x => x.outcome === 'pending');
+        const anyPending = legs.some(x => x.outcome === 'pending' && !x.void);
         const anyMiss = legs.some(x => x.outcome === 'miss');
-        const isVoid = !!p.voidedAt;
+        const isVoid = !!p.voidedAt || (voidN > 0 && voidN === legs.length);
+        // 587: a missed leg settles the slip as lost, as the book does, even with
+        // a leg still to grade by hand; the fight night tracker counts it so too.
+        const done = !anyPending || anyMiss;
         // A void has no outcome. It is not a pending bet, not a win and not a
         // loss, so it must not reach the cash record or the outcome strip — the
         // whole reason this state exists rather than deleting the slip.
         if (!isVoid) {
-          if (!anyPending) { settledSlips++; if (!anyMiss) cashed++; }
-          slipOutcomes.push(anyPending ? 'pending' : anyMiss ? 'miss' : 'hit');
+          if (done) { settledSlips++; if (!anyMiss) cashed++; }
+          slipOutcomes.push(anyMiss ? 'miss' : anyPending ? 'pending' : 'hit');
         } else voidSlips++;
         // L4 — the live states. `remaining` is what still has to land.
-        const remaining = legs.filter(x => x.outcome === 'pending');
+        const remaining = legs.filter(x => x.outcome === 'pending' && !x.void);
         const remainingNames = remaining.map(x => prettyName(x.l.fighter)).join(', ');
         if (!isVoid) {
           if (!anyPending) { if (!anyMiss) evLive.cashed++; else evLive.dead++; }
@@ -23736,10 +23742,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           else if (settledN > 0) evLive.alive++;
           else evLive.open++;
         }
-        if (!isVoid && !anyPending && anyMiss) {
+        if (!isVoid && anyMiss) {
           evBust++; seasonBusts++;
           const missed = legs.filter(x => x.outcome === 'miss');
-          if (missed.length === 1) { evNear++; nearMiss++; }
+          if (missed.length === 1 && !anyPending) { evNear++; nearMiss++; }
           const stakeV = Number(p.stake);
           for (const x of missed) {
             const skk = `${String(x.l.dir || '').toUpperCase()}|${String(x.l.stat || '').toLowerCase()}`;
@@ -23780,7 +23786,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           : `<span class="plg-status hit" title="All ${legs.length} legs hit — slip cashes">✓ CASH ${hitN}/${legs.length}</span>`;
         const legRows = legs.map((x, li) => {
           const ok = outcomeKind(x.l.stat);
-          const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : '○';
+          const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : x.void ? '⊘' : '○';
           // 557b: an outcome leg settle can't grade (a round spread, OTHER, a no
           // contest) or one graded by hand takes a tap: ○ → ✓ → ✗ → ○.
           const st = ok && (ok.hand || x.outcome === 'pending' || x.l.result)
@@ -23815,13 +23821,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // until the slip actually settles; a pending slip shows the wager only.
         // wagerMoney() holds the rules — see its comment. Identical behaviour to
         // the inline version this replaces.
-        const pm = wagerMoney(p, { settled: !anyPending, lost: anyMiss });
-        const pStake = pm.stake, pPayout = Number.isFinite(Number(p.payout)) ? Number(p.payout) : null;
+        const pPayout = voidReducedPayout(Number.isFinite(Number(p.stake)) ? Number(p.stake) : null, Number.isFinite(Number(p.payout)) ? Number(p.payout) : null, legs.length, voidN);
+        const pm = wagerMoney(voidN ? { ...p, payout: pPayout ?? undefined } : p, { settled: done, lost: anyMiss });
+        const pStake = pm.stake;
         const pReturned = Number.isFinite(Number(p.returned)) ? Number(p.returned) : null;
         const pPL = pm.pl, plActual = pm.actual;
         evRows.push({
           n: legs.length, hits: hitN,
-          outcome: isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit',
+          outcome: isVoid ? 'void' : anyMiss ? 'miss' : anyPending ? 'pending' : 'hit',
           near: !isVoid && !anyPending && legs.filter(x => x.outcome === 'miss').length === 1,
           book: String(p.legs[0]?.bookLabel || 'No book'), bk: ledgerBookClass(String(p.legs[0]?.book || p.legs[0]?.bookLabel || '')),
           stake: pStake ?? null, payout: pReturned != null ? pReturned : pPayout, pl: pPL ?? null, placedAt: Number(p.placedAt) || 0,
@@ -23831,7 +23838,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // Ledger-wide money. A settled slip with a stake but NO way to know what
         // came back — cashed, no `returned`, no `payout` — is SKIPPED, not counted
         // at zero return. Counting it would invent a total loss on a winner.
-        if (pStake != null && !anyPending && !isVoid) {
+        if (pStake != null && done && !isVoid) {
           const ret = pm.returned;
           if (ret == null) { money.skipped++; evSkipped++; }
           else {
@@ -23924,7 +23931,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const condNote = conditional ? ` — CONDITIONAL: ${settledN} leg${settledN === 1 ? ' has' : 's have'} already landed, so this is the chance the remaining ${remaining.length} do` : '';
           return `<i class="plp-odds${odds.assumed ? ' assumed' : ''}${conditional ? ' cond' : ''}" style="--p:${pct}" title="${esc(`Model's chance every ${conditional ? 'remaining ' : ''}leg hits: ${pct}%${condNote}.\n\n${perLeg}${assumedNote}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${odds.assumed ? '~' : ''}${pct}%</i>`;
         })();
-        const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${anyPending ? '' : '1'}" title="${pStake == null
+        const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${done ? '1' : ''}" title="${pStake == null
           ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
           : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add' : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${multChip}${plTag}</button>`;
         // TWO controls, because the old single ✕ conflated two different things.
