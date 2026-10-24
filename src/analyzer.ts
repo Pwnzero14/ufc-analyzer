@@ -26870,6 +26870,13 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         _fighterArchiveStats = null; // force reload so fighter cards reflect new results
         _fighterClvDrift = null;
         void renderArchivePanel(container);
+        // 581: a tap on Settle also reads ufc.com's Official Scorecards for any
+        // round spread leg waiting on the judges, now, and says what it found.
+        void runtimeSendMessage<{ ok: boolean; wrote?: number; notes?: string[] }>({ type: 'SCORECARDS_NOW' }).then(sc => {
+          const notes = (sc?.ok && sc.notes) || [];
+          if (!notes.length || /^no round spread leg/.test(notes[0])) return;
+          showToast(`📋 Scorecards: ${sc?.wrote ? `${sc.wrote} round score${sc.wrote === 1 ? '' : 's'} read · ` : ''}${notes.join(' · ')}`);
+        }).catch(() => {});
       } else {
         showToast('Settle failed — check console');
       }

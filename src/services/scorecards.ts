@@ -261,12 +261,52 @@ export interface ScorecardDeps {
   pixels: (url: string) => Promise<{ px: ArrayLike<number>; w: number; h: number }>;
 }
 
+/** 581: the article addresses ufc.com has used for a card's scorecards
+ *  ("/news/official-judges-scorecards-ufc-323-dvalishvili-vs-yan-2"), tried in
+ *  order when the scorecards list doesn't load or doesn't link the card. */
+export function guessArticles(event: string): string[] {
+  const title = event.includes(':') ? event.slice(event.indexOf(':') + 1) : event;
+  const sides = title.split(/\s+vs\.?\s+/i);
+  const heads = sides.length === 2 ? sides.map(lastName).filter(Boolean) : [];
+  const no = (event.match(/\bUFC\s+(\d{2,4})\b/i) || [])[1];
+  const card = no ? `ufc-${no}` : words(event.includes(':') ? event.slice(0, event.indexOf(':')) : event).join('-');
+  const vs = heads.length === 2 ? `${heads[0]}-vs-${heads[1]}` : '';
+  const slugs = [
+    vs && `official-judges-scorecards-${card}-${vs}`,
+    vs && `official-scorecards-${card}-${vs}`,
+    vs && `${card}-official-judges-scorecards-${heads[0]}-${heads[1]}`,
+    vs && `${card}-official-scorecards-${heads[0]}-${heads[1]}`,
+    `official-judges-scorecards-${card}`,
+    `official-scorecards-${card}`,
+    `${card}-official-judges-scorecards`,
+    `${card}-official-scorecards`,
+  ].filter(Boolean) as string[];
+  return [...new Set(slugs)].map(s => `https://www.ufc.com/news/${s}`);
+}
+
 /** One card: find its article, read the waiting fights' images, return the rows. */
 export async function readCardScorecards(event: string, fights: SpreadFight[], deps: ScorecardDeps): Promise<{ rows: SpreadRow[]; notes: string[]; article: string | null }> {
   const notes: string[] = [];
-  const article = findArticle(await deps.text(SCORECARDS_LIST_URL), event);
-  if (!article) return { rows: [], notes: [`no Official Scorecards article for ${event} on ufc.com yet`], article };
-  const images = articleImages(await deps.text(article));
+  let article: string | null = null;
+  let images: ArticleImage[] = [];
+  let listProblem = '';
+  try {
+    article = findArticle(await deps.text(SCORECARDS_LIST_URL), event);
+  } catch (e) {
+    listProblem = e instanceof Error ? e.message : String(e);
+  }
+  if (article) images = articleImages(await deps.text(article));
+  // 581: the list page can be missing, slow to link a card, or shaped
+  // differently than expected; try the addresses ufc.com names these at.
+  if (!images.length) {
+    for (const url of guessArticles(event)) {
+      if (url === article) continue;
+      let got: ArticleImage[];
+      try { got = articleImages(await deps.text(url)); } catch { continue; }
+      if (got.length) { article = url; images = got; break; }
+    }
+  }
+  if (!article) return { rows: [], notes: [`no Official Scorecards article for ${event} on ufc.com yet${listProblem ? ` (the scorecards list: ${listProblem})` : ''}`], article };
   if (!images.length) return { rows: [], notes: [`the article has no scorecard images yet (${article})`], article };
   const rows: SpreadRow[] = [];
   for (const f of fights) {

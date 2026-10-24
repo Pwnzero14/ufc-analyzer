@@ -5857,8 +5857,15 @@ async function pushFightNight(): Promise<void> {
 // What each try found sits in scorecards_v1; SCORECARDS_NOW runs it at once
 // and answers with the same notes.
 let _scorecardsRun: Promise<{ wrote: number; notes: string[] }> | null = null;
+let _scorecardsForced = false;
 function roundSpreadScorecards(force = false): Promise<{ wrote: number; notes: string[] }> {
-  if (!_scorecardsRun) _scorecardsRun = readRoundSpreadScorecards(force).finally(() => { _scorecardsRun = null; });
+  // 581: a forced run asked for while a timed one is going (Settle starts
+  // both) waits for it and then runs, rather than taking its skipped answer.
+  if (_scorecardsRun && force && !_scorecardsForced) return _scorecardsRun.catch(() => null).then(() => roundSpreadScorecards(true));
+  if (!_scorecardsRun) {
+    _scorecardsForced = force;
+    _scorecardsRun = readRoundSpreadScorecards(force).finally(() => { _scorecardsRun = null; });
+  }
   return _scorecardsRun;
 }
 
