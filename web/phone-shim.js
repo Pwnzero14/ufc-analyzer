@@ -791,7 +791,8 @@
   // Background actions the laptop can run for the phone: GRADE / VOID / FIX ALL on
   // stuck rows, (556f) starting Card week, and (578) reloading the extension.
   // (556i's PUSH_NOW is posted by the pill itself, above.)
-  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'RELOAD_EXTENSION'];
+  // (596) ⚖ judges' scores for a round spread leg.
+  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD'];
   const PENDING_LS = 'ufc_phone_bets_pending';
   const betBase = Object.create(null);
   const snapBets = () => { for (const k of [...BET_KEYS, ...SETTING_KEYS]) betBase[k] = JSON.stringify(store[k] ?? null); };
