@@ -16,6 +16,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '599', date: '2026-10-25', title: 'Predictions rebuild themselves after a model update',
+    text: 'When an update brings a new model (like v71 tonight), the analyzer reruns Generate Predictions by itself the first time it opens, once the board has loaded. A toast says so. It does this once per model and card, never on the phone, and never within 12 hours of a card, so the night\'s lines and leans stay as they were. A card with no predictions yet is still made by Card week.',
+  },
+  {
     id: '596', date: '2026-10-25', title: 'Type the judges\' scores for a round spread',
     text: 'Every RND SPREAD leg in the Placed and Parlay Ledgers has a ⚖ button. When ufc.com\'s scorecard for that round didn\'t read, or read wrong, tap ⚖, pick the fighter\'s score on each of the three cards (10-9, 9-10, 10-8, 8-10 or 10-10) and SAVE. It shows the total and whether the leg covers before you save, and grades every slip with that leg the same way the scorecard reader would. On the phone it goes to the laptop, which grades it within a few minutes.',
     where: 'Archive > Placed / Parlay Ledger, the ⚖ next to a round spread leg',

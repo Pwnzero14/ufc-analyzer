@@ -42776,6 +42776,36 @@ function bindCardWeekAuto(): void {
 // OPEN button where there's something to press. ⋯ More › 📝 What's new lists
 // them all. Seen is kept per device (localStorage), so the phone says it once
 // too after its next deploy.
+// ── GLOW-UP 599 · Generate Predictions after a model update ─────────────────
+// A pass that changes the model (MODEL_VERSION) only shows once the card's
+// predictions are rebuilt, which took a ⚡ Generate Predictions click after every
+// update. Now the first open after the update does it when the saved predictions
+// for the current card are on an older model: once per model and card, never
+// within 12 h of the card (the night's lines and leans stay as they were), and
+// never on the phone. A card with nothing saved yet is left to Card week.
+const MODEL_REGEN_KEY = 'model_regen_v1';
+async function regenOnNewModel(): Promise<void> {
+  try {
+    if (fnIsPhone() || _predGenRun || !upcomingEventName) return;
+    if (Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 && Date.now() > upcomingEventTs - 12 * 3_600_000) return;
+    const ek = cardWeekKey(upcomingEventName);
+    const cur = (await PropLinePredictorService.getPredictions()).find(p => cardWeekKey(p.event) === ek);
+    if (!cur?.predictions?.length) return;
+    const ver = Math.min(...cur.predictions.map(p => Number(p.modelVersion) || 0));
+    if (ver >= MODEL_VERSION) return;
+    const raw = await storageGet<Record<string, { version?: number; ek?: string } | undefined>>([MODEL_REGEN_KEY]);
+    const done = raw[MODEL_REGEN_KEY];
+    if (done?.version === MODEL_VERSION && done.ek === ek) return;
+    const container = document.getElementById('cardContainer');
+    if (!container) return;
+    await storageSet({ [MODEL_REGEN_KEY]: { version: MODEL_VERSION, ek, at: Date.now() } });
+    showToast(`⚡ New model v${MODEL_VERSION}: rebuilding the predictions for ${upcomingEventName} (they were on v${ver})`);
+    startGeneratePredictions(container);
+  } catch (e) {
+    debugLog('model regen skipped: ' + String(e));
+  }
+}
+
 const WHATS_NEW_SEEN_LS = 'whats_new_seen_v1';
 
 function whatsNewUnseen(): WhatsNewEntry[] {
@@ -42831,6 +42861,8 @@ function bindWhatsNew(): void {
   });
   // After the Card week note (if any), once the board has loaded.
   if (whatsNewUnseen().length) void _firstDataLoad.then(() => setTimeout(() => whenFree(() => openWhatsNew(false)), 2500));
+  // 599: an update that brought a new model rebuilds the card's predictions by itself.
+  void _firstDataLoad.then(() => setTimeout(() => whenFree(() => { void regenOnNewModel(); }), 4000));
 }
 
 // ── GLOW-UP 556h · 📺 Fight night tracker ────────────────────────────────────
