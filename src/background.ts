@@ -16,6 +16,7 @@ import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
 import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
 import { capturePage } from './services/card-night-capture.js';
+import { syncRoundTotalsArchive, watchRoundTotals } from './services/round-totals-archive.js';
 import type { LiveBout, LiveRoundsState } from './services/live-pace.js';
 import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECARDS_CARD_NIGHT_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import type { ScorecardsState, SpreadRow } from './services/scorecards.js';
@@ -6138,9 +6139,13 @@ async function recordLoadedUpdateStamp(): Promise<void> {
 }
 // 584: a reload or a fresh start looks for waiting round spreads' scorecards
 // at once rather than at the next settle or hourly tick.
-chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void roundSpreadScorecards().catch(() => {}); });
+// 600: keep each card's Total Rounds odds (DK and BetOnline) as they're fetched; a
+// fresh start or reload folds in what's already stored (UFC 333's on the first run).
+watchRoundTotals();
+chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void roundSpreadScorecards().catch(() => {}); void syncRoundTotalsArchive(); });
 chrome.runtime.onInstalled.addListener(() => {
   void roundSpreadScorecards().catch(() => {});
+  void syncRoundTotalsArchive();
   void (async () => {
     await recordLoadedUpdateStamp();
     const raw = await chrome.storage.local.get([UPDATE_REOPEN_KEY, UPDATE_AUTO_KEY]);

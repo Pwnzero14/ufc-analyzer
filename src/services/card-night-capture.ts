@@ -89,10 +89,17 @@ async function captureCards(): Promise<CardRef[]> {
   return cards;
 }
 
+/** A card's date as local midnight. UFCStats writes "October 24, 2026" (or "Oct. 4, 2026",
+ *  whose period V8 won't parse); an ISO date works too. */
+export function cardDayMs(date: string): number {
+  if (/^\d{4}-\d{2}-\d{2}/.test(date)) return Date.parse(`${date.slice(0, 10)}T00:00:00`);
+  return Date.parse(date.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\./gi, '$1'));
+}
+
 /** Whether now is inside a card's window (its date read as local midnight). */
 export function inCaptureWindow(cards: CardRef[], now = Date.now()): boolean {
   return cards.some(c => {
-    const day = Date.parse(`${c.date.slice(0, 10)}T00:00:00`);
+    const day = cardDayMs(c.date);
     return Number.isFinite(day) && now >= day - BEFORE_MS && now <= day + 24 * 3_600_000 + AFTER_MS;
   });
 }

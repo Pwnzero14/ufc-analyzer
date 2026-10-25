@@ -16,6 +16,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '600', date: '2026-10-25', title: 'Each card\'s round odds are kept',
+    text: 'DraftKings\' and BetOnline\'s Total Rounds odds used to be replaced by the next fetch or dropped a few weeks later. Now the laptop keeps each bout\'s first and latest price from both books, per card (UFC 333\'s are saved on the first start after this update). After a few cards that lets the 5-round strike lines be checked against what the books priced the fight length at. Also fixed: the card-night recording from 594 never saved anything, because it couldn\'t read UFCStats\' date format. It records from this card on. Nothing on the board changes.',
+  },
+  {
     id: '599', date: '2026-10-25', title: 'Predictions rebuild themselves after a model update',
     text: 'When an update brings a new model (like v71 tonight), the analyzer reruns Generate Predictions by itself the first time it opens, once the board has loaded. A toast says so. It does this once per model and card, never on the phone, and never within 12 hours of a card, so the night\'s lines and leans stay as they were. A card with no predictions yet is still made by Card week.',
   },
