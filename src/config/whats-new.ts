@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '594', date: '2026-10-25', title: 'Card nights are recorded for fixing later',
+    text: 'From the day before a card to the morning after, the laptop keeps a copy of each UFCStats event and fight page and each ufc.com scorecards page and image it reads (a new copy only when the page changed, kept 10 days). Card week\'s backup step saves them to Downloads/ufc_project_v2/captures, or do it any time from ⋯ More > 🎬 Save card capture. When something goes wrong on a card night, a fix can be tested against exactly what your laptop saw instead of a guess. Nothing on the board changes.',
+    where: '⋯ More > 🎬 Save card capture',
+  },
+  {
     id: '591', date: '2026-10-24', title: 'Predicted R1 strike and takedown lines fit 5-round fights better',
     text: 'Retested on the last 10 cards through UFC 333. Predicted R1 strike lines in 5-round fights ran about 1.3 low and now sit on the books (miss 2.8 -> 2.3). Predicted takedown lines in 5-round fights ran high and now take 0.8x (miss 0.59 -> 0.36). Full-fight strike lines are unchanged: a bigger 5-round bump made the other fights worse. Run Generate Predictions to see it.',
     where: 'Archive > Prop Line Predictions',

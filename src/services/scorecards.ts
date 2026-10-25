@@ -20,6 +20,7 @@ import { readScorecard, SCORECARD_WIDTH } from './scorecard-reader.js';
 import type { ScorecardRead } from './scorecard-reader.js';
 import { fnNormName } from './fight-night.js';
 import { MTH, roundEnded } from './outcome-bets.js';
+import { capturePage } from './card-night-capture.js';
 
 export const SCORECARDS_KEY = 'scorecards_v1';
 export const SCORECARDS_LIST_URL = 'https://www.ufc.com/scorecards';
@@ -252,7 +253,9 @@ export function rowsFromCard(f: SpreadFight, read: ScorecardRead, fighterRed: bo
 export async function scorecardPixels(url: string): Promise<{ px: Uint8ClampedArray; w: number; h: number }> {
   const res = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const bmp = await createImageBitmap(await res.blob());
+  const blob = await res.blob();
+  void capturePage(url, blob);   // 594: card-night copy
+  const bmp = await createImageBitmap(blob);
   const w = SCORECARD_WIDTH, h = Math.round(bmp.height * w / bmp.width);
   const canvas = new OffscreenCanvas(w, h);
   const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
