@@ -15,6 +15,7 @@ import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './serv
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
 import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
+import { capturePage } from './services/card-night-capture.js';
 import type { LiveBout, LiveRoundsState } from './services/live-pace.js';
 import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECARDS_CARD_NIGHT_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import type { ScorecardsState, SpreadRow } from './services/scorecards.js';
@@ -5940,7 +5941,9 @@ async function readRoundSpreadScorecards(force: boolean): Promise<{ wrote: numbe
     // article before Merab's card was added) for hours.
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: 'no-store', headers: { 'Accept': 'text/html' } });
     if (!res.ok) throw new Error(`${new URL(url).pathname} answered ${res.status}`);
-    return res.text();
+    const body = await res.text();
+    void capturePage(url, body);   // 594: card-night copy
+    return body;
   };
   const rows: SpreadRow[] = [];
   const notes: string[] = [];

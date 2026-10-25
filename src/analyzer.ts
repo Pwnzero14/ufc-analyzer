@@ -4,6 +4,7 @@ import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatTy
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
@@ -42453,8 +42454,11 @@ async function cardWeekStepRun(id: CardWeekStep, fin: CardWeekCard, next: CardWe
   const short = cardWeekShort(fin);
   if (id === 'backup') {
     const n = await downloadStorageBackup();
+    // 594: and the card night's page copies, for the cloud to replay.
+    let cap = '';
+    try { const p = await downloadCardCapture(); if (p) cap = `, ${p} card-night pages to captures`; } catch { /* the backup is what matters */ }
     // 556j: then the old ones go, unless the tidy switch is off.
-    return { ok: true, note: `Saved ${n} keys to Downloads${await cardWeekTidy()}` };
+    return { ok: true, note: `Saved ${n} keys to Downloads${cap}${await cardWeekTidy()}` };
   }
   if (id === 'settle') {
     type SettleRes = { ok: boolean; settled: number; errors: string[]; stuck?: number; busy?: true };
@@ -43267,6 +43271,41 @@ function bindBackupTidy(): void {
     const { removed, bytes } = await runBackupTidy(_btPlan);
     showToast(`🧹 Deleted ${removed} old backup${removed === 1 ? '' : 's'} (${fmtBytes(bytes)}).`, 6000);
     await paintBackupTidy();
+  });
+}
+
+/** 594: the card-night capture (services/card-night-capture.ts) to
+ *  Downloads/ufc_project_v2/captures/, beside the project, where a cloud thread can
+ *  read it. Returns the page count, or null on the phone or with nothing kept. */
+async function downloadCardCapture(): Promise<number | null> {
+  if (fnIsPhone() || !chrome.downloads?.download) return null;
+  const cap = await exportCapture();
+  if (!cap.pages.length) return null;
+  const card = cap.cards[cap.cards.length - 1]?.event || cap.cards[0]?.event || 'card';
+  const slug = card.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(cap)], { type: 'application/json' }));
+  try {
+    await new Promise<void>((res, rej) => chrome.downloads.download(
+      { url, filename: `ufc_project_v2/captures/ufc-card-capture-${slug}-${stamp}.json`, conflictAction: 'uniquify', saveAs: false },
+      () => (chrome.runtime.lastError ? rej(new Error(chrome.runtime.lastError.message)) : res())));
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+  return cap.pages.length;
+}
+
+function bindCardCapture(): void {
+  const btn = document.getElementById('cardCaptureBtn');
+  if (!btn) return;
+  if (fnIsPhone()) { btn.hidden = true; return; }
+  btn.addEventListener('click', async () => {
+    try {
+      const n = await downloadCardCapture();
+      showToast(n ? `🎬 Saved ${n} card-night pages to Downloads/ufc_project_v2/captures` : '🎬 Nothing captured yet. Pages are kept from the day before a card to the morning after.');
+    } catch (e) {
+      showToast(`🎬 Capture didn't save: ${e instanceof Error ? e.message : String(e)}`);
+    }
   });
 }
 
@@ -44881,6 +44920,7 @@ function initAnalyzerCore(): void {
   bindFightNight();
   // GLOW-UP 556j — backup tidy-up.
   bindBackupTidy();
+  bindCardCapture();
   document.getElementById('cardWeekArchiveBtn')?.addEventListener('click', () => {
     document.getElementById('cardWeekModal')?.classList.add('is-hidden');
     document.querySelector<HTMLElement>('.tab-btn[data-view="archive"]')?.click();
@@ -45258,6 +45298,7 @@ function initAnalyzerCore(): void {
       ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],
       ['whatsNewBtn', '📝', "What's new", 'updates'], ['reloadLaptopBtn', '↻', 'Reload laptop', 'extension update refresh'], ['exportBtn', '📄', 'Export leans', 'csv'],
       ['backupStorageBtn', '💾', 'Backup', 'download storage'], ['backupTidyBtn', '🧹', 'Tidy backups', 'delete old'],
+      ['cardCaptureBtn', '🎬', 'Save card capture', 'card night pages replay ufcstats scorecards'],
       ['restoreStorageBtn', '📥', 'Restore backup', 'import storage'],
     ];
     const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
