@@ -393,6 +393,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         sendResponse({ ok: false, error: String(e) });
       });
     return true;
+  } else if (request.type === 'SET_ROUND_SPREAD') {
+    setRoundSpreadByHand(String(request.fighter || ''), Number(request.round), Number(request.margin))
+      .then((ok) => { void updatePendingBadge(); sendResponse({ ok }); })
+      .catch((e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
   } else if (request.type === 'RESOLVE_STUCK') {
     resolveStuckRows(Array.isArray(request.items) ? request.items : [])
       .then((fixed) => {
@@ -5987,6 +5992,36 @@ async function readRoundSpreadScorecards(force: boolean): Promise<{ wrote: numbe
   return { wrote, notes };
 }
 
+/** 596: the judges' scores for one round, typed in from ⚖ on a round spread leg
+ *  (laptop or phone): writes the fighter's RSD<round> row (his three-judge total
+ *  minus the opponent's) and the opponent's mirror, replacing any the scorecard
+ *  reader wrote, on the fight his newest RND row belongs to. */
+async function setRoundSpreadByHand(fighter: string, round: number, margin: number): Promise<boolean> {
+  if (!fighter || !(round >= 1 && round <= 5) || !Number.isFinite(margin) || Math.abs(margin) > 15) return false;
+  const raw = await chrome.storage.local.get([USER_NAME_ALIASES_KEY]);
+  try { applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]); } catch { /* built-in map only */ }
+  const who = fnNormName(fighter);
+  let ok = false;
+  await PropArchiveService.mutate((fresh) => {
+    const now = Date.now();
+    const rnd = fresh
+      .filter(r => r.propType === 'RND' && fnNormName(r.fighter) === who && now - Date.parse(String(r.date || '')) < 21 * 86_400_000)
+      .sort((a, b) => Date.parse(String(b.date)) - Date.parse(String(a.date)))[0];
+    if (!rnd) return fresh;
+    const ev = String(rnd.event || '').toLowerCase();
+    const opp = String(rnd.opponent || '');
+    const pt = `RSD${round}` as PropArchiveRecord['propType'];
+    const mine = (r: PropArchiveRecord, name: string): boolean => r.propType === pt && String(r.event || '').toLowerCase() === ev && fnNormName(r.fighter) === fnNormName(name);
+    const kept = fresh.filter(r => !mine(r, rnd.fighter) && !(opp && mine(r, opp)));
+    kept.push({ fighter: rnd.fighter, opponent: opp, event: rnd.event, date: rnd.date, propType: pt, result: margin } as PropArchiveRecord);
+    if (opp) kept.push({ fighter: opp, opponent: rnd.fighter, event: rnd.event, date: rnd.date, propType: pt, result: -margin } as PropArchiveRecord);
+    ok = true;
+    return kept;
+  });
+  if (ok) notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: 1 });
+  return ok;
+}
+
 // ── NOTIFY ANALYZER TABS ───────────────────────────────────────────────
 
 function notifyAnalyzerTabs(msg: any): void {
@@ -6019,6 +6054,13 @@ onPhoneMessage(async (msg) => {
   // 578: ↻ Reload laptop. From an alarm, so this pull records the request as
   // done before the reload ends the service worker.
   if (msg.type === 'RELOAD_EXTENSION') { void chrome.alarms.create(UPDATE_RELOAD_ALARM, { delayInMinutes: 0.5 }); return; }
+  // 596: ⚖ judges' scores typed in on the phone.
+  if (msg.type === 'SET_ROUND_SPREAD') {
+    const ok = await setRoundSpreadByHand(String(msg['fighter'] || ''), Number(msg['round']), Number(msg['margin']));
+    void updatePendingBadge();
+    console.log(`[Phone sync] round spread from the phone: ${String(msg['fighter'])} R${String(msg['round'])} ${String(msg['margin'])} ${ok ? 'saved' : 'not matched'}`);
+    return;
+  }
   if (msg.type !== 'RESOLVE_STUCK') return;
   const fixed = await resolveStuckRows(Array.isArray(msg['items']) ? msg['items'] as Parameters<typeof resolveStuckRows>[0] : []);
   if (fixed > 0) notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: fixed });

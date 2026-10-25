@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '596', date: '2026-10-25', title: 'Type the judges\' scores for a round spread',
+    text: 'Every RND SPREAD leg in the Placed and Parlay Ledgers has a ⚖ button. When ufc.com\'s scorecard for that round didn\'t read, or read wrong, tap ⚖, pick the fighter\'s score on each of the three cards (10-9, 9-10, 10-8, 8-10 or 10-10) and SAVE. It shows the total and whether the leg covers before you save, and grades every slip with that leg the same way the scorecard reader would. On the phone it goes to the laptop, which grades it within a few minutes.',
+    where: 'Archive > Placed / Parlay Ledger, the ⚖ next to a round spread leg',
+  },
+  {
     id: '594', date: '2026-10-25', title: 'Card nights are recorded for fixing later',
     text: 'From the day before a card to the morning after, the laptop keeps a copy of each UFCStats event and fight page and each ufc.com scorecards page and image it reads (a new copy only when the page changed, kept 10 days). Card week\'s backup step saves them to Downloads/ufc_project_v2/captures, or do it any time from ⋯ More > 🎬 Save card capture. When something goes wrong on a card night, a fix can be tested against exactly what your laptop saw instead of a guess. Nothing on the board changes.',
     where: '⋯ More > 🎬 Save card capture',

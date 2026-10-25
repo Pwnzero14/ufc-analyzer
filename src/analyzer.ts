@@ -22284,6 +22284,59 @@ function challengersHtml(
   return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
 }
 
+// ── GLOW-UP 596 · ⚖ judges' scores for a round spread leg ────────────────────
+// When the scorecard reader can't read a round (or reads it wrong), the leg's ⚖
+// opens three judges' rows: tap the leg fighter's score on each card and SAVE.
+// The laptop (or, from the phone, the laptop on its next pull) writes the RSD
+// rows the reader would have, so every ledger and Fight night grade from them.
+const JUDGE_SCORES: Array<[number, number]> = [[10, 9], [9, 10], [10, 8], [8, 10], [10, 10]];
+
+function judgesBtn(fighter: unknown, pick: unknown, line: unknown, note: string | undefined): string {
+  const round = Number(pick);
+  if (!fighter || !(round >= 1 && round <= 5) || (note && /never started/i.test(note))) return '';
+  const q = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<button type="button" class="oc-judges" data-rsg-f="${q(fighter)}" data-rsg-r="${round}" data-rsg-l="${q(line)}" title="Type the judges' R${round} scores for ${q(fighter)} (when ufc.com's scorecard didn't read, or read wrong)">⚖</button>`;
+}
+
+function openJudgesModal(fighter: string, round: number, line: number | null, onSaved: () => void): void {
+  document.getElementById('judgesModal')?.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'judgesModal';
+  wrap.className = 'jdg-modal';
+  const picks: Array<number | null> = [null, null, null];
+  const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const total = (): number => picks.reduce<number>((s, p) => s + JUDGE_SCORES[p as number][0] - JUDGE_SCORES[p as number][1], 0);
+  const paint = (): void => {
+    const done = picks.every(p => p != null);
+    const margin = done ? total() : null;
+    const ln = line != null && Number.isFinite(line) ? `${line > 0 ? '+' : ''}${line}` : '';
+    const verdict = margin == null || !ln ? '' : margin + (line as number) === 0 ? ' · a push' : margin + (line as number) > 0 ? ` · covers ${ln}` : ` · misses ${ln}`;
+    wrap.innerHTML = `<div class="jdg-card" role="dialog" aria-label="Judges' scores">
+      <div class="jdg-head"><b>⚖ R${round} JUDGES</b><span>${esc(fighter)}'s score first</span><button type="button" class="jdg-x" aria-label="Close">✕</button></div>
+      ${[0, 1, 2].map(j => `<div class="jdg-row"><i>J${j + 1}</i>${JUDGE_SCORES.map(([a, b], k) => `<button type="button" class="jdg-pick${picks[j] === k ? ' on' : ''}" data-j="${j}" data-k="${k}">${a}-${b}</button>`).join('')}</div>`).join('')}
+      <div class="jdg-foot"><span class="jdg-sum">${margin == null ? 'Tap a score on each card' : `Total ${margin > 0 ? '+' : ''}${margin}${verdict}`}</span><button type="button" class="jdg-save"${done ? '' : ' disabled'}>SAVE</button></div>
+    </div>`;
+  };
+  paint();
+  wrap.addEventListener('click', async (e) => {
+    const el = e.target as HTMLElement;
+    if (el === wrap || el.closest('.jdg-x')) { wrap.remove(); return; }
+    const pick = el.closest<HTMLElement>('.jdg-pick');
+    if (pick) { picks[Number(pick.dataset.j)] = Number(pick.dataset.k); paint(); return; }
+    if (el.closest('.jdg-save') && picks.every(p => p != null)) {
+      const margin = total();
+      const res = await runtimeSendMessage<{ ok: boolean; queued?: boolean }>({ type: 'SET_ROUND_SPREAD', fighter, round, margin }).catch(() => null);
+      wrap.remove();
+      const m = `${margin > 0 ? '+' : ''}${margin}`;
+      showToast(!res?.ok ? `⚖ Couldn't save: no settled result for ${fighter}'s fight yet`
+        : res.queued ? `⚖ Sent to the laptop: ${fighter} R${round} ${m}. It grades within a few minutes.`
+        : `⚖ Saved ${fighter} R${round} ${m}`);
+      if (res?.ok && !res.queued) onSaved();
+    }
+  });
+  document.body.appendChild(wrap);
+}
+
 async function renderArchivePanel(container: HTMLElement): Promise<void> {
   container.innerHTML = loadingSkeleton('Loading prop archive…');
   // PERF laps — window.__archivePerf after a render says where the skeleton time went.
@@ -23279,7 +23332,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         lastFight = fk;
         const unit = r.source === 'ft' ? 'm' : '';
         const okP = outcomeKind(r.source);
-        const status = okP && (okP.hand || l.outcome === 'pending')
+        const status = (okP && (okP.hand || l.outcome === 'pending')
           // 557b: graded by hand, like a slip's outcome leg.
           ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="${'note' in l && l.note ? `${String(l.note).replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
           : okP && l.outcome !== 'pending'
@@ -23296,7 +23349,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // this leg from its neighbours.
           : evSettled > 0
           ? `<span class="plg-status pending" title="No settled archive result for this prop yet">○ PENDING</span>`
-          : '';
+          : '')
+          // 596: ⚖ types the judges' scores for a round spread leg.
+          + (r.source === 'rsprd' ? judgesBtn(r.name, r.pick, r.line, 'note' in l && l.note ? String(l.note) : undefined) : '');
         // ── GLOW-UP 356 · the drift marker rides INSIDE .plg-actual ──────────────
         // NOT as a twelfth child. .plg-leg emits ELEVEN, and all four grid
         // declarations (base + <=1500px + <=1180px) carry eleven tracks; adding one
@@ -23803,9 +23858,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : x.void ? '⊘' : '○';
           // 557b: an outcome leg settle can't grade (a round spread, OTHER, a no
           // contest) or one graded by hand takes a tap: ○ → ✓ → ✗ → ○.
-          const st = ok && (ok.hand || x.outcome === 'pending' || x.l.result)
+          const st = (ok && (ok.hand || x.outcome === 'pending' || x.l.result)
             ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
-            : `<span class="plp-mini ${x.outcome}">${mark}</span>`;
+            : `<span class="plp-mini ${x.outcome}">${mark}</span>`)
+            + (x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '');
           // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
           // rather than only summarised on the header, because when you are reading
           // down a slip deciding what hurt, the shared one is the row that matters.
@@ -27675,6 +27731,14 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
       const ok = await setOutcomeLegGrade(d.ocg === 'placed' ? 'placed' : 'parlay', d.ocgEv || '', d.ocgKey || '', Number(d.ocgLeg) || 0, grade);
       showToast(!ok ? 'Could not save that grade' : grade === 'hit' ? '✓ Graded as won' : grade === 'miss' ? '✗ Graded as lost' : '○ Grade cleared');
       if (ok) void renderArchivePanel(container);
+    });
+  });
+  container.querySelectorAll<HTMLElement>('.oc-judges').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const d = btn.dataset;
+      const line = d.rsgL ? Number(d.rsgL) : NaN;
+      openJudgesModal(d.rsgF || '', Number(d.rsgR), Number.isFinite(line) ? line : null, () => void renderArchivePanel(container));
     });
   });
   container.querySelectorAll<HTMLElement>('.plp-remove').forEach(btn => {
