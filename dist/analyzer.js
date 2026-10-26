@@ -1,10 +1,11 @@
 import { NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
-import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade } from './services/outcome-bets.js';
+import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
@@ -1354,10 +1355,17 @@ function findHeadlinerPair() {
     }
     return null;
 }
-async function syncUpcomingCardContext(forceRefresh = false) {
+// 590: the card a Generate Predictions run is building. A lines reload during the
+// run would otherwise put the stored card (the one that just finished) back.
+let _predGenCard = null;
+async function syncUpcomingCardContext(forceRefresh = false, skipFinished = false) {
     if (typeof chrome === 'undefined' || !chrome.runtime)
         return null;
-    const resp = await runtimeSendMessage({ type: 'GET_UPCOMING_CARD', forceRefresh });
+    if (_predGenCard) {
+        applyUpcomingCardContext(_predGenCard);
+        return _predGenCard;
+    }
+    const resp = await runtimeSendMessage({ type: 'GET_UPCOMING_CARD', forceRefresh, skipFinished });
     const cached = await storageGet(['upcoming_ufc_card']);
     const runtimeCard = isUsableUpcomingCard(resp?.card) ? resp.card : null;
     const cachedCard = isUsableUpcomingCard(cached['upcoming_ufc_card']) ? cached['upcoming_ufc_card'] : null;
@@ -20400,21 +20408,34 @@ function startGeneratePredictions(container) {
     setPredGenState('Finding upcoming card...');
     _predGenRun = generatePredictions(container)
         .catch(err => { showToast('Prediction error — ' + (err instanceof Error ? err.message : String(err))); })
-        .finally(() => { _predGenRun = null; _predGenState = null; paintPredGenButtons(); });
+        .finally(() => {
+        _predGenRun = null;
+        _predGenState = null;
+        paintPredGenButtons();
+        // The board goes back to the stored card (its lines are still loaded).
+        if (_predGenCard) {
+            _predGenCard = null;
+            void syncUpcomingCardContext().catch(() => undefined);
+        }
+    });
     paintPredGenButtons();
 }
 async function generatePredictions(container) {
     // Always force-refresh to get the nearest upcoming event (not a stale cached card).
     // The background fetch walks several UFCStats pages and gives up on the first one
     // that fails, so a rate-limited moment reads as "no card". Retry before believing it.
+    // 590: skipFinished — a card whose every bout has a result gives way to the next one,
+    // even on its own card day, and the run holds that card until it ends.
     for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt > 0) {
             setPredGenState(`Retrying card lookup (${attempt + 1}/3)...`);
             await new Promise(r => setTimeout(r, 2000 * attempt));
         }
-        await syncUpcomingCardContext(true);
-        if (upcomingCardPairs.length)
+        const card = await syncUpcomingCardContext(true, true);
+        if (upcomingCardPairs.length) {
+            _predGenCard = card;
             break;
+        }
     }
     if (!upcomingCardPairs.length) {
         showToast('No upcoming card found — UFCStats did not return an upcoming event after 3 tries. Check that ufcstats.com loads, then click again.');
@@ -20591,6 +20612,7 @@ async function generatePredictions(container) {
             const shaped = PropLinePredictorService.applyStrikeShape(p, ml, oppMl, rounds);
             p.ss = shaped.ss;
             p.ss_r1 = shaped.ss_r1;
+            p.td = shaped.td; // MODEL v71: TD gets the 5-round scale too
             p.ss = PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6);
             p.td = PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5);
             if (p.ss_r1)
@@ -20618,6 +20640,7 @@ async function generatePredictions(container) {
                 q.td = PropLinePredictorService.applyBookPrior(q.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
                 const shaped = PropLinePredictorService.applyStrikeShape(q, ml, oppMl, rounds);
                 q.ss = shaped.ss;
+                q.td = shaped.td;
             }
             q1 = PropLinePredictorService.applyDebutMoneylineSplit(q1, ml1, !!(f1DB?.history?.length));
             q2 = PropLinePredictorService.applyDebutMoneylineSplit(q2, ml2, !!(f2DB?.history?.length));
@@ -22398,6 +22421,65 @@ function challengersHtml(log, rowsForEvent, keyOf) {
     </div>`;
     return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
 }
+// ── GLOW-UP 596 · ⚖ judges' scores for a round spread leg ────────────────────
+// When the scorecard reader can't read a round (or reads it wrong), the leg's ⚖
+// opens three judges' rows: tap the leg fighter's score on each card and SAVE.
+// The laptop (or, from the phone, the laptop on its next pull) writes the RSD
+// rows the reader would have, so every ledger and Fight night grade from them.
+const JUDGE_SCORES = [[10, 9], [9, 10], [10, 8], [8, 10], [10, 10]];
+function judgesBtn(fighter, pick, line, note) {
+    const round = Number(pick);
+    if (!fighter || !(round >= 1 && round <= 5) || (note && /never started/i.test(note)))
+        return '';
+    const q = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    return `<button type="button" class="oc-judges" data-rsg-f="${q(fighter)}" data-rsg-r="${round}" data-rsg-l="${q(line)}" title="Type the judges' R${round} scores for ${q(fighter)} (when ufc.com's scorecard didn't read, or read wrong)">⚖</button>`;
+}
+function openJudgesModal(fighter, round, line, onSaved) {
+    document.getElementById('judgesModal')?.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'judgesModal';
+    wrap.className = 'jdg-modal';
+    const picks = [null, null, null];
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const total = () => picks.reduce((s, p) => s + JUDGE_SCORES[p][0] - JUDGE_SCORES[p][1], 0);
+    const paint = () => {
+        const done = picks.every(p => p != null);
+        const margin = done ? total() : null;
+        const ln = line != null && Number.isFinite(line) ? `${line > 0 ? '+' : ''}${line}` : '';
+        const verdict = margin == null || !ln ? '' : margin + line === 0 ? ' · a push' : margin + line > 0 ? ` · covers ${ln}` : ` · misses ${ln}`;
+        wrap.innerHTML = `<div class="jdg-card" role="dialog" aria-label="Judges' scores">
+      <div class="jdg-head"><b>⚖ R${round} JUDGES</b><span>${esc(fighter)}'s score first</span><button type="button" class="jdg-x" aria-label="Close">✕</button></div>
+      ${[0, 1, 2].map(j => `<div class="jdg-row"><i>J${j + 1}</i>${JUDGE_SCORES.map(([a, b], k) => `<button type="button" class="jdg-pick${picks[j] === k ? ' on' : ''}" data-j="${j}" data-k="${k}">${a}-${b}</button>`).join('')}</div>`).join('')}
+      <div class="jdg-foot"><span class="jdg-sum">${margin == null ? 'Tap a score on each card' : `Total ${margin > 0 ? '+' : ''}${margin}${verdict}`}</span><button type="button" class="jdg-save"${done ? '' : ' disabled'}>SAVE</button></div>
+    </div>`;
+    };
+    paint();
+    wrap.addEventListener('click', async (e) => {
+        const el = e.target;
+        if (el === wrap || el.closest('.jdg-x')) {
+            wrap.remove();
+            return;
+        }
+        const pick = el.closest('.jdg-pick');
+        if (pick) {
+            picks[Number(pick.dataset.j)] = Number(pick.dataset.k);
+            paint();
+            return;
+        }
+        if (el.closest('.jdg-save') && picks.every(p => p != null)) {
+            const margin = total();
+            const res = await runtimeSendMessage({ type: 'SET_ROUND_SPREAD', fighter, round, margin }).catch(() => null);
+            wrap.remove();
+            const m = `${margin > 0 ? '+' : ''}${margin}`;
+            showToast(!res?.ok ? `⚖ Couldn't save: no settled result for ${fighter}'s fight yet`
+                : res.queued ? `⚖ Sent to the laptop: ${fighter} R${round} ${m}. It grades within a few minutes.`
+                    : `⚖ Saved ${fighter} R${round} ${m}`);
+            if (res?.ok && !res.queued)
+                onSaved();
+        }
+    });
+    document.body.appendChild(wrap);
+}
 async function renderArchivePanel(container) {
     container.innerHTML = loadingSkeleton('Loading prop archive…');
     // PERF laps — window.__archivePerf after a render says where the skeleton time went.
@@ -23439,7 +23521,7 @@ async function renderArchivePanel(container) {
                 lastFight = fk;
                 const unit = r.source === 'ft' ? 'm' : '';
                 const okP = outcomeKind(r.source);
-                const status = okP && (okP.hand || l.outcome === 'pending')
+                const status = (okP && (okP.hand || l.outcome === 'pending')
                     // 557b: graded by hand, like a slip's outcome leg.
                     ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="${'note' in l && l.note ? `${String(l.note).replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
                     : okP && l.outcome !== 'pending'
@@ -23456,7 +23538,9 @@ async function renderArchivePanel(container) {
                                 // this leg from its neighbours.
                                 : evSettled > 0
                                     ? `<span class="plg-status pending" title="No settled archive result for this prop yet">○ PENDING</span>`
-                                    : '';
+                                    : '')
+                    // 596: ⚖ types the judges' scores for a round spread leg.
+                    + (r.source === 'rsprd' ? judgesBtn(r.name, r.pick, r.line, 'note' in l && l.note ? String(l.note) : undefined) : '');
                 // ── GLOW-UP 356 · the drift marker rides INSIDE .plg-actual ──────────────
                 // NOT as a twelfth child. .plg-leg emits ELEVEN, and all four grid
                 // declarations (base + <=1500px + <=1180px) carry eleven tracks; adding one
@@ -23883,8 +23967,11 @@ async function renderArchivePanel(container) {
                     const res = l.stat === 'td_most'
                         ? resolveMostVsArchive(evDk, l.fighter, l.opponent, propTypesFor('td', l.book))
                         : resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result);
-                    return { l, outcome: res.outcome, actual: res.actual, note: 'note' in res ? res.note : undefined };
+                    return { l, outcome: res.outcome, actual: res.actual, note: 'note' in res ? res.note : undefined, void: 'void' in res && !!res.void };
                 });
+                // 587: a leg the book voided (its round never started) drops out of the
+                // slip, which settles on the rest at a reduced price.
+                const voidN = legs.filter(x => x.void).length;
                 if (!p.voidedAt && p.sameFight?.length) {
                     const byKey = new Map(legs.map(x => [legKeyOf(x.l), x.outcome]));
                     for (const g of p.sameFight) {
@@ -23896,24 +23983,27 @@ async function renderArchivePanel(container) {
                 }
                 const settledN = legs.filter(x => x.outcome !== 'pending').length;
                 const hitN = legs.filter(x => x.outcome === 'hit').length;
-                const anyPending = legs.some(x => x.outcome === 'pending');
+                const anyPending = legs.some(x => x.outcome === 'pending' && !x.void);
                 const anyMiss = legs.some(x => x.outcome === 'miss');
-                const isVoid = !!p.voidedAt;
+                const isVoid = !!p.voidedAt || (voidN > 0 && voidN === legs.length);
+                // 587: a missed leg settles the slip as lost, as the book does, even with
+                // a leg still to grade by hand; the fight night tracker counts it so too.
+                const done = !anyPending || anyMiss;
                 // A void has no outcome. It is not a pending bet, not a win and not a
                 // loss, so it must not reach the cash record or the outcome strip — the
                 // whole reason this state exists rather than deleting the slip.
                 if (!isVoid) {
-                    if (!anyPending) {
+                    if (done) {
                         settledSlips++;
                         if (!anyMiss)
                             cashed++;
                     }
-                    slipOutcomes.push(anyPending ? 'pending' : anyMiss ? 'miss' : 'hit');
+                    slipOutcomes.push(anyMiss ? 'miss' : anyPending ? 'pending' : 'hit');
                 }
                 else
                     voidSlips++;
                 // L4 — the live states. `remaining` is what still has to land.
-                const remaining = legs.filter(x => x.outcome === 'pending');
+                const remaining = legs.filter(x => x.outcome === 'pending' && !x.void);
                 const remainingNames = remaining.map(x => prettyName(x.l.fighter)).join(', ');
                 if (!isVoid) {
                     if (!anyPending) {
@@ -23929,11 +24019,11 @@ async function renderArchivePanel(container) {
                     else
                         evLive.open++;
                 }
-                if (!isVoid && !anyPending && anyMiss) {
+                if (!isVoid && anyMiss) {
                     evBust++;
                     seasonBusts++;
                     const missed = legs.filter(x => x.outcome === 'miss');
-                    if (missed.length === 1) {
+                    if (missed.length === 1 && !anyPending) {
                         evNear++;
                         nearMiss++;
                     }
@@ -23986,12 +24076,13 @@ async function renderArchivePanel(container) {
                                     : `<span class="plg-status hit" title="All ${legs.length} legs hit — slip cashes">✓ CASH ${hitN}/${legs.length}</span>`;
                 const legRows = legs.map((x, li) => {
                     const ok = outcomeKind(x.l.stat);
-                    const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : '○';
+                    const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : x.void ? '⊘' : '○';
                     // 557b: an outcome leg settle can't grade (a round spread, OTHER, a no
                     // contest) or one graded by hand takes a tap: ○ → ✓ → ✗ → ○.
-                    const st = ok && (ok.hand || x.outcome === 'pending' || x.l.result)
+                    const st = (ok && (ok.hand || x.outcome === 'pending' || x.l.result)
                         ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
-                        : `<span class="plp-mini ${x.outcome}">${mark}</span>`;
+                        : `<span class="plp-mini ${x.outcome}">${mark}</span>`)
+                        + (x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '');
                     // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
                     // rather than only summarised on the header, because when you are reading
                     // down a slip deciding what hurt, the shared one is the row that matters.
@@ -24021,13 +24112,14 @@ async function renderArchivePanel(container) {
                 // until the slip actually settles; a pending slip shows the wager only.
                 // wagerMoney() holds the rules — see its comment. Identical behaviour to
                 // the inline version this replaces.
-                const pm = wagerMoney(p, { settled: !anyPending, lost: anyMiss });
-                const pStake = pm.stake, pPayout = Number.isFinite(Number(p.payout)) ? Number(p.payout) : null;
+                const pPayout = voidReducedPayout(Number.isFinite(Number(p.stake)) ? Number(p.stake) : null, Number.isFinite(Number(p.payout)) ? Number(p.payout) : null, legs.length, voidN, legs.filter(x => !x.void).map(x => x.l.odds));
+                const pm = wagerMoney(voidN ? { ...p, payout: pPayout ?? undefined } : p, { settled: done, lost: anyMiss });
+                const pStake = pm.stake;
                 const pReturned = Number.isFinite(Number(p.returned)) ? Number(p.returned) : null;
                 const pPL = pm.pl, plActual = pm.actual;
                 evRows.push({
                     n: legs.length, hits: hitN,
-                    outcome: isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit',
+                    outcome: isVoid ? 'void' : anyMiss ? 'miss' : anyPending ? 'pending' : 'hit',
                     near: !isVoid && !anyPending && legs.filter(x => x.outcome === 'miss').length === 1,
                     book: String(p.legs[0]?.bookLabel || 'No book'), bk: ledgerBookClass(String(p.legs[0]?.book || p.legs[0]?.bookLabel || '')),
                     stake: pStake ?? null, payout: pReturned != null ? pReturned : pPayout, pl: pPL ?? null, placedAt: Number(p.placedAt) || 0,
@@ -24045,7 +24137,7 @@ async function renderArchivePanel(container) {
                 // Ledger-wide money. A settled slip with a stake but NO way to know what
                 // came back — cashed, no `returned`, no `payout` — is SKIPPED, not counted
                 // at zero return. Counting it would invent a total loss on a winner.
-                if (pStake != null && !anyPending && !isVoid) {
+                if (pStake != null && done && !isVoid) {
                     const ret = pm.returned;
                     if (ret == null) {
                         money.skipped++;
@@ -24152,7 +24244,7 @@ async function renderArchivePanel(container) {
                     const condNote = conditional ? ` — CONDITIONAL: ${settledN} leg${settledN === 1 ? ' has' : 's have'} already landed, so this is the chance the remaining ${remaining.length} do` : '';
                     return `<i class="plp-odds${odds.assumed ? ' assumed' : ''}${conditional ? ' cond' : ''}" style="--p:${pct}" title="${esc(`Model's chance every ${conditional ? 'remaining ' : ''}leg hits: ${pct}%${condNote}.\n\n${perLeg}${assumedNote}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${odds.assumed ? '~' : ''}${pct}%</i>`;
                 })();
-                const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${anyPending ? '' : '1'}" title="${pStake == null
+                const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${done ? '1' : ''}" title="${pStake == null
                     ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
                     : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add' : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${multChip}${plTag}</button>`;
                 // TWO controls, because the old single ✕ conflated two different things.
@@ -27382,6 +27474,14 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
                 _fighterArchiveStats = null; // force reload so fighter cards reflect new results
                 _fighterClvDrift = null;
                 void renderArchivePanel(container);
+                // 581: a tap on Settle also reads ufc.com's Official Scorecards for any
+                // round spread leg waiting on the judges, now, and says what it found.
+                void runtimeSendMessage({ type: 'SCORECARDS_NOW' }).then(sc => {
+                    const notes = (sc?.ok && sc.notes) || [];
+                    if (!notes.length || /^no round spread leg/.test(notes[0]))
+                        return;
+                    showToast(`📋 Scorecards: ${sc?.wrote ? `${sc.wrote} round score${sc.wrote === 1 ? '' : 's'} read · ` : ''}${notes.join(' · ')}`);
+                }).catch(() => { });
             }
             else {
                 showToast('Settle failed — check console');
@@ -28916,6 +29016,14 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
             showToast(!ok ? 'Could not save that grade' : grade === 'hit' ? '✓ Graded as won' : grade === 'miss' ? '✗ Graded as lost' : '○ Grade cleared');
             if (ok)
                 void renderArchivePanel(container);
+        });
+    });
+    container.querySelectorAll('.oc-judges').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const d = btn.dataset;
+            const line = d.rsgL ? Number(d.rsgL) : NaN;
+            openJudgesModal(d.rsgF || '', Number(d.rsgR), Number.isFinite(line) ? line : null, () => void renderArchivePanel(container));
         });
     });
     container.querySelectorAll('.plp-remove').forEach(btn => {
@@ -43942,8 +44050,16 @@ async function cardWeekStepRun(id, fin, next, setNote) {
     const short = cardWeekShort(fin);
     if (id === 'backup') {
         const n = await downloadStorageBackup();
+        // 594: and the card night's page copies, for the cloud to replay.
+        let cap = '';
+        try {
+            const p = await downloadCardCapture();
+            if (p)
+                cap = `, ${p} card-night pages to captures`;
+        }
+        catch { /* the backup is what matters */ }
         // 556j: then the old ones go, unless the tidy switch is off.
-        return { ok: true, note: `Saved ${n} keys to Downloads${await cardWeekTidy()}` };
+        return { ok: true, note: `Saved ${n} keys to Downloads${cap}${await cardWeekTidy()}` };
     }
     if (id === 'settle') {
         let res = null;
@@ -44271,6 +44387,42 @@ function bindCardWeekAuto() {
 // OPEN button where there's something to press. ⋯ More › 📝 What's new lists
 // them all. Seen is kept per device (localStorage), so the phone says it once
 // too after its next deploy.
+// ── GLOW-UP 599 · Generate Predictions after a model update ─────────────────
+// A pass that changes the model (MODEL_VERSION) only shows once the card's
+// predictions are rebuilt, which took a ⚡ Generate Predictions click after every
+// update. Now the first open after the update does it when the saved predictions
+// for the current card are on an older model: once per model and card, never
+// within 12 h of the card (the night's lines and leans stay as they were), and
+// never on the phone. A card with nothing saved yet is left to Card week.
+const MODEL_REGEN_KEY = 'model_regen_v1';
+async function regenOnNewModel() {
+    try {
+        if (fnIsPhone() || _predGenRun || !upcomingEventName)
+            return;
+        if (Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 && Date.now() > upcomingEventTs - 12 * 3600000)
+            return;
+        const ek = cardWeekKey(upcomingEventName);
+        const cur = (await PropLinePredictorService.getPredictions()).find(p => cardWeekKey(p.event) === ek);
+        if (!cur?.predictions?.length)
+            return;
+        const ver = Math.min(...cur.predictions.map(p => Number(p.modelVersion) || 0));
+        if (ver >= MODEL_VERSION)
+            return;
+        const raw = await storageGet([MODEL_REGEN_KEY]);
+        const done = raw[MODEL_REGEN_KEY];
+        if (done?.version === MODEL_VERSION && done.ek === ek)
+            return;
+        const container = document.getElementById('cardContainer');
+        if (!container)
+            return;
+        await storageSet({ [MODEL_REGEN_KEY]: { version: MODEL_VERSION, ek, at: Date.now() } });
+        showToast(`⚡ New model v${MODEL_VERSION}: rebuilding the predictions for ${upcomingEventName} (they were on v${ver})`);
+        startGeneratePredictions(container);
+    }
+    catch (e) {
+        debugLog('model regen skipped: ' + String(e));
+    }
+}
 const WHATS_NEW_SEEN_LS = 'whats_new_seen_v1';
 function whatsNewUnseen() {
     let seen = null;
@@ -44337,6 +44489,8 @@ function bindWhatsNew() {
     // After the Card week note (if any), once the board has loaded.
     if (whatsNewUnseen().length)
         void _firstDataLoad.then(() => setTimeout(() => whenFree(() => openWhatsNew(false)), 2500));
+    // 599: an update that brought a new model rebuilds the card's predictions by itself.
+    void _firstDataLoad.then(() => setTimeout(() => whenFree(() => { void regenOnNewModel(); }), 4000));
 }
 const FN_BOOK_SHORT = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN', kalshi: 'KAL' };
 let _fn = null;
@@ -44888,6 +45042,45 @@ function bindBackupTidy() {
         await paintBackupTidy();
     });
 }
+/** 594: the card-night capture (services/card-night-capture.ts) to
+ *  Downloads/ufc_project_v2/captures/, beside the project, where a cloud thread can
+ *  read it. Returns the page count, or null on the phone or with nothing kept. */
+async function downloadCardCapture() {
+    if (fnIsPhone() || !chrome.downloads?.download)
+        return null;
+    const cap = await exportCapture();
+    if (!cap.pages.length)
+        return null;
+    const card = cap.cards[cap.cards.length - 1]?.event || cap.cards[0]?.event || 'card';
+    const slug = card.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(cap)], { type: 'application/json' }));
+    try {
+        await new Promise((res, rej) => chrome.downloads.download({ url, filename: `ufc_project_v2/captures/ufc-card-capture-${slug}-${stamp}.json`, conflictAction: 'uniquify', saveAs: false }, () => (chrome.runtime.lastError ? rej(new Error(chrome.runtime.lastError.message)) : res())));
+    }
+    finally {
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+    return cap.pages.length;
+}
+function bindCardCapture() {
+    const btn = document.getElementById('cardCaptureBtn');
+    if (!btn)
+        return;
+    if (fnIsPhone()) {
+        btn.hidden = true;
+        return;
+    }
+    btn.addEventListener('click', async () => {
+        try {
+            const n = await downloadCardCapture();
+            showToast(n ? `🎬 Saved ${n} card-night pages to Downloads/ufc_project_v2/captures` : '🎬 Nothing captured yet. Pages are kept from the day before a card to the morning after.');
+        }
+        catch (e) {
+            showToast(`🎬 Capture didn't save: ${e instanceof Error ? e.message : String(e)}`);
+        }
+    });
+}
 /** Full chrome.storage.local copy to Downloads; returns the key count. Shared by
  *  💾 Backup and Card week. */
 async function downloadStorageBackup() {
@@ -44968,7 +45161,7 @@ function addBetWhoHtml(card, l) {
 const _ab = {
     cards: [], card: 0, book: 'draftkings_sportsbook', legs: [], stake: '', payout: '', free: false, msg: '', saving: false,
 };
-const addBetBlankLeg = () => ({ who: '', stat: 'ss', dir: 'OVER', line: '', pick: '' });
+const addBetBlankLeg = () => ({ who: '', stat: 'ss', dir: 'OVER', line: '', pick: '', odds: '' });
 const abEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** The fighter on the chosen card a typed name points at, with the opponent. */
 function addBetResolve(card, who) {
@@ -45086,6 +45279,7 @@ function paintAddBet() {
         ${yn ? addBetPickHtml(l) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
         <button type="button" class="ab-del" title="Remove this leg"${_ab.legs.length === 1 ? ' hidden' : ''}>✕</button>
         <div class="ab-note">${addBetNote(card, l)}</div>
+        ${_ab.legs.length > 1 ? `<label class="ab-oddsw">ODDS <input class="ab-odds" inputmode="text" placeholder="+120" value="${abEsc(l.odds)}"><span>optional · the leg's own price, so a slip with a voided leg pays out exactly</span></label>` : ''}
       </div>`;
         }).join('');
     }
@@ -45115,6 +45309,8 @@ function paintAddBet() {
 async function saveAddBet() {
     if (_ab.saving)
         return;
+    // 588: a leg's own American price, kept only when it reads as one.
+    const legOdds = (l) => { const n = Number(String(l.odds || '').replace(/[\s+]/g, '')); return decimalOdds(n) != null ? { odds: n } : {}; };
     const card = _ab.cards[_ab.card];
     if (!card) {
         _ab.msg = 'No card is loaded yet. Refresh the board, then try again.';
@@ -45151,7 +45347,7 @@ async function saveAddBet() {
             const hitO = addBetResolve(card, l.who);
             const bookLabelO = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
             const lineO = kind.spread ? spread : null;
-            legs.push({ fighter: hitO?.name || l.who.trim(), opponent: hitO?.opp || null, dir: l.dir, stat: l.stat, statLabel: outcomeLabel(l.stat, pick, lineO), line: lineO, book: _ab.book, bookLabel: bookLabelO, pick });
+            legs.push({ fighter: hitO?.name || l.who.trim(), opponent: hitO?.opp || null, dir: l.dir, stat: l.stat, statLabel: outcomeLabel(l.stat, pick, lineO), line: lineO, book: _ab.book, bookLabel: bookLabelO, pick, ...legOdds(l) });
             continue;
         }
         const typed = l.line.trim() || (ADD_BET_HALF.includes(l.stat) ? '0.5' : '');
@@ -45163,7 +45359,7 @@ async function saveAddBet() {
         }
         const hit = addBetResolve(card, l.who);
         const bookLabel = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
-        legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: addBetStatLabel(l.stat), line, book: _ab.book, bookLabel });
+        legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: addBetStatLabel(l.stat), line, book: _ab.book, bookLabel, ...legOdds(l) });
     }
     const stake = _ab.free ? 0 : Number(_ab.stake);
     const payout = Number(_ab.payout);
@@ -45282,6 +45478,8 @@ function bindAddBet() {
             _ab.legs[i].who = t.value;
         if (t.classList.contains('ab-hand'))
             _ab.legs[i].pick = t.value;
+        if (t.classList.contains('ab-odds'))
+            _ab.legs[i].odds = t.value;
     });
     // The matched opponent shows once the name is done. Only that row's note and
     // hint change: repainting the list here would drop the field being tabbed into.
@@ -46748,6 +46946,7 @@ function initAnalyzerCore() {
     bindFightNight();
     // GLOW-UP 556j — backup tidy-up.
     bindBackupTidy();
+    bindCardCapture();
     document.getElementById('cardWeekArchiveBtn')?.addEventListener('click', () => {
         document.getElementById('cardWeekModal')?.classList.add('is-hidden');
         document.querySelector('.tab-btn[data-view="archive"]')?.click();
@@ -47141,6 +47340,7 @@ function initAnalyzerCore() {
             ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],
             ['whatsNewBtn', '📝', "What's new", 'updates'], ['reloadLaptopBtn', '↻', 'Reload laptop', 'extension update refresh'], ['exportBtn', '📄', 'Export leans', 'csv'],
             ['backupStorageBtn', '💾', 'Backup', 'download storage'], ['backupTidyBtn', '🧹', 'Tidy backups', 'delete old'],
+            ['cardCaptureBtn', '🎬', 'Save card capture', 'card night pages replay ufcstats scorecards'],
             ['restoreStorageBtn', '📥', 'Restore backup', 'import storage'],
         ];
         const out = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));

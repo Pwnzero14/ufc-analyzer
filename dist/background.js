@@ -6,7 +6,9 @@ import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './serv
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
 import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
-import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
+import { capturePage } from './services/card-night-capture.js';
+import { syncRoundTotalsArchive, watchRoundTotals } from './services/round-totals-archive.js';
+import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECARDS_CARD_NIGHT_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
@@ -342,7 +344,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         sendResponse({ inProgress: autoScrapeInProgress });
     }
     else if (request.type === 'GET_UPCOMING_CARD') {
-        fetchUpcomingUFCCard(Boolean(request.forceRefresh))
+        fetchUpcomingUFCCard(Boolean(request.forceRefresh), { skipFinished: Boolean(request.skipFinished) })
             .then((card) => sendResponse({ card }))
             .catch((e) => {
             console.error('[UFC] GET_UPCOMING_CARD error:', e);
@@ -383,6 +385,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             console.error('[UFC] REFRESH_FIGHT_ODDS error:', e);
             sendResponse({ ok: false, error: String(e) });
         });
+        return true;
+    }
+    else if (request.type === 'SET_ROUND_SPREAD') {
+        setRoundSpreadByHand(String(request.fighter || ''), Number(request.round), Number(request.margin))
+            .then((ok) => { void updatePendingBadge(); sendResponse({ ok }); })
+            .catch((e) => sendResponse({ ok: false, error: String(e) }));
         return true;
     }
     else if (request.type === 'RESOLVE_STUCK') {
@@ -751,7 +759,8 @@ function decResult(f) {
 // the method didn't read); RND the round it ended in.
 function outcomeRows(f) {
     const win = f.res === 'W' ? 1 : f.res === 'L' ? 0 : f.res === 'D' || f.res === 'N' ? 0.5 : NaN;
-    return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', f.round > 0 ? f.round : NaN]];
+    const rnd = f.roundRead ?? f.round;
+    return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', rnd > 0 ? rnd : NaN]];
 }
 async function fetchFightDetails(url) {
     try {
@@ -799,6 +808,10 @@ async function fetchFightDetails(url) {
         // fight that ended in round 1 or 2 cannot have gone to the cards.
         const method = methodM ? methodM[1].trim() : '';
         const round = roundM ? parseInt(roundM[1]) : 3;
+        // 582: the round it ended in only when the page says it. The 3 above stays
+        // for the scorers, but as an RND row it graded a round-1 TKO (Kavanagh vs
+        // Temirov, UFC 333) as if it reached round 3.
+        const roundRead = roundM ? round : NaN;
         // Total fight time in minutes: completed rounds + time in last round
         const lastRoundMins = timeM ? (parseInt(timeM[1]) + parseInt(timeM[2]) / 60) : 5;
         const fightTimeMins = Math.round(((round - 1) * 5 + lastRoundMins) * 100) / 100;
@@ -847,7 +860,7 @@ async function fetchFightDetails(url) {
             const ssBody = bodyM ? parseInt(bodyM[1]) : 0;
             const legM = cellVal(sigCells[5] ?? '', i).match(/(\d+)\s+of\s+\d+/);
             const ssLeg = legM ? parseInt(legM[1]) : 0;
-            result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, fightTimeMins, ssBody, ssLeg });
+            result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, roundRead, fightTimeMins, ssBody, ssLeg });
         }
         return result;
     }
@@ -1146,7 +1159,11 @@ async function _fetchAndSettleFromUFCStats(opts) {
                     continue;
                 if (_normProp(String(row.propType || '')) !== nProp)
                     continue;
-                if (Number.isFinite(Number(row.result)) && !opts?.includeZeroResults)
+                // 582: how the fight ended (WIN, MTH, RND) always takes the newest read,
+                // so a row written from a half-posted fight page is put right on the
+                // next settle instead of standing.
+                const outcome = nProp === _normProp('WIN') || nProp === _normProp('MTH') || nProp === _normProp('RND');
+                if (Number.isFinite(Number(row.result)) && !opts?.includeZeroResults && !(outcome && Number(row.result) !== result))
                     continue; // already resolved
                 row.result = result;
                 resolvedKeys.set(_resKey(String(row.fighter || ''), nEvent, nProp), result);
@@ -2382,6 +2399,35 @@ async function removeStorageKeys(keys) {
         });
     });
 }
+// 588: leg prices for slips saved before ＋ Add bet took them, read off the
+// book's slip, so a slip with voided legs works out what the book paid. Each
+// fix runs once its slip is found; ids in ledger_fixes_v1 are skipped.
+const LEDGER_FIXES_KEY = 'ledger_fixes_v1';
+const LEDGER_FIXES = [
+    // UFC 333 DK R3 spreads (Yan, Kavanagh, Pico, Rowston, Dawson): three legs
+    // voided on R1 finishes; DK paid $50.70 on Yan +120 and Dawson +130.
+    { id: '588-ufc333-dk-r3', event: 'ufc 333: volkanovski vs. evloev', slip: '1792736844988_oupxt', odds: [120, -105, -110, 135, 130] },
+];
+async function applyLedgerFixes() {
+    const rec = await getStorageRecord([LEDGER_FIXES_KEY, 'parlay_placed_v1']);
+    const done = new Set(Array.isArray(rec[LEDGER_FIXES_KEY]) ? rec[LEDGER_FIXES_KEY] : []);
+    const todo = LEDGER_FIXES.filter(f => !done.has(f.id));
+    if (!todo.length)
+        return;
+    const book = rec['parlay_placed_v1'] && typeof rec['parlay_placed_v1'] === 'object' ? rec['parlay_placed_v1'] : {};
+    let changed = false;
+    for (const f of todo) {
+        const slip = (book[f.event] || []).find(p => p.id === f.slip);
+        if (slip?.legs?.length === f.odds.length) {
+            slip.legs.forEach((l, i) => { if (l.odds == null) {
+                l.odds = f.odds[i];
+                changed = true;
+            } });
+            done.add(f.id);
+        }
+    }
+    await setStorageRecord({ ...(changed ? { parlay_placed_v1: book } : {}), [LEDGER_FIXES_KEY]: [...done] });
+}
 async function runStartupMigrationIfNeeded() {
     const record = await getStorageRecord([STARTUP_MIGRATION_KEY]);
     const applied = String(record[STARTUP_MIGRATION_KEY] || '');
@@ -2451,6 +2497,7 @@ async function autoBackupOnStartup() {
 (async () => {
     try {
         await runStartupMigrationIfNeeded();
+        await applyLedgerFixes().catch(e => console.warn('[UFC] ledger fixes:', e));
         const lines = await StorageService.getLines();
         const normalizePersistedPlatform = async (platform) => {
             const payload = lines[platform];
@@ -5384,7 +5431,7 @@ function isCardDateUsable(raw) {
     // night and into the morning after, when result absorption typically runs.
     return ts >= now - 30 * 60 * 60 * 1000;
 }
-async function fetchUpcomingUFCCard(forceRefresh = false) {
+async function fetchUpcomingUFCCard(forceRefresh = false, opts = {}) {
     const hit = await StorageService.getUpcomingCard();
     // 579: a cached LATER card while the last completed one is still in its card
     // day is the swap below gone wrong (an older build made it): look again.
@@ -5485,6 +5532,25 @@ async function fetchUpcomingUFCCard(forceRefresh = false) {
         if (onNow && (!nextEvent || nextEvent.ts > onNow.ts)) {
             console.log(`[UFC Card] "${onNow.name}" is on today; keeping it over "${nextEvent?.name ?? 'nothing'}"`);
             nextEvent = onNow;
+        }
+        // ── GLOW-UP 590 · Generate Predictions skips a card that is over ─────────
+        // The card-day hold above (and the 7-day fallback) keep a card until 4 AM
+        // the next morning, so Generate Predictions rebuilt UFC 333 the evening it
+        // ended instead of Moicano vs. Nolan. Generate asks with skipFinished: once
+        // UFCStats has a result for every bout, the next card on the upcoming page
+        // wins. That answer is NOT stored and moves no alarm, so the live settle,
+        // scorecards and 📺 Fight night stay on the finished card through its day.
+        let transient = false;
+        const held = nextEvent;
+        if (opts.skipFinished && held && held.ts <= now) {
+            const html = await ufcstatsFetchText(held.url);
+            const bouts = html ? eventBoutLinks(html) : [];
+            const later = events.filter((e) => e.ts > held.ts).sort((a, b) => a.ts - b.ts)[0];
+            if (bouts.length && bouts.every((b) => b.done) && later) {
+                console.log(`[UFC Card] "${held.name}" is over; using "${later.name}" for predictions`);
+                nextEvent = later;
+                transient = true;
+            }
         }
         // ── Cache the most recently completed event. ──────────────────────────
         // *** THIS USED TO FILTER `events`, WHICH IS THE UPCOMING LIST. *** UFCStats
@@ -5611,6 +5677,8 @@ async function fetchUpcomingUFCCard(forceRefresh = false) {
             fetchedAt: Date.now(),
             location,
         };
+        if (transient)
+            return card;
         await StorageService.setUpcomingCard(card);
         schedulePostEventAlarm(card);
         return card;
@@ -5930,7 +5998,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
         // Cancel live alarm — post-event alarm takes over
         chrome.alarms.clear(LIVE_SETTLE_ALARM);
         chrome.alarms.clear(LIVE_PACE_ALARM);
-        runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards().catch(() => { }); });
+        // 583: and one last read of the scorecards once the card is over, whatever the wait.
+        runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards(true).catch(() => { }); });
     }
 });
 // ── GLOW-UP 566 · live pace: the rounds UFCStats has posted so far ─────────
@@ -6037,9 +6106,16 @@ async function pushFightNight() {
 // What each try found sits in scorecards_v1; SCORECARDS_NOW runs it at once
 // and answers with the same notes.
 let _scorecardsRun = null;
+let _scorecardsForced = false;
 function roundSpreadScorecards(force = false) {
-    if (!_scorecardsRun)
+    // 581: a forced run asked for while a timed one is going (Settle starts
+    // both) waits for it and then runs, rather than taking its skipped answer.
+    if (_scorecardsRun && force && !_scorecardsForced)
+        return _scorecardsRun.catch(() => null).then(() => roundSpreadScorecards(true));
+    if (!_scorecardsRun) {
+        _scorecardsForced = force;
         _scorecardsRun = readRoundSpreadScorecards(force).finally(() => { _scorecardsRun = null; });
+    }
     return _scorecardsRun;
 }
 async function readRoundSpreadScorecards(force) {
@@ -6055,10 +6131,14 @@ async function readRoundSpreadScorecards(force) {
     const now = Date.now();
     const state = { ...(raw[SCORECARDS_KEY] || {}) };
     const text = async (url) => {
-        const res = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'Accept': 'text/html' } });
+        // 585: no-store, or Chrome hands back the copy from the first read (UFC 333's
+        // article before Merab's card was added) for hours.
+        const res = await fetch(url, { signal: AbortSignal.timeout(15000), cache: 'no-store', headers: { 'Accept': 'text/html' } });
         if (!res.ok)
             throw new Error(`${new URL(url).pathname} answered ${res.status}`);
-        return res.text();
+        const body = await res.text();
+        void capturePage(url, body); // 594: card-night copy
+        return body;
     };
     const rows = [];
     const notes = [];
@@ -6067,7 +6147,10 @@ async function readRoundSpreadScorecards(force) {
         const cardTs = Date.parse(fights[0].date);
         if (!force && Number.isFinite(cardTs) && now - cardTs > SCORECARDS_GIVE_UP_MS)
             continue;
-        if (!force && prev && now - prev.at < SCORECARDS_RETRY_MS)
+        // 583: on card night every live settle (5 min) looks, so a spread grades
+        // within minutes of its fight's scorecard going up; later, every 30 min.
+        const gap = Number.isFinite(cardTs) && now - cardTs < SCORECARDS_CARD_NIGHT_MS ? SCORECARDS_LIVE_RETRY_MS : SCORECARDS_RETRY_MS;
+        if (!force && prev && now - prev.at < gap)
             continue;
         let got;
         try {
@@ -6105,6 +6188,42 @@ async function readRoundSpreadScorecards(force) {
     }
     return { wrote, notes };
 }
+/** 596: the judges' scores for one round, typed in from ⚖ on a round spread leg
+ *  (laptop or phone): writes the fighter's RSD<round> row (his three-judge total
+ *  minus the opponent's) and the opponent's mirror, replacing any the scorecard
+ *  reader wrote, on the fight his newest RND row belongs to. */
+async function setRoundSpreadByHand(fighter, round, margin) {
+    if (!fighter || !(round >= 1 && round <= 5) || !Number.isFinite(margin) || Math.abs(margin) > 15)
+        return false;
+    const raw = await chrome.storage.local.get([USER_NAME_ALIASES_KEY]);
+    try {
+        applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]);
+    }
+    catch { /* built-in map only */ }
+    const who = fnNormName(fighter);
+    let ok = false;
+    await PropArchiveService.mutate((fresh) => {
+        const now = Date.now();
+        const rnd = fresh
+            .filter(r => r.propType === 'RND' && fnNormName(r.fighter) === who && now - Date.parse(String(r.date || '')) < 21 * 86400000)
+            .sort((a, b) => Date.parse(String(b.date)) - Date.parse(String(a.date)))[0];
+        if (!rnd)
+            return fresh;
+        const ev = String(rnd.event || '').toLowerCase();
+        const opp = String(rnd.opponent || '');
+        const pt = `RSD${round}`;
+        const mine = (r, name) => r.propType === pt && String(r.event || '').toLowerCase() === ev && fnNormName(r.fighter) === fnNormName(name);
+        const kept = fresh.filter(r => !mine(r, rnd.fighter) && !(opp && mine(r, opp)));
+        kept.push({ fighter: rnd.fighter, opponent: opp, event: rnd.event, date: rnd.date, propType: pt, result: margin });
+        if (opp)
+            kept.push({ fighter: opp, opponent: rnd.fighter, event: rnd.event, date: rnd.date, propType: pt, result: -margin });
+        ok = true;
+        return kept;
+    });
+    if (ok)
+        notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: 1 });
+    return ok;
+}
 // ── NOTIFY ANALYZER TABS ───────────────────────────────────────────────
 function notifyAnalyzerTabs(msg) {
     const analyzerUrl = chrome.runtime.getURL('analyzer.html');
@@ -6131,10 +6250,23 @@ onPhoneMessage(async (msg) => {
         await cardWeekAutoCheck('phone');
         return;
     }
+    // 584: 📱 Sync now on the phone also reads waiting round spreads' scorecards
+    // first, so the snapshot it brings back has them graded.
+    if (msg.type === 'PUSH_NOW') {
+        await roundSpreadScorecards(true).catch(() => null);
+        return;
+    }
     // 578: ↻ Reload laptop. From an alarm, so this pull records the request as
     // done before the reload ends the service worker.
     if (msg.type === 'RELOAD_EXTENSION') {
         void chrome.alarms.create(UPDATE_RELOAD_ALARM, { delayInMinutes: 0.5 });
+        return;
+    }
+    // 596: ⚖ judges' scores typed in on the phone.
+    if (msg.type === 'SET_ROUND_SPREAD') {
+        const ok = await setRoundSpreadByHand(String(msg['fighter'] || ''), Number(msg['round']), Number(msg['margin']));
+        void updatePendingBadge();
+        console.log(`[Phone sync] round spread from the phone: ${String(msg['fighter'])} R${String(msg['round'])} ${String(msg['margin'])} ${ok ? 'saved' : 'not matched'}`);
         return;
     }
     if (msg.type !== 'RESOLVE_STUCK')
@@ -6219,8 +6351,15 @@ async function readUpdateStamp() {
 async function recordLoadedUpdateStamp() {
     await chrome.storage.local.set({ [UPDATE_LOADED_KEY]: await readUpdateStamp() });
 }
-chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); });
+// 584: a reload or a fresh start looks for waiting round spreads' scorecards
+// at once rather than at the next settle or hourly tick.
+// 600: keep each card's Total Rounds odds (DK and BetOnline) as they're fetched; a
+// fresh start or reload folds in what's already stored (UFC 333's on the first run).
+watchRoundTotals();
+chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void roundSpreadScorecards().catch(() => { }); void syncRoundTotalsArchive(); });
 chrome.runtime.onInstalled.addListener(() => {
+    void roundSpreadScorecards().catch(() => { });
+    void syncRoundTotalsArchive();
     void (async () => {
         await recordLoadedUpdateStamp();
         const raw = await chrome.storage.local.get([UPDATE_REOPEN_KEY, UPDATE_AUTO_KEY]);

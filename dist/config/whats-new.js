@@ -6,6 +6,76 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '600', date: '2026-10-25', title: 'Each card\'s round odds are kept',
+        text: 'DraftKings\' and BetOnline\'s Total Rounds odds used to be replaced by the next fetch or dropped a few weeks later. Now the laptop keeps each bout\'s first and latest price from both books, per card (UFC 333\'s are saved on the first start after this update). After a few cards that lets the 5-round strike lines be checked against what the books priced the fight length at. Also fixed: the card-night recording from 594 never saved anything, because it couldn\'t read UFCStats\' date format. It records from this card on. Nothing on the board changes.',
+    },
+    {
+        id: '599', date: '2026-10-25', title: 'Predictions rebuild themselves after a model update',
+        text: 'When an update brings a new model (like v71 tonight), the analyzer reruns Generate Predictions by itself the first time it opens, once the board has loaded. A toast says so. It does this once per model and card, never on the phone, and never within 12 hours of a card, so the night\'s lines and leans stay as they were. A card with no predictions yet is still made by Card week.',
+    },
+    {
+        id: '596', date: '2026-10-25', title: 'Type the judges\' scores for a round spread',
+        text: 'Every RND SPREAD leg in the Placed and Parlay Ledgers has a ⚖ button. When ufc.com\'s scorecard for that round didn\'t read, or read wrong, tap ⚖, pick the fighter\'s score on each of the three cards (10-9, 9-10, 10-8, 8-10 or 10-10) and SAVE. It shows the total and whether the leg covers before you save, and grades every slip with that leg the same way the scorecard reader would. On the phone it goes to the laptop, which grades it within a few minutes.',
+        where: 'Archive > Placed / Parlay Ledger, the ⚖ next to a round spread leg',
+    },
+    {
+        id: '594', date: '2026-10-25', title: 'Card nights are recorded for fixing later',
+        text: 'From the day before a card to the morning after, the laptop keeps a copy of each UFCStats event and fight page and each ufc.com scorecards page and image it reads (a new copy only when the page changed, kept 10 days). Card week\'s backup step saves them to Downloads/ufc_project_v2/captures, or do it any time from ⋯ More > 🎬 Save card capture. When something goes wrong on a card night, a fix can be tested against exactly what your laptop saw instead of a guess. Nothing on the board changes.',
+        where: '⋯ More > 🎬 Save card capture',
+    },
+    {
+        id: '591', date: '2026-10-24', title: 'Predicted R1 strike and takedown lines fit 5-round fights better',
+        text: 'Retested on the last 10 cards through UFC 333. Predicted R1 strike lines in 5-round fights ran about 1.3 low and now sit on the books (miss 2.8 -> 2.3). Predicted takedown lines in 5-round fights ran high and now take 0.8x (miss 0.59 -> 0.36). Full-fight strike lines are unchanged: a bigger 5-round bump made the other fights worse. Run Generate Predictions to see it.',
+        where: 'Archive > Prop Line Predictions',
+    },
+    {
+        id: '590', date: '2026-10-24', title: 'Generate builds the next card once a card is over',
+        text: 'The app keeps a card as the current one until about 4 AM the morning after, so the live settle and Fight night can finish it. Generate Predictions used to follow that and rebuild the card that just ended. Now, once UFCStats has a result for every bout, Generate builds the next card on UFCStats (no book lines needed). The rest of the app moves over the next morning as before.',
+        where: 'Archive > Prop Line Predictions',
+    },
+    {
+        id: '589', date: '2026-10-24', title: 'Phone sync no longer loses a snapshot',
+        text: 'When two syncs overlapped (Sync now, a reload and the timed sync on a card night), the phone site could be left pointing at a copy whose pieces had been deleted, so it kept showing older numbers. The laptop now sends one sync at a time, and the phone site never deletes a copy that is still arriving.',
+    },
+    {
+        id: '588', date: '2026-10-24', title: 'Voided legs pay out exactly',
+        text: 'A slip with a voided leg now works out what the book paid from each kept leg\'s own odds. Your UFC 333 DK 5-leg now shows the $50.70 DraftKings paid (Yan +120 × Dawson +130), with nothing to type. ＋ Add bet has an optional ODDS box on each leg of a slip for this.',
+        where: '⋯ More > ＋ Add bet',
+    },
+    {
+        id: '587', date: '2026-10-24', title: 'Void round legs, one money total',
+        text: 'A round bet whose round never started (an earlier finish) is now voided by itself, as the book does: a slip drops that leg and settles on the rest (⊘ on the leg). Until you record what the book paid, the slip\'s return is an estimate; tap its $ chip and enter the RETURNED amount. A slip with a missed leg also counts as lost right away in the digest and ledgers, even if a leg still waits on a hand grade, so the digest and Fight night show the same money.',
+        where: 'Parlay Ledger and Fight night',
+    },
+    {
+        id: '586', date: '2026-10-24', title: '5-round scorecards read',
+        text: 'Round spreads on 5-round fights (main events like Yan vs Dvalishvili) now grade from the ufc.com scorecard. The reader was counting letters of the judge\'s name as extra rounds and giving up.',
+    },
+    {
+        id: '585', date: '2026-10-24', title: 'Scorecards always read fresh',
+        text: 'The laptop was reading an old saved copy of ufc.com\'s scorecards page, from before later fights were added, so Merab\'s R1 spread kept waiting. It now fetches the page fresh every time.',
+    },
+    {
+        id: '584', date: '2026-10-24', title: 'Sync now grades round spreads too',
+        text: 'Tapping 📱 Sync now on the phone, or reloading the laptop, now also reads ufc.com\'s scorecards for any round spread still waiting, so it grades right then instead of at the next check.',
+        where: 'Phone: 📱 Sync now',
+    },
+    {
+        id: '583', date: '2026-10-24', title: 'Round spreads grade minutes after the fight',
+        text: 'On card night the laptop now checks ufc.com\'s scorecards on every live settle (about every 5 minutes), so a round spread grades soon after its fight\'s scorecard goes up, and it reads them once more when the card is over. A scorecard with a hand-corrected point deduction (Dawson vs Aliev R1) no longer throws out the whole card: the other rounds still grade.',
+        where: 'Placed Ledger / Parlay Ledger',
+    },
+    {
+        id: '582', date: '2026-10-24', title: 'Round bets use the round the fight really ended in',
+        text: 'UFC 333 wrote Kavanagh vs Temirov as ending in round 3 when it was a 4:28 round-1 TKO, so the R1 spreads on that fight waited on judges\' scores that don\'t exist. Round bets now go by the fight\'s finish time when it puts the end in an earlier round, and a settle always rewrites how a fight ended with the newest read from UFCStats. Temirov\'s R1 spreads now grade (Kavanagh won inside R1), and a leg on a round that never started shows as void.',
+        where: 'Archive › Placed Ledger / Parlay Ledger',
+    },
+    {
+        id: '581', date: '2026-10-24', title: 'Round spreads find their scorecards',
+        text: 'A round spread (like R1 SPREAD -1.5) that went to the judges grades from ufc.com\'s Official Scorecards. The laptop now also looks for the scorecards article at the addresses ufc.com usually gives it, so it no longer depends on one list page. ⚡ Settle from UFCStats now reads the scorecards right away too, and a toast says what it found for each fight (scores read, or why not yet). Hover a ○ GRADE to see what the leg is waiting on; you can still tap it to grade by hand.',
+        where: 'Archive › ⚡ Settle from UFCStats',
+    },
+    {
         id: '580', date: '2026-10-24', title: 'Fight night, amplified',
         text: 'The 📺 Fight night window does more on card night. Your laptop now checks the fight that\'s on every 2 minutes (was 5) and the phone asks for news every 30 seconds while the window is open. Each live slip shows its chance to cash from here. A strike or takedown leg on the fight in progress shows what it still needs per round, with a meter that turns gold when it\'s on pace. Each fight still to come has a WANT line (who you need to win, finish or distance, whose numbers over or under) and flags bets that pull against each other, plus an estimated walkout time. A slip down to its last leg gets ⇄ HEDGE: type the other side\'s price and it tells you what to bet to lock a result either way. NIGHT P/L charts your net after each fight, and once every fight has a result a NIGHT RECAP shows your record, best and worst bet, slips lost by one leg and near misses (also saved for the weekly study).',
         where: 'More menu › 📺 Fight night',

@@ -12,7 +12,7 @@
 // has nothing, and over hits only above the line, under only below it.
 import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
-import { outcomeKind, gradeOutcome, shownOutcomeLabel } from './outcome-bets.js';
+import { outcomeKind, gradeOutcome, shownOutcomeLabel, voidReducedPayout } from './outcome-bets.js';
 import { LIVE_ROUNDS_KEY, liveRead } from './live-pace.js';
 import { cardFirstBell } from './card-start.js';
 // 580e: card-start.ts imports fnNormName from here, so its key constants are
@@ -164,7 +164,8 @@ export function buildFightNight(raw, now = Date.now()) {
         // 557b: moneyline, method and round bets, the same grader the ledgers use.
         if (outcomeKind(l.stat)) {
             const who = fnNormName(l.fighter);
-            return gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line);
+            const g = gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line);
+            return { outcome: g.outcome, actual: g.actual, ...(g.void ? { void: true } : {}) };
         }
         const mine = actualOf(l.fighter, l.stat, l.book);
         if (mine == null)
@@ -207,11 +208,13 @@ export function buildFightNight(raw, now = Date.now()) {
             continue;
         const hits = ls.filter(l => l.outcome === 'hit').length;
         const missed = ls.filter(l => l.outcome === 'miss');
-        const left = ls.filter(l => l.outcome === 'pending');
-        const state = s.voidedAt ? 'void' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
+        // 587: a leg the book voided drops out; the slip pays on the rest.
+        const voids = ls.filter(l => l.void).length;
+        const left = ls.filter(l => l.outcome === 'pending' && !l.void);
+        const state = s.voidedAt || voids === ls.length ? 'void' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
         const slip = {
             id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,
-            stake: num(s.stake), payout: num(s.payout), returned: num(s.returned), state,
+            stake: num(s.stake), payout: voidReducedPayout(num(s.stake), num(s.payout), ls.length, voids, (s.legs || []).filter(l => l && l.fighter).filter((_, i) => !ls[i].void).map(l => l.odds)), returned: num(s.returned), state,
             left: [...new Set(left.map(l => l.fighter))], missed: missed.map(l => l.fighter),
         };
         slips.push(slip);
@@ -315,7 +318,8 @@ export function buildFightNight(raw, now = Date.now()) {
         if (s.state !== 'void')
             count(s.stake, s.payout, s.returned, s.state === 'cashed' ? 'won' : s.state === 'dead' ? 'lost' : 'open');
     for (const l of legs.values())
-        count(l.stake, l.payout, l.returned, l.outcome === 'hit' ? 'won' : l.outcome === 'miss' ? 'lost' : 'open');
+        if (!l.void)
+            count(l.stake, l.payout, l.returned, l.outcome === 'hit' ? 'won' : l.outcome === 'miss' ? 'lost' : 'open');
     for (const k of ['net', 'settled', 'riding', 'ridingWin'])
         money[k] = Math.round(money[k] * 100) / 100;
     // 580b / 580g: each open slip's chance to cash from here, and the one leg left.
@@ -329,7 +333,7 @@ export function buildFightNight(raw, now = Date.now()) {
         const base = slip.stake != null && slip.stake > 0 && slip.payout != null && slip.payout > slip.stake
             ? Math.min(0.85, Math.max(0.3, Math.pow(slip.stake / slip.payout, 1 / slip.n))) : 0.56;
         let p = 1, liveLegs = 0;
-        const open = ls.filter(l => l.outcome === 'pending');
+        const open = ls.filter(l => l.outcome === 'pending' && !l.void);
         for (const l of open) {
             const lv = l.live;
             if (lv)

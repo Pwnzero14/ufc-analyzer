@@ -6,6 +6,9 @@ export interface JudgeCard {
     blue: Array<number | null>;
     /** Rounds with ink in either point-deduction cell. */
     deducted: boolean[];
+    /** 583: rounds whose own scores didn't read or check out. Only these are
+     *  lost when the rest of the card is clean apart from them. */
+    bad: boolean[];
     /** Whether the TOTAL cells agree with the rounds' sums; null when nothing
      *  was scored. */
     totalsOk: boolean | null;

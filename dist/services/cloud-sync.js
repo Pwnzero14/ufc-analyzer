@@ -39,7 +39,7 @@ const PULL_ALARM = 'cloud_sync_pull';
 const PULL_EVERY_MIN = 2;
 const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1']);
 const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1']);
-const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD_EXTENSION']);
+const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD']);
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
@@ -159,10 +159,8 @@ async function pull() {
             for (const op of e.ops) {
                 if (!op?.msg || !MSG_TYPES.has(String(op.msg.type)))
                     continue;
-                if (op.msg.type === 'PUSH_NOW') {
-                    pushNow = true;
-                    continue;
-                }
+                if (op.msg.type === 'PUSH_NOW')
+                    pushNow = true; // 584: the handler also gets it, before the push
                 if (!_phoneMsgHandler)
                     continue;
                 try {
@@ -204,7 +202,30 @@ async function gzip(text) {
     const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
     return new Response(stream).arrayBuffer();
 }
+// 589: one push at a time. Sync now, a reload and the timed push could run
+// together, and two snapshots committing at once lost the newer one's parts. A
+// push asked for while one runs runs once after it, with the newest storage.
+let _pushing = null;
+let _pushAgain = false;
 async function push() {
+    if (_pushing) {
+        _pushAgain = true;
+        return _pushing;
+    }
+    _pushing = (async () => {
+        try {
+            do {
+                _pushAgain = false;
+                await pushOnce();
+            } while (_pushAgain);
+        }
+        finally {
+            _pushing = null;
+        }
+    })();
+    return _pushing;
+}
+async function pushOnce() {
     const cfg = await loadConfig();
     if (!cfg)
         return;

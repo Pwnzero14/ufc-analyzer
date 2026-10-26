@@ -264,12 +264,25 @@ const cx = (c) => (c.x0 + c.x1) / 2;
 const cy = (c) => (c.y0 + c.y1) / 2;
 const THIN = [0.78, 0.62, 0.5];
 function readJudge(j, b, glyphs, g, lab, width, thin) {
-    const card = { rounds: 0, red: [], blue: [], deducted: [], totalsOk: null, problems: [] };
+    const card = { rounds: 0, red: [], blue: [], deducted: [], bad: [], totalsOk: null, problems: [] };
     const inBox = glyphs.filter(c => c.x0 > b.x0 && c.x1 < b.x1 && c.y0 > b.y0 && c.y1 < b.y1);
     const rel = (c) => (cx(c) - b.x0) / b.w;
     // Round numbers: digit-sized marks down the middle column. The column
     // header, TOTAL and the judge's name are other sizes.
-    const labels = inBox.filter(c => rel(c) > 0.42 && rel(c) < 0.58 && c.h >= 8 && c.h <= 12 && c.w <= 8).sort((a, z) => a.y0 - z.y0);
+    // 586: a 5-round card's taller box reaches the judge's name, whose letters
+    // are the same size, so only the run of labels from the top that keeps one
+    // column and one pitch counts.
+    const marks = inBox.filter(c => rel(c) > 0.42 && rel(c) < 0.58 && c.h >= 8 && c.h <= 12 && c.w <= 8).sort((a, z) => a.y0 - z.y0);
+    const labels = marks.slice(0, 1);
+    for (const c of marks.slice(1)) {
+        if (Math.abs(cx(c) - cx(labels[0])) > 3)
+            continue;
+        const gap = cy(c) - cy(labels[labels.length - 1]);
+        const step = labels.length > 1 ? cy(labels[1]) - cy(labels[0]) : gap;
+        if (gap > 40 || Math.abs(gap - step) > step * 0.2)
+            break;
+        labels.push(c);
+    }
     if (labels.length < 1 || labels.length > 5) {
         card.problems.push(`judge ${j + 1}: ${labels.length} round rows`);
         return card;
@@ -287,6 +300,7 @@ function readJudge(j, b, glyphs, g, lab, width, thin) {
         card.red.push(cellScore(row.filter(c => rel(c) < 0.21), g, lab, width, thin));
         card.blue.push(cellScore(row.filter(c => rel(c) > 0.79), g, lab, width, thin));
         card.deducted.push(row.some(c => (rel(c) > 0.21 && rel(c) < 0.42) || (rel(c) > 0.58 && rel(c) < 0.79)));
+        card.bad.push(false);
     }
     // Each scored round: both sides read, one of them 10, the other 7-10.
     let sumR = 0, sumB = 0, scored = 0;
@@ -296,16 +310,21 @@ function readJudge(j, b, glyphs, g, lab, width, thin) {
             continue;
         if (a == null || z == null || !Number.isFinite(a) || !Number.isFinite(z)) {
             card.problems.push(`judge ${j + 1} R${r + 1}: a score didn't read`);
+            card.bad[r] = true;
             continue;
         }
         if (Math.max(a, z) !== 10 || Math.min(a, z) < 7) {
             card.problems.push(`judge ${j + 1} R${r + 1}: ${a}-${z} isn't a round score`);
+            card.bad[r] = true;
             continue;
         }
         sumR += a;
         sumB += z;
         scored++;
     }
+    // A card with a round that didn't read (a hand-corrected point deduction)
+    // skips the TOTAL check, which can't add up without that round; its other
+    // rounds still count, each on its own 10 and 7-9.
     if (!scored || card.problems.length)
         return card;
     // TOTAL row, one pitch below the last round. Its last digits move when any
@@ -358,7 +377,10 @@ export function readScorecard(px, width, height) {
         let m = 0, ok = out.judges.length === 3;
         for (const c of out.judges) {
             const a = c.red[r], z = c.blue[r];
-            if (c.problems.length || c.deducted[r] || a == null || z == null || !Number.isFinite(a) || !Number.isFinite(z)) {
+            // 583: only a problem in this round, or one with the whole card (rows,
+            // totals, round count), costs this round.
+            const whole = c.problems.some(p => !/^judge \d+ R\d+:/.test(p));
+            if (whole || c.bad[r] || c.deducted[r] || a == null || z == null || !Number.isFinite(a) || !Number.isFinite(z)) {
                 ok = false;
                 break;
             }

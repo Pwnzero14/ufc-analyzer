@@ -11,7 +11,7 @@
 // (settled as won or lost whatever the spread) and from RSD<round> rows, the
 // fighter's judges' total for the round minus the opponent's, once a
 // scorecard reader writes them (557e). A round that never starts is void at the
-// book and stays ○ with a note. 'hand', anything else in the book's own words,
+// book: the leg comes back `void` (587), a slip drops it and pays on the rest. 'hand', anything else in the book's own words,
 // is graded by hand from the Parlay or Placed Ledger; so is any outcome leg
 // settle leaves pending.
 /** MTH row codes. 0 is never written; a method that didn't read writes no row. */
@@ -84,6 +84,43 @@ export function outcomeLabel(stat, pick, line) {
 export const shownOutcomeLabel = (stat, label) => stat === 'rnd' && /^ROUND Decision$/i.test(label) ? 'Decision' : label;
 /** Next state of a hand-grade tap: not graded → ✓ → ✗ → not graded. */
 export const nextHandGrade = (cur) => cur === 'hit' ? 'miss' : cur === 'miss' ? null : 'hit';
+/** 582: the round the fight ended in. The RND row, unless the FightTime row
+ *  (total minutes, read with the finish time) puts the end in an earlier round:
+ *  a half-posted UFCStats page once wrote RND 3 for a 4:28 round-1 TKO. */
+export function roundEnded(get) {
+    const rnd = get('RND');
+    let ft = get('FightTime');
+    if (rnd == null || ft == null || !(ft > 0))
+        return rnd;
+    if (ft > 25)
+        ft /= 60;
+    const byTime = Math.max(1, Math.ceil(ft / 5 - 1e-6));
+    return byTime < rnd ? byTime : rnd;
+}
+/** American odds → decimal; null when it isn't a price (|odds| under 100). */
+export function decimalOdds(american) {
+    const a = Number(american);
+    if (!Number.isFinite(a) || Math.abs(a) < 100)
+        return null;
+    return a > 0 ? 1 + a / 100 : 1 + 100 / -a;
+}
+/** 587: what a slip pays once `voids` of its `n` legs are voided, when the
+ *  book's actual return isn't recorded. The book reprices without those legs:
+ *  588: with each kept leg's own price (`keptOdds`, American) that is exact,
+ *  the stake times their decimal odds; without them each leg is taken at the
+ *  slip's average price. */
+export function voidReducedPayout(stake, payout, n, voids, keptOdds) {
+    if (stake == null || !(stake > 0) || n < 1 || voids < 1)
+        return payout;
+    if (voids >= n)
+        return stake;
+    const dec = (keptOdds || []).map(decimalOdds);
+    if (dec.length === n - voids && dec.every(d => d != null))
+        return Math.round(stake * dec.reduce((a, d) => a * d, 1) * 100) / 100;
+    if (payout == null || !(payout > 0))
+        return payout;
+    return Math.round(stake * Math.pow(payout / stake, (n - voids) / n) * 100) / 100;
+}
 /** Grades one outcome leg. `get` returns the fighter's settled archive value for
  *  a prop type (WIN, MTH, RND, FightTime), or null. NO flips a YES. A no
  *  contest, or a draw on a bet that needs a winner named, stays pending so it
@@ -112,11 +149,11 @@ export function gradeOutcome(stat, pick, dir, get, manual, line) {
             return { outcome: 'pending', actual: null };
         if (stat === 'rsprd') {
             const round = Number(pick);
-            const rnd = get('RND');
+            const rnd = roundEnded(get);
             if (!(round >= 1) || rnd == null || mth == null)
                 return { outcome: 'pending', actual: null };
             if (rnd < round)
-                return { outcome: 'pending', actual: null, note: `R${round} never started, so the book voids this leg` };
+                return { outcome: 'pending', actual: null, note: `R${round} never started, so the book voids this leg`, void: true };
             if (rnd === round && isFinish(mth))
                 yes = win === 1;
             else {
@@ -151,7 +188,7 @@ export function gradeOutcome(stat, pick, dir, get, manual, line) {
             }
             else {
                 const set = String(pick || '').split(',').filter(Boolean);
-                const rnd = get('RND');
+                const rnd = roundEnded(get);
                 if (!set.length)
                     return { outcome: 'pending', actual: null };
                 const byDec = isDec(mth) && set.includes('D');

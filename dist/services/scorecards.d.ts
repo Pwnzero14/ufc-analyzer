@@ -4,6 +4,10 @@ export declare const SCORECARDS_LIST_URL = "https://www.ufc.com/scorecards";
 /** Retry a card no sooner than this, and give up this long after it. */
 export declare const SCORECARDS_RETRY_MS: number;
 export declare const SCORECARDS_GIVE_UP_MS: number;
+/** 583: within this long of the card's date (its whole night, in any time
+ *  zone), each live settle tick reads again, at most this often. */
+export declare const SCORECARDS_CARD_NIGHT_MS: number;
+export declare const SCORECARDS_LIVE_RETRY_MS: number;
 type Row = {
     fighter?: string;
     opponent?: string;
@@ -85,6 +89,10 @@ export interface ScorecardDeps {
         h: number;
     }>;
 }
+/** 581: the article addresses ufc.com has used for a card's scorecards
+ *  ("/news/official-judges-scorecards-ufc-323-dvalishvili-vs-yan-2"), tried in
+ *  order when the scorecards list doesn't load or doesn't link the card. */
+export declare function guessArticles(event: string): string[];
 /** One card: find its article, read the waiting fights' images, return the rows. */
 export declare function readCardScorecards(event: string, fights: SpreadFight[], deps: ScorecardDeps): Promise<{
     rows: SpreadRow[];

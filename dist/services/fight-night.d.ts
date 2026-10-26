@@ -17,6 +17,8 @@ export interface FnLeg {
     pick?: string;
     outcome: FnOutcome;
     actual: number | null;
+    /** 587: the book voided it (a round bet whose round never started). */
+    void?: boolean;
     /** Slips holding this exact leg, and its own money when it is a straight bet. */
     slips: number;
     stake: number | null;

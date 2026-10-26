@@ -229,7 +229,17 @@ export declare class PropLinePredictorService {
     static readonly SS_ML_SCALE = 0.3;
     static readonly SS_R1_ML_SCALE = 0.6;
     static readonly SS_FIVE_ROUND_SCALE = 0.9;
-    static readonly SS_R1_FIVE_ROUND_SCALE = 0.9;
+    /**
+     * MODEL v71 (pass 591, after UFC 333): refit on the 10 cards through UFC 333 (backup
+     * 2026-10-24, 22 five-round rows per stat), each scale picked on nine cards and
+     * scored on the tenth:
+     *     R1 SS  0.9 → 1.0: 5R bias −1.25 → about 0, 5R MAE 2.84 → 2.34; held out 3.13 → 3.10, better on 5, worse on 2
+     *     TD     1.0 → 0.8: 5R bias +0.23 → −0.14, 5R MAE 0.59 → 0.41; held out 0.41 → 0.39, better on 4, worse on 0
+     * SS still runs ~4.7 low on 5-rounders, but a bigger SS scale lost held out (worse on
+     * 5 of 10 cards, it drags the shared calibration offset on 3-round rows), so it stays.
+     */
+    static readonly SS_R1_FIVE_ROUND_SCALE = 1;
+    static readonly TD_FIVE_ROUND_SCALE = 0.8;
     static applyStrikeShape(pred: PropPrediction, moneyline: number | null | undefined, opponentMoneyline: number | null | undefined, scheduledRounds: number): PropPrediction;
     static computeBookPriorFP(archive: PropArchiveRecord[], fighter: string): {
         median: number;

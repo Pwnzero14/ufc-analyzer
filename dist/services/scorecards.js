@@ -17,12 +17,17 @@
 // cleanly leaves the leg for his ○ tap.
 import { readScorecard, SCORECARD_WIDTH } from './scorecard-reader.js';
 import { fnNormName } from './fight-night.js';
-import { MTH } from './outcome-bets.js';
+import { MTH, roundEnded } from './outcome-bets.js';
+import { capturePage } from './card-night-capture.js';
 export const SCORECARDS_KEY = 'scorecards_v1';
 export const SCORECARDS_LIST_URL = 'https://www.ufc.com/scorecards';
 /** Retry a card no sooner than this, and give up this long after it. */
 export const SCORECARDS_RETRY_MS = 30 * 60000;
 export const SCORECARDS_GIVE_UP_MS = 5 * 86400000;
+/** 583: within this long of the card's date (its whole night, in any time
+ *  zone), each live settle tick reads again, at most this often. */
+export const SCORECARDS_CARD_NIGHT_MS = 36 * 3600000;
+export const SCORECARDS_LIVE_RETRY_MS = 4 * 60000;
 const finite = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const isDecision = (m) => m === MTH.UDEC || m === MTH.SDEC || m === MTH.MDEC || m === MTH.DEC;
 const isFinish = (m) => m === MTH.KO || m === MTH.SUB || m === MTH.DQ;
@@ -56,7 +61,7 @@ export function spreadFights(placed, parlays, archive, now = Date.now()) {
     const rnd = new Map();
     for (const r of archive) {
         const pt = String(r.propType || '');
-        if (pt !== 'RND' && pt !== 'MTH' && pt !== 'WIN' && !pt.startsWith('RSD'))
+        if (pt !== 'RND' && pt !== 'MTH' && pt !== 'WIN' && pt !== 'FightTime' && !pt.startsWith('RSD'))
             continue;
         const ts = Date.parse(String(r.date || ''));
         if (!Number.isFinite(ts) || now - ts > 10 * 86400000 || finite(r.result) == null)
@@ -74,7 +79,7 @@ export function spreadFights(placed, parlays, archive, now = Date.now()) {
             continue;
         const ev = String(r.event || '');
         const get = (pt) => finite(rows.get(`${who}|${ev.toLowerCase()}|${pt}`)?.result);
-        const ended = Number(r.result), mth = get('MTH');
+        const ended = roundEnded(pt => (pt === 'RND' ? finite(r.result) : get(pt))) ?? Number(r.result), mth = get('MTH');
         if (leg.round > ended || (leg.round === ended && isFinish(mth)) || get(`RSD${leg.round}`) != null)
             continue;
         const list = out.get(ev) || [];
@@ -173,15 +178,22 @@ export function imageFor(images, f) {
 function cardsWinnerRed(read) {
     let red = 0, blue = 0;
     for (const j of read.judges) {
-        if (j.problems.length)
+        // 583: a judge with a round that didn't read (a hand-corrected deduction)
+        // still says who led, from the rounds that did, when all three agree.
+        const partial = j.bad.some(Boolean);
+        if (j.problems.some(p => !/^judge \d+ R\d+:/.test(p)))
             return null;
-        const sum = (xs) => xs.reduce((t, x) => t + (x ?? 0), 0);
+        const sum = (xs) => xs.reduce((t, x, i) => t + (j.bad[i] || !Number.isFinite(x ?? 0) ? 0 : (x ?? 0)), 0);
         const d = sum(j.red) - sum(j.blue);
         if (d > 0)
             red++;
         else if (d < 0)
             blue++;
+        else if (partial)
+            return null;
     }
+    if (read.judges.some(j => j.bad.some(Boolean)) && red !== 3 && blue !== 3)
+        return null;
     return red === blue ? null : red > blue;
 }
 /** RSD rows for one fight from its scorecard, both fighters, every round all
@@ -223,10 +235,12 @@ export function rowsFromCard(f, read, fighterRed) {
 /** The image's pixels at SCORECARD_WIDTH, on white (a transparent PNG would
  *  otherwise read as black). */
 export async function scorecardPixels(url) {
-    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000), cache: 'no-store' });
     if (!res.ok)
         throw new Error(`HTTP ${res.status}`);
-    const bmp = await createImageBitmap(await res.blob());
+    const blob = await res.blob();
+    void capturePage(url, blob); // 594: card-night copy
+    const bmp = await createImageBitmap(blob);
     const w = SCORECARD_WIDTH, h = Math.round(bmp.height * w / bmp.width);
     const canvas = new OffscreenCanvas(w, h);
     const ctx = canvas.getContext('2d');
@@ -237,13 +251,64 @@ export async function scorecardPixels(url) {
     bmp.close();
     return { px: ctx.getImageData(0, 0, w, h).data, w, h };
 }
+/** 581: the article addresses ufc.com has used for a card's scorecards
+ *  ("/news/official-judges-scorecards-ufc-323-dvalishvili-vs-yan-2"), tried in
+ *  order when the scorecards list doesn't load or doesn't link the card. */
+export function guessArticles(event) {
+    const title = event.includes(':') ? event.slice(event.indexOf(':') + 1) : event;
+    const sides = title.split(/\s+vs\.?\s+/i);
+    const heads = sides.length === 2 ? sides.map(lastName).filter(Boolean) : [];
+    const no = (event.match(/\bUFC\s+(\d{2,4})\b/i) || [])[1];
+    const card = no ? `ufc-${no}` : words(event.includes(':') ? event.slice(0, event.indexOf(':')) : event).join('-');
+    const vs = heads.length === 2 ? `${heads[0]}-vs-${heads[1]}` : '';
+    const slugs = [
+        vs && `official-judges-scorecards-${card}-${vs}`,
+        vs && `official-scorecards-${card}-${vs}`,
+        vs && `${card}-official-judges-scorecards-${heads[0]}-${heads[1]}`,
+        vs && `${card}-official-scorecards-${heads[0]}-${heads[1]}`,
+        `official-judges-scorecards-${card}`,
+        `official-scorecards-${card}`,
+        `${card}-official-judges-scorecards`,
+        `${card}-official-scorecards`,
+    ].filter(Boolean);
+    return [...new Set(slugs)].map(s => `https://www.ufc.com/news/${s}`);
+}
 /** One card: find its article, read the waiting fights' images, return the rows. */
 export async function readCardScorecards(event, fights, deps) {
     const notes = [];
-    const article = findArticle(await deps.text(SCORECARDS_LIST_URL), event);
+    let article = null;
+    let images = [];
+    let listProblem = '';
+    try {
+        article = findArticle(await deps.text(SCORECARDS_LIST_URL), event);
+    }
+    catch (e) {
+        listProblem = e instanceof Error ? e.message : String(e);
+    }
+    if (article)
+        images = articleImages(await deps.text(article));
+    // 581: the list page can be missing, slow to link a card, or shaped
+    // differently than expected; try the addresses ufc.com names these at.
+    if (!images.length) {
+        for (const url of guessArticles(event)) {
+            if (url === article)
+                continue;
+            let got;
+            try {
+                got = articleImages(await deps.text(url));
+            }
+            catch {
+                continue;
+            }
+            if (got.length) {
+                article = url;
+                images = got;
+                break;
+            }
+        }
+    }
     if (!article)
-        return { rows: [], notes: [`no Official Scorecards article for ${event} on ufc.com yet`], article };
-    const images = articleImages(await deps.text(article));
+        return { rows: [], notes: [`no Official Scorecards article for ${event} on ufc.com yet${listProblem ? ` (the scorecards list: ${listProblem})` : ''}`], article };
     if (!images.length)
         return { rows: [], notes: [`the article has no scorecard images yet (${article})`], article };
     const rows = [];
