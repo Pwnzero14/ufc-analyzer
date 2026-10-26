@@ -52236,6 +52236,48 @@ html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair 
 html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair .history-bar-row > .history-opp > .hist-res {
   display: inline-block; vertical-align: middle; margin: 0 4px 1px 0;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOW-UP 603 — the graded play pill (2026-10-26)
+   playPillGrade() in src/analyzer.ts stamps data-grade="play|lean|pass|nobook"
+   from the EV and grade letter the lean cell prints. Every grade stays
+   TRANSLUCENT and keeps its direction green/red; strength reads from tint +
+   edge: PLAY 0.22 tint + full-colour edge > LEAN today's 0.14 tint (no rule
+   here, untouched) > PASS 0.05 tint + faint edge + the PASS word > NO BOOK
+   dashed. Rejected on sight in the preview: a grey PASS, a bare PASS and a
+   SOLID PLAY fill ("complete fill looks ugly"). The red tint stops at 0.22:
+   red text on a stronger red tint falls under 4.5:1 (it is 4.9 here).
+   .fighter-row.fighter-row weighs what the body.g603-Ln preview gate did, and
+   ties-then-wins on source order against the 4xx L4
+   `.fighter-info .play-pill:has(.play-pill-book.blocked)` dashed/0.8 rule. */
+.fighter-row.fighter-row .play-pill[data-grade="play"].play-over  { background: rgba(0, 232, 122, 0.22); border-color: var(--green); }
+.fighter-row.fighter-row .play-pill[data-grade="play"].play-under { background: rgba(255, 58, 96, 0.22); border-color: var(--red); }
+.fighter-row.fighter-row .play-pill[data-grade="play"] .play-pill-book { opacity: 1; }
+.fighter-row.fighter-row .play-pill[data-grade="pass"] { border-style: solid; font-weight: 600; opacity: 1; }
+.fighter-row.fighter-row .play-pill[data-grade="pass"].play-over  { background: rgba(0, 232, 122, 0.05); border-color: rgba(32, 223, 143, 0.26); }
+.fighter-row.fighter-row .play-pill[data-grade="pass"].play-under { background: rgba(255, 58, 96, 0.05); border-color: rgba(255, 91, 120, 0.26); }
+.fighter-row.fighter-row .play-pill[data-grade="pass"] .play-pill-book.blocked { color: inherit; }
+
+/* L2 · PASS says so in words, so the grade never rests on colour alone */
+.play-pill-grade { font-weight: 700; letter-spacing: 0.06em; color: #c3cce3; padding-right: 5px; border-right: 1px solid #2c3650; }
+
+/* L3 · the EV that decided the grade; neutral ink unless it is a PLAY's */
+.play-pill-ev { font-weight: 700; }
+.fighter-row.fighter-row .play-pill:is([data-grade="lean"], [data-grade="pass"], [data-grade="nobook"]) .play-pill-ev { color: #c3cce3; font-weight: 600; }
+
+/* L4 · NO BOOK at full strength: dashed edge in the direction hue, no 0.8 fade,
+   and "no book" in neutral ink (red is a direction, not a warning) */
+.fighter-row.fighter-row .play-pill[data-grade="nobook"] { background: transparent; border-style: dashed; opacity: 1; }
+.fighter-row.fighter-row .play-pill[data-grade="nobook"].play-over  { border-color: var(--green); }
+.fighter-row.fighter-row .play-pill[data-grade="nobook"].play-under { border-color: var(--red); }
+.fighter-row.fighter-row .play-pill[data-grade="nobook"] .play-pill-book.blocked { color: #c3cce3; font-weight: 600; }
+
+/* L5 · the + follows the pill's hue and is always visible (it sat at 0.75 until
+   row hover); in-slate turns gold, the selection colour, instead of green */
+.fighter-row.fighter-row .play-pill[data-grade] .slate-slip-btn { opacity: 1; background: transparent; border-color: color-mix(in srgb, currentColor 55%, transparent); color: inherit; }
+.fighter-row.fighter-row .play-pill[data-grade] .slate-slip-btn:hover { background: rgba(244, 247, 255, 0.12); border-color: currentColor; }
+.fighter-row.fighter-row .play-pill[data-grade] .slate-slip-btn.on { background: #0b0f19; border-color: var(--gold); color: var(--gold); }
+/* L6 (compact: arrow for the side, short book code) is markup, in src/analyzer.ts. */
 </style>
 </head>
 <body>

@@ -116,6 +116,10 @@ http.createServer((req, res) => {
   if (url === '/phone' || url === '/phone/') {
     const head = [
       '<script>try { localStorage.getItem(\'ufc_phone_sync_key\') || localStorage.setItem(\'ufc_phone_sync_key\', \'dev\'); } catch {}</script>',
+      // Same rAF-through-a-timer fallback chrome-shim.js gives `/`: a hidden or
+      // occluded Browser pane never fires rAF, so the board's render latch sticks
+      // and /phone shows no fighters until the pane is brought forward.
+      '<script>window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16); window.cancelAnimationFrame = (id) => clearTimeout(id);</script>',
       '<script src="/phone-shim.js"></script>',
     ].join('\n');
     let html = fs.readFileSync(path.join(ROOT, 'analyzer.html'), 'utf8');
