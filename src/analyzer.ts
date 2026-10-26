@@ -33801,6 +33801,19 @@ const _pendingDetailBuilders = new WeakMap<HTMLElement, () => string>();
 // this set so dead columns don't take horizontal space.
 let _slatePresentSlots: Set<string> | null = null;
 
+/**
+ * GLOW-UP 603 — the play pill's conviction grade, one classifier for every
+ * reader. PASS outranks NO BOOK: a bad play you can't place is still a bad
+ * play. Rival-model dissent never blocks LEAN, only PLAY.
+ */
+function playPillGrade(ev: number | null, grade: string, dissent: boolean, placeable: boolean): 'play' | 'lean' | 'pass' | 'nobook' {
+  const PLAY_MIN_EV = 5, PASS_MAX_EV = -5;
+  if (grade === 'F' || (ev != null && ev < PASS_MAX_EV)) return 'pass';
+  if (!placeable) return 'nobook';
+  if (!dissent && ev != null && ev >= PLAY_MIN_EV && (grade === 'A' || grade === 'B' || grade === 'C')) return 'play';
+  return 'lean';
+}
+
 function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fightIndex = 0): HTMLDivElement {
   _h2hFighterMap.set(f.name.toLowerCase(), f);
   const db = f.db || {} as FighterDB;
@@ -35178,18 +35191,38 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     const arrow = lean.lean === 'over' ? '▲' : lean.lean === 'under' ? '▼' : '~';
     const sideCls = lean.lean === 'over' ? 'over' : lean.lean === 'under' ? 'under' : 'push';
     const sideTxt = lean.lean === 'push' ? 'TOSS-UP' : lean.lean.toUpperCase();
-    // Slimmed to a pure scan anchor — direction · stat · line · book. Conf% and EV
-    // live on the right-side lean cell; repeating them here read as redundant (and
-    // the EV divider was visually busy). GLOW-UP 195 L4: resolve the line/book
-    // through leanBestBook so the pill names the book that will actually TAKE the
-    // play (the card head never showed placement) — matches the slim-row play line.
+    // Slimmed to a pure scan anchor — direction · stat · line · book. Conf% stays
+    // on the right-side lean cell. GLOW-UP 195 L4: resolve the line/book through
+    // leanBestBook so the pill names the book that will actually TAKE the play
+    // (the card head never showed placement) — matches the slim-row play line.
     const resolved = lean.lean === 'push' ? { book: null, line: null } : leanBestBook(f, lean._source || 'fp', lean.lean);
     const shownLine = resolved.line ?? lean.line ?? null;
     const lineTxt = shownLine != null ? ` ${shownLine}` : '';
+    // GLOW-UP 603 — the pill is graded PLAY / LEAN / PASS / NO BOOK from the same
+    // leanEvDetail and gradeLetter the lean cell prints, so the two can't disagree.
+    // EV came back onto the pill as the grade's evidence (193/195 had dropped it as
+    // redundant). To fit it in the 192–214px identity column the arrow carries the
+    // side and the book shows as the rail's own code; the full words move into the
+    // title. Styling is the translucent ladder in analyzer.html's 603 block.
+    const directional = lean.lean === 'over' || lean.lean === 'under';
+    const pillGrade = directional ? playPillGrade(leanEvDetail?.ev ?? null, gradeLetter, !!lean.rivalryDissent, !!resolved.book) : null;
+    const bookShort: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT', draftkings_sportsbook: 'DK' };
+    const bookName = resolved.book ? (LEAN_BOOK_LABEL[resolved.book] || resolved.book) : null;
     const bookTxt = resolved.book
-      ? `<span class="play-pill-book" title="Best placeable entry for this side">@ ${LEAN_BOOK_LABEL[resolved.book] || resolved.book}</span>`
-      : (lean.lean !== 'push' ? `<span class="play-pill-book blocked" title="No book takes this side — see the lean panel for the per-book breakdown">no book</span>` : '');
-    return `<div class="play-pill play-${sideCls}" title="${(lean.verdict || '').replace(/"/g, '&quot;')}">${arrow} ${sideTxt} ${stat}${lineTxt}${bookTxt}</div>`;
+      ? `<span class="play-pill-book" title="Best placeable entry for this side: ${bookName}">${bookShort[resolved.book] || bookName}</span>`
+      : (directional ? `<span class="play-pill-book blocked" title="No book takes this side — see the lean panel for the per-book breakdown">no book</span>` : '');
+    const evStr = directional && leanEvDetail != null ? `${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%` : '';
+    const evTxt = evStr
+      ? `<span class="play-pill-ev" title="${leanEvDetail!.isAssumedVig ? '~EV at an assumed -110 price' : 'EV at the posted price'}">${evStr}</span>`
+      : '';
+    const gradeTxt = pillGrade === 'pass' ? '<span class="play-pill-grade">PASS</span>' : '';
+    const gradeWord = pillGrade === 'nobook' ? 'NO BOOK' : (pillGrade || '').toUpperCase();
+    const titleTxt = directional
+      ? `${gradeWord} · ${sideTxt} ${stat}${lineTxt}${bookName ? ` @ ${bookName}` : ' · no book'}${evStr ? ` · ${leanEvDetail!.isAssumedVig ? '~' : ''}EV ${evStr}` : ''}${lean.verdict ? ` — ${lean.verdict}` : ''}`
+      : (lean.verdict || '');
+    return directional
+      ? `<div class="play-pill play-${sideCls}" data-grade="${pillGrade}" title="${titleTxt.replace(/"/g, '&quot;')}">${gradeTxt}${arrow} ${stat}${lineTxt}${bookTxt}${evTxt}</div>`
+      : `<div class="play-pill play-${sideCls}" title="${titleTxt.replace(/"/g, '&quot;')}">${arrow} ${sideTxt} ${stat}${lineTxt}</div>`;
   })();
   // 401 follow-on — what you already HOLD on this fighter, beside what the board
   // would hand you. One token per side held (stat · ×n), with the board's current
