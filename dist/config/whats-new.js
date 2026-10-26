@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '607', date: '2026-10-26', title: 'The laptop updates itself',
+        text: 'After a merge you no longer run npm run update. Once auto-update is on, the laptop checks GitHub every minute and runs the update itself when there is something new: it pulls, rebuilds the phone site, and the extension reloads within 30 seconds (it used to check every 2 minutes) once nobody is using the laptop. A merge lands in about 2 minutes, with the screen locked or someone else signed in on the laptop, as long as your account stays signed in and the laptop is awake. It never overwrites files you changed in the project folder: it skips and says why. Turn it on once with npm run auto-update:on; npm run auto-update:status shows the last check and update, and npm run auto-update:off removes it.',
+        where: 'The project folder on the laptop: npm run auto-update:on',
+    },
+    {
         id: '606', date: '2026-10-26', title: 'Best Picks puts value first',
         text: 'Best Picks used to rank by confidence alone, so a 61% pick at -27% EV (Piera Rodriguez\'s Underdog-only fight time over at 0.69x) could be the #1 TOP PICK. Now a pick below breakeven ranks after every pick that clears it; the rest of the order is the same as before. When nothing in a column clears breakeven, its first row says -EV · NO TOP PICK in red instead of ★ TOP PICK. The other sorts (EV, CONF%, Δ, MOVE) are unchanged, and a -EV row they put first gets the same red badge. Model v73.',
         where: 'Best Picks, MODEL order (the default)',

@@ -1,0 +1,296 @@
+// GLOW-UP 607 — the laptop updates itself.
+// A merge used to wait for someone to type `npm run update` on the laptop. This
+// checks GitHub every minute and runs that same update when feature/sleek-theme-v1
+// has moved, so a merge reaches the laptop and the phone site in about 2 minutes
+// with nobody at the keyboard (screen locked or another Windows user on it is fine,
+// as long as this account stays signed in and the laptop is awake).
+//
+//   npm run auto-update:on      one-time setup: a Windows scheduled task, every minute
+//   npm run auto-update:off     remove it
+//   npm run auto-update:status  last check, last update, last problem
+//   node scripts/auto-update.mjs        one check (what the task runs)
+//
+// One check:
+//   1. ask GitHub for the branch's newest commit (git ls-remote; never prompts for a
+//      sign-in: a check that can't reach GitHub just waits for the next minute)
+//   2. nothing new, or this folder is ahead of GitHub: done
+//   3. not on the branch, a git command in progress, or changed tracked files: skip
+//      and say why once (an update must never overwrite work in this folder)
+//   4. otherwise run scripts/update.mjs, exactly what `npm run update` runs: pull,
+//      phone deploy, update-stamp.json. The extension then reloads itself when idle
+//      (578, checking every 30s since 607).
+//   5. a commit whose update fails is retried twice more, then left until the next
+//      merge or a manual `npm run update`.
+// Output goes to auto-update.log (last 400 lines), state to auto-update-state.json.
+// The task runs this through a hidden wscript launcher, so no window opens.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const BRANCH = 'feature/sleek-theme-v1';
+const TASK = 'UFC Analyzer auto-update';
+const STATE = path.join(ROOT, 'auto-update-state.json');
+const LOG = path.join(ROOT, 'auto-update.log');
+const LOCK = path.join(ROOT, 'auto-update.lock');
+const VBS = path.join(ROOT, 'auto-update-hidden.vbs');
+const XML = path.join(ROOT, 'auto-update-task.xml');
+/** Tries per commit before waiting for the next merge. */
+export const MAX_TRIES = 3;
+const LOCK_STALE_MS = 20 * 60_000;
+const UPDATE_TIMEOUT_MS = 12 * 60_000;
+const LOG_KEEP = 400;
+
+// No sign-in prompts from a background run: a stale GitHub token fails the check
+// (logged once) instead of opening a window every minute.
+const ENV = {
+  ...process.env,
+  GIT_TERMINAL_PROMPT: '0',
+  GCM_INTERACTIVE: 'never',
+  PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH || ''}`,
+};
+
+const git = (args) => {
+  const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', env: ENV, windowsHide: true, timeout: 60_000 });
+  return { ok: r.status === 0, out: String(r.stdout || '').trim(), err: String(r.stderr || '').trim() };
+};
+
+/**
+ * What one check should do. Pure, so it can be checked without git.
+ * remote: GitHub's commit (null when unreachable) · head: this folder's commit ·
+ * remoteIsAncestor: GitHub's commit is already inside this folder's history (it is
+ * ahead) · busy: a git operation is in progress · dirty: tracked files changed ·
+ * tries: failed updates of this remote commit so far · unfinished: an update pulled
+ * this commit but stopped before the end (say the phone deploy failed), so the pull
+ * is done but the phone site and update-stamp.json aren't: run the update again.
+ */
+export function decide({ remote, head, branch, remoteIsAncestor, busy, dirty, tries, unfinished }) {
+  if (!remote) return 'offline';
+  const finishing = remote === head && !!unfinished;
+  if (remote === head && !finishing) return 'current';
+  if (branch !== BRANCH) return 'skip-branch';
+  if (!finishing && remoteIsAncestor) return 'ahead';
+  if (busy) return 'skip-busy';
+  if (dirty) return 'skip-dirty';
+  if ((tries || 0) >= MAX_TRIES) return 'gave-up';
+  return 'update';
+}
+
+const readState = () => { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return {}; } };
+const writeState = (s) => { try { fs.writeFileSync(STATE, JSON.stringify(s, null, 2) + '\n'); } catch { /* next check rewrites it */ } };
+const stamp = () => new Date().toLocaleString('en-US', { hour12: false });
+
+function log(lines) {
+  try {
+    const add = (Array.isArray(lines) ? lines : [lines]).map((l) => `[${stamp()}] ${l}`);
+    const prev = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split(/\r?\n/).filter(Boolean) : [];
+    fs.writeFileSync(LOG, [...prev, ...add].slice(-LOG_KEEP).join('\n') + '\n');
+  } catch { /* logging never stops a check */ }
+}
+
+/** One check at a time: the task can't overlap itself, but a manual run could. */
+function takeLock() {
+  try {
+    fs.writeFileSync(LOCK, String(process.pid), { flag: 'wx' });
+    return true;
+  } catch {
+    try {
+      if (Date.now() - fs.statSync(LOCK).mtimeMs > LOCK_STALE_MS) { fs.rmSync(LOCK, { force: true }); return takeLock(); }
+    } catch { /* gone meanwhile: next check */ }
+    return false;
+  }
+}
+const dropLock = () => { try { fs.rmSync(LOCK, { force: true }); } catch { /* stale lock clears itself after 20 min */ } };
+
+const NOTE = {
+  'offline': "can't reach GitHub (offline, or the GitHub sign-in on this laptop needs renewing: run `git pull` here once)",
+  'skip-branch': `this folder isn't on ${BRANCH}, so it isn't updated automatically`,
+  'skip-busy': 'a git command is running in this folder',
+  'skip-dirty': 'this folder has changed files, so the update would overwrite them: commit or `git stash` them, or run `npm run update` by hand',
+  'gave-up': `the update failed ${MAX_TRIES} times on this commit: run \`npm run update\` by hand to see why`,
+};
+
+export function check() {
+  if (!takeLock()) return 'locked';
+  try {
+    const state = readState();
+    const at = new Date().toISOString();
+    const ls = git(['ls-remote', 'origin', `refs/heads/${BRANCH}`]);
+    const remote = ls.ok ? (ls.out.split(/\s+/)[0] || null) : null;
+    const head = git(['rev-parse', 'HEAD']).out || null;
+    const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']).out;
+    const gitDir = git(['rev-parse', '--git-dir']).out || '.git';
+    const gd = path.resolve(ROOT, gitDir);
+    const busy = ['index.lock', 'MERGE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD'].some((f) => fs.existsSync(path.join(gd, f)));
+    const dirty = !!git(['status', '--porcelain', '--untracked-files=no']).out;
+    const known = remote ? git(['cat-file', '-e', `${remote}^{commit}`]).ok : false;
+    const remoteIsAncestor = known && git(['merge-base', '--is-ancestor', remote, 'HEAD']).ok;
+    const tries = (state.tries && remote && state.tries[remote]) || 0;
+    const unfinished = !!remote && state.unfinished === remote;
+    const action = decide({ remote, head, branch, remoteIsAncestor, busy, dirty, tries, unfinished });
+    state.lastCheck = { at, action, remote: remote && remote.slice(0, 7), head: head && head.slice(0, 7) };
+
+    if (action === 'update') {
+      log(unfinished
+        ? `Finishing the update of ${remote.slice(0, 7)} (pulled, but the last run stopped before the end).`
+        : `New commit on GitHub: ${remote.slice(0, 7)} (this folder: ${head ? head.slice(0, 7) : '?'}). Running the update.`);
+      const t0 = Date.now();
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'update.mjs')], {
+        cwd: ROOT, env: ENV, encoding: 'utf8', windowsHide: true, timeout: UPDATE_TIMEOUT_MS,
+      });
+      const out = `${r.stdout || ''}${r.stderr || ''}`.split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean);
+      const after = git(['rev-parse', 'HEAD']).out;
+      const ok = r.status === 0 && after === remote;
+      const secs = Math.round((Date.now() - t0) / 1000);
+      log([...out.map((l) => `  ${l}`), ok ? `Updated to ${remote.slice(0, 7)} in ${secs}s.` : `Update FAILED after ${secs}s (exit ${r.status ?? r.signal ?? r.error?.message}).`]);
+      if (ok) {
+        state.lastUpdate = { at: new Date().toISOString(), commit: remote.slice(0, 7), secs };
+        state.problem = null;
+        state.unfinished = null;
+        if (state.tries) delete state.tries[remote];
+      } else {
+        state.tries = { [remote]: tries + 1 };
+        // Pulled but stopped later: the next check runs it again (the pull is a no-op).
+        state.unfinished = after === remote ? remote : null;
+        state.problem = { at, note: `update of ${remote.slice(0, 7)} failed (try ${tries + 1} of ${MAX_TRIES}); see auto-update.log` };
+      }
+    } else if (NOTE[action]) {
+      // Said once per cause and commit, not every minute.
+      const key = `${action}|${remote || ''}`;
+      if (state.problemKey !== key) { log(`Skipped: ${NOTE[action]}.`); state.problemKey = key; }
+      state.problem = { at, note: NOTE[action] };
+    } else {
+      state.problemKey = null;
+      if (action === 'current' || action === 'ahead') state.problem = null;
+    }
+    writeState(state);
+    return action;
+  } finally {
+    dropLock();
+  }
+}
+
+// ── setup (Windows) ────────────────────────────────────────────────────────────
+const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const localIso = (d) => {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+
+/** The scheduled task: every minute from now (the repetition survives restarts), once more at each
+ *  sign-in, on battery too, one at a time, killed after 15 minutes if something hangs. */
+export function taskXml({ user, command, args, workDir, start }) {
+  const rep = '<Repetition><Interval>PT1M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>';
+  return `<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>Checks GitHub every minute and runs npm run update for the UFC analyzer when feature/sleek-theme-v1 has a new commit (GLOW-UP 607). Remove with npm run auto-update:off.</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <TimeTrigger>
+      ${rep}
+      <StartBoundary>${start}</StartBoundary>
+      <Enabled>true</Enabled>
+    </TimeTrigger>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <UserId>${xmlEsc(user)}</UserId>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>${xmlEsc(user)}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdleEnd>false</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT15M</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>${xmlEsc(command)}</Command>
+      <Arguments>${xmlEsc(args)}</Arguments>
+      <WorkingDirectory>${xmlEsc(workDir)}</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+`;
+}
+
+/** Runs node on this script with no window, and waits, so the task can't overlap itself. */
+export function launcherVbs(nodeExe, script) {
+  const q = (s) => s.replace(/"/g, '""');
+  return `' GLOW-UP 607: runs scripts/auto-update.mjs with no window. Written by npm run auto-update:on.\r\n`
+    + `CreateObject("WScript.Shell").Run """${q(nodeExe)}"" ""${q(script)}""", 0, True\r\n`;
+}
+
+const schtasks = (args) => spawnSync('schtasks', args, { encoding: 'utf8', windowsHide: true });
+
+function install() {
+  if (process.platform !== 'win32') { console.error('✕ Auto-update sets up a Windows scheduled task, so run this on the laptop.'); process.exit(1); }
+  const user = process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\${process.env.USERNAME}` : String(process.env.USERNAME || '');
+  fs.writeFileSync(VBS, launcherVbs(process.execPath, path.join(ROOT, 'scripts', 'auto-update.mjs')));
+  const xml = taskXml({ user, command: 'wscript.exe', args: `"${VBS}"`, workDir: ROOT, start: localIso(new Date()) });
+  fs.writeFileSync(XML, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml, 'utf16le')]));
+  const r = schtasks(['/Create', '/TN', TASK, '/XML', XML, '/F']);
+  if (r.status !== 0) {
+    console.error(`✕ Windows didn't create the task:\n${(r.stdout || '') + (r.stderr || '')}`.trim());
+    process.exit(1);
+  }
+  console.log(`✓ Auto-update is on: "${TASK}" checks GitHub every minute while you're signed in.`);
+  console.log('  Checking now...');
+  const action = check();
+  const s = readState();
+  if (action === 'update') console.log(s.problem ? `  ✕ ${s.problem.note}` : `  ✓ Pulled ${s.lastUpdate?.commit} and updated the phone site.`);
+  else if (action === 'current') console.log('  ✓ Already up to date.');
+  else if (NOTE[action]) console.log(`  ! ${NOTE[action]}.`);
+  console.log('  Log: auto-update.log · status: npm run auto-update:status · off: npm run auto-update:off');
+}
+
+function uninstall() {
+  if (process.platform === 'win32') {
+    const r = schtasks(['/Delete', '/TN', TASK, '/F']);
+    if (r.status !== 0 && !/cannot find|does not exist/i.test(`${r.stdout}${r.stderr}`)) {
+      console.error(`✕ Windows didn't remove the task:\n${(r.stdout || '') + (r.stderr || '')}`.trim());
+      process.exit(1);
+    }
+  }
+  for (const f of [VBS, XML, LOCK]) { try { fs.rmSync(f, { force: true }); } catch { /* already gone */ } }
+  console.log('✓ Auto-update is off. Merges wait for `npm run update` again.');
+}
+
+function status() {
+  const on = process.platform === 'win32' && schtasks(['/Query', '/TN', TASK]).status === 0;
+  const s = readState();
+  console.log(`Auto-update: ${on ? 'ON (checks every minute)' : 'OFF'}`);
+  if (s.lastCheck) console.log(`Last check:  ${new Date(s.lastCheck.at).toLocaleString()} · ${s.lastCheck.action} · GitHub ${s.lastCheck.remote || '?'} · here ${s.lastCheck.head || '?'}`);
+  if (s.lastUpdate) console.log(`Last update: ${new Date(s.lastUpdate.at).toLocaleString()} · ${s.lastUpdate.commit} · ${s.lastUpdate.secs}s`);
+  if (s.problem) console.log(`Problem:     ${s.problem.note}`);
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const arg = process.argv[2];
+  if (arg === '--install') install();
+  else if (arg === '--uninstall') uninstall();
+  else if (arg === '--status') status();
+  else check();
+}
