@@ -20,7 +20,10 @@
     "phone:setup": "node web/setup.mjs",
     "phone:deploy": "npm run build && node web/build.mjs && npx -y wrangler@4 deploy --config web/wrangler.toml",
     "phone:study-key": "node web/study-key.mjs",
-    "update": "node scripts/update.mjs"
+    "update": "node scripts/update.mjs",
+    "auto-update:on": "node scripts/auto-update.mjs --install",
+    "auto-update:off": "node scripts/auto-update.mjs --uninstall",
+    "auto-update:status": "node scripts/auto-update.mjs --status"
   },
   "devDependencies": {
     "@types/chrome": "^0.1.37",

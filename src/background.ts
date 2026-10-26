@@ -6168,9 +6168,14 @@ chrome.runtime.onInstalled.addListener(() => {
 // using the laptop (no input for 2 minutes, or locked) or no analyzer tab is
 // open; someone at the keyboard with the analyzer open keeps the button. An
 // open analyzer reopens itself afterwards. At most one such reload per 10
-// minutes, so a stamp that can't be read the same way twice can't loop it.
+// minutes (3 since 607), so a stamp that can't be read the same way twice can't loop it.
 // The phone's ↻ Reload laptop (RELOAD_EXTENSION) reloads whatever the state.
+// 607: with the laptop updating itself (scripts/auto-update.mjs, every minute) this
+// was the slow step, so it checks every 30 seconds (Chrome's shortest alarm), and the
+// one-reload guard is 3 minutes, so two merges in a row both land.
 const UPDATE_WATCH_ALARM = 'update_watch';
+const UPDATE_WATCH_MIN = 0.5;
+const UPDATE_RELOAD_GAP_MS = 3 * 60_000;
 const UPDATE_RELOAD_ALARM = 'update_reload';
 const UPDATE_AUTO_KEY = 'update_auto_reload_v1';
 
@@ -6191,7 +6196,7 @@ async function updateWatch(): Promise<void> {
   const stamp = await readUpdateStamp();
   if (!stamp || stamp === raw[UPDATE_LOADED_KEY]) return;
   const last = Number((raw[UPDATE_AUTO_KEY] as { at?: number } | undefined)?.at) || 0;
-  if (Date.now() - last < 10 * 60_000) return;
+  if (Date.now() - last < UPDATE_RELOAD_GAP_MS) return;
   if ((await chrome.idle.queryState(120)) === 'active') {
     const url = chrome.runtime.getURL('analyzer.html');
     if ((await chrome.tabs.query({})).some(t => !!t.url && t.url.startsWith(url))) return;
@@ -6204,5 +6209,6 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   else if (alarm.name === UPDATE_RELOAD_ALARM) void reloadExtension('phone');
 });
 chrome.alarms.get(UPDATE_WATCH_ALARM).then((a) => {
-  if (!a) chrome.alarms.create(UPDATE_WATCH_ALARM, { delayInMinutes: 2, periodInMinutes: 2 });
+  // 607: also replaces the 2-minute alarm an older version left behind.
+  if (!a || a.periodInMinutes !== UPDATE_WATCH_MIN) chrome.alarms.create(UPDATE_WATCH_ALARM, { delayInMinutes: UPDATE_WATCH_MIN, periodInMinutes: UPDATE_WATCH_MIN });
 }).catch(() => {});
