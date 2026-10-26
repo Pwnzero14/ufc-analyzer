@@ -898,7 +898,14 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      the last 50 slips, 2-pick with none). Sportsbook legs keep their posted odds; -110
 //      is now only for a sportsbook side with no odds. Win % and pick selection are
 //      unchanged; the EV chip, play pill grade (603), +EV filter and EV sorts move.
-export const MODEL_VERSION = 72;
+//  v73 (2026-10-26) Best Picks ranks price first (pass 606). MODEL order put Piera
+//      Rodriguez FT OVER 12.5 (61%, Underdog only at 0.69x, EV -27% under v72) at
+//      ★ TOP PICK. A row whose EV is known and below 0 now ranks after every row at 0
+//      or above (or with no EV); within each group the tier / confidence / demotion
+//      order is unchanged. The 8-per-column cut and the 7-pick backfill take the new
+//      order, so -EV rows fill only what +EV rows leave. A -EV #1 reads -EV · NO TOP
+//      PICK instead of ★ TOP PICK. Which lean a fighter shows, win % and EV unchanged.
+export const MODEL_VERSION = 73;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */

@@ -127,6 +127,11 @@ platform-specific reality, not theory.
   DISPLAYED-confidence pipeline (CLV boost → recalibration against realized
   accuracy, `evWinProb`) — not raw conf. An EV chip with ↻ means recalibrated.
   EV and the conf chip beside it must never disagree.
+- Best Picks MODEL order (v73 / pass 606): a row whose shown EV is below 0 ranks
+  after every row at 0 or above (or with no EV); tier → adjusted confidence →
+  demotions only order within each group. A -EV #1 wears `-EV · NO TOP PICK`,
+  never ★ TOP PICK. Audit check: a -EV row above a +EV row in MODEL order, or a
+  ★ on a -EV row, is a regression.
 - Parlay Lab slip EV multiplies calibrated leg probabilities (clamped 35-85)
   against `PICKEM_PAYOUTS` in `src/config/index.ts` — UD + PP Power/Flex only;
   Betr/Pick6 are absent on purpose until their multipliers are confirmed
