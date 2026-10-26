@@ -889,7 +889,16 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      fights (5R bias +0.23 -> -0.14); each held out a card at a time on the 10 cards
 //      through UFC 333. SS keeps its 0.9: a bigger SS scale lost held out. Predicted
 //      lines only (TD / R1 SS leans compare against them where no book line exists).
-export const MODEL_VERSION = 71;
+//  v72 (2026-10-26) Pick'em EV priced at what a slip pays (pass 605). A leg on Pick6,
+//      Underdog, PrizePicks or Betr was priced as a -110 bet (52.4% to break even); it is
+//      now one leg of your usual slip on that book (services/pickem-ev.ts): each leg needs
+//      the slip's per-leg breakeven (2-pick 3x 57.7%, UD 3-pick 6x 55.0%, 5-pick 20x
+//      54.9%), and UD's own multiplier scales it as in Parlay Lab. A 57% leg read ~+9%; in
+//      a 2-pick at 3x it is -1%. Slip size per book from the Parlay Ledger (most played in
+//      the last 50 slips, 2-pick with none). Sportsbook legs keep their posted odds; -110
+//      is now only for a sportsbook side with no odds. Win % and pick selection are
+//      unchanged; the EV chip, play pill grade (603), +EV filter and EV sorts move.
+export const MODEL_VERSION = 72;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
@@ -911,6 +920,8 @@ export const FP_CONFIDENCE_CEILING = 92;
 // and state rules shift them. Betr and Pick6 are intentionally absent until
 // their multipliers are confirmed in-app; adding an entry here is all it takes
 // to light them up in Parlay Lab's slip EV row.
+// GLOW-UP 605 — also prices single pick'em legs (services/pickem-ev.ts). A Pick6 or Betr
+// table added here under the key 'pick6' / 'betr' replaces the stand-in those books use.
 export const PICKEM_PAYOUTS: Record<string, { label: string; byLegs: Record<number, Record<number, number>> }> = {
   ud_standard: { label: 'UD', byLegs: {
     2: { 2: 3 }, 3: { 3: 6 }, 4: { 4: 10 }, 5: { 5: 20 },

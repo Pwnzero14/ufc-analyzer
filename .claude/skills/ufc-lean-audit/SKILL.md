@@ -110,15 +110,28 @@ platform-specific reality, not theory.
 - Tiers via `pickTier`: labels are `'High' | 'Med' | 'Low'` (mixed case —
   uppercase on screen is CSS). Stat leans use stricter thresholds
   (78 conf/8 samples for High) than FP (72/7).
-- EV: `leanEvDetail` uses assumed -110 vig when no book odds exist (shown
-  with `~` prefix); actual-odds path carries real vig. Since v3 the win prob
-  behind EV is the DISPLAYED-confidence pipeline (CLV boost → recalibration
-  against realized accuracy, `evWinProb`) — not raw conf. An EV chip with ↻
-  means recalibrated. EV and the conf chip beside it must never disagree.
+- EV is priced at the book the play goes to (`computeDetailedEV`, MODEL v72 /
+  pass 605). A **pick'em leg** (Pick6, UD, PP, Betr) is one leg of the user's
+  usual slip on that book (`services/pickem-ev.ts`): EV = p × m / be − 1, `be`
+  the slip's per-leg breakeven (2-pick 3x 57.7%, UD 3-pick 6x 55.0%, PP Flex
+  solved over its tiers), `m` UD's own side multiplier (1 elsewhere) — the same
+  way Parlay Lab scales a UD slip. Slip size = most played in the last 50 slips
+  on that book in the Parlay Ledger (2-pick with none). Pick6/Betr have no
+  confirmed table: they use what the user's own slips there paid (median TO WIN
+  ÷ stake, 2+ slips), else the lower of UD/PP Power, marked assumed. A
+  **sportsbook** leg uses its posted American odds; **-110 is only** for a
+  sportsbook side with no odds or a read no book takes. `priceKind` says which
+  ('posted' | 'slip' | 'assumed'); `isAssumedVig` = assumed, shown with `~`/≈.
+  **Never price a pick'em leg at -110 again** — it overstated a 57% leg by
+  ~10 EV points in a 2-pick. Since v3 the win prob behind EV is the
+  DISPLAYED-confidence pipeline (CLV boost → recalibration against realized
+  accuracy, `evWinProb`) — not raw conf. An EV chip with ↻ means recalibrated.
+  EV and the conf chip beside it must never disagree.
 - Parlay Lab slip EV multiplies calibrated leg probabilities (clamped 35-85)
   against `PICKEM_PAYOUTS` in `src/config/index.ts` — UD + PP Power/Flex only;
   Betr/Pick6 are absent on purpose until their multipliers are confirmed
-  in-app (adding a table entry lights them up). Contradictory slips show ⛔
+  in-app (adding a table entry under the key `pick6` / `betr` lights them up,
+  in Parlay Lab and in single-leg EV). Contradictory slips show ⛔
   instead of an EV number.
 - Weight-miss adjustments mutate sub-leans before effective-lean computation.
 - **Never propose Kelly or fractional-Kelly stake sizing.** Declined twice.
@@ -155,8 +168,9 @@ Work through, in order, reporting only violations and near-misses:
    "rank inversion" that does not exist — checked raw-to-raw, the Medic/Rodriguez
    board had 0 inversions across 5 dedups. The board now reports this itself via
    the ⇅ chip and `⇅ N of M dedupes` in the BOARD strip (GLOW-UP 200) — read that
-   instead of deriving it by eye. Same rule for EV: an `~EV` chip (assumed -110
-   vig) is not comparable to a real-odds EV.
+   instead of deriving it by eye. Same rule for EV: an `~EV` chip (assumed
+   price) is not comparable to a posted-odds or slip-priced EV, and two slip-
+   priced EVs on different books are priced on different slips.
 7. Fighter flags: ⚠ NEWS or ⚖ MISS on any picked fighter — call it out with
    the direction of impact.
 
