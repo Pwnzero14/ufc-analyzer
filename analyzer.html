@@ -52181,6 +52181,61 @@ body .fighter-row.fighter-row.expanded .detail-grid {
     linear-gradient(90deg, rgba(86,195,255,0.035) 1px, transparent 1px) !important;
   background-size: 22px 22px !important;
 }
+/* ── GLOW-UP 602: Stat Head-to-Head history rows that fit their panel ───────
+   Each history row was name 118px + year + result + value + gaps = 250px of
+   fixed columns with the bar taking what was left. With the Claude side panel
+   open (1321px) the panels are ~204px inside, so all 561 rows of an open fight
+   lost their bar and number; at 1707px the bar was ~46px. And the orange
+   radial wash behind each opponent panel sat 26px past its edge, so every
+   "Allowed by" panel scrolled sideways. Display only.
+   L1  the opponent panel's radial wash is gone (sideways scroll + haze).
+   L2  below 268px inside (a container query on the panel, so it follows the
+       panel, not the window) rows split like the phone's: opponent and year on
+       top, bar, value and result under it. Bars 119-142px at 1321px.
+   L3  at full width the name column gives way (ellipsis; the full name stays in
+       the row's hover tip) so the bar keeps 72px.
+   The phone keeps its own two-line rows (html:not(.is-phone-web)); only L1
+   reaches it. Selectors double .fighter-row so each rule weighs what the
+   ?panel=g602 preview did. Checked in Chrome at 1707px and a 1321px layout, and
+   on the phone build at 390px. */
+/* L1 no glow blob: the orange radial wash behind every opponent panel sat at right:-8%, so each
+   "Allowed by" panel scrolled sideways by ~26px at every width; it is also the radial haze the
+   crisp rule rules out */
+body .fighter-row.fighter-row .detail-grid .stat-pair > .detail-panel + .detail-panel::after { display: none !important; }
+
+/* L2 two-line rows when the panel is narrow: below 268px inside, name 118 + year + result + value
+   + gaps (250px) left the bar 1px wide and pushed the value out (all 281 rows at 1321px). Like the
+   phone: opponent and year on top, the bar, value and result under it. The phone keeps its own. */
+body .fighter-row.fighter-row .detail-grid > .stat-pair > .detail-panel { container: g602-hist / inline-size; }
+@container g602-hist (max-width: 267px) {
+  html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid .history-bar-row {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "opp opp yr" "bar val out";
+    column-gap: 6px !important; row-gap: 3px !important; align-items: center;
+    height: auto !important; min-height: 0 !important;
+  }
+  html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid .history-bar-row > .history-opp { grid-area: opp; width: auto !important; min-width: 0 !important; max-width: none !important; }
+  html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid .history-bar-row > .history-bar-wrap { grid-area: bar; width: auto !important; min-width: 0 !important; flex: none !important; }
+  html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid .history-bar-row > .hist-yr { grid-area: yr; width: auto !important; min-width: 0 !important; }
+  html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid .history-bar-row > .hist-outcome { grid-area: out; width: auto !important; min-width: 0 !important; }
+  html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid .history-bar-row > .history-bar-val { grid-area: val; width: auto !important; min-width: 0 !important; text-align: right; }
+}
+
+/* L3 room for the bar on one line: the opponent column gives way (ellipsis, full name stays in the
+   row's hover tip) so the bar keeps at least 72px instead of the ~46px it got at full width */
+html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair .history-bar-row > .history-opp {
+  flex: 0 1 118px !important; width: auto !important; min-width: 64px !important;
+}
+html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair .history-bar-row > .history-bar-wrap { min-width: 72px !important; }
+
+/* L2 + L3: the name is a bare text node beside the W/L dot, so the "…" needs the cell itself to be a
+   block (an ellipsis on a flex container's anonymous text never shows) */
+html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair .history-bar-row > .history-opp {
+  display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair .history-bar-row > .history-opp > .hist-res {
+  display: inline-block; vertical-align: middle; margin: 0 4px 1px 0;
+}
 </style>
 </head>
 <body>

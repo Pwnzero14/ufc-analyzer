@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '602', date: '2026-10-25', title: 'History rows keep their bar and number',
+    text: 'In the stat head-to-head, a narrow panel (say with the Claude side panel open) used to drop every history row\'s bar and number. Now those rows go onto two lines: the opponent and year on top, the bar, number and result underneath, like on the phone. At full width the bar is wider, and very long opponent names end in "…" (hover the row for the full fight). The "Allowed by" panels no longer scroll sideways.',
+    where: 'Open any fighter on the board, Stat Head-to-Head',
+  },
+  {
     id: '601', date: '2026-10-25', title: 'The open fighter card is crisp, not foggy',
     text: 'The leans, the probability panel, the stat head-to-head and the career trend lost their glow: no halos on the history bars or their numbers, the line is a solid gold tick, and the stat panels are a solid dark fill with a blue stripe on a fighter\'s own numbers and an orange one on what the opponent allows. Section headers are a gold label with a thin rule, panels no longer slide in one by one, and a faint grid sits behind the card. Same panels and numbers as before.',
     where: 'Open any fighter on the board',
