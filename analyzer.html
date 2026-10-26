@@ -52452,6 +52452,23 @@ html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair 
 /* the tabs blur at (0,3,0) !important, above the scoped rule */
 :root body .view-tabs .tab-btn.tab-btn, :root body .view-tabs .tab-btn.tab-btn .tab-count { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 :root body .filter-bar.filter-bar-bottom { background: rgb(13,18,33) !important; }
+
+/* ── GLOW-UP 606: a #1 below breakeven isn't a top pick ──────────────────────
+   Best Picks' first row only wears ★ TOP PICK when its EV clears breakeven. When
+   nothing in the column does (or a CONF / Δ / MOVE sort puts a -EV row first) the
+   badge reads -EV · NO TOP PICK: flat, no glow or holographic fill, dashed in the
+   EV-negative red so it reads as a warning rather than an endorsement. In compact
+   mode only "-EV" shows, where the ★ would have been. Text #ff8fa3 on the badge's
+   rgba(255,91,120,0.08) over the #10131d card is 7.9:1. */
+.best-picks-grid .bp-top-pick.is-noval,
+.bp-top-pick.is-noval {
+  background: rgba(255,91,120,0.08) !important;
+  border: 1px dashed rgba(255,91,120,0.55) !important;
+  color: #ff8fa3 !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
 </style>
 </head>
 <body>

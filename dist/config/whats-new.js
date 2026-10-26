@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '606', date: '2026-10-26', title: 'Best Picks puts value first',
+        text: 'Best Picks used to rank by confidence alone, so a 61% pick at -27% EV (Piera Rodriguez\'s Underdog-only fight time over at 0.69x) could be the #1 TOP PICK. Now a pick below breakeven ranks after every pick that clears it; the rest of the order is the same as before. When nothing in a column clears breakeven, its first row says -EV · NO TOP PICK in red instead of ★ TOP PICK. The other sorts (EV, CONF%, Δ, MOVE) are unchanged, and a -EV row they put first gets the same red badge. Model v73.',
+        where: 'Best Picks, MODEL order (the default)',
+    },
+    {
         id: '605', date: '2026-10-26', title: 'EV prices pick\'em legs like a slip',
         text: 'EV used to price every Pick6, Underdog, PrizePicks and Betr leg as a -110 bet, which needs 52.4% to break even. A pick\'em leg is paid through the slip, so it needs more: 57.7% in a 2-pick at 3x, 55.0% in Underdog\'s 3-pick at 6x. Each leg is now priced as one leg of the slip you play most on that book (read from your Parlay Ledger), and an Underdog leg\'s own multiplier (0.83x, 1.08x) moves it the way it moves the slip. EV numbers drop, usually by 4 to 10 points, so fewer play pills say PLAY; WIN % and the picks themselves don\'t change. The price chip on each Best Picks row says what its EV used: UD 3-pick, @ -118 for a DraftKings price, or ≈ for an estimate. Pick6 and Betr show ≈ until your slips there say what they pay. The breakeven line in the hit-rate panels moved to your usual slip too. Model v72.',
         where: 'Best Picks EV and price chips, the play pill, an open fighter\'s Payout EV',

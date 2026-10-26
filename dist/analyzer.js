@@ -12925,7 +12925,36 @@ function renderBestPicks(container, renderSeq = 0) {
         };
         // Correlation penalty map: same-fight pair in same section — lower-ranked fighter is demoted
         const corrPenaltyMap = new Map();
+        // ── GLOW-UP 606 · a pick below breakeven can't outrank one above it (MODEL v73) ──
+        // MODEL order ranked by tier and confidence alone, so on the 10-26 board Piera
+        // Rodriguez FT OVER 12.5 (61%, Underdog only, at 0.69x) wore ★ TOP PICK at EV -27%
+        // above picks that clear breakeven. Price now comes first: a row whose EV is known and
+        // below 0 ranks after every row at 0 or above (or with no EV to judge); within each
+        // group the order is the same tier / confidence / demotion order as before. The EV is
+        // the one the row shows: same book as bpViewMetric, priced by computeDetailedEV (605).
+        // getBestPickLean reads the direction's lean here (overrideLeanForSort).
+        const bpRowEvCache = new Map();
+        const bpRowEv = (f) => {
+            const el = getBestPickLean(f);
+            const key = `${f.name}|${el.lean}|${el._source}|${el._platform ?? ''}`;
+            if (bpRowEvCache.has(key))
+                return bpRowEvCache.get(key) ?? null;
+            let book = el._platform ?? null;
+            if (el._source !== 'fp' && (el.lean === 'over' || el.lean === 'under')) {
+                const best = bestSideLineForPick(f, el._source, el.lean);
+                if (best.line != null && best.book != null)
+                    book = best.book;
+            }
+            const ev = computeDetailedEV(f, el, 'board', book ?? getSourceActivePlatformKey(f, el._source) ?? null)?.ev ?? null;
+            bpRowEvCache.set(key, ev);
+            return ev;
+        };
+        const belowBreakeven = (f) => { const ev = bpRowEv(f); return ev != null && ev < 0 ? 1 : 0; };
         const bestPickSort = (a, b) => {
+            const pa = belowBreakeven(a);
+            const pb = belowBreakeven(b);
+            if (pa !== pb)
+                return pa - pb;
             const ta = pickTier(a);
             const tb = pickTier(b);
             if (tb.rank !== ta.rank)
@@ -13575,7 +13604,7 @@ function renderBestPicks(container, renderSeq = 0) {
     </span>
     <span class="bpc-group">
       <span class="bpc-label">SORT</span>
-      <button class="bpc-btn${bestPicksSortMode === 'model' ? ' on' : ''}" data-bp-sort="model" title="The model's own pick order — score, tier, and correlation demotions">MODEL</button>
+      <button class="bpc-btn${bestPicksSortMode === 'model' ? ' on' : ''}" data-bp-sort="model" title="The model's own pick order: picks that clear breakeven first, then score, tier, and correlation demotions">MODEL</button>
       <button class="bpc-btn${bestPicksSortMode === 'ev' ? ' on' : ''}" data-bp-sort="ev" title="Highest calibrated EV first — money order, not signal order">EV</button>
       <button class="bpc-btn${bestPicksSortMode === 'conf' ? ' on' : ''}" data-bp-sort="conf" title="Highest model confidence first">CONF%</button>
       <button class="bpc-btn${bestPicksSortMode === 'edge' ? ' on' : ''}" data-bp-sort="edge" title="Biggest gap between the model's projection and the line you'd enter (the Δ chip) — raw disagreement with the book, independent of how EV prices it">Δ EDGE</button>
@@ -14092,11 +14121,20 @@ function renderBestPicks(container, renderSeq = 0) {
                             topFlags.push(`the model projects ${Math.abs(tm.edge).toFixed(1)} on the WRONG side of the line being entered`);
                     }
                 }
-                const topPickBadge = i === 0
-                    ? ` <span class="bp-top-pick${topFlags.length ? ' qualified' : ''}" title="${topFlags.length
-                        ? `Ranked #1 by the current sort — but that sort is score-and-demotions, not a quality check, so read this before it anchors your slip. ${topFlags.length} thing${topFlags.length === 1 ? '' : 's'} to weigh: ${topFlags.join('; ')}. Being #1 does not mean unqualified.`
-                        : 'Ranked #1 by the current sort, and carrying no caveat: no projection conflict, no rounds dependency, EV above breakeven off a real posted price.'}">★<span class="bp-tp-txt"> TOP PICK</span>${topFlags.length ? `<i class="bp-tp-warn">⚠${topFlags.length}</i>` : ''}</span>`
-                    : '';
+                // GLOW-UP 606 — a #1 below breakeven isn't a top pick. Under MODEL order that only
+                // happens when nothing in the column clears breakeven (v73 ranks those rows last);
+                // under CONF / Δ / MOVE it can be any row. It says so instead of wearing the star.
+                const topMetric = i === 0 ? (type === 'over' ? overMetrics : underMetrics).get(f.name) : undefined;
+                const topNegEv = !!topMetric && topMetric.ev != null && topMetric.ev < 0;
+                const topPickBadge = i === 0 && topNegEv
+                    ? ` <span class="bp-top-pick qualified is-noval" title="${bestPicksSortMode === 'model'
+                        ? `Nothing in this column clears breakeven at the price you'd get (your usual slip on each pick'em book, or a sportsbook's posted odds), so there is no top pick. This row is the strongest read left, at EV ${topMetric.ev}%: a lean, not a value play.`
+                        : `Ranked #1 by this sort, but its EV is ${topMetric.ev}%, below breakeven, so it isn't a top pick. MODEL order puts the picks that clear breakeven first.`}">−EV<span class="bp-tp-txt"> · NO TOP PICK</span></span>`
+                    : i === 0
+                        ? ` <span class="bp-top-pick${topFlags.length ? ' qualified' : ''}" title="${topFlags.length
+                            ? `Ranked #1 by the current sort — but that sort is score-and-demotions, not a quality check, so read this before it anchors your slip. ${topFlags.length} thing${topFlags.length === 1 ? '' : 's'} to weigh: ${topFlags.join('; ')}. Being #1 does not mean unqualified.`
+                            : 'Ranked #1 by the current sort, and carrying no caveat: no projection conflict, no rounds dependency, EV above breakeven off a real posted price.'}">★<span class="bp-tp-txt"> TOP PICK</span>${topFlags.length ? `<i class="bp-tp-warn">⚠${topFlags.length}</i>` : ''}</span>`
+                        : '';
                 // ── GLOW-UP 306B · an edge too large to BE an edge ─────────────────────
                 // The COLUMN header has flagged a stretched average delta since GLOW-UP 199
                 // L5 ("a column disagreeing with every book at once is the shape MODEL v15
