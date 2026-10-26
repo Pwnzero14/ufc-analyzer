@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '605', date: '2026-10-26', title: 'EV prices pick\'em legs like a slip',
+    text: 'EV used to price every Pick6, Underdog, PrizePicks and Betr leg as a -110 bet, which needs 52.4% to break even. A pick\'em leg is paid through the slip, so it needs more: 57.7% in a 2-pick at 3x, 55.0% in Underdog\'s 3-pick at 6x. Each leg is now priced as one leg of the slip you play most on that book (read from your Parlay Ledger), and an Underdog leg\'s own multiplier (0.83x, 1.08x) moves it the way it moves the slip. EV numbers drop, usually by 4 to 10 points, so fewer play pills say PLAY; WIN % and the picks themselves don\'t change. The price chip on each Best Picks row says what its EV used: UD 3-pick, @ -118 for a DraftKings price, or ≈ for an estimate. Pick6 and Betr show ≈ until your slips there say what they pay. The breakeven line in the hit-rate panels moved to your usual slip too. Model v72.',
+    where: 'Best Picks EV and price chips, the play pill, an open fighter\'s Payout EV',
+  },
+  {
     id: '602', date: '2026-10-25', title: 'History rows keep their bar and number',
     text: 'In the stat head-to-head, a narrow panel (say with the Claude side panel open) used to drop every history row\'s bar and number. Now those rows go onto two lines: the opponent and year on top, the bar, number and result underneath, like on the phone. At full width the bar is wider, and very long opponent names end in "…" (hover the row for the full fight). The "Allowed by" panels no longer scroll sideways.',
     where: 'Open any fighter on the board, Stat Head-to-Head',

@@ -17,6 +17,8 @@ import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from '
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
+import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS } from './services/pickem-ev.js';
+import type { PickemProfile, SlipLike } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
 import type { SfRate, SfArchiveRow } from './services/same-fight-rates.js';
 import type { ExpWagerIn, ExpSide } from './services/card-exposure.js';
@@ -213,6 +215,12 @@ function createPlaceholderAnalyzerFighter(name: string, opponent: string): Analy
 }
 
 // ── MODULE STATE ───────────────────────────────────────────────────────────
+// GLOW-UP 605 — each pick'em book's usual slip, which prices its legs' EV
+// (computeDetailedEV). The 2-pick defaults until loadPickemProfile reads the ledger.
+let _pickemProfile: PickemProfile = buildPickemProfile([], PICKEM_PAYOUTS);
+const pickemProfileSig = (p: PickemProfile): string =>
+  JSON.stringify(PICKEM_BOOKS.map(b => [p[b].legs, p[b].source, p[b].flex, p[b].tier, p[b].seen]));
+let _pickemProfileSig = pickemProfileSig(_pickemProfile);
 const debugMessages: string[] = [];
 const statsCache: Record<string, FighterDB> = {};
 const statsCachePromises: Record<string, Promise<FighterDB>> = {};
@@ -10216,17 +10224,28 @@ function computeVig(overOdds: number | null | undefined, underOdds: number | nul
 }
 
 /**
- * Compute EV% for a fighter's effective lean using actual side odds when available.
- * For FP leans (no book odds), uses assumed -110 standard vig (profit = 0.909).
+ * Compute EV% for a fighter's effective lean, priced at the book the play goes to.
+ * GLOW-UP 605 (MODEL v72): a pick'em book (Pick6, Underdog, PrizePicks, Betr) is
+ * priced as one leg of your usual slip on that book (services/pickem-ev.ts); a
+ * sportsbook at its posted odds; only a sportsbook side with no posted odds, or a
+ * read no book takes, still falls back to an assumed -110.
  * EV% = round((winProb * profitPerUnit - lossProb) * 100)
- * Returns { ev, isAssumedVig, vig } or null for push/none leans.
+ * Returns null for push/none leans.
  */
 // GLOW-UP 305 L2 — `leanOdds` added. computeDetailedEV already RESOLVED the
 // book's posted price for the side being leaned (f.ss_over_odds etc.) and used
 // it to derive profit and vig, then dropped it on the floor. The row could show
 // EV +68% with no way to see the price that EV was computed from, and no way to
 // tell a real -118 from the assumed -110 fallback beyond a single `~` glyph.
-interface EVResult { ev: number; isAssumedVig: boolean; vig: number | null; profit: number; prob: number; recalibrated: boolean; leanOdds: number | null }
+// GLOW-UP 605 — `priceKind` says what the EV was priced from: 'posted' (a
+// sportsbook's own odds), 'slip' (a pick'em book's payouts for your usual slip,
+// confirmed or as your own slips paid), 'assumed' (a stand-in: -110, or an
+// unconfirmed pick'em book's estimated payouts). `isAssumedVig` is kept as
+// priceKind === 'assumed' so every filter and flag built on it keeps meaning
+// "this price is a placeholder". `priceShort` is the chip, `priceNote` the
+// sentence behind it, `breakEven` the hit rate this leg needs (0-1).
+type EVPriceKind = 'posted' | 'slip' | 'assumed';
+interface EVResult { ev: number; isAssumedVig: boolean; vig: number | null; profit: number; prob: number; recalibrated: boolean; leanOdds: number | null; priceKind: EVPriceKind; priceShort: string; priceNote: string; breakEven: number; book: string | null }
 
 // Win probability for EV — matched step-for-step to the pipeline that produces
 // the DISPLAYED confidence (CLV boost → clamp → recalibration against realized
@@ -10253,57 +10272,86 @@ function udSideMult(f: AnalyzerFighter, source: string, dir: 'over' | 'under'): 
 }
 // MODEL v51 — `surface` picks the calibration map: 'board' prices a Best Picks row
 // with the board's own map (boardWinProb), everything else keeps the lean map.
-function computeDetailedEV(f: AnalyzerFighter, el: EffectiveLean, surface: 'lean' | 'board' = 'lean'): EVResult | null {
+// GLOW-UP 605 — `bookOverride`: the book a surface shows the play on, when it
+// resolves its own (Best Picks rows); otherwise the FP pass's platform, else
+// leanBestBook, the book the board would hand the play to.
+function computeDetailedEV(f: AnalyzerFighter, el: EffectiveLean, surface: 'lean' | 'board' = 'lean', bookOverride?: string | null): EVResult | null {
   if (el.lean !== 'over' && el.lean !== 'under') return null;
   const { p: winProb, recalibrated } = surface === 'board' ? boardWinProb(f, el) : evWinProb(f, el);
   if (winProb <= 0) return null;
   const isOver = el.lean === 'over';
+  const source = el._source || 'fp';
+  const book = bookOverride !== undefined
+    ? bookOverride
+    : (source === 'fp' && el._platform) ? el._platform : leanBestBook(f, source, el.lean).book;
 
-  // Try to get actual side odds for the lean direction
+  // GLOW-UP 605 — a pick'em leg is paid through the slip, not at -110. Priced as one
+  // leg of your usual slip on that book; Underdog's own multiplier for the side (0.83x,
+  // 1.08x) scales that slip's payout, the same way Parlay Lab prices it.
+  if (isPickemBook(book)) {
+    const slip = _pickemProfile[book];
+    const m = book === 'underdog' ? (udSideMult(f, source, el.lean) ?? 1) : 1;
+    const price = pickemLegPrice(winProb, slip, m);
+    const assumed = slip.source === 'assumed';
+    const multTxt = Math.abs(m - 1) > 0.005 ? ` ×${Math.round(m * 100) / 100}` : '';
+    return {
+      ev: price.ev, isAssumedVig: assumed, vig: null, profit: price.profit, prob: winProb, recalibrated,
+      leanOdds: null, priceKind: assumed ? 'assumed' : 'slip',
+      priceShort: `${assumed ? '≈ ' : ''}${slip.short}${multTxt}`,
+      priceNote: pickemPriceNote(slip, m), breakEven: price.breakEven, book,
+    };
+  }
+
+  // A sportsbook (or no book): the posted side odds when there are any.
   let leanOdds: number | null = null;
   let oppOdds: number | null = null;
-  if (el._source === 'ss') {
+  if (source === 'ss') {
     leanOdds = isOver ? (f.ss_over_odds ?? null)  : (f.ss_under_odds ?? null);
     oppOdds  = isOver ? (f.ss_under_odds ?? null)  : (f.ss_over_odds ?? null);
-  } else if (el._source === 'ss_r1') {
+  } else if (source === 'ss_r1') {
     leanOdds = isOver ? (f.ss_r1_over_odds ?? null)  : (f.ss_r1_under_odds ?? null);
     oppOdds  = isOver ? (f.ss_r1_under_odds ?? null)  : (f.ss_r1_over_odds ?? null);
-  } else if (el._source === 'td') {
+  } else if (source === 'td') {
     leanOdds = isOver ? (f.td_over_odds ?? null)  : (f.td_under_odds ?? null);
     oppOdds  = isOver ? (f.td_under_odds ?? null)  : (f.td_over_odds ?? null);
-  } else if (el._source === 'ft') {
+  } else if (source === 'ft') {
     leanOdds = isOver ? (f.ft_over_odds ?? null)  : (f.ft_under_odds ?? null);
     oppOdds  = isOver ? (f.ft_under_odds ?? null)  : (f.ft_over_odds ?? null);
   }
   // else: FP lean — no odds available
-
-  // A play the board would hand to Underdog is priced at Underdog's OWN number.
-  // The shared fields above hold DK's American odds whenever DK posts the stat,
-  // so a UD leg at 0.83x was being priced as if it paid DK's line (or 1x).
-  if (el._source && (el._source === 'ss' || el._source === 'td' || el._source === 'ft')) {
-    const { book } = leanBestBook(f, el._source, el.lean);
-    if (book === 'underdog') {
-      const mine = udSideMult(f, el._source, el.lean);
-      const theirs = udSideMult(f, el._source, isOver ? 'under' : 'over');
-      if (mine != null) { leanOdds = mine; oppOdds = theirs; }
-    }
-  }
+  // GLOW-UP 605 — only American odds are a posted price here. The shared fields hold
+  // Underdog's multiplier when DK hasn't posted the stat, and a multiplier isn't a
+  // per-bet price (it scales a slip), so it no longer prices a non-pick'em leg.
+  if (leanOdds != null && Math.abs(leanOdds) < 100) { leanOdds = null; oppOdds = null; }
 
   const profit = oddsToProfit(leanOdds);
-  if (profit != null) {
+  if (profit != null && leanOdds != null) {
     // Real odds available — compute vig from both sides if possible
     const vig = computeVig(
       isOver ? leanOdds : oppOdds,
       isOver ? oppOdds : leanOdds,
     );
     const ev = Math.round((winProb * profit - (1 - winProb)) * 100);
-    return { ev, isAssumedVig: false, vig, profit, prob: winProb, recalibrated, leanOdds };
+    const bookName = book ? (LEAN_BOOK_LABEL[book] || book) : 'the book';
+    return {
+      ev, isAssumedVig: false, vig, profit, prob: winProb, recalibrated, leanOdds,
+      priceKind: 'posted', priceShort: `@ ${fmtOdds(leanOdds)}`,
+      priceNote: `Priced at ${bookName}'s posted ${fmtOdds(leanOdds)} for this side, so it needs ${(100 / (1 + profit)).toFixed(1)}% to break even.`,
+      breakEven: 1 / (1 + profit), book,
+    };
   }
 
-  // No real odds — use assumed -110 standard vig (breakeven 52.38%)
+  // No posted odds and not a pick'em book — assumed -110 (breakeven 52.38%)
   const ASSUMED_PROFIT = 100 / 110; // 0.909
   const ev = Math.round((winProb * ASSUMED_PROFIT - (1 - winProb)) * 100);
-  return { ev, isAssumedVig: true, vig: null, profit: ASSUMED_PROFIT, prob: winProb, recalibrated, leanOdds: null };
+  return {
+    ev, isAssumedVig: true, vig: null, profit: ASSUMED_PROFIT, prob: winProb, recalibrated, leanOdds: null,
+    priceKind: 'assumed', priceShort: '≈ -110',
+    priceNote: book
+      ? `No posted odds for this side, so EV assumes a standard -110 (52.4% to break even). A placeholder, not ${LEAN_BOOK_LABEL[book] || book}'s price.`
+      : 'No book takes this side, so EV assumes a standard -110 (52.4% to break even). A placeholder: there is no real price to compare.',
+    breakEven: 1 / (1 + ASSUMED_PROFIT), book,
+  };
 }
 
 /** Per-book EV breakdown for stat leans with odds from multiple platforms.
@@ -10369,6 +10417,13 @@ function computePerBookEV(f: AnalyzerFighter, el: EffectiveLean): PerBookEV[] {
   }
   const results: PerBookEV[] = [];
   for (const p of pairs) {
+    // GLOW-UP 605 — Underdog's number is a multiplier on the slip, not a per-bet price:
+    // the row is one leg of your usual UD slip with that multiplier, as in computeDetailedEV.
+    if (p.source === 'UD' && p.leanOdds != null && p.leanOdds > 0 && p.leanOdds < 100) {
+      const price = pickemLegPrice(winProb, _pickemProfile.underdog, p.leanOdds);
+      results.push({ source: p.source, odds: p.leanOdds, profit: price.profit, ev: price.ev, vig: null, isBest: false });
+      continue;
+    }
     const profit = oddsToProfit(p.leanOdds);
     if (profit == null) continue;
     const vig = computeVig(
@@ -11322,7 +11377,8 @@ function renderModelHealthWidget(): void {
     const el = document.getElementById(id);
     if (el) el.style.width = `${Math.max(0, Math.min(100, pct))}%`;
   };
-  const BREAKEVEN = 52.4; // -110 pick-em breakeven; matches computeDetailedEV's assumed vig
+  // GLOW-UP 605 — the hit rate a leg of your usual slip needs (was -110's 52.4%).
+  const BREAKEVEN = pickemGoalpost(_pickemProfile).pct;
 
   if (!leans.length) {
     setText('mhHitRate', '--%');
@@ -11364,12 +11420,12 @@ function renderModelHealthWidget(): void {
     }
   }
 
-  // ── Tile 1: Calibrated Hit Rate — meter vs the −110 breakeven it must clear ──
+  // ── Tile 1: Calibrated Hit Rate — meter vs the breakeven your usual slip needs ──
   const hitEdge = avgHit - BREAKEVEN;
   setNum('mhHitRate', `${avgHit}%`);
   setMeter('mhHitFill', avgHit);
   setTileStatus('mhTileHit', hitEdge >= 3 ? 'good' : hitEdge >= -2 ? 'warn' : 'bad');
-  setText('mhHitTrend', `${hitEdge >= 0 ? '+' : ''}${hitEdge.toFixed(1)} pts vs 52.4% breakeven`);
+  setText('mhHitTrend', `${hitEdge >= 0 ? '+' : ''}${hitEdge.toFixed(1)} pts vs ${BREAKEVEN}% breakeven`);
 
   // ── Tile 2: Top Edge — sign-colored (the best actionable EV on the slate) ──
   if (topEdge) {
@@ -13234,10 +13290,10 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     // Same fix GLOW-UP 192 applied when it extended this object to carry
     // book/line/flags: filter, strip and rows MUST read one source or they drift.
     assumedVig: boolean; recalibrated: boolean; vig: number | null; leanOdds: number | null;
+    priceShort: string | null;
     vintage: LineVintage | null; ageH: number | null;
   } => {
     const el = getBestPickLeanForDir(f, dir) || getBestPickLean(f);
-    const evd = computeDetailedEV(f, el, 'board');
     // Same line/book resolution the row render uses: stat picks take the
     // best-side book, FP keeps its per-book platform.
     let line = lineForLeanSource(f, el._source, el._platform);
@@ -13246,6 +13302,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const best = bestSideLineForPick(f, el._source, el.lean);
       if (best.line != null && best.book != null) { line = best.line; book = best.book; }
     }
+    // GLOW-UP 605 — EV is priced at the book this row shows (a pick'em book prices as
+    // a leg of your usual slip there), so filters, sorts and the row agree.
+    const evd = computeDetailedEV(f, el, 'board', book ?? getSourceActivePlatformKey(f, el._source) ?? null);
     const reason = el.verdict || el.reasons?.[0]?.text || '';
     const projConflict = !!projOpposesLean(reason, el.lean, line, el.avg);
     // durationCoupledMap is built for the OVER pool only (a volume over is what
@@ -13282,6 +13341,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       recalibrated: evd ? evd.recalibrated : false,
       vig: evd ? evd.vig : null,
       leanOdds: evd ? evd.leanOdds : null,
+      priceShort: evd ? evd.priceShort : null,
       vintage: pickLineVintage(f.name, resolvedBook, el._source, line, el.lean),
       ageH: bookAgeHours(resolvedBook),
     };
@@ -13468,7 +13528,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       <button class="bpc-chip${bestPicksStatFilter === 'all' ? ' on' : ''}" data-bp-stat="all" title="All stat families">ALL <i>${overs.length + unders.length}</i></button>
       ${bpChipsHtml}
       <button class="bpc-chip bpc-ev${bestPicksEvOnly ? ' on' : ''}" data-bp-evonly="1" title="Only picks whose calibrated EV clears breakeven">+EV <i>${bpEvPosCount}</i></button>
-      <button class="bpc-chip bpc-real${bestPicksRealOddsOnly ? ' on' : ''}" data-bp-realodds="1" title="Only picks whose EV is priced from a number the book actually posted. The rest fall back to an assumed -110, which is a placeholder — their EV estimates the SHAPE of the edge, not its size, and moves with whatever the real price turns out to be.">REAL ODDS <i>${bpRealOddsCount}</i></button>
+      <button class="bpc-chip bpc-real${bestPicksRealOddsOnly ? ' on' : ''}" data-bp-realodds="1" title="Only picks whose EV is priced from a real number: a sportsbook's posted odds, or a pick'em book's payouts for your usual slip there. The rest use an assumed price (-110 for a sportsbook side with no odds, or estimated payouts for a pick'em book not confirmed yet), so their EV estimates the SHAPE of the edge, not its size.">REAL ODDS <i>${bpRealOddsCount}</i></button>
       <button class="bpc-chip bpc-clean${bestPicksCleanOnly ? ' on' : ''}" data-bp-cleanonly="1" title="Only picks carrying no caveat — no ⚠ PROJ SAYS (projection opposes its own lean), no ⚠ NEEDS ROUNDS (volume over against a finisher), and not negative EV. The picks that need no explanation.">CLEAN <i>${bpCleanCount}</i></button>
       <button class="bpc-chip bpc-flagged${bestPicksFlaggedOnly ? ' on' : ''}" data-bp-flaggedonly="1" title="Only picks carrying at least one caveat — ⚠ PROJ SAYS, ⚠ NEEDS ROUNDS, or negative EV. Note this widens sharply once real prices post (negative EV alone can flag a third of the board); when it does, use 2+ CAVEATS for the picks whose objections actually compound.">FLAGGED <i>${(overs.length + unders.length) - bpCleanCount}</i></button>
       ${bpMySpotsList || bestPicksMySpotsOnly ? `<button class="bpc-chip bpc-myspots${bestPicksMySpotsOnly ? ' on' : ''}" data-bp-myspots="1" title="Only picks on a side and stat your own settled record says you do well on: 10+ legs and a hit rate (shrunk toward 50/50 so a thin bucket cannot claim its extremes) 5+ points over your season. Your spots: ${bpMySpotsList || 'none yet'}. Click again to clear.">★ MY SPOTS <i>${bpMySpotsCount}</i></button>` : ''}
@@ -13597,9 +13657,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       // Calibrated EV under the confidence meter. MODEL v51: priced from the
       // BOARD's own calibration (boardWinProb), the same number bpViewMetric reads,
       // so the row's WIN %, EV chip, filters and header roll-up agree.
-      const evd = computeDetailedEV(f, el, 'board');
+      const evd = computeDetailedEV(f, el, 'board', displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? null);
       const evTag = evd
-        ? `<div class="bp-ev ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''} · ${evd.isAssumedVig ? 'assumed -110 vig' : 'actual odds'}">${evd.isAssumedVig ? '~' : ''}EV ${evd.ev > 0 ? '+' : ''}${evd.ev}%${evd.recalibrated ? ' ↻' : ''}</div>`
+        ? `<div class="bp-ev ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''}. ${evd.priceNote}">${evd.isAssumedVig ? '~' : ''}EV ${evd.ev > 0 ? '+' : ''}${evd.ev}%${evd.recalibrated ? ' ↻' : ''}</div>`
         : '';
       // Signal ≠ price: High/Med tier next to a red EV isn't a contradiction —
       // tier grades signal strength + sample depth, EV prices the calibrated
@@ -13614,7 +13674,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         ? `<div class="bp-proj-split${projConflict.gap >= 12 ? ' is-wide' : ''}" title="This pick's own projection (${projConflict.proj}) sits ${projConflict.gap.toFixed(1)} on the ${projConflict.implies} side of the ${line} line — the projection argues ${projConflict.implies}, the pick is ${(el.lean || '').toUpperCase()}. Not necessarily wrong: projection-vs-line contributes at most ±2.5 to the lean score, so hit-rate, opponent and matchup terms can outvote it. Gaps under ${PROJ_CONFLICT_MIN_GAP} are not flagged at all — the score cannot fully express them either. Worth checking manually before entering.">⚠ PROJ SAYS ${projConflict.implies} <b>${projConflict.gap.toFixed(1)}</b></div>`
         : '';
       const splitNote = evd && evd.ev <= -3 && tier.label !== 'Low'
-        ? `<div class="bp-ev-split" title="${tier.label.toUpperCase()} tier grades signal strength and sample depth; EV prices the calibrated ${Math.round(evd.prob * 100)}% hit probability against the ${evd.isAssumedVig ? 'assumed -110' : 'posted'} odds. Strong directional lean, but the price doesn't clear breakeven — fine as a pick-em leg, not a value play.">LEAN ✓ · VALUE ✗</div>`
+        ? `<div class="bp-ev-split" title="${tier.label.toUpperCase()} tier grades signal strength and sample depth; EV prices the calibrated ${Math.round(evd.prob * 100)}% hit probability against ${evd.priceKind === 'posted' ? 'the posted odds' : evd.priceKind === 'slip' ? 'what your usual slip on this book pays' : 'an assumed price'} (${(evd.breakEven * 100).toFixed(1)}% to break even). Strong directional lean, but the price doesn't clear breakeven: a lean, not a value play.">LEAN ✓ · VALUE ✗</div>`
         : '';
 
       // Brighten the key numbers in the reason (projection + edge vs line)
@@ -13930,10 +13990,15 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       // probabilities sum to exactly 1. Printing "0.0%" would dress that artifact
       // up as a measured overround, so it is suppressed instead.
       const vigTxt = (evd && evd.vig != null && evd.vig > 0) ? `${evd.vig.toFixed(1)}%` : '';
+      // GLOW-UP 605 — three kinds now: a sportsbook's posted price (@ -118), a pick'em
+      // book's payouts for your usual slip there (UD 3-pick), or a stand-in (≈ -110,
+      // ≈ P6 2-pick while Pick6's payouts are unconfirmed). The sentence is evd's own.
       const priceChip = evd
-        ? (evd.isAssumedVig
-            ? `<span class="bp-price assumed" title="No posted odds for this side, so EV is computed against a standard -110 (52.4% breakeven). This is a PLACEHOLDER, not this book's price — the true number could be materially better or worse, and the EV moves with it. Treat the EV as an estimate of shape, not size.">≈ -110</span>`
-            : `<span class="bp-price real" title="EV priced from the book's own posted number for this side (${evd.leanOdds != null ? fmtOdds(evd.leanOdds) : 'unknown'})${vigTxt ? ` — two-way vig ${vigTxt}` : ', and the two sides imply exactly 100% so no vig can be measured — pick-em books post mirrored multipliers, which is an artifact of the feed rather than a juice-free market'}. This is a real posted price, not the assumed-vig fallback.">@ ${evd.leanOdds != null ? fmtOdds(evd.leanOdds) : '?'}${vigTxt ? `<i class="bp-vig">${vigTxt}</i>` : ''}</span>`)
+        ? (evd.priceKind === 'assumed'
+            ? `<span class="bp-price assumed" title="${evd.priceNote} Treat the EV as an estimate of shape, not size.">${evd.priceShort}</span>`
+            : evd.priceKind === 'slip'
+              ? `<span class="bp-price real is-slip" title="${evd.priceNote}">${evd.priceShort}</span>`
+              : `<span class="bp-price real" title="${evd.priceNote}${vigTxt ? ` Two-way vig ${vigTxt}.` : ''}">@ ${evd.leanOdds != null ? fmtOdds(evd.leanOdds) : '?'}${vigTxt ? `<i class="bp-vig">${vigTxt}</i>` : ''}</span>`)
         : '';
       // ── GLOW-UP 305 L5 · which book's clock this line is on ────────────────
       // The masthead age is a slate-wide worst case. Per pick it matters which
@@ -13971,7 +14036,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
           if (tm.projConflict) topFlags.push('its own projection argues the other way');
           if (tm.needsRounds) topFlags.push('it is a volume over against a finisher, so it needs rounds it may not get');
           if (tm.ev != null && tm.ev < 0) topFlags.push('its EV is below breakeven');
-          if (tm.assumedVig) topFlags.push('its EV rests on an assumed -110 placeholder rather than a posted price');
+          if (tm.assumedVig) topFlags.push(`its EV rests on an assumed price (${tm.priceShort || '≈ -110'}) rather than a posted one or a known payout`);
           if (tm.edge != null && tm.edge < 0) topFlags.push(`the model projects ${Math.abs(tm.edge).toFixed(1)} on the WRONG side of the line being entered`);
         }
       }
@@ -14103,7 +14168,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
             <div class="best-pick-line">${bpReadout}</div>
             <div class="bp-hero-side">
               <div class="bp-hs" title="Calibrated win probability for this pick — the number EV is priced from"><span class="bp-hs-label">WIN</span><b class="bp-hs-val" style="--p:${Math.round(evd.prob * 100)}">${Math.round(evd.prob * 100)}<small class="bp-unit">%</small></b></div>
-              <div class="bp-hs${evd.ev < 0 ? ' bp-hs-neg' : ''}" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''} · ${evd.isAssumedVig ? 'assumed -110 vig' : 'actual odds'}"><span class="bp-hs-label">EV${evd.recalibrated && Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0)) >= 2 ? '<i class="bp-recal" title="The win probability this EV is priced from was moved ${Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0))} points off the model&#39;s raw ${Number(el.conf) || 0}% — by the CLV boost and then the recalibration engine, which corrects each source-type and confidence bucket against its realized hit rate. Shown only when that adjustment is 2+ points: the engine touches essentially every row, so a mark that fired on all of them would be decoration rather than signal.">&#8635;</i>' : ''}</span><b class="bp-hs-val ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}${evd.isAssumedVig ? ' bp-assumed' : ''}">${evd.isAssumedVig ? '~' : ''}${evd.ev > 0 ? '+' : ''}${evd.ev}<small class="bp-unit">%</small></b></div>
+              <div class="bp-hs${evd.ev < 0 ? ' bp-hs-neg' : ''}" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''}. ${evd.priceNote}"><span class="bp-hs-label">EV${evd.recalibrated && Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0)) >= 2 ? '<i class="bp-recal" title="The win probability this EV is priced from was moved ${Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0))} points off the model&#39;s raw ${Number(el.conf) || 0}% — by the CLV boost and then the recalibration engine, which corrects each source-type and confidence bucket against its realized hit rate. Shown only when that adjustment is 2+ points: the engine touches essentially every row, so a mark that fired on all of them would be decoration rather than signal.">&#8635;</i>' : ''}</span><b class="bp-hs-val ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}${evd.isAssumedVig ? ' bp-assumed' : ''}">${evd.isAssumedVig ? '~' : ''}${evd.ev > 0 ? '+' : ''}${evd.ev}<small class="bp-unit">%</small></b></div>
             </div>
           </div>` : `<div class="best-pick-line">${bpReadout}</div>`}
           ${el.conf ? `<div class="best-pick-conf ${tier.label.toLowerCase()}" title="Model confidence: ${el.conf}%"><i style="width:${Math.min(100, Math.max(8, Number(el.conf) || 0))}%"></i></div>` : ''}
@@ -14298,7 +14363,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         const assumed = priced.filter(x => x.m.assumedVig).length;
         if (!assumed) return '';
         const pct = Math.round((assumed / priced.length) * 100);
-        return `<span class="bpx-item${pct >= 50 ? ' warn' : ''}" title="${assumed} of ${priced.length} priced picks have NO posted odds for the side being leaned, so their EV is computed against a standard -110 placeholder. Those numbers estimate the shape of an edge rather than its size, and they move with whatever the real price turns out to be. ${pct >= 50 ? 'Most of this board is unpriced, so read the headline average EV as provisional.' : 'The majority of the board is priced from real numbers.'}">${pct >= 50 ? '⚠ ' : ''}<b>${assumed}</b>/${priced.length} assumed price</span>`;
+        return `<span class="bpx-item${pct >= 50 ? ' warn' : ''}" title="${assumed} of ${priced.length} priced picks rest on an assumed price: a sportsbook side with no posted odds (priced at -110), or a pick'em book whose payouts aren't confirmed yet (estimated until your slips there show what it pays). Those numbers estimate the shape of an edge rather than its size. ${pct >= 50 ? 'Most of this board is unpriced, so read the headline average EV as provisional.' : 'The majority of the board is priced from real numbers.'}">${pct >= 50 ? '⚠ ' : ''}<b>${assumed}</b>/${priced.length} assumed price</span>`;
       })()
     }
     </div>`;
@@ -25498,7 +25563,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const calibActiveBuckets = calibBuckets.filter(b => b.total > 0);
   const calibCurveHtml = calibActiveBuckets.length >= 2 ? (() => {
     const maxBarH = 96;
-    const BREAKEVEN_PCT = 52.4; // -110 pick-em breakeven — same goalpost the KPI meter uses
+    // GLOW-UP 605 — your usual slip's per-leg breakeven, the same goalpost the KPI meter uses.
+    const goal = pickemGoalpost(_pickemProfile);
+    const BREAKEVEN_PCT = goal.pct;
     const beY = Math.round((BREAKEVEN_PCT / 100) * maxBarH);
     const barRows = calibBuckets.map(b => {
       if (b.total === 0) return '';
@@ -25514,7 +25581,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       return `<div class="cal-col${lowN ? ' cal-low-n' : ''}">
         <span class="cal-diff cal-diff-${diffCls}" title="Actual minus predicted for this bucket${lowN ? ' — thin sample, read lightly' : ''}">${diffSign}${diff}%</span>
         <div class="cal-track" style="height:${maxBarH}px">
-          <i class="cal-be" style="bottom:${beY}px" title="52.4% breakeven (-110) — buckets above this line profit"></i>
+          <i class="cal-be" style="bottom:${beY}px" title="${BREAKEVEN_PCT}% breakeven (a leg of your usual slip, ${goal.label}) — buckets above this line profit"></i>
           <div class="cal-pred" style="height:${predictedH}px" title="Predicted: ${predicted}%"></div>
           <div class="cal-actual cal-actual-${barCls}" style="height:${actualH}px" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
         </div>
@@ -25582,7 +25649,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       <div class="cal-legend">
         <span class="cal-key"><i class="cal-key-pred"></i>predicted</span>
         <span class="cal-key"><i class="cal-key-actual"></i>actual hit rate</span>
-        <span class="cal-key"><i class="cal-key-be"></i>52.4% breakeven</span>
+        <span class="cal-key"><i class="cal-key-be"></i>${BREAKEVEN_PCT}% breakeven</span>
       </div>
       <div class="cal-chart">${barRows}</div>
       ${typeCalibHtml ? `<div class="cal-stat-block">
@@ -29175,7 +29242,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     return `<div class="calib-col" style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:42px">
       <div class="calib-col-diff" style="font-size:9px;color:${diffColor};font-weight:700${lowN ? ';opacity:0.5' : ''}">${diffSign}${diff}%</div>
       <div class="calib-col-plot bp-flex-end" style="position:relative;width:100%;height:${maxBarH}px;display:flex;align-items:flex-end;justify-content:center">
-        <i class="calib-be" style="bottom:${Math.round((52.4 / 100) * maxBarH)}px" title="52.4% breakeven (-110): buckets whose bar clears this line profit"></i>
+        <i class="calib-be" style="bottom:${Math.round((pickemGoalpost(_pickemProfile).pct / 100) * maxBarH)}px" title="${pickemGoalpost(_pickemProfile).pct}% breakeven (a leg of your usual slip, ${pickemGoalpost(_pickemProfile).label}): buckets whose bar clears this line profit"></i>
         <div class="calib-pred" style="position:absolute;bottom:0;width:60%;height:${predictedH}px;background:rgba(125,145,190,0.12);border:1px dashed rgba(125,145,190,0.3);border-radius:3px" title="Predicted: ${predicted}%"></div>
         <div class="calib-act" style="--act-c:${actualColor};position:relative;width:50%;height:${actualH}px;background:${actualColor};opacity:${lowN ? 0.45 : 0.85};border-radius:4px 4px 2px 2px;box-shadow:0 0 10px ${actualColor};z-index:1" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
       </div>
@@ -29186,7 +29253,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   }).filter(Boolean).join('');
 
   const curveHtml = activeBuckets.length >= 2
-    ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ 52.4% breakeven</span></div>
+    ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ ${pickemGoalpost(_pickemProfile).pct}% breakeven</span></div>
        <div class="bp-flex-end" style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveBarHtml}</div>`
     : `<div class="archive-empty-state"><div class="archive-empty-icon">📊</div><div class="archive-empty-text">Need picks across at least 2 confidence ranges for a meaningful curve.</div></div>`;
 
@@ -32530,11 +32597,13 @@ function buildPayoutEVPanel(
   const vigLabel = evDetail.vig != null
     ? `<span style="font-size:9px;color:${evDetail.vig > 5 ? 'var(--red)' : evDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};margin-left:6px">${evDetail.vig}% vig</span>`
     : '';
-  const sourceLabel = evDetail.isAssumedVig
+  // GLOW-UP 605 — Live: a sportsbook's posted odds · Slip: a pick'em book's payouts
+  // for your usual slip there · Est: an assumed price.
+  const sourceLabel = evDetail.priceKind === 'assumed'
     ? '<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(125,145,190,0.10);border:1px solid rgba(125,145,190,0.25);color:var(--text2);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">Est</span>'
-    : '<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.10);border:1px solid rgba(72,199,142,0.25);color:var(--green);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">Live</span>';
+    : `<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.10);border:1px solid rgba(72,199,142,0.25);color:var(--green);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">${evDetail.priceKind === 'slip' ? 'Slip' : 'Live'}</span>`;
 
-  const profitLabel = `${evDetail.profit.toFixed(2)}x payout`;
+  const profitLabel = `${evDetail.priceShort} · needs ${(evDetail.breakEven * 100).toFixed(1)}%`;
 
   // Per-book EV breakdown rows (only when there are actual odds)
   const bookRows = perBookEv.map(b => {
@@ -32568,10 +32637,7 @@ function buildPayoutEVPanel(
       ${sourceLabel}${vigLabel}
       <span style="font-size:9px;color:var(--text2)">${profitLabel}</span>
     </div>
-    <div style="font-size:10px;color:var(--text2);margin-bottom:8px">${evDetail.isAssumedVig
-      ? 'Estimated EV using assumed -110 standard vig (no book odds available for this prop type). Win prob from confidence score.'
-      : `Actual payout-weighted EV using scraped ${lean.lean?.toUpperCase()} odds. Win prob ${((lean.conf || 0)).toFixed(0)}% × ${evDetail.profit.toFixed(3)}x return − ${(100 - (lean.conf || 0)).toFixed(0)}% loss.`
-    }</div>
+    <div style="font-size:10px;color:var(--text2);margin-bottom:8px">${evDetail.priceNote} Win prob ${Math.round(evDetail.prob * 100)}% × ${(1 + evDetail.profit).toFixed(3)} return − 1.</div>
     ${bookRows ? `<div style="display:grid;gap:6px;margin-top:6px">${bookRows}</div>` : ''}
   </div>`;
 }
@@ -35213,7 +35279,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       : (directional ? `<span class="play-pill-book blocked" title="No book takes this side — see the lean panel for the per-book breakdown">no book</span>` : '');
     const evStr = directional && leanEvDetail != null ? `${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%` : '';
     const evTxt = evStr
-      ? `<span class="play-pill-ev" title="${leanEvDetail!.isAssumedVig ? '~EV at an assumed -110 price' : 'EV at the posted price'}">${evStr}</span>`
+      ? `<span class="play-pill-ev" title="${leanEvDetail!.isAssumedVig ? '~' : ''}EV. ${leanEvDetail!.priceNote}">${evStr}</span>`
       : '';
     const gradeTxt = pillGrade === 'pass' ? '<span class="play-pill-grade">PASS</span>' : '';
     const gradeWord = pillGrade === 'nobook' ? 'NO BOOK' : (pillGrade || '').toUpperCase();
@@ -35464,7 +35530,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           const totalEvents = Math.max(...Object.values(stats).map(d => d.total));
           return `<div class="archive-accuracy-badge" title="Archive hit rate for ${f.name} across ${totalEvents} settled event(s)">📊 ${parts.join(' · ')}</div>`;
         })()}
-        ${leanEvDetail != null ? `<div class="ev-label ${leanEvDetail.ev > 0 ? 'ev-pos' : leanEvDetail.ev < 0 ? 'ev-neg' : ''}" title="EV from ${Math.round(leanEvDetail.prob * 100)}% win prob${leanEvDetail.recalibrated ? ' (recalibrated from realized accuracy ↻)' : ''} · ${leanEvDetail.isAssumedVig ? 'assumed -110 vig (no book odds for FP)' : `actual odds · profit ${leanEvDetail.profit.toFixed(2)}x${leanEvDetail.vig != null ? ` · vig ${leanEvDetail.vig}%` : ''}`}">${leanEvDetail.isAssumedVig ? '~' : ''}EV: ${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%${leanEvDetail.recalibrated ? ' <span style="font-size:8px;opacity:0.6">↻</span>' : ''}${!leanEvDetail.isAssumedVig && leanEvDetail.vig != null ? ` <span style="color:${leanEvDetail.vig > 5 ? 'var(--red)' : leanEvDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};font-size:8px">(${leanEvDetail.vig}%)</span>` : ''}</div>` : ''}
+        ${leanEvDetail != null ? `<div class="ev-label ${leanEvDetail.ev > 0 ? 'ev-pos' : leanEvDetail.ev < 0 ? 'ev-neg' : ''}" title="EV from ${Math.round(leanEvDetail.prob * 100)}% win prob${leanEvDetail.recalibrated ? ' (recalibrated from realized accuracy ↻)' : ''}. ${leanEvDetail.priceNote}${leanEvDetail.vig != null ? ` Vig ${leanEvDetail.vig}%.` : ''}">${leanEvDetail.isAssumedVig ? '~' : ''}EV: ${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%${leanEvDetail.recalibrated ? ' <span style="font-size:8px;opacity:0.6">↻</span>' : ''}${!leanEvDetail.isAssumedVig && leanEvDetail.vig != null ? ` <span style="color:${leanEvDetail.vig > 5 ? 'var(--red)' : leanEvDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};font-size:8px">(${leanEvDetail.vig}%)</span>` : ''}</div>` : ''}
         ${weightedAvg != null ? `<div class="weighted-avg-label">W.Avg: ${weightedAvg.toFixed(1)}</div>` : ''}
         ${(() => {
           const fvEdge = lean.fairValueEdge;
@@ -37946,6 +38012,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
   void initPlatformBiasCache();
   void loadBayesianPriors();
   void loadPlacedHistory();
+  void loadPickemProfile();
   void loadPeCalib();
   renderFighters();
   renderLineMovementSummary();
@@ -39780,6 +39847,33 @@ let _heldSigSeen = '';
 // by the ledger render, so a reload picks new ones up); the board repaints
 // once when it lands, same as the held join.
 type PlacedHist = { evKey: string; dir: string; source: string; statLabel: string; line: number | null; outcome: 'hit' | 'miss'; actual: number | null; placedAt: number; book: string };
+// ── GLOW-UP 605 · your usual slip on each pick'em book ─────────────────────────
+// computeDetailedEV prices a pick'em leg as one leg of the slip you play most on its
+// book (services/pickem-ev.ts). The sizes come from the Parlay Ledger: read at boot
+// and again whenever the ledger changes. Until the first read every book prices at
+// the 2-pick default (_pickemProfile, in MODULE STATE). A changed profile
+// re-renders, since every EV on screen moves.
+async function loadPickemProfile(): Promise<void> {
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_PARLAY_PLACED_KEY]);
+    const raw = payload[STORAGE_PARLAY_PLACED_KEY];
+    const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, PlacedParlay[]> : {};
+    const slips: SlipLike[] = [];
+    for (const list of Object.values(all)) if (Array.isArray(list)) slips.push(...list);
+    const next = buildPickemProfile(slips, PICKEM_PAYOUTS);
+    const sig = pickemProfileSig(next);
+    if (sig === _pickemProfileSig) return;
+    _pickemProfile = next;
+    _pickemProfileSig = sig;
+    if (allFighters.length) renderFighters();
+  } catch { /* keeps the last profile, or the 2-pick defaults */ }
+}
+if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && STORAGE_PARLAY_PLACED_KEY in changes) void loadPickemProfile();
+  });
+}
+
 const _placedHistory = new Map<string, PlacedHist[]>();
 let _placedHistoryLoaded = false;
 async function loadPlacedHistory(): Promise<void> {
@@ -41475,7 +41569,7 @@ function exportToCSV(): void {
       const kellyBetSize = el.kellyBetSize != null ? el.kellyBetSize.toFixed(2) : '';
       const evDetail = computeDetailedEV(f, el);
       const evStr = evDetail != null ? `${evDetail.ev}%` : '';
-      const evSource = evDetail != null ? (evDetail.isAssumedVig ? 'assumed-110' : 'actual') : '';
+      const evSource = evDetail != null ? evDetail.priceKind : '';
       const vigStr = evDetail?.vig != null ? `${evDetail.vig}%` : '';
       const fairValue = el.fairValue != null ? el.fairValue.toFixed(1) : '';
       const fairValueEdge = el.fairValueEdge != null ? el.fairValueEdge.toFixed(1) : '';
