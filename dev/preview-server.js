@@ -12,6 +12,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const zlib = require('zlib');
+
+let phoneGz = null; // the gzipped backup /api/part serves, rebuilt when the backup changes
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 8123;
@@ -32,8 +35,17 @@ const MIME = {
   '.woff2': 'font/woff2',
 };
 
+// `--backup <file>` pins one backup (a name in ~/Downloads, or a full path).
+// Needed when the newest backup was taken after the card flipped and holds no
+// lines, which leaves the board's lean panels with nothing to render.
+const backupArg = (() => {
+  const i = process.argv.indexOf('--backup');
+  return i > 0 ? process.argv[i + 1] : null;
+})();
+
 function newestBackupPath() {
   const dl = path.join(os.homedir(), 'Downloads');
+  if (backupArg) return path.isAbsolute(backupArg) ? backupArg : path.join(dl, backupArg);
   try {
     const files = fs.readdirSync(dl).filter((f) => /^ufc-storage-backup-.*\.json$/i.test(f));
     if (!files.length) return null;
@@ -43,6 +55,13 @@ function newestBackupPath() {
     return null;
   }
 }
+
+// `?panel=<name>` adds dev/<name>-panel.js to the page (a GLOW-UP's preview
+// switches), so a pass can be judged in a normal browser tab before it ships.
+const panelTag = (req) => {
+  const m = /[?&]panel=([\w-]+)/.exec(req.url || '');
+  return m && fs.existsSync(path.join(__dirname, `${m[1]}-panel.js`)) ? `<script src="/dev/${m[1]}-panel.js" defer></script>` : '';
+};
 
 http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -90,6 +109,48 @@ http.createServer((req, res) => {
     return;
   }
 
+  // `/phone` is the phone site as web/build.mjs builds it, run on the same
+  // backup: the real web/phone-shim.js downloads it through stand-ins for the
+  // Worker's /api routes, so phone.css and the shim's folds can be checked at
+  // phone width without deploying. The key prompt is skipped with a dev key.
+  if (url === '/phone' || url === '/phone/') {
+    const head = [
+      '<script>try { localStorage.getItem(\'ufc_phone_sync_key\') || localStorage.setItem(\'ufc_phone_sync_key\', \'dev\'); } catch {}</script>',
+      '<script src="/phone-shim.js"></script>',
+    ].join('\n');
+    let html = fs.readFileSync(path.join(ROOT, 'analyzer.html'), 'utf8');
+    html = html.replace(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">');
+    html = html.replace('<head>', `<head>\n${head}`);
+    html = html.replace(/<\/body>/i, `<link rel="stylesheet" href="/phone.css">\n${panelTag(req)}\n</body>`);
+    html = html.replace(/(src|href)="(?!\/|https?:|data:|#)/g, '$1="/');
+    res.writeHead(200, { 'Content-Type': MIME['.html'] });
+    res.end(html);
+    return;
+  }
+  if (url === '/phone-shim.js' || url === '/phone.css' || url === '/manifest.webmanifest') {
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(url)] || 'application/json' });
+    fs.createReadStream(path.join(ROOT, 'web', url)).pipe(res);
+    return;
+  }
+  if (url === '/api/manifest' || url === '/api/part') {
+    const p = newestBackupPath();
+    if (!p) { res.writeHead(404); res.end('{}'); return; }
+    if (url === '/api/manifest') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: path.basename(p), parts: 1, exportedAt: fs.statSync(p).mtime.toISOString() }));
+      return;
+    }
+    if (!phoneGz || phoneGz.path !== p) phoneGz = { path: p, buf: zlib.gzipSync(fs.readFileSync(p)) };
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+    res.end(phoneGz.buf);
+    return;
+  }
+  if (url === '/api/live' || url === '/api/outbox') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(url === '/api/outbox' && req.method === 'GET' ? '[]' : '{}');
+    return;
+  }
+
   const rel = url === '/' ? '/analyzer.html' : url;
   const file = path.normalize(path.join(ROOT, rel));
   if (!file.startsWith(ROOT)) { res.writeHead(403); res.end('forbidden'); return; }
@@ -98,7 +159,7 @@ http.createServer((req, res) => {
     if (err) { res.writeHead(404); res.end('not found: ' + rel); return; }
     const ext = path.extname(file).toLowerCase();
     if (rel === '/analyzer.html') {
-      const html = buf.toString('utf8').replace(/<head([^>]*)>/i, '<head$1>\n<script src="/dev/chrome-shim.js"></script>');
+      const html = buf.toString('utf8').replace(/<head([^>]*)>/i, '<head$1>\n<script src="/dev/chrome-shim.js"></script>').replace(/<\/body>/i, `${panelTag(req)}\n</body>`);
       res.writeHead(200, { 'Content-Type': MIME['.html'] });
       res.end(html);
       return;
