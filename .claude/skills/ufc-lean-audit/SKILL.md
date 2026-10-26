@@ -132,6 +132,11 @@ platform-specific reality, not theory.
   demotions only order within each group. A -EV #1 wears `-EV · NO TOP PICK`,
   never ★ TOP PICK. Audit check: a -EV row above a +EV row in MODEL order, or a
   ★ on a -EV row, is a regression.
+- The board's play pill (pass 608) shows a ★ alternative when another of the
+  fighter's placeable leans (not grade F) prices ≥5 EV points better than the
+  headline and above 0; its + adds that play. The lean cell, snapshots and
+  calibration keep the headline (`getEffectiveLean`). Audit the model's read
+  from the lean cell; the ★ pill is a price choice, not a different read.
 - Parlay Lab slip EV multiplies calibrated leg probabilities (clamped 35-85)
   against `PICKEM_PAYOUTS` in `src/config/index.ts` — UD + PP Power/Flex only;
   Betr/Pick6 are absent on purpose until their multipliers are confirmed

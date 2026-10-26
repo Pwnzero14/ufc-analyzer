@@ -30352,6 +30352,8 @@ function slateFilterAccepts(
   const directional = lean.lean === 'over' || lean.lean === 'under';
   if (_slateFilter === 'lean') return directional;
   if (_slateFilter === 'ev') {
+    // GLOW-UP 608 — the pill's play: an alt play is above breakeven by definition.
+    if (boardAltPlay(f, lean)) return true;
     if (!directional) return false;
     const ev = computeFighterEV(f, lean);
     return ev != null && ev > 0;
@@ -30381,7 +30383,9 @@ function slateFilterAccepts(
 function attachSlateSlipButton(row: HTMLElement, f: AnalyzerFighter): void {
   const pill = row.querySelector('.play-pill');
   if (!pill) return;
-  const lean = getEffectiveLean(f);
+  // GLOW-UP 608 — the + adds the play the pill shows (the alt play when there is one).
+  const head = getEffectiveLean(f);
+  const lean = boardAltPlay(f, head)?.lean ?? head;
   if (lean.lean !== 'over' && lean.lean !== 'under') return;
   const { key, pick } = buildLeanSlatePick(f, lean);
   _leanSlateData.set(key, pick);
@@ -30449,7 +30453,7 @@ function buildSlateViewHeader(shown: AnalyzerFighter[], total: number): HTMLElem
       <span class="sch-filters">
         ${chip('all', 'ALL', 'Every fighter on the slate')}
         ${chip('lean', 'HAS LEAN', 'Only fighters with a directional lean (over or under)')}
-        ${chip('ev', '+EV', 'Only leans priced above breakeven')}
+        ${chip('ev', '+EV', 'Only fighters whose play (the pill: the headline lean, or a ★ better-priced one) is above breakeven')}
         ${chip('gaps', 'LINE GAPS', 'Fighters missing at least one book — the fetch worklist behind Slate Check coverage')}
         ${(() => {
           // A pattern filter arrives from the Learning Drilldown, not from these
@@ -33916,6 +33920,52 @@ function playPillGrade(ev: number | null, grade: string, dissent: boolean, place
   return 'lean';
 }
 
+// ── GLOW-UP 608 · the board's pill shows the fighter's best-priced play ───────
+// The pill showed the headline lean (FP first when a book takes it), whatever its
+// price, so Petr Yan's pill read ▲ FP 82.5 at -14% while Best Picks had his ▼ TD 2.5
+// at +22%. Now the pill shows another of the fighter's own leans when that lean is
+// placeable, above breakeven, and at least BEST_PLAY_MIN_GAIN EV points better than
+// the headline (or the headline has no placeable side). The pill gets ★ and its title
+// names the headline it replaced; the lean cell and everything stored (snapshots,
+// calibration, the effective lean) keep the headline. Display only: no model change.
+// Candidates are the leans _computeEffectiveLean considers, plus CTRL; KO, SUB and
+// CTRL over only (their unders are More-only, as in Best Picks); a grade-F read never
+// (the pill would grade it PASS). Each is priced as the lean cell prices the headline:
+// computeDetailedEV on the lean map, at leanBestBook.
+const BEST_PLAY_MIN_GAIN = 5;
+interface BoardPlay { lean: EffectiveLean; evd: EVResult; book: string; line: number | null }
+function bestPricedPlay(f: AnalyzerFighter): BoardPlay | null {
+  const cands: Array<[LeanResult | null | undefined, LeanSource, string, boolean]> = [
+    [f.lean, 'fp', '', false], [f.lean_ss, 'ss', ' (SS)', false], [f.lean_td, 'td', ' (TD)', false],
+    [f.lean_ft, 'ft', ' (FT)', false], [f.lean_ss_r1, 'ss_r1', ' (R1 SS)', false], [f.lean_kd, 'kd', ' (KD)', false],
+    [f.lean_ko, 'ko', ' (KO)', true], [f.lean_sub, 'sub', ' (SUB)', true], [f.lean_ctrl, 'ctrl', ' (CTRL)', true],
+  ];
+  let best: BoardPlay | null = null;
+  for (const [l, src, label, overOnly] of cands) {
+    if (!l || (l.lean !== 'over' && l.lean !== 'under')) continue;
+    if (overOnly && l.lean !== 'over') continue;
+    const { book, line } = leanBestBook(f, src, l.lean);
+    if (!book) continue;
+    const el: EffectiveLean = { ...l, _source: src, _label: label };
+    // A grade-F read (under 50% shown) is a PASS on the pill whatever its price.
+    if (getConfidenceGrade(displayedConfFor(f, el)) === 'F') continue;
+    const evd = computeDetailedEV(f, el, 'lean', book);
+    if (!evd) continue;
+    if (!best || evd.ev > best.evd.ev) best = { lean: el, evd, book, line };
+  }
+  return best;
+}
+/** The play the pill shows instead of `headline`, or null to keep the headline. */
+function boardAltPlay(f: AnalyzerFighter, headline: EffectiveLean): BoardPlay | null {
+  const bp = bestPricedPlay(f);
+  if (!bp || bp.evd.ev <= 0) return null;
+  const directional = headline.lean === 'over' || headline.lean === 'under';
+  if (directional && bp.lean._source === (headline._source || 'fp') && bp.lean.lean === headline.lean) return null;
+  const headBook = directional ? leanBestBook(f, headline._source || 'fp', headline.lean).book : null;
+  const headEv = headBook ? (computeDetailedEV(f, headline)?.ev ?? null) : null;
+  return headEv == null || bp.evd.ev - headEv >= BEST_PLAY_MIN_GAIN ? bp : null;
+}
+
 function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fightIndex = 0): HTMLDivElement {
   _h2hFighterMap.set(f.name.toLowerCase(), f);
   const db = f.db || {} as FighterDB;
@@ -35289,16 +35339,22 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   // line included and the verdict reason on hover.
   const playPillHtml = (() => {
     if (!lean || lean.lean === 'none' || !db.loaded) return '';
-    const stat = EFFECTIVE_LEAN_STAT_LABEL[lean._source || 'fp'] || 'FP';
-    const arrow = lean.lean === 'over' ? '▲' : lean.lean === 'under' ? '▼' : '~';
-    const sideCls = lean.lean === 'over' ? 'over' : lean.lean === 'under' ? 'under' : 'push';
-    const sideTxt = lean.lean === 'push' ? 'TOSS-UP' : lean.lean.toUpperCase();
+    // GLOW-UP 608 — another of the fighter's leans, when it prices clearly better.
+    const alt = boardAltPlay(f, lean);
+    const pl: EffectiveLean = alt ? alt.lean : lean;
+    const plEv: EVResult | null = alt ? alt.evd : leanEvDetail;
+    const plGrade = alt ? (() => { const c = displayedConfFor(f, alt.lean); return c > 0 ? getConfidenceGrade(c) : ''; })() : gradeLetter;
+    const stat = EFFECTIVE_LEAN_STAT_LABEL[pl._source || 'fp'] || 'FP';
+    const arrow = pl.lean === 'over' ? '▲' : pl.lean === 'under' ? '▼' : '~';
+    const sideCls = pl.lean === 'over' ? 'over' : pl.lean === 'under' ? 'under' : 'push';
+    const sideTxt = pl.lean === 'push' ? 'TOSS-UP' : pl.lean.toUpperCase();
     // Slimmed to a pure scan anchor — direction · stat · line · book. Conf% stays
     // on the right-side lean cell. GLOW-UP 195 L4: resolve the line/book through
     // leanBestBook so the pill names the book that will actually TAKE the play
     // (the card head never showed placement) — matches the slim-row play line.
-    const resolved = lean.lean === 'push' ? { book: null, line: null } : leanBestBook(f, lean._source || 'fp', lean.lean);
-    const shownLine = resolved.line ?? lean.line ?? null;
+    const resolved = alt ? { book: alt.book, line: alt.line }
+      : pl.lean === 'push' ? { book: null, line: null } : leanBestBook(f, pl._source || 'fp', pl.lean);
+    const shownLine = resolved.line ?? pl.line ?? null;
     const lineTxt = shownLine != null ? ` ${shownLine}` : '';
     // GLOW-UP 603 — the pill is graded PLAY / LEAN / PASS / NO BOOK from the same
     // leanEvDetail and gradeLetter the lean cell prints, so the two can't disagree.
@@ -35306,24 +35362,31 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // redundant). To fit it in the 192–214px identity column the arrow carries the
     // side and the book shows as the rail's own code; the full words move into the
     // title. Styling is the translucent ladder in analyzer.html's 603 block.
-    const directional = lean.lean === 'over' || lean.lean === 'under';
-    const pillGrade = directional ? playPillGrade(leanEvDetail?.ev ?? null, gradeLetter, !!lean.rivalryDissent, !!resolved.book) : null;
+    // 608: an alt play is graded on its own EV and grade letter.
+    const directional = pl.lean === 'over' || pl.lean === 'under';
+    const pillGrade = directional ? playPillGrade(plEv?.ev ?? null, plGrade, !!pl.rivalryDissent, !!resolved.book) : null;
     const bookShort: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT', draftkings_sportsbook: 'DK' };
     const bookName = resolved.book ? (LEAN_BOOK_LABEL[resolved.book] || resolved.book) : null;
     const bookTxt = resolved.book
       ? `<span class="play-pill-book" title="Best placeable entry for this side: ${bookName}">${bookShort[resolved.book] || bookName}</span>`
       : (directional ? `<span class="play-pill-book blocked" title="No book takes this side — see the lean panel for the per-book breakdown">no book</span>` : '');
-    const evStr = directional && leanEvDetail != null ? `${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%` : '';
+    const evStr = directional && plEv != null ? `${plEv.ev > 0 ? '+' : ''}${plEv.ev}%` : '';
     const evTxt = evStr
-      ? `<span class="play-pill-ev" title="${leanEvDetail!.isAssumedVig ? '~' : ''}EV. ${leanEvDetail!.priceNote}">${evStr}</span>`
+      ? `<span class="play-pill-ev" title="${plEv!.isAssumedVig ? '~' : ''}EV. ${plEv!.priceNote}">${evStr}</span>`
       : '';
     const gradeTxt = pillGrade === 'pass' ? '<span class="play-pill-grade">PASS</span>' : '';
     const gradeWord = pillGrade === 'nobook' ? 'NO BOOK' : (pillGrade || '').toUpperCase();
+    const headDirectional = lean.lean === 'over' || lean.lean === 'under';
+    const headStat = EFFECTIVE_LEAN_STAT_LABEL[lean._source || 'fp'] || 'FP';
+    const altNote = alt
+      ? ` ★ Best-priced play for ${prettyName(f.name)}. The headline read is ${headDirectional ? `${lean.lean.toUpperCase()} ${headStat}` : `a toss-up on ${headStat}`}${headDirectional && leanEvDetail != null && leanBestBook(f, lean._source || 'fp', lean.lean).book ? ` at ${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}% EV` : headDirectional ? ', which no book takes' : ''} (the lean cell); this ${stat} ${sideTxt.toLowerCase()} prices better, so the pill and its + show it.`
+      : '';
     const titleTxt = directional
-      ? `${gradeWord} · ${sideTxt} ${stat}${lineTxt}${bookName ? ` @ ${bookName}` : ' · no book'}${evStr ? ` · ${leanEvDetail!.isAssumedVig ? '~' : ''}EV ${evStr}` : ''}${lean.verdict ? ` — ${lean.verdict}` : ''}`
-      : (lean.verdict || '');
+      ? `${gradeWord} · ${sideTxt} ${stat}${lineTxt}${bookName ? ` @ ${bookName}` : ' · no book'}${evStr ? ` · ${plEv!.isAssumedVig ? '~' : ''}EV ${evStr}` : ''}${altNote}${pl.verdict ? ` — ${pl.verdict}` : ''}`
+      : (pl.verdict || '');
+    const altMark = alt ? '<span class="play-pill-alt" aria-hidden="true">★</span>' : '';
     return directional
-      ? `<div class="play-pill play-${sideCls}" data-grade="${pillGrade}" title="${titleTxt.replace(/"/g, '&quot;')}">${gradeTxt}${arrow} ${stat}${lineTxt}${bookTxt}${evTxt}</div>`
+      ? `<div class="play-pill play-${sideCls}${alt ? ' is-alt' : ''}" data-grade="${pillGrade}" title="${titleTxt.replace(/"/g, '&quot;')}">${gradeTxt}${altMark}${arrow} ${stat}${lineTxt}${bookTxt}${evTxt}</div>`
       : `<div class="play-pill play-${sideCls}" title="${titleTxt.replace(/"/g, '&quot;')}">${arrow} ${sideTxt} ${stat}${lineTxt}</div>`;
   })();
   // 401 follow-on — what you already HOLD on this fighter, beside what the board

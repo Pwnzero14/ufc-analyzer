@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '608', date: '2026-10-26', title: 'Each fighter\'s best play on the board',
+        text: 'The play pill on each fighter\'s row used to show the headline lean whatever its price, so Petr Yan\'s pill read ▲ FP at -14% while his ▼ TD 2.5 sat at +22% in Best Picks. Now, when another of the fighter\'s own leans prices at least 5 EV points better and above breakeven, the pill shows that one, marked with a gold ★, and its + adds that play to My Slate. The lean cell on the right still shows the headline read, and hovering the ★ pill says which read it replaced and why. The +EV filter on the board counts a fighter with a ★ play. Picks, win % and EV don\'t change.',
+        where: 'The board: the play pill next to each fighter\'s name',
+    },
+    {
         id: '607', date: '2026-10-26', title: 'The laptop updates itself',
         text: 'After a merge you no longer run npm run update. Once auto-update is on, the laptop checks GitHub every minute and runs the update itself when there is something new: it pulls, rebuilds the phone site, and the extension reloads within 30 seconds (it used to check every 2 minutes) once nobody is using the laptop. A merge lands in about 2 minutes, with the screen locked or someone else signed in on the laptop, as long as your account stays signed in and the laptop is awake. It never overwrites files you changed in the project folder: it skips and says why. Turn it on once with npm run auto-update:on; npm run auto-update:status shows the last check and update, and npm run auto-update:off removes it.',
         where: 'The project folder on the laptop: npm run auto-update:on',
