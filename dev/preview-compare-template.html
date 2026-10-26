@@ -1,0 +1,192 @@
+<!-- Before/after review page for a GLOW-UP or feature add-on. Copy it, swap the text, haze numbers and img/ paths, and publish it as an Artifact with the screenshots passed as files (img/<name>.jpg). Each .cmp section is one frame: data-mode="flip" (one picture, click to switch) or "side" (both); add class "wide" for desktop shots, "phone" for phone shots. -->
+<title>Fighter Card Glow-Up 601</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+/* Layout: one review column — what changed (numbers + levels), then three before/after frames from the real app. Single dark look, matching the analyzer the screenshots come from. */
+:root {
+  --ground: #070a14;
+  --panel: #0f1627;
+  --edge: #263149;
+  --fg: #e6ecf8;
+  --muted: #8d9bbb;
+  --gold: #f8c64a;
+  --blue: #56c3ff;
+  --orange: #ff8a3d;
+  --good: #20df8f;
+  --face-display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --face-data: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  color-scheme: dark;
+}
+html { background: var(--ground); }
+body {
+  background: var(--ground); color: var(--fg);
+  font: 15px/1.55 var(--face-display);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 28px; }
+h1 { margin: 0; font-size: clamp(24px, 4vw, 34px); font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { margin: 0; font-size: 18px; font-weight: 600; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; color: var(--muted); }
+.kicker { font: 600 11px/1 var(--face-data); letter-spacing: 0.12em; color: var(--gold); }
+header { display: grid; gap: 10px; }
+
+.label { display: flex; align-items: center; gap: 10px; font: 600 11px/1 var(--face-data); letter-spacing: 0.12em; color: var(--gold); }
+.label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 45%, transparent), transparent); }
+
+.haze { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.haze div { background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 12px 14px; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--blue) 20%, transparent); min-width: 0; }
+.haze span { display: block; font: 600 10px/1.3 var(--face-data); letter-spacing: 0.1em; color: var(--muted); }
+.haze b { display: block; margin-top: 6px; font: 700 20px/1.1 var(--face-data); font-variant-numeric: tabular-nums; color: var(--fg); white-space: nowrap; }
+.haze b s { text-decoration: none; color: var(--muted); font-weight: 400; font-size: 15px; }
+.haze b i { font-style: normal; color: var(--good); }
+.note { font-size: 13px; }
+
+.levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 0; padding: 0; list-style: none; }
+.levels li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--edge); min-width: 0; }
+.levels code { font: 700 12px/1.5 var(--face-data); color: var(--gold); }
+.levels strong { font-weight: 600; }
+.levels small { display: block; color: var(--muted); font-size: 13px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+
+.cmp { display: grid; gap: 12px; }
+.cmp-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; }
+.cmp-head > div { display: grid; gap: 4px; min-width: 0; }
+.cmp-head p { font-size: 13px; }
+.modes { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; flex: none; }
+.modes button, .flip-btn {
+  font: 600 11px/1 var(--face-data); letter-spacing: 0.08em; color: var(--muted);
+  background: transparent; border: 0; padding: 9px 12px; cursor: pointer;
+}
+.modes button[aria-pressed="true"] { background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); }
+.modes button + button { border-left: 1px solid var(--edge); }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.frames { display: grid; gap: 12px; }
+.cmp[data-mode="side"] .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cmp[data-mode="side"].wide .frames { grid-template-columns: 1fr; }
+figure { margin: 0; display: grid; gap: 6px; min-width: 0; }
+figcaption { font: 600 11px/1 var(--face-data); letter-spacing: 0.12em; }
+figcaption.before { color: var(--muted); }
+figcaption.after { color: var(--good); }
+.shot { display: block; width: 100%; max-width: 100%; height: auto; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); }
+.cmp[data-mode="flip"] figure { display: none; }
+.cmp[data-mode="flip"] .flip { display: grid; }
+.cmp:not([data-mode="flip"]) .flip { display: none; }
+.flip { gap: 8px; }
+.flip-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.flip-btn { border: 1px solid var(--edge); border-radius: 6px; }
+.flip-btn[data-state="after"] { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent); }
+.flip-btn[data-state="before"] { color: var(--fg); }
+.flip-hint { font-size: 12px; color: var(--muted); }
+.flip-stage { position: relative; cursor: pointer; }
+.flip-stage .shot { grid-area: 1 / 1; }
+.flip-stage { display: grid; }
+.flip-stage .shot[hidden] { display: none !important; }
+.phone .shot { max-width: 420px; }
+.cmp[data-mode="side"].phone .frames { max-width: 860px; }
+
+@media (max-width: 720px) {
+  .haze { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .levels { grid-template-columns: 1fr; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="kicker">GLOW-UP 601 · PREVIEW · NOT MERGED</span>
+    <h1>Open fighter card, defogged</h1>
+    <p>Dvalishvili vs Yan from the 10-24 lines, captured in your real Chrome and on the real phone build. Every frame has a before and an after; switch between them in place to see what moves.</p>
+  </header>
+
+  <section class="cmp" style="gap:12px">
+    <div class="label">HAZE ON ONE OPEN FIGHT · CHROME 1707PX</div>
+    <div class="haze">
+      <div><span>BLURRED GLOWS</span><b><s>2,622 →</s> <i>365</i></b></div>
+      <div><span>TEXT GLOWS</span><b><s>1,259 →</s> <i>216</i></b></div>
+      <div><span>FILTERS</span><b><s>1,270 →</s> <i>64</i></b></div>
+      <div><span>BACKGROUND BLURS</span><b><s>120 →</s> <i>28</i></b></div>
+    </div>
+    <p class="note">Most of what remains sits in the Matchup Models section, which had its own pass earlier and is left alone. Both fighters' columns stay aligned to within 1px, and nothing new clips at 1707px, 1321px or 390px.</p>
+  </section>
+
+  <section style="display:grid;gap:10px">
+    <div class="label">THE EIGHT LEVELS · KEEP ANY MIX</div>
+    <ul class="levels">
+      <li><code>L1</code><div><strong>Bars, not haze</strong><small>History bars keep their colour and a 1px lit top edge; no halo, no glowing numbers.</small></div></li>
+      <li><code>L2</code><div><strong>The line is a target rule</strong><small>One solid 2px gold tick with a dark keyline on every history row, in place of the double glow.</small></div></li>
+      <li><code>L3</code><div><strong>Glass pairs with a heat stripe</strong><small>Flat glass, lit top edge. <span class="sw" style="background:var(--blue)"></span> blue on a fighter's own numbers, <span class="sw" style="background:var(--orange)"></span> orange on what the opponent allows.</small></div></li>
+      <li><code>L4</code><div><strong>Lit-line section labels</strong><small>Leans, Stat Head-to-Head and Career Trend become a gold label with a fading rule; the plays/passes count stays.</small></div></li>
+      <li><code>L5</code><div><strong>Quiet small marks</strong><small>Win/loss dots, sparkline points, trend nodes, lean icons and panel titles go flat; the trend ring stops pulsing.</small></div></li>
+      <li><code>L6</code><div><strong>One motion moment</strong><small>Panels and lean rows stop sliding in one by one; only the bars still grow.</small></div></li>
+      <li><code>L7</code><div><strong>Faint grid</strong><small>The Report Card's blueprint grid behind the open card.</small></div></li>
+      <li><code>L8</code><div><strong>Leans and probability, crisp</strong><small>Their numbers, verdicts, bars and rules lose glow and background blur.</small></div></li>
+    </ul>
+  </section>
+
+  <section class="cmp wide" data-mode="flip" data-default="flip">
+    <div class="cmp-head">
+      <div><span class="kicker">CHROME · 1707PX · ALL 8 LEVELS</span><h2>Stat Head-to-Head</h2><p>Both cards side by side, as the analyzer shows them at your usual width.</p></div>
+      <div class="modes" role="group" aria-label="Compare mode"><button type="button" data-mode="flip" aria-pressed="true">FLIP</button><button type="button" data-mode="side" aria-pressed="false">BOTH</button></div>
+    </div>
+    <div class="flip">
+      <div class="flip-bar"><button type="button" class="flip-btn" data-state="after" id="flip-h2h">SHOWING AFTER · SWITCH</button><span class="flip-hint">Click the picture or the button to switch.</span></div>
+      <div class="flip-stage"><img class="shot" data-v="before" src="img/h2h-before.jpg" alt="Stat Head-to-Head before: glowing bars and line marks, slab section label" width="1568" height="773" hidden><img class="shot" data-v="after" src="img/h2h-after.jpg" alt="Stat Head-to-Head after: crisp bars and gold ticks, lit-line label, blue and orange stripes" width="1568" height="773"></div>
+    </div>
+    <div class="frames">
+      <figure><figcaption class="before">BEFORE</figcaption><img class="shot" src="img/h2h-before.jpg" alt="" width="1568" height="773" loading="lazy"></figure>
+      <figure><figcaption class="after">AFTER</figcaption><img class="shot" src="img/h2h-after.jpg" alt="" width="1568" height="773" loading="lazy"></figure>
+    </div>
+  </section>
+
+  <section class="cmp wide" data-mode="flip" data-default="flip">
+    <div class="cmp-head">
+      <div><span class="kicker">CHROME · 1321PX · ALL 8 LEVELS</span><h2>Leans: the play</h2><p>Form vs Line and the first lean panels, with the Claude side panel open.</p></div>
+      <div class="modes" role="group" aria-label="Compare mode"><button type="button" data-mode="flip" aria-pressed="true">FLIP</button><button type="button" data-mode="side" aria-pressed="false">BOTH</button></div>
+    </div>
+    <div class="flip">
+      <div class="flip-bar"><button type="button" class="flip-btn" data-state="after" id="flip-leans">SHOWING AFTER · SWITCH</button><span class="flip-hint">Click the picture or the button to switch.</span></div>
+      <div class="flip-stage"><img class="shot" data-v="before" src="img/leans-before.jpg" alt="Leans before: slab label, glowing Form vs Line bars" width="1568" height="773" hidden><img class="shot" data-v="after" src="img/leans-after.jpg" alt="Leans after: lit-line label with plays and passes, crisp bars" width="1568" height="773"></div>
+    </div>
+    <div class="frames">
+      <figure><figcaption class="before">BEFORE</figcaption><img class="shot" src="img/leans-before.jpg" alt="" width="1568" height="773" loading="lazy"></figure>
+      <figure><figcaption class="after">AFTER</figcaption><img class="shot" src="img/leans-after.jpg" alt="" width="1568" height="773" loading="lazy"></figure>
+    </div>
+  </section>
+
+  <section class="cmp phone" data-mode="side" data-default="side">
+    <div class="cmp-head">
+      <div><span class="kicker">PHONE SITE · 390PX · ALL 8 LEVELS</span><h2>FP History, opened</h2><p>The real phone build. Each column is one fighter; the after scrolls a little higher because the section labels got shorter.</p></div>
+      <div class="modes" role="group" aria-label="Compare mode"><button type="button" data-mode="flip" aria-pressed="false">FLIP</button><button type="button" data-mode="side" aria-pressed="true">BOTH</button></div>
+    </div>
+    <div class="flip">
+      <div class="flip-bar"><button type="button" class="flip-btn" data-state="after" id="flip-phone">SHOWING AFTER · SWITCH</button><span class="flip-hint">Click the picture or the button to switch.</span></div>
+      <div class="flip-stage"><img class="shot" data-v="before" src="img/phone-before.jpg" alt="Phone before: glowing bars and ticks" width="585" height="1266" hidden><img class="shot" data-v="after" src="img/phone-after.jpg" alt="Phone after: crisp gold ticks, blue and orange stripes" width="585" height="1266"></div>
+    </div>
+    <div class="frames">
+      <figure><figcaption class="before">BEFORE</figcaption><img class="shot" src="img/phone-before.jpg" alt="" width="585" height="1266" loading="lazy"></figure>
+      <figure><figcaption class="after">AFTER</figcaption><img class="shot" src="img/phone-after.jpg" alt="" width="585" height="1266" loading="lazy"></figure>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.cmp[data-default]').forEach((cmp) => {
+  cmp.querySelectorAll('.modes button').forEach((b) => b.addEventListener('click', () => {
+    cmp.dataset.mode = b.dataset.mode;
+    cmp.querySelectorAll('.modes button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  const btn = cmp.querySelector('.flip-btn');
+  const shots = cmp.querySelectorAll('.flip-stage .shot');
+  const flip = () => {
+    const next = btn.dataset.state === 'after' ? 'before' : 'after';
+    btn.dataset.state = next;
+    btn.textContent = `SHOWING ${next.toUpperCase()} · SWITCH`;
+    shots.forEach((s) => { s.hidden = s.dataset.v !== next; });
+  };
+  btn.addEventListener('click', flip);
+  cmp.querySelector('.flip-stage').addEventListener('click', flip);
+});
+</script>

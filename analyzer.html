@@ -52073,6 +52073,114 @@ body.view-mybets #lineMovementSummary, body.view-mybets #slateStatusBanner, body
 .toast.over-dock { bottom: 70px; }
 /* a faded toast slides down onto the bar; it must not catch the bar's clicks */
 .toast.over-dock:not(.show) { pointer-events: none; }
+/* ── GLOW-UP 601: the open fighter card, defogged ───────────────────────────
+   The leans, the probability panel, the Stat Head-to-Head pairs and the career
+   trend never had a defog pass: one open card carried ~1,300 blurred glows,
+   ~650 glowing text runs, ~630 filters and ~60 backdrop blurs. Same panels, same
+   rows, same order; the light moves onto 1px edges and stripes. Matchup Models &
+   Career (481) is left as it is. Display only.
+   L1  history bars keep their colour and a 1px lit top edge, no halo; values
+       lose their glow.
+   L2  the line mark is one solid 2px gold tick with a dark keyline.
+   L3  stat pairs get a SOLID dark fill (#10131d, darker than the old one; a
+       see-through lighter fill read as fog), a 1px edge and a lit top hairline;
+       blue stripe on a fighter's own numbers, orange on what the opponent allows.
+   L4  Leans, Stat Head-to-Head and Career Trend headers become a gold mono label
+       with a fading rule; the plays/passes count sits before the rule.
+   L5  W/L dots, sparkline points, trend nodes, lean icons and panel titles go
+       flat; the trend ring stops pulsing.
+   L6  panels and lean rows no longer slide in one by one; only the bars grow.
+   L7  the Report Card's faint 22px grid behind the open card.
+   L8  leans and the probability panel lose text glow, backdrop blur and filters.
+   Selectors double .fighter-row so each rule weighs exactly what it did in the
+   ?panel=g601 preview (body.g601-Ln .fighter-row). Checked in Chrome at 1707px
+   and 1321px and on the phone build at 390px. */
+/* L1 bars, not haze: history bars keep their colour and a 1px lit top edge, no halo; values lose the glow */
+body .fighter-row.fighter-row .detail-grid .history-bar-fill.over-line,
+body .fighter-row.fighter-row .detail-grid .history-bar-fill.under-line {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22) !important;
+}
+body .fighter-row.fighter-row .detail-grid .history-bar-wrap {
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05) !important;
+}
+body .fighter-row.fighter-row .detail-grid .history-bar-val,
+body .fighter-row.fighter-row .detail-grid .history-bar-row.has-tip:hover .history-bar-val { text-shadow: none !important; }
+
+/* L2 the line is a target rule: one solid 2px gold tick with a dark keyline, no double halo, no side wash */
+body .fighter-row.fighter-row .detail-grid .line-marker {
+  background: #ffd24a !important;
+  box-shadow: 0 0 0 1px rgba(6,10,20,0.9) !important;
+}
+body .fighter-row.fighter-row .detail-grid .line-marker::before { display: none !important; }
+
+/* L3 dark pairs with a heat stripe: no backdrop blur or drop shadow; a solid fill as dark as the old one (a
+   translucent lighter fill lifted the panels ~40% and read as fog), a 1px edge and a lit top hairline;
+   a fighter's own panel carries a blue stripe, what the opponent allows an orange one */
+body .fighter-row.fighter-row .detail-grid > .stat-pair {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: #10131d !important;
+  border: 1px solid rgba(255,255,255,0.06) !important;
+  box-shadow: inset 0 1px 0 rgba(86,195,255,0.18) !important;
+  border-radius: 8px !important;
+}
+body .fighter-row.fighter-row .detail-grid > .stat-pair > .detail-panel {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border-radius: 0 !important;
+  border-left: 3px solid var(--blue) !important;
+}
+body .fighter-row.fighter-row .detail-grid > .stat-pair > .detail-panel + .detail-panel { border-left-color: var(--orange) !important; }
+body .fighter-row.fighter-row .detail-grid > .stat-pair::before,
+body .fighter-row.fighter-row .detail-grid > .stat-pair::after { box-shadow: none !important; filter: none !important; }
+
+/* L4 lit-line section labels: the three slab headers become a gold mono label with a fading rule */
+body .fighter-row.fighter-row .detail-grid > .detail-section-head:not(.dsh-models),
+body .fighter-row.fighter-row .detail-grid > .detail-leans-section > .detail-section-head {
+  background: none !important; border: none !important; border-radius: 0 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: none !important; text-shadow: none !important;
+  font-family: 'JetBrains Mono', monospace !important; font-size: 10.5px !important;
+  letter-spacing: 0.14em !important; color: var(--gold) !important;
+  padding: 14px 2px 8px !important; gap: 10px !important;
+}
+body .fighter-row.fighter-row .detail-grid > .detail-section-head:not(.dsh-models)::before,
+body .fighter-row.fighter-row .detail-grid > .detail-leans-section > .detail-section-head::before { display: none !important; }
+body .fighter-row.fighter-row .detail-grid > .detail-section-head:not(.dsh-models)::after,
+body .fighter-row.fighter-row .detail-grid > .detail-leans-section > .detail-section-head::after {
+  content: '' !important; position: static !important; display: block !important;
+  flex: 1 1 auto !important; height: 1px !important; width: auto !important; margin: 0 !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 45%, transparent), transparent) !important;
+  box-shadow: none !important; animation: none !important; order: 2;
+}
+body .fighter-row.fighter-row .detail-grid > .detail-leans-section > .detail-section-head .lp-count { order: 1; flex: 0 0 auto; }
+
+/* L5 quiet the small marks: W/L dots, sparkline points, career-trend nodes, lean icons and panel titles go flat;
+   the career-trend average ring stops pulsing */
+body .fighter-row.fighter-row .detail-grid .hist-res,
+body .fighter-row.fighter-row .detail-grid .fvl-bar { box-shadow: none !important; }
+body .fighter-row.fighter-row .detail-grid :is(.spark-pt, .ct-body, .ct-cap, .ct-node, .ct-seg, .lean-point-icon, .detail-panel-title) { filter: none !important; }
+body .fighter-row.fighter-row .detail-grid :is(.lean-point-icon, .detail-panel-title, .ht-lbl, .lp-book, .finish-bar-pct) { text-shadow: none !important; }
+body .fighter-row.fighter-row .detail-grid .ct-avg-ring-h { animation: none !important; }
+body .fighter-row.fighter-row .detail-grid > :is(.ct-wrap, .stat-pair) svg * { filter: none !important; }
+
+/* L8 leans and the probability panel, crisp: lean panels and verdicts drop the backdrop blur, the numbers
+   and verdict text lose their glow, the rules and bars lose their drop-shadow */
+body .fighter-row.fighter-row .detail-grid > :is(.detail-leans-section, .pe-panel) * {
+  text-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  filter: none !important;
+}
+body .fighter-row.fighter-row .detail-grid > .detail-leans-section .panel-meta-line { box-shadow: none !important; }
+
+/* L6 one motion moment: panels and lean rows no longer slide in one by one; only the bars still grow */
+body .fighter-row.fighter-row.expanded .detail-grid :is(.detail-panel, .lean-point, .sim-opp-fight-row) { animation: none !important; }
+
+/* L7 faint grid: the Report Card's 22px blueprint grid behind the open card */
+body .fighter-row.fighter-row.expanded .detail-grid {
+  background-image:
+    linear-gradient(rgba(86,195,255,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(86,195,255,0.035) 1px, transparent 1px) !important;
+  background-size: 22px 22px !important;
+}
 </style>
 </head>
 <body>

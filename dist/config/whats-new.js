@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '601', date: '2026-10-25', title: 'The open fighter card is crisp, not foggy',
+        text: 'The leans, the probability panel, the stat head-to-head and the career trend lost their glow: no halos on the history bars or their numbers, the line is a solid gold tick, and the stat panels are a solid dark fill with a blue stripe on a fighter\'s own numbers and an orange one on what the opponent allows. Section headers are a gold label with a thin rule, panels no longer slide in one by one, and a faint grid sits behind the card. Same panels and numbers as before.',
+        where: 'Open any fighter on the board',
+    },
+    {
         id: '600', date: '2026-10-25', title: 'Each card\'s round odds are kept',
         text: 'DraftKings\' and BetOnline\'s Total Rounds odds used to be replaced by the next fetch or dropped a few weeks later. Now the laptop keeps each bout\'s first and latest price from both books, per card (UFC 333\'s are saved on the first start after this update). After a few cards that lets the 5-round strike lines be checked against what the books priced the fight length at. Also fixed: the card-night recording from 594 never saved anything, because it couldn\'t read UFCStats\' date format. It records from this card on. Nothing on the board changes.',
     },
