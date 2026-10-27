@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '613', date: '2026-10-27', title: 'A tighter board on the phone',
+    text: 'Each fight takes about 30% less scrolling on the phone. The MATCHUP bars and L5 TRENDS fold into one scan row under VS (SS per fight, strikes absorbed, finish rate, and each side\'s rising / falling count); tap it for the full block. The projection boxes keep their number and the line gap, and the step-by-step math waits for DETAILS. A tile two books share reads P6 DK over SS 61.5. In Best Picks the pick comes first: the line box reads ▲ TD · 3.5 · UD, ahead of WIN and EV. No text on the Board or Picks screens is smaller than 10px now, and the dim grey labels (records, "vs", sort buttons) read at about twice the contrast.',
+    where: 'Phone: the Board and Picks screens',
+  },
+  {
     id: '612', date: '2026-10-26', title: 'Alerts on your phone',
     text: 'Your phone can now buzz without the app open. It does that for three things: a Line Watch alert on a bet you hold when it\'s bad news (the line pulled, money moving to the other side, or the line moving past your number), every book pulling a fighter\'s lines (with your bets in that fight named), and a slip cashing or busting on fight night. Turn it on from Data › Tools › 🔔 Phone alerts, or the button at the top of Line Watch. On iPhone it works from the Home Screen app. Tap an alert to open Line Watch or the fight night tracker. The laptop sends them, so it works while the analyzer is closed; Send a test alert checks it end to end.',
     where: 'Phone: Data › Tools › 🔔 Phone alerts; the top of the LINE WATCH panel',
