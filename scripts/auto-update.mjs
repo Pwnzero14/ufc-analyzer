@@ -14,8 +14,15 @@
 //   1. ask GitHub for the branch's newest commit (git ls-remote; never prompts for a
 //      sign-in: a check that can't reach GitHub just waits for the next minute)
 //   2. nothing new, or this folder is ahead of GitHub: done
-//   3. not on the branch, a git command in progress, or changed tracked files: skip
-//      and say why once (an update must never overwrite work in this folder)
+//   3. not on the branch, or a git command in progress: skip and say why once.
+//      Changed files don't stop it (609): the pull is fast-forward only, and git
+//      refuses one that would overwrite a changed file, so your work is safe either
+//      way. 607 skipped on ANY changed file, and Claude Code's own
+//      .claude/settings.local.json (tracked, rewritten whenever you approve a command)
+//      blocked every update from 608 on. Changed build output under dist/ is put back
+//      first: the update rebuilds it anyway.
+//   +. once per restart, starts Chrome if it isn't running (609): the extension lives
+//      there, and a restart left it closed for hours, so nothing fetched or synced.
 //   4. otherwise run scripts/update.mjs, exactly what `npm run update` runs: pull,
 //      phone deploy, update-stamp.json. The extension then reloads itself when idle
 //      (578, checking every 30s since 607).
@@ -23,8 +30,9 @@
 //      merge or a manual `npm run update`.
 // Output goes to auto-update.log (last 400 lines), state to auto-update-state.json.
 // The task runs this through a hidden wscript launcher, so no window opens.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -60,19 +68,19 @@ const git = (args) => {
  * What one check should do. Pure, so it can be checked without git.
  * remote: GitHub's commit (null when unreachable) · head: this folder's commit ·
  * remoteIsAncestor: GitHub's commit is already inside this folder's history (it is
- * ahead) · busy: a git operation is in progress · dirty: tracked files changed ·
- * tries: failed updates of this remote commit so far · unfinished: an update pulled
- * this commit but stopped before the end (say the phone deploy failed), so the pull
- * is done but the phone site and update-stamp.json aren't: run the update again.
+ * ahead) · busy: a git operation is in progress · tries: failed updates of this
+ * remote commit so far · unfinished: an update pulled this commit but stopped before
+ * the end (say the phone deploy failed), so the pull is done but the phone site and
+ * update-stamp.json aren't: run the update again. Changed files are not an input
+ * (609): the fast-forward-only pull protects them.
  */
-export function decide({ remote, head, branch, remoteIsAncestor, busy, dirty, tries, unfinished }) {
+export function decide({ remote, head, branch, remoteIsAncestor, busy, tries, unfinished }) {
   if (!remote) return 'offline';
   const finishing = remote === head && !!unfinished;
   if (remote === head && !finishing) return 'current';
   if (branch !== BRANCH) return 'skip-branch';
   if (!finishing && remoteIsAncestor) return 'ahead';
   if (busy) return 'skip-busy';
-  if (dirty) return 'skip-dirty';
   if ((tries || 0) >= MAX_TRIES) return 'gave-up';
   return 'update';
 }
@@ -107,7 +115,6 @@ const NOTE = {
   'offline': "can't reach GitHub (offline, or the GitHub sign-in on this laptop needs renewing: run `git pull` here once)",
   'skip-branch': `this folder isn't on ${BRANCH}, so it isn't updated automatically`,
   'skip-busy': 'a git command is running in this folder',
-  'skip-dirty': 'this folder has changed files, so the update would overwrite them: commit or `git stash` them, or run `npm run update` by hand',
   'gave-up': `the update failed ${MAX_TRIES} times on this commit: run \`npm run update\` by hand to see why`,
 };
 
@@ -123,18 +130,25 @@ export function check() {
     const gitDir = git(['rev-parse', '--git-dir']).out || '.git';
     const gd = path.resolve(ROOT, gitDir);
     const busy = ['index.lock', 'MERGE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD'].some((f) => fs.existsSync(path.join(gd, f)));
-    const dirty = !!git(['status', '--porcelain', '--untracked-files=no']).out;
+    // Tracked files changed here (staged or not), as plain paths.
+    const changed = git(['diff', '--name-only', 'HEAD']).out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const known = remote ? git(['cat-file', '-e', `${remote}^{commit}`]).ok : false;
     const remoteIsAncestor = known && git(['merge-base', '--is-ancestor', remote, 'HEAD']).ok;
     const tries = (state.tries && remote && state.tries[remote]) || 0;
     const unfinished = !!remote && state.unfinished === remote;
-    const action = decide({ remote, head, branch, remoteIsAncestor, busy, dirty, tries, unfinished });
+    const action = decide({ remote, head, branch, remoteIsAncestor, busy, tries, unfinished });
     state.lastCheck = { at, action, remote: remote && remote.slice(0, 7), head: head && head.slice(0, 7) };
 
     if (action === 'update') {
       log(unfinished
         ? `Finishing the update of ${remote.slice(0, 7)} (pulled, but the last run stopped before the end).`
         : `New commit on GitHub: ${remote.slice(0, 7)} (this folder: ${head ? head.slice(0, 7) : '?'}). Running the update.`);
+      // Build output is regenerated by the update: a changed copy must not block the pull.
+      const builtChanged = changed.filter((f) => f.startsWith('dist/'));
+      if (builtChanged.length) {
+        git(['checkout', '--', ...builtChanged]);
+        log(`Put back ${builtChanged.length} changed build file${builtChanged.length === 1 ? '' : 's'} under dist/ (the update rebuilds them).`);
+      }
       const t0 = Date.now();
       const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'update.mjs')], {
         cwd: ROOT, env: ENV, encoding: 'utf8', windowsHide: true, timeout: UPDATE_TIMEOUT_MS,
@@ -153,7 +167,15 @@ export function check() {
         state.tries = { [remote]: tries + 1 };
         // Pulled but stopped later: the next check runs it again (the pull is a no-op).
         state.unfinished = after === remote ? remote : null;
-        state.problem = { at, note: `update of ${remote.slice(0, 7)} failed (try ${tries + 1} of ${MAX_TRIES}); see auto-update.log` };
+        // git refused the pull because a changed file here is also changed by the merge.
+        // git lists the files it won't overwrite, indented, after "would be overwritten".
+        const at0 = out.findIndex((l) => /would be overwritten/i.test(l));
+        const blocked = at0 >= 0;
+        const mine = [];
+        if (blocked) for (const l of out.slice(at0 + 1)) { if (!/^\s/.test(l)) break; mine.push(l.trim()); }
+        state.problem = { at, note: blocked
+          ? `the update changes ${mine.length ? mine.join(', ') : 'a file'} you also changed here, so git won't pull: commit or \`git stash\` it, or run \`npm run update\` by hand (try ${tries + 1} of ${MAX_TRIES})`
+          : `update of ${remote.slice(0, 7)} failed (try ${tries + 1} of ${MAX_TRIES}); see auto-update.log` };
       }
     } else if (NOTE[action]) {
       // Said once per cause and commit, not every minute.
@@ -164,11 +186,47 @@ export function check() {
       state.problemKey = null;
       if (action === 'current' || action === 'ahead') state.problem = null;
     }
+    ensureChrome(state);
     writeState(state);
     return action;
   } finally {
     dropLock();
   }
+}
+
+// ── 609 · Chrome after a restart ───────────────────────────────────────────────
+// The extension (line fetches, settle, phone sync, the self-reload) runs inside Chrome.
+// After the 10-26 restart Chrome stayed closed for over two hours and nothing ran. Once
+// per restart: if Chrome isn't running, start it minimized. If it has run at any point
+// since the restart, this leaves it alone, so closing Chrome yourself sticks until the
+// next restart.
+const CHROME_PATHS = () => [
+  path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+  path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+  path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+];
+/** Minutes since the epoch at which this machine last started; stable to a minute or two. */
+export const bootMinute = (nowMs = Date.now(), uptimeSec = os.uptime()) => Math.round((nowMs / 1000 - uptimeSec) / 60);
+/** Whether this check should start Chrome. Pure: the caller supplies what it sees. */
+export function chromeAction({ boot, handledBoot, running }) {
+  if (handledBoot != null && Math.abs(handledBoot - boot) <= 2) return 'done';
+  return running ? 'seen' : 'start';
+}
+function ensureChrome(state) {
+  if (process.platform !== 'win32') return;
+  try {
+    const boot = bootMinute();
+    const list = spawnSync('tasklist', ['/FI', 'IMAGENAME eq chrome.exe', '/NH'], { encoding: 'utf8', windowsHide: true });
+    const running = /chrome\.exe/i.test(String(list.stdout || ''));
+    const act = chromeAction({ boot, handledBoot: state.chromeBoot ?? null, running });
+    if (act === 'done') return;
+    state.chromeBoot = boot;
+    if (act === 'seen') return;
+    const exe = CHROME_PATHS().find((p) => { try { return fs.existsSync(p); } catch { return false; } });
+    if (!exe) { log("Chrome isn't running and wasn't found in the usual places, so it wasn't started."); return; }
+    spawn('cmd.exe', [`/d /c start "" /min "${exe}"`], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }).unref();
+    log('Chrome wasn\'t running after the restart, so it was started (the extension runs inside it).');
+  } catch { /* never stops a check */ }
 }
 
 // ── setup (Windows) ────────────────────────────────────────────────────────────
