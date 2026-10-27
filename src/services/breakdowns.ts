@@ -255,6 +255,15 @@ export function bdPickVerdict(doc: BdNotes | null | undefined, name: string, sta
   return { tone: s.dir === dir ? 'agree' : 'against', n: s.n, of: s.of, why: s.why, signal: s };
 }
 
+/**
+ * GLOW-UP 617: two or more breakdowns lean this pick's way and none the other
+ * (a breakdown lean, as in 616). Null otherwise. Display and filtering only.
+ */
+export function bdBacks(doc: BdNotes | null | undefined, name: string, stat: string, dir: 'over' | 'under'): BdVerdict | null {
+  const v = bdPickVerdict(doc, name, stat, dir);
+  return v && v.tone === 'agree' && v.n >= BD_LEAN_MIN ? v : null;
+}
+
 const pad = (n: number): string => String(n).padStart(2, '0');
 export function bdClock(secs: number): string {
   const s = Math.max(0, Math.floor(secs));

@@ -4,7 +4,7 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdFightFor, bdSignalsFor, bdPickVerdict, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
@@ -406,6 +406,8 @@ let bestPicksRealOddsOnly = false;
 let bestPicksCleanOnly = false;
 // GLOW-UP 507 L2 — only picks on a side·stat your own record says you do well on.
 let bestPicksMySpotsOnly = false;
+// GLOW-UP 617 — only picks two or more breakdowns back (model + breakdowns agree).
+let bestPicksBackedOnly = false;
 // GLOW-UP 200 L3 — inverse of CLEAN. The caveats were computed (projConflict /
 // needsRounds / negative EV) and shown per-row, but there was no way to isolate
 // them: you could hide the flagged picks, never review only them.
@@ -13409,6 +13411,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 priceShort: evd ? evd.priceShort : null,
                 vintage: pickLineVintage(f.name, resolvedBook, el._source, line, el.lean),
                 ageH: bookAgeHours(resolvedBook),
+                backed: bdBacked(f.name, el._source || 'fp', String(el.lean || '')),
             };
         };
         const overMetrics = new Map(overs.map(f => [f.name, bpViewMetric(f, 'over')]));
@@ -13431,6 +13434,8 @@ function renderBestPicks(container, renderSeq = 0) {
                 if (bestPicksSevereOnly && m.caveats < 2)
                     return false;
                 if (bestPicksMySpotsOnly && !mySpotFor(metrics === overMetrics ? 'over' : 'under', m.src))
+                    return false;
+                if (bestPicksBackedOnly && !m.backed)
                     return false;
                 return true;
             });
@@ -13591,6 +13596,7 @@ function renderBestPicks(container, renderSeq = 0) {
             return out.join(' · ');
         })();
         const bpSevereCount = [...overMetrics.values(), ...underMetrics.values()].filter(m => m.caveats >= 2).length;
+        const bpBackedCount = bpAllMetrics.filter(m => m.backed).length;
         const bpChipsHtml = Object.keys(BP_SRC_CHIP)
             .filter(s => (bpSrcCounts.get(s) || 0) > 0)
             .map(s => `<button class="bpc-chip${bestPicksStatFilter === s ? ' on' : ''}" data-bp-stat="${s}" title="Show only ${BP_SRC_CHIP[s]} picks (click again for all)">${BP_SRC_CHIP[s]} <i>${bpSrcCounts.get(s)}</i></button>`)
@@ -13615,6 +13621,8 @@ function renderBestPicks(container, renderSeq = 0) {
     <span class="bpc-group">
       <span class="bpc-label">SHOW</span>
       <button class="bpc-chip${bestPicksStatFilter === 'all' ? ' on' : ''}" data-bp-stat="all" title="All stat families">ALL <i>${overs.length + unders.length}</i></button>
+      <!-- 617: BACKED sits right after ALL so the phone's sideways row shows it without a swipe. -->
+      ${bdDoc() || bestPicksBackedOnly ? `<button class="bpc-chip bpc-backed${bestPicksBackedOnly ? ' on' : ''}" data-bp-backed="1" title="${bdEsc(`Only picks two or more of your breakdowns lean the same way on, with none going the other way: the model and the analysts agree. The gold 🎙 mark on a row says the same. ${bdBackedRecordText()} Display only: nothing here changes a pick. Click again to clear.`)}">🎙 BACKED <i>${bpBackedCount}</i></button>` : ''}
       ${bpChipsHtml}
       <button class="bpc-chip bpc-ev${bestPicksEvOnly ? ' on' : ''}" data-bp-evonly="1" title="Only picks whose calibrated EV clears breakeven">+EV <i>${bpEvPosCount}</i></button>
       <button class="bpc-chip bpc-real${bestPicksRealOddsOnly ? ' on' : ''}" data-bp-realodds="1" title="Only picks whose EV is priced from a real number: a sportsbook's posted odds, or a pick'em book's payouts for your usual slip there. The rest use an assumed price (-110 for a sportsbook side with no odds, or estimated payouts for a pick'em book not confirmed yet), so their EV estimates the SHAPE of the edge, not its size.">REAL ODDS <i>${bpRealOddsCount}</i></button>
@@ -15042,11 +15050,15 @@ function renderBestPicks(container, renderSeq = 0) {
                 bestPicksFlaggedOnly = false;
                 bestPicksSevereOnly = false;
                 bestPicksMySpotsOnly = false;
+                bestPicksBackedOnly = false;
                 bpRerender();
             });
         });
         container.querySelectorAll('[data-bp-myspots]').forEach(btn => {
             btn.addEventListener('click', () => { bestPicksMySpotsOnly = !bestPicksMySpotsOnly; bpRerender(); });
+        });
+        container.querySelectorAll('[data-bp-backed]').forEach(btn => {
+            btn.addEventListener('click', () => { bestPicksBackedOnly = !bestPicksBackedOnly; bpRerender(); });
         });
         // GLOW-UP 168: slate handlers — toggle on rows, remove/clear/collapse in
         // the tray. Adding the first pick auto-opens the tray so it's discovered.
@@ -15522,6 +15534,8 @@ let parlayPoolDir = 'all';
 // GLOW-UP 246: filter the pool to props you've already marked placed. Same
 // session-scoped, draw-only contract as the rest of the strip.
 let parlayPoolPlacedOnly = false;
+// GLOW-UP 617: only legs two or more breakdowns back. Same draw-only contract.
+let parlayPoolBackedOnly = false;
 // GLOW-UP 207: off-board section is collapsed by default — it is deliberately
 // the LONGER of the two lists (every side of every prop), and expanding it by
 // default would bury the ranked pool the view is built around.
@@ -16498,7 +16512,9 @@ function eventCashBand(slips, legP, seed) {
     }
     return { expect, lo: q(0.10), hi: q(0.90), ev: priced ? ev : null, priced, unpriced };
 }
-function suggestParlays(fighters, maxLegs = 3, count = 3) {
+function suggestParlays(fighters, maxLegs = 3, count = 3, 
+// GLOW-UP 617: an optional leg filter (the 🎙 BACKED slip). Omitted, nothing changes.
+keep) {
     // Collect all available legs from fighters with leans
     const available = [];
     for (const f of fighters) {
@@ -16508,7 +16524,7 @@ function suggestParlays(fighters, maxLegs = 3, count = 3) {
             if ((lean?.conf || 0) < 55)
                 return; // skip low confidence
             const leg = buildRankedParlayLeg(f, lean, stat);
-            if (leg)
+            if (leg && (!keep || keep(leg)))
                 available.push({ leg, fighter: f });
         };
         // GLOW-UP 208: same seven families the pool ranks. Suggestions drawing from a
@@ -17041,7 +17057,7 @@ function renderParlayLab(container) {
     // health order is preserved untouched. That deliberately avoids inventing a
     // weighting between "well built" and "well priced" — there is no evidence for
     // what that trade should be, and health remains the tiebreak it always was.
-    const suggestionsRanked = [...suggestionPool].sort((a, b) => {
+    const bySuggestionValue = (a, b) => {
         const ea = analyzeSlipLegs(a.legs)?.best?.ev ?? null;
         const eb = analyzeSlipLegs(b.legs)?.best?.ev ?? null;
         const pa = ea != null && ea >= 0 ? 1 : 0;
@@ -17051,8 +17067,15 @@ function renderParlayLab(container) {
         if (b.health.score !== a.health.score)
             return b.health.score - a.health.score;
         return b.health.avgConfidence - a.health.avgConfidence;
-    });
+    };
+    const suggestionsRanked = [...suggestionPool].sort(bySuggestionValue);
     const suggestions = suggestionsRanked.slice(0, 3);
+    // GLOW-UP 617 — one more card: the best slip built only from legs the model AND
+    // two or more breakdowns lean the same way on, ranked the same way as the three.
+    // When it's already one of the three, that card gets the 🎙 tag instead.
+    const backedSuggestion = bdDoc()
+        ? [...suggestParlays(visibleFighters, 3, 12, l => bdBacked(l.fighter, l.stat, l.direction))].sort(bySuggestionValue)[0] || null
+        : null;
     // If nothing on the board clears breakeven, say so rather than quietly serving
     // the three least-bad losers under an "excellent" badge.
     const anySuggestionPositive = suggestionsRanked.some(s => (analyzeSlipLegs(s.legs)?.best?.ev ?? -1) >= 0);
@@ -17083,6 +17106,17 @@ function renderParlayLab(container) {
     const isLegPlaced = (l) => placedPropKeys.has(legPlacedKey(l));
     const isBookPlaced = (l) => l.bookKey != null && placedBookKeys.has(`${legPlacedKey(l)}|${l.bookKey}`);
     const placedInPool = new Set(poolLegs.filter(a => isLegPlaced(a.leg)).map(a => legPlacedKey(a.leg))).size;
+    // GLOW-UP 617 — legs two or more breakdowns back. In the ranked pool (the model's
+    // own side) that's the model and the analysts agreeing; off-board, the analysts alone.
+    const isLegBacked = (l) => bdBacked(l.fighter, l.stat, l.direction);
+    const backedRanked = new Set(availableLegs.filter(a => isLegBacked(a.leg)).map(a => legPlacedKey(a.leg))).size;
+    const backedOff = new Set(offBoardLegs.filter(a => isLegBacked(a.leg)).map(a => legPlacedKey(a.leg))).size;
+    const backedTag = (l) => {
+        if (!isLegBacked(l))
+            return '';
+        const v = bdPickVerdict(bdDoc(), l.fighter, l.stat, l.direction);
+        return `<span class="parlay-leg-bd" title="${bdEsc(`${v ? `${v.n} of ${v.of}` : 'Two or more'} breakdowns lean ${l.direction.toUpperCase()} here${v?.why ? ` (${v.why})` : ''}.${l.offBoard ? ' This side is off the ranked pool, so the model isn\'t backing it with them (the row\'s own tooltip says why).' : ' The model leans the same way.'} The 🎙 BACKED chip filters to these.`)}">🎙</span>`;
+    };
     const evOf = (a) => parlayLegEv.get(parlayLegKeyOf(a.leg)) ?? null;
     const tierRank = (t) => (t === 'High' ? 0 : t === 'Med' ? 1 : 2);
     // GLOW-UP 207: the same view (filter + sort) is applied to BOTH tiers, so the
@@ -17091,7 +17125,8 @@ function renderParlayLab(container) {
     const applyPoolView = (legs) => {
         const out = legs.filter(a => (parlayPoolStat === 'all' || a.leg.stat === parlayPoolStat)
             && (parlayPoolDir === 'all' || a.leg.direction === parlayPoolDir)
-            && (!parlayPoolPlacedOnly || isLegPlaced(a.leg)));
+            && (!parlayPoolPlacedOnly || isLegPlaced(a.leg))
+            && (!parlayPoolBackedOnly || isLegBacked(a.leg)));
         if (parlayPoolSort === 'ev') {
             return [...out].sort((a, b) => (evOf(b) ?? -Infinity) - (evOf(a) ?? -Infinity));
         }
@@ -17141,6 +17176,9 @@ function renderParlayLab(container) {
       <button class="plq-chip${parlayPoolDir === 'over' ? ' on' : ''}" data-plq-dir="over" title="Only OVER legs">OVER <i>${plDirCounts.over}</i></button>
       <button class="plq-chip${parlayPoolDir === 'under' ? ' on' : ''}" data-plq-dir="under" title="Only UNDER legs">UNDER <i>${plDirCounts.under}</i></button>
     </span>
+    ${bdDoc() || parlayPoolBackedOnly ? `<span class="plq-group">
+      <button class="plq-chip plq-backed${parlayPoolBackedOnly ? ' on' : ''}" data-plq-backed title="${bdEsc(`Only legs two or more of your breakdowns lean the same way on. ${backedRanked} in the ranked pool, where the model leans that way too (the count on the chip), and ${backedOff} off-board, which the model doesn't rank. ${bdBackedRecordText()} Display only: nothing here changes a leg.`)}">🎙 BACKED <i>${backedRanked}</i></button>
+    </span>` : ''}
     ${placedPropKeys.size ? `<span class="plq-group">
       <button class="plq-chip plq-placed${parlayPoolPlacedOnly ? ' on' : ''}" data-plq-placed title="Show only props you marked placed for this event — the fastest way to rebuild a ticket from legs you already hold, since a leg placed against the model's lean sorts to the bottom of the pool.${placedInPool < placedPropKeys.size ? ` ${placedPropKeys.size - placedInPool} of your ${placedPropKeys.size} placed props aren't in the pool at all — no book the scraper can see still posts them.` : ''}">● PLACED <i>${placedInPool}</i></button>
     </span>` : ''}
@@ -17295,7 +17333,7 @@ function renderParlayLab(container) {
       <span class="parlay-leg-check">${sel ? '☑' : '☐'}</span>
       <span class="plr-id">
         <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${a.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(a.leg.fighter)}">${prettyName(a.leg.fighter)}</span>
-        ${vsTag}${placedTag}${offTag}${warnTag}${synTag}
+        ${vsTag}${placedTag}${backedTag(a.leg)}${offTag}${warnTag}${synTag}
       </span>
       <span class="parlay-leg-dir ${a.leg.direction}">${a.leg.direction.toUpperCase()}</span>
       <span class="parlay-leg-stat src-${a.leg.stat}">${a.leg.stat === 'ss_r1' ? 'R1 SS' : a.leg.stat.toUpperCase()}</span>
@@ -17377,7 +17415,7 @@ function renderParlayLab(container) {
       <span class="parlay-leg-check is-multi" data-parlay-key="${bestKey}" title="${selected.length} of ${books.length} books on this prop are in your slip. Click to ${parlaySelectedLegs.has(bestKey) ? 'remove' : 'add'} ${rowIsYours ? 'the book you placed at' : `the best ${dir.toUpperCase()} entry`} (${bestBk ? (PL_BOOK_NAME[bestBk] || bestBk) : 'no book'} ${rowPick.leg.line}) — or click any book chip for that specific number.">${selected.length ? `☑<i>${selected.length}</i>` : '☐'}</span>
       <span class="plr-id">
         <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${head.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(head.leg.fighter)}">${prettyName(head.leg.fighter)}</span>
-        ${vsTag}${placedTag}
+        ${vsTag}${placedTag}${backedTag(head.leg)}
       </span>
       <span class="parlay-leg-dir ${dir}">${dir.toUpperCase()}</span>
       <span class="parlay-leg-stat src-${head.leg.stat}">${head.leg.stat === 'ss_r1' ? 'R1 SS' : head.leg.stat.toUpperCase()}</span>
@@ -17968,7 +18006,7 @@ function renderParlayLab(container) {
     // Suggested parlays
     let suggestHtml = '';
     if (suggestions.length > 0) {
-        const cards = suggestions.map((s, i) => {
+        const suggestCard = (s, label, backedCard = false) => {
             const legsText = s.legs.map(l => `${l.fighter} <span class="parlay-leg-dir ${l.direction}" style="display:inline">${l.direction.toUpperCase()}</span> ${l.stat.toUpperCase()} ${l.line}`).join('<br>');
             const alertCount = s.health.alerts.filter(a => a.type === 'synergy').length;
             const conflictCount = s.health.alerts.filter(a => a.type === 'conflict').length;
@@ -18005,13 +18043,22 @@ function renderParlayLab(container) {
             // GLOW-UP 467 L1: same priced view as the slip's health panel (display only —
             // the ranking above still runs on the raw health score).
             const sv = pricedHealthView(s.health, s.legs, sa?.best ? sa.best.ev : null);
-            return `<div class="parlay-suggest-card grade-${sv.grade}${sNeg ? ' psg-negev' : ''}" data-suggest-legs="${legsDataAttr}" title="Click to load these ${legKeys.length} legs into your slip (replaces the current selection)">
-        <div class="parlay-suggest-label">#${i + 1} — Score: ${sv.score} (${sv.grade}${sNeg ? '' : ' structure'})${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
+            const backedWhy = backedCard
+                ? `Every leg here is on the model's side, and two or more of your breakdowns lean the same way on each. Ranked like the suggestions above. ${bdBackedRecordText()} `
+                : '';
+            return `<div class="parlay-suggest-card grade-${sv.grade}${sNeg ? ' psg-negev' : ''}${backedCard ? ' psg-backed' : ''}" data-suggest-legs="${legsDataAttr}" title="${bdEsc(`${backedWhy}Click to load these ${legKeys.length} legs into your slip (replaces the current selection)`)}">
+        <div class="parlay-suggest-label">${label} — Score: ${sv.score} (${sv.grade}${sNeg ? '' : ' structure'})${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
         <div class="parlay-suggest-legs">${legsText}</div>
         <div class="parlay-suggest-meta">${combChip}${evChip}${diffChip}</div>
         <div class="parlay-suggest-score">Avg win: ${Math.round(sv.priced)}% · model conf ${Math.round(s.health.avgConfidence)}%${tags ? ` · ${tags}` : ''}</div>
       </div>`;
-        }).join('');
+        };
+        // GLOW-UP 617 — the 🎙 slip: tagged in place when it's already one of the three.
+        const setOf = (s2) => s2.legs.map(l => parlayLegKeyOf(l)).sort().join(',');
+        const backedSet = backedSuggestion ? setOf(backedSuggestion) : '';
+        const backedInTop = !!backedSet && suggestions.some(s2 => setOf(s2) === backedSet);
+        const cards = suggestions.map((s, i) => suggestCard(s, `#${i + 1}${backedSet && setOf(s) === backedSet ? ' · 🎙 BACKED' : ''}`, !!backedSet && setOf(s) === backedSet)).join('')
+            + (backedSuggestion && !backedInTop ? suggestCard(backedSuggestion, '🎙 MODEL + BREAKDOWNS', true) : '');
         // ── GLOW-UP 278 — three cards, one bet ───────────────────────────────
         // On this board #1 is Gaziev TD UNDER + Reed SS UNDER, and #2 and #3 are that
         // exact pair plus one extra leg. Measured: #1∩#2 = 2 of 2, #1∩#3 = 2 of 2 —
@@ -18418,6 +18465,9 @@ function renderParlayLab(container) {
             renderParlayLab(container);
         });
     });
+    container.querySelectorAll('[data-plq-backed]').forEach(btn => {
+        btn.addEventListener('click', () => { parlayPoolBackedOnly = !parlayPoolBackedOnly; renderParlayLab(container); });
+    });
     container.querySelectorAll('[data-plq-offboard]').forEach(btn => {
         btn.addEventListener('click', () => {
             parlayPoolShowOffBoard = !parlayPoolShowOffBoard;
@@ -18430,6 +18480,7 @@ function renderParlayLab(container) {
             parlayPoolStat = 'all';
             parlayPoolDir = 'all';
             parlayPoolPlacedOnly = false;
+            parlayPoolBackedOnly = false;
             renderParlayLab(container);
         });
     });
@@ -45347,9 +45398,23 @@ function bdPickChipHtml(f, src, dir) {
     const v = bdPickVerdict(bdDoc(), f.name, src, dir);
     if (!v)
         return '';
+    // 617: two or more agreeing is a breakdown lean, so the model and the analysts
+    // agree: the gold mark, and the row counts toward 🎙 BACKED.
+    if (bdBacks(bdDoc(), f.name, src, dir)) {
+        return `<span class="bd-pick bd-backed" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(`Backed: ${v.n} of ${v.of} breakdowns lean ${dir.toUpperCase()} too${v.why ? ` (${v.why})` : ''}, so the model and the analysts agree. ${bdBackedRecordText()} Display only; it doesn't change the pick.`)}">🎙 ✓ ${v.n}/${v.of}</span>`;
+    }
     const label = v.tone === 'split' ? '🎙 ⇅' : v.tone === 'agree' ? `🎙 ✓${v.of > 1 ? ` ${v.n}/${v.of}` : ''}` : `🎙 ✗${v.of > 1 ? ` ${v.n}/${v.of}` : ''}`;
     const what = v.tone === 'split' ? 'The breakdowns split on this' : v.tone === 'agree' ? `The breakdowns lean ${dir.toUpperCase()} too` : `The breakdowns lean ${v.signal.dir.toUpperCase()}, against this pick`;
-    return `<span class="bd-pick bd-${v.tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(`${what}${v.of > 1 ? ` (${v.n} of ${v.of} sources)` : ''}${v.why ? `: ${v.why}` : ''}. Their reads aren't graded yet, so this doesn't change the pick.`)}">${label}</span>`;
+    return `<span class="bd-pick bd-${v.tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(`${what}${v.of > 1 ? ` (${v.n} of ${v.of} sources)` : ''}${v.why ? `: ${v.why}` : ''}. Display only; it doesn't change the pick.`)}">${label}</span>`;
+}
+/** 617: is this side a breakdown lean (2+ agree, none against)? For the BACKED filters. */
+function bdBacked(name, stat, dir) {
+    return (dir === 'over' || dir === 'under') && !!bdBacks(bdDoc(), name, stat, dir);
+}
+/** 617: how breakdown leans the model agreed with have done, for the BACKED tooltips. */
+function bdBackedRecordText() {
+    const [h, m] = bdLeanRecord(_bdLeanStore).modelAgree;
+    return h + m ? `So far, breakdown leans the model agreed with went ${h}–${m} (${Math.round((h / (h + m)) * 100)}%).` : 'Their record starts after this card (🎙 Breakdowns).';
 }
 function bdStatusLine(id) {
     const st = _bdStatus[id];
