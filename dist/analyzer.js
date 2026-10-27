@@ -45326,9 +45326,9 @@ function bdLeansHtml() {
         : 'At the lines posted now. They lock when the line refresh stops before the first fight.';
     const rows = leans.map(l => {
         const who = l.fighter ? prettyName(l.fighter) : `${bdSurname(l.f1)} vs ${bdSurname(l.f2)}`;
-        const model = l.stat === 'ml' ? '' : l.model
-            ? `<span class="bd-lm ${l.model.lean === l.dir ? 'agree' : 'against'}">model ${l.model.lean === l.dir ? 'agrees' : l.model.lean.toUpperCase()} ${l.model.conf}%</span>` : '<span class="bd-lm">model —</span>';
-        const res = l.result === 'hit' || l.result === 'miss' ? `<span class="bd-lr ${l.result}">${bdLeanResult(l)}${l.actual != null ? ` ${Math.round(l.actual * 10) / 10}` : ''}</span>`
+        const model = l.stat !== 'ml' && l.model
+            ? `<span class="bd-lm ${l.model.lean === l.dir ? 'agree' : 'against'}">model ${l.model.lean === l.dir ? 'agrees' : l.model.lean.toUpperCase()} ${l.model.conf}%</span>` : '<span class="bd-lm"></span>';
+        const res = l.result === 'hit' || l.result === 'miss' ? `<span class="bd-lr ${l.result}">${bdLeanResult(l)}${l.actual != null && l.stat !== 'ml' ? ` ${Math.round(l.actual * 10) / 10}` : ''}</span>`
             : l.result === 'void' ? '<span class="bd-lr void">no result</span>' : '';
         return `<li class="bd-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span><span class="bd-ln">${l.n}/${l.of}</span>${model}${res}</li>`;
     }).join('');
@@ -45337,7 +45337,8 @@ function bdLeansHtml() {
     const record = total
         ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${pct(rec.hits, rec.misses)}</b> · every source agreeing ${wl(rec.unanimous)} · model agreed ${wl(rec.modelAgree)} · model read it the other way ${wl(rec.modelAgainst)}${by ? ` · ${by}` : ''}</p>`
         : '<p class="bd-rec">No graded leans yet. The record starts after this card.</p>';
-    return `<section class="bd-leans"><div class="bd-lh"><span>🎙 BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}${record}</section>`;
+    // The record sits under the heading: it's the point of the list, and a card can carry 25+ leans.
+    return `<section class="bd-leans"><div class="bd-lh"><span>🎙 BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}</section>`;
 }
 /** A Best Picks row's mark: the breakdowns lean the same way (or the other way) on this pick. */
 function bdPickChipHtml(f, src, dir) {

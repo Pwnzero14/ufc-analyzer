@@ -51454,11 +51454,11 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .bd-lm.agree { color: var(--green); } .bd-lm.against { color: var(--orange); }
 .bd-lr { font: 700 12px 'JetBrains Mono', monospace; text-align: right; white-space: nowrap; }
 .bd-lr.hit { color: var(--green); } .bd-lr.miss { color: var(--red); } .bd-lr.void { color: var(--text3); font-weight: 500; font-size: 10px; }
-.bd-rec { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text2); }
+.bd-rec { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.5; color: var(--text2); }
 .bd-rec b { color: var(--text); }
 @media (max-width: 560px) {
   .bd-lrow { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .bd-lm { grid-column: 1 / 3; } .bd-lr { grid-column: 3; }
+  .bd-lm { grid-column: 1 / 3; } .bd-lm:empty { display: none; } .bd-lr { grid-column: 3; }
 }
 #fightNightBody {
   margin-top: 14px; max-height: min(64vh, 720px); overflow-y: auto; padding: 2px; border-radius: 8px;
