@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '611', date: '2026-10-26', title: 'Line Watch: pulled lines, flipped odds, big moves',
+        text: 'After every line fetch the laptop compares each book with the last fetch and flags what changed: a line a book took down (and when it comes back), every line on a fighter pulled at once (check the fight is still on), DraftKings odds that flipped between + and − at the same number, a big price move on a side, Underdog making one side cheaper, and lines that moved a long way. It lives in the new LINE WATCH chip over the board, with a chip on the fighter\'s card, a pop-up when new alerts arrive, and a What\'s due row when one touches a bet you hold ("Money\'s against you", "You hold TD OVER 1.5 on UD"). It runs whether the analyzer is open or not and reaches the phone with the next sync; it stops 10 minutes before the first fight, when books start pulling lines as fights begin. Also: a stray card that UFCStats spells differently now asks "Same fighter as …?" with a one-tap fix.',
+        where: 'The LINE WATCH chip over the board; chips on fighter cards; What\'s due',
+    },
+    {
         id: '610', date: '2026-10-26', title: 'One Alencar card',
         text: 'Underdog lists Talita Alencar as "Ana Talita De Oliviera Alencar", so she showed up twice: on her fight with Piera Rodriguez with her Pick6 line, and again as a separate prelim card with her Underdog lines. Both names now point at Talita Alencar, so it\'s one card with all her lines, and her placed SS over grades the same as before.',
         where: 'The board (Alencar vs Rodriguez)',

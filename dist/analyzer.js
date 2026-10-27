@@ -12,6 +12,7 @@ import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
 import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
+import { LINE_WATCH_KEY, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
@@ -36749,7 +36750,9 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${offForecastSlotHtml(f)}</div>
+          ${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
+          ${lineWatchChipsHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
           ${oppProfileHtml}
@@ -40247,6 +40250,9 @@ async function processData(data) {
     detectAndRecordMovements();
     snapshotOpeningLines();
     snapshotLineHistory();
+    // 611 — the background's Line Watch, and any stray card's "same fighter?" ask.
+    void loadLineWatch().then(() => toastNewLineWatch()); // the toast waits for a loaded board
+    void refreshNameSplitPrompts();
     // Re-render AFTER snapshots so the first render the user sees reflects the
     // up-to-date baselines (including any grace-period re-anchors). Without this
     // the prior renderFighters() call from inside mergeAndEnrich runs against
@@ -40455,6 +40461,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
             console.log('[UFC Analyzer] Lines updated:', msg.platform, msg.count);
             requestDataReload();
         }
+        if (msg.type === 'LINE_WATCH')
+            void loadLineWatch(); // 611
         if (msg.type === 'ODDS_UPDATED') {
             console.log('[UFC Analyzer] Odds updated:', msg.count);
             requestDataReload();
@@ -41651,6 +41659,478 @@ const POSITION_BOOK_SHORT = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', bet
 const MIDDLE_WIDE = { fp: 6, ss: 5, ss_r1: 2, td: 1, ft: 1.5, ctrl: 1, kd: 0.5 };
 const POSITION_BOOKS = ['pick6', 'underdog', 'prizepicks', 'betr', 'draftkings_sportsbook'];
 let _positionsCollapsed = false;
+// ── GLOW-UP 611 · LINE WATCH ─────────────────────────────────────────────────
+// The background compares each scheduled fetch with the last one (rules in
+// services/line-watch.ts) and keeps line_watch_v1: lines a book pulled or put
+// back, every line of a fighter pulled at once, DK prices that flipped + / − or
+// steamed at the same number, Underdog's cheaper side swapping, and big moves.
+// This draws it: a LINE WATCH chip in the status strip with its panel in the
+// drawer, chips on the fighter's card, one toast per new batch, and a What's due
+// row when an alert touches a leg you hold. "Seen" and "toasted" are per device
+// (localStorage), so the phone and the laptop each say what they haven't shown.
+let _lineWatch = null;
+let _lineWatchSig = '';
+const LW_SEEN_LS = 'lw_seen_at_v1';
+const LW_TOAST_LS = 'lw_toast_at_v1';
+/** The seen mark when the pane was opened: rows newer than it keep NEW while it's open. */
+let _lwNewSince = null;
+let _lwShowAll = false;
+let _lwBoardKeys = null;
+const LW_TO_SRC = { p6: 'pick6', ud: 'underdog', pp: 'prizepicks', betr: 'betr', dk: 'draftkings_sportsbook' };
+const LW_TAG = { pulled: 'PULLED', back: 'BACK UP', scratch: 'ALL PULLED', flip: '+/− FLIP', steam: 'STEAM', move: 'BIG MOVE' };
+const LW_TAB = { fp: 'fp', ss: 'ss', ss_r1: 'ss', td: 'td', ft: 'ft', ctrl: 'ctrl', kd: 'kd' };
+const lwLsNum = (k) => { try {
+    return Number(localStorage.getItem(k)) || 0;
+}
+catch {
+    return 0;
+} };
+const lwLsSet = (k, v) => { try {
+    localStorage.setItem(k, String(v));
+}
+catch { /* a per-device nicety */ } };
+const lwEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+function lwAgo(at) {
+    const m = Math.max(0, Math.round((Date.now() - at) / 60000));
+    return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+}
+async function loadLineWatch() {
+    let raw = null;
+    try {
+        raw = (await storageGet([LINE_WATCH_KEY]))[LINE_WATCH_KEY] ?? null;
+    }
+    catch {
+        return false;
+    }
+    const next = isLineWatchState(raw) ? raw : null;
+    const sig = next ? `${next.card}|${next.at}|${next.events.length}` : '';
+    if (sig === _lineWatchSig)
+        return false;
+    _lineWatchSig = sig;
+    _lineWatch = next;
+    _lwBoardKeys = null;
+    renderLineWatch();
+    if (allFighters.length) {
+        renderFighters();
+        toastNewLineWatch();
+    }
+    queueDuePaint();
+    return true;
+}
+/** Board fighter key (normalizeName, lowercased) → the Line Watch key for him. */
+function lwKeyFor(name) {
+    const st = _lineWatch;
+    if (!st)
+        return null;
+    const sig = `${_lineWatchSig}|${allFighters.length}|${allFighters[0]?.name || ''}`;
+    if (!_lwBoardKeys || _lwBoardKeys.sig !== sig) {
+        const map = new Map();
+        const watched = [...new Set(Object.values(st.keys).map(k => k.f))];
+        const set = new Set(watched);
+        for (const bf of allFighters) {
+            const bk = fnNormName(bf.name);
+            if (set.has(bk)) {
+                map.set(bk, bk);
+                continue;
+            }
+            const fits = watched.filter(w => lwSameFighter(w, bk));
+            if (fits.length === 1)
+                map.set(bk, fits[0]);
+        }
+        _lwBoardKeys = { sig, map };
+    }
+    return _lwBoardKeys.map.get(fnNormName(name)) ?? null;
+}
+function lwBoardFighter(f) {
+    return allFighters.find(bf => lwKeyFor(bf.name) === f) || null;
+}
+/** The watch belongs to the card on the board (an old card's state waits for the next pass). */
+function lineWatchOnThisCard() {
+    const st = _lineWatch;
+    if (!st)
+        return false;
+    if (!allFighters.length)
+        return true;
+    const watched = new Set(Object.values(st.keys).map(k => k.f));
+    let hit = 0;
+    for (const bf of allFighters)
+        if (lwKeyFor(bf.name))
+            hit++;
+    return hit >= Math.min(3, watched.size);
+}
+/** What the alert means for a leg you hold on that fighter and stat. */
+function lwHeldNote(e, bf) {
+    const key = bf ? fnNormName(bf.name) : e.f;
+    if (!e.s) {
+        // A fight that's off takes every leg in it down, his and his opponent's.
+        const heldOn = (k) => ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd'].flatMap(s => {
+            const h = _heldByFighterStat.get(`${k}|${s}`);
+            if (!h)
+                return [];
+            return ['over', 'under'].filter(d => h[d].n > 0).map(d => `${LW_STAT_LABEL[s]} ${d.toUpperCase()}${h[d].best != null ? ` ${h[d].best}` : ''}`);
+        });
+        const ob = lwBoardFighter(fnNormName(e.opp)) || allFighters.find(x => lwSameFighter(fnNormName(x.name), fnNormName(e.opp))) || null;
+        const his = heldOn(key);
+        const opp = heldOn(ob ? fnNormName(ob.name) : fnNormName(e.opp));
+        if (!his.length && !opp.length)
+            return null;
+        const parts = [
+            his.length ? `${his.join(', ')} on him` : '',
+            opp.length ? `${prettyName(ob?.name || e.opp)} ${opp.join(', ')}` : '',
+        ].filter(Boolean);
+        return { text: `Your bets in this fight: ${parts.join('; ')}`, tone: 'bad' };
+    }
+    const h = _heldByFighterStat.get(`${key}|${e.s}`);
+    if (!h || !(h.over.n + h.under.n))
+        return null;
+    const both = h.over.n > 0 && h.under.n > 0;
+    const side = h.over.n > 0 ? 'over' : 'under';
+    const hs = h[side];
+    const stat = LW_STAT_LABEL[e.s];
+    const held = both ? `${stat} both sides` : `${stat} ${side.toUpperCase()}${hs.best != null ? ` ${hs.best}` : ''}`;
+    const onBook = !both && e.b ? hs.books.has(LW_TO_SRC[e.b]) : false;
+    switch (e.kind) {
+        case 'pulled': return { text: `You hold ${held}${onBook ? ` on ${LW_BOOK_LABEL[e.b]}` : ''}`, tone: 'warn' };
+        case 'back': return { text: `You hold ${held}`, tone: 'info' };
+        case 'flip':
+        case 'steam':
+            if (both)
+                return { text: `You hold ${held}`, tone: 'info' };
+            return e.side === side
+                ? { text: `Money's on your side (you hold ${held})`, tone: 'good' }
+                : { text: `Money's against you (you hold ${held})`, tone: 'bad' };
+        case 'move': {
+            if (both || hs.best == null || e.to == null)
+                return { text: `You hold ${held}`, tone: 'info' };
+            const gap = Math.round(Math.abs(e.to - hs.best) * 10) / 10;
+            if (gap === 0)
+                return { text: `You hold ${held}, the number it moved to`, tone: 'info' };
+            const better = side === 'over' ? hs.best < e.to : hs.best > e.to;
+            return better
+                ? { text: `Your ${held} beats this number by ${gap}`, tone: 'good' }
+                : { text: `Your ${held} is ${gap} worse than this number`, tone: 'bad' };
+        }
+    }
+    return null;
+}
+/** The model's side on that stat against the alert. */
+function lwLeanNote(e, bf) {
+    if (!bf || !e.s)
+        return null;
+    const l = leanForStat(bf, e.s);
+    const dir = l && (l.lean === 'over' || l.lean === 'under') ? l.lean : null;
+    if (!dir)
+        return null;
+    const D = dir.toUpperCase();
+    if (e.kind === 'flip' || e.kind === 'steam')
+        return e.side === dir ? `With the model's ${D} lean` : `Against the model's ${D} lean`;
+    if (e.kind === 'move' && e.from != null && e.to != null) {
+        const rose = e.to > e.from;
+        return (rose === (dir === 'under')) ? `Better number for the model's ${D}` : `Worse number for the model's ${D}`;
+    }
+    return null;
+}
+/** Same-fetch pulls of one fighter on one book read as one row. */
+function lwRows(events) {
+    const rows = [];
+    for (const e of events) {
+        const prev = rows[rows.length - 1];
+        if (prev && e.kind === 'pulled' && prev[0].kind === 'pulled' && prev[0].at === e.at && prev[0].f === e.f && prev[0].b === e.b)
+            prev.push(e);
+        else
+            rows.push([e]);
+    }
+    return rows;
+}
+function lwRowHtml(group, newSince) {
+    const e = group[0];
+    const bf = lwBoardFighter(e.f);
+    const who = prettyName(bf?.name || e.name);
+    const book = e.b ? `<b class="lw-book">${LW_BOOK_LABEL[e.b]}</b>` : '';
+    const stat = e.s ? LW_STAT_LABEL[e.s] : '';
+    let what = '';
+    switch (e.kind) {
+        case 'pulled':
+            what = `${book} took down ${group.map(g => `${LW_STAT_LABEL[g.s]} ${g.from ?? ''}`.trim()).join(' · ')}`;
+            break;
+        case 'back':
+            what = `${book} ${stat} back up at <b>${e.to}</b>${e.from != null && e.from !== e.to ? ` (was ${e.from})` : ''}${e.awayMin != null ? ` · down ${e.awayMin < 90 ? `${e.awayMin}m` : `${Math.round(e.awayMin / 60)}h`}` : ''}`;
+            break;
+        case 'scratch':
+            what = `Every book pulled his lines (${(e.books || []).map(b => LW_BOOK_LABEL[b]).join(', ')}). Check the fight is still on.`;
+            break;
+        case 'flip':
+        case 'steam': {
+            const other = e.side === 'over' ? 'UNDER' : 'OVER';
+            const otherPx = e.opxFrom != null && e.opxTo != null && e.opxFrom !== e.opxTo ? ` · ${other} ${fmtPrice(e.b, e.opxFrom)} → ${fmtPrice(e.b, e.opxTo)}` : '';
+            what = `${book} ${stat} ${e.to} · money on the <b>${(e.side || '').toUpperCase()}</b>${e.pxFrom != null || e.pxTo != null ? ` ${fmtPrice(e.b, e.pxFrom)} → <b>${fmtPrice(e.b, e.pxTo)}</b>` : ''}${otherPx}`;
+            break;
+        }
+        case 'move': {
+            const d = e.from != null && e.to != null ? Math.round((e.to - e.from) * 10) / 10 : null;
+            what = `${book} ${stat} ${e.from} → <b>${e.to}</b>${d != null ? ` <span class="lw-d ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>` : ''}${e.open != null && e.open !== e.from ? ` · opened ${e.open}` : ''}${e.books?.length ? ` · ${e.books.map(b => LW_BOOK_LABEL[b]).join(', ')} moved the same way` : ''}`;
+            break;
+        }
+    }
+    const held = lwHeldNote(e, bf);
+    const lean = lwLeanNote(e, bf);
+    const notes = [
+        held ? `<span class="lw-note lw-n-${held.tone}">${lwEsc(held.text)}</span>` : '',
+        lean ? `<span class="lw-note lw-n-lean">${lwEsc(lean)}</span>` : '',
+    ].join('');
+    const isNew = e.at > newSince;
+    const clock = new Date(e.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    const tip = group.map(describeLineWatchEvent).join('\n');
+    return `<div class="lw-row lw-k-${e.kind}${isNew ? ' lw-new' : ''}${held ? ` lw-held lw-h-${held.tone}` : ''}" data-lwn="${lwEsc(bf?.name || '')}" data-lwt="${e.s ? LW_TAB[e.s] : ''}" title="${lwEsc(tip)}">
+    <div class="lw-top"><span class="lw-tag">${LW_TAG[e.kind]}</span><span class="lw-who"><b>${lwEsc(who)}</b><i>vs ${lwEsc(prettyName(e.opp))}</i></span><span class="lw-when" title="${lwEsc(clock)}">${isNew ? '<em>NEW</em> ' : ''}${lwAgo(e.at)}</span></div>
+    <div class="lw-what">${what}</div>${notes ? `<div class="lw-notes">${notes}</div>` : ''}
+  </div>`;
+}
+function renderLineWatch() {
+    const box = document.getElementById('lineWatch');
+    const body = document.getElementById('lineWatchBody');
+    const mini = document.getElementById('lineWatchMini');
+    if (!box || !body)
+        return;
+    const st = _lineWatch;
+    if (!st || !lineWatchOnThisCard()) {
+        box.style.display = 'none';
+        return;
+    }
+    box.style.display = '';
+    const newSince = _lwNewSince ?? lwLsNum(LW_SEEN_LS);
+    const events = [...st.events].reverse();
+    const down = Object.values(st.keys).filter(k => k.gone).length;
+    const lines = Object.values(st.keys).filter(k => !k.gone).length;
+    const books = [...new Set(Object.values(st.keys).map(k => k.b))].map(b => LW_BOOK_LABEL[b]).join(' ');
+    if (mini)
+        mini.textContent = `${events.length ? `${events.length} alert${events.length === 1 ? '' : 's'}` : 'quiet'} · ${down} line${down === 1 ? '' : 's'} down now · checked ${lwAgo(st.at)}`;
+    const rows = lwRows(events);
+    const cap = _lwShowAll ? rows.length : 25;
+    const thin = st.thin.length ? `<div class="lw-foot">Last check skipped ${st.thin.map(t => { const [b, s] = t.split('|'); return `${LW_BOOK_LABEL[b] || b}${s === '*' ? '' : ` ${LW_STAT_LABEL[s] || s}`}`; }).join(', ')}: the feed came back half empty, so nothing in it counted as pulled.</div>` : '';
+    body.innerHTML = rows.length
+        ? rows.slice(0, cap).map(g => lwRowHtml(g, newSince)).join('')
+            + (rows.length > cap ? `<button type="button" class="lw-more">SHOW ALL ${rows.length}</button>` : '')
+            + thin
+        : `<div class="lw-empty">Watching ${lines} lines on ${books || 'the books'} since ${new Date(st.startedAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. Nothing pulled, flipped or moved far yet. It checks with every line fetch: every 4 hours early in fight week, every 30 minutes on fight day, until 10 minutes before the first fight.</div>${thin}`;
+    queueStatusPaint();
+}
+/** Unseen alerts worth a What's due row: a scratch, or one that touches a leg you hold. */
+function lineWatchDue() {
+    const st = _lineWatch;
+    if (!st || !lineWatchOnThisCard())
+        return null;
+    const seen = lwLsNum(LW_SEEN_LS);
+    const hot = st.events.filter(e => {
+        if (e.at <= seen || e.kind === 'back')
+            return false;
+        if (e.kind === 'scratch')
+            return true;
+        const tone = lwHeldNote(e, lwBoardFighter(e.f))?.tone;
+        return tone === 'bad' || tone === 'warn';
+    });
+    if (!hot.length)
+        return null;
+    const top = hot[hot.length - 1];
+    return { text: `Line Watch: ${describeLineWatchEvent(top)}${hot.length > 1 ? ` (+${hot.length - 1} more on your bets)` : ''}` };
+}
+function lineWatchChip() {
+    const st = _lineWatch;
+    if (!st)
+        return { v: '', tone: '' };
+    const seen = lwLsNum(LW_SEEN_LS);
+    const fresh = st.events.filter(e => e.at > seen).length;
+    const down = Object.values(st.keys).filter(k => k.gone).length;
+    const v = fresh ? `${fresh} new · ${down} down` : st.events.length ? `${st.events.length} alert${st.events.length === 1 ? '' : 's'} · ${down} down` : 'quiet';
+    return { v, tone: lineWatchDue() ? 'err' : '' };
+}
+/** Opening the pane marks everything seen; rows keep NEW until it closes. */
+function lineWatchPaneOpened(open) {
+    const st = _lineWatch;
+    if (open) {
+        _lwNewSince = lwLsNum(LW_SEEN_LS);
+        const last = st?.events.length ? st.events[st.events.length - 1].at : 0;
+        if (last > _lwNewSince)
+            lwLsSet(LW_SEEN_LS, last);
+    }
+    else {
+        _lwNewSince = null;
+    }
+    renderLineWatch();
+    queueDuePaint();
+}
+function toastNewLineWatch() {
+    const st = _lineWatch;
+    if (!st || !st.events.length || !lineWatchOnThisCard())
+        return;
+    const last = lwLsNum(LW_TOAST_LS);
+    const fresh = st.events.filter(e => e.at > last);
+    if (!fresh.length)
+        return;
+    lwLsSet(LW_TOAST_LS, fresh[fresh.length - 1].at);
+    const recent = fresh.filter(e => Date.now() - e.at < 24 * 3600e3);
+    if (!recent.length)
+        return;
+    // Bad news on a bet you hold first, then good news on one, then by kind.
+    const rank = (e) => {
+        const tone = lwHeldNote(e, lwBoardFighter(e.f))?.tone;
+        return (tone === 'bad' || tone === 'warn' ? 20 : tone === 'good' ? 10 : 0) + { scratch: 8, pulled: 6, flip: 5, steam: 4, move: 3, back: 1 }[e.kind];
+    };
+    const top = [...recent].sort((a, b) => rank(b) - rank(a) || b.at - a.at)[0];
+    const held = lwHeldNote(top, lwBoardFighter(top.f));
+    showToast(`📡 Line Watch: ${describeLineWatchEvent(top)}${held && held.tone !== 'info' ? ` · ${held.text}` : ''}${recent.length > 1 ? ` · +${recent.length - 1} more in Line Watch` : ''}`, 8000);
+}
+/** The fighter card's Line Watch chips: lines down now, and the latest price alert. */
+function lineWatchChipsHtml(f) {
+    const st = _lineWatch;
+    if (!st)
+        return '';
+    const key = lwKeyFor(f.name);
+    if (!key)
+        return '';
+    const mine = Object.values(st.keys).filter(k => k.f === key);
+    const gone = mine.filter(k => k.gone);
+    const chips = [];
+    const now = Date.now();
+    const latest = (pred) => { for (let i = st.events.length - 1; i >= 0; i--)
+        if (pred(st.events[i]))
+            return st.events[i]; return undefined; };
+    if (mine.length && gone.length === mine.length) {
+        const sc = latest(e => e.f === key && e.kind === 'scratch');
+        chips.push(`<span class="lw-chip lw-k-scratch" title="${lwEsc(sc ? describeLineWatchEvent(sc) : 'Every book has pulled his lines')}">⚠ ALL LINES PULLED</span>`);
+    }
+    else if (gone.length) {
+        const byBook = new Map();
+        for (const k of gone) {
+            const l = byBook.get(k.b) || [];
+            l.push(`${LW_STAT_LABEL[k.s]}`);
+            byBook.set(k.b, l);
+        }
+        const label = [...byBook].map(([b, ss]) => `${LW_BOOK_LABEL[b]} ${ss.join('·')}`).join(' / ');
+        const tip = gone.map(k => `${LW_BOOK_LABEL[k.b]} pulled ${LW_STAT_LABEL[k.s]} ${k.line} (${lwAgo(k.gone)})`).join('\n');
+        chips.push(`<span class="lw-chip lw-k-pulled" title="${lwEsc(tip)}">⊘ PULLED ${lwEsc(label)}</span>`);
+    }
+    const px = latest(e => e.f === key && (e.kind === 'flip' || e.kind === 'steam') && now - e.at < 24 * 3600e3);
+    if (px && px.b && px.s) {
+        chips.push(`<span class="lw-chip lw-k-${px.kind}" title="${lwEsc(describeLineWatchEvent(px))} · ${lwAgo(px.at)}">${px.kind === 'flip' ? '⇄' : '🔥'} ${LW_BOOK_LABEL[px.b]} ${LW_STAT_LABEL[px.s]} ${(px.side || '').toUpperCase()} ${lwEsc(fmtPrice(px.b, px.pxTo))}</span>`);
+    }
+    const back = latest(e => e.f === key && e.kind === 'back' && now - e.at < 6 * 3600e3);
+    if (back && back.b && back.s && !gone.some(k => k.b === back.b && k.s === back.s)) {
+        chips.push(`<span class="lw-chip lw-k-back" title="${lwEsc(describeLineWatchEvent(back))} · ${lwAgo(back.at)}">↩ ${LW_BOOK_LABEL[back.b]} ${LW_STAT_LABEL[back.s]} BACK ${back.to}</span>`);
+    }
+    return chips.length ? `<div class="lw-chips">${chips.join('')}</div>` : '';
+}
+function bindLineWatch() {
+    const box = document.getElementById('lineWatch');
+    if (!box || box.dataset['bound'])
+        return;
+    box.dataset['bound'] = '1';
+    box.addEventListener('click', (ev) => {
+        const t = ev.target;
+        if (t.closest('.lw-more')) {
+            _lwShowAll = true;
+            renderLineWatch();
+            return;
+        }
+        const row = t.closest('.lw-row');
+        const name = row?.dataset['lwn'];
+        if (name) {
+            openStatusPane(null);
+            openFightOnTab(name, row?.dataset['lwt'] || '');
+        }
+    });
+    if (typeof chrome !== 'undefined' && chrome.storage?.onChanged && !document.documentElement.classList.contains('is-phone-web')) {
+        chrome.storage.onChanged.addListener((changes, area) => {
+            if (area === 'local' && LINE_WATCH_KEY in changes)
+                void loadLineWatch();
+        });
+    }
+    void loadLineWatch();
+}
+// ── GLOW-UP 611 · "Same fighter?" on the stray card ──────────────────────────
+// The name-join guard (GLOW-UP 444) already finds a board name that UFCStats
+// spells differently, but it said so only under ⋯ More > Name fixes and in the
+// Ready check. Underdog's "Ana Talita De Oliviera Alencar" sat on the board as a
+// second card all evening that way. Now the stray card asks, with the same
+// one-tap fix (saveNameFix) and a ✕ for two different people.
+const SF_DISMISS_LS = 'same_fighter_dismissed_v1';
+let _nameSplitPrompts = new Map(); // board key → the card's spelling
+let _nameSplitSig = '';
+function sfDismissed() {
+    try {
+        const v = JSON.parse(localStorage.getItem(SF_DISMISS_LS) || '[]');
+        return new Set(Array.isArray(v) ? v.map(String) : []);
+    }
+    catch {
+        return new Set();
+    }
+}
+async function refreshNameSplitPrompts() {
+    let hits = [];
+    try {
+        hits = await nameJoinHits();
+    }
+    catch {
+        return;
+    }
+    const next = new Map();
+    for (const h of hits)
+        if (h.kind === 'ufcstats')
+            next.set(h.fighter.toLowerCase(), h.other);
+    const sig = [...next].map(([a, b]) => `${a}>${b}`).sort().join('|');
+    if (sig === _nameSplitSig)
+        return;
+    _nameSplitSig = sig;
+    _nameSplitPrompts = next;
+    if (allFighters.length)
+        renderFighters();
+}
+function sameFighterPromptHtml(f) {
+    if (!_nameSplitPrompts.size)
+        return '';
+    const key = (normalizeName(f.name) || f.name).toLowerCase();
+    const to = _nameSplitPrompts.get(key);
+    if (!to)
+        return '';
+    const from = normalizeName(f.name) || f.name;
+    if (sfDismissed().has(`${from.toLowerCase()}>${to.toLowerCase()}`))
+        return '';
+    return `<div class="sf-prompt" title="UFCStats has ${lwEsc(prettyName(to))} on this card and no ${lwEsc(prettyName(from))}. If they're one person, the fix joins this card's lines to ${lwEsc(prettyName(to))} and grades the bets under that name. Saved fixes reach the phone and the laptop.">
+    <span class="sf-q">Same fighter as <b>${lwEsc(prettyName(to))}</b>?</span>
+    <button type="button" class="sf-yes" data-from="${lwEsc(from)}" data-to="${lwEsc(to)}">✓ SAME FIGHTER</button>
+    <button type="button" class="sf-no" data-from="${lwEsc(from)}" data-to="${lwEsc(to)}" aria-label="Not the same fighter" title="Different people: stop asking on this device">✕</button>
+  </div>`;
+}
+function bindSameFighterPrompts() {
+    document.addEventListener('click', (ev) => {
+        const b = ev.target.closest('.sf-yes, .sf-no');
+        if (!b)
+            return;
+        ev.stopPropagation();
+        const from = b.dataset['from'] || '', to = b.dataset['to'] || '';
+        if (b.classList.contains('sf-no')) {
+            const d = sfDismissed();
+            d.add(`${from.toLowerCase()}>${to.toLowerCase()}`);
+            try {
+                localStorage.setItem(SF_DISMISS_LS, JSON.stringify([...d]));
+            }
+            catch { /* per device */ }
+            renderFighters();
+            return;
+        }
+        b.setAttribute('disabled', '');
+        void saveNameFix(from, to).then((err) => {
+            if (err) {
+                showToast(err);
+                b.removeAttribute('disabled');
+                return;
+            }
+            showToast(`✓ ${prettyName(from)} now counts as ${prettyName(to)}. Merging the cards…`);
+            _nameSplitSig = '';
+            requestDataReload();
+        });
+    }, true);
+}
 function renderMyPositions() {
     const container = document.getElementById('myPositions');
     const body = document.getElementById('myPositionsBody');
@@ -42107,6 +42587,7 @@ function renderMyPositions() {
 }
 function renderLineMovementSummary() {
     renderMyPositions();
+    renderLineWatch(); // 611: reads the held-leg join renderMyPositions just filled
     const container = document.getElementById('lineMovementSummary');
     const body = document.getElementById('movementSummaryBody');
     const timeEl = document.getElementById('movementSummaryTime');
@@ -46023,6 +46504,7 @@ function initUpdateWatch() {
 const STATUS_PANES = [
     { id: 'radar', el: 'propRadar', label: 'PROP RADAR' }, // 576
     { id: 'slate', el: 'slateStatusBanner', label: 'SLATE' },
+    { id: 'watch', el: 'lineWatch', label: 'LINE WATCH' }, // 611
     { id: 'learn', el: 'learningDiagnosticsWidget', label: 'LEARNING' },
     { id: 'moves', el: 'lineMovementSummary', label: 'LINE MOVERS' },
     { id: 'pos', el: 'myPositions', label: 'MY POSITIONS' },
@@ -46044,6 +46526,8 @@ function statusChipText(id) {
         }
         return { v: `${txt('#mhHitRate')} hit · ${txt('#mhCoverage')} leans`, tone: '' };
     }
+    if (id === 'watch')
+        return lineWatchChip();
     if (id === 'learn') {
         const target = txt('#ldDrilldownTitle .ld-target');
         if (!target)
@@ -46105,6 +46589,8 @@ function openStatusPane(id) {
         setCompareOpen(false); // 577: one sheet at a time
     if (_statusOpen === 'radar')
         renderPropRadar(); // 576: built on open, so a closed radar costs the board nothing
+    if ((_statusOpen === 'watch') !== (_lwNewSince != null))
+        lineWatchPaneOpened(_statusOpen === 'watch'); // 611: opening marks seen
     dock.dataset['open'] = _statusOpen || '';
     drawer.hidden = !_statusOpen;
     if (_statusOpen)
@@ -46364,6 +46850,11 @@ async function collectDueItems() {
     const upd = document.getElementById('updateReadyBtn');
     if (upd && !upd.hidden)
         items.push({ tone: 'due', text: 'New code is downloaded: reload the extension to run it', act: 'RELOAD', run: () => upd.click() });
+    // 611 — a Line Watch alert on a leg you hold, or a fighter whose lines all went.
+    const lw = lineWatchDue();
+    if (lw)
+        items.push({ tone: 'due', text: lw.text, act: 'SHOW', run: () => { if (_statusOpen !== 'watch')
+                openStatusPane('watch'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     try {
         const { finished } = await cardWeekCards();
         if (finished) {
@@ -47152,6 +47643,8 @@ function initAnalyzerCore() {
     restBoardBehindWindows();
     bindAddBet();
     bindNameFixes();
+    bindLineWatch(); // 611
+    bindSameFighterPrompts(); // 611
     initUpdateWatch();
     // GLOW-UP 574 — status strip over the board, What's due light in the top bar.
     initStatusDock();
