@@ -9937,6 +9937,10 @@ html { scroll-behavior: smooth; }
 .overflow-item {
   transition: background 0.12s ease, color 0.12s ease;
 }
+/* 617b: an item a device hides (the laptop-only 🎬 Save card capture on the phone)
+   stays hidden. display: flex above outranked the hidden attribute, so the phone's
+   ⋯ menu showed a button with nothing behind it. */
+.overflow-item[hidden] { display: none !important; }
 .overflow-item:hover {
   background: rgba(248,198,74,0.06);
 }
