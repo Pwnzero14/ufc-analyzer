@@ -974,7 +974,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-clear { order: 7; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-chevron { order: 8; font-size: 11px !important; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray :is(.bps-placed-tally, .bps-warn, .bps-tally-book) {
-    font-size: 9px !important; padding: 3px 6px !important; letter-spacing: .04em !important;
+    font-size: 10px !important; padding: 3px 6px !important; letter-spacing: .04em !important; /* 613: 10px floor */
   }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray :is(.bps-copy-all, .bps-clear) {
     display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px !important; border-radius: 9px !important;
@@ -2611,7 +2611,7 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web .fight-pair .fighter-info .fighter-record { font-size: 10.5px !important; }
   html.is-phone-web .fight-pair .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, .lw-chips, .sf-prompt, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 1 / -1 !important; }
   html.is-phone-web .fight-pair .fighter-info .form-dots { gap: 3px !important; flex-wrap: wrap; }
-  html.is-phone-web .fight-pair .fighter-info .form-dot { width: 16px !important; height: 16px !important; font-size: 9.5px !important; }
+  html.is-phone-web .fight-pair .fighter-info .form-dot { width: 16px !important; height: 16px !important; font-size: 10px !important; } /* 613: 10px floor */
   html.is-phone-web .fight-pair .fighter-info .play-pill {
     min-height: 40px !important; padding: 4px 4px 4px 8px !important; font-size: 11.5px !important; flex-wrap: wrap; row-gap: 0 !important; column-gap: 4px !important; line-height: 1.2;
   }
@@ -2723,7 +2723,7 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   /* merged book lines: the copies leave; the kept cell lists every book */
   html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-dup { display: none !important; }
   html.is-phone-web .line-cell .pf-books { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-bottom: 2px; }
-  html.is-phone-web .line-cell .pf-books > .line-source-tag { font-size: 9.5px !important; padding: 0 3px !important; }
+  html.is-phone-web .line-cell .pf-books > .line-source-tag { font-size: 10px !important; padding: 0 3px !important; } /* 613: 10px floor */
   html.is-phone-web .line-cell.pf-merged .line-platform > .line-source-tag { display: none !important; }
 }
 
@@ -2920,3 +2920,71 @@ html.is-phone-web #phoneAlerts button {
 }
 html.is-phone-web #phoneAlerts button:disabled { opacity: .55; }
 html.is-phone-web #phoneAlerts button.pa-quiet, html.is-phone-web #phoneAlerts .pa-done { color: #c9d4ee; background: transparent; border-color: rgba(255,255,255,.18); }
+
+/* ═══ GLOW-UP 613: the board folds ════════════════════════════════════════════
+   A fight took ~1,400px on the phone, about 1.7 screens. Three folds bring it
+   toward one, all on closed fights (DETAILS still opens everything):
+   1 · MATCHUP + L5 TRENDS become one scan row (tap it to open the block)
+   2 · the projection boxes keep their number and the line gap; the
+       provenance chain (avg → ML → opp → ×) and the range wait for DETAILS
+   3 · a merged book tile puts its books beside the stat, one row instead of two */
+@media (max-width: 700px) {
+  /* 1 · scan row */
+  html.is-phone-web .fight-pair:not(:has(.fighter-row.expanded)) .fight-spine:not(.spine-open) .fight-spine-filled > .spine-section { display: none !important; }
+  html.is-phone-web .fight-pair:not(:has(.fighter-row.expanded)) .fight-spine-filled > .spine-scan { display: flex; }
+  html.is-phone-web .spine-scan {
+    align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; margin: 0;
+    border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03);
+    color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  html.is-phone-web .spine-scan:active { background: rgba(86,195,255,.08); }
+  html.is-phone-web .spine-scan .sc-pairs { flex: 1 1 auto; min-width: 0; display: flex; justify-content: space-around; gap: 4px; }
+  html.is-phone-web .spine-scan .sc-pair { display: inline-flex; align-items: baseline; gap: 3px; font: 600 12.5px/1 'JetBrains Mono', monospace; white-space: nowrap; }
+  html.is-phone-web .spine-scan .sc-pair i { font: 700 10px/1 'JetBrains Mono', monospace; font-style: normal; letter-spacing: .08em; color: #8796b8; }
+  html.is-phone-web .spine-scan .sc-a { color: #5ee5e0; opacity: .75; }
+  html.is-phone-web .spine-scan .sc-b { color: #ffd24a; opacity: .75; }
+  html.is-phone-web .spine-scan .sc-pair .win { opacity: 1; font-weight: 800; }
+  html.is-phone-web .spine-scan .sc-trend { display: inline-flex; flex-direction: column; gap: 2px; font: 700 10px/1 'JetBrains Mono', monospace; }
+  html.is-phone-web .spine-scan .sc-trend b { color: #6a7896; }
+  html.is-phone-web .spine-scan .sc-trend b.up.on { color: var(--green); }
+  html.is-phone-web .spine-scan .sc-trend b.down.on { color: var(--red); }
+  html.is-phone-web .spine-scan .sc-car { flex: none; color: #8796b8; font-size: 11px; transition: transform .15s; }
+  html.is-phone-web .fight-spine.spine-open .spine-scan .sc-car { transform: rotate(180deg); }
+
+  /* 2 · projection boxes: provenance and range wait for DETAILS */
+  html.is-phone-web .fighter-row:not(.expanded) > .fighter-main > .stats-mini .stat-prov,
+  html.is-phone-web .fighter-row:not(.expanded) > .fighter-main > .stats-mini .stat-card-foot { display: none !important; }
+
+  /* 3 · merged book tiles: books on top, then the stat beside its number (SS 61.5) */
+  html.is-phone-web .fight-pair .fighter-main > .platform-lines > .line-cell { padding: 5px 3px 3px !important; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-merged { flex-direction: row !important; flex-wrap: wrap; column-gap: 2px; row-gap: 1px; align-content: center; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-merged { align-items: baseline !important; justify-content: center; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-merged > .pf-books { margin-bottom: 0 !important; gap: 1px !important; flex-basis: 100%; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-merged > .line-value { flex-basis: auto; width: auto !important; }
+}
+
+/* GLOW-UP 613: Best Picks, the pick before the numbers. The readout box reads
+   ▲ TD · 3.5 · UD, so the side, stat and book come before WIN and EV; the
+   chips that said the same thing further down step aside. */
+@media (max-width: 700px) {
+  html.is-phone-web .best-pick-line { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1; }
+  html.is-phone-web .best-pick-line .bp-pick-tag { display: block; font: 800 11px/1 'JetBrains Mono', monospace; letter-spacing: .06em; white-space: nowrap; }
+  html.is-phone-web .best-pick-line .bp-pick-tag.over { color: var(--green); }
+  html.is-phone-web .best-pick-line .bp-pick-tag.under { color: var(--red); }
+  html.is-phone-web .best-pick-line .bp-pick-book { display: block; font: 700 10.5px/1 'JetBrains Mono', monospace; letter-spacing: .08em; color: #a9b6d3; }
+  html.is-phone-web .best-pick-row .best-pick-meta > .best-pick-type,
+  html.is-phone-web .best-pick-row .best-pick-meta > .best-pick-platform { display: none !important; }
+}
+
+/* GLOW-UP 613: type floor and contrast. Measured on the phone's Board and
+   Picks screens: ~470 labels drew under 10px (as small as 8px) and ~160 small
+   labels sat under 4.5:1 contrast, most of them the page's third text colour at
+   3.6:1. Every label is now 10px or more, and that colour reads at about 6:1. */
+html.is-phone-web { --text3: #8391b3; }
+@media (max-width: 700px) {
+  html.is-phone-web :is(.form-dot, .line-source-tag, .fight-spine-weight, .fight-spine-corr, .fight-spine-top-edge,
+    .line-value-empty, .ss-k, .ssk-tier, .ssk-fin, .ssk-lean, .ssk-k, .ssk-pen, .style-matchup-chip.cb-chip) { font-size: 10px !important; }
+  html.is-phone-web :is(.held-tok i, .ssk-label i, .ssk-sub, .ssk-leg i) { font-size: 10px !important; }
+  /* merged book tiles keep books and stat on one row at the new size */
+  html.is-phone-web .line-cell .pf-books > .line-source-tag { padding: 0 2px !important; }
+}

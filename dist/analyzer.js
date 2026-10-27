@@ -14215,7 +14215,13 @@ function renderBestPicks(container, renderSeq = 0) {
                 // nothing reads the readout's text back.
                 const bpLineTxt = line ? String(line) : '—';
                 const bpLineParts = bpLineTxt.match(/^(-?\d+)(\.\d+m?)$/);
-                const bpReadout = bpLineParts ? `${bpLineParts[1]}<small class="bp-dec">${bpLineParts[2]}</small>` : bpLineTxt;
+                const bpReadoutNum = `<span class="bp-num">${bpLineParts ? `${bpLineParts[1]}<small class="bp-dec">${bpLineParts[2]}</small>` : bpLineTxt}</span>`;
+                // GLOW-UP 613 — the pick before the numbers: on the phone the readout box
+                // carries the side, stat and book (▲ TD · 3.5 · UD), so the row reads as a
+                // pick before WIN and EV. The tags are hidden on the laptop (CSS), where
+                // the column and the chips beside the box already say it.
+                const bpBookAbbr = bpBookKey ? (BP_SLATE_BOOK_ABBR[bpBookKey] || '') : '';
+                const bpReadout = `<span class="bp-pick-tag ${typeClass}">${typeClass === 'under' ? '▼' : '▲'} ${bpStatShort || 'FP'}</span>${bpReadoutNum}${bpBookAbbr ? `<span class="bp-pick-book">${bpBookAbbr}</span>` : ''}`;
                 // GLOW-UP 486 — the side chip drops OVER/UNDER on the board (the column,
                 // its colour and the chip's ▲/▼ already say it) and keeps the stat; FP
                 // rows, which had no stat label, now say FP. The word stays in the DOM
@@ -32638,6 +32644,59 @@ function buildFormTicksHtml(f, stat, line, book) {
     const list = pts.map(p => fvlFmt(p.v, s.clock)).join(', ');
     return `<div class="bp-form" title="Last ${pts.length} fights, oldest → newest: ${list} against today's ${s.label} ${fvlFmt(line, s.clock)}. ${overs} went over, ${pts.length - overs} did not. Open the fighter card for the full Form vs line panel.">${ticks}<b>${overs}/${pts.length}</b></div>`;
 }
+// ── GLOW-UP 613 · the scan row ──────────────────────────────────────────────
+// On the phone every fight carried the MATCHUP bars and the L5 TRENDS sparklines
+// open, ~290px of the ~1,400px a fight takes. A closed fight now shows them as
+// one scan row: the three MATCHUP numbers, left fighter's on the left, and each
+// side's rising / falling tally. Tapping it opens the full block for that fight
+// (remembered while the page is open); an open fight (DETAILS) shows it as before.
+// Laptop: the spine's filled block only shows on an open fight, so this never shows.
+const _spineOpen = new Set();
+const spineKey = (a, b) => `${(normalizeName(a.name) || a.name).toLowerCase()}|${(normalizeName(b.name) || b.name).toLowerCase()}`;
+function spineScanHTML(a, b) {
+    const da = a.db, db2 = b.db;
+    const ok = (v) => v != null && Number.isFinite(v);
+    const pair = (va, vb, label, pct, tip) => {
+        if (!ok(va) && !ok(vb))
+            return '';
+        const f = (v) => (!ok(v) ? '—' : pct ? `${Math.round(v * 100)}%` : v.toFixed(1));
+        const wa = ok(va) && ok(vb) && va > vb, wb = ok(va) && ok(vb) && vb > va;
+        return `<span class="sc-pair" title="${spineEscape(tip)}"><b class="sc-a${wa ? ' win' : ''}">${f(va)}</b><i>${label}</i><b class="sc-b${wb ? ' win' : ''}">${f(vb)}</b></span>`;
+    };
+    // Each side's L5 tally, the same fitted-change rule the TRENDS section uses.
+    const tally = (f) => {
+        const hist = spineHistorySorted(f.db).slice(0, 5).reverse();
+        const t = { up: 0, down: 0 };
+        if (hist.length < 2)
+            return t;
+        for (const [k, flat] of [['sigStr', 4], ['fp', 5], ['td', 0.5]]) {
+            const vals = hist.map(h => (k === 'sigStr' ? h.sigStr : k === 'fp' ? h.fp : h.td)).filter((v) => v != null && Number.isFinite(v));
+            if (vals.length < 2)
+                continue;
+            const n = vals.length, mx = (n - 1) / 2, my = vals.reduce((x, v) => x + v, 0) / n;
+            let num = 0, den = 0;
+            vals.forEach((v, i) => { num += (i - mx) * (v - my); den += (i - mx) * (i - mx); });
+            const ch = den ? (num / den) * (n - 1) : 0;
+            if (ch >= flat)
+                t.up++;
+            else if (ch <= -flat)
+                t.down++;
+        }
+        return t;
+    };
+    const ta = tally(a), tb = tally(b);
+    const trend = (t, who) => `<span class="sc-trend" title="${spineEscape(who)}: ${t.up} of SS, FP and TD rising over the last 5 fights, ${t.down} falling"><b class="up${t.up ? ' on' : ''}">▲${t.up}</b><b class="down${t.down ? ' on' : ''}">▼${t.down}</b></span>`;
+    const pairs = [
+        pair(da?.avgSigStr, db2?.avgSigStr, 'SS', false, 'Significant strikes landed per fight'),
+        pair(spineOppAbsorbsSS(da), spineOppAbsorbsSS(db2), 'ABS', false, "Strikes their opponents absorb per fight"),
+        pair(da?.finishRate, db2?.finishRate, 'FIN', true, 'Share of their fights that ended early'),
+    ].join('');
+    if (!pairs)
+        return '';
+    return `<button type="button" class="spine-scan" aria-expanded="false" title="Matchup and last-5 trends. Tap for the full block.">
+    ${trend(ta, displaySurname(a.name))}<span class="sc-pairs">${pairs}</span>${trend(tb, displaySurname(b.name))}<span class="sc-car" aria-hidden="true">▾</span>
+  </button>`;
+}
 // Built once per fight-pair render. Returns '' for placeholder fighters so
 // the spine stays narrow and only the shared-header chips show. CSS hides
 // the wrapper in default state — `.fight-pair:has(.fighter-row.expanded)`
@@ -32647,6 +32706,7 @@ function buildFilledSpineWrapper(a, b) {
         return '';
     return `
     <div class="fight-spine-filled">
+      ${spineScanHTML(a, b)}
       ${spineMatchupHTML(a, b)}
       ${spineCommonOppsHTML(a, b)}
       ${spineL5TrendsHTML(a, b)}
@@ -32737,6 +32797,23 @@ function buildFightSpine(fight) {
     ${topEdgeBlock}
     ${filledBlock}
   `;
+    // 613 — the scan row opens and closes this fight's MATCHUP + TRENDS without
+    // opening head-to-head (the rest of the spine's click).
+    const scan = spine.querySelector('.spine-scan');
+    if (scan && fight.fighterB) {
+        const key = spineKey(fight.fighterA, fight.fighterB);
+        const set = (open) => { spine.classList.toggle('spine-open', open); scan.setAttribute('aria-expanded', String(open)); };
+        set(_spineOpen.has(key));
+        scan.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const open = !_spineOpen.has(key);
+            if (open)
+                _spineOpen.add(key);
+            else
+                _spineOpen.delete(key);
+            set(open);
+        });
+    }
     return spine;
 }
 let _boardUnits = null;

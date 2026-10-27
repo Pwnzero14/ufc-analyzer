@@ -52476,6 +52476,10 @@ html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair 
    colour, so the pill reads as "this fighter's best play" next to a lean cell that
    still names the headline. Text only: the pill keeps its 603 grade, tint and hue. */
 .play-pill-alt { color: var(--gold); font-weight: 700; font-size: 1.25em; line-height: 1; margin-right: 4px; vertical-align: -1px; }
+/* GLOW-UP 613: the spine's scan row is a phone fold; the laptop shows the full block on an open fight */
+.spine-scan { display: none; }
+/* GLOW-UP 613: the readout's pick tags show on the phone only (phone.css) */
+.best-pick-line .bp-pick-tag, .best-pick-line .bp-pick-book { display: none; }
 
 /* ── GLOW-UP 611: Line Watch ─────────────────────────────────────────────────
    A chip in the status strip opens the panel: one row per alert, newest first,
