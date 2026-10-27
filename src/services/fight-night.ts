@@ -40,6 +40,8 @@ export interface FnLeg {
   void?: boolean;
   /** Slips holding this exact leg, and its own money when it is a straight bet. */
   slips: number; stake: number | null; payout: number | null; returned: number | null;
+  /** 614: of those slips, the ones still alive or open (a pending leg only). */
+  openSlips?: number;
   /** The opponent on the bet isn't the one on the card: the original bout fell off. */
   oppChanged?: boolean;
   /** 566: the fight in progress, from the rounds UFCStats has posted (services/live-pace.ts). */
@@ -348,6 +350,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     let p = 1, liveLegs = 0;
     const open = ls.filter(l => l.outcome === 'pending' && !l.void);
     for (const l of open) {
+      l.openSlips = (l.openSlips || 0) + 1;
       const lv = l.live;
       if (lv) liveLegs++;
       // A live read's hit / miss is already the leg's own side.

@@ -335,6 +335,7 @@ export function buildFightNight(raw, now = Date.now()) {
         let p = 1, liveLegs = 0;
         const open = ls.filter(l => l.outcome === 'pending' && !l.void);
         for (const l of open) {
+            l.openSlips = (l.openSlips || 0) + 1;
             const lv = l.live;
             if (lv)
                 liveLegs++;

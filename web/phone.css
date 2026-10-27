@@ -2920,6 +2920,18 @@ html.is-phone-web #phoneAlerts button {
 }
 html.is-phone-web #phoneAlerts button:disabled { opacity: .55; }
 html.is-phone-web #phoneAlerts button.pa-quiet, html.is-phone-web #phoneAlerts .pa-done { color: #c9d4ee; background: transparent; border-color: rgba(255,255,255,.18); }
+/* 614: the Fight night live switch (shown while alerts are on). */
+html.is-phone-web #phoneAlerts .pa-pref { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html.is-phone-web #phoneAlerts .pa-pref[hidden] { display: none; }
+html.is-phone-web #phoneAlerts .pa-pref span { flex: 1; font: 400 13px/1.4 'Space Grotesk', sans-serif; color: #a9b6d3; order: -1; }
+html.is-phone-web #phoneAlerts .pa-pref b { display: block; color: #f4f7ff; font-weight: 600; font-size: 14px; }
+html.is-phone-web #phoneAlerts .pa-pref input {
+  appearance: none; -webkit-appearance: none; flex: none; width: 51px; height: 31px; margin: 0; border-radius: 16px; position: relative;
+  background: rgba(255,255,255,.16); transition: background .2s; cursor: pointer;
+}
+html.is-phone-web #phoneAlerts .pa-pref input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); transition: transform .2s; }
+html.is-phone-web #phoneAlerts .pa-pref input:checked { background: #20df8f; }
+html.is-phone-web #phoneAlerts .pa-pref input:checked::after { transform: translateX(20px); }
 
 /* ═══ GLOW-UP 613: the board folds ════════════════════════════════════════════
    A fight took ~1,400px on the phone, about 1.7 screens. Three folds bring it

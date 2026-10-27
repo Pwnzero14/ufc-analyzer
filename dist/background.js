@@ -2,7 +2,7 @@ import { StorageService, PropArchiveService, } from './services/index.js';
 import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts } from './services/cloud-sync.js';
-import { PHONE_ALERTS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, slipPushes, capPushes } from './services/phone-alerts.js';
+import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
@@ -5407,21 +5407,25 @@ async function alertPhoneForLineWatch(events, lwCard) {
         console.warn('[Phone alerts] Line Watch alerts failed:', e);
     }
 }
-async function alertPhoneForSlips(fn) {
+// 614: fight night, live: the fight up next, legs called on the count, a fight's
+// results, one leg left; with 612's slips cashed or busted in the same batch.
+async function alertPhoneForFightNight(fn) {
     try {
-        const raw = await chrome.storage.local.get([PHONE_ALERTS_KEY]);
-        // Slips keep their own card mark: the tracker's card, not Line Watch's.
-        const prevRaw = raw[PHONE_ALERTS_KEY];
-        const prev = prevRaw && prevRaw.slipCard === fn.key ? (prevRaw.slips ?? null) : null;
-        const { msgs, slips } = slipPushes(fn, prev);
-        if (prev && JSON.stringify(prev) === JSON.stringify(slips))
+        const raw = await chrome.storage.local.get([PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY]);
+        // The fight night marks keep their own card: the tracker's, not Line Watch's.
+        const kept = (raw[PHONE_ALERTS_KEY] || { v: 1, card: '', lw: [] });
+        const { msgs, mark, changed } = fightNightAlerts(fn, kept, { live: liveAlertsOn(raw[PHONE_ALERT_PREFS_KEY]) });
+        if (!changed)
             return;
-        if (msgs.length && !(await sendPhoneAlerts(capPushes(msgs, '/#fight-night'))))
-            return;
-        await chrome.storage.local.set({ [PHONE_ALERTS_KEY]: { ...(prevRaw || { v: 1, card: '', lw: [] }), slipCard: fn.key, slips } });
+        if (msgs.length) {
+            if (!(await sendPhoneAlerts(capPushes(msgs, '/#fight-night'))))
+                return;
+            console.log(`[Phone alerts] fight night: ${msgs.map(m => m.title).join(' · ')}`);
+        }
+        await chrome.storage.local.set({ [PHONE_ALERTS_KEY]: { ...kept, ...mark } });
     }
     catch (e) {
-        console.warn('[Phone alerts] slip alerts failed:', e);
+        console.warn('[Phone alerts] fight night alerts failed:', e);
     }
 }
 // ── GLOW-UP 611 · Line Watch ─────────────────────────────────────────────
@@ -6165,9 +6169,9 @@ async function pushFightNight() {
         }
         if (state?.live)
             await pushLive(state);
-        // 612: a slip that just cashed or busted buzzes the phone.
+        // 612 / 614: the phone hears what changed: slips settled, the fight up next, legs called live.
         if (state)
-            await alertPhoneForSlips(state);
+            await alertPhoneForFightNight(state);
         // 580f: a finished card's recap stays for the weekly study (near misses, best and worst bets).
         if (state?.recap) {
             const prev = ((await chrome.storage.local.get([FIGHT_NIGHT_RECAP_KEY]))[FIGHT_NIGHT_RECAP_KEY] || {});

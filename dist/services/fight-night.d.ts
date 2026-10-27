@@ -24,6 +24,8 @@ export interface FnLeg {
     stake: number | null;
     payout: number | null;
     returned: number | null;
+    /** 614: of those slips, the ones still alive or open (a pending leg only). */
+    openSlips?: number;
     /** The opponent on the bet isn't the one on the card: the original bout fell off. */
     oppChanged?: boolean;
     /** 566: the fight in progress, from the rounds UFCStats has posted (services/live-pace.ts). */

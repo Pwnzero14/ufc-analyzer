@@ -32,6 +32,13 @@ on bets you hold, fights whose lines all got pulled, and slips that cash or bust
 on fight night. Turn them on from **Data › Tools › 🔔 Phone alerts** (on iPhone,
 from the Home Screen app).
 
+GLOW-UP 614 adds fight night as it happens, on each 2-minute live tick: the
+fight up next when you hold a leg on it, a leg the official round count already
+decided (In / Gone), each fight's results, and a slip down to one leg. The
+sheet's **Fight night live** switch turns those off (it syncs to the laptop as
+`phone_alert_prefs_v1`, one of the outbox's setting keys); cashed and busted
+slips keep coming either way.
+
 - **Laptop** (`src/services/phone-alerts.ts`, called from the background after
   each Line Watch pass and each live settle) decides what's worth a buzz and
   posts it to `/api/push/send`.
