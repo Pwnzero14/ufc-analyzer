@@ -52487,7 +52487,8 @@ html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair 
 #lineWatch { --lw-c: 86, 195, 255; }
 #lineWatch .movement-summary-header { cursor: default; flex-wrap: wrap; row-gap: 4px; }
 #lineWatch .movement-summary-mini { white-space: normal; }
-.lw-body { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+/* the drawer scrolls, so the list isn't boxed into the panels' shared 200px body */
+#lineWatchBody { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; max-height: none; overflow: visible; }
 .lw-row {
   --k: 86, 195, 255;
   position: relative; display: grid; gap: 4px; padding: 9px 12px 9px 14px; border-radius: 9px; cursor: pointer;
