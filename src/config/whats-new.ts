@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '609', date: '2026-10-26', title: 'Auto-update no longer gets stuck',
+    text: 'The laptop\'s auto-update skipped every update when any file in the project folder had changed. Claude Code on the laptop changes one of them (.claude/settings.local.json) each time you approve a command, so 608 sat waiting for two and a half hours. Now changed files don\'t stop it: git refuses a pull that would overwrite your changes, so your work stays safe either way, and changed build files are put back because the update rebuilds them. If something you changed really is in the way, npm run auto-update:status names the file. And after a restart, if Chrome isn\'t running, the laptop starts it once (minimized), since the extension runs inside Chrome. Close it yourself later and it stays closed until the next restart.',
+    where: 'The laptop: npm run auto-update:status',
+  },
+  {
     id: '608', date: '2026-10-26', title: 'Each fighter\'s best play on the board',
     text: 'The play pill on each fighter\'s row used to show the headline lean whatever its price, so Petr Yan\'s pill read ▲ FP at -14% while his ▼ TD 2.5 sat at +22% in Best Picks. Now, when another of the fighter\'s own leans prices at least 5 EV points better and above breakeven, the pill shows that one, marked with a gold ★, and its + adds that play to My Slate. The lean cell on the right still shows the headline read, and hovering the ★ pill says which read it replaced and why. The +EV filter on the board counts a fighter with a ★ play. Picks, win % and EV don\'t change.',
     where: 'The board: the play pill next to each fighter\'s name',
