@@ -656,6 +656,7 @@
       + '<button type="button" data-tool="reportCardBtn">📊 Report card</button>'
       + '<button type="button" data-tool="lineShopBtn">🛒 Line shop</button>'
       + '<button type="button" data-tool="addBetBtn">＋ Add bet</button>'
+      + '<button type="button" data-tool="breakdownsBtn">🎙 Breakdowns</button>'
       + '<button type="button" data-tool="alerts">🔔 Phone alerts</button>');
     card.addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-tool]');
@@ -917,7 +918,8 @@
   // kept unless the phone changed that same field. Until the laptop's next
   // snapshot carries them, outbox entries are laid over the snapshot here, so
   // a reload still shows the bet. Posts that fail wait in localStorage.
-  const BET_KEYS = ['parlay_placed_v1', 'best_picks_placed_v1'];
+  // (615) breakdown_links_v1: YouTube breakdown links per card, merged item by item like bets.
+  const BET_KEYS = ['parlay_placed_v1', 'best_picks_placed_v1', 'breakdown_links_v1'];
   // GLOW-UP 556d: the settings the phone's buttons change (a scratched fighter,
   // a Ready-check ACK, a name fix) go through the same outbox as one whole value
   // each; the laptop keeps the newest. Only keys written by a tap belong here: a

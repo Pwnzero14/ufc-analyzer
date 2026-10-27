@@ -44,3 +44,7 @@ auto-update-task.xml
 
 # 594: card-night page captures (saved into the project folder by the extension)
 captures/
+
+# GLOW-UP 615: breakdown transcripts and notes, written beside the project by the
+# extension and by Claude (personal, regenerated each card)
+breakdowns/

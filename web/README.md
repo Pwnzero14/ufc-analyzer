@@ -47,3 +47,13 @@ slips keep coming either way.
   there's nothing to set up. Phones that sign up are kept in KV (`push_subs`).
 - **Phone** (`sw.js`) shows the notification; a tap opens `/#line-watch` or
   `/#fight-night`.
+
+## Breakdowns (GLOW-UP 615)
+
+YouTube breakdown links for the card live in `breakdown_links_v1`
+(`{ [cardKey]: { [videoId]: link } }`). It's one of the outbox's item-merged keys,
+like the bet ledgers, so a link added on the phone joins the laptop's list
+without replacing it. The laptop reads each video's captions, saves the
+transcript under `breakdowns/transcripts/`, and imports `breakdowns/notes.json`
+(written by Claude, see `.claude/skills/ufc-breakdowns`) into
+`breakdown_notes_v1`, which reaches the phone with the snapshot.

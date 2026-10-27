@@ -4,6 +4,7 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdFightFor, bdSignalsFor, bdPickVerdict, bdClock, bdWatchUrl, youtubeId } from './services/breakdowns.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
@@ -14259,7 +14260,7 @@ function renderBestPicks(container, renderSeq = 0) {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -36830,6 +36831,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           ${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
           ${lineWatchChipsHtml(f)}
+          ${breakdownChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
           ${oppProfileHtml}
@@ -40329,6 +40331,7 @@ async function processData(data) {
     snapshotLineHistory();
     // 611 — the background's Line Watch, and any stray card's "same fighter?" ask.
     void loadLineWatch().then(() => toastNewLineWatch()); // the toast waits for a loaded board
+    void loadBreakdowns(); // 615
     void refreshNameSplitPrompts();
     // Re-render AFTER snapshots so the first render the user sees reflects the
     // up-to-date baselines (including any grace-period re-anchors). Without this
@@ -40540,6 +40543,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
         }
         if (msg.type === 'LINE_WATCH')
             void loadLineWatch(); // 611
+        if (msg.type === 'BREAKDOWNS')
+            void loadBreakdowns(); // 615
         if (msg.type === 'ODDS_UPDATED') {
             console.log('[UFC Analyzer] Odds updated:', msg.count);
             requestDataReload();
@@ -45216,6 +45221,237 @@ function bindCardWeekAuto() {
         void _firstDataLoad.then(() => setTimeout(() => void announceCardWeekAuto(), 1500));
     }
 }
+// ── GLOW-UP 615 · BREAKDOWNS ─────────────────────────────────────────────────
+// YouTube breakdowns of the card (services/breakdowns.ts): he pastes links here
+// or on the phone, the laptop saves each video's transcript beside the project,
+// Claude writes notes per fight, and they show up three ways: a 🎙 chip on the
+// fighter's card, a mark on the Best Picks row when the analysts lean the same
+// way or the other way, and this window. Display only: nothing here moves a lean.
+let _bdNotes = {};
+let _bdLinks = {};
+let _bdStatus = {};
+let _bdCard = null;
+let _bdSig = '';
+let _bdFocus = '';
+let _bdFocusShown = false;
+const bdEsc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const bdSurname = (n) => prettyName(String(n || '')).trim().split(/\s+/).slice(-1)[0] || '';
+const bdDoc = () => (_bdCard ? _bdNotes[_bdCard.key] || null : null);
+async function loadBreakdowns() {
+    let raw = {};
+    try {
+        raw = await storageGet([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, 'upcoming_ufc_card']);
+    }
+    catch {
+        return false;
+    }
+    const card = bdCardOf(raw['upcoming_ufc_card']);
+    const notes = (raw[BD_NOTES_KEY] && typeof raw[BD_NOTES_KEY] === 'object' ? raw[BD_NOTES_KEY] : {});
+    const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY]]);
+    if (sig === _bdSig)
+        return false;
+    const notesChanged = JSON.stringify([card?.key, Object.values(notes).map(n => n.at)]) !== JSON.stringify([_bdCard?.key, Object.values(_bdNotes).map(n => n.at)]);
+    _bdSig = sig;
+    _bdCard = card;
+    _bdNotes = notes;
+    _bdLinks = (raw[BD_LINKS_KEY] && typeof raw[BD_LINKS_KEY] === 'object' ? raw[BD_LINKS_KEY] : {});
+    _bdStatus = (raw[BD_STATUS_KEY] && typeof raw[BD_STATUS_KEY] === 'object' ? raw[BD_STATUS_KEY] : {});
+    // The board's chips and the Best Picks marks follow the notes; the window follows everything.
+    if (notesChanged && allFighters.length)
+        renderFighters();
+    if (!document.getElementById('breakdownsModal')?.classList.contains('is-hidden'))
+        paintBreakdowns();
+    return true;
+}
+const bdArrow = (s) => (s.dir === 'over' ? '▲' : s.dir === 'under' ? '▼' : '⇅');
+/** The fighter card's 🎙 chip: who the breakdowns pick in his fight, and his stat signals. */
+function breakdownChipHtml(f) {
+    const doc = bdDoc();
+    const fight = bdFightFor(doc, f.name);
+    if (!fight)
+        return '';
+    const of = fight.of ?? fight.picks.length;
+    // Two Santoses in one fight: the surname alone wouldn't say which.
+    const who = (n) => (bdSurname(fight.f1) === bdSurname(fight.f2) ? prettyName(n) : bdSurname(n)).toUpperCase();
+    const pick = fight.status === 'off' ? 'FIGHT OFF'
+        : fight.consensus ? `${fight.agree ?? of}/${of} ${who(fight.consensus)}`
+            : 'SPLIT PICK';
+    const mine = bdSignalsFor(doc, f.name).filter(s => s.fighter != null).slice(0, 3)
+        .map(s => `<i class="bd-sig bd-${s.dir}">${BD_STAT_LABEL[s.stat]} ${bdArrow(s)}${s.dir !== 'split' && s.of > 1 ? `<sub>${s.n}/${s.of}</sub>` : ''}</i>`).join('');
+    const tip = `${doc?.sources.length || 0} breakdown${doc?.sources.length === 1 ? '' : 's'}: ${fight.picks.map(p => `${p.src.toUpperCase()} ${p.pick || 'no pick'}${p.method ? ` (${p.method})` : ''}`).join(' · ')}. Open the notes for this fight.`;
+    const tone = fight.status === 'off' ? 'off' : fight.consensus ? (bdSurname(fight.consensus) && fnNormName(fight.consensus) === fnNormName(f.name) ? 'mine' : 'theirs') : 'split';
+    return `<div class="bd-chips"><button type="button" class="bd-chip bd-${tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🎙 ${bdEsc(pick)}</button>${mine}</div>`;
+}
+/** A Best Picks row's mark: the breakdowns lean the same way (or the other way) on this pick. */
+function bdPickChipHtml(f, src, dir) {
+    if (dir !== 'over' && dir !== 'under')
+        return '';
+    const v = bdPickVerdict(bdDoc(), f.name, src, dir);
+    if (!v)
+        return '';
+    const label = v.tone === 'split' ? '🎙 ⇅' : v.tone === 'agree' ? `🎙 ✓${v.of > 1 ? ` ${v.n}/${v.of}` : ''}` : `🎙 ✗${v.of > 1 ? ` ${v.n}/${v.of}` : ''}`;
+    const what = v.tone === 'split' ? 'The breakdowns split on this' : v.tone === 'agree' ? `The breakdowns lean ${dir.toUpperCase()} too` : `The breakdowns lean ${v.signal.dir.toUpperCase()}, against this pick`;
+    return `<span class="bd-pick bd-${v.tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(`${what}${v.of > 1 ? ` (${v.n} of ${v.of} sources)` : ''}${v.why ? `: ${v.why}` : ''}. Their reads aren't graded yet, so this doesn't change the pick.`)}">${label}</span>`;
+}
+function bdStatusLine(id) {
+    const st = _bdStatus[id];
+    if (!st)
+        return { cls: 'wait', text: fnIsPhone() ? 'Waiting for the laptop to read it' : 'Waiting to be read', retry: false };
+    if (st.state === 'working')
+        return { cls: 'wait', text: 'Reading the captions…', retry: false };
+    if (st.state === 'saved') {
+        const bits = [st.secs ? bdClock(st.secs) : '', st.captions && /auto/i.test(st.captions) ? 'auto-captions' : st.captions ? 'captions' : '', st.chars ? `${Math.round(st.chars / 1000)}k characters` : ''].filter(Boolean);
+        return { cls: 'ok', text: `Transcript saved${bits.length ? ` · ${bits.join(' · ')}` : ''}`, retry: false };
+    }
+    const left = st.tries < BD_MAX_TRIES;
+    return { cls: 'bad', text: `${st.err || 'Couldn’t read it'}${left ? ' · tries again in a while' : ''}`, retry: !fnIsPhone() };
+}
+function bdFightHtml(f, srcNames) {
+    const of = f.of ?? f.picks.length;
+    const head = f.status === 'off' ? '<span class="bd-cons off">FIGHT OFF</span>'
+        : f.consensus ? `<span class="bd-cons agree">${f.agree ?? of}/${of} PICK ${bdEsc(prettyName(f.consensus).toUpperCase())}</span>`
+            : `<span class="bd-cons split">SPLIT${of > 1 ? ` · ${of} SOURCES` : ''}</span>`;
+    const picks = f.picks.map(p => `<li><span class="bd-src">${bdEsc(srcNames[p.src] || p.src)}</span><span class="bd-pk">${p.pick ? `<b>${bdEsc(prettyName(p.pick))}</b>` : 'no pick'}${p.method ? ` · ${bdEsc(p.method)}` : ''}${p.note ? ` <i>${bdEsc(p.note)}</i>` : ''}</span>${p.conf ? `<span class="bd-conf bd-c-${p.conf}">${p.conf === 'solid' ? 'confident' : p.conf}</span>` : ''}</li>`).join('');
+    const sigs = f.signals.map(sg => `<li class="bd-s bd-${sg.dir}"><span class="bd-sk">${BD_STAT_LABEL[sg.stat]} ${bdArrow(sg)}</span><span class="bd-sw">${sg.fighter ? `<b>${bdEsc(prettyName(sg.fighter))}</b> ` : ''}${bdEsc(sg.why || '')}${sg.dir !== 'split' ? ` <em class="bd-n${sg.n >= 2 && sg.n === sg.of ? ' all' : ''}">${sg.n}/${sg.of}</em>` : ''}</span></li>`).join('');
+    return `<article class="bd-fight${f.status === 'off' ? ' is-off' : ''}" data-bd-f1="${bdEsc(f.f1)}" data-bd-f2="${bdEsc(f.f2)}">
+    <header class="bd-fh"><span class="bd-names">${bdEsc(prettyName(f.f1))} <small>vs</small> ${bdEsc(prettyName(f.f2))}</span>${head}</header>
+    <ul class="bd-picks">${picks}</ul>
+    ${f.read ? `<p class="bd-read">${bdEsc(f.read)}</p>` : ''}
+    ${sigs ? `<ul class="bd-sigs">${sigs}</ul>` : ''}
+    ${f.line ? `<p class="bd-line">${bdEsc(f.line)}</p>` : ''}
+  </article>`;
+}
+function paintBreakdowns() {
+    const sub = document.getElementById('bdSub');
+    const linksEl = document.getElementById('bdLinks');
+    const body = document.getElementById('bdBody');
+    if (!sub || !linksEl || !body)
+        return;
+    const card = _bdCard;
+    const doc = bdDoc();
+    sub.textContent = card ? card.event : 'No upcoming card yet';
+    const links = card ? bdLinksFor(_bdLinks, card.key) : [];
+    linksEl.innerHTML = links.length ? `<ul class="bd-links">${links.map(l => {
+        const st = _bdStatus[l.id];
+        const line = bdStatusLine(l.id);
+        const name = st?.title ? `${bdEsc(st.channel || '')}${st.channel ? ' · ' : ''}${bdEsc(st.title)}` : bdEsc(l.url.replace(/^https?:\/\/(www\.)?/, ''));
+        return `<li class="bd-link"><a href="${bdEsc(bdWatchUrl(l.id))}" target="_blank" rel="noopener">${name}</a><span class="bd-st bd-st-${line.cls}">${bdEsc(line.text)}</span>${line.retry ? `<button type="button" class="bd-retry" data-bd-retry="${bdEsc(l.id)}">RETRY</button>` : ''}<button type="button" class="bd-del" data-bd-del="${bdEsc(l.id)}" title="Remove this breakdown from the card" aria-label="Remove">✕</button></li>`;
+    }).join('')}</ul>` : `<p class="bd-empty">${card ? 'No breakdowns for this card yet. Paste a YouTube link above: a full-card breakdown or a fight preview.' : ''}</p>`;
+    const saved = links.filter(l => _bdStatus[l.id]?.state === 'saved');
+    const inNotes = new Set((doc?.sources || []).map(s => s.video ? youtubeId(s.video) : null).filter(Boolean));
+    const newer = saved.filter(l => !inNotes.has(l.id));
+    const ask = '<b>summarize the breakdowns</b>';
+    let next = '';
+    if (!doc && saved.length)
+        next = `${saved.length} transcript${saved.length === 1 ? '' : 's'} ready. Next: tell Claude to ${ask}, and the notes appear here, on the fighter cards and in Best Picks.`;
+    else if (doc && newer.length)
+        next = `${newer.length} new breakdown${newer.length === 1 ? '' : 's'} since these notes. Tell Claude to ${ask} again to add ${newer.length === 1 ? 'it' : 'them'}.`;
+    const srcNames = Object.fromEntries((doc?.sources || []).map(s => [s.id, s.name]));
+    const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames)).join('') : '';
+    const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.</p>` : '';
+    body.innerHTML = `${next ? `<p class="bd-next">${next}</p>` : ''}${made}${fights}`;
+    // The fight a chip opened stays marked while the window is open; it scrolls into view once.
+    if (_bdFocus) {
+        const key = fnNormName(_bdFocus);
+        const el = [...body.querySelectorAll('.bd-fight')].find(a => fnNormName(a.dataset['bdF1'] || '') === key || fnNormName(a.dataset['bdF2'] || '') === key);
+        if (el) {
+            el.classList.add('bd-focus');
+            if (!_bdFocusShown) {
+                _bdFocusShown = true;
+                requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+            }
+        }
+    }
+}
+async function openBreakdowns(focus = '') {
+    const modal = document.getElementById('breakdownsModal');
+    if (!modal)
+        return;
+    _bdFocus = focus;
+    _bdFocusShown = false;
+    modal.classList.remove('is-hidden');
+    paintBreakdowns();
+    // The laptop checks for new notes and waiting transcripts right away.
+    if (!fnIsPhone())
+        void runtimeSendMessage({ type: 'BD_RUN' });
+    _bdSig = '';
+    await loadBreakdowns();
+    paintBreakdowns();
+}
+async function addBreakdownLink(input) {
+    const id = youtubeId(input);
+    if (!id)
+        return 'That doesn’t look like a YouTube link.';
+    const card = _bdCard;
+    if (!card)
+        return 'There’s no upcoming card to file it under yet.';
+    if (bdLinksFor(_bdLinks, card.key).some(l => l.id === id))
+        return 'That video is already on this card.';
+    const raw = (await storageGet([BD_LINKS_KEY]))[BD_LINKS_KEY];
+    await storageSet({ [BD_LINKS_KEY]: bdAddLink(raw, card.key, { id, url: bdWatchUrl(id), at: Date.now(), by: fnIsPhone() ? 'phone' : 'laptop', event: card.event }) });
+    _bdSig = '';
+    await loadBreakdowns();
+    return fnIsPhone() ? 'Added. The laptop reads it on its next sync, within a few minutes if it’s on.' : 'Added. Reading its captions now (about a minute).';
+}
+function bindBreakdowns() {
+    const modal = document.getElementById('breakdownsModal');
+    if (!modal)
+        return;
+    const close = () => { modal.classList.add('is-hidden'); _bdFocus = ''; };
+    document.getElementById('breakdownsBtn')?.addEventListener('click', () => { void openBreakdowns(); });
+    document.getElementById('bdClose')?.addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal)
+        close(); });
+    const input = document.getElementById('bdUrl');
+    const msg = document.getElementById('bdMsg');
+    const add = async () => {
+        if (!input || !input.value.trim())
+            return;
+        const text = await addBreakdownLink(input.value);
+        if (msg)
+            msg.textContent = text;
+        if (/^Added/.test(text))
+            input.value = '';
+    };
+    document.getElementById('bdAddBtn')?.addEventListener('click', () => { void add(); });
+    input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') {
+        e.preventDefault();
+        void add();
+    } });
+    modal.addEventListener('click', async (e) => {
+        const t = e.target;
+        const del = t.closest('[data-bd-del]')?.dataset['bdDel'];
+        if (del && _bdCard) {
+            const raw = (await storageGet([BD_LINKS_KEY]))[BD_LINKS_KEY];
+            await storageSet({ [BD_LINKS_KEY]: bdRemoveLink(raw, _bdCard.key, del) });
+            _bdSig = '';
+            await loadBreakdowns();
+            return;
+        }
+        const retry = t.closest('[data-bd-retry]')?.dataset['bdRetry'];
+        if (retry) {
+            if (msg)
+                msg.textContent = 'Trying it again…';
+            void runtimeSendMessage({ type: 'BD_RUN', retry });
+        }
+    });
+    // A 🎙 chip on a fighter card or a Best Picks row opens his fight's notes.
+    document.addEventListener('click', (e) => {
+        const el = e.target?.closest('[data-bd-open]');
+        if (!el)
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        void openBreakdowns(el.dataset['bdOpen'] || '');
+    }, true);
+    if (typeof chrome !== 'undefined' && chrome.storage?.onChanged && !fnIsPhone()) {
+        chrome.storage.onChanged.addListener((changes, area) => {
+            if (area === 'local' && (BD_NOTES_KEY in changes || BD_LINKS_KEY in changes || BD_STATUS_KEY in changes))
+                void loadBreakdowns();
+        });
+    }
+    void loadBreakdowns();
+}
 // ── GLOW-UP 556g · What's new ───────────────────────────────────────────────
 // On the first open after an update, the window lists the entries in
 // config/whats-new.ts this device hasn't seen, each with where to find it and an
@@ -47769,6 +48005,7 @@ function initAnalyzerCore() {
     bindAddBet();
     bindNameFixes();
     bindLineWatch(); // 611
+    bindBreakdowns(); // 615
     bindSameFighterPrompts(); // 611
     initUpdateWatch();
     // GLOW-UP 574 — status strip over the board, What's due light in the top bar.
@@ -48183,6 +48420,7 @@ function initAnalyzerCore() {
         ];
         const actions = [
             ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
+            ['breakdownsBtn', '🎙', 'Breakdowns', 'youtube analysts video notes predictions'],
             ['lineShopBtn', '🛒', 'Line Shop', 'odds value compare books'], ['reportCardBtn', '📊', 'Report card', 'event breakdown'],
             ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],
             ['whatsNewBtn', '📝', "What's new", 'updates'], ['reloadLaptopBtn', '↻', 'Reload laptop', 'extension update refresh'], ['exportBtn', '📄', 'Export leans', 'csv'],

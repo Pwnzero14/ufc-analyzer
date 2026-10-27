@@ -37,7 +37,8 @@ const MIN_GAP_MIN = 15;
 const LIVE_BEAT_MIN = 10;
 const PULL_ALARM = 'cloud_sync_pull';
 const PULL_EVERY_MIN = 2;
-const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1']);
+// 615: breakdown_links_v1 (YouTube breakdown links per card) merges item by item like the ledgers.
+const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1', 'breakdown_links_v1']);
 // 614: phone_alert_prefs_v1, the phone alerts sheet's Fight night live switch.
 const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1', 'phone_alert_prefs_v1']);
 const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD']);
