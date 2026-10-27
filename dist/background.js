@@ -12,6 +12,7 @@ import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECAR
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
+import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, lwCardFrom, buildObservations, stepLineWatch, describeLineWatchEvent } from './services/line-watch.js';
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
 const store = { pick6: null, underdog: null, betr: null, prizepicks: null, draftkings_sportsbook: null };
 const BEST_FIGHT_ODDS_URL = 'https://www.bestfightodds.com/';
@@ -5374,8 +5375,47 @@ async function autoScrapeAllPlatforms() {
         await refreshDKDistanceFromApi('auto-scrape');
         await refreshDKTimeOfFinishFromApi('auto-scrape');
         // DK bet-handle fetch is manual-only (Auto-Fetch button) to avoid tab spam
+        // GLOW-UP 611: every book is fresh now, so compare with the last fetch.
+        await runLineWatch();
     }
     return { status: 'done', results, attempts };
+}
+// ── GLOW-UP 611 · Line Watch ─────────────────────────────────────────────
+// After each full fetch: lines a book pulled (or put back), DK prices that flipped
+// + / − or steamed, Underdog's cheaper side swapping, and big line moves. Rules in
+// services/line-watch.ts; the result lives in line_watch_v1, which syncs to the
+// phone. Stops with the line refresh, 10 minutes before the first fight, because
+// from then on the books take lines down as each fight starts.
+async function runLineWatch() {
+    try {
+        const raw = await chrome.storage.local.get([...LINE_WATCH_LINE_KEYS, 'upcoming_ufc_card', LINE_WATCH_KEY, USER_NAME_ALIASES_KEY]);
+        const card = lwCardFrom(raw.upcoming_ufc_card);
+        if (!card)
+            return;
+        const stored = raw.upcoming_ufc_card;
+        const eventTs = stored?.date ? parseEventDateMs(stored.date) : NaN;
+        if (stored && Number.isFinite(eventTs) && Date.now() >= await lineRefreshStopTs(stored, eventTs))
+            return;
+        try {
+            applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]);
+        }
+        catch { /* built-in map only */ }
+        const obs = buildObservations(raw, card);
+        if (!obs.length)
+            return;
+        const { state, fresh } = stepLineWatch(raw[LINE_WATCH_KEY], obs, card, Date.now());
+        await chrome.storage.local.set({ [LINE_WATCH_KEY]: state });
+        if (fresh.length) {
+            console.log(`[UFC Line Watch] ${fresh.length} new: ${fresh.map(describeLineWatchEvent).join(' · ')}`);
+            notifyAnalyzerTabs({ type: 'LINE_WATCH', count: fresh.length });
+        }
+        else {
+            console.log(`[UFC Line Watch] pass ${state.runs}: ${obs.length} lines, nothing new${state.thin.length ? ` (thin feeds skipped: ${state.thin.join(', ')})` : ''}`);
+        }
+    }
+    catch (e) {
+        console.warn('[UFC Line Watch] pass failed:', e);
+    }
 }
 // Map a UFCStats "Weight class" cell string to our internal WeightClass enum.
 // Returns null for catchweight/openweight/unknown — those fall through to `default` calibration.

@@ -369,6 +369,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #slateStatusBanner,
   html.is-phone-web #learningDiagnosticsWidget,
   html.is-phone-web #lineMovementSummary,
+  html.is-phone-web #lineWatch,
   html.is-phone-web #myPositions { margin-left: 16px !important; margin-right: 16px !important; }
   html.is-phone-web #cardContainer { margin-left: 0 !important; margin-right: 0 !important; padding-left: 16px !important; padding-right: 16px !important; }
 
@@ -2316,7 +2317,9 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   }
   html.is-phone-web .fighter-row.expanded > .fighter-main > .row-expand-slot .expand-arrow { transform: rotate(-135deg); margin-top: 4px; }
   /* short identity rows (form, style chip, line-move note) line up with the name; the play and the opponent strip use the full width */
-  html.is-phone-web .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 2; }
+  html.is-phone-web .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, .lw-chips, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 2; }
+  /* 611: the "same fighter?" ask is a question with two buttons, so it takes the full width */
+  html.is-phone-web .fighter-main > .fighter-info > div > .sf-prompt { grid-column: 1 / -1; }
   /* the board starts 12px under the panel rows, like the gaps between them */
   html.is-phone-web:is([data-phone-view="all"], [data-phone-view="over"], [data-phone-view="under"]) #cardContainer { padding-top: 0 !important; }
 
@@ -2606,7 +2609,7 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web .fight-pair .fighter-info .fighter-avatar-flag { font-size: 15px !important; }
   html.is-phone-web .fight-pair .fighter-info .fighter-name { font-size: 15.5px !important; line-height: 1.15 !important; overflow-wrap: normal !important; word-break: normal; }
   html.is-phone-web .fight-pair .fighter-info .fighter-record { font-size: 10.5px !important; }
-  html.is-phone-web .fight-pair .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 1 / -1 !important; }
+  html.is-phone-web .fight-pair .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, .lw-chips, .sf-prompt, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 1 / -1 !important; }
   html.is-phone-web .fight-pair .fighter-info .form-dots { gap: 3px !important; flex-wrap: wrap; }
   html.is-phone-web .fight-pair .fighter-info .form-dot { width: 16px !important; height: 16px !important; font-size: 9.5px !important; }
   html.is-phone-web .fight-pair .fighter-info .play-pill {
