@@ -131,7 +131,7 @@ http.createServer((req, res) => {
     res.end(html);
     return;
   }
-  if (url === '/phone-shim.js' || url === '/phone.css' || url === '/manifest.webmanifest') {
+  if (url === '/phone-shim.js' || url === '/phone.css' || url === '/manifest.webmanifest' || url === '/sw.js') {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(url)] || 'application/json' });
     fs.createReadStream(path.join(ROOT, 'web', url)).pipe(res);
     return;
@@ -147,6 +147,18 @@ http.createServer((req, res) => {
     if (!phoneGz || phoneGz.path !== p) phoneGz = { path: p, buf: zlib.gzipSync(fs.readFileSync(p)) };
     res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
     res.end(phoneGz.buf);
+    return;
+  }
+  // 612: stand-ins for the Worker's push routes. Nothing is sent; /send logs what would go out.
+  if (url.startsWith('/api/push/')) {
+    const reply = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (url === '/api/push/key') { reply({ key: 'BDd3_hVL9fZi9Ybo2UUzA284WG5FZR30_95YeZJsiApwXKpNcF1rRPF3foIiBHXRdJI2Qhumhf6_LFTeZaNndIo' }); return; }
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      if (url === '/api/push/send') console.log('[preview] push would send:', body.slice(0, 400));
+      reply(url === '/api/push/send' ? { ok: true, sent: 1, subs: 1 } : { ok: true, on: true, count: 1 });
+    });
     return;
   }
   if (url === '/api/live' || url === '/api/outbox') {

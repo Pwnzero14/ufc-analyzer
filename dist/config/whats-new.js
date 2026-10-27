@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '612', date: '2026-10-26', title: 'Alerts on your phone',
+        text: 'Your phone can now buzz without the app open. It does that for three things: a Line Watch alert on a bet you hold when it\'s bad news (the line pulled, money moving to the other side, or the line moving past your number), every book pulling a fighter\'s lines (with your bets in that fight named), and a slip cashing or busting on fight night. Turn it on from Data › Tools › 🔔 Phone alerts, or the button at the top of Line Watch. On iPhone it works from the Home Screen app. Tap an alert to open Line Watch or the fight night tracker. The laptop sends them, so it works while the analyzer is closed; Send a test alert checks it end to end.',
+        where: 'Phone: Data › Tools › 🔔 Phone alerts; the top of the LINE WATCH panel',
+    },
+    {
         id: '611', date: '2026-10-26', title: 'Line Watch: pulled lines, flipped odds, big moves',
         text: 'After every line fetch the laptop compares each book with the last fetch and flags what changed: a line a book took down (and when it comes back), every line on a fighter pulled at once (check the fight is still on), DraftKings odds that flipped between + and − at the same number, a big price move on a side, Underdog making one side cheaper, and lines that moved a long way. It lives in the new LINE WATCH chip over the board, with a chip on the fighter\'s card, a pop-up when new alerts arrive, and a What\'s due row when one touches a bet you hold ("Money\'s against you", "You hold TD OVER 1.5 on UD"). It runs whether the analyzer is open or not and reaches the phone with the next sync; it stops 10 minutes before the first fight, when books start pulling lines as fights begin. Also: a stray card that UFCStats spells differently now asks "Same fighter as …?" with a one-tap fix.',
         where: 'The LINE WATCH chip over the board; chips on fighter cards; What\'s due',

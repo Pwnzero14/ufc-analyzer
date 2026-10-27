@@ -24,3 +24,19 @@ and prints the phone address and key. Then reload the extension.
 ## After analyzer updates
 
     npm run phone:deploy
+
+## Phone alerts (GLOW-UP 612)
+
+The phone can get notifications while the analyzer is closed: Line Watch alerts
+on bets you hold, fights whose lines all got pulled, and slips that cash or bust
+on fight night. Turn them on from **Data › Tools › 🔔 Phone alerts** (on iPhone,
+from the Home Screen app).
+
+- **Laptop** (`src/services/phone-alerts.ts`, called from the background after
+  each Line Watch pass and each live settle) decides what's worth a buzz and
+  posts it to `/api/push/send`.
+- **Worker** (`push.js`) sends it with Web Push: VAPID-signed, payload
+  encrypted per RFC 8291. Its key pair is made on first use and kept in KV, so
+  there's nothing to set up. Phones that sign up are kept in KV (`push_subs`).
+- **Phone** (`sw.js`) shows the notification; a tap opens `/#line-watch` or
+  `/#fight-night`.

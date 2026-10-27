@@ -2890,3 +2890,33 @@ html.is-phone-web .cmp-avg.over { color: var(--green); }
 html.is-phone-web .cmp-avg.under { color: var(--red); }
 html.is-phone-web .cmp-hits { font-size: 10px; letter-spacing: -.02em; }
 html.is-phone-web .qv-pin { min-height: 40px; }
+
+/* ── GLOW-UP 612: alerts on this phone ─────────────────────────────────────
+   An iOS sheet over the tab bar, like the Data sheet: what buzzes, the state in
+   plain words (or what's missing: Home Screen, permission), then one action. */
+html.is-phone-web #phoneAlerts {
+  position: fixed; inset: 0; z-index: 9100; display: flex; align-items: flex-end;
+  padding: 0 16px calc(78px + env(safe-area-inset-bottom)); background: rgba(3,5,10,.55);
+}
+html.is-phone-web #phoneAlerts[hidden] { display: none; }
+html.is-phone-web #phoneAlerts .pa-card {
+  width: 100%; display: grid; gap: 12px; padding: 18px 16px 12px; border-radius: 18px;
+  background: rgba(13,18,33,.97); border: 1px solid rgba(86,195,255,.25); box-shadow: 0 12px 40px rgba(0,0,0,.6);
+  -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%);
+  animation: pf-sheet-up .26s cubic-bezier(.2,.8,.2,1);
+}
+html.is-phone-web #phoneAlerts .pa-title { font: 700 18px/1.2 'Space Grotesk', sans-serif; color: #f4f7ff; }
+html.is-phone-web #phoneAlerts .pa-what { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+html.is-phone-web #phoneAlerts .pa-what li { font: 400 14px/1.4 'Space Grotesk', sans-serif; color: #a9b6d3; }
+html.is-phone-web #phoneAlerts .pa-what b { display: block; color: #f4f7ff; font-weight: 600; }
+html.is-phone-web #phoneAlerts .pa-state { font: 500 14px/1.45 'Space Grotesk', sans-serif; color: #f4f7ff; padding: 10px 12px; border-radius: 10px; background: rgba(86,195,255,.07); border: 1px solid rgba(86,195,255,.18); }
+html.is-phone-web #phoneAlerts[data-state="on"] .pa-state { background: rgba(32,223,143,.08); border-color: rgba(32,223,143,.35); }
+html.is-phone-web #phoneAlerts:is([data-state="home"], [data-state="denied"]) .pa-state { background: rgba(248,198,74,.08); border-color: rgba(248,198,74,.4); }
+html.is-phone-web #phoneAlerts .pa-actions { display: grid; gap: 8px; }
+html.is-phone-web #phoneAlerts .pa-actions:empty { display: none; }
+html.is-phone-web #phoneAlerts button {
+  min-height: 48px; border-radius: 12px; font: 700 15px 'Space Grotesk', sans-serif; cursor: pointer;
+  color: #0b1222; background: #f8c64a; border: 1px solid #f8c64a; -webkit-tap-highlight-color: transparent;
+}
+html.is-phone-web #phoneAlerts button:disabled { opacity: .55; }
+html.is-phone-web #phoneAlerts button.pa-quiet, html.is-phone-web #phoneAlerts .pa-done { color: #c9d4ee; background: transparent; border-color: rgba(255,255,255,.18); }

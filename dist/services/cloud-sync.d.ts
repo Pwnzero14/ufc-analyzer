@@ -20,6 +20,17 @@ export declare function applyPhoneOps(all: unknown, ops: PhoneOp[]): Record<stri
 export declare function pushLive(state: {
     at: number;
 }): Promise<void>;
+/**
+ * GLOW-UP 612: hands notifications to the Worker, which sends them to every phone
+ * that turned alerts on (web/push.js). True when the Worker took them (a phone
+ * with alerts off is still a success: there was nobody to send to).
+ */
+export declare function sendPhoneAlerts(messages: Array<{
+    title: string;
+    body: string;
+    tag: string;
+    url: string;
+}>): Promise<boolean>;
 export declare function initCloudSync(): void;
 export {};
 //# sourceMappingURL=cloud-sync.d.ts.map

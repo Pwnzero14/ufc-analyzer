@@ -24,7 +24,8 @@ const copyDir = (from, to) => {
 fs.mkdirSync(path.join(OUT, 'dist'));
 copyDir(path.join(ROOT, 'dist'), path.join(OUT, 'dist'));
 for (const f of ['icon16.png', 'icon48.png', 'icon128.png']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
-for (const f of ['phone-shim.js', 'phone.css', 'manifest.webmanifest']) fs.copyFileSync(path.join(WEB, f), path.join(OUT, f));
+// 612: sw.js shows the phone's alerts; it has to sit at the site's root to cover every page.
+for (const f of ['phone-shim.js', 'phone.css', 'manifest.webmanifest', 'sw.js']) fs.copyFileSync(path.join(WEB, f), path.join(OUT, f));
 
 let html = fs.readFileSync(path.join(ROOT, 'analyzer.html'), 'utf8');
 const head = [

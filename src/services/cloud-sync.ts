@@ -245,6 +245,31 @@ export async function pushLive(state: { at: number }): Promise<void> {
   }
 }
 
+/**
+ * GLOW-UP 612: hands notifications to the Worker, which sends them to every phone
+ * that turned alerts on (web/push.js). True when the Worker took them (a phone
+ * with alerts off is still a success: there was nobody to send to).
+ */
+export async function sendPhoneAlerts(messages: Array<{ title: string; body: string; tag: string; url: string }>): Promise<boolean> {
+  if (!messages.length) return true;
+  const cfg = await loadConfig();
+  if (!cfg) return false;
+  try {
+    const r = await fetch(`${cfg.url}/api/push/send`, {
+      method: 'POST',
+      headers: { 'X-Sync-Key': cfg.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages }),
+    });
+    if (!r.ok) throw new Error(`http ${r.status}`);
+    const res = await r.json().catch(() => ({})) as { sent?: number; subs?: number; errors?: unknown[] };
+    console.log(`[Phone alerts] ${messages.length} alert(s) → ${res.sent ?? 0} sent to ${res.subs ?? 0} phone(s)${res.errors?.length ? ` · errors ${JSON.stringify(res.errors)}` : ''}`);
+    return true;
+  } catch (e) {
+    console.warn('[Phone alerts] send failed:', e instanceof Error ? e.message : String(e));
+    return false;
+  }
+}
+
 export function initCloudSync(): void {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
