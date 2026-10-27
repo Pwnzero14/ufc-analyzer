@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '610', date: '2026-10-26', title: 'One Alencar card',
+        text: 'Underdog lists Talita Alencar as "Ana Talita De Oliviera Alencar", so she showed up twice: on her fight with Piera Rodriguez with her Pick6 line, and again as a separate prelim card with her Underdog lines. Both names now point at Talita Alencar, so it\'s one card with all her lines, and her placed SS over grades the same as before.',
+        where: 'The board (Alencar vs Rodriguez)',
+    },
+    {
         id: '609', date: '2026-10-26', title: 'Auto-update no longer gets stuck',
         text: 'The laptop\'s auto-update skipped every update when any file in the project folder had changed. Claude Code on the laptop changes one of them (.claude/settings.local.json) each time you approve a command, so 608 sat waiting for two and a half hours. Now changed files don\'t stop it: git refuses a pull that would overwrite your changes, so your work stays safe either way, and changed build files are put back because the update rebuilds them. If something you changed really is in the way, npm run auto-update:status names the file. And after a restart, if Chrome isn\'t running, the laptop starts it once (minimized), since the extension runs inside Chrome. Close it yourself later and it stays closed until the next restart.',
         where: 'The laptop: npm run auto-update:status',

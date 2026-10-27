@@ -346,6 +346,13 @@ export const NAME_ALIASES = {
     // Rodriguez". Settle matches on the last word, so his three PrizePicks lines
     // (SS, KD, R1 SS) never graded.
     'Imanol Rodriguez Pillado': 'Imanol Rodriguez',
+    // 2026-10-26 (vs. Piera Rodriguez): Underdog lists her full name "Ana Talita De
+    // Oliviera Alencar" (their spelling); Pick6, UFCStats and the card use "Talita
+    // Alencar". namesMatch bridges the two, but merging the books keys on the exact
+    // normalized name, so she showed as two fighter cards: the paired one with her
+    // Pick6 line, and a phantom PRELIM card carrying her Underdog SS and TD lines.
+    'Ana Talita De Oliviera Alencar': 'Talita Alencar',
+    'Ana Talita De Oliveira Alencar': 'Talita Alencar',
 };
 // GLOW-UP 556b — name fixes saved from the analyzer (✓ SAME FIGHTER on a name
 // split, or ⋯ More > Name fixes) live in storage under this key, in the same
