@@ -20,8 +20,9 @@
 // The notes don't move a lean. Their stat signals are what each analyst's read
 // implies for the props, kept with the card so they can be graded against
 // results before they ever earn a say in the model.
-import { fnNormName } from './fight-night.js';
-import { lwSameFighter } from './line-watch.js';
+import { fnNormName, propTypesFor, archiveResult } from './fight-night.js';
+import { lwSameFighter, lwCardFrom, buildObservations } from './line-watch.js';
+import type { LwBook, LwObs } from './line-watch.js';
 import { cardWeekKey, cardEventName } from './card-week.js';
 import type { StoredCard } from './card-week.js';
 
@@ -294,4 +295,214 @@ export function bdTranscriptFile(id: string, meta: BdMeta, card: { event: string
     '---',
   ];
   return `${lines.join('\n')}\n${body}\n`;
+}
+
+
+// ── GLOW-UP 616 · Breakdown leans ───────────────────────────────────────────
+// A call two or more breakdowns make, with none of them going the other way,
+// becomes a lean of its own, so its record can be kept:
+//   · a stat signal with n ≥ 2 (over or under; a split never counts)
+//   · a winner, when two or more sources picked the same fighter and none the other
+// Before the card each lean is shown against the line posted now. When the line
+// refresh stops (just before the first bell) the background locks the card's
+// leans: the line each will be graded at (Underdog first, then PrizePicks, Pick6,
+// Betr, DK), the model's own read of the same prop and the winner's price. After
+// the card they're graded from the archive like the ledgers, and the record
+// builds across cards: overall, by stat, and when the model read it the other way.
+export const BD_LEANS_KEY = 'breakdown_leans_v1';
+export const BD_LEAN_MIN = 2;
+const BD_KEEP_LEAN_CARDS = 30;
+const LEAN_BOOKS: LwBook[] = ['ud', 'pp', 'p6', 'betr', 'dk'];
+const LEAN_BOOK_LABEL: Record<LwBook, string> = { ud: 'UD', pp: 'PP', p6: 'P6', betr: 'BT', dk: 'DK' };
+
+export interface BdLean {
+  /** fighter|stat (fight time: f1|f2|ft), stable across rebuilds of the notes. */
+  id: string;
+  f1: string; f2: string;
+  /** The fighter the lean is on; null for fight time. */
+  fighter: string | null;
+  /** A stat, or 'ml' for the winner. */
+  stat: BdStat | 'ml';
+  dir: 'over' | 'under';
+  n: number; of: number;
+  why?: string;
+  /** The line it's graded at (null for the winner) and where it came from. */
+  line: number | null; book: string | null;
+  /** The winner's moneyline when locked. */
+  odds?: number | null;
+  /** The model's read of the same prop when locked (the newest lean snapshot). */
+  model?: { lean: 'over' | 'under'; conf: number } | null;
+  result?: 'hit' | 'miss' | 'void';
+  actual?: number | null;
+}
+export interface BdLeanCard {
+  v: 1;
+  card: { event: string; date?: string; key: string };
+  /** Set when the line refresh stopped: from then on nothing changes but the results. */
+  lockedAt: number | null;
+  leans: BdLean[];
+}
+export type BdLeanStore = Record<string, BdLeanCard>;
+
+const ML_STAT = 'ml' as const;
+const bdLeanId = (f: BdFight, fighter: string | null, stat: string): string =>
+  `${fighter ? fnNormName(fighter) : `${fnNormName(f.f1)}|${fnNormName(f.f2)}`}|${stat}`;
+
+/** The leans in a card's notes, without lines yet. */
+export function bdConsensusLeans(doc: BdNotes | null | undefined): BdLean[] {
+  if (!doc) return [];
+  const out: BdLean[] = [];
+  for (const f of doc.fights) {
+    if (f.status === 'off') continue;
+    const of = f.of ?? f.picks.length;
+    // The winner: two or more for one fighter, none for the other.
+    const forA = f.picks.filter(p => p.pick && same(p.pick, f.f1)).length;
+    const forB = f.picks.filter(p => p.pick && same(p.pick, f.f2)).length;
+    const winner = forA >= BD_LEAN_MIN && !forB ? f.f1 : forB >= BD_LEAN_MIN && !forA ? f.f2 : null;
+    if (winner) out.push({ id: bdLeanId(f, winner, ML_STAT), f1: f.f1, f2: f.f2, fighter: winner, stat: ML_STAT, dir: 'over', n: Math.max(forA, forB), of, why: 'picked to win', line: null, book: null });
+    for (const sg of f.signals) {
+      if (sg.dir === 'split' || sg.n < BD_LEAN_MIN) continue;
+      const fighter = sg.stat === 'ft' ? null : sg.fighter;
+      if (sg.stat !== 'ft' && !fighter) continue;
+      out.push({ id: bdLeanId(f, fighter, sg.stat), f1: f.f1, f2: f.f2, fighter, stat: sg.stat, dir: sg.dir, n: sg.n, of: sg.of, why: sg.why, line: null, book: null });
+    }
+  }
+  return out;
+}
+
+type AiSnap = { event?: string; capturedAt?: string; picks?: Array<{ fighter?: string; leans?: Record<string, { lean?: string; conf?: number; line?: number | null }> }> };
+/** The model's read of a fighter's stat in the card's newest lean snapshot. */
+export function bdModelRead(aiSnapshots: unknown, cardKey: string, keyOf: (event: string) => string, fighter: string, stat: string): { lean: 'over' | 'under'; conf: number } | null {
+  const snaps = (Array.isArray(aiSnapshots) ? aiSnapshots : []) as AiSnap[];
+  const snap = snaps.filter(x => x && x.event && keyOf(String(x.event)) === cardKey).sort((a, b) => String(b.capturedAt || '').localeCompare(String(a.capturedAt || '')))[0];
+  const p = snap?.picks?.find(x => x.fighter && same(x.fighter, fighter));
+  const l = p?.leans?.[stat];
+  return l && (l.lean === 'over' || l.lean === 'under') ? { lean: l.lean, conf: Math.round(Number(l.conf) || 0) } : null;
+}
+
+/** The card's leans with the line each would be graded at now (and, when locking, the model's read and the price). */
+export function bdLeansWithLines(doc: BdNotes | null | undefined, raw: Record<string, unknown>, opts: { keyOf?: (event: string) => string; withModel?: boolean } = {}): BdLean[] {
+  const leans = bdConsensusLeans(doc);
+  if (!leans.length) return leans;
+  const lwCard = lwCardFrom(raw['upcoming_ufc_card']);
+  const obs: LwObs[] = lwCard ? buildObservations(raw, lwCard) : [];
+  const ml = (raw['fight_odds_moneyline'] || {}) as Record<string, number>;
+  const lineFor = (fighters: string[], stat: string): { line: number; book: string } | null => {
+    for (const b of LEAN_BOOKS) {
+      const o = obs.find(x => x.b === b && x.s === stat && fighters.some(n => same(x.name, n) || x.f === fnNormName(n)));
+      if (o) return { line: o.line, book: LEAN_BOOK_LABEL[b] };
+    }
+    return null;
+  };
+  for (const l of leans) {
+    if (l.stat === ML_STAT) {
+      const key = Object.keys(ml).find(k => same(k, l.fighter || ''));
+      l.odds = key != null && Number.isFinite(Number(ml[key])) ? Number(ml[key]) : null;
+    } else {
+      const at = lineFor(l.fighter ? [l.fighter] : [l.f1, l.f2], l.stat);
+      l.line = at?.line ?? null;
+      l.book = at?.book ?? null;
+    }
+    if (opts.withModel && opts.keyOf && doc && l.stat !== ML_STAT) {
+      const who = l.fighter ? [l.fighter] : [l.f1, l.f2];
+      l.model = who.map(n => bdModelRead(raw['ai_lean_snapshots_v1'], doc.card.key, opts.keyOf!, n, l.stat)).find(Boolean) || null;
+    }
+  }
+  return leans;
+}
+
+/** Locks a card's leans (once). Returns the next store, or null when nothing changed. */
+export function bdLockLeans(store: unknown, doc: BdNotes, leans: BdLean[], now: number): BdLeanStore | null {
+  const cur = (store && typeof store === 'object' ? store : {}) as BdLeanStore;
+  if (cur[doc.card.key]?.lockedAt) return null;
+  const next: BdLeanStore = { ...cur, [doc.card.key]: { v: 1, card: { ...doc.card }, lockedAt: now, leans } };
+  const keep = Object.entries(next).sort((a, b) => (b[1].lockedAt || 0) - (a[1].lockedAt || 0)).slice(0, BD_KEEP_LEAN_CARDS);
+  return Object.fromEntries(keep);
+}
+
+type ArchiveRow = { event?: string; fighter?: string; propType?: string; result?: number | null; date?: string };
+/** Grades the locked leans from the archive (settled rows of the card). Null when nothing changed. */
+export function bdGradeLeans(store: unknown, archive: unknown, keyOf: (event: string) => string, now = Date.now()): BdLeanStore | null {
+  const cur = (store && typeof store === 'object' ? store : {}) as BdLeanStore;
+  const open = Object.values(cur).filter(c => c.lockedAt && c.leans.some(l => !l.result));
+  if (!open.length) return null;
+  const rows = Array.isArray(archive) ? archive as ArchiveRow[] : [];
+  const keys = new Set(open.map(c => c.card.key));
+  // card key → fighter → prop type → the first settled value (archive order, like the ledgers)
+  const idx = new Map<string, Map<string, Map<string, number>>>();
+  for (const r of rows) {
+    const k = keyOf(String(r?.event || ''));
+    if (!keys.has(k) || r.result == null || !Number.isFinite(Number(r.result))) continue;
+    const at = Date.parse(String(r.date || ''));
+    if (Number.isFinite(at) && at > now) continue;
+    const who = fnNormName(r.fighter);
+    if (!who) continue;
+    const byWho = idx.get(k) || new Map<string, Map<string, number>>();
+    idx.set(k, byWho);
+    const vals = byWho.get(who) || new Map<string, number>();
+    byWho.set(who, vals);
+    const pt = String(r.propType);
+    if (!vals.has(pt)) vals.set(pt, archiveResult(pt, Number(r.result)));
+  }
+  const valsFor = (k: string, name: string): Map<string, number> | null => {
+    const byWho = idx.get(k);
+    if (!byWho) return null;
+    const who = fnNormName(name);
+    if (byWho.has(who)) return byWho.get(who)!;
+    for (const [w, v] of byWho) if (lwSameFighter(w, who)) return v;
+    return null;
+  };
+  let changed = false;
+  const next: BdLeanStore = { ...cur };
+  for (const c of open) {
+    const k = c.card.key;
+    const leans = c.leans.map((l): BdLean => {
+      if (l.result) return l;
+      // Nothing until the fight has a result row.
+      if (!valsFor(k, l.f1) && !valsFor(k, l.f2)) return l;
+      if (l.stat === ML_STAT) {
+        const win = valsFor(k, l.fighter || '')?.get('WIN');
+        if (win == null) return l;
+        changed = true;
+        return { ...l, result: win === 0.5 ? 'void' : win === 1 ? 'hit' : 'miss', actual: null };
+      }
+      let actual: number | null = null;
+      for (const n of l.fighter ? [l.fighter] : [l.f1, l.f2]) {
+        const vals = valsFor(k, n);
+        for (const pt of propTypesFor(l.stat, l.book === 'PP' ? 'prizepicks' : null)) { const v = vals?.get(pt); if (v != null) { actual = v; break; } }
+        if (actual != null) break;
+      }
+      if (actual == null) {
+        // The fight is graded but the archive never got this stat: after two days, call it no result.
+        if (c.lockedAt && now - c.lockedAt > 48 * 3_600_000) { changed = true; return { ...l, result: 'void', actual: null }; }
+        return l;
+      }
+      changed = true;
+      // No line to grade at, or exactly on it: no result.
+      if (l.line == null || actual === l.line) return { ...l, result: 'void', actual };
+      return { ...l, result: (l.dir === 'over' ? actual > l.line : actual < l.line) ? 'hit' : 'miss', actual };
+    });
+    next[k] = { ...c, leans };
+  }
+  return changed ? next : null;
+}
+
+export interface BdRecord { hits: number; misses: number; cards: number; byStat: Record<string, [number, number]>; modelAgree: [number, number]; modelAgainst: [number, number]; unanimous: [number, number] }
+/** The graded leans' record across cards. */
+export function bdLeanRecord(store: unknown): BdRecord {
+  const rec: BdRecord = { hits: 0, misses: 0, cards: 0, byStat: {}, modelAgree: [0, 0], modelAgainst: [0, 0], unanimous: [0, 0] };
+  for (const c of Object.values((store && typeof store === 'object' ? store : {}) as BdLeanStore)) {
+    const graded = c.leans.filter(l => l.result === 'hit' || l.result === 'miss');
+    if (!graded.length) continue;
+    rec.cards++;
+    for (const l of graded) {
+      const h = l.result === 'hit' ? 0 : 1;
+      if (h === 0) rec.hits++; else rec.misses++;
+      const st = l.stat === 'ml' ? 'WIN' : BD_STAT_LABEL[l.stat];
+      (rec.byStat[st] ||= [0, 0])[h]++;
+      if (l.model) (l.model.lean === l.dir ? rec.modelAgree : rec.modelAgainst)[h]++;
+      if (l.n === l.of) rec.unanimous[h]++;
+    }
+  }
+  return rec;
 }

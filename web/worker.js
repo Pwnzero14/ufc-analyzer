@@ -35,6 +35,7 @@
 //   POST /api/push/unsubscribe  {endpoint}                                     (phone)
 //   GET  /api/push/status?endpoint=   is this phone signed up                  (phone)
 //   POST /api/push/send         {messages: [{title, body, tag, url}], only?}   (laptop; the phone's test)
+// GLOW-UP 616: GET/PUT /api/bd    breakdown notes, status and leans (laptop puts, phone gets)
 
 import { vapidKeys, sendPush } from './push.js';
 
@@ -111,6 +112,25 @@ export default {
           box.push({ oid: e.oid, ts: Date.now(), key: e.key, ops: e.ops });
           await kv.put('outbox', JSON.stringify(box.slice(-OUTBOX_MAX)));
         }
+        return json({ ok: true });
+      }
+    }
+
+    // GLOW-UP 616: breakdown notes, transcript status and leans, sent by the laptop
+    // as soon as they change, so the phone shows them without waiting for the
+    // next full snapshot (those are kept 15 minutes apart for KV's write limit).
+    if (url.pathname === '/api/bd') {
+      if (req.method === 'GET') {
+        const bd = await kv.get('bd', 'json');
+        return bd ? json(bd) : json({ error: 'nothing yet' }, 404);
+      }
+      if (req.method === 'PUT') {
+        const text = await req.text();
+        if (text.length > 512 * 1024) return json({ error: 'too big' }, 413);
+        let bd = null;
+        try { bd = JSON.parse(text); } catch { /* checked below */ }
+        if (!bd || typeof bd !== 'object' || bd.v !== 1) return json({ error: 'bad breakdowns' }, 400);
+        await kv.put('bd', text);
         return json({ ok: true });
       }
     }

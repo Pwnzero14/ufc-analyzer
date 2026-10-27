@@ -4,7 +4,7 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdFightFor, bdSignalsFor, bdPickVerdict, bdClock, bdWatchUrl, youtubeId } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdFightFor, bdSignalsFor, bdPickVerdict, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
@@ -13,7 +13,7 @@ import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
 import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
-import { LINE_WATCH_KEY, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
+import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
@@ -45234,23 +45234,35 @@ let _bdCard = null;
 let _bdSig = '';
 let _bdFocus = '';
 let _bdFocusShown = false;
+// 616 — the card's breakdown leans: locked ones once the line refresh stops, else live at today's lines.
+let _bdLeanStore = {};
+let _bdLeans = [];
+let _bdLeansLocked = null;
 const bdEsc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const bdSurname = (n) => prettyName(String(n || '')).trim().split(/\s+/).slice(-1)[0] || '';
 const bdDoc = () => (_bdCard ? _bdNotes[_bdCard.key] || null : null);
 async function loadBreakdowns() {
     let raw = {};
     try {
-        raw = await storageGet([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, 'upcoming_ufc_card']);
+        raw = await storageGet([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, BD_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
     }
     catch {
         return false;
     }
     const card = bdCardOf(raw['upcoming_ufc_card']);
     const notes = (raw[BD_NOTES_KEY] && typeof raw[BD_NOTES_KEY] === 'object' ? raw[BD_NOTES_KEY] : {});
-    const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY]]);
+    // 616: the leans, locked or at the lines posted now.
+    const leanStore = (raw[BD_LEANS_KEY] && typeof raw[BD_LEANS_KEY] === 'object' ? raw[BD_LEANS_KEY] : {});
+    const locked = card ? leanStore[card.key] : undefined;
+    const doc = card ? notes[card.key] : undefined;
+    const leans = locked?.lockedAt ? locked.leans : bdLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
+    const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], leans, Object.keys(leanStore).length]);
     if (sig === _bdSig)
         return false;
-    const notesChanged = JSON.stringify([card?.key, Object.values(notes).map(n => n.at)]) !== JSON.stringify([_bdCard?.key, Object.values(_bdNotes).map(n => n.at)]);
+    const notesChanged = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), leans]) !== JSON.stringify([_bdCard?.key, Object.values(_bdNotes).map(n => n.at), _bdLeans]);
+    _bdLeanStore = leanStore;
+    _bdLeans = leans;
+    _bdLeansLocked = locked?.lockedAt ?? null;
     _bdSig = sig;
     _bdCard = card;
     _bdNotes = notes;
@@ -45276,11 +45288,56 @@ function breakdownChipHtml(f) {
     const pick = fight.status === 'off' ? 'FIGHT OFF'
         : fight.consensus ? `${fight.agree ?? of}/${of} ${who(fight.consensus)}`
             : 'SPLIT PICK';
-    const mine = bdSignalsFor(doc, f.name).filter(s => s.fighter != null).slice(0, 3)
+    // 616: calls two or more breakdowns agree on are leans (gold, with the line); the rest stay small.
+    const leans = bdLeansForFighter(f.name);
+    const leanKeys = new Set(leans.map(l => `${l.fighter ? fnNormName(l.fighter) : 'fight'}|${l.stat}`));
+    const leanHtml = leans.map(l => bdLeanChipHtml(l, f.name)).join('');
+    const mine = bdSignalsFor(doc, f.name).filter(s => s.fighter != null && !leanKeys.has(`${fnNormName(s.fighter)}|${s.stat}`)).slice(0, 3)
         .map(s => `<i class="bd-sig bd-${s.dir}">${BD_STAT_LABEL[s.stat]} ${bdArrow(s)}${s.dir !== 'split' && s.of > 1 ? `<sub>${s.n}/${s.of}</sub>` : ''}</i>`).join('');
     const tip = `${doc?.sources.length || 0} breakdown${doc?.sources.length === 1 ? '' : 's'}: ${fight.picks.map(p => `${p.src.toUpperCase()} ${p.pick || 'no pick'}${p.method ? ` (${p.method})` : ''}`).join(' · ')}. Open the notes for this fight.`;
     const tone = fight.status === 'off' ? 'off' : fight.consensus ? (bdSurname(fight.consensus) && fnNormName(fight.consensus) === fnNormName(f.name) ? 'mine' : 'theirs') : 'split';
-    return `<div class="bd-chips"><button type="button" class="bd-chip bd-${tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🎙 ${bdEsc(pick)}</button>${mine}</div>`;
+    return `<div class="bd-chips"><button type="button" class="bd-chip bd-${tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🎙 ${bdEsc(pick)}</button>${leanHtml}${mine}</div>`;
+}
+/** 616: the card's leans on this fighter, his winner lean, and his fight's time. */
+function bdLeansForFighter(name) {
+    const key = fnNormName(name);
+    const sameName = (n) => !!n && (fnNormName(n) === key || lwSameFighter(fnNormName(n), key));
+    return _bdLeans.filter(l => l.fighter ? sameName(l.fighter) : sameName(l.f1) || sameName(l.f2));
+}
+const bdLeanBet = (l) => l.stat === 'ml'
+    ? `WIN${l.odds != null ? ` ${l.odds > 0 ? '+' : '−'}${Math.abs(l.odds)}` : ''}`
+    : `${BD_STAT_LABEL[l.stat]} ${l.dir === 'over' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}`;
+const bdLeanResult = (l) => l.result === 'hit' ? '✓' : l.result === 'miss' ? '✗' : l.result === 'void' ? '–' : '';
+function bdLeanChipHtml(l, name) {
+    const res = bdLeanResult(l);
+    const tip = `Breakdown lean: ${l.n} of ${l.of} breakdowns ${l.stat === 'ml' ? `pick ${l.fighter} to win` : `lean ${l.dir.toUpperCase()}${l.fighter ? ` on ${l.fighter}` : ' on the fight time'}`}${l.line != null ? ` (${l.book} ${l.line})` : ''}${l.why ? `: ${l.why}` : ''}.${l.model ? ` The model reads ${l.model.lean.toUpperCase()} (${l.model.conf}%).` : ''} Tracked for the breakdown record; it doesn't change the model.`;
+    return `<button type="button" class="bd-lean bd-lr-${l.result || 'open'}" data-bd-open="${bdEsc(name)}" title="${bdEsc(tip)}">🎙 LEAN ${bdEsc(bdLeanBet(l))}${res ? ` <b>${res}</b>` : ''}</button>`;
+}
+/** 616: the window's leans list and the record across cards. */
+function bdLeansHtml() {
+    const leans = _bdLeans;
+    const rec = bdLeanRecord(_bdLeanStore);
+    const pct = (h, m) => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
+    const wl = (x) => `${x[0]}–${x[1]}${pct(x[0], x[1])}`;
+    const graded = leans.filter(l => l.result === 'hit' || l.result === 'miss');
+    const hits = graded.filter(l => l.result === 'hit').length;
+    const state = !leans.length ? '' : graded.length ? `This card: ${hits}–${graded.length - hits}` : _bdLeansLocked
+        ? `Locked ${new Date(_bdLeansLocked).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })} at these lines`
+        : 'At the lines posted now. They lock when the line refresh stops before the first fight.';
+    const rows = leans.map(l => {
+        const who = l.fighter ? prettyName(l.fighter) : `${bdSurname(l.f1)} vs ${bdSurname(l.f2)}`;
+        const model = l.stat === 'ml' ? '' : l.model
+            ? `<span class="bd-lm ${l.model.lean === l.dir ? 'agree' : 'against'}">model ${l.model.lean === l.dir ? 'agrees' : l.model.lean.toUpperCase()} ${l.model.conf}%</span>` : '<span class="bd-lm">model —</span>';
+        const res = l.result === 'hit' || l.result === 'miss' ? `<span class="bd-lr ${l.result}">${bdLeanResult(l)}${l.actual != null ? ` ${Math.round(l.actual * 10) / 10}` : ''}</span>`
+            : l.result === 'void' ? '<span class="bd-lr void">no result</span>' : '';
+        return `<li class="bd-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span><span class="bd-ln">${l.n}/${l.of}</span>${model}${res}</li>`;
+    }).join('');
+    const total = rec.hits + rec.misses;
+    const by = Object.entries(rec.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
+    const record = total
+        ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${pct(rec.hits, rec.misses)}</b> · every source agreeing ${wl(rec.unanimous)} · model agreed ${wl(rec.modelAgree)} · model read it the other way ${wl(rec.modelAgainst)}${by ? ` · ${by}` : ''}</p>`
+        : '<p class="bd-rec">No graded leans yet. The record starts after this card.</p>';
+    return `<section class="bd-leans"><div class="bd-lh"><span>🎙 BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}${record}</section>`;
 }
 /** A Best Picks row's mark: the breakdowns lean the same way (or the other way) on this pick. */
 function bdPickChipHtml(f, src, dir) {
@@ -45345,11 +45402,11 @@ function paintBreakdowns() {
     if (!doc && saved.length)
         next = `${saved.length} transcript${saved.length === 1 ? '' : 's'} ready. Next: tell Claude to ${ask}, and the notes appear here, on the fighter cards and in Best Picks.`;
     else if (doc && newer.length)
-        next = `${newer.length} new breakdown${newer.length === 1 ? '' : 's'} since these notes. Tell Claude to ${ask} again to add ${newer.length === 1 ? 'it' : 'them'}.`;
+        next = `${newer.length} new breakdown${newer.length === 1 ? '' : 's'} since these notes. Tell Claude to ${ask} again to add ${newer.length === 1 ? 'it' : 'them'}${fnIsPhone() ? ' (if you already did, the new notes reach the phone with the laptop\u2019s next sync, within about 15 minutes)' : ''}.`;
     const srcNames = Object.fromEntries((doc?.sources || []).map(s => [s.id, s.name]));
     const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames)).join('') : '';
     const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.</p>` : '';
-    body.innerHTML = `${next ? `<p class="bd-next">${next}</p>` : ''}${made}${fights}`;
+    body.innerHTML = `${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${made}${fights}`;
     // The fight a chip opened stays marked while the window is open; it scrolls into view once.
     if (_bdFocus) {
         const key = fnNormName(_bdFocus);
@@ -45371,9 +45428,12 @@ async function openBreakdowns(focus = '') {
     _bdFocusShown = false;
     modal.classList.remove('is-hidden');
     paintBreakdowns();
-    // The laptop checks for new notes and waiting transcripts right away.
+    // The laptop checks for new notes and waiting transcripts right away; the phone
+    // asks for what the laptop last sent (616).
     if (!fnIsPhone())
         void runtimeSendMessage({ type: 'BD_RUN' });
+    else
+        await phoneHooks()?.freshBreakdowns?.().catch(() => false);
     _bdSig = '';
     await loadBreakdowns();
     paintBreakdowns();
@@ -45451,6 +45511,16 @@ function bindBreakdowns() {
         });
     }
     void loadBreakdowns();
+    // 616: the phone picks up the laptop's latest breakdowns on open and whenever it comes back to the front.
+    const fresh = () => { void phoneHooks()?.freshBreakdowns?.().then((changed) => { if (changed) {
+        _bdSig = '';
+        void loadBreakdowns();
+    } }).catch(() => { }); };
+    if (fnIsPhone()) {
+        fresh();
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible')
+            fresh(); });
+    }
 }
 // ── GLOW-UP 556g · What's new ───────────────────────────────────────────────
 // On the first open after an update, the window lists the entries in

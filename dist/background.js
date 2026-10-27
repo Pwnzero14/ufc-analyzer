@@ -1,9 +1,10 @@
 import { StorageService, PropArchiveService, } from './services/index.js';
 import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
-import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts } from './services/cloud-sync.js';
+import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns } from './services/cloud-sync.js';
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
+import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans } from './services/breakdowns.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
@@ -12,7 +13,7 @@ import { capturePage } from './services/card-night-capture.js';
 import { syncRoundTotalsArchive, watchRoundTotals } from './services/round-totals-archive.js';
 import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECARDS_CARD_NIGHT_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
-import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
+import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, lwCardFrom, buildObservations, stepLineWatch, describeLineWatchEvent } from './services/line-watch.js';
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
@@ -6595,6 +6596,7 @@ async function bdSetStatus(id, patch) {
     const keep = Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 60);
     await chrome.storage.local.set({ [BD_STATUS_KEY]: Object.fromEntries(keep) });
     notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+    bdPhoneSoon();
 }
 async function bdCapture(cardKey, link, card) {
     const prev = ((await chrome.storage.local.get([BD_STATUS_KEY]))[BD_STATUS_KEY] || {});
@@ -6668,6 +6670,7 @@ async function bdImportNotes() {
     await chrome.storage.local.set({ [BD_NOTES_KEY]: notes, ...(links ? { [BD_LINKS_KEY]: links } : {}) });
     console.log(`[Breakdowns] notes for ${doc.card.event}: ${doc.fights.length} fights from ${doc.sources.length} breakdowns`);
     notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+    bdPhoneSoon();
     return true;
 }
 async function runBreakdowns(why) {
@@ -6684,6 +6687,8 @@ async function runBreakdowns(why) {
         // One at a time, a few per pass: each holds a tab open for up to a few minutes.
         for (const d of due.slice(0, 4))
             await bdCapture(d.card, d.link, card);
+        await bdLeansPass(); // 616
+        bdPhoneSoon(); // 616: a no-op unless something changed since the last send
     }
     catch (e) {
         console.warn('[Breakdowns] pass failed:', e);
@@ -6691,6 +6696,76 @@ async function runBreakdowns(why) {
     finally {
         _bdBusy = false;
     }
+}
+// ── GLOW-UP 616 · Breakdown leans: locked when the line refresh stops, then graded ──
+// Calls two or more breakdowns agree on (services/breakdowns.ts) are locked at the
+// line each would be graded at, with the model's read beside it, once the card's
+// line refresh stops (just before the first bell). After the card, the settled
+// archive grades them; breakdown_leans_v1 keeps 30 cards for the record.
+let _bdGradedAt = 0;
+async function bdLeansPass() {
+    const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
+    const card = bdCardOf(raw.upcoming_ufc_card);
+    const doc = card ? (raw[BD_NOTES_KEY] || {})[card.key] : undefined;
+    const stored = raw.upcoming_ufc_card;
+    const eventTs = stored?.date ? parseEventDateMs(stored.date) : NaN;
+    let store = raw[BD_LEANS_KEY];
+    let wrote = false;
+    if (doc && stored && Number.isFinite(eventTs) && Date.now() >= await lineRefreshStopTs(stored, eventTs)) {
+        const leans = bdLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
+        const next = bdLockLeans(store, doc, leans, Date.now());
+        if (next) {
+            store = next;
+            wrote = true;
+            console.log(`[Breakdowns] locked ${leans.length} breakdown lean(s) for ${doc.card.event}`);
+        }
+    }
+    // The archive is big: read it only while a locked card still has leans to grade,
+    // and at most every 15 minutes (the settle that fills it runs every 5 on fight night).
+    if (store && Date.now() - _bdGradedAt > 15 * 60000 && Object.values(store).some(c => c.lockedAt && c.leans.some(l => !l.result))) {
+        _bdGradedAt = Date.now();
+        const arc = (await chrome.storage.local.get(['prop_archive_v1'])).prop_archive_v1;
+        const graded = bdGradeLeans(store, arc, cardWeekKey);
+        if (graded) {
+            store = graded;
+            wrote = true;
+        }
+    }
+    if (wrote && store) {
+        await chrome.storage.local.set({ [BD_LEANS_KEY]: store });
+        notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+        bdPhoneSoon();
+    }
+}
+// 616: anything the Breakdowns window shows goes to the phone within ~20 seconds
+// of changing (Worker /api/bd), instead of with the next snapshot.
+let _bdPhoneTimer = null;
+function bdPhoneSoon() {
+    if (_bdPhoneTimer)
+        clearTimeout(_bdPhoneTimer);
+    _bdPhoneTimer = setTimeout(() => {
+        _bdPhoneTimer = null;
+        void (async () => {
+            const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_STATUS_KEY, BD_LEANS_KEY]);
+            const body = { notes: raw[BD_NOTES_KEY] || {}, status: raw[BD_STATUS_KEY] || {}, leans: raw[BD_LEANS_KEY] || {} };
+            // Only what changed since the last send this browser session (session storage,
+            // so the mark itself never syncs and a restart sends once).
+            const text = JSON.stringify(body);
+            let h = 5381;
+            for (let i = 0; i < text.length; i++)
+                h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+            const sig = `${text.length}:${h}`;
+            const sess = chrome.storage.session;
+            const was = sess ? (await sess.get(['bd_phone_sig']))['bd_phone_sig'] : null;
+            if (sig === was)
+                return;
+            if (await pushBreakdowns({ v: 1, at: Date.now(), ...body })) {
+                if (sess)
+                    await sess.set({ bd_phone_sig: sig });
+                console.log('[Breakdowns] sent to the phone');
+            }
+        })();
+    }, 20000);
 }
 const bdSoon = (why, ms = 2000) => {
     if (_bdTimer)
@@ -6703,9 +6778,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === BD_ALARM)
     void runBreakdowns('timer'); });
+// 616: every 2 minutes, so notes Claude writes reach the app quickly (a pass with
+// nothing new is a local file read and one storage read).
 chrome.alarms.get(BD_ALARM).then((a) => {
-    if (!a)
-        chrome.alarms.create(BD_ALARM, { delayInMinutes: 1, periodInMinutes: 10 });
+    if (!a || a.periodInMinutes !== 2)
+        chrome.alarms.create(BD_ALARM, { delayInMinutes: 1, periodInMinutes: 2 });
 }).catch(() => { });
 // ── GLOW-UP 556c · ↻ UPDATE READY ───────────────────────────────────────────
 // `npm run update` writes update-stamp.json (gitignored) after it pulls. The

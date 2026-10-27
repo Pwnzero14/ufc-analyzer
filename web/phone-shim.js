@@ -215,7 +215,22 @@
     // 612: the analyzer's Line Watch panel offers the alerts sheet while they're off.
     pushState: () => pushState(),
     openAlerts: () => openAlerts(),
+    // 616: the laptop's latest breakdown notes, status and leans (sent within ~20
+    // seconds of changing), laid over the snapshot when newer. True when they changed.
+    freshBreakdowns: () => freshBreakdowns(),
   };
+  async function freshBreakdowns() {
+    let bd = null;
+    try { bd = await api('/api/bd'); } catch { return false; }
+    if (!bd || bd.v !== 1 || !manifest) return false;
+    if (Number(bd.at) < Date.parse(manifest.exportedAt || 0)) return false; // the snapshot is newer
+    let changed = false;
+    for (const [k, f] of [['breakdown_notes_v1', 'notes'], ['breakdown_status_v1', 'status'], ['breakdown_leans_v1', 'leans']]) {
+      if (bd[f] == null) continue;
+      if (JSON.stringify(store[k] ?? null) !== JSON.stringify(bd[f])) { store[k] = bd[f]; changed = true; }
+    }
+    return changed;
+  }
 
   // ── iPhone tab bar (GLOW-UP 533) ──
   // Mirrors the page's own view tabs: each button clicks the real .tab-btn, and

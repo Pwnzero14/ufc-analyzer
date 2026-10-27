@@ -296,6 +296,23 @@ export async function pushLive(state) {
         console.warn('[Phone sync] fight night push failed:', e instanceof Error ? e.message : String(e));
     }
 }
+/** GLOW-UP 616: breakdown notes, transcript status and leans straight to the phone
+ *  (the Worker keeps the latest), so they don't wait for the next full snapshot. */
+export async function pushBreakdowns(payload) {
+    const cfg = await loadConfig();
+    if (!cfg)
+        return false;
+    try {
+        const r = await fetch(`${cfg.url}/api/bd`, { method: 'PUT', headers: { 'X-Sync-Key': cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (!r.ok)
+            throw new Error(`http ${r.status}`);
+        return true;
+    }
+    catch (e) {
+        console.warn('[Phone sync] breakdowns push failed:', e instanceof Error ? e.message : String(e));
+        return false;
+    }
+}
 /**
  * GLOW-UP 612: hands notifications to the Worker, which sends them to every phone
  * that turned alerts on (web/push.js). True when the Worker took them (a phone

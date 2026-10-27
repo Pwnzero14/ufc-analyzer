@@ -121,8 +121,8 @@ function sameFighter(a: string, b: string): boolean {
   return ap.length === 2 && bp.length === 2 && ap[0] === bp[1] && ap[1] === bp[0];
 }
 
-/** The ledgers' propTypesFor: archive prop types for a bet's stat, in priority order. */
-function propTypesFor(stat: string, book: string | null): string[] {
+/** The ledgers' propTypesFor: archive prop types for a bet's stat, in priority order. (616: exported for the breakdown leans.) */
+export function propTypesFor(stat: string, book: string | null): string[] {
   if (stat === 'fp') return book === 'prizepicks' ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP'];
   if (stat === 'ss') return ['SS'];
   if (stat === 'ss_r1') return ['SS_R1'];
@@ -137,7 +137,7 @@ function propTypesFor(stat: string, book: string | null): string[] {
 }
 
 /** The analyzer's normalizeArchiveResult: FT and CTRL rows once stored seconds. */
-function archiveResult(propType: string, result: number): number {
+export function archiveResult(propType: string, result: number): number {
   if ((propType === 'FightTime' || propType === 'Control') && result > 25) return result / 60;
   return result;
 }
