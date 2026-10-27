@@ -30,7 +30,8 @@
     "https://ufc.com/*",
     "https://news.google.com/*",
     "https://*.workers.dev/*",
-    "https://*.betonline.ag/*"
+    "https://*.betonline.ag/*",
+    "https://www.youtube.com/*"
   ],
   "background": {
     "service_worker": "dist/background.js",

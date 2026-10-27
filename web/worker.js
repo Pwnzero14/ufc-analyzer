@@ -43,7 +43,7 @@ const PUSH_SUBS_MAX = 10;
 const clip = (v, n) => String(v ?? '').slice(0, n);
 // GLOW-UP 556d: the phone's settings (whole values) and stuck-row fixes ('__msg')
 // ride the same outbox. Same lists as web/phone-shim.js and src/services/cloud-sync.ts.
-const OUTBOX_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1',
+const OUTBOX_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1', 'breakdown_links_v1',
   'cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1', 'phone_alert_prefs_v1', '__msg']);
 const OUTBOX_MAX = 300;
 // 589: parts expire after 30 days; the laptop commits a new snapshot far sooner.

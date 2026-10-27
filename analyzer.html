@@ -51376,6 +51376,62 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .fnc-n:empty { display: none; }
 @keyframes fnLive { 50% { opacity: 0.35; } }
 .fightnight-modal-box { max-width: 640px; }
+/* ── GLOW-UP 615 · Breakdowns ─────────────────────────────────────────────── */
+.bd-modal-box { max-width: 720px; }
+.bd-add { display: flex; gap: 8px; margin: 4px 0 6px; }
+.bd-add input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; color: var(--text); font: 500 13px 'JetBrains Mono', monospace; padding: 10px 12px; }
+.bd-add input:focus { outline: none; border-color: var(--blue); }
+.bd-add button { background: var(--gold); color: #0b1222; border: 0; border-radius: 8px; font: 700 12px 'JetBrains Mono', monospace; letter-spacing: .08em; padding: 0 16px; cursor: pointer; }
+.bd-msg { min-height: 16px; font: 500 11px 'JetBrains Mono', monospace; color: var(--text2); margin-bottom: 6px; }
+.bd-links { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.bd-link { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; padding: 8px 10px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; }
+.bd-link a { color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bd-link a:hover { color: var(--blue); }
+.bd-st { grid-column: 1 / 2; font: 500 11px 'JetBrains Mono', monospace; color: var(--text2); }
+.bd-st-ok { color: var(--green); } .bd-st-bad { color: var(--red); } .bd-st-wait { color: var(--gold); }
+.bd-retry, .bd-del { background: transparent; border: 1px solid var(--border2); border-radius: 6px; color: var(--text2); font: 700 10px 'JetBrains Mono', monospace; padding: 4px 8px; cursor: pointer; grid-row: 1 / span 2; }
+.bd-retry { grid-column: 2; color: var(--gold); border-color: rgba(248,198,74,.45); }
+.bd-del { grid-column: 3; }
+.bd-del:hover { color: var(--red); border-color: var(--red); }
+.bd-empty, .bd-next, .bd-made { font-size: 13px; color: var(--text2); margin: 0 0 12px; line-height: 1.5; }
+.bd-next { padding: 10px 12px; border-radius: 8px; background: rgba(86,195,255,.07); border: 1px solid rgba(86,195,255,.2); color: var(--text); }
+.bd-next b { color: var(--gold); }
+.bd-made { font-size: 12px; }
+.bd-fight { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; display: grid; gap: 8px; scroll-margin-top: 12px; }
+.bd-fight.is-off { opacity: .6; }
+.bd-fight.bd-focus { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(248,198,74,.35); }
+.bd-fh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; }
+.bd-names { font: 700 15px 'Space Grotesk', sans-serif; color: var(--text); }
+.bd-names small { font: 500 10px 'JetBrains Mono', monospace; color: var(--text3); margin: 0 4px; }
+.bd-cons { font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .08em; padding: 3px 7px; border-radius: 5px; border: 1px solid currentColor; }
+.bd-cons.agree { color: var(--green); } .bd-cons.split { color: var(--purple); } .bd-cons.off { color: var(--text3); }
+.bd-picks, .bd-sigs { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.bd-picks li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 13px; }
+.bd-src { font: 500 11px 'JetBrains Mono', monospace; color: var(--text2); }
+.bd-pk { color: var(--text2); min-width: 0; } .bd-pk b { color: var(--text); } .bd-pk i { color: var(--text3); font-style: normal; } .bd-pk i::before { content: '— '; }
+.bd-conf { font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .06em; text-transform: uppercase; padding: 2px 5px; border-radius: 4px; border: 1px solid currentColor; }
+.bd-c-low { color: var(--gold2); } .bd-c-lean { color: var(--blue); } .bd-c-solid { color: var(--green); }
+.bd-read { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text); }
+.bd-s { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 12px; }
+.bd-sk { font: 700 11px 'JetBrains Mono', monospace; text-align: center; padding: 3px 0; border-radius: 5px; background: var(--bg4); }
+.bd-over .bd-sk { color: var(--green); } .bd-under .bd-sk { color: var(--red); } .bd-split .bd-sk { color: var(--purple); }
+.bd-sw { color: var(--text2); min-width: 0; } .bd-sw b { color: var(--text); font-weight: 600; }
+.bd-n { font: 700 10px 'JetBrains Mono', monospace; font-style: normal; padding: 1px 4px; border-radius: 4px; border: 1px solid var(--border2); color: var(--text2); white-space: nowrap; }
+.bd-n.all { background: var(--green); border-color: var(--green); color: #06120c; }
+.bd-line { margin: 0; font: 500 11px 'JetBrains Mono', monospace; color: var(--text3); }
+/* The fighter card's chip and the Best Picks mark. */
+.bd-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+.bd-chip { font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .04em; padding: 3px 7px; border-radius: 5px; cursor: pointer; background: rgba(127,136,255,.1); border: 1px solid rgba(127,136,255,.4); color: #b7bcff; }
+.bd-chip.bd-mine { background: rgba(32,223,143,.1); border-color: rgba(32,223,143,.45); color: var(--green); }
+.bd-chip.bd-theirs { color: var(--text2); border-color: var(--border2); background: transparent; }
+.bd-chip.bd-off { color: var(--text3); border-color: var(--border); background: transparent; }
+.bd-chip:hover { filter: brightness(1.2); }
+.bd-sig { font: 700 10px 'JetBrains Mono', monospace; font-style: normal; color: var(--text2); padding: 2px 5px; border-radius: 4px; background: var(--bg3); }
+.bd-sig.bd-over { color: var(--green); } .bd-sig.bd-under { color: var(--red); } .bd-sig.bd-split { color: var(--purple); }
+.bd-sig sub { font-size: 8px; vertical-align: baseline; margin-left: 2px; opacity: .8; }
+.bd-pick { font: 700 10px 'JetBrains Mono', monospace; padding: 2px 6px; border-radius: 5px; border: 1px solid currentColor; cursor: pointer; white-space: nowrap; }
+.bd-pick.bd-agree { color: var(--green); } .bd-pick.bd-against { color: var(--red); } .bd-pick.bd-split { color: var(--purple); }
+@media (max-width: 560px) { .bd-picks li { grid-template-columns: minmax(0, 1fr) auto; } .bd-src { grid-column: 1 / -1; } }
 #fightNightBody {
   margin-top: 14px; max-height: min(64vh, 720px); overflow-y: auto; padding: 2px; border-radius: 8px;
   background-image: linear-gradient(rgba(86,195,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(86,195,255,0.035) 1px, transparent 1px);
@@ -52633,6 +52689,9 @@ html.is-phone-web .lw-what { font-size: 12px; }
         <button class="overflow-item" id="fightNightBtn" title="Your bets on the card in fight order, each graded as UFCStats posts its fight">
           <span>📺</span> Fight night
         </button>
+        <button class="overflow-item" id="breakdownsBtn" title="YouTube breakdowns of the card: paste a link, and notes per fight show on the fighter cards and in Best Picks (GLOW-UP 615)">
+          <span>🎙</span> Breakdowns
+        </button>
         <button class="overflow-item" id="lineShopBtn" title="Compare lines across all platforms — biggest discrepancies first">
           <span>🛒</span> Shop
         </button>
@@ -53072,6 +53131,26 @@ html.is-phone-web .lw-what { font-size: 12px; }
 </div>
 
 <!-- GLOW-UP 556h · FIGHT NIGHT -->
+<!-- GLOW-UP 615: YouTube breakdowns of the card -->
+<div id="breakdownsModal" class="modal-overlay is-hidden">
+  <div class="modal-box bd-modal-box" role="dialog" aria-modal="true" aria-labelledby="bdTitle">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="bdTitle">🎙 BREAKDOWNS</div>
+        <div class="modal-sub" id="bdSub"></div>
+      </div>
+      <button id="bdClose" class="modal-close-btn">✕ CLOSE</button>
+    </div>
+    <div class="bd-add">
+      <input id="bdUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube breakdown link" aria-label="YouTube link">
+      <button id="bdAddBtn" type="button">ADD</button>
+    </div>
+    <div class="bd-msg" id="bdMsg" role="status"></div>
+    <div id="bdLinks"></div>
+    <div id="bdBody"></div>
+  </div>
+</div>
+
 <div id="fightNightModal" class="modal-overlay is-hidden">
   <div class="modal-box fightnight-modal-box">
     <div class="modal-head">

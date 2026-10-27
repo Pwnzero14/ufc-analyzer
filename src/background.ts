@@ -14,6 +14,8 @@ import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts } from './serv
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import type { FnAlertMark } from './services/phone-alerts.js';
 import type { FightNightState } from './services/fight-night.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
+import type { BdLink, BdStatus, BdStatuses, BdCard, BdMeta } from './services/breakdowns.js';
 import type { LwEvent } from './services/line-watch.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
@@ -257,6 +259,21 @@ async function initializeBetrLines() {
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log(`[UFC BG] Message received from ${sender.url?.substring(0, 80) || 'unknown'}: type=${request.type}`);
   
+  // 615 — the Breakdowns window: read the notes file and any waiting transcripts now
+  // (RETRY first clears a failed link's tries).
+  if (request.type === 'BD_RUN') {
+    void (async () => {
+      const id = typeof request.retry === 'string' ? request.retry : '';
+      if (id) {
+        const raw = await chrome.storage.local.get([BD_STATUS_KEY]);
+        const all = { ...((raw[BD_STATUS_KEY] || {}) as BdStatuses) };
+        if (all[id]) { delete all[id]; await chrome.storage.local.set({ [BD_STATUS_KEY]: all }); }
+      }
+      await runBreakdowns(id ? 'retry' : 'window');
+    })();
+    sendResponse({ ok: true });
+    return;
+  }
   if (request.type === 'LINES_CAPTURED') {
     console.log(`[UFC BG] LINES_CAPTURED for platform="${request.platform}" with ${request.data?.fighters?.length || 0} fighters`);
     handleLinesCaptured(request.platform, request.data).catch((e) => {
@@ -6201,6 +6218,216 @@ async function cardWeekAutoCheck(by: 'auto' | 'phone'): Promise<void> {
 // the first run back.
 chrome.alarms.get(CARD_WEEK_AUTO_ALARM).then((a) => {
   if (!a) chrome.alarms.create(CARD_WEEK_AUTO_ALARM, { delayInMinutes: 5, periodInMinutes: 60 });
+}).catch(() => {});
+
+// ── GLOW-UP 615 · Breakdowns: transcripts of the YouTube breakdowns ─────────
+// Each link he adds (BD_LINKS_KEY, from the analyzer or the phone's outbox) gets
+// its English captions read here: the video opens muted in a background tab, the
+// player is asked for its caption track (YouTube's caption files need a token only
+// its own player makes), the response is kept as it arrives, and the tab closes.
+// The text goes beside the project as breakdowns/transcripts/<video>.txt, with the
+// card's roster in breakdowns/card.json, for a Claude session to summarize into
+// breakdowns/notes.json, which this then reads into BD_NOTES_KEY. Rules and file
+// formats in services/breakdowns.ts.
+const BD_ALARM = 'breakdowns';
+let _bdBusy = false;
+let _bdTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Runs inside the YouTube tab (MAIN world), so it must be self-contained. Starts
+ * the read and returns at once; the result lands on window.__ufcBd, which the
+ * background polls (a single call held open for minutes of ads could outlive the
+ * service worker).
+ */
+function bdStartGrab(id: string): string {
+  type Res = { done: boolean; ok?: boolean; err?: string; meta?: Record<string, unknown>; segs?: Array<[number, string]> };
+  const box = window as unknown as { __ufcBd?: Res };
+  if (box.__ufcBd && !box.__ufcBd.done) return 'running';
+  box.__ufcBd = { done: false };
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  type Cap = { u: string; t: string };
+  const caps: Cap[] = [];
+  const w = window as unknown as { fetch: typeof fetch };
+  const of = w.fetch;
+  w.fetch = async function (this: unknown, ...a: Parameters<typeof fetch>) {
+    const res = await of.apply(this, a);
+    try { const u = String((a[0] as Request)?.url || a[0]); if (u.includes('/api/timedtext')) void res.clone().text().then((t) => caps.push({ u, t })); } catch { /* not ours */ }
+    return res;
+  } as typeof fetch;
+  const X = XMLHttpRequest.prototype as XMLHttpRequest & { __bdu?: string };
+  const oo = X.open, os = X.send;
+  X.open = function (this: XMLHttpRequest & { __bdu?: string }, m: string, u: string | URL, ...r: unknown[]) { this.__bdu = String(u); return (oo as (...x: unknown[]) => void).call(this, m, u, ...r); } as typeof X.open;
+  X.send = function (this: XMLHttpRequest & { __bdu?: string }, ...a: unknown[]) {
+    if (String(this.__bdu || '').includes('/api/timedtext')) this.addEventListener('load', () => caps.push({ u: String(this.__bdu), t: this.responseText }));
+    return (os as (...x: unknown[]) => void).apply(this, a);
+  } as typeof X.send;
+  const run = async (): Promise<Omit<Res, 'done'>> => {
+    type Player = HTMLElement & { loadModule?: (m: string) => void; unloadModule?: (m: string) => void; setOption?: (m: string, k: string, v: unknown) => void; getPlayerResponse?: () => Record<string, any>; playVideo?: () => void; pauseVideo?: () => void; mute?: () => void; unMute?: () => void; isMuted?: () => boolean };
+    let p: Player | null = null;
+    for (let i = 0; i < 60; i++) { p = document.getElementById('movie_player') as Player | null; if (p?.loadModule && p.getPlayerResponse?.()?.videoDetails) break; await sleep(500); }
+    if (!p?.loadModule) return { ok: false, err: 'The YouTube player didn’t load' };
+    const pr = (p.getPlayerResponse?.() || (window as unknown as { ytInitialPlayerResponse?: Record<string, any> }).ytInitialPlayerResponse || {}) as Record<string, any>;
+    const vd = pr.videoDetails || {};
+    const tracks: Array<{ languageCode: string; kind?: string; name?: { simpleText?: string } }> = pr.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+    const en = tracks.find((t) => t.languageCode === 'en' && t.kind !== 'asr') || tracks.find((t) => /^en/.test(t.languageCode) && t.kind !== 'asr') || tracks.find((t) => /^en/.test(t.languageCode));
+    const meta = {
+      title: String(vd.title || ''), channel: String(vd.author || ''), secs: Number(vd.lengthSeconds) || 0,
+      published: String(pr.microformat?.playerMicroformatRenderer?.publishDate || '').slice(0, 10),
+      captions: en ? (en.name?.simpleText || en.languageCode) : '',
+    };
+    if (vd.videoId && vd.videoId !== id) return { ok: false, err: 'YouTube opened a different video', meta };
+    if (!en) return { ok: false, err: tracks.length ? 'No English captions on this video' : 'This video has no captions', meta };
+    const wasMuted = !!p.isMuted?.();
+    try { p.mute?.(); p.playVideo?.(); } catch { /* the ad or the video may not start yet */ }
+    // Ads carry their own captions, so they're waited out (muted). A long ad
+    // break can run several minutes.
+    const t0 = Date.now();
+    while (document.querySelector('.ad-showing') && Date.now() - t0 < 360_000) {
+      (document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button') as HTMLElement | null)?.click();
+      try { p.playVideo?.(); } catch { /* keep waiting */ }
+      await sleep(1500);
+    }
+    const vid = (u: string): string => (u.match(/[?&]v=([^&]+)/) || [])[1] || '';
+    const mine = (): Cap | undefined => caps.find((c) => vid(c.u) === id && c.t && c.t.length > 50);
+    for (let attempt = 0; attempt < 3 && !mine(); attempt++) {
+      try { p.unloadModule?.('captions'); } catch { /* not loaded yet */ }
+      await sleep(800);
+      try { p.loadModule('captions'); p.setOption?.('captions', 'track', { languageCode: en.languageCode }); } catch { /* try again */ }
+      for (let i = 0; i < 24 && !mine(); i++) await sleep(500);
+    }
+    try { p.pauseVideo?.(); if (!wasMuted) p.unMute?.(); } catch { /* the tab closes next */ }
+    const got = mine();
+    if (!got) return { ok: false, err: document.querySelector('.ad-showing') ? 'Ads were still playing after 6 minutes' : 'YouTube didn’t send the captions', meta };
+    try {
+      const events = ((JSON.parse(got.t) as { events?: Array<{ tStartMs?: number; segs?: Array<{ utf8?: string }> }> }).events || []);
+      // Only the start time and the words: the raw file is ~20x bigger.
+      const segs = events.filter((e) => Array.isArray(e.segs)).map((e) => [e.tStartMs || 0, e.segs!.map((x) => x.utf8 || '').join('')] as [number, string]);
+      return { ok: true, meta, segs };
+    } catch { return { ok: false, err: 'The captions came back unreadable', meta }; }
+  };
+  void run().then((r) => { box.__ufcBd = { done: true, ...r }; }, (e: unknown) => { box.__ufcBd = { done: true, ok: false, err: String(e) }; });
+  return 'started';
+}
+function bdPollGrab(): unknown {
+  return (window as unknown as { __ufcBd?: unknown }).__ufcBd ?? null;
+}
+
+async function bdWaitTab(tabId: number, ms: number): Promise<void> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const t = await chrome.tabs.get(tabId).catch(() => null);
+    if (!t) throw new Error('The YouTube tab closed');
+    if (t.status === 'complete') return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+/** Saves text beside the project (Downloads/ufc_project_v2/…), replacing the old copy. */
+async function bdSaveFile(path: string, text: string, mime = 'text/plain'): Promise<void> {
+  // A service worker can't make blob: URLs; a data: URL carries the text instead.
+  const url = `data:${mime};charset=utf-8,${encodeURIComponent(text)}`;
+  const dl = await chrome.downloads.download({ url, filename: path, conflictAction: 'overwrite', saveAs: false });
+  // Keep Chrome's download list tidy: the file stays, the row goes.
+  setTimeout(() => { void chrome.downloads.erase({ id: dl }).catch(() => {}); }, 15_000);
+}
+
+async function bdSetStatus(id: string, patch: Partial<BdStatus> & Pick<BdStatus, 'state'>): Promise<void> {
+  const raw = await chrome.storage.local.get([BD_STATUS_KEY]);
+  const all = { ...((raw[BD_STATUS_KEY] || {}) as BdStatuses) };
+  all[id] = { ...(all[id] || { tries: 0 }), ...patch, at: Date.now() } as BdStatus;
+  // Keep the newest 60.
+  const keep = Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 60);
+  await chrome.storage.local.set({ [BD_STATUS_KEY]: Object.fromEntries(keep) });
+  notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+}
+
+async function bdCapture(cardKey: string, link: BdLink, card: BdCard | null): Promise<boolean> {
+  const prev = ((await chrome.storage.local.get([BD_STATUS_KEY]))[BD_STATUS_KEY] || {}) as BdStatuses;
+  const tries = (prev[link.id]?.state === 'saved' ? 0 : prev[link.id]?.tries || 0) + 1;
+  await bdSetStatus(link.id, { state: 'working', tries, err: undefined });
+  let tabId: number | undefined;
+  try {
+    const tab = await chrome.tabs.create({ url: `${bdWatchUrl(link.id)}&ufcbd=1`, active: false });
+    tabId = tab.id;
+    if (tabId == null) throw new Error('Chrome didn’t open the tab');
+    await bdWaitTab(tabId, 45_000);
+    await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: bdStartGrab, args: [link.id] });
+    type Grab = { done: boolean; ok?: boolean; err?: string; meta?: Record<string, unknown>; segs?: Array<[number, string]> };
+    let out: Grab | null = null;
+    for (const end = Date.now() + 8 * 60_000; Date.now() < end;) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const [res] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: bdPollGrab });
+      out = (res?.result ?? null) as Grab | null;
+      if (out?.done) break;
+    }
+    if (!out?.done) throw new Error('Timed out waiting for the captions');
+    if (!out.ok || !out.segs) throw new Error(out.err || 'No captions came back');
+    const meta = (out.meta || {}) as BdMeta;
+    const body = bdParagraphs(out.segs.map(([t, x]) => ({ tStartMs: t, segs: [{ utf8: x }] })));
+    if (body.length < 500) throw new Error('The captions were almost empty');
+    const fileCard = card && card.key === cardKey ? card : { event: link.event || cardKey, key: cardKey };
+    const file = `${BD_DOWNLOAD_DIR}/transcripts/${link.id}.txt`;
+    await bdSaveFile(file, bdTranscriptFile(link.id, meta, fileCard, body, Date.now()));
+    if (card && card.key === cardKey) await bdSaveFile(`${BD_DOWNLOAD_DIR}/card.json`, JSON.stringify({ ...card, savedAt: new Date().toISOString() }, null, 1), 'application/json');
+    await bdSetStatus(link.id, { state: 'saved', tries, title: meta.title, channel: meta.channel, published: meta.published, secs: meta.secs, captions: meta.captions, chars: body.length, file: `breakdowns/transcripts/${link.id}.txt`, err: undefined });
+    console.log(`[Breakdowns] saved ${link.id} (${meta.channel || '?'}: ${meta.title || '?'}), ${body.length} chars`);
+    return true;
+  } catch (e) {
+    const err = e instanceof Error ? e.message : String(e);
+    console.warn(`[Breakdowns] ${link.id} failed (try ${tries}):`, err);
+    await bdSetStatus(link.id, { state: 'failed', tries, err });
+    return false;
+  } finally {
+    if (tabId != null) void chrome.tabs.remove(tabId).catch(() => {});
+  }
+}
+
+/** Reads breakdowns/notes.json (Claude writes it) into BD_NOTES_KEY when it's new. */
+async function bdImportNotes(): Promise<boolean> {
+  let doc: unknown;
+  try {
+    const r = await fetch(chrome.runtime.getURL(BD_NOTES_FILE), { cache: 'no-store' });
+    if (!r.ok) return false;
+    doc = await r.json();
+  } catch { return false; } // no notes yet
+  if (!isBdNotes(doc)) { console.warn('[Breakdowns] breakdowns/notes.json isn’t in the notes shape:', bdNotesProblems(doc).slice(0, 3).join('; ')); return false; }
+  const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_LINKS_KEY]);
+  const { notes, changed } = bdMergeNotes(raw[BD_NOTES_KEY], doc);
+  if (!changed) return false;
+  const links = bdSourceLinks(raw[BD_LINKS_KEY], doc, Date.now());
+  await chrome.storage.local.set({ [BD_NOTES_KEY]: notes, ...(links ? { [BD_LINKS_KEY]: links } : {}) });
+  console.log(`[Breakdowns] notes for ${doc.card.event}: ${doc.fights.length} fights from ${doc.sources.length} breakdowns`);
+  notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+  return true;
+}
+
+async function runBreakdowns(why: string): Promise<void> {
+  if (_bdBusy) return;
+  _bdBusy = true;
+  try {
+    await bdImportNotes();
+    const raw = await chrome.storage.local.get([BD_LINKS_KEY, BD_STATUS_KEY, 'upcoming_ufc_card']);
+    const card = bdCardOf(raw.upcoming_ufc_card);
+    const due = bdPending(raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], Date.now());
+    if (due.length) console.log(`[Breakdowns] ${due.length} transcript(s) to read (${why})`);
+    // One at a time, a few per pass: each holds a tab open for up to a few minutes.
+    for (const d of due.slice(0, 4)) await bdCapture(d.card, d.link, card);
+  } catch (e) {
+    console.warn('[Breakdowns] pass failed:', e);
+  } finally {
+    _bdBusy = false;
+  }
+}
+const bdSoon = (why: string, ms = 2000): void => {
+  if (_bdTimer) clearTimeout(_bdTimer);
+  _bdTimer = setTimeout(() => { _bdTimer = null; void runBreakdowns(why); }, ms);
+};
+chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => {
+  if (area === 'local' && changes[BD_LINKS_KEY]) bdSoon('a link was added');
+});
+chrome.alarms.onAlarm.addListener((a: { name: string }) => { if (a.name === BD_ALARM) void runBreakdowns('timer'); });
+chrome.alarms.get(BD_ALARM).then((a: unknown) => {
+  if (!a) chrome.alarms.create(BD_ALARM, { delayInMinutes: 1, periodInMinutes: 10 });
 }).catch(() => {});
 
 // ── GLOW-UP 556c · ↻ UPDATE READY ───────────────────────────────────────────
