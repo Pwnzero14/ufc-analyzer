@@ -1,7 +1,8 @@
 import { StorageService, PropArchiveService, } from './services/index.js';
 import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
-import { initCloudSync, onPhoneMessage, pushLive } from './services/cloud-sync.js';
+import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts } from './services/cloud-sync.js';
+import { PHONE_ALERTS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, slipPushes, capPushes } from './services/phone-alerts.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
@@ -5380,6 +5381,49 @@ async function autoScrapeAllPlatforms() {
     }
     return { status: 'done', results, attempts };
 }
+// ── GLOW-UP 612 · phone alerts ───────────────────────────────────────────
+// Line Watch alerts on bets you hold and fights that look off, and slips that
+// cash or bust on fight night, sent to the phones that turned alerts on (rules
+// in services/phone-alerts.ts). An alert is marked sent only once the Worker
+// took it, so a failed send is retried on the next pass while it's under 6 hours old.
+async function alertPhoneForLineWatch(events, lwCard) {
+    try {
+        const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, PHONE_ALERTS_KEY]);
+        const kept = (raw[PHONE_ALERTS_KEY] || {});
+        const st = phoneAlertsState(raw[PHONE_ALERTS_KEY], lwCard);
+        const fn = buildFightNight(raw);
+        // The tracker follows the card you bet on; its legs count only when it's this card.
+        const legs = fn && lwCard.startsWith(`${fn.key}|`) ? pendingLegs(fn) : [];
+        const sent = new Set(st.lw);
+        const due = lineWatchPushes(events.filter(e => !sent.has(e.id)), legs);
+        // Everything looked at is settled either way: sent, or not worth a buzz.
+        const looked = events.filter(e => !sent.has(e.id)).map(e => e.id);
+        if (due.length && !(await sendPhoneAlerts(capPushes(due))))
+            return;
+        st.lw = [...st.lw, ...looked].slice(-400);
+        await chrome.storage.local.set({ [PHONE_ALERTS_KEY]: { ...kept, ...st } });
+    }
+    catch (e) {
+        console.warn('[Phone alerts] Line Watch alerts failed:', e);
+    }
+}
+async function alertPhoneForSlips(fn) {
+    try {
+        const raw = await chrome.storage.local.get([PHONE_ALERTS_KEY]);
+        // Slips keep their own card mark: the tracker's card, not Line Watch's.
+        const prevRaw = raw[PHONE_ALERTS_KEY];
+        const prev = prevRaw && prevRaw.slipCard === fn.key ? (prevRaw.slips ?? null) : null;
+        const { msgs, slips } = slipPushes(fn, prev);
+        if (prev && JSON.stringify(prev) === JSON.stringify(slips))
+            return;
+        if (msgs.length && !(await sendPhoneAlerts(capPushes(msgs, '/#fight-night'))))
+            return;
+        await chrome.storage.local.set({ [PHONE_ALERTS_KEY]: { ...(prevRaw || { v: 1, card: '', lw: [] }), slipCard: fn.key, slips } });
+    }
+    catch (e) {
+        console.warn('[Phone alerts] slip alerts failed:', e);
+    }
+}
 // ── GLOW-UP 611 · Line Watch ─────────────────────────────────────────────
 // After each full fetch: lines a book pulled (or put back), DK prices that flipped
 // + / − or steamed, Underdog's cheaper side swapping, and big line moves. Rules in
@@ -5408,6 +5452,7 @@ async function runLineWatch() {
         if (fresh.length) {
             console.log(`[UFC Line Watch] ${fresh.length} new: ${fresh.map(describeLineWatchEvent).join(' · ')}`);
             notifyAnalyzerTabs({ type: 'LINE_WATCH', count: fresh.length });
+            await alertPhoneForLineWatch(state.events, card.key);
         }
         else {
             console.log(`[UFC Line Watch] pass ${state.runs}: ${obs.length} lines, nothing new${state.thin.length ? ` (thin feeds skipped: ${state.thin.join(', ')})` : ''}`);
@@ -6120,6 +6165,9 @@ async function pushFightNight() {
         }
         if (state?.live)
             await pushLive(state);
+        // 612: a slip that just cashed or busted buzzes the phone.
+        if (state)
+            await alertPhoneForSlips(state);
         // 580f: a finished card's recap stays for the weekly study (near misses, best and worst bets).
         if (state?.recap) {
             const prev = ((await chrome.storage.local.get([FIGHT_NIGHT_RECAP_KEY]))[FIGHT_NIGHT_RECAP_KEY] || {});

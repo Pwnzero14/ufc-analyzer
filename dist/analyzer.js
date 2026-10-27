@@ -41676,6 +41676,18 @@ const LW_TOAST_LS = 'lw_toast_at_v1';
 let _lwNewSince = null;
 let _lwShowAll = false;
 let _lwBoardKeys = null;
+/** 612 — the phone's alert sign-up ('on' | 'off' | 'home' | 'denied' | 'unsupported'); '' off the phone. */
+let _lwPushState = '';
+const phoneHooks = () => window.__ufcPhone ?? null;
+function refreshPushState() {
+    const ph = phoneHooks();
+    if (!ph?.pushState)
+        return;
+    void ph.pushState().then((st) => { if (st !== _lwPushState) {
+        _lwPushState = st;
+        renderLineWatch();
+    } }).catch(() => { });
+}
 const LW_TO_SRC = { p6: 'pick6', ud: 'underdog', pp: 'prizepicks', betr: 'betr', dk: 'draftkings_sportsbook' };
 const LW_TAG = { pulled: 'PULLED', back: 'BACK UP', scratch: 'ALL PULLED', flip: '+/− FLIP', steam: 'STEAM', move: 'BIG MOVE' };
 const LW_TAB = { fp: 'fp', ss: 'ss', ss_r1: 'ss', td: 'td', ft: 'ft', ctrl: 'ctrl', kd: 'kd' };
@@ -41908,11 +41920,15 @@ function renderLineWatch() {
     const rows = lwRows(events);
     const cap = _lwShowAll ? rows.length : 25;
     const thin = st.thin.length ? `<div class="lw-foot">Last check skipped ${st.thin.map(t => { const [b, s] = t.split('|'); return `${LW_BOOK_LABEL[b] || b}${s === '*' ? '' : ` ${LW_STAT_LABEL[s] || s}`}`; }).join(', ')}: the feed came back half empty, so nothing in it counted as pulled.</div>` : '';
-    body.innerHTML = rows.length
+    // 612 — on the phone, while alerts are off, the panel offers them.
+    const pushAsk = _lwPushState === 'off' || _lwPushState === 'home'
+        ? `<button type="button" class="lw-push">🔔 Get alerts on your bets on this phone</button>`
+        : '';
+    body.innerHTML = pushAsk + (rows.length
         ? rows.slice(0, cap).map(g => lwRowHtml(g, newSince)).join('')
             + (rows.length > cap ? `<button type="button" class="lw-more">SHOW ALL ${rows.length}</button>` : '')
             + thin
-        : `<div class="lw-empty">Watching ${lines} lines on ${books || 'the books'} since ${new Date(st.startedAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. Nothing pulled, flipped or moved far yet. It checks with every line fetch: every 4 hours early in fight week, every 30 minutes on fight day, until 10 minutes before the first fight.</div>${thin}`;
+        : `<div class="lw-empty">Watching ${lines} lines on ${books || 'the books'} since ${new Date(st.startedAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. Nothing pulled, flipped or moved far yet. It checks with every line fetch: every 4 hours early in fight week, every 30 minutes on fight day, until 10 minutes before the first fight.</div>${thin}`);
     queueStatusPaint();
 }
 /** Unseen alerts worth a What's due row: a scratch, or one that touches a leg you hold. */
@@ -42032,6 +42048,11 @@ function bindLineWatch() {
             renderLineWatch();
             return;
         }
+        if (t.closest('.lw-push')) {
+            openStatusPane(null);
+            phoneHooks()?.openAlerts?.();
+            return;
+        }
         const row = t.closest('.lw-row');
         const name = row?.dataset['lwn'];
         if (name) {
@@ -42046,6 +42067,33 @@ function bindLineWatch() {
         });
     }
     void loadLineWatch();
+    // 612 — the phone's alert sign-up: read now, and again when the sheet changes it.
+    const ph = phoneHooks();
+    if (ph) {
+        ph.alertsChanged = refreshPushState;
+        refreshPushState();
+    }
+    // 612 — a tapped notification opens its screen: #line-watch or #fight-night.
+    const openFromHash = () => {
+        const h = location.hash;
+        if (h !== '#line-watch' && h !== '#fight-night')
+            return;
+        void _firstDataLoad.then(() => {
+            if (h === '#line-watch') {
+                if (_statusOpen !== 'watch')
+                    openStatusPane('watch');
+                window.scrollTo({ top: 0 });
+            }
+            else
+                void openFightNight();
+            try {
+                history.replaceState(null, '', location.pathname + location.search);
+            }
+            catch { /* the hash just stays */ }
+        });
+    };
+    window.addEventListener('hashchange', openFromHash);
+    openFromHash();
 }
 // ── GLOW-UP 611 · "Same fighter?" on the stray card ──────────────────────────
 // The name-join guard (GLOW-UP 444) already finds a board name that UFCStats

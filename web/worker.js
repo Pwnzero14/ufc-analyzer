@@ -27,8 +27,20 @@
 //
 //   PUT  /api/live          the tracker summary            (laptop, after a live settle)
 //   GET  /api/live          the latest summary             (phone, while the tracker is open)
+//
+// GLOW-UP 612: alerts on the phone (Web Push, web/push.js; the phone's web/sw.js shows them).
+//
+//   GET  /api/push/key          the site's public push key, made on first use   (phone)
+//   POST /api/push/subscribe    {subscription, label}                          (phone)
+//   POST /api/push/unsubscribe  {endpoint}                                     (phone)
+//   GET  /api/push/status?endpoint=   is this phone signed up                  (phone)
+//   POST /api/push/send         {messages: [{title, body, tag, url}], only?}   (laptop; the phone's test)
+
+import { vapidKeys, sendPush } from './push.js';
 
 const ID_RE = /^[a-z0-9]{6,32}$/;
+const PUSH_SUBS_MAX = 10;
+const clip = (v, n) => String(v ?? '').slice(0, n);
 // GLOW-UP 556d: the phone's settings (whole values) and stuck-row fixes ('__msg')
 // ride the same outbox. Same lists as web/phone-shim.js and src/services/cloud-sync.ts.
 const OUTBOX_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1',
@@ -144,6 +156,68 @@ export default {
         for (let i = 0; i < prev.parts; i++) await kv.delete(`snap:${prev.id}:${i}`);
       }
       return json({ ok: true });
+    }
+
+    // ── GLOW-UP 612 · phone alerts ──
+    if (url.pathname.startsWith('/api/push/')) {
+      const subs = () => kv.get('push_subs', 'json').then((v) => (Array.isArray(v) ? v : []));
+      if (url.pathname === '/api/push/key' && req.method === 'GET') {
+        return json({ key: (await vapidKeys(kv)).publicKey });
+      }
+      if (url.pathname === '/api/push/status' && req.method === 'GET') {
+        const list = await subs();
+        const ep = url.searchParams.get('endpoint') || '';
+        return json({ on: !!ep && list.some((x) => x.endpoint === ep), count: list.length });
+      }
+      if (url.pathname === '/api/push/subscribe' && req.method === 'POST') {
+        const b = await req.json().catch(() => null);
+        const sub = b && b.subscription;
+        if (!sub || !/^https:\/\//.test(String(sub.endpoint || '')) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return json({ error: 'bad subscription' }, 400);
+        const list = (await subs()).filter((x) => x.endpoint !== sub.endpoint);
+        list.push({ endpoint: sub.endpoint, keys: { p256dh: clip(sub.keys.p256dh, 200), auth: clip(sub.keys.auth, 100) }, label: clip(b.label || 'phone', 40), at: Date.now() });
+        await kv.put('push_subs', JSON.stringify(list.slice(-PUSH_SUBS_MAX)));
+        return json({ ok: true, count: Math.min(list.length, PUSH_SUBS_MAX) });
+      }
+      if (url.pathname === '/api/push/unsubscribe' && req.method === 'POST') {
+        const b = await req.json().catch(() => null);
+        const list = await subs();
+        const left = list.filter((x) => x.endpoint !== String(b && b.endpoint || ''));
+        if (left.length !== list.length) await kv.put('push_subs', JSON.stringify(left));
+        return json({ ok: true, count: left.length });
+      }
+      if (url.pathname === '/api/push/send' && req.method === 'POST') {
+        const b = await req.json().catch(() => null);
+        const messages = (Array.isArray(b && b.messages) ? b.messages : []).slice(0, 5).map((m) => ({
+          title: clip(m && m.title, 120) || 'UFC Analyzer',
+          body: clip(m && m.body, 400),
+          tag: clip(m && m.tag, 64) || undefined,
+          url: /^\/(?!\/)/.test(String(m && m.url || '')) ? clip(m.url, 200) : '/', // this site only
+        }));
+        if (!messages.length) return json({ error: 'no messages' }, 400);
+        let list = await subs();
+        if (b.only) list = list.filter((x) => x.endpoint === b.only);
+        if (!list.length) return json({ ok: true, sent: 0, subs: 0 });
+        const keys = await vapidKeys(kv);
+        const subject = `https://${url.host}`;
+        let sent = 0;
+        const gone = new Set();
+        const errors = [];
+        for (const sub of list) {
+          for (const m of messages) {
+            try {
+              const st = await sendPush(sub, m, keys, subject);
+              if (st >= 200 && st < 300) sent++;
+              else if (st === 404 || st === 410) { gone.add(sub.endpoint); break; }
+              else errors.push(st);
+            } catch (e) { errors.push(String(e && e.message || e).slice(0, 80)); }
+          }
+        }
+        if (gone.size) {
+          const all = await subs();
+          await kv.put('push_subs', JSON.stringify(all.filter((x) => !gone.has(x.endpoint))));
+        }
+        return json({ ok: true, sent, subs: list.length, removed: gone.size, errors: errors.slice(0, 5) });
+      }
     }
 
     return json({ error: 'not found' }, 404);

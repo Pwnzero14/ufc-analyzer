@@ -212,6 +212,9 @@
   window.__ufcPhone = {
     live: () => api('/api/live'),
     syncedAt: () => (manifest ? manifest.exportedAt : null),
+    // 612: the analyzer's Line Watch panel offers the alerts sheet while they're off.
+    pushState: () => pushState(),
+    openAlerts: () => openAlerts(),
   };
 
   // ── iPhone tab bar (GLOW-UP 533) ──
@@ -652,14 +655,130 @@
       + '<button type="button" data-tool="search">🔍 Search</button>'
       + '<button type="button" data-tool="reportCardBtn">📊 Report card</button>'
       + '<button type="button" data-tool="lineShopBtn">🛒 Line shop</button>'
-      + '<button type="button" data-tool="addBetBtn">＋ Add bet</button>');
+      + '<button type="button" data-tool="addBetBtn">＋ Add bet</button>'
+      + '<button type="button" data-tool="alerts">🔔 Phone alerts</button>');
     card.addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-tool]');
       if (!b) return;
       document.getElementById('phoneDataSheet').hidden = true;
       if (b.dataset.tool === 'search') { window.__openPalette?.(); return; }
+      if (b.dataset.tool === 'alerts') { openAlerts(); return; }
       document.getElementById(b.dataset.tool)?.click();
     });
+  }
+
+  // ── GLOW-UP 612: alerts on this phone ──
+  // The laptop sends a notification (Line Watch on a bet you hold, a fight whose
+  // lines all went, a slip that cashed or busted) through the Worker's push routes;
+  // web/sw.js shows it. On iPhone that works only from the Home Screen app, and
+  // the permission prompt has to come straight from a tap, so "Turn on" asks first
+  // and does the rest after. The sheet says which of those steps is missing.
+  const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const keyBytes = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+  const post = async (path, body) => {
+    const r = await fetch(path, { method: 'POST', headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`${path}: http ${r.status}`);
+    return r.json();
+  };
+  async function pushSub() {
+    if (!('serviceWorker' in navigator)) return null;
+    const reg = await navigator.serviceWorker.getRegistration();
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+  /** 'on' | 'off' | 'home' (iPhone, not opened from the Home Screen) | 'denied' | 'unsupported' */
+  async function pushState() {
+    if (!('serviceWorker' in navigator)) return 'unsupported';
+    if (!('PushManager' in window) || !('Notification' in window)) return IOS && !standalone() ? 'home' : 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    try { return (await pushSub()) && Notification.permission === 'granted' ? 'on' : 'off'; } catch { return 'off'; }
+  }
+  async function pushOn() {
+    const perm = await Notification.requestPermission(); // first: iPhone wants it straight from the tap
+    if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
+    const reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    const { key } = await api('/api/push/key');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    await post('/api/push/subscribe', { subscription: sub.toJSON(), label: IOS ? 'iPhone' : 'phone' });
+    return 'on';
+  }
+  async function pushOff() {
+    const sub = await pushSub();
+    if (!sub) return 'off';
+    const endpoint = sub.endpoint;
+    await sub.unsubscribe().catch(() => {});
+    await post('/api/push/unsubscribe', { endpoint }).catch(() => {});
+    return 'off';
+  }
+  async function pushTest() {
+    const sub = await pushSub();
+    if (!sub) return false;
+    const r = await post('/api/push/send', { only: sub.endpoint, messages: [{ title: 'UFC Analyzer', body: 'Test alert. Line Watch on your bets, fights that look off and your slips on fight night will show up like this.', tag: 'test', url: '/#line-watch' }] });
+    return r.sent > 0;
+  }
+
+  const ALERT_TEXT = {
+    on: 'Alerts are on for this phone.',
+    off: 'Alerts are off for this phone.',
+    home: 'On iPhone, alerts only work from the Home Screen app. In Safari, tap Share, then Add to Home Screen. Open UFC Analyzer from your Home Screen and come back here.',
+    denied: 'Notifications are blocked for UFC Analyzer. Turn them on in Settings › Notifications › UFC Analyzer, then come back here.',
+    unsupported: 'This browser can’t show alerts. On iPhone, add UFC Analyzer to your Home Screen and open it from there.',
+  };
+  async function paintAlerts(sheet, state, note) {
+    sheet.querySelector('.pa-state').textContent = note || ALERT_TEXT[state] || '';
+    sheet.dataset.state = state;
+    const acts = sheet.querySelector('.pa-actions');
+    acts.innerHTML = state === 'on'
+      ? '<button type="button" data-pa="test">Send a test alert</button><button type="button" data-pa="off" class="pa-quiet">Turn off</button>'
+      : state === 'off' ? '<button type="button" data-pa="on">Turn on alerts</button>' : '';
+  }
+  async function openAlerts() {
+    let sheet = document.getElementById('phoneAlerts');
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.id = 'phoneAlerts';
+      sheet.hidden = true;
+      sheet.innerHTML = `<div class="pa-card" role="dialog" aria-modal="true" aria-label="Alerts on this phone">
+        <div class="pa-title">🔔 Alerts on this phone</div>
+        <ul class="pa-what">
+          <li><b>Bets you hold</b> Line Watch: a line pulled, money moving against you, or the line moving past your number</li>
+          <li><b>Fight looks off</b> every book pulled a fighter’s lines</li>
+          <li><b>Fight night</b> a slip cashes or busts</li>
+        </ul>
+        <div class="pa-state" role="status"></div>
+        <div class="pa-actions"></div>
+        <button type="button" class="pa-done" data-pa="done">Done</button>
+      </div>`;
+      document.body.appendChild(sheet);
+      sheet.addEventListener('click', async (ev) => {
+        if (ev.target === sheet) { sheet.hidden = true; return; }
+        const b = ev.target.closest('button[data-pa]');
+        if (!b) return;
+        const what = b.dataset.pa;
+        if (what === 'done') { sheet.hidden = true; return; }
+        sheet.querySelectorAll('.pa-actions button').forEach((x) => { x.disabled = true; });
+        try {
+          if (what === 'on') {
+            const st = await pushOn();
+            await paintAlerts(sheet, st, st === 'on' ? 'Alerts are on for this phone. Send a test to see one.' : null);
+            window.__ufcPhone?.alertsChanged?.();
+          } else if (what === 'off') {
+            await paintAlerts(sheet, await pushOff());
+            window.__ufcPhone?.alertsChanged?.();
+          } else if (what === 'test') {
+            const ok = await pushTest();
+            await paintAlerts(sheet, 'on', ok ? 'Test sent. It should show up in a few seconds.' : 'The test didn’t go out. Turn alerts off and on again.');
+          }
+        } catch (e) {
+          console.warn('[phone] alerts', e);
+          await paintAlerts(sheet, await pushState(), 'That didn’t work. Check your connection and try again.');
+        }
+      });
+    }
+    sheet.hidden = false;
+    await paintAlerts(sheet, await pushState());
   }
 
   // Head-to-Head: a photo the phone can't load shows the fighter's initials
