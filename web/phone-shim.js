@@ -669,7 +669,8 @@
 
   // ── GLOW-UP 612: alerts on this phone ──
   // The laptop sends a notification (Line Watch on a bet you hold, a fight whose
-  // lines all went, a slip that cashed or busted) through the Worker's push routes;
+  // lines all went, a slip that cashed or busted, and (614) fight night live: the
+  // fight up next, a leg in or gone, each fight's results, one leg left) through the Worker's push routes;
   // web/sw.js shows it. On iPhone that works only from the Home Screen app, and
   // the permission prompt has to come straight from a tap, so "Turn on" asks first
   // and does the rest after. The sheet says which of those steps is missing.
@@ -715,7 +716,7 @@
   async function pushTest() {
     const sub = await pushSub();
     if (!sub) return false;
-    const r = await post('/api/push/send', { only: sub.endpoint, messages: [{ title: 'UFC Analyzer', body: 'Test alert. Line Watch on your bets, fights that look off and your slips on fight night will show up like this.', tag: 'test', url: '/#line-watch' }] });
+    const r = await post('/api/push/send', { only: sub.endpoint, messages: [{ title: 'UFC Analyzer', body: 'Test alert. Line Watch on your bets, fights that look off and fight night as it happens will show up like this.', tag: 'test', url: '/#line-watch' }] });
     return r.sent > 0;
   }
 
@@ -726,9 +727,16 @@
     denied: 'Notifications are blocked for UFC Analyzer. Turn them on in Settings › Notifications › UFC Analyzer, then come back here.',
     unsupported: 'This browser can’t show alerts. On iPhone, add UFC Analyzer to your Home Screen and open it from there.',
   };
+  // 614: the live fight night alerts can be switched off here (the laptop reads
+  // phone_alert_prefs_v1 from the outbox); slips cashed or busted keep coming.
+  const PREFS_KEY = 'phone_alert_prefs_v1';
+  const readPrefs = async () => ((await window.chrome.storage.local.get([PREFS_KEY]))[PREFS_KEY] || {});
   async function paintAlerts(sheet, state, note) {
     sheet.querySelector('.pa-state').textContent = note || ALERT_TEXT[state] || '';
     sheet.dataset.state = state;
+    const pref = sheet.querySelector('.pa-pref');
+    pref.hidden = state !== 'on';
+    try { pref.querySelector('input').checked = (await readPrefs()).live !== false; } catch { /* leave it as drawn */ }
     const acts = sheet.querySelector('.pa-actions');
     acts.innerHTML = state === 'on'
       ? '<button type="button" data-pa="test">Send a test alert</button><button type="button" data-pa="off" class="pa-quiet">Turn off</button>'
@@ -746,12 +754,21 @@
           <li><b>Bets you hold</b> Line Watch: a line pulled, money moving against you, or the line moving past your number</li>
           <li><b>Fight looks off</b> every book pulled a fighter’s lines</li>
           <li><b>Fight night</b> a slip cashes or busts</li>
+          <li><b>Fight night live</b> your fight is up next, a leg is in or gone on the official count, each fight’s results, one leg left on a slip</li>
         </ul>
         <div class="pa-state" role="status"></div>
+        <label class="pa-pref" hidden><input type="checkbox" checked><span><b>Fight night live</b>Turn off to keep only slips cashed or busted on fight night.</span></label>
         <div class="pa-actions"></div>
         <button type="button" class="pa-done" data-pa="done">Done</button>
       </div>`;
       document.body.appendChild(sheet);
+      sheet.querySelector('.pa-pref input').addEventListener('change', async (ev) => {
+        const on = ev.target.checked;
+        try {
+          await window.chrome.storage.local.set({ [PREFS_KEY]: { ...(await readPrefs()), live: on, at: Date.now() } });
+          sheet.querySelector('.pa-state').textContent = on ? 'Fight night live alerts are on. The laptop picks this up on its next sync.' : 'Fight night live alerts are off. You’ll still hear when a slip cashes or busts.';
+        } catch (e) { console.warn('[phone] alert prefs', e); ev.target.checked = !on; }
+      });
       sheet.addEventListener('click', async (ev) => {
         if (ev.target === sheet) { sheet.hidden = true; return; }
         const b = ev.target.closest('button[data-pa]');
@@ -906,7 +923,8 @@
   // each; the laptop keeps the newest. Only keys written by a tap belong here: a
   // key the page rewrites by itself would send the phone's older copy back.
   // Same list as SETTING_KEYS in src/services/cloud-sync.ts and web/worker.js.
-  const SETTING_KEYS = ['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1'];
+  // (614) phone_alert_prefs_v1: the alerts sheet's Fight night live switch.
+  const SETTING_KEYS = ['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1', 'phone_alert_prefs_v1'];
   // Background actions the laptop can run for the phone: GRADE / VOID / FIX ALL on
   // stuck rows, (556f) starting Card week, and (578) reloading the extension.
   // (556i's PUSH_NOW is posted by the pill itself, above.)

@@ -33,6 +33,39 @@ export declare function slipPushes(fn: FightNightState, prev: Record<string, str
     msgs: PushMsg[];
     slips: Record<string, string>;
 };
-/** Caps a batch at MAX_PUSHES buzzes; the rest become one "+N more". */
+/** Caps a batch at MAX_PUSHES buzzes; the newest stay, the older rest become one "+N more". */
 export declare function capPushes(msgs: PushMsg[], moreUrl?: string): PushMsg[];
+/** The phone's alert choices, set in its alerts sheet and synced back. */
+export declare const PHONE_ALERT_PREFS_KEY = "phone_alert_prefs_v1";
+export interface PhoneAlertPrefs {
+    live?: boolean;
+}
+export declare const liveAlertsOn: (raw: unknown) => boolean;
+/** The fight night half of PHONE_ALERTS_KEY (Line Watch's half is PhoneAlertsState). */
+export interface FnAlertMark {
+    slipCard?: string;
+    slips?: Record<string, string> | null;
+    fnCard?: string;
+    fn?: string[];
+}
+type LegLike = Pick<FnLeg, 'fighter' | 'label' | 'dir' | 'line' | 'stat'>;
+/** "Moicano TD OVER 1.5", "Moicano YES KO + RND R1 or R2". `full` keeps the whole name. */
+export declare function legText(l: LegLike, full?: boolean): string;
+/** Walkout estimate this close counts as up next for the night's first fight you hold. */
+export declare const UP_NEXT_LEAD_MS: number;
+/**
+ * Everything fight night has to say since the last look, oldest first: fights
+ * that ended, slips that cashed or busted, slips down to one leg, legs called on
+ * the count, the fight up next. `mark` is the stored PHONE_ALERTS_KEY record;
+ * `changed` says whether its fight night half needs writing back.
+ */
+export declare function fightNightAlerts(fn: FightNightState, mark: FnAlertMark | null | undefined, opts?: {
+    live?: boolean;
+    now?: number;
+}): {
+    msgs: PushMsg[];
+    mark: Required<FnAlertMark>;
+    changed: boolean;
+};
+export {};
 //# sourceMappingURL=phone-alerts.d.ts.map

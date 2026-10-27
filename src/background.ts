@@ -11,7 +11,9 @@ import {
 import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts } from './services/cloud-sync.js';
-import { PHONE_ALERTS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, slipPushes, capPushes } from './services/phone-alerts.js';
+import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
+import type { FnAlertMark } from './services/phone-alerts.js';
+import type { FightNightState } from './services/fight-night.js';
 import type { LwEvent } from './services/line-watch.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
@@ -5256,18 +5258,22 @@ async function alertPhoneForLineWatch(events: LwEvent[], lwCard: string): Promis
   }
 }
 
-async function alertPhoneForSlips(fn: Parameters<typeof slipPushes>[0]): Promise<void> {
+// 614: fight night, live: the fight up next, legs called on the count, a fight's
+// results, one leg left; with 612's slips cashed or busted in the same batch.
+async function alertPhoneForFightNight(fn: FightNightState): Promise<void> {
   try {
-    const raw = await chrome.storage.local.get([PHONE_ALERTS_KEY]);
-    // Slips keep their own card mark: the tracker's card, not Line Watch's.
-    const prevRaw = raw[PHONE_ALERTS_KEY] as { slipCard?: string; slips?: Record<string, string> | null } & Record<string, unknown> | undefined;
-    const prev = prevRaw && prevRaw.slipCard === fn.key ? (prevRaw.slips ?? null) : null;
-    const { msgs, slips } = slipPushes(fn, prev);
-    if (prev && JSON.stringify(prev) === JSON.stringify(slips)) return;
-    if (msgs.length && !(await sendPhoneAlerts(capPushes(msgs, '/#fight-night')))) return;
-    await chrome.storage.local.set({ [PHONE_ALERTS_KEY]: { ...(prevRaw || { v: 1, card: '', lw: [] }), slipCard: fn.key, slips } });
+    const raw = await chrome.storage.local.get([PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY]);
+    // The fight night marks keep their own card: the tracker's, not Line Watch's.
+    const kept = (raw[PHONE_ALERTS_KEY] || { v: 1, card: '', lw: [] }) as FnAlertMark & Record<string, unknown>;
+    const { msgs, mark, changed } = fightNightAlerts(fn, kept, { live: liveAlertsOn(raw[PHONE_ALERT_PREFS_KEY]) });
+    if (!changed) return;
+    if (msgs.length) {
+      if (!(await sendPhoneAlerts(capPushes(msgs, '/#fight-night')))) return;
+      console.log(`[Phone alerts] fight night: ${msgs.map(m => m.title).join(' · ')}`);
+    }
+    await chrome.storage.local.set({ [PHONE_ALERTS_KEY]: { ...kept, ...mark } });
   } catch (e) {
-    console.warn('[Phone alerts] slip alerts failed:', e);
+    console.warn('[Phone alerts] fight night alerts failed:', e);
   }
 }
 
@@ -5972,8 +5978,8 @@ async function pushFightNight(): Promise<void> {
       console.log(`[UFC Lines] "${up.event}" has a graded fight — line refresh stopped`);
     }
     if (state?.live) await pushLive(state);
-    // 612: a slip that just cashed or busted buzzes the phone.
-    if (state) await alertPhoneForSlips(state);
+    // 612 / 614: the phone hears what changed: slips settled, the fight up next, legs called live.
+    if (state) await alertPhoneForFightNight(state);
     // 580f: a finished card's recap stays for the weekly study (near misses, best and worst bets).
     if (state?.recap) {
       const prev = ((await chrome.storage.local.get([FIGHT_NIGHT_RECAP_KEY]))[FIGHT_NIGHT_RECAP_KEY] || {}) as Record<string, { at?: number }>;

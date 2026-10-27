@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '614', date: '2026-10-27', title: 'Fight night on your phone, as it happens',
+        text: 'On fight night your phone now follows your bets fight by fight. Up next: the next fight you hold a leg on, with the legs ("Up next: Moicano vs Duncan. You have 2 bets in it"). In or Gone: a leg the official round count already decided before the fight ends ("In: Moicano TD OVER 1.5. 2 takedowns after R2"; "Gone: Rodriguez SS UNDER 46.5"), including R1 strikes legs once round 1 posts. Each fight\'s results once graded, with the numbers and your straight-bet money (skipped when every leg was already called live). One leg left on a slip that\'s still alive, with what it pays. Cashed and busted slips come through as before. Each buzzes once; if the laptop was off and catches up mid-card, finished fights are kept quietly. Don\'t want the play-by-play? Switch off Fight night live in the alerts sheet and you\'ll only hear about slips.',
+        where: 'Phone: Data › Tools › 🔔 Phone alerts (Fight night live switch)',
+    },
+    {
         id: '613', date: '2026-10-27', title: 'A tighter board on the phone',
         text: 'Each fight takes about 30% less scrolling on the phone. The MATCHUP bars and L5 TRENDS fold into one scan row under VS (SS per fight, strikes absorbed, finish rate, and each side\'s rising / falling count); tap it for the full block. The projection boxes keep their number and the line gap, and the step-by-step math waits for DETAILS. A tile two books share reads P6 DK over SS 61.5. In Best Picks the pick comes first: the line box reads ▲ TD · 3.5 · UD, ahead of WIN and EV. No text on the Board or Picks screens is smaller than 10px now, and the dim grey labels (records, "vs", sort buttons) read at about twice the contrast.',
         where: 'Phone: the Board and Picks screens',

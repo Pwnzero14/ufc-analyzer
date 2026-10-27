@@ -1,5 +1,6 @@
 import { lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './line-watch.js';
 import { fnNormName } from './fight-night.js';
+import { outcomeKind } from './outcome-bets.js';
 export const PHONE_ALERTS_KEY = 'phone_alerts_sent_v1';
 /** At most this many separate buzzes per pass; the rest fold into one. */
 export const MAX_PUSHES = 4;
@@ -89,12 +90,156 @@ export function slipPushes(fn, prev) {
     }
     return { msgs, slips };
 }
-/** Caps a batch at MAX_PUSHES buzzes; the rest become one "+N more". */
+/** Caps a batch at MAX_PUSHES buzzes; the newest stay, the older rest become one "+N more". */
 export function capPushes(msgs, moreUrl = '/#line-watch') {
     if (msgs.length <= MAX_PUSHES)
         return msgs;
     const keep = msgs.slice(-(MAX_PUSHES - 1));
     const rest = msgs.length - keep.length;
-    return [...keep, { title: `${rest} more alert${rest === 1 ? '' : 's'} on your bets`, body: 'Open Line Watch to see them all.', tag: 'more', url: moreUrl }];
+    const where = moreUrl === '/#fight-night' ? 'Fight night' : 'Line Watch';
+    return [{ title: `${rest} more alert${rest === 1 ? '' : 's'} on your bets`, body: `Open ${where} to see them all.`, tag: 'more', url: moreUrl }, ...keep];
+}
+// ── GLOW-UP 614 · fight night, live ──────────────────────────────────────────
+// Through the card the laptop rebuilds the tracker every 2 minutes (after each
+// read of the rounds UFCStats has posted, and after each 5-minute settle). Each
+// of these buzzes once:
+//   · Up next / On now: the next fight, when you hold a leg on it, with the legs.
+//   · In / Gone: a leg the official round count already decided (an over past
+//     its line, an R1 strikes leg once round 1 posts, a fight time line the
+//     fight ran past). The grade itself still waits for the settle.
+//   · A fight's results, once every leg you hold on it is graded. Skipped when
+//     every leg on it was already called In or Gone the way it graded.
+//   · One leg left on a slip that is still alive.
+//   · (612) a slip cashed or busted.
+// The first look at a card sends only what is still true right then (the fight
+// up next, a live read, one leg left); fights already over are kept quietly.
+// He can turn the live ones off on the phone (PHONE_ALERT_PREFS_KEY, synced
+// from the alerts sheet); slips cashed or busted keep coming either way.
+/** The phone's alert choices, set in its alerts sheet and synced back. */
+export const PHONE_ALERT_PREFS_KEY = 'phone_alert_prefs_v1';
+export const liveAlertsOn = (raw) => raw?.live !== false;
+const surname = (n) => String(n || '').trim().split(/\s+/).slice(-1)[0] || n;
+/** "Moicano TD OVER 1.5", "Moicano YES KO + RND R1 or R2". `full` keeps the whole name. */
+export function legText(l, full = false) {
+    const who = full ? l.fighter : surname(l.fighter);
+    if (outcomeKind(l.stat))
+        return `${who} ${l.dir === 'UNDER' ? 'NO' : 'YES'} ${l.label}`;
+    return `${who} ${l.label} ${l.dir}${l.line != null ? ` ${l.line}` : ''}`;
+}
+const fnLegId = (l) => `${fnNormName(l.fighter)}|${l.stat}|${l.dir}|${l.line ?? ''}|${l.book ?? ''}${l.pick ? `|${l.pick}` : ''}`;
+const boutId = (b) => `${fnNormName(b.f1)}|${fnNormName(b.f2)}`;
+const COUNT_UNIT = { ss: ['sig strike', 'sig strikes'], ss_r1: ['sig strike', 'sig strikes'], td: ['takedown', 'takedowns'], kd: ['knockdown', 'knockdowns'] };
+/** What the posted rounds say: "2 takedowns after R2 on the official count." */
+function liveText(l) {
+    const lv = l.live;
+    if (l.stat === 'ft')
+        return `The fight is past ${lv.sofar ?? (lv.k - 1) * 5} minutes.`;
+    const n = lv.sofar ?? 0;
+    const u = COUNT_UNIT[l.stat];
+    return `${n}${u ? ` ${n === 1 ? u[0] : u[1]}` : ''} ${l.stat === 'ss_r1' ? 'in R1' : `after R${lv.k}`} on the official count.`;
+}
+/** Money still rides on it: a straight bet, or a slip that's still alive. A leg
+ *  whose every slip already busted is left out of the live calls and Up next. */
+const riding = (l) => (l.stake != null && l.stake >= 0) || (l.openSlips ?? 0) > 0;
+/** " Riding on 2 slips and a $20 straight bet." */
+function ridingText(l) {
+    const parts = [];
+    const n = l.openSlips ?? 0;
+    if (n)
+        parts.push(`${n} slip${n === 1 ? '' : 's'}`);
+    if (l.stake != null && l.stake > 0)
+        parts.push(`a ${money(l.stake)} straight bet`);
+    return parts.length ? ` Riding on ${parts.join(' and ')}.` : '';
+}
+const actualText = (l) => {
+    if (l.actual == null || outcomeKind(l.stat))
+        return '';
+    const v = Math.round(l.actual * 10) / 10;
+    return ` (${l.stat === 'ft' || l.stat === 'ctrl' ? `${v} min` : l.stat === 'fp' ? `${v} pts` : v})`;
+};
+const signed = (v) => `${v < 0 ? '−' : '+'}${money(Math.abs(Math.round(v * 100) / 100))}`;
+/** Walkout estimate this close counts as up next for the night's first fight you hold. */
+export const UP_NEXT_LEAD_MS = 20 * 60000;
+/**
+ * Everything fight night has to say since the last look, oldest first: fights
+ * that ended, slips that cashed or busted, slips down to one leg, legs called on
+ * the count, the fight up next. `mark` is the stored PHONE_ALERTS_KEY record;
+ * `changed` says whether its fight night half needs writing back.
+ */
+export function fightNightAlerts(fn, mark, opts = {}) {
+    const now = opts.now ?? Date.now();
+    const liveOn = opts.live !== false;
+    const prevSlips = mark && mark.slipCard === fn.key ? (mark.slips ?? null) : null;
+    const slip = slipPushes(fn, prevSlips);
+    const had = mark && mark.fnCard === fn.key && Array.isArray(mark.fn) ? mark.fn : null;
+    const first = had == null;
+    const seen = new Set(had || []);
+    const ended = [], lastLeg = [], called = [], up = [];
+    const add = (into, id, msg, quiet = false) => {
+        if (seen.has(id))
+            return;
+        seen.add(id);
+        if (!quiet && fn.live && liveOn)
+            into.push(msg);
+    };
+    const url = '/#fight-night';
+    for (const b of fn.bouts) {
+        const mine = b.legs.filter(l => !l.void);
+        if (!b.done || !mine.length || mine.some(l => l.outcome === 'pending'))
+            continue;
+        const id = `end|${boutId(b)}`;
+        if (seen.has(id))
+            continue;
+        const allCalled = mine.every(l => seen.has(`live|${fnLegId(l)}|${l.outcome}`));
+        const hits = mine.filter(l => l.outcome === 'hit').length, n = mine.length;
+        const score = n === 1 ? (hits ? 'your bet hit' : 'your bet missed') : hits === n ? `all ${n} in` : `${hits} of ${n} in`;
+        let net = 0, straight = false;
+        for (const l of mine) {
+            if (l.stake == null || l.stake < 0 || (l.stake === 0 && l.payout == null && l.returned == null))
+                continue;
+            const back = l.returned ?? (l.outcome === 'hit' ? l.payout : 0);
+            if (back == null)
+                continue;
+            net += back - l.stake;
+            straight = true;
+        }
+        const body = mine.map(l => `${l.outcome === 'hit' ? '✓' : '✗'} ${legText(l)}${actualText(l)}`).join(' · ') + '.' + (straight ? ` Straight bets ${signed(net)}.` : '');
+        add(ended, id, { title: `${b.f1} vs ${b.f2}: ${score}`, body, tag: `end-${boutId(b)}`, url }, first || allCalled);
+    }
+    for (const s of fn.slips) {
+        if (s.state !== 'alive' || s.n < 2 || !s.last)
+            continue;
+        const what = `${s.bookLabel ? `${s.bookLabel} ` : ''}${s.n}-leg slip`;
+        const pay = s.stake != null && s.payout != null ? ` ${money(s.stake)} → ${money(s.payout)} if it hits.` : '';
+        add(lastLeg, `last|${s.id}`, { title: `One leg left: ${what}`, body: `${legText(s.last, true)} is all it needs.${pay}`, tag: `last-${s.id}`, url });
+    }
+    // Legs the count already decided. (A graded leg has no live read, so these
+    // are on fights still going; the results check above reads earlier looks' calls.)
+    for (const b of fn.bouts)
+        for (const l of b.legs) {
+            if (l.outcome !== 'pending' || l.void || !l.live || l.live.state === 'live' || !riding(l))
+                continue;
+            const id = `live|${fnLegId(l)}|${l.live.state}`;
+            add(called, id, { title: `${l.live.state === 'hit' ? 'In' : 'Gone'}: ${legText(l)}`, body: `${liveText(l)}${ridingText(l)}`, tag: `leg-${fnLegId(l)}`, url });
+        }
+    const nb = fn.bouts.find(b => !b.done);
+    if (nb) {
+        const mine = nb.legs.filter(l => l.outcome === 'pending' && !l.void && riding(l));
+        const close = fn.done > 0 || nb.onNow || (nb.eta != null && now >= nb.eta - UP_NEXT_LEAD_MS);
+        if (mine.length && close) {
+            const shown = mine.slice(0, 4).map(l => `${legText(l)}${l.bookLabel ? ` (${l.bookLabel})` : ''}`).join(' · ');
+            const more = mine.length > 4 ? ` · +${mine.length - 4} more` : '';
+            add(up, `next|${boutId(nb)}`, {
+                title: `${nb.onNow ? 'On now' : 'Up next'}: ${nb.f1} vs ${nb.f2}`,
+                body: `You have ${mine.length} bet${mine.length === 1 ? '' : 's'} in it: ${shown}${more}.`,
+                tag: `next-${boutId(nb)}`, url,
+            });
+        }
+    }
+    const fnSeen = [...seen].slice(-400);
+    const next = { slipCard: fn.key, slips: slip.slips, fnCard: fn.key, fn: fnSeen };
+    const changed = !mark || mark.slipCard !== fn.key || mark.fnCard !== fn.key
+        || JSON.stringify(mark.slips ?? null) !== JSON.stringify(slip.slips) || JSON.stringify(had) !== JSON.stringify(fnSeen);
+    return { msgs: [...ended, ...slip.msgs, ...lastLeg, ...called, ...up], mark: next, changed };
 }
 //# sourceMappingURL=phone-alerts.js.map
