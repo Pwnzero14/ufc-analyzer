@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '617', date: '2026-10-27', title: 'Picks the model and your breakdowns agree on',
+    text: 'Best Picks has a 🎙 BACKED chip: tap it to see only the picks two or more of your breakdowns lean the same way on, with none going the other way. Those rows also carry a gold 🎙 ✓ 2/3 mark (a single breakdown agreeing keeps the green ✓). Parlay Lab gets the same 🎙 BACKED chip, a 🎙 beside each backed leg, and one more suggested slip, 🎙 MODEL + BREAKDOWNS, built only from legs where the model and the breakdowns agree (when one of the top three already is, it gets the 🎙 BACKED tag instead). The chips\' tooltips show how breakdown leans the model agreed with have done so far. Display only: nothing here moves a pick.',
+    where: 'Best Picks › SHOW › 🎙 BACKED · Parlay Lab › 🎙 BACKED and the suggested slips',
+    open: '.tab-btn[data-view="bestpicks"]',
+  },
+  {
     id: '616', date: '2026-10-27', title: 'Breakdown leans, with a record',
     text: 'A call that two or more of your breakdowns make, with none going the other way, is now a breakdown lean: a gold 🎙 LEAN badge on the fighter\'s card (🎙 LEAN TD ▲ 1.5), and the same for a winner two or more of them pick (🎙 LEAN WIN −118). Before the card each lean shows the line posted now (Underdog first, then PrizePicks, Pick6, Betr, DK). When the line refresh stops before the first fight, the laptop locks them at those lines along with the model\'s own read of each prop. After the card they\'re graded from the results like your bets, the badge turns ✓ or ✗, and the record builds card by card at the top of 🎙 Breakdowns: overall, when every breakdown agreed, when the model agreed or read it the other way, and by stat. They\'re tracked only; they don\'t change the model. Also: new notes now reach the laptop within 2 minutes.',
     where: 'The 🎙 LEAN badges on fighter cards · ⋯ More › 🎙 Breakdowns › BREAKDOWN LEANS (phone: Data › Tools)',

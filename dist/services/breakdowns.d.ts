@@ -142,6 +142,11 @@ export interface BdVerdict {
  * fight's for fight time), against the pick's side. Null when they say nothing.
  */
 export declare function bdPickVerdict(doc: BdNotes | null | undefined, name: string, stat: string, dir: 'over' | 'under'): BdVerdict | null;
+/**
+ * GLOW-UP 617: two or more breakdowns lean this pick's way and none the other
+ * (a breakdown lean, as in 616). Null otherwise. Display and filtering only.
+ */
+export declare function bdBacks(doc: BdNotes | null | undefined, name: string, stat: string, dir: 'over' | 'under'): BdVerdict | null;
 export declare function bdClock(secs: number): string;
 /** YouTube's json3 caption events → timestamped paragraphs of about `size` characters. */
 export declare function bdParagraphs(events: Array<{

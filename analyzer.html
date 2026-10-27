@@ -29933,6 +29933,14 @@ body.bp-compact .best-pick-meta > * { flex: 0 0 auto; }
   cursor: help;
 }
 .plq-chip.plq-placed.on { border-color: rgba(248,198,74,0.6); color: var(--gold); }
+/* GLOW-UP 617 — two or more breakdowns back this leg: one glyph, like the placed dot, so the name keeps its room. */
+.parlay-leg-bd { font-size: 10px; line-height: 1; flex: 0 0 auto; cursor: help; filter: drop-shadow(0 0 4px rgba(248,198,74,0.6)); }
+/* The 🎙 slip keeps its grade's left edge; the gold is in the outline and the wash. */
+/* !important: a later theme pass sets the card's background and border with it; the left edge stays the grade's. */
+.parlay-suggest-card.psg-backed {
+  border-top-color: rgba(248,198,74,0.5) !important; border-right-color: rgba(248,198,74,0.5) !important; border-bottom-color: rgba(248,198,74,0.5) !important;
+  background: linear-gradient(170deg, rgba(248,198,74,0.10), rgba(12,18,35,0.94) 55%, rgba(8,12,28,0.88)) !important;
+}
 .parlay-leg-row.is-grouped:hover { transform: none; }
 .parlay-leg-check.is-multi { display: inline-flex; align-items: baseline; gap: 1px; }
 .parlay-leg-check.is-multi i { font-style: normal; font-size: 8px; color: var(--gold); }
@@ -49522,6 +49530,10 @@ html::before {
 /* L2 */
 .bpc-chip.bpc-myspots { color: #ffe3a0; border-color: rgba(248,198,74,.45); }
 .bpc-chip.bpc-myspots.on { background: rgba(248,198,74,.16); border-color: rgba(248,198,74,.8); box-shadow: 0 0 10px rgba(248,198,74,.25); }
+/* GLOW-UP 617 — 🎙 BACKED: picks two or more breakdowns back. On, it takes the lean badge's gold fill. */
+.bpc-chip.bpc-backed, .plq-chip.plq-backed { color: #ffd978; border-color: rgba(248,198,74,.45); }
+.bpc-chip.bpc-backed.on, .plq-chip.plq-backed.on { color: #1a1306; background: linear-gradient(180deg, #ffd978, var(--gold)); border-color: var(--gold2); }
+.bpc-chip.bpc-backed.on i, .plq-chip.plq-backed.on i { color: #1a1306; opacity: .75; }
 
 /* L3 */
 .vsb-regret {
@@ -51431,6 +51443,8 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .bd-sig sub { font-size: 8px; vertical-align: baseline; margin-left: 2px; opacity: .8; }
 .bd-pick { font: 700 10px 'JetBrains Mono', monospace; padding: 2px 6px; border-radius: 5px; border: 1px solid currentColor; cursor: pointer; white-space: nowrap; }
 .bd-pick.bd-agree { color: var(--green); } .bd-pick.bd-against { color: var(--red); } .bd-pick.bd-split { color: var(--purple); }
+/* 617: a pick two or more breakdowns back (model + breakdowns agree): the lean badge's gold. */
+.bd-pick.bd-backed { color: #1a1306; background: linear-gradient(180deg, #ffd978, var(--gold)); border-color: var(--gold2); }
 @media (max-width: 560px) { .bd-picks li { grid-template-columns: minmax(0, 1fr) auto; } .bd-src { grid-column: 1 / -1; } }
 /* 616: breakdown leans (calls two or more breakdowns agree on), tracked across cards. */
 .bd-lean { font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .04em; padding: 3px 7px; border-radius: 5px; cursor: pointer; color: #1a1306; background: linear-gradient(180deg, #ffd978, var(--gold)); border: 1px solid var(--gold2); white-space: nowrap; }
