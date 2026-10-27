@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '616', date: '2026-10-27', title: 'Breakdown leans, with a record',
+        text: 'A call that two or more of your breakdowns make, with none going the other way, is now a breakdown lean: a gold 🎙 LEAN badge on the fighter\'s card (🎙 LEAN TD ▲ 1.5), and the same for a winner two or more of them pick (🎙 LEAN WIN −118). Before the card each lean shows the line posted now (Underdog first, then PrizePicks, Pick6, Betr, DK). When the line refresh stops before the first fight, the laptop locks them at those lines along with the model\'s own read of each prop. After the card they\'re graded from the results like your bets, the badge turns ✓ or ✗, and the record builds card by card at the top of 🎙 Breakdowns: overall, when every breakdown agreed, when the model agreed or read it the other way, and by stat. They\'re tracked only; they don\'t change the model. Also: new notes now reach the laptop within 2 minutes.',
+        where: 'The 🎙 LEAN badges on fighter cards · ⋯ More › 🎙 Breakdowns › BREAKDOWN LEANS (phone: Data › Tools)',
+    },
+    {
         id: '615', date: '2026-10-27', title: 'Breakdowns: what the YouTube analysts say, fight by fight',
         text: 'Paste a YouTube breakdown of the card (a full-card show or a stream) into 🎙 Breakdowns, on the laptop or the phone. The laptop reads the video\'s captions by itself: it opens the video muted in a background tab for a minute or two (longer if ads play), saves the transcript beside the project, and closes the tab. Then tell Claude "summarize the breakdowns", and the notes come back per fight: each channel\'s pick and method, where they agree and split, a short read, and stat calls (TD ▲, FT ▼…) with how many channels back each one. They show on the fighter\'s card (🎙 2/2 SMITH, with his calls), on Best Picks rows (🎙 ✓ when the analysts lean the same way, 🎙 ✗ when they lean the other way), and in the window. They don\'t move the model: the calls are kept per card so they can be graded against results first. This week\'s notes from Lucrative James and DFS by the Numbers are already in.',
         where: '⋯ More › 🎙 Breakdowns · Phone: Data › Tools › 🎙 Breakdowns · the 🎙 chips on fighter cards and Best Picks',

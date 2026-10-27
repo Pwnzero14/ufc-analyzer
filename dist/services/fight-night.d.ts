@@ -132,5 +132,9 @@ export interface FightNightState {
 }
 /** The analyzer's normalizeName (nameBaseForm, then NAME_ALIASES), lowercased. */
 export declare function fnNormName(name: string | null | undefined): string;
+/** The ledgers' propTypesFor: archive prop types for a bet's stat, in priority order. (616: exported for the breakdown leans.) */
+export declare function propTypesFor(stat: string, book: string | null): string[];
+/** The analyzer's normalizeArchiveResult: FT and CTRL rows once stored seconds. */
+export declare function archiveResult(propType: string, result: number): number;
 export declare function buildFightNight(raw: Record<string, unknown>, now?: number): FightNightState | null;
 //# sourceMappingURL=fight-night.d.ts.map

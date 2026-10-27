@@ -163,4 +163,71 @@ export declare function bdTranscriptFile(id: string, meta: BdMeta, card: {
     date?: string;
     key: string;
 } | null, body: string, savedAt: number): string;
+export declare const BD_LEANS_KEY = "breakdown_leans_v1";
+export declare const BD_LEAN_MIN = 2;
+export interface BdLean {
+    /** fighter|stat (fight time: f1|f2|ft), stable across rebuilds of the notes. */
+    id: string;
+    f1: string;
+    f2: string;
+    /** The fighter the lean is on; null for fight time. */
+    fighter: string | null;
+    /** A stat, or 'ml' for the winner. */
+    stat: BdStat | 'ml';
+    dir: 'over' | 'under';
+    n: number;
+    of: number;
+    why?: string;
+    /** The line it's graded at (null for the winner) and where it came from. */
+    line: number | null;
+    book: string | null;
+    /** The winner's moneyline when locked. */
+    odds?: number | null;
+    /** The model's read of the same prop when locked (the newest lean snapshot). */
+    model?: {
+        lean: 'over' | 'under';
+        conf: number;
+    } | null;
+    result?: 'hit' | 'miss' | 'void';
+    actual?: number | null;
+}
+export interface BdLeanCard {
+    v: 1;
+    card: {
+        event: string;
+        date?: string;
+        key: string;
+    };
+    /** Set when the line refresh stopped: from then on nothing changes but the results. */
+    lockedAt: number | null;
+    leans: BdLean[];
+}
+export type BdLeanStore = Record<string, BdLeanCard>;
+/** The leans in a card's notes, without lines yet. */
+export declare function bdConsensusLeans(doc: BdNotes | null | undefined): BdLean[];
+/** The model's read of a fighter's stat in the card's newest lean snapshot. */
+export declare function bdModelRead(aiSnapshots: unknown, cardKey: string, keyOf: (event: string) => string, fighter: string, stat: string): {
+    lean: 'over' | 'under';
+    conf: number;
+} | null;
+/** The card's leans with the line each would be graded at now (and, when locking, the model's read and the price). */
+export declare function bdLeansWithLines(doc: BdNotes | null | undefined, raw: Record<string, unknown>, opts?: {
+    keyOf?: (event: string) => string;
+    withModel?: boolean;
+}): BdLean[];
+/** Locks a card's leans (once). Returns the next store, or null when nothing changed. */
+export declare function bdLockLeans(store: unknown, doc: BdNotes, leans: BdLean[], now: number): BdLeanStore | null;
+/** Grades the locked leans from the archive (settled rows of the card). Null when nothing changed. */
+export declare function bdGradeLeans(store: unknown, archive: unknown, keyOf: (event: string) => string, now?: number): BdLeanStore | null;
+export interface BdRecord {
+    hits: number;
+    misses: number;
+    cards: number;
+    byStat: Record<string, [number, number]>;
+    modelAgree: [number, number];
+    modelAgainst: [number, number];
+    unanimous: [number, number];
+}
+/** The graded leans' record across cards. */
+export declare function bdLeanRecord(store: unknown): BdRecord;
 //# sourceMappingURL=breakdowns.d.ts.map

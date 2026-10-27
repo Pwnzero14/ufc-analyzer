@@ -8,7 +8,7 @@ description: Summarize the YouTube breakdowns of a UFC card into per-fight notes
 The analyzer's 🎙 Breakdowns window collects YouTube links for the upcoming card.
 The laptop's extension saves each video's English captions beside the project.
 This skill turns those transcripts into `breakdowns/notes.json`, which the
-extension reads within about 10 minutes, or right away when the window opens.
+extension reads within about 2 minutes, or right away when the window opens.
 The notes then show in three places: the 🎙 chip on each fighter's card, the
 ✓/✗ mark on Best Picks rows, and the window itself.
 

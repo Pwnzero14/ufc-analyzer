@@ -38,4 +38,4 @@ if (problems.length) {
   for (const p of problems) console.log(`  ✗ ${p}`);
   process.exit(1);
 }
-console.log('✓ ready: the analyzer picks it up within 10 minutes, or when 🎙 Breakdowns opens');
+console.log('✓ ready: the laptop picks it up within 2 minutes (the phone with its next sync)');
