@@ -43616,7 +43616,7 @@ function paintBreakdowns(): void {
   // The fight a chip opened stays marked while the window is open; it scrolls into view once.
   if (_bdFocus) {
     const key = fnNormName(_bdFocus);
-    const el = [...body.querySelectorAll<HTMLElement>('.bd-fight')].find(a => fnNormName(a.dataset['bdF1'] || '') === key || fnNormName(a.dataset['bdF2'] || '') === key);
+    const el = Array.from(body.querySelectorAll<HTMLElement>('.bd-fight')).find(a => fnNormName(a.dataset['bdF1'] || '') === key || fnNormName(a.dataset['bdF2'] || '') === key);
     if (el) {
       el.classList.add('bd-focus');
       if (!_bdFocusShown) { _bdFocusShown = true; requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' })); }
