@@ -54,7 +54,8 @@ export type BdStat = 'fp' | 'ss' | 'ss_r1' | 'td' | 'ft' | 'ctrl' | 'kd';
 export const BD_STATS: BdStat[] = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd'];
 export const BD_STAT_LABEL: Record<BdStat, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD' };
 
-export interface BdLink { id: string; url: string; at: number; by: 'laptop' | 'phone' | 'notes'; event?: string }
+/** `again` (GLOW-UP 618): when he last asked for another try (RETRY, or adding the link again). */
+export interface BdLink { id: string; url: string; at: number; by: 'laptop' | 'phone' | 'notes'; event?: string; again?: number }
 /** cardKey → videoId → link */
 export type BdLinks = Record<string, Record<string, BdLink>>;
 export interface BdStatus {
@@ -143,7 +144,24 @@ export function bdRemoveLink(raw: unknown, cardKey: string, id: string): BdLinks
   return all;
 }
 
-/** Links still waiting for a transcript: never tried, or failed a while ago with tries left. */
+/** When he last asked for this link to be read: added, or asked again (618). */
+export const bdAskedAt = (link: BdLink): number => Math.max(Number(link.at) || 0, Number(link.again) || 0);
+
+/** 618: a link he asked for again after its last try starts over with a full set of tries. */
+export function bdAskedAgain(link: BdLink, st: BdStatus | undefined): boolean {
+  return !!st && st.state !== 'saved' && bdAskedAt(link) > (Number(st.at) || 0);
+}
+
+/** 618: asks for another try at a link that's already on the card (RETRY on the phone, or pasting it again). */
+export function bdAskAgain(raw: unknown, cardKey: string, id: string, now: number): BdLinks | null {
+  const all: BdLinks = raw && typeof raw === 'object' ? { ...(raw as BdLinks) } : {};
+  const card = all[cardKey];
+  if (!card || !card[id]) return null;
+  all[cardKey] = { ...card, [id]: { ...card[id], again: now } };
+  return all;
+}
+
+/** Links still waiting for a transcript: never tried, asked for again since the last try (618), or failed a while ago with tries left. */
 export function bdPending(links: unknown, status: unknown, now: number, cards?: string[]): Array<{ card: string; link: BdLink }> {
   const st = (status && typeof status === 'object' ? status : {}) as BdStatuses;
   const out: Array<{ card: string; link: BdLink }> = [];
@@ -154,6 +172,7 @@ export function bdPending(links: unknown, status: unknown, now: number, cards?: 
       const s = st[link.id];
       if (!s) { out.push({ card, link }); continue; }
       if (s.state === 'saved') continue;
+      if (bdAskedAgain(link, s)) { out.push({ card, link }); continue; }
       // A capture cut off by a reload is left 'working'; after the retry wait it counts as failed.
       if (s.tries >= BD_MAX_TRIES || now - s.at < BD_RETRY_MS) continue;
       out.push({ card, link });
