@@ -32,6 +32,7 @@
   });
   const cacheGet = () => idb('readonly', (s) => s.get('last')).catch(() => null);
   const cachePut = (v) => idb('readwrite', (s) => s.put(v, 'last')).catch(() => null);
+  const cacheDrop = () => idb('readwrite', (s) => s.delete('last')).catch(() => null);
 
   const api = async (path, as) => {
     const r = await fetch(path, { headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '' }, cache: 'no-store' });
@@ -57,20 +58,48 @@
     }
   }
 
+  // GLOW-UP 573: the saved copy draws straight away and the site is checked
+  // after (checkSaved), instead of waiting on the Worker before anything shows.
+  // A newer copy downloads in the background. If you haven't touched the page
+  // yet it reloads onto it (instant, from the saved copy); once you have, a pill
+  // offers it so the page never jumps under your finger. A save that fails
+  // falls back to the old wait-and-download for one load, so it can't loop.
+  const SKIP_SAVED = 'ufc_phone_skip_saved';
+  let touched = false;
+  for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, () => { touched = true; }, { capture: true, passive: true, once: true });
   async function load() {
-    const cached = await cacheGet();
-    let m = null;
-    try { m = await api('/api/manifest'); } catch (e) {
-      if (e.code === 401) throw e;
-      if (cached) { manifest = cached.manifest; fill(cached.payload); pill(`Offline · showing ${ago(manifest.exportedAt)}`); return; }
-      throw e;
+    let skipSaved = false;
+    try { skipSaved = sessionStorage.getItem(SKIP_SAVED) === '1'; sessionStorage.removeItem(SKIP_SAVED); } catch { /* private mode */ }
+    const cached = skipSaved ? null : await cacheGet();
+    if (cached && cached.manifest && cached.payload) {
+      manifest = cached.manifest;
+      fill(cached.payload);
+      checking = true;
+      return;
     }
+    const m = await api('/api/manifest');
     manifest = m;
-    if (cached && cached.manifest && cached.manifest.id === m.id) { fill(cached.payload); return; }
     pill('Downloading your data…');
     const payload = await download(m);
     fill(payload);
     void cachePut({ manifest: m, payload });
+  }
+  let checking = false;
+  async function checkSaved() {
+    let m = null;
+    try { m = await api('/api/manifest'); } catch (e) {
+      if (e.code === 401) { await cacheDrop(); localStorage.removeItem(KEY_LS); location.reload(); return; }
+      pill(`Offline · showing ${ago(manifest.exportedAt)}`, () => location.reload());
+      return;
+    }
+    if (m.id === manifest.id) return;
+    pill('↻ Getting newer data…');
+    let payload = null;
+    try { payload = await download(m); } catch { pill('New data synced · tap to load', () => location.reload()); return; }
+    const saved = await cachePut({ manifest: m, payload });
+    if (saved == null) { try { sessionStorage.setItem(SKIP_SAVED, '1'); } catch { /* private mode */ } }
+    if (!touched) location.reload();
+    else pill('↻ Fresh data · tap to load', () => location.reload());
   }
 
   // ── sign-in gate and sync pill ──
@@ -133,6 +162,7 @@
     }
     if (manifest) { await overlayOutbox(); pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow); }
     readyResolve();
+    if (checking) void checkSaved();
     void flushBets();
   })();
 
@@ -182,20 +212,42 @@
   window.__ufcPhone = {
     live: () => api('/api/live'),
     syncedAt: () => (manifest ? manifest.exportedAt : null),
+    // 612: the analyzer's Line Watch panel offers the alerts sheet while they're off.
+    pushState: () => pushState(),
+    openAlerts: () => openAlerts(),
+    // 616: the laptop's latest breakdown notes, status and leans (sent within ~20
+    // seconds of changing), laid over the snapshot when newer. True when they changed.
+    freshBreakdowns: () => freshBreakdowns(),
   };
+  async function freshBreakdowns() {
+    let bd = null;
+    try { bd = await api('/api/bd'); } catch { return false; }
+    if (!bd || bd.v !== 1 || !manifest) return false;
+    if (Number(bd.at) < Date.parse(manifest.exportedAt || 0)) return false; // the snapshot is newer
+    let changed = false;
+    for (const [k, f] of [['breakdown_notes_v1', 'notes'], ['breakdown_status_v1', 'status'], ['breakdown_leans_v1', 'leans']]) {
+      if (bd[f] == null) continue;
+      if (JSON.stringify(store[k] ?? null) !== JSON.stringify(bd[f])) { store[k] = bd[f]; changed = true; }
+    }
+    return changed;
+  }
 
   // ── iPhone tab bar (GLOW-UP 533) ──
   // Mirrors the page's own view tabs: each button clicks the real .tab-btn, and
   // a MutationObserver copies their counts and active state back, so the board
   // logic is untouched. Data opens a small sheet for Calibration and Archive.
+  // GLOW-UP 570: Over and Under are the board filtered, so they became chips at
+  // the top of the board (#phoneBoardSeg) and their two slots went to My Bets
+  // and Live (the fight night tracker). Long-press Board for quick search.
   const TABS = [
-    { view: 'all', icon: '◉', label: 'All', count: 'tabCountAll' },
-    { view: 'over', icon: '▲', label: 'Over', count: 'tabCountOver' },
-    { view: 'under', icon: '▼', label: 'Under', count: 'tabCountUnder' },
+    { view: 'all', icon: '◉', label: 'Board', count: 'tabCountAll' },
     { view: 'bestpicks', icon: '⚡', label: 'Picks', count: 'tabCountBestPicks' },
     { view: 'parlaylab', icon: '🔗', label: 'Parlay' },
+    { view: 'mybets', icon: '🎟', label: 'Bets' },
+    { view: 'live', icon: '📺', label: 'Live' },
     { view: 'data', icon: '📈', label: 'Data' },
   ];
+  const BOARD_VIEWS = ['all', 'over', 'under'];
   function buildTabBar() {
     if (document.getElementById('phoneTabBar')) return;
     const bar = document.createElement('nav');
@@ -207,13 +259,35 @@
     sheet.innerHTML = '<div class="pds-card"><button type="button" data-view="calibration">📈 Calibration</button><button type="button" data-view="archive">🗂 Archive</button></div>';
     document.body.appendChild(sheet);
     document.body.appendChild(bar);
+    // Board filter chips: All · ▲ Over · ▼ Under, the old tabs' job.
+    const seg = document.createElement('div');
+    seg.id = 'phoneBoardSeg';
+    seg.innerHTML = '<button type="button" data-view="all">All <i></i></button><button type="button" data-view="over">▲ Over <i></i></button><button type="button" data-view="under">▼ Under <i></i></button>';
+    const cc = document.getElementById('cardContainer');
+    if (cc && cc.parentElement) cc.parentElement.insertBefore(seg, cc);
+    seg.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-view]');
+      if (b && !b.classList.contains('on')) { realTab(b.dataset.view)?.click(); sync(); }
+    });
+    const SEG_COUNTS = { all: 'tabCountAll', over: 'tabCountOver', under: 'tabCountUnder' };
     const realTab = (v) => document.querySelector(`.view-tabs .tab-btn[data-view="${v}"]`);
     const go = (v) => { realTab(v)?.click(); sheet.hidden = true; window.scrollTo({ top: 0 }); sync(); };
+    let pressTimer = 0, pressed = false;
     bar.addEventListener('click', (ev) => {
       const b = ev.target.closest('button'); if (!b) return;
+      if (pressed) { pressed = false; return; } // the long-press already opened search
       if (b.dataset.view === 'data') { sheet.hidden = !sheet.hidden; return; }
+      if (b.dataset.view === 'live') { sheet.hidden = true; document.getElementById('fightNightBtn')?.click(); return; }
       go(b.dataset.view);
     });
+    // Long-press Board: quick search (fighters, screens, sections, actions).
+    bar.addEventListener('touchstart', (ev) => {
+      const b = ev.target.closest('button[data-view="all"]'); if (!b) return;
+      pressed = false;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => { pressed = true; sheet.hidden = true; window.__openPalette?.(); }, 450);
+    }, { passive: true });
+    for (const t of ['touchend', 'touchmove', 'touchcancel']) bar.addEventListener(t, () => clearTimeout(pressTimer), { passive: true });
     sheet.addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-view]');
       if (b) go(b.dataset.view); else sheet.hidden = true;
@@ -222,10 +296,20 @@
       const active = document.querySelector('.view-tabs .tab-btn.active[data-view]')?.dataset.view || 'all';
       // GLOW-UP 535: phone.css scopes per-screen rules with html[data-phone-view]
       // (Best Picks, Archive and Calibration share panel classes).
-      document.documentElement.dataset.phoneView = active;
+      // 570: My Bets is the Archive panel trimmed, so it wears Archive's phone
+      // layout; data-phone-screen names the screen itself.
+      document.documentElement.dataset.phoneScreen = active;
+      document.documentElement.dataset.phoneView = active === 'mybets' ? 'archive' : active;
+      for (const b of seg.querySelectorAll('button')) {
+        const v = b.dataset.view;
+        b.classList.toggle('on', v === active);
+        const n = (document.getElementById(SEG_COUNTS[v])?.textContent || '').trim();
+        const c = b.querySelector('i');
+        if (c) c.textContent = /^\d+$/.test(n) ? n : '';
+      }
       for (const b of bar.querySelectorAll('button')) {
         const v = b.dataset.view;
-        b.classList.toggle('on', v === active || (v === 'data' && (active === 'calibration' || active === 'archive')));
+        b.classList.toggle('on', v === active || (v === 'all' && BOARD_VIEWS.includes(active)) || (v === 'data' && (active === 'calibration' || active === 'archive')));
         const t = TABS.find((x) => x.view === v);
         const c = b.querySelector('.ptb-count');
         if (t && t.count && c) { const n = (document.getElementById(t.count)?.textContent || '').trim(); c.textContent = /^\d+$/.test(n) && n !== '0' ? n : ''; }
@@ -319,6 +403,8 @@
   function applyFolds() {
     for (const f of FOLDS) {
       for (const el of document.querySelectorAll(f.sel)) {
+        // 574: a panel opened from the status strip shows whole; folding it there hides what you tapped for.
+        if (el.closest('#statusDrawer')) { el.classList.remove('pf-closed'); continue; }
         if (el.dataset.pf) continue;
         const head = f.head ? el.querySelector(f.head) : el;
         if (!head) continue;
@@ -413,6 +499,15 @@
   // page animates each section with two forced layouts of the whole archive,
   // so its ⊟ NONE held the screen for half a minute on a 22-section archive.
   const dataOpen = new Set();
+  // 570: My Bets opens on the card's exposure and the placed ledger; a section
+  // closed there stays closed until the site reloads, like the rest.
+  const BETS_OPEN = new Set(['card-exposure', 'placed-ledger']);
+  const betsShut = new Set();
+  const onBets = () => document.documentElement.dataset.phoneScreen === 'mybets';
+  const remember = (id, open) => {
+    if (open) dataOpen.add(id); else dataOpen.delete(id);
+    if (onBets() && BETS_OPEN.has(id)) { if (open) betsShut.delete(id); else betsShut.add(id); }
+  };
   // The page closes its ⋯ menu and popovers on any tap outside them; taps the
   // phone handles itself (and stops) close them here instead.
   const POPOVERS = [['headerOverflowPanel', 'headerOverflowBtn'], ['densityPopover', 'densityTrigger'], ['sortTrendPopover', 'sortTrendTrigger']];
@@ -437,7 +532,8 @@
     for (const sec of document.querySelectorAll(DATA_SECS)) {
       if (sec.dataset.pfData) continue;
       sec.dataset.pfData = '1';
-      setSection(sec, dataOpen.has(sec.dataset.sectionId), false);
+      const id = sec.dataset.sectionId;
+      setSection(sec, dataOpen.has(id) || (onBets() && BETS_OPEN.has(id) && !betsShut.has(id)), false);
     }
   }
   document.addEventListener('click', (ev) => {
@@ -450,22 +546,23 @@
     closePopovers();
     if (act) {
       const open = act.dataset.dsnAction === 'expand';
-      for (const sec of document.querySelectorAll(DATA_SECS)) {
-        if (open) dataOpen.add(sec.dataset.sectionId); else dataOpen.delete(sec.dataset.sectionId);
+      // 575: only the open Data tab's sections
+      for (const sec of document.querySelectorAll(`${DATA_SECS}:not(.dsn-off)`)) {
+        remember(sec.dataset.sectionId, open);
         setSection(sec, open, false);
       }
       return;
     }
     const sec = head.parentElement;
     const open = sec.classList.contains('collapsed');
-    if (open) dataOpen.add(sec.dataset.sectionId); else dataOpen.delete(sec.dataset.sectionId);
+    remember(sec.dataset.sectionId, open);
     setSection(sec, open, true);
   }, true);
 
   // Compact nav bar: once the large header scrolls away, a slim glass bar
   // names the screen; tapping it scrolls back to the top (the iPhone's
   // tap-the-clock gesture).
-  const SCREEN_NAMES = { all: 'Fight Board', over: 'Overs', under: 'Unders', bestpicks: 'Best Picks', parlaylab: 'Parlay Lab', calibration: 'Calibration', archive: 'Archive' };
+  const SCREEN_NAMES = { all: 'Fight Board', over: 'Overs', under: 'Unders', bestpicks: 'Best Picks', parlaylab: 'Parlay Lab', mybets: 'My Bets', calibration: 'Calibration', archive: 'Archive' };
   function buildNavBar() {
     if (document.getElementById('phoneNavBar')) return;
     const nav = document.createElement('button');
@@ -482,7 +579,7 @@
   }
   function navTitle() {
     const t = document.querySelector('#phoneNavBar .pnb-title');
-    const name = SCREEN_NAMES[document.documentElement.dataset.phoneView] || 'UFC Analyzer';
+    const name = SCREEN_NAMES[document.documentElement.dataset.phoneScreen || document.documentElement.dataset.phoneView] || 'UFC Analyzer';
     // an unchanged title is left alone: rewriting it is a DOM change the observer would answer
     if (t && t.textContent !== name) t.textContent = name;
   }
@@ -493,7 +590,7 @@
   // page's scroll-spy line (88 + rail + 12), or a tall top inset would light
   // the previous section's chip.
   document.addEventListener('click', (ev) => {
-    const jump = ev.target.closest && ev.target.closest('.data-subnav .dsn-chip, #cardContainer [data-apl-jump]');
+    const jump = ev.target.closest && ev.target.closest('.data-subnav .dsn-chip, .data-subnav .dsn-tab, #cardContainer [data-apl-jump]');
     if (!jump) return;
     const id = jump.dataset.target || jump.dataset.aplJump || '';
     const sec = document.querySelector(`#cardContainer .best-picks-section[data-section-id="${CSS.escape(id)}"]`);
@@ -570,14 +667,151 @@
     if (!card || card.querySelector('[data-tool]')) return;
     card.insertAdjacentHTML('afterbegin', '<div class="pds-label">Screens</div>');
     card.insertAdjacentHTML('beforeend', '<div class="pds-label">Tools</div>'
+      + '<button type="button" data-tool="search">🔍 Search</button>'
       + '<button type="button" data-tool="reportCardBtn">📊 Report card</button>'
-      + '<button type="button" data-tool="lineShopBtn">🛒 Line shop</button>');
+      + '<button type="button" data-tool="lineShopBtn">🛒 Line shop</button>'
+      + '<button type="button" data-tool="addBetBtn">＋ Add bet</button>'
+      + '<button type="button" data-tool="breakdownsBtn">🎙 Breakdowns</button>'
+      + '<button type="button" data-tool="alerts">🔔 Phone alerts</button>');
     card.addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-tool]');
       if (!b) return;
       document.getElementById('phoneDataSheet').hidden = true;
+      if (b.dataset.tool === 'search') { window.__openPalette?.(); return; }
+      if (b.dataset.tool === 'alerts') { openAlerts(); return; }
       document.getElementById(b.dataset.tool)?.click();
     });
+  }
+
+  // ── GLOW-UP 612: alerts on this phone ──
+  // The laptop sends a notification (Line Watch on a bet you hold, a fight whose
+  // lines all went, a slip that cashed or busted, and (614) fight night live: the
+  // fight up next, a leg in or gone, each fight's results, one leg left) through the Worker's push routes;
+  // web/sw.js shows it. On iPhone that works only from the Home Screen app, and
+  // the permission prompt has to come straight from a tap, so "Turn on" asks first
+  // and does the rest after. The sheet says which of those steps is missing.
+  const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const keyBytes = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+  const post = async (path, body) => {
+    const r = await fetch(path, { method: 'POST', headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`${path}: http ${r.status}`);
+    return r.json();
+  };
+  async function pushSub() {
+    if (!('serviceWorker' in navigator)) return null;
+    const reg = await navigator.serviceWorker.getRegistration();
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+  /** 'on' | 'off' | 'home' (iPhone, not opened from the Home Screen) | 'denied' | 'unsupported' */
+  async function pushState() {
+    if (!('serviceWorker' in navigator)) return 'unsupported';
+    if (!('PushManager' in window) || !('Notification' in window)) return IOS && !standalone() ? 'home' : 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    try { return (await pushSub()) && Notification.permission === 'granted' ? 'on' : 'off'; } catch { return 'off'; }
+  }
+  async function pushOn() {
+    const perm = await Notification.requestPermission(); // first: iPhone wants it straight from the tap
+    if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
+    const reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    const { key } = await api('/api/push/key');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    await post('/api/push/subscribe', { subscription: sub.toJSON(), label: IOS ? 'iPhone' : 'phone' });
+    return 'on';
+  }
+  async function pushOff() {
+    const sub = await pushSub();
+    if (!sub) return 'off';
+    const endpoint = sub.endpoint;
+    await sub.unsubscribe().catch(() => {});
+    await post('/api/push/unsubscribe', { endpoint }).catch(() => {});
+    return 'off';
+  }
+  async function pushTest() {
+    const sub = await pushSub();
+    if (!sub) return false;
+    const r = await post('/api/push/send', { only: sub.endpoint, messages: [{ title: 'UFC Analyzer', body: 'Test alert. Line Watch on your bets, fights that look off and fight night as it happens will show up like this.', tag: 'test', url: '/#line-watch' }] });
+    return r.sent > 0;
+  }
+
+  const ALERT_TEXT = {
+    on: 'Alerts are on for this phone.',
+    off: 'Alerts are off for this phone.',
+    home: 'On iPhone, alerts only work from the Home Screen app. In Safari, tap Share, then Add to Home Screen. Open UFC Analyzer from your Home Screen and come back here.',
+    denied: 'Notifications are blocked for UFC Analyzer. Turn them on in Settings › Notifications › UFC Analyzer, then come back here.',
+    unsupported: 'This browser can’t show alerts. On iPhone, add UFC Analyzer to your Home Screen and open it from there.',
+  };
+  // 614: the live fight night alerts can be switched off here (the laptop reads
+  // phone_alert_prefs_v1 from the outbox); slips cashed or busted keep coming.
+  const PREFS_KEY = 'phone_alert_prefs_v1';
+  const readPrefs = async () => ((await window.chrome.storage.local.get([PREFS_KEY]))[PREFS_KEY] || {});
+  async function paintAlerts(sheet, state, note) {
+    sheet.querySelector('.pa-state').textContent = note || ALERT_TEXT[state] || '';
+    sheet.dataset.state = state;
+    const pref = sheet.querySelector('.pa-pref');
+    pref.hidden = state !== 'on';
+    try { pref.querySelector('input').checked = (await readPrefs()).live !== false; } catch { /* leave it as drawn */ }
+    const acts = sheet.querySelector('.pa-actions');
+    acts.innerHTML = state === 'on'
+      ? '<button type="button" data-pa="test">Send a test alert</button><button type="button" data-pa="off" class="pa-quiet">Turn off</button>'
+      : state === 'off' ? '<button type="button" data-pa="on">Turn on alerts</button>' : '';
+  }
+  async function openAlerts() {
+    let sheet = document.getElementById('phoneAlerts');
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.id = 'phoneAlerts';
+      sheet.hidden = true;
+      sheet.innerHTML = `<div class="pa-card" role="dialog" aria-modal="true" aria-label="Alerts on this phone">
+        <div class="pa-title">🔔 Alerts on this phone</div>
+        <ul class="pa-what">
+          <li><b>Bets you hold</b> Line Watch: a line pulled, money moving against you, or the line moving past your number</li>
+          <li><b>Fight looks off</b> every book pulled a fighter’s lines</li>
+          <li><b>Fight night</b> a slip cashes or busts</li>
+          <li><b>Fight night live</b> your fight is up next, a leg is in or gone on the official count, each fight’s results, one leg left on a slip</li>
+        </ul>
+        <div class="pa-state" role="status"></div>
+        <label class="pa-pref" hidden><input type="checkbox" checked><span><b>Fight night live</b>Turn off to keep only slips cashed or busted on fight night.</span></label>
+        <div class="pa-actions"></div>
+        <button type="button" class="pa-done" data-pa="done">Done</button>
+      </div>`;
+      document.body.appendChild(sheet);
+      sheet.querySelector('.pa-pref input').addEventListener('change', async (ev) => {
+        const on = ev.target.checked;
+        try {
+          await window.chrome.storage.local.set({ [PREFS_KEY]: { ...(await readPrefs()), live: on, at: Date.now() } });
+          sheet.querySelector('.pa-state').textContent = on ? 'Fight night live alerts are on. The laptop picks this up on its next sync.' : 'Fight night live alerts are off. You’ll still hear when a slip cashes or busts.';
+        } catch (e) { console.warn('[phone] alert prefs', e); ev.target.checked = !on; }
+      });
+      sheet.addEventListener('click', async (ev) => {
+        if (ev.target === sheet) { sheet.hidden = true; return; }
+        const b = ev.target.closest('button[data-pa]');
+        if (!b) return;
+        const what = b.dataset.pa;
+        if (what === 'done') { sheet.hidden = true; return; }
+        sheet.querySelectorAll('.pa-actions button').forEach((x) => { x.disabled = true; });
+        try {
+          if (what === 'on') {
+            const st = await pushOn();
+            await paintAlerts(sheet, st, st === 'on' ? 'Alerts are on for this phone. Send a test to see one.' : null);
+            window.__ufcPhone?.alertsChanged?.();
+          } else if (what === 'off') {
+            await paintAlerts(sheet, await pushOff());
+            window.__ufcPhone?.alertsChanged?.();
+          } else if (what === 'test') {
+            const ok = await pushTest();
+            await paintAlerts(sheet, 'on', ok ? 'Test sent. It should show up in a few seconds.' : 'The test didn’t go out. Turn alerts off and on again.');
+          }
+        } catch (e) {
+          console.warn('[phone] alerts', e);
+          await paintAlerts(sheet, await pushState(), 'That didn’t work. Check your connection and try again.');
+        }
+      });
+    }
+    sheet.hidden = false;
+    await paintAlerts(sheet, await pushState());
   }
 
   // Head-to-Head: a photo the phone can't load shows the fighter's initials
@@ -592,6 +826,30 @@
   document.addEventListener('load', (ev) => {
     if (ev.target && ev.target.classList && ev.target.classList.contains('h2h-img')) ev.target.classList.remove('pf-img-broken');
   }, true);
+
+  // GLOW-UP 570: on an open fight, a sideways swipe steps to the next (swipe
+  // left) or previous (swipe right) fight, through the header's own buttons.
+  // A panel that scrolls sideways keeps its swipe.
+  let swipe = null;
+  document.addEventListener('touchstart', (ev) => {
+    swipe = null;
+    if (ev.touches.length !== 1 || !ev.target.closest) return;
+    const pair = ev.target.closest('#cardContainer > .fight-pair');
+    if (!pair || !pair.querySelector(':scope > .fighter-row.expanded')) return;
+    for (let n = ev.target; n && n !== pair; n = n.parentElement) {
+      if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return;
+    }
+    const t = ev.touches[0];
+    swipe = { pair, x: t.clientX, y: t.clientY, at: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (ev) => {
+    const s = swipe; swipe = null;
+    if (!s || !ev.changedTouches[0]) return;
+    const dx = ev.changedTouches[0].clientX - s.x, dy = ev.changedTouches[0].clientY - s.y;
+    if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5 || Date.now() - s.at > 700) return;
+    const head = s.pair.previousElementSibling;
+    head?.querySelector(`.fgh-step[data-step="${dx < 0 ? '1' : '-1'}"]`)?.click();
+  }, { passive: true });
 
   // Tapping the tab you are on scrolls that screen to the top (iOS tab bars do).
   document.addEventListener('click', (ev) => {
@@ -675,17 +933,20 @@
   // kept unless the phone changed that same field. Until the laptop's next
   // snapshot carries them, outbox entries are laid over the snapshot here, so
   // a reload still shows the bet. Posts that fail wait in localStorage.
-  const BET_KEYS = ['parlay_placed_v1', 'best_picks_placed_v1'];
+  // (615) breakdown_links_v1: YouTube breakdown links per card, merged item by item like bets.
+  const BET_KEYS = ['parlay_placed_v1', 'best_picks_placed_v1', 'breakdown_links_v1'];
   // GLOW-UP 556d: the settings the phone's buttons change (a scratched fighter,
   // a Ready-check ACK, a name fix) go through the same outbox as one whole value
   // each; the laptop keeps the newest. Only keys written by a tap belong here: a
   // key the page rewrites by itself would send the phone's older copy back.
   // Same list as SETTING_KEYS in src/services/cloud-sync.ts and web/worker.js.
-  const SETTING_KEYS = ['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1'];
+  // (614) phone_alert_prefs_v1: the alerts sheet's Fight night live switch.
+  const SETTING_KEYS = ['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1', 'phone_alert_prefs_v1'];
   // Background actions the laptop can run for the phone: GRADE / VOID / FIX ALL on
-  // stuck rows, and (556f) starting Card week. (556i's PUSH_NOW is posted by the
-  // pill itself, above.)
-  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK'];
+  // stuck rows, (556f) starting Card week, and (578) reloading the extension.
+  // (556i's PUSH_NOW is posted by the pill itself, above.)
+  // (596) ⚖ judges' scores for a round spread leg.
+  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD'];
   const PENDING_LS = 'ufc_phone_bets_pending';
   const betBase = Object.create(null);
   const snapBets = () => { for (const k of [...BET_KEYS, ...SETTING_KEYS]) betBase[k] = JSON.stringify(store[k] ?? null); };
@@ -755,6 +1016,7 @@
     flushing = true;
     try {
       let list = pendingBets();
+      let sent = 0;
       while (list.length) {
         const r = await fetch('/api/outbox', {
           method: 'POST',
@@ -764,8 +1026,10 @@
         if (!r || !r.ok) { pill(`⚠ ${list.length} change${list.length === 1 ? '' : 's'} not sent yet · tap to retry`, () => void flushBets()); return; }
         list = pendingBets().filter((e) => e.oid !== list[0].oid);
         savePending(list);
+        sent++;
       }
-      if (manifest) pill('✓ Sent · your laptop saves it on its next sync', syncNow);
+      // 573: only after something went; on every open it hid the sync age.
+      if (manifest && sent) pill('✓ Sent · your laptop saves it on its next sync', syncNow);
     } finally { flushing = false; }
   }
   function queueEntry(key, ops) {

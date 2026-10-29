@@ -38,9 +38,11 @@ const MIN_GAP_MIN = 15;
 const LIVE_BEAT_MIN = 10;
 const PULL_ALARM = 'cloud_sync_pull';
 const PULL_EVERY_MIN = 2;
-const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1']);
-const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1']);
-const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW']);
+// 615: breakdown_links_v1 (YouTube breakdown links per card) merges item by item like the ledgers.
+const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1', 'breakdown_links_v1']);
+// 614: phone_alert_prefs_v1, the phone alerts sheet's Fight night live switch.
+const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1', 'phone_alert_prefs_v1']);
+const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD']);
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
@@ -135,7 +137,7 @@ async function pull(): Promise<void> {
       if (e.key !== '__msg') continue;
       for (const op of e.ops) {
         if (!op?.msg || !MSG_TYPES.has(String(op.msg.type))) continue;
-        if (op.msg.type === 'PUSH_NOW') { pushNow = true; continue; }
+        if (op.msg.type === 'PUSH_NOW') pushNow = true; // 584: the handler also gets it, before the push
         if (!_phoneMsgHandler) continue;
         try { await _phoneMsgHandler(op.msg); } catch (err) { console.warn('[Phone sync] phone action failed:', err); }
       }
@@ -170,7 +172,22 @@ async function gzip(text: string): Promise<ArrayBuffer> {
   return new Response(stream).arrayBuffer();
 }
 
+// 589: one push at a time. Sync now, a reload and the timed push could run
+// together, and two snapshots committing at once lost the newer one's parts. A
+// push asked for while one runs runs once after it, with the newest storage.
+let _pushing: Promise<void> | null = null;
+let _pushAgain = false;
 async function push(): Promise<void> {
+  if (_pushing) { _pushAgain = true; return _pushing; }
+  _pushing = (async () => {
+    try {
+      do { _pushAgain = false; await pushOnce(); } while (_pushAgain);
+    } finally { _pushing = null; }
+  })();
+  return _pushing;
+}
+
+async function pushOnce(): Promise<void> {
   const cfg = await loadConfig();
   if (!cfg) return;
   // Read before the storage, so every entry acked is already in this snapshot.
@@ -227,6 +244,46 @@ export async function pushLive(state: { at: number }): Promise<void> {
     await setState({ liveSig: sig, liveTs: Date.now() });
   } catch (e) {
     console.warn('[Phone sync] fight night push failed:', e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** GLOW-UP 616: breakdown notes, transcript status and leans straight to the phone
+ *  (the Worker keeps the latest), so they don't wait for the next full snapshot. */
+export async function pushBreakdowns(payload: { v: 1; at: number } & Record<string, unknown>): Promise<boolean> {
+  const cfg = await loadConfig();
+  if (!cfg) return false;
+  try {
+    const r = await fetch(`${cfg.url}/api/bd`, { method: 'PUT', headers: { 'X-Sync-Key': cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (!r.ok) throw new Error(`http ${r.status}`);
+    return true;
+  } catch (e) {
+    console.warn('[Phone sync] breakdowns push failed:', e instanceof Error ? e.message : String(e));
+    return false;
+  }
+}
+
+/**
+ * GLOW-UP 612: hands notifications to the Worker, which sends them to every phone
+ * that turned alerts on (web/push.js). True when the Worker took them (a phone
+ * with alerts off is still a success: there was nobody to send to).
+ */
+export async function sendPhoneAlerts(messages: Array<{ title: string; body: string; tag: string; url: string }>): Promise<boolean> {
+  if (!messages.length) return true;
+  const cfg = await loadConfig();
+  if (!cfg) return false;
+  try {
+    const r = await fetch(`${cfg.url}/api/push/send`, {
+      method: 'POST',
+      headers: { 'X-Sync-Key': cfg.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages }),
+    });
+    if (!r.ok) throw new Error(`http ${r.status}`);
+    const res = await r.json().catch(() => ({})) as { sent?: number; subs?: number; errors?: unknown[] };
+    console.log(`[Phone alerts] ${messages.length} alert(s) → ${res.sent ?? 0} sent to ${res.subs ?? 0} phone(s)${res.errors?.length ? ` · errors ${JSON.stringify(res.errors)}` : ''}`);
+    return true;
+  } catch (e) {
+    console.warn('[Phone alerts] send failed:', e instanceof Error ? e.message : String(e));
+    return false;
   }
 }
 

@@ -369,6 +369,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #slateStatusBanner,
   html.is-phone-web #learningDiagnosticsWidget,
   html.is-phone-web #lineMovementSummary,
+  html.is-phone-web #lineWatch,
   html.is-phone-web #myPositions { margin-left: 16px !important; margin-right: 16px !important; }
   html.is-phone-web #cardContainer { margin-left: 0 !important; margin-right: 0 !important; padding-left: 16px !important; padding-right: 16px !important; }
 
@@ -973,7 +974,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-clear { order: 7; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-chevron { order: 8; font-size: 11px !important; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray :is(.bps-placed-tally, .bps-warn, .bps-tally-book) {
-    font-size: 9px !important; padding: 3px 6px !important; letter-spacing: .04em !important;
+    font-size: 10px !important; padding: 3px 6px !important; letter-spacing: .04em !important; /* 613: 10px floor */
   }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray :is(.bps-copy-all, .bps-clear) {
     display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px !important; border-radius: 9px !important;
@@ -1553,11 +1554,15 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="archive"] [data-section-id="placed-ledger"] .plg-ev-inner { width: max-content !important; min-width: 100% !important; }
   html.is-phone-web[data-phone-view="archive"] [data-section-id="placed-ledger"] .plg-leg > .plc-name { position: sticky !important; left: 0; z-index: 2; background: #0b1020; }
 
-  /* 8 · My Parlay Ledger: slip header wraps so the stake → payout shows;
-     void / remove stay hidden as before (laptop edits) */
+  /* 8 · My Parlay Ledger: slip header wraps so the stake → payout shows.
+     578: ⊘ void and ✕ remove show too, sized for a thumb and lit (no hover on
+     a phone). Like any phone edit they reach the laptop on its next pull. */
   html.is-phone-web[data-phone-view="archive"] .plp-head { flex-wrap: wrap !important; row-gap: 6px !important; height: auto !important; }
   html.is-phone-web[data-phone-view="archive"] .plp-head > .plp-void,
-  html.is-phone-web[data-phone-view="archive"] .plp-head > .plp-remove { display: none !important; }
+  html.is-phone-web[data-phone-view="archive"] .plp-head > .plp-remove {
+    display: inline-flex !important; justify-content: center; opacity: 1 !important;
+    height: 28px !important; min-width: 32px; font-size: 13px !important; margin-left: 6px !important;
+  }
 
   /* 9 · Post-card digest: The Read stacks (hurt, worked, context), slip rows wrap instead of clipping */
   html.is-phone-web[data-phone-view="archive"] .dg-read { grid-template-columns: minmax(0, 1fr) !important; row-gap: 8px !important; }
@@ -2312,7 +2317,9 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   }
   html.is-phone-web .fighter-row.expanded > .fighter-main > .row-expand-slot .expand-arrow { transform: rotate(-135deg); margin-top: 4px; }
   /* short identity rows (form, style chip, line-move note) line up with the name; the play and the opponent strip use the full width */
-  html.is-phone-web .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 2; }
+  html.is-phone-web .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, .lw-chips, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 2; }
+  /* 611: the "same fighter?" ask is a question with two buttons, so it takes the full width */
+  html.is-phone-web .fighter-main > .fighter-info > div > .sf-prompt { grid-column: 1 / -1; }
   /* the board starts 12px under the panel rows, like the gaps between them */
   html.is-phone-web:is([data-phone-view="all"], [data-phone-view="over"], [data-phone-view="under"]) #cardContainer { padding-top: 0 !important; }
 
@@ -2602,9 +2609,9 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web .fight-pair .fighter-info .fighter-avatar-flag { font-size: 15px !important; }
   html.is-phone-web .fight-pair .fighter-info .fighter-name { font-size: 15.5px !important; line-height: 1.15 !important; overflow-wrap: normal !important; word-break: normal; }
   html.is-phone-web .fight-pair .fighter-info .fighter-record { font-size: 10.5px !important; }
-  html.is-phone-web .fight-pair .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 1 / -1 !important; }
+  html.is-phone-web .fight-pair .fighter-main > .fighter-info > div > :is(.form-dots, .sharp-move-badge, .lw-chips, .sf-prompt, div:not([class]), div[class=""]):not(.fighter-name):not(.fighter-record) { grid-column: 1 / -1 !important; }
   html.is-phone-web .fight-pair .fighter-info .form-dots { gap: 3px !important; flex-wrap: wrap; }
-  html.is-phone-web .fight-pair .fighter-info .form-dot { width: 16px !important; height: 16px !important; font-size: 9.5px !important; }
+  html.is-phone-web .fight-pair .fighter-info .form-dot { width: 16px !important; height: 16px !important; font-size: 10px !important; } /* 613: 10px floor */
   html.is-phone-web .fight-pair .fighter-info .play-pill {
     min-height: 40px !important; padding: 4px 4px 4px 8px !important; font-size: 11.5px !important; flex-wrap: wrap; row-gap: 0 !important; column-gap: 4px !important; line-height: 1.2;
   }
@@ -2716,7 +2723,7 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   /* merged book lines: the copies leave; the kept cell lists every book */
   html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-dup { display: none !important; }
   html.is-phone-web .line-cell .pf-books { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-bottom: 2px; }
-  html.is-phone-web .line-cell .pf-books > .line-source-tag { font-size: 9.5px !important; padding: 0 3px !important; }
+  html.is-phone-web .line-cell .pf-books > .line-source-tag { font-size: 10px !important; padding: 0 3px !important; } /* 613: 10px floor */
   html.is-phone-web .line-cell.pf-merged .line-platform > .line-source-tag { display: none !important; }
 }
 
@@ -2736,3 +2743,260 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
    the ✓ / ✗ count), and the window's three tiles stay side by side. ── */
 html.is-phone-web .fight-night-chip { flex: none; white-space: nowrap; padding: 6px 9px; font-size: 10.5px; gap: 5px; min-height: 36px; }
 html.is-phone-web .fight-night-chip .fnc-label { display: none; }
+
+/* ── GLOW-UP 570 · Board chips, Bets and Live tabs, fight to fight ──
+   Over and Under left the tab bar for chips at the top of the board, in the
+   tab bar's own glass and gold. */
+#phoneBoardSeg { display: none; }
+html.is-phone-web[data-phone-view="all"] #phoneBoardSeg,
+html.is-phone-web[data-phone-view="over"] #phoneBoardSeg,
+html.is-phone-web[data-phone-view="under"] #phoneBoardSeg {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  margin: 8px 0 10px; padding: 4px; border-radius: 14px;
+  background: rgba(9,13,24,.92); border: 1px solid rgba(86,195,255,.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+}
+html.is-phone-web #phoneBoardSeg button {
+  min-height: 38px; border: 0; border-radius: 10px; background: none;
+  color: #7f8fb2; font: 600 13px/1 'Space Grotesk', sans-serif; letter-spacing: .03em;
+  -webkit-tap-highlight-color: transparent;
+}
+html.is-phone-web #phoneBoardSeg button[data-view="over"] { color: #20df8f; }
+html.is-phone-web #phoneBoardSeg button[data-view="under"] { color: #ff5b78; }
+html.is-phone-web #phoneBoardSeg button.on { background: rgba(248,198,74,.10); box-shadow: inset 0 0 0 1px rgba(248,198,74,.40); color: #f8c64a; }
+html.is-phone-web #phoneBoardSeg button i { font: 700 10px/1 'JetBrains Mono', monospace; font-style: normal; color: #f4f7ff; opacity: .75; margin-left: 4px; }
+html.is-phone-web #phoneBoardSeg button i:empty { display: none; }
+/* An open fight's header: steps on the ends, the card line gives them room. */
+html.is-phone-web .fight-group-header.fgh-open { gap: 6px !important; }
+html.is-phone-web .fight-group-header.fgh-open .fight-group-line { display: none; }
+html.is-phone-web .fight-group-header.fgh-open .fight-badge { margin: 0 auto; }
+html.is-phone-web .fight-group-header.fgh-open .fgh-pos { display: none; }
+html.is-phone-web .fgh-step { min-height: 36px; padding: 0 12px; font-size: 11px; border-radius: 10px; }
+html.is-phone-web .fight-foot.fgh-open { padding: 12px 0 6px; }
+html.is-phone-web .cmd-palette { padding-top: calc(10px + env(safe-area-inset-top)); align-items: flex-start; }
+html.is-phone-web .cmd-palette-box { width: calc(100vw - 24px); }
+html.is-phone-web .cmd-palette-results { max-height: 52vh; }
+html.is-phone-web .cmd-item { min-height: 46px; }
+html.is-phone-web .cmd-palette-foot { display: none; }
+
+/* ── GLOW-UP 572 · Fight Hub on the phone: pinned under the nav bar, tabs scroll sideways ── */
+html.is-phone-web .fight-pair.fp-open > .fight-hub {
+  grid-row: 2; grid-column: 1 / -1;
+  top: calc(44px + env(safe-area-inset-top, 0px)); flex-wrap: wrap; gap: 6px; padding: 6px; margin: 0 0 8px; border-radius: 14px;
+}
+html.is-phone-web .fight-hub .fhub-names { order: 1; flex: 1; justify-content: center; font-size: 14px; }
+html.is-phone-web .fight-hub .fhub-step[data-step="-1"] { order: 0; }
+html.is-phone-web .fight-hub .fhub-step[data-step="1"] { order: 2; }
+html.is-phone-web .fight-hub .fhub-tabs { order: 3; flex: 1 0 100%; justify-content: flex-start; }
+html.is-phone-web .fight-hub .fhub-tabs button { min-height: 34px; padding: 0 12px; font-size: 11px; border-radius: 9px; }
+html.is-phone-web .fight-hub .fhub-step { min-height: 34px; }
+html.is-phone-web .fight-hub .fhub-pos { display: none; }
+/* the fighter cards sit on rows 2-46 of the phone grid; an open fight shifts them down one so the hub gets row 2 */
+@media (max-width: 700px) { html.is-phone-web .fight-pair.fp-open > .fighter-row { grid-row: 3 / span 45; } }
+
+
+/* ── GLOW-UP 574 · status strip on the phone: one row of chips that scrolls
+   sideways, and the drawer as a sheet above the tab bar ── */
+html.is-phone-web .status-dock { margin: 8px 16px 8px; }
+/* Slate check normally folds behind its chip on the phone; in the drawer it is what you opened. */
+html.is-phone-web #statusDrawer #qaPanel:not([style*="display: none"]) { display: block !important; }
+html.is-phone-web .status-strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px; gap: 6px; }
+html.is-phone-web .status-strip::-webkit-scrollbar { display: none; }
+html.is-phone-web .ss-chip { flex: none; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 48px; padding: 7px 12px; }
+html.is-phone-web .ss-v { max-width: 62vw; font-size: 13px; }
+html.is-phone-web .ss-car { display: none; }
+html.is-phone-web .status-drawer {
+  position: fixed; left: 8px; right: 8px; top: auto; z-index: 8990;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px)); max-height: 66vh; padding: 8px;
+}
+html.is-phone-web .due-light { padding: 6px 9px; font-size: 10.5px; }
+html.is-phone-web .due-pop { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; width: auto; }
+
+/* GLOW-UP 575 — Data tabs swipe sideways like the rail under them. */
+html.is-phone-web .dsn-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+html.is-phone-web .dsn-tabs::-webkit-scrollbar { display: none; }
+html.is-phone-web .dsn-tab { min-height: 36px; padding: 0 12px; font-size: 11px; }
+/* The rail pins over the page; with the tab row it is tall enough that the
+   page showing through it read as clutter, so it is opaque here (as the Fight Hub is). */
+html.is-phone-web .data-subnav.dsn-tabbed { background: linear-gradient(180deg, #0e1426, #090d1a) !important; }
+
+/* GLOW-UP 576 — Prop Radar fits the phone sheet (surnames, no line under each
+   cell); the quick view is a sheet above the tab bar; rows can be held without
+   iOS selecting their text; the pills' ⋯ and the book menu get thumb-sized. */
+html.is-phone-web .pr-legend { font-size: 11px; }
+/* an open sheet sits over the Sort & Trend bar (z 95), under the nav and tab bars */
+html.is-phone-web .status-dock[data-open]:not([data-open=""]) { z-index: 8990; }
+html.is-phone-web .pr-row { grid-template-columns: minmax(84px, 1.25fr) repeat(var(--pr-cols, 7), minmax(0, 1fr)); gap: 3px; }
+html.is-phone-web .pr-colhead { top: -8px; }
+html.is-phone-web .pr-ch { font-size: 9px; letter-spacing: .06em; }
+html.is-phone-web .pr-ch-name { padding-left: 6px; }
+html.is-phone-web .pr-first { display: none; }
+html.is-phone-web .pr-name { min-height: 38px; line-height: 38px; padding: 0 6px; font-size: 12.5px; }
+html.is-phone-web .pr-cell { min-height: 38px; padding: 2px 0; }
+html.is-phone-web .pr-cell small { display: none; }
+html.is-phone-web .pr-cell b { font-size: 11.5px; }
+html.is-phone-web .pr-cell b i { margin-right: 1px; font-size: 9px; }
+html.is-phone-web :is(.fighter-main, .best-pick-row, .parlay-leg-row) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+html.is-phone-web .quick-view {
+  left: 8px; right: 8px; top: auto; width: auto; z-index: 9400;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px)); max-height: 70vh;
+}
+/* one line per prop: R1 for R1 SS and no book tag, so five fights fit even as clock times */
+html.is-phone-web .quick-view { padding: 10px; }
+html.is-phone-web .qv-cap, html.is-phone-web .qv-row { grid-template-columns: 34px 42px 34px minmax(0, 1fr) 26px; gap: 4px; }
+html.is-phone-web .qv-cap { padding: 0 6px 4px; font-size: 8px; letter-spacing: .06em; }
+html.is-phone-web .qv-row { min-height: 40px; padding: 4px 6px; }
+html.is-phone-web :is(.qv-k, .qv-line) i { display: none; }
+html.is-phone-web .qv-l5 { gap: 2px; }
+html.is-phone-web .qv-l5 em { max-width: none; padding: 2px 1px; font-size: 9.5px; letter-spacing: -.02em; }
+html.is-phone-web .qv-x { width: 36px; height: 36px; }
+html.is-phone-web .qv-open { min-height: 40px; }
+html.is-phone-web .platform-pill .pill-more { width: 28px; height: 26px; margin-right: -8px; font-size: 14px; }
+html.is-phone-web .bm-item { min-height: 46px; justify-content: center; }
+
+/* GLOW-UP 577 — the Compare drawer is a sheet above the tab bar like the status
+   drawer and the hold card (it sits under the status drawer, which closes it
+   when either opens); its bar is one thumb-high strip. The book tags and the
+   L5 gap make way, and the L5 average itself turns green or red. */
+html.is-phone-web .compare-dock {
+  left: 8px; right: 8px; width: auto; max-width: none; margin: 0; z-index: 8985;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+html.is-phone-web .compare-dock[data-state="open"] { width: auto; max-height: 62vh; padding: 8px; }
+html.is-phone-web .toast.over-dock { bottom: calc(132px + env(safe-area-inset-bottom)) !important; }
+html.is-phone-web .cmp-bar { flex: 1; min-height: 42px; padding: 0 10px; }
+html.is-phone-web .cmp-bar b { overflow: hidden; text-overflow: ellipsis; }
+html.is-phone-web .cmp-bar-x { width: 42px; }
+html.is-phone-web .cmp-head { flex-wrap: wrap; row-gap: 4px; margin-bottom: 6px; }
+html.is-phone-web .cmp-score { order: 9; flex-basis: 100%; margin-left: 0; font-size: 11px; }
+html.is-phone-web .cmp-head .cmp-k { flex: 1; }
+html.is-phone-web .cmp-btn { min-width: 38px; height: 34px; }
+html.is-phone-web .cmp-whos, html.is-phone-web .cmp-cap, html.is-phone-web .cmp-row { grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); gap: 4px; }
+html.is-phone-web .cmp-who { column-gap: 6px; padding: 5px 5px 5px 8px; }
+html.is-phone-web .cmp-who.cmp-a { padding: 5px 8px 5px 5px; }
+html.is-phone-web .cmp-name { font-size: 13.5px; }
+html.is-phone-web .cmp-sub { font-size: 10.5px; }
+html.is-phone-web .cmp-unpin { width: 32px; height: 32px; }
+html.is-phone-web .cmp-capside, html.is-phone-web .cmp-side { grid-template-columns: 38px 31px minmax(0, 1fr) 24px; gap: 3px; padding: 0 5px; }
+html.is-phone-web .cmp-capside.cmp-a, html.is-phone-web .cmp-side.cmp-a { grid-template-columns: 24px minmax(0, 1fr) 31px 38px; }
+html.is-phone-web .cmp-capside { padding: 0 6px; font-size: 7.5px; letter-spacing: .04em; }
+html.is-phone-web .cmp-cap .cmp-stat { font-size: 7.5px; letter-spacing: .04em; }
+html.is-phone-web .cmp-stat { font-size: 9.5px; letter-spacing: .04em; }
+html.is-phone-web .cmp-side { min-height: 42px; }
+html.is-phone-web :is(.cmp-line, .cmp-avg) i { display: none; }
+html.is-phone-web .cmp-line, html.is-phone-web .cmp-dir, html.is-phone-web .cmp-avg { font-size: 11.5px; letter-spacing: -.02em; }
+html.is-phone-web .cmp-dir i { font-size: 9px; margin-right: 1px; }
+html.is-phone-web .cmp-avg.over { color: var(--green); }
+html.is-phone-web .cmp-avg.under { color: var(--red); }
+html.is-phone-web .cmp-hits { font-size: 10px; letter-spacing: -.02em; }
+html.is-phone-web .qv-pin { min-height: 40px; }
+
+/* ── GLOW-UP 612: alerts on this phone ─────────────────────────────────────
+   An iOS sheet over the tab bar, like the Data sheet: what buzzes, the state in
+   plain words (or what's missing: Home Screen, permission), then one action. */
+html.is-phone-web #phoneAlerts {
+  position: fixed; inset: 0; z-index: 9100; display: flex; align-items: flex-end;
+  padding: 0 16px calc(78px + env(safe-area-inset-bottom)); background: rgba(3,5,10,.55);
+}
+html.is-phone-web #phoneAlerts[hidden] { display: none; }
+html.is-phone-web #phoneAlerts .pa-card {
+  width: 100%; display: grid; gap: 12px; padding: 18px 16px 12px; border-radius: 18px;
+  background: rgba(13,18,33,.97); border: 1px solid rgba(86,195,255,.25); box-shadow: 0 12px 40px rgba(0,0,0,.6);
+  -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%);
+  animation: pf-sheet-up .26s cubic-bezier(.2,.8,.2,1);
+}
+html.is-phone-web #phoneAlerts .pa-title { font: 700 18px/1.2 'Space Grotesk', sans-serif; color: #f4f7ff; }
+html.is-phone-web #phoneAlerts .pa-what { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+html.is-phone-web #phoneAlerts .pa-what li { font: 400 14px/1.4 'Space Grotesk', sans-serif; color: #a9b6d3; }
+html.is-phone-web #phoneAlerts .pa-what b { display: block; color: #f4f7ff; font-weight: 600; }
+html.is-phone-web #phoneAlerts .pa-state { font: 500 14px/1.45 'Space Grotesk', sans-serif; color: #f4f7ff; padding: 10px 12px; border-radius: 10px; background: rgba(86,195,255,.07); border: 1px solid rgba(86,195,255,.18); }
+html.is-phone-web #phoneAlerts[data-state="on"] .pa-state { background: rgba(32,223,143,.08); border-color: rgba(32,223,143,.35); }
+html.is-phone-web #phoneAlerts:is([data-state="home"], [data-state="denied"]) .pa-state { background: rgba(248,198,74,.08); border-color: rgba(248,198,74,.4); }
+html.is-phone-web #phoneAlerts .pa-actions { display: grid; gap: 8px; }
+html.is-phone-web #phoneAlerts .pa-actions:empty { display: none; }
+html.is-phone-web #phoneAlerts button {
+  min-height: 48px; border-radius: 12px; font: 700 15px 'Space Grotesk', sans-serif; cursor: pointer;
+  color: #0b1222; background: #f8c64a; border: 1px solid #f8c64a; -webkit-tap-highlight-color: transparent;
+}
+html.is-phone-web #phoneAlerts button:disabled { opacity: .55; }
+html.is-phone-web #phoneAlerts button.pa-quiet, html.is-phone-web #phoneAlerts .pa-done { color: #c9d4ee; background: transparent; border-color: rgba(255,255,255,.18); }
+/* 614: the Fight night live switch (shown while alerts are on). */
+html.is-phone-web #phoneAlerts .pa-pref { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html.is-phone-web #phoneAlerts .pa-pref[hidden] { display: none; }
+html.is-phone-web #phoneAlerts .pa-pref span { flex: 1; font: 400 13px/1.4 'Space Grotesk', sans-serif; color: #a9b6d3; order: -1; }
+html.is-phone-web #phoneAlerts .pa-pref b { display: block; color: #f4f7ff; font-weight: 600; font-size: 14px; }
+html.is-phone-web #phoneAlerts .pa-pref input {
+  appearance: none; -webkit-appearance: none; flex: none; width: 51px; height: 31px; margin: 0; border-radius: 16px; position: relative;
+  background: rgba(255,255,255,.16); transition: background .2s; cursor: pointer;
+}
+html.is-phone-web #phoneAlerts .pa-pref input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); transition: transform .2s; }
+html.is-phone-web #phoneAlerts .pa-pref input:checked { background: #20df8f; }
+html.is-phone-web #phoneAlerts .pa-pref input:checked::after { transform: translateX(20px); }
+
+/* ═══ GLOW-UP 613: the board folds ════════════════════════════════════════════
+   A fight took ~1,400px on the phone, about 1.7 screens. Three folds bring it
+   toward one, all on closed fights (DETAILS still opens everything):
+   1 · MATCHUP + L5 TRENDS become one scan row (tap it to open the block)
+   2 · the projection boxes keep their number and the line gap; the
+       provenance chain (avg → ML → opp → ×) and the range wait for DETAILS
+   3 · a merged book tile puts its books beside the stat, one row instead of two */
+@media (max-width: 700px) {
+  /* 1 · scan row */
+  html.is-phone-web .fight-pair:not(:has(.fighter-row.expanded)) .fight-spine:not(.spine-open) .fight-spine-filled > .spine-section { display: none !important; }
+  html.is-phone-web .fight-pair:not(:has(.fighter-row.expanded)) .fight-spine-filled > .spine-scan { display: flex; }
+  html.is-phone-web .spine-scan {
+    align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; margin: 0;
+    border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03);
+    color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  html.is-phone-web .spine-scan:active { background: rgba(86,195,255,.08); }
+  html.is-phone-web .spine-scan .sc-pairs { flex: 1 1 auto; min-width: 0; display: flex; justify-content: space-around; gap: 4px; }
+  html.is-phone-web .spine-scan .sc-pair { display: inline-flex; align-items: baseline; gap: 3px; font: 600 12.5px/1 'JetBrains Mono', monospace; white-space: nowrap; }
+  html.is-phone-web .spine-scan .sc-pair i { font: 700 10px/1 'JetBrains Mono', monospace; font-style: normal; letter-spacing: .08em; color: #8796b8; }
+  html.is-phone-web .spine-scan .sc-a { color: #5ee5e0; opacity: .75; }
+  html.is-phone-web .spine-scan .sc-b { color: #ffd24a; opacity: .75; }
+  html.is-phone-web .spine-scan .sc-pair .win { opacity: 1; font-weight: 800; }
+  html.is-phone-web .spine-scan .sc-trend { display: inline-flex; flex-direction: column; gap: 2px; font: 700 10px/1 'JetBrains Mono', monospace; }
+  html.is-phone-web .spine-scan .sc-trend b { color: #6a7896; }
+  html.is-phone-web .spine-scan .sc-trend b.up.on { color: var(--green); }
+  html.is-phone-web .spine-scan .sc-trend b.down.on { color: var(--red); }
+  html.is-phone-web .spine-scan .sc-car { flex: none; color: #8796b8; font-size: 11px; transition: transform .15s; }
+  html.is-phone-web .fight-spine.spine-open .spine-scan .sc-car { transform: rotate(180deg); }
+
+  /* 2 · projection boxes: provenance and range wait for DETAILS */
+  html.is-phone-web .fighter-row:not(.expanded) > .fighter-main > .stats-mini .stat-prov,
+  html.is-phone-web .fighter-row:not(.expanded) > .fighter-main > .stats-mini .stat-card-foot { display: none !important; }
+
+  /* 3 · merged book tiles: books on top, then the stat beside its number (SS 61.5) */
+  html.is-phone-web .fight-pair .fighter-main > .platform-lines > .line-cell { padding: 5px 3px 3px !important; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-merged { flex-direction: row !important; flex-wrap: wrap; column-gap: 2px; row-gap: 1px; align-content: center; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-merged { align-items: baseline !important; justify-content: center; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-merged > .pf-books { margin-bottom: 0 !important; gap: 1px !important; flex-basis: 100%; }
+  html.is-phone-web .fighter-main > .platform-lines > .line-cell.pf-merged > .line-value { flex-basis: auto; width: auto !important; }
+}
+
+/* GLOW-UP 613: Best Picks, the pick before the numbers. The readout box reads
+   ▲ TD · 3.5 · UD, so the side, stat and book come before WIN and EV; the
+   chips that said the same thing further down step aside. */
+@media (max-width: 700px) {
+  html.is-phone-web .best-pick-line { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1; }
+  html.is-phone-web .best-pick-line .bp-pick-tag { display: block; font: 800 11px/1 'JetBrains Mono', monospace; letter-spacing: .06em; white-space: nowrap; }
+  html.is-phone-web .best-pick-line .bp-pick-tag.over { color: var(--green); }
+  html.is-phone-web .best-pick-line .bp-pick-tag.under { color: var(--red); }
+  html.is-phone-web .best-pick-line .bp-pick-book { display: block; font: 700 10.5px/1 'JetBrains Mono', monospace; letter-spacing: .08em; color: #a9b6d3; }
+  html.is-phone-web .best-pick-row .best-pick-meta > .best-pick-type,
+  html.is-phone-web .best-pick-row .best-pick-meta > .best-pick-platform { display: none !important; }
+}
+
+/* GLOW-UP 613: type floor and contrast. Measured on the phone's Board and
+   Picks screens: ~470 labels drew under 10px (as small as 8px) and ~160 small
+   labels sat under 4.5:1 contrast, most of them the page's third text colour at
+   3.6:1. Every label is now 10px or more, and that colour reads at about 6:1. */
+html.is-phone-web { --text3: #8391b3; }
+@media (max-width: 700px) {
+  html.is-phone-web :is(.form-dot, .line-source-tag, .fight-spine-weight, .fight-spine-corr, .fight-spine-top-edge,
+    .line-value-empty, .ss-k, .ssk-tier, .ssk-fin, .ssk-lean, .ssk-k, .ssk-pen, .style-matchup-chip.cb-chip) { font-size: 10px !important; }
+  html.is-phone-web :is(.held-tok i, .ssk-label i, .ssk-sub, .ssk-leg i) { font-size: 10px !important; }
+  /* merged book tiles keep books and stat on one row at the new size */
+  html.is-phone-web .line-cell .pf-books > .line-source-tag { padding: 0 2px !important; }
+}

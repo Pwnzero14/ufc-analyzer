@@ -1,3 +1,6 @@
+import type { FnLive } from './live-pace.js';
+/** 580f: each finished card's recap, kept for the weekly study (newest 12 cards). */
+export declare const FIGHT_NIGHT_RECAP_KEY = "fight_night_recap_v1";
 /** Storage keys buildFightNight reads. */
 export declare const FIGHT_NIGHT_KEYS: string[];
 export type FnOutcome = 'hit' | 'miss' | 'pending';
@@ -14,13 +17,19 @@ export interface FnLeg {
     pick?: string;
     outcome: FnOutcome;
     actual: number | null;
+    /** 587: the book voided it (a round bet whose round never started). */
+    void?: boolean;
     /** Slips holding this exact leg, and its own money when it is a straight bet. */
     slips: number;
     stake: number | null;
     payout: number | null;
     returned: number | null;
+    /** 614: of those slips, the ones still alive or open (a pending leg only). */
+    openSlips?: number;
     /** The opponent on the bet isn't the one on the card: the original bout fell off. */
     oppChanged?: boolean;
+    /** 566: the fight in progress, from the rounds UFCStats has posted (services/live-pace.ts). */
+    live?: FnLive;
 }
 export interface FnBout {
     no: number;
@@ -29,6 +38,10 @@ export interface FnBout {
     rounds: number;
     done: boolean;
     legs: FnLeg[];
+    /** 580e: estimated walkout (ms), from the card's first bell and the fights before it. */
+    eta?: number;
+    /** 580e: UFCStats has posted rounds for it and it has no result yet. */
+    onNow?: boolean;
 }
 export interface FnSlip {
     id: string;
@@ -44,6 +57,46 @@ export interface FnSlip {
     /** Fighters still to land, and the legs that missed. */
     left: string[];
     missed: string[];
+    /** 580b: chance it cashes from here (alive / open slips), and how many of the
+     *  open legs had a live read behind it. */
+    chance?: number;
+    liveLegs?: number;
+    /** 580g: the one leg left, for the hedge helper. */
+    last?: {
+        fighter: string;
+        label: string;
+        dir: 'OVER' | 'UNDER';
+        line: number | null;
+        stat: string;
+    };
+}
+/** 580f: one leg that missed by a hair. */
+export interface FnNear {
+    fighter: string;
+    label: string;
+    dir: 'OVER' | 'UNDER';
+    line: number;
+    actual: number;
+    by: number;
+    unit: string;
+}
+export interface FnRecap {
+    hits: number;
+    misses: number;
+    net: number;
+    staked: number;
+    best: {
+        what: string;
+        net: number;
+    } | null;
+    worst: {
+        what: string;
+        net: number;
+    } | null;
+    near: FnNear[];
+    /** Busted slips that lost only one leg, and what they would have paid. */
+    oneAway: number;
+    oneAwayPay: number;
 }
 export interface FightNightState {
     v: 1;
@@ -69,8 +122,19 @@ export interface FightNightState {
         ridingWin: number;
         bets: number;
     };
+    /** 580h: the night's net after each finished fight, first fight first (fight 0 = before the card). */
+    timeline: Array<{
+        no: number;
+        net: number;
+    }>;
+    /** 580f: once every fight has a result. */
+    recap?: FnRecap;
 }
 /** The analyzer's normalizeName (nameBaseForm, then NAME_ALIASES), lowercased. */
 export declare function fnNormName(name: string | null | undefined): string;
+/** The ledgers' propTypesFor: archive prop types for a bet's stat, in priority order. (616: exported for the breakdown leans.) */
+export declare function propTypesFor(stat: string, book: string | null): string[];
+/** The analyzer's normalizeArchiveResult: FT and CTRL rows once stored seconds. */
+export declare function archiveResult(propType: string, result: number): number;
 export declare function buildFightNight(raw: Record<string, unknown>, now?: number): FightNightState | null;
 //# sourceMappingURL=fight-night.d.ts.map

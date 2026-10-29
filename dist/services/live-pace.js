@@ -1,0 +1,132 @@
+// GLOW-UP 566 — live pace projector (roadmap #8).
+// UFCStats posts a fight's per-round stats while it runs: round 1 by about the
+// middle of round 2, round 2 during round 3, the last round when it ends. Those
+// are the official counts (live TV counts get recounted), so on each 5-minute
+// live tick the laptop reads the page of the fight in progress and every leg you
+// hold on it gets a read:
+//  - decided by the official count: SS / TD / KD already past an over's line,
+//    an R1 SS leg once round 1 posts, a fight time line the fight has already run past;
+//  - SS after round 1: the chance the over lands, from round 1's count against
+//    the line (fit below);
+//  - otherwise the count so far.
+// Display only: grading still waits for the settle.
+//
+// The round-1 fit (dev/fit_live_pace.js): 957 settled SS lines (278 fighters'
+// fights on 25 cards that went past round 1) joined to their UFCStats round-1
+// counts, logistic, held out one card at a time. Brier 0.240 (base rate) ->
+// 0.142, better on 20 of 25 cards; calls at 80%+ or 20% and under were 57% of
+// legs and right 89%. Its weak spot: a 3-round fighter at 20-30% of the line
+// after round 1 reads about 37% and went over 25%. Round 2 and later have no
+// stored history to fit, so they get counts only.
+export const LIVE_ROUNDS_KEY = 'live_rounds_v1';
+/** 580c: what a live count leg still needs, per scheduled round left. */
+function paceRead(sofar, k, rounds, line, over) {
+    const left = rounds - k;
+    if (left <= 0)
+        return {};
+    // Lines are halves: an over needs the next whole number, an under stays a whole number below.
+    const need = over ? Math.floor(line) + 1 - sofar : Math.ceil(line) - 1 - sofar;
+    const pace = Math.round((sofar / k) * rounds * 10) / 10;
+    return { need, per: Math.round((need / left) * 10) / 10, pace, on: over ? pace > line : pace < line };
+}
+/** Over chance after round 1 = logistic(w · [1, lr, r5, lr·r5]), lr = ln((r1 + 1) / (line + 1)).
+ *  Refit with dev/fit_live_pace.js and paste its weights here. */
+export const SS_AFTER_R1_FIT = { w: [3.183, 2.828, 0.832, -0.816], n: 957, cards: 25 };
+export function ssOverChanceAfterR1(r1, line, rounds) {
+    const lr = Math.log((r1 + 1) / (line + 1));
+    const r5 = rounds === 5 ? 1 : 0;
+    const w = SS_AFTER_R1_FIT.w;
+    return 1 / (1 + Math.exp(-(w[0] + w[1] * lr + w[2] * r5 + w[3] * lr * r5)));
+}
+const clean = (s) => (s || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+const firstNum = (s) => { const m = String(s || '').match(/\d+/); return m ? parseInt(m[0], 10) : 0; };
+const ctrlSecs = (s) => { const m = String(s || '').match(/(\d+):(\d{2})/); return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : 0; };
+/** The event page's bouts in page order (main event first): the fight page and
+ *  whether UFCStats has a result for it (the W/L flag links to the fight page). */
+export function eventBoutLinks(html) {
+    const out = [];
+    for (const m of html.matchAll(/<tr([^>]*)>([\s\S]*?)<\/tr>/gi)) {
+        const attrs = m[1], row = m[2];
+        if (row.includes('<th'))
+            continue;
+        const url = attrs.match(/data-link="(http[^"]*fight-details\/[a-f0-9]+)"/i)?.[1] || row.match(/href="(http[^"]*fight-details\/[a-f0-9]+)"/i)?.[1];
+        const names = [...row.matchAll(/fighter-details\/[a-f0-9]+[^>]*>\s*([^<]+?)\s*<\/a>/gi)].map(x => x[1].trim());
+        if (!url || names.length < 2)
+            continue;
+        out.push({ url, names: [names[0], names[1]], done: /href="http[^"]*fight-details\//i.test(row) });
+    }
+    return out;
+}
+/** A fight page's per-round totals for both fighters, as far as they are posted.
+ *  Tables as the history parser reads them (analyzer/parsers.ts): the two tables
+ *  headed KD … Ctrl are Totals and Per-round Totals, and the per-round table's
+ *  data rows are the rounds in order, each cell one <p> per fighter. */
+export function parseLiveRounds(html, url, at) {
+    const names = [...html.matchAll(/fighter-details\/[a-f0-9]+[^>]*>\s*([^<]+?)\s*<\/a>/gi)].slice(0, 2).map(m => m[1].trim());
+    if (names.length < 2)
+        return null;
+    const final = [...html.matchAll(/person-status[^>]*>\s*([WLDN])\b/gi)].length >= 2;
+    const tables = [];
+    for (const t of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)) {
+        const thead = t[1].match(/<thead[^>]*>([\s\S]*?)<\/thead>/i)?.[1] || '';
+        const heads = [...thead.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map(h => clean(h[1]).toLowerCase());
+        if (heads.includes('kd') && heads.some(h => h.includes('ctrl')))
+            tables.push(t[1]);
+    }
+    const rounds = [[], []];
+    const per = tables[1];
+    if (per) {
+        const rows = [...per.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].filter(r => !r[1].includes('<th') && r[1].includes('<td'));
+        for (const r of rows) {
+            const tds = [...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(c => [...c[1].matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map(p => clean(p[1])));
+            if (tds.length < 10)
+                continue;
+            for (const i of [0, 1]) {
+                const v = (col) => tds[col]?.[i] ?? '';
+                rounds[i].push({ kd: firstNum(v(1)), ss: firstNum(v(2)), tot: firstNum(v(4)), td: firstNum(v(5)), sub: firstNum(v(7)), ctrl: ctrlSecs(v(9)) });
+            }
+        }
+    }
+    return { at, url, names: [names[0], names[1]], rounds, final };
+}
+/** A held leg against the rounds posted so far; null when there is nothing to say. */
+export function liveRead(leg, me, rounds) {
+    const k = me.length;
+    if (!k || leg.line == null)
+        return null;
+    const line = leg.line, over = leg.dir === 'OVER';
+    const decided = (past) => (past ? (over ? 'hit' : 'miss') : 'live');
+    const sum = (f) => me.reduce((a, r) => a + f(r), 0);
+    switch (leg.stat) {
+        case 'ss_r1': {
+            const r1 = me[0].ss;
+            return { k, sofar: r1, state: (over ? r1 > line : r1 < line) ? 'hit' : 'miss' };
+        }
+        case 'ss': {
+            const s = sum(r => r.ss);
+            if (s > line)
+                return { k, sofar: s, state: decided(true) };
+            if (k === 1) {
+                const pOver = ssOverChanceAfterR1(me[0].ss, line, rounds);
+                return { k, sofar: s, state: 'live', p: over ? pOver : 1 - pOver, ...paceRead(s, k, rounds, line, over) };
+            }
+            return { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) };
+        }
+        case 'td': {
+            const s = sum(r => r.td);
+            return s > line ? { k, sofar: s, state: decided(true) } : { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) };
+        }
+        case 'kd': {
+            const s = sum(r => r.kd);
+            return s > line ? { k, sofar: s, state: decided(true) } : { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) };
+        }
+        // The newest posted round may be the one the fight ended in (the result can
+        // post a little later), but every round before it went the full 5 minutes.
+        case 'ft': {
+            const mins = (k - 1) * 5;
+            return k > 1 ? { k, sofar: mins, state: decided(mins > line) } : null;
+        }
+        default: return null;
+    }
+}
+//# sourceMappingURL=live-pace.js.map

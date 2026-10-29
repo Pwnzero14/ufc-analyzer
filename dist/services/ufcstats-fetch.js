@@ -1,3 +1,4 @@
+import { capturePage } from './card-night-capture.js';
 // UFCStats deploys a SHA-256 proof-of-work bot challenge: until solved, every
 // page returns a ~3KB "Checking your browser…" stub instead of real content.
 // This wrapper transparently detects the challenge, solves it, posts the
@@ -119,8 +120,10 @@ export async function ufcstatsFetchText(url, init) {
             if (!res.ok)
                 return null;
             const text = await res.text();
-            if (!isChallengeHtml(text))
+            if (!isChallengeHtml(text)) {
+                void capturePage(url, text); // 594: card-night copy (no-op outside a card's window)
                 return text;
+            }
             // Challenged. Solve (deduped across concurrent callers) and retry.
             if (challengeSolves >= MAX_CHALLENGE_SOLVES)
                 return null;

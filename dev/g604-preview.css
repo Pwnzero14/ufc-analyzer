@@ -1,0 +1,170 @@
+/* GLOW-UP 604 preview — the coherence pass. Each level is gated on body.g604-Ln so the
+   toggle panel (dev/g604-panel.js, ?panel=g604) can switch it. SHIPPED in analyzer.html as
+   GLOW-UP 604 (all nine levels) with body.g604-Ln swapped for `:root body` (same weight); with
+   the shipped block in place the panel's BEFORE no longer shows the old look. Scope: the header bars
+   (.header, .filter-bar, .view-tabs, .status-strip), the board's own chrome (fight spines,
+   badges, slate command header) and the CLOSED fighter rows. The open card (.detail-grid,
+   defogged by 601) and the other views (Best Picks, Parlay Lab, My Bets) are not touched.
+   Display only. */
+
+/* L1 one ground: the 2025 "dark mode enhancements" block (analyzer.html:4515) swaps bg-bg4 to
+   neutral greys whenever the OS is in dark mode, while every newer surface (#10131d stat pairs,
+   #0f1629 glass, the status strip, the header) stays navy. Put the navy :root values back.
+   No visible change on a machine in light mode: the override never fires there. */
+@media (prefers-color-scheme: dark) {
+  body.g604-L1 { --bg: #070a14; --bg2: #0d1221; --bg3: #141b2d; --bg4: #1b2439; }
+}
+
+/* L2 book pills off the stat colours: the header pills were the base hues, so Pick6 was the
+   exact FP blue and PrizePicks the exact SS teal (OKLab ΔE 0), Betr 0.019 from CTRL. The
+   book-* tokens (the chart palette, kept in sync with BOOK_COLORS) sit 0.055+ from every stat.
+   Edges and halos follow the text colour instead of the old literals. */
+body.g604-L2 .platform-pill.p6   { color: var(--book-p6) !important; }
+body.g604-L2 .platform-pill.ud   { color: var(--book-ud) !important; }
+body.g604-L2 .platform-pill.pp   { color: var(--book-pp) !important; }
+body.g604-L2 .platform-pill.betr { color: var(--book-betr) !important; }
+body.g604-L2 .platform-pill.dk   { color: var(--book-dk) !important; }
+body.g604-L2 .platform-pill:is(.p6, .ud, .pp, .betr, .dk):is(.active, .platform-selected) {
+  border-color: color-mix(in srgb, currentColor 30%, transparent) !important;
+}
+body.g604-L2 .platform-pill:is(.p6, .ud, .pp, .betr, .dk).active {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.07),
+              0 0 18px color-mix(in srgb, currentColor 20%, transparent),
+              0 0 6px color-mix(in srgb, currentColor 12%, transparent) !important;
+}
+
+/* L3 one gold focus ring: today the active tab draws a 0.28-alpha grey ring INSIDE its gold
+   fill, Refresh / More / sources the same faint grey (~1.5:1), Auto-fetch mint, Update Ready
+   green with a green halo (green means OVER), inactive tabs their own text3. Every board and
+   header control now gets the same solid 2px gold ring with a 2px gap. The 481 ledger accent
+   rings are deliberate and stay (their rules outrank the fallback below). */
+body.g604-L3 :is(.view-tabs .tab-btn, .btn, .sort-btn, .source-toggle, .slate-slip-btn, .overflow-item,
+  .platform-pill .pill-more, .ss-chip, .fgh-step, .fhub-tabs button, .search-input):focus-visible {
+  outline: 2px solid var(--gold) !important;
+  outline-offset: 2px !important;
+}
+body.g604-L3 .btn.update-ready-btn:is(:focus, :focus-visible) {
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.2) !important;
+}
+/* the page-wide fallback rings sat at 0.45 alpha */
+body.g604-L3 :is(button, input, select, [tabindex]):focus-visible { outline-color: var(--gold); }
+
+/* L4 freshness on the status colours: the book age chips used a third palette (#68d391,
+   #f6d55c, #fc8181, rgba(229,62,62)) beside the four HUD status tokens. Same three states,
+   the HUD colours. The stale tint stops at 0.22 so red text keeps 4.6:1 (today's 0.34 tint
+   with hud-stale would fall to 3.7:1); urgency moves onto a 1px edge that firms up with age. */
+body.g604-L4 .pill-age.fresh { color: var(--hud-live) !important; background: rgba(32,223,143,0.14) !important; }
+body.g604-L4 .pill-age.aging { color: var(--hud-partial) !important; background: rgba(248,198,74,0.16) !important; }
+body.g604-L4 .pill-age.stale {
+  color: var(--hud-stale) !important;
+  background: rgba(255,91,120, calc(0.10 + 0.12 * var(--stale-intensity, 1))) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05),
+              inset 0 0 0 1px rgba(255,91,120, calc(0.18 + 0.32 * var(--stale-intensity, 1))) !important;
+}
+body.g604-L4 .overflow-item-danger:hover { background: rgba(255,91,120,0.12) !important; color: var(--red) !important; }
+
+/* L5 rows without the gold wash: every closed row carried a radial gold wash and a 22px gold
+   halo under its hairline. Same row, same 1px gold glint along the top edge and the same drop;
+   the wash and the halo go. Restates the 29760 rule minus those two layers, rest and hover. */
+body.g604-L5 .fighter-row:not(.expanded) {
+  background:
+    linear-gradient(90deg, transparent 6%, rgba(248,198,74,0.26) 50%, transparent 94%) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.008) 100%),
+    var(--bg2) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 28px rgba(0,0,0,0.38) !important;
+}
+body.g604-L5 .fighter-row:not(.expanded):hover {
+  background:
+    linear-gradient(90deg, transparent 4%, rgba(248,198,74,0.50) 50%, transparent 96%) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.010) 100%),
+    var(--bg2) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 12px 34px rgba(0,0,0,0.45) !important;
+}
+
+/* L6 no text glow: 966 glowing text runs on the closed rows (every line value carries a 14px
+   halo in its stat colour) and ~80 in the board and header chrome. Fighter photos keep the
+   shadow behind their flag, which is there for legibility over the image. */
+body.g604-L6 :is(.header, .filter-bar, .view-tabs, .status-strip, .fight-spine, .fight-spine-filled, .fight-badge, .slate-cmd-header, .fighter-header-row, .fight-spine-corr),
+body.g604-L6 :is(.header, .filter-bar, .view-tabs, .status-strip, .fight-spine, .fight-spine-filled, .slate-cmd-header, .fighter-header-row) *,
+body.g604-L6 :is(.header, .filter-bar, .view-tabs, .status-strip, .fight-spine, .fight-spine-filled, .slate-cmd-header, .fighter-header-row) *::before,
+body.g604-L6 :is(.header, .filter-bar, .view-tabs, .status-strip, .fight-spine, .fight-spine-filled, .slate-cmd-header, .fighter-header-row) *::after,
+body.g604-L6 .fighter-row :not(.detail-grid, .detail-grid *, .fighter-avatar, .fighter-avatar *),
+body.g604-L6 .fighter-row :not(.detail-grid, .detail-grid *, .fighter-avatar, .fighter-avatar *)::before,
+body.g604-L6 .fighter-row :not(.detail-grid, .detail-grid *, .fighter-avatar, .fighter-avatar *)::after {
+  text-shadow: none !important;
+}
+/* the active tab and its count declare their own shadow at (0,3,0) !important */
+body.g604-L6 .view-tabs .tab-btn.tab-btn, body.g604-L6 .view-tabs .tab-btn.tab-btn .tab-count { text-shadow: none !important; }
+
+/* L7 no halos on board marks and chrome: zero-offset blurred box-shadows (340 on the closed
+   rows, ~110 on the board, ~22 in the header) and drop-shadow filters. Each rule keeps that
+   mark's own inset edge or drop shadow, measured live, and only drops the halo. */
+/* header chrome */
+body.g604-L7 .header::before, body.g604-L7 .view-tabs .tab-btn.active::after { box-shadow: none !important; }
+body.g604-L7 :is(.ext-dot, .due-light, .dl-dot, .pill-dot, .manual-entry-btn, .qa-mini-verdict) { box-shadow: none !important; }
+body.g604-L7 .platform-pill:is(.p6, .ud, .pp, .betr, .dk).active { box-shadow: inset 0 1px 0 rgba(255,255,255,0.07) !important; }
+body.g604-L7 .platform-pill.platform-selected { box-shadow: inset 0 1px 0 rgba(255,255,255,0.07) !important; }
+body.g604-L7 .pill-active-badge { box-shadow: inset 0 1px 0 rgba(255,255,255,0.15) !important; }
+body.g604-L7 .view-tabs .tab-btn.active { box-shadow: 0 4px 12px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.4) !important; }
+body.g604-L7 .ss-chip[data-tone="err"] { box-shadow: inset 0 1px 0 rgba(248,198,74,0.3) !important; }
+body.g604-L7 :is(.logo-icon, .logo-text) { filter: none !important; }
+/* phone header: the build-age chip (📱 2d ago) */
+body.g604-L7 .header .is-action { box-shadow: none !important; }
+/* the board's own chrome */
+body.g604-L7 #cardContainer .slate-cmd-header::before, body.g604-L7 #cardContainer .slate-cmd-header::after,
+body.g604-L7 #cardContainer .fight-group-line::after, body.g604-L7 #cardContainer .fight-spine.h2h-clickable::before { box-shadow: none !important; }
+body.g604-L7 #cardContainer :is(.sch-tier, .sch-top, .sch-filter, .fight-group-line, .fight-spine-rounds, .fight-spine-top-edge) { box-shadow: none !important; }
+body.g604-L7 #cardContainer .fight-badge.main { box-shadow: inset 0 0 0 1px rgba(248,198,74,0.55) !important; }
+body.g604-L7 #cardContainer .fight-badge.co { box-shadow: inset 0 0 0 1px rgba(77,176,255,0.55) !important; }
+body.g604-L7 #cardContainer .fight-badge:is(.card, .prelim) { box-shadow: inset 0 0 0 1px rgba(148,163,196,0.35) !important; }
+body.g604-L7 #cardContainer .fgh-step:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.08) !important; }
+body.g604-L7 #cardContainer .fight-spine-ft { box-shadow: inset 0 1px 0 rgba(146,125,255,0.1) !important; }
+body.g604-L7 #cardContainer .fight-spine-corr { box-shadow: inset 0 1px 0 rgba(255,255,255,0.06) !important; }
+/* advantage bars: the leading side adds a halo on top of its 2px inset edge */
+body.g604-L7 :is(.fight-spine, .fight-spine-filled) .adv-a { box-shadow: inset 2px 0 0 rgb(191,252,248) !important; }
+body.g604-L7 :is(.fight-spine, .fight-spine-filled) .adv-b { box-shadow: inset -2px 0 0 rgb(255,240,184) !important; }
+body.g604-L7 #cardContainer .cmn-res.cmn-res-w { box-shadow: inset 0 0 0 1px rgba(32,223,143,0.45) !important; }
+body.g604-L7 #cardContainer :is(.sch-title, .fight-spine polyline),
+body.g604-L7 #cardContainer .spine-section-head::before, body.g604-L7 #cardContainer .spine-section-head::after { filter: none !important; }
+/* the closed rows */
+body.g604-L7 .fighter-row :is(.fighter-avatar, .line-movement, .best-shop-badge, .confidence-fill, .sharp-move-badge):not(.detail-grid *) { box-shadow: none !important; }
+/* a decision dot is an inset ring with no halo: only the filled (finish) dots lose theirs */
+body.g604-L7 .fighter-row .form-dot:not(.dec):not(.detail-grid *) { box-shadow: none !important; }
+body.g604-L7 .fighter-row .ev-label::after { box-shadow: none !important; }
+body.g604-L7 .fighter-row .style-matchup-chip:not(.detail-grid *) { box-shadow: 0 2px 6px rgba(0,0,0,0.18) !important; }
+body.g604-L7 .fighter-row .stat-delta-block:is(.delta-minus, .delta-plus):not(.detail-grid *) { box-shadow: 0 2px 8px rgba(0,0,0,0.18) !important; }
+body.g604-L7 .fighter-row .lean-badge:is(.lean-over, .lean-under):not(.detail-grid *) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.08) !important; }
+body.g604-L7 .fighter-row :is(.lean-badge.lean-push, .nodata-badge):not(.detail-grid *) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.06) !important; }
+body.g604-L7 .fighter-row .expand-arrow, body.g604-L7 .fighter-row .line-cell::after { filter: none !important; }
+
+/* L8 chrome motion stops: 32 infinite animations in the header and 32 on the board, all
+   decorative: 17 floating background particles, the logo pulse and shimmer, the header spine
+   sweep, the active tab's light sweep, the filter bars' running lights, breathing pill dots,
+   the ACTIVE badge pulse, the live dot, form-dot pulses, sparkline pings, badge shimmers,
+   spine glints. Two that ask for action keep moving: a STALE Auto-fetch and the DUE light. */
+body.g604-L8 :is(.particles, .quantum-particles) { display: none !important; }
+body.g604-L8 :is(.header, .logo-icon, .logo-text, .ext-dot, .pill-dot, .pill-active-badge, .filter-bar, .view-tabs .tab-btn,
+  .form-dot, .spark-glow, .spine-section-head, .fight-spine, .fight-spine-corr, .fight-spine-top-edge, .fight-badge, .sch-title, .slate-cmd-header),
+body.g604-L8 :is(.header, .filter-bar, .view-tabs .tab-btn, .fight-spine, .fight-spine-top-edge, .fight-badge, .slate-cmd-header, .spine-section-head)::before,
+body.g604-L8 :is(.header, .filter-bar, .view-tabs .tab-btn, .fight-spine, .fight-spine-top-edge, .fight-badge, .slate-cmd-header, .spine-section-head)::after {
+  animation: none !important;
+}
+/* the sparkline end dots in the fight spine ping forever (66 on the phone build) */
+body.g604-L8 :is(.fight-spine, .fight-spine-filled) .line-sparkline circle { animation: none !important; }
+/* the moving lights are overlays with no other job: a parked one would sit as a static streak */
+body.g604-L8 .view-tabs .tab-btn.active::before, body.g604-L8 .filter-bar::after { display: none !important; }
+
+/* L9 chrome without blur: 34 backdrop blurs in the header bars plus a few on the board, each
+   re-blurring the page behind it every scrolled frame (410's next suspect for fight-week jank).
+   Only one of them sits over moving content, the sticky bottom filter bar at 82% alpha: it gets
+   the same colour as a solid fill so nothing shows through once the blur goes. */
+body.g604-L9 :is(.header, .filter-bar, .view-tabs, .status-strip, .fight-spine, .fight-spine-filled, .slate-cmd-header),
+body.g604-L9 :is(.header, .filter-bar, .view-tabs, .status-strip, .fight-spine, .fight-spine-filled, .slate-cmd-header) *,
+body.g604-L9 .fighter-row :not(.detail-grid, .detail-grid *) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* the tabs blur at (0,3,0) !important, above the scoped rule */
+body.g604-L9 .view-tabs .tab-btn.tab-btn, body.g604-L9 .view-tabs .tab-btn.tab-btn .tab-count { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.g604-L9 .filter-bar.filter-bar-bottom { background: rgb(13,18,33) !important; }

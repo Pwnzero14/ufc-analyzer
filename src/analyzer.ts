@@ -4,16 +4,28 @@ import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatTy
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
+import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore } from './services/breakdowns.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
-import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
-import { OUTCOME_KINDS, outcomeKind, outcomeLabel, gradeOutcome, nextHandGrade } from './services/outcome-bets.js';
-import type { FightNightState, FnLeg, FnSlip, FnBout } from './services/fight-night.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
+import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
+import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
+import { buildExposure } from './services/card-exposure.js';
+import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
+import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS } from './services/pickem-ev.js';
+import type { PickemProfile, SlipLike } from './services/pickem-ev.js';
+import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
+import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
+import type { LwState, LwEvent, LwBook, LwStat } from './services/line-watch.js';
+import type { SfRate, SfArchiveRow } from './services/same-fight-rates.js';
+import type { ExpWagerIn, ExpSide } from './services/card-exposure.js';
 import type { CardStart } from './services/card-start.js';
 import type { PropArchiveRecord, PropPrediction, PredictionEvent, LearningResult, LearningPredictionResult, WeightClass, StatPrediction, BacktestCell, PredictorLineBacktest, BookCalibration } from './types/index.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
@@ -208,6 +220,12 @@ function createPlaceholderAnalyzerFighter(name: string, opponent: string): Analy
 }
 
 // ── MODULE STATE ───────────────────────────────────────────────────────────
+// GLOW-UP 605 — each pick'em book's usual slip, which prices its legs' EV
+// (computeDetailedEV). The 2-pick defaults until loadPickemProfile reads the ledger.
+let _pickemProfile: PickemProfile = buildPickemProfile([], PICKEM_PAYOUTS);
+const pickemProfileSig = (p: PickemProfile): string =>
+  JSON.stringify(PICKEM_BOOKS.map(b => [p[b].legs, p[b].source, p[b].flex, p[b].tier, p[b].seen]));
+let _pickemProfileSig = pickemProfileSig(_pickemProfile);
 const debugMessages: string[] = [];
 const statsCache: Record<string, FighterDB> = {};
 const statsCachePromises: Record<string, Promise<FighterDB>> = {};
@@ -222,6 +240,9 @@ type FighterStyle = 'striker' | 'grappler' | 'balanced';
 const _fighterStyleOverrides = new Map<string, FighterStyle>();
 
 let currentView = 'all';
+/** GLOW-UP 570 — My Bets is the Archive panel trimmed to your bets, so every
+ *  place that re-renders an open Archive re-renders it too. */
+const isArchiveView = (): boolean => currentView === 'archive' || currentView === 'mybets';
 let currentPlatform = 'pick6';
 let trendWindow: 3 | 5 | 0 = 3; // 0 = career (no windowed chip)
 let allFighters: AnalyzerFighter[] = [];
@@ -457,6 +478,8 @@ function applyBpChrome(): void {
   document.body.classList.toggle('bp-focus', bpFocus && focusView);
   document.body.classList.toggle('bp-focus-keepslate', blocker);
   document.body.classList.toggle('bp-compact', bpCompact && currentView === 'bestpicks');
+  // GLOW-UP 570 — My Bets opens on your bets: the board's status panels step aside.
+  document.body.classList.toggle('view-mybets', currentView === 'mybets');
   publishChromeHeight();
 }
 
@@ -476,25 +499,69 @@ function applyBpChrome(): void {
 // it. When the bar is not sticky (below the 1100px breakpoint it goes static)
 // there is no pinned chrome at all and the value is 0 — the followers then pin
 // to the viewport edge, which is what that breakpoint wants.
+//
+// GLOW-UP 565 — the two numbers live on the followers, not on <html>. A custom
+// property set on the root is inherited by every element, so each change
+// restyled the whole page (~8,800 elements, 150-200 ms on the board), and the
+// bar and the header row change height on most tab switches: two full-page
+// restyles per click. The rule below names only the elements that read them,
+// so a change restyles those few. Add a selector here if a new rule reads
+// --chrome-h or --fhr-h.
+const CHROME_VAR_READERS = '.fighter-header-row, .data-subnav, .parlay-pool-head-sticky, .parlay-builder, .fight-spine-filled, .lean-cmd-header, .fight-hub';
+let _chromeH = 0;
+let _fhrH = 0;
+let _chromeVarsSheet: HTMLStyleElement | null = null;
 function publishChromeHeight(): void {
   const bar = document.querySelector<HTMLElement>('.filter-bar-bottom');
   if (!bar) return;
   const pinned = getComputedStyle(bar).position === 'sticky';
   const h = pinned ? Math.round(bar.getBoundingClientRect().height) : 0;
-  const root = document.documentElement;
-  // Writing an unchanged value still invalidates style on some Chrome builds,
-  // and this runs from a ResizeObserver, so guard it.
-  if (root.style.getPropertyValue('--chrome-h') !== `${h}px`) {
-    root.style.setProperty('--chrome-h', `${h}px`);
-  }
   // GLOW-UP 496 — the column-header row (FIGHTER · LINES · AVG FP …) pins
   // flush under the bar on the fighter views. Its measured height, or 0 when
   // hidden, as --fhr-h: the expanded fight's middle column sticks below both.
+  // Both are measured before anything is written, so one pass forces one style.
   const fhr = document.getElementById('fighterHeaderRow');
   const fh = fhr && pinned && getComputedStyle(fhr).display !== 'none' ? Math.round(fhr.getBoundingClientRect().height) : 0;
-  if (root.style.getPropertyValue('--fhr-h') !== `${fh}px`) {
-    root.style.setProperty('--fhr-h', `${fh}px`);
+  // Writing an unchanged value still invalidates style, and this runs from a
+  // ResizeObserver, so guard it.
+  if (_chromeVarsSheet && h === _chromeH && fh === _fhrH) return;
+  _chromeH = h;
+  _fhrH = fh;
+  if (!_chromeVarsSheet) {
+    _chromeVarsSheet = document.createElement('style');
+    _chromeVarsSheet.id = 'chromeStackVars';
+    document.head.appendChild(_chromeVarsSheet);
   }
+  _chromeVarsSheet.textContent = `${CHROME_VAR_READERS} { --chrome-h: ${h}px; --fhr-h: ${fh}px; }`;
+}
+
+// GLOW-UP 565 — which view the board holds, as classes, instead of
+// `body:has(#cardContainer > …)` and `#cardContainer:has(> …)` in the CSS. With
+// <body> and the container as :has() anchors, Chrome re-checked them on every
+// row it inserted and each time restyled ~2,900 elements across the page (every
+// <b>, <i>, <em>, <td> and ~100 classes), 65-130 ms, several times per tab switch.
+// The observer sees only the container's own children, so it costs nothing and
+// runs before the next frame, like the :has() it replaces.
+const CARD_KID_CLASSES: Array<[string, string]> = [
+  ['data-subnav', 'cc-subnav'], ['parlay-lab', 'cc-parlaylab'], ['best-picks-grid', 'cc-bpgrid'], ['calib-hero', 'cc-calib'],
+];
+let _cardKidObserver: MutationObserver | null = null;
+function syncCardKidClasses(): void {
+  const container = document.getElementById('cardContainer');
+  if (!container) return;
+  for (const [kid, cls] of CARD_KID_CLASSES) {
+    let on = false;
+    for (const el of Array.from(container.children)) if (el.classList.contains(kid)) { on = true; break; }
+    if (container.classList.contains(cls) !== on) container.classList.toggle(cls, on);
+    if (document.body.classList.contains(cls) !== on) document.body.classList.toggle(cls, on);
+  }
+}
+function watchCardKids(): void {
+  const container = document.getElementById('cardContainer');
+  if (!container || _cardKidObserver) return;
+  _cardKidObserver = new MutationObserver(syncCardKidClasses);
+  _cardKidObserver.observe(container, { childList: true });
+  syncCardKidClasses();
 }
 
 let _chromeObserver: ResizeObserver | null = null;
@@ -524,6 +591,8 @@ let bestPicksRealOddsOnly = false;
 let bestPicksCleanOnly = false;
 // GLOW-UP 507 L2 — only picks on a side·stat your own record says you do well on.
 let bestPicksMySpotsOnly = false;
+// GLOW-UP 617 — only picks two or more breakdowns back (model + breakdowns agree).
+let bestPicksBackedOnly = false;
 // GLOW-UP 200 L3 — inverse of CLEAN. The caveats were computed (projConflict /
 // needsRounds / negative EV) and shown per-row, but there was no way to isolate
 // them: you could hide the flagged picks, never review only them.
@@ -631,7 +700,7 @@ const STORAGE_PARLAY_PLACED_KEY = 'parlay_placed_v1' as const;
 // 557b: an outcome leg (moneyline, method, rounds; services/outcome-bets.ts)
 // carries its round set or typed wording in `pick`, YES/NO as OVER/UNDER, no
 // line, and `result` once graded by hand from the Parlay Ledger.
-interface PlacedParlayLeg { fighter: string; opponent: string | null; dir: string; stat: string; statLabel: string; line: number | null; book: string | null; bookLabel: string; pick?: string; result?: 'hit' | 'miss'; }
+interface PlacedParlayLeg { fighter: string; opponent: string | null; dir: string; stat: string; statLabel: string; line: number | null; book: string | null; bookLabel: string; pick?: string; result?: 'hit' | 'miss'; /** 588: the leg's own American price, from ＋ Add bet. */ odds?: number; }
 // GLOW-UP 360 — STAKE + PAYOUT. Until now a slip graded hit/miss only and the
 // ledger could not say what any of it was worth; the schema gap was documented
 // and deliberate. Both are OPTIONAL: a leg that is part of a parlay carries no
@@ -808,13 +877,10 @@ async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | nul
     if (Number.isFinite(Number(payout)) && Number(payout) > 0) rec.payout = Number(payout);
     if (sameFight && sameFight.length) rec.sameFight = sameFight;
     list.unshift(rec);
-    all[evKey] = list.slice(0, 30);
-    const evKeys = Object.keys(all);
-    if (evKeys.length > 20) {
-      const newest = (ev: string): number => Math.max(0, ...(all[ev] || []).map(p => Number(p.placedAt) || 0));
-      evKeys.sort((a, b) => newest(a) - newest(b));
-      for (const k of evKeys.slice(0, evKeys.length - 20)) delete all[k];
-    }
+    // GLOW-UP 569: no caps. This used to keep only the newest 30 slips per card
+    // and the newest 20 cards, so the 31st slip on UFC 333 silently deleted the
+    // card's oldest slips (money and all). The ledger is a record of real bets.
+    all[evKey] = list;
     await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: all });
     return 'placed';
   } catch { return 'err'; }
@@ -897,6 +963,21 @@ async function refreshBestPicksPlaced(): Promise<boolean> {
 // BEFORE: hydrated on every Parlay Lab render (the view-scoped hydration rule -
 // a cache another view owns is not a source), signature-gated so the re-render
 // it triggers cannot loop. Only the current event's slips are held.
+// 563 — same-fight pair-type rates for the Same-Fight Finder, built from the
+// archive once per session (and again after 6 hours). Settling a card adds a
+// handful of pairs to thousands, so a session-old table is still the table.
+let _sfRates: Map<string, SfRate> | null = null;
+let _sfRatesAt = 0;
+async function refreshSameFightRates(): Promise<boolean> {
+  if (_sfRates && Date.now() - _sfRatesAt < 6 * 3600 * 1000) return false;
+  _sfRatesAt = Date.now();
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const rows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY]) ? (payload[STORAGE_PROP_ARCHIVE_KEY] as SfArchiveRow[]) : [];
+    _sfRates = buildSameFightRates(rows, (s) => (normalizeName(s) || s).toLowerCase());
+    return true;
+  } catch { return false; }
+}
 let _placedParlaysForEvent: PlacedParlay[] = [];
 let _placedParlaysSig = '';
 async function refreshPlacedParlaysForEvent(): Promise<boolean> {
@@ -923,13 +1004,7 @@ async function persistBestPicksPlaced(): Promise<void> {
         ? { ...(raw as Record<string, Record<string, BestPicksPlacedRecord>>) }
         : {};
     all[bestPicksEventKey()] = Object.fromEntries(bestPicksPlaced);
-    // Cap stored events at 20, dropping the ones with the oldest activity.
-    const evKeys = Object.keys(all);
-    if (evKeys.length > 20) {
-      const newest = (ev: string): number => Math.max(0, ...Object.values(all[ev] || {}).map(r => Number(r?.placedAt) || 0));
-      evKeys.sort((a, b) => newest(a) - newest(b));
-      for (const k of evKeys.slice(0, evKeys.length - 20)) delete all[k];
-    }
+    // GLOW-UP 569: no 20-card cap; it would have deleted the oldest cards' bets.
     await storageSet({ [STORAGE_BEST_PICKS_PLACED_KEY]: all });
   } catch { /* placed tracking is best-effort — never block the render */ }
 }
@@ -1441,9 +1516,14 @@ function findHeadlinerPair(): { f1: string; f2: string } | null {
   return null;
 }
 
-async function syncUpcomingCardContext(forceRefresh = false): Promise<UpcomingCard | null> {
+// 590: the card a Generate Predictions run is building. A lines reload during the
+// run would otherwise put the stored card (the one that just finished) back.
+let _predGenCard: UpcomingCard | null = null;
+
+async function syncUpcomingCardContext(forceRefresh = false, skipFinished = false): Promise<UpcomingCard | null> {
   if (typeof chrome === 'undefined' || !chrome.runtime) return null;
-  const resp = await runtimeSendMessage<UpcomingCardResponse>({ type: 'GET_UPCOMING_CARD', forceRefresh });
+  if (_predGenCard) { applyUpcomingCardContext(_predGenCard); return _predGenCard; }
+  const resp = await runtimeSendMessage<UpcomingCardResponse>({ type: 'GET_UPCOMING_CARD', forceRefresh, skipFinished });
   const cached = await storageGet<Record<string, UpcomingCard | null>>(['upcoming_ufc_card']);
   const runtimeCard = isUsableUpcomingCard(resp?.card) ? resp!.card! : null;
   const cachedCard = isUsableUpcomingCard(cached['upcoming_ufc_card']) ? cached['upcoming_ufc_card'] : null;
@@ -1481,6 +1561,7 @@ function updateSourceToggleUI(): void {
     const enabled = !!sourceVisibility[key];
     btn.classList.toggle('active', enabled);
   });
+  syncBookPills(); // GLOW-UP 576
 }
 
 let sourceButtonsExpanded = false;
@@ -2200,7 +2281,10 @@ async function fetchFighterStats(name: string): Promise<FighterDB> {
   if (statsCache[name] !== undefined) return statsCache[name];
   if (name in statsCachePromises) return statsCachePromises[name];
   const promise = fetchFromUFCStats(name).then(ufcData => {
-    archivePerformanceForRosterFighter(name, ufcData).catch((e) => {
+    // GLOW-UP 577 — not on the phone site: its writes stay in the tab and are
+    // gone on reload (the laptop keeps the archive), and the pass reads the whole
+    // archive once per fighter, which held the phone's board back by seconds.
+    if (!document.documentElement.classList.contains('is-phone-web')) archivePerformanceForRosterFighter(name, ufcData).catch((e) => {
       debugLog(`archive error ${name}: ${(e as Error).message}`);
     });
     const db = buildFighterDB(name, ufcData);
@@ -2413,6 +2497,62 @@ function ssStackBadgeHtml(f: AnalyzerFighter): string {
   const opp = s.a.f === f ? s.b.f : s.a.f;
   const rec = s.rank === 1 ? SS_STACK_STATS.r1 : s.rank === 2 ? SS_STACK_STATS.r2 : SS_STACK_STATS.r3;
   return `<span class="style-matchup-chip ssk-chip${s.rank === 1 ? ' strong' : ''}" title="SS stack #${s.rank} on this card: ${prettyName(f.name)} and ${prettyName(opp.name)} both over their SS lines. On your past full cards the #${s.rank} stack hit ${rec} (any fight ${SS_STACK_STATS.base}). Listed under Best Picks.">⇈ SS STACK #${s.rank}</span>`;
+}
+// GLOW-UP 564 — OFF FORECAST chip. Generate Predictions stores where DK should
+// open SS and TD (services/line-forecast.ts); a book posted 15%+ above that went
+// under 69% on SS and 75% on TD on past cards. Only books that take the under are
+// named. Display only: no lean, confidence or price reads it.
+let _forecastMemo: { at: number; ev: PredictionEvent | null; byName: Map<string, PropPrediction> } | null = null;
+function forecastPredOf(f: AnalyzerFighter): PropPrediction | null {
+  const now = Date.now();
+  const ev = currentPredictionEvent();
+  if (!_forecastMemo || now - _forecastMemo.at > 1000 || _forecastMemo.ev !== ev) {
+    const byName = new Map<string, PropPrediction>();
+    for (const p of ev?.predictions || []) if (p.forecast) byName.set((normalizeName(p.fighter) || p.fighter).toLowerCase(), p);
+    _forecastMemo = { at: now, ev, byName };
+  }
+  return _forecastMemo.byName.get((normalizeName(f.name) || f.name).toLowerCase()) ?? null;
+}
+function offForecastBadgeHtml(f: AnalyzerFighter): string {
+  let pred: PropPrediction | null = null;
+  try { pred = forecastPredOf(f); } catch { return ''; }
+  if (!pred?.forecast) return '';
+  const abbr = (b: string): string => BP_SLATE_BOOK_ABBR[b] || b.toUpperCase();
+  const chips: string[] = [];
+  for (const [src, stat, fc] of [['ss', 'SS', pred.forecast.ss], ['td', 'TD', pred.forecast.td]] as Array<[LeanSource, 'SS' | 'TD', number | null | undefined]>) {
+    if (fc == null) continue;
+    const hits = getSourceLineEntries(f, src)
+      .map(e => ({ ...e, gap: offForecastGap(e.value, fc) }))
+      .filter((e): e is { platform: SourcePlatformKey; value: number; gap: number } => e.gap != null && sideOfferedOnBook(f, src, 'under', e.platform))
+      .sort((a, b) => b.gap - a.gap);
+    if (!hits.length) continue;
+    const fit = FORECAST_FIT[stat];
+    const base = stat === 'SS' ? '59%' : '69%';
+    const books = hits.map(h => `${abbr(h.platform)} ${h.value} (+${Math.round(h.gap * 100)}%)`).join(', ');
+    chips.push(`<span class="style-matchup-chip ofc-chip" title="Where DK should open ${prettyName(f.name)}'s ${stat}: about ${fc}, from the price, the rounds and their UFC history. ${books} ${hits.length === 1 ? 'is' : 'are'} 15% or more above that. On ${fit.cards} past cards a line like this went under ${fit.offUnder} of ${fit.offN} (${Math.round((fit.offUnder / fit.offN) * 100)}%), against about ${base} for any ${stat} under. A check on the board, not a pick: the lean and confidence don't use it.">▼ OFF FORECAST ${stat} <b>+${Math.round(hits[0]!.gap * 100)}%</b></span>`);
+  }
+  return chips.join('');
+}
+// The board can draw before the predictions are read (a cold open), and a
+// background load must not rebuild it, so the chip sits in a slot that the
+// first load fills in place.
+let _ofcLoading = false;
+function fillOffForecastSlots(): void {
+  _forecastMemo = null;
+  document.querySelectorAll<HTMLElement>('.ofc-slot[data-ofc]').forEach((slot) => {
+    const f = allFighters.find((x) => x.name === slot.dataset['ofc']);
+    if (f) slot.innerHTML = offForecastBadgeHtml(f);
+  });
+}
+function offForecastSlotHtml(f: AnalyzerFighter): string {
+  if (!_cachedPredictions && !_ofcLoading) {
+    _ofcLoading = true;
+    void PropLinePredictorService.getPredictions()
+      .then((p) => { if (!_cachedPredictions) _cachedPredictions = p; requestAnimationFrame(fillOffForecastSlots); })
+      .catch(() => undefined)
+      .finally(() => { _ofcLoading = false; });
+  }
+  return `<span class="ofc-slot" data-ofc="${f.name.replace(/"/g, '&quot;')}">${offForecastBadgeHtml(f)}</span>`;
 }
 function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = new Map()): string {
   let list: SsStack[] = [];
@@ -10091,17 +10231,28 @@ function computeVig(overOdds: number | null | undefined, underOdds: number | nul
 }
 
 /**
- * Compute EV% for a fighter's effective lean using actual side odds when available.
- * For FP leans (no book odds), uses assumed -110 standard vig (profit = 0.909).
+ * Compute EV% for a fighter's effective lean, priced at the book the play goes to.
+ * GLOW-UP 605 (MODEL v72): a pick'em book (Pick6, Underdog, PrizePicks, Betr) is
+ * priced as one leg of your usual slip on that book (services/pickem-ev.ts); a
+ * sportsbook at its posted odds; only a sportsbook side with no posted odds, or a
+ * read no book takes, still falls back to an assumed -110.
  * EV% = round((winProb * profitPerUnit - lossProb) * 100)
- * Returns { ev, isAssumedVig, vig } or null for push/none leans.
+ * Returns null for push/none leans.
  */
 // GLOW-UP 305 L2 — `leanOdds` added. computeDetailedEV already RESOLVED the
 // book's posted price for the side being leaned (f.ss_over_odds etc.) and used
 // it to derive profit and vig, then dropped it on the floor. The row could show
 // EV +68% with no way to see the price that EV was computed from, and no way to
 // tell a real -118 from the assumed -110 fallback beyond a single `~` glyph.
-interface EVResult { ev: number; isAssumedVig: boolean; vig: number | null; profit: number; prob: number; recalibrated: boolean; leanOdds: number | null }
+// GLOW-UP 605 — `priceKind` says what the EV was priced from: 'posted' (a
+// sportsbook's own odds), 'slip' (a pick'em book's payouts for your usual slip,
+// confirmed or as your own slips paid), 'assumed' (a stand-in: -110, or an
+// unconfirmed pick'em book's estimated payouts). `isAssumedVig` is kept as
+// priceKind === 'assumed' so every filter and flag built on it keeps meaning
+// "this price is a placeholder". `priceShort` is the chip, `priceNote` the
+// sentence behind it, `breakEven` the hit rate this leg needs (0-1).
+type EVPriceKind = 'posted' | 'slip' | 'assumed';
+interface EVResult { ev: number; isAssumedVig: boolean; vig: number | null; profit: number; prob: number; recalibrated: boolean; leanOdds: number | null; priceKind: EVPriceKind; priceShort: string; priceNote: string; breakEven: number; book: string | null }
 
 // Win probability for EV — matched step-for-step to the pipeline that produces
 // the DISPLAYED confidence (CLV boost → clamp → recalibration against realized
@@ -10128,57 +10279,86 @@ function udSideMult(f: AnalyzerFighter, source: string, dir: 'over' | 'under'): 
 }
 // MODEL v51 — `surface` picks the calibration map: 'board' prices a Best Picks row
 // with the board's own map (boardWinProb), everything else keeps the lean map.
-function computeDetailedEV(f: AnalyzerFighter, el: EffectiveLean, surface: 'lean' | 'board' = 'lean'): EVResult | null {
+// GLOW-UP 605 — `bookOverride`: the book a surface shows the play on, when it
+// resolves its own (Best Picks rows); otherwise the FP pass's platform, else
+// leanBestBook, the book the board would hand the play to.
+function computeDetailedEV(f: AnalyzerFighter, el: EffectiveLean, surface: 'lean' | 'board' = 'lean', bookOverride?: string | null): EVResult | null {
   if (el.lean !== 'over' && el.lean !== 'under') return null;
   const { p: winProb, recalibrated } = surface === 'board' ? boardWinProb(f, el) : evWinProb(f, el);
   if (winProb <= 0) return null;
   const isOver = el.lean === 'over';
+  const source = el._source || 'fp';
+  const book = bookOverride !== undefined
+    ? bookOverride
+    : (source === 'fp' && el._platform) ? el._platform : leanBestBook(f, source, el.lean).book;
 
-  // Try to get actual side odds for the lean direction
+  // GLOW-UP 605 — a pick'em leg is paid through the slip, not at -110. Priced as one
+  // leg of your usual slip on that book; Underdog's own multiplier for the side (0.83x,
+  // 1.08x) scales that slip's payout, the same way Parlay Lab prices it.
+  if (isPickemBook(book)) {
+    const slip = _pickemProfile[book];
+    const m = book === 'underdog' ? (udSideMult(f, source, el.lean) ?? 1) : 1;
+    const price = pickemLegPrice(winProb, slip, m);
+    const assumed = slip.source === 'assumed';
+    const multTxt = Math.abs(m - 1) > 0.005 ? ` ×${Math.round(m * 100) / 100}` : '';
+    return {
+      ev: price.ev, isAssumedVig: assumed, vig: null, profit: price.profit, prob: winProb, recalibrated,
+      leanOdds: null, priceKind: assumed ? 'assumed' : 'slip',
+      priceShort: `${assumed ? '≈ ' : ''}${slip.short}${multTxt}`,
+      priceNote: pickemPriceNote(slip, m), breakEven: price.breakEven, book,
+    };
+  }
+
+  // A sportsbook (or no book): the posted side odds when there are any.
   let leanOdds: number | null = null;
   let oppOdds: number | null = null;
-  if (el._source === 'ss') {
+  if (source === 'ss') {
     leanOdds = isOver ? (f.ss_over_odds ?? null)  : (f.ss_under_odds ?? null);
     oppOdds  = isOver ? (f.ss_under_odds ?? null)  : (f.ss_over_odds ?? null);
-  } else if (el._source === 'ss_r1') {
+  } else if (source === 'ss_r1') {
     leanOdds = isOver ? (f.ss_r1_over_odds ?? null)  : (f.ss_r1_under_odds ?? null);
     oppOdds  = isOver ? (f.ss_r1_under_odds ?? null)  : (f.ss_r1_over_odds ?? null);
-  } else if (el._source === 'td') {
+  } else if (source === 'td') {
     leanOdds = isOver ? (f.td_over_odds ?? null)  : (f.td_under_odds ?? null);
     oppOdds  = isOver ? (f.td_under_odds ?? null)  : (f.td_over_odds ?? null);
-  } else if (el._source === 'ft') {
+  } else if (source === 'ft') {
     leanOdds = isOver ? (f.ft_over_odds ?? null)  : (f.ft_under_odds ?? null);
     oppOdds  = isOver ? (f.ft_under_odds ?? null)  : (f.ft_over_odds ?? null);
   }
   // else: FP lean — no odds available
-
-  // A play the board would hand to Underdog is priced at Underdog's OWN number.
-  // The shared fields above hold DK's American odds whenever DK posts the stat,
-  // so a UD leg at 0.83x was being priced as if it paid DK's line (or 1x).
-  if (el._source && (el._source === 'ss' || el._source === 'td' || el._source === 'ft')) {
-    const { book } = leanBestBook(f, el._source, el.lean);
-    if (book === 'underdog') {
-      const mine = udSideMult(f, el._source, el.lean);
-      const theirs = udSideMult(f, el._source, isOver ? 'under' : 'over');
-      if (mine != null) { leanOdds = mine; oppOdds = theirs; }
-    }
-  }
+  // GLOW-UP 605 — only American odds are a posted price here. The shared fields hold
+  // Underdog's multiplier when DK hasn't posted the stat, and a multiplier isn't a
+  // per-bet price (it scales a slip), so it no longer prices a non-pick'em leg.
+  if (leanOdds != null && Math.abs(leanOdds) < 100) { leanOdds = null; oppOdds = null; }
 
   const profit = oddsToProfit(leanOdds);
-  if (profit != null) {
+  if (profit != null && leanOdds != null) {
     // Real odds available — compute vig from both sides if possible
     const vig = computeVig(
       isOver ? leanOdds : oppOdds,
       isOver ? oppOdds : leanOdds,
     );
     const ev = Math.round((winProb * profit - (1 - winProb)) * 100);
-    return { ev, isAssumedVig: false, vig, profit, prob: winProb, recalibrated, leanOdds };
+    const bookName = book ? (LEAN_BOOK_LABEL[book] || book) : 'the book';
+    return {
+      ev, isAssumedVig: false, vig, profit, prob: winProb, recalibrated, leanOdds,
+      priceKind: 'posted', priceShort: `@ ${fmtOdds(leanOdds)}`,
+      priceNote: `Priced at ${bookName}'s posted ${fmtOdds(leanOdds)} for this side, so it needs ${(100 / (1 + profit)).toFixed(1)}% to break even.`,
+      breakEven: 1 / (1 + profit), book,
+    };
   }
 
-  // No real odds — use assumed -110 standard vig (breakeven 52.38%)
+  // No posted odds and not a pick'em book — assumed -110 (breakeven 52.38%)
   const ASSUMED_PROFIT = 100 / 110; // 0.909
   const ev = Math.round((winProb * ASSUMED_PROFIT - (1 - winProb)) * 100);
-  return { ev, isAssumedVig: true, vig: null, profit: ASSUMED_PROFIT, prob: winProb, recalibrated, leanOdds: null };
+  return {
+    ev, isAssumedVig: true, vig: null, profit: ASSUMED_PROFIT, prob: winProb, recalibrated, leanOdds: null,
+    priceKind: 'assumed', priceShort: '≈ -110',
+    priceNote: book
+      ? `No posted odds for this side, so EV assumes a standard -110 (52.4% to break even). A placeholder, not ${LEAN_BOOK_LABEL[book] || book}'s price.`
+      : 'No book takes this side, so EV assumes a standard -110 (52.4% to break even). A placeholder: there is no real price to compare.',
+    breakEven: 1 / (1 + ASSUMED_PROFIT), book,
+  };
 }
 
 /** Per-book EV breakdown for stat leans with odds from multiple platforms.
@@ -10244,6 +10424,13 @@ function computePerBookEV(f: AnalyzerFighter, el: EffectiveLean): PerBookEV[] {
   }
   const results: PerBookEV[] = [];
   for (const p of pairs) {
+    // GLOW-UP 605 — Underdog's number is a multiplier on the slip, not a per-bet price:
+    // the row is one leg of your usual UD slip with that multiplier, as in computeDetailedEV.
+    if (p.source === 'UD' && p.leanOdds != null && p.leanOdds > 0 && p.leanOdds < 100) {
+      const price = pickemLegPrice(winProb, _pickemProfile.underdog, p.leanOdds);
+      results.push({ source: p.source, odds: p.leanOdds, profit: price.profit, ev: price.ev, vig: null, isBest: false });
+      continue;
+    }
     const profit = oddsToProfit(p.leanOdds);
     if (profit == null) continue;
     const vig = computeVig(
@@ -10542,12 +10729,14 @@ async function renderQAPanel(): Promise<void> {
   if (miniVerdict && !miniVerdict.dataset['wired']) {
     miniVerdict.dataset['wired'] = '1';
     miniVerdict.addEventListener('click', () => {
+      // 574: Slate check lives in the status strip's drawer now.
+      if (openStatusPane(_statusOpen === 'slate' ? null : 'slate')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       document.getElementById('qaPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 
   // Only show on the main fighter-card views — archive/calibration/etc. have their own context.
-  const hideForView = currentView === 'archive' || currentView === 'calibration';
+  const hideForView = isArchiveView() || currentView === 'calibration';
   if (!allFighters.length || hideForView) {
     panel.style.display = 'none';
     if (miniVerdict) miniVerdict.hidden = true;
@@ -11195,7 +11384,8 @@ function renderModelHealthWidget(): void {
     const el = document.getElementById(id);
     if (el) el.style.width = `${Math.max(0, Math.min(100, pct))}%`;
   };
-  const BREAKEVEN = 52.4; // -110 pick-em breakeven; matches computeDetailedEV's assumed vig
+  // GLOW-UP 605 — the hit rate a leg of your usual slip needs (was -110's 52.4%).
+  const BREAKEVEN = pickemGoalpost(_pickemProfile).pct;
 
   if (!leans.length) {
     setText('mhHitRate', '--%');
@@ -11237,12 +11427,12 @@ function renderModelHealthWidget(): void {
     }
   }
 
-  // ── Tile 1: Calibrated Hit Rate — meter vs the −110 breakeven it must clear ──
+  // ── Tile 1: Calibrated Hit Rate — meter vs the breakeven your usual slip needs ──
   const hitEdge = avgHit - BREAKEVEN;
   setNum('mhHitRate', `${avgHit}%`);
   setMeter('mhHitFill', avgHit);
   setTileStatus('mhTileHit', hitEdge >= 3 ? 'good' : hitEdge >= -2 ? 'warn' : 'bad');
-  setText('mhHitTrend', `${hitEdge >= 0 ? '+' : ''}${hitEdge.toFixed(1)} pts vs 52.4% breakeven`);
+  setText('mhHitTrend', `${hitEdge >= 0 ? '+' : ''}${hitEdge.toFixed(1)} pts vs ${BREAKEVEN}% breakeven`);
 
   // ── Tile 2: Top Edge — sign-colored (the best actionable EV on the slate) ──
   if (topEdge) {
@@ -12742,7 +12932,34 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   // Correlation penalty map: same-fight pair in same section — lower-ranked fighter is demoted
   const corrPenaltyMap = new Map<string, number>();
 
+  // ── GLOW-UP 606 · a pick below breakeven can't outrank one above it (MODEL v73) ──
+  // MODEL order ranked by tier and confidence alone, so on the 10-26 board Piera
+  // Rodriguez FT OVER 12.5 (61%, Underdog only, at 0.69x) wore ★ TOP PICK at EV -27%
+  // above picks that clear breakeven. Price now comes first: a row whose EV is known and
+  // below 0 ranks after every row at 0 or above (or with no EV to judge); within each
+  // group the order is the same tier / confidence / demotion order as before. The EV is
+  // the one the row shows: same book as bpViewMetric, priced by computeDetailedEV (605).
+  // getBestPickLean reads the direction's lean here (overrideLeanForSort).
+  const bpRowEvCache = new Map<string, number | null>();
+  const bpRowEv = (f: AnalyzerFighter): number | null => {
+    const el = getBestPickLean(f);
+    const key = `${f.name}|${el.lean}|${el._source}|${el._platform ?? ''}`;
+    if (bpRowEvCache.has(key)) return bpRowEvCache.get(key) ?? null;
+    let book: string | null = el._platform ?? null;
+    if (el._source !== 'fp' && (el.lean === 'over' || el.lean === 'under')) {
+      const best = bestSideLineForPick(f, el._source, el.lean);
+      if (best.line != null && best.book != null) book = best.book;
+    }
+    const ev = computeDetailedEV(f, el, 'board', book ?? getSourceActivePlatformKey(f, el._source) ?? null)?.ev ?? null;
+    bpRowEvCache.set(key, ev);
+    return ev;
+  };
+  const belowBreakeven = (f: AnalyzerFighter): number => { const ev = bpRowEv(f); return ev != null && ev < 0 ? 1 : 0; };
+
   const bestPickSort = (a: AnalyzerFighter, b: AnalyzerFighter): number => {
+    const pa = belowBreakeven(a);
+    const pb = belowBreakeven(b);
+    if (pa !== pb) return pa - pb;
     const ta = pickTier(a);
     const tb = pickTier(b);
     if (tb.rank !== ta.rank) return tb.rank - ta.rank;
@@ -13107,10 +13324,12 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     // Same fix GLOW-UP 192 applied when it extended this object to carry
     // book/line/flags: filter, strip and rows MUST read one source or they drift.
     assumedVig: boolean; recalibrated: boolean; vig: number | null; leanOdds: number | null;
+    priceShort: string | null;
     vintage: LineVintage | null; ageH: number | null;
+    // GLOW-UP 617 — two or more breakdowns lean this pick's way (the row's gold 🎙 mark).
+    backed: boolean;
   } => {
     const el = getBestPickLeanForDir(f, dir) || getBestPickLean(f);
-    const evd = computeDetailedEV(f, el, 'board');
     // Same line/book resolution the row render uses: stat picks take the
     // best-side book, FP keeps its per-book platform.
     let line = lineForLeanSource(f, el._source, el._platform);
@@ -13119,6 +13338,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const best = bestSideLineForPick(f, el._source, el.lean);
       if (best.line != null && best.book != null) { line = best.line; book = best.book; }
     }
+    // GLOW-UP 605 — EV is priced at the book this row shows (a pick'em book prices as
+    // a leg of your usual slip there), so filters, sorts and the row agree.
+    const evd = computeDetailedEV(f, el, 'board', book ?? getSourceActivePlatformKey(f, el._source) ?? null);
     const reason = el.verdict || el.reasons?.[0]?.text || '';
     const projConflict = !!projOpposesLean(reason, el.lean, line, el.avg);
     // durationCoupledMap is built for the OVER pool only (a volume over is what
@@ -13155,8 +13377,10 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       recalibrated: evd ? evd.recalibrated : false,
       vig: evd ? evd.vig : null,
       leanOdds: evd ? evd.leanOdds : null,
+      priceShort: evd ? evd.priceShort : null,
       vintage: pickLineVintage(f.name, resolvedBook, el._source, line, el.lean),
       ageH: bookAgeHours(resolvedBook),
+      backed: bdBacked(f.name, el._source || 'fp', String(el.lean || '')),
     };
   };
   const overMetrics = new Map(overs.map(f => [f.name, bpViewMetric(f, 'over')] as const));
@@ -13173,6 +13397,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       if (bestPicksFlaggedOnly && m.clean) return false;
       if (bestPicksSevereOnly && m.caveats < 2) return false;
       if (bestPicksMySpotsOnly && !mySpotFor(metrics === overMetrics ? 'over' : 'under', m.src)) return false;
+      if (bestPicksBackedOnly && !m.backed) return false;
       return true;
     });
     if (bestPicksSortMode === 'ev') {
@@ -13315,6 +13540,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     return out.join(' · ');
   })();
   const bpSevereCount = [...overMetrics.values(), ...underMetrics.values()].filter(m => m.caveats >= 2).length;
+  const bpBackedCount = bpAllMetrics.filter(m => m.backed).length;
   const bpChipsHtml = Object.keys(BP_SRC_CHIP)
     .filter(s => (bpSrcCounts.get(s) || 0) > 0)
     .map(s => `<button class="bpc-chip${bestPicksStatFilter === s ? ' on' : ''}" data-bp-stat="${s}" title="Show only ${BP_SRC_CHIP[s]} picks (click again for all)">${BP_SRC_CHIP[s]} <i>${bpSrcCounts.get(s)}</i></button>`)
@@ -13330,7 +13556,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     </span>
     <span class="bpc-group">
       <span class="bpc-label">SORT</span>
-      <button class="bpc-btn${bestPicksSortMode === 'model' ? ' on' : ''}" data-bp-sort="model" title="The model's own pick order — score, tier, and correlation demotions">MODEL</button>
+      <button class="bpc-btn${bestPicksSortMode === 'model' ? ' on' : ''}" data-bp-sort="model" title="The model's own pick order: picks that clear breakeven first, then score, tier, and correlation demotions">MODEL</button>
       <button class="bpc-btn${bestPicksSortMode === 'ev' ? ' on' : ''}" data-bp-sort="ev" title="Highest calibrated EV first — money order, not signal order">EV</button>
       <button class="bpc-btn${bestPicksSortMode === 'conf' ? ' on' : ''}" data-bp-sort="conf" title="Highest model confidence first">CONF%</button>
       <button class="bpc-btn${bestPicksSortMode === 'edge' ? ' on' : ''}" data-bp-sort="edge" title="Biggest gap between the model's projection and the line you'd enter (the Δ chip) — raw disagreement with the book, independent of how EV prices it">Δ EDGE</button>
@@ -13339,9 +13565,11 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     <span class="bpc-group">
       <span class="bpc-label">SHOW</span>
       <button class="bpc-chip${bestPicksStatFilter === 'all' ? ' on' : ''}" data-bp-stat="all" title="All stat families">ALL <i>${overs.length + unders.length}</i></button>
+      <!-- 617: BACKED sits right after ALL so the phone's sideways row shows it without a swipe. -->
+      ${bdDoc() || bestPicksBackedOnly ? `<button class="bpc-chip bpc-backed${bestPicksBackedOnly ? ' on' : ''}" data-bp-backed="1" title="${bdEsc(`Only picks two or more of your breakdowns lean the same way on, with none going the other way: the model and the analysts agree. The gold 🎙 mark on a row says the same. ${bdBackedRecordText()} Display only: nothing here changes a pick. Click again to clear.`)}">🎙 BACKED <i>${bpBackedCount}</i></button>` : ''}
       ${bpChipsHtml}
       <button class="bpc-chip bpc-ev${bestPicksEvOnly ? ' on' : ''}" data-bp-evonly="1" title="Only picks whose calibrated EV clears breakeven">+EV <i>${bpEvPosCount}</i></button>
-      <button class="bpc-chip bpc-real${bestPicksRealOddsOnly ? ' on' : ''}" data-bp-realodds="1" title="Only picks whose EV is priced from a number the book actually posted. The rest fall back to an assumed -110, which is a placeholder — their EV estimates the SHAPE of the edge, not its size, and moves with whatever the real price turns out to be.">REAL ODDS <i>${bpRealOddsCount}</i></button>
+      <button class="bpc-chip bpc-real${bestPicksRealOddsOnly ? ' on' : ''}" data-bp-realodds="1" title="Only picks whose EV is priced from a real number: a sportsbook's posted odds, or a pick'em book's payouts for your usual slip there. The rest use an assumed price (-110 for a sportsbook side with no odds, or estimated payouts for a pick'em book not confirmed yet), so their EV estimates the SHAPE of the edge, not its size.">REAL ODDS <i>${bpRealOddsCount}</i></button>
       <button class="bpc-chip bpc-clean${bestPicksCleanOnly ? ' on' : ''}" data-bp-cleanonly="1" title="Only picks carrying no caveat — no ⚠ PROJ SAYS (projection opposes its own lean), no ⚠ NEEDS ROUNDS (volume over against a finisher), and not negative EV. The picks that need no explanation.">CLEAN <i>${bpCleanCount}</i></button>
       <button class="bpc-chip bpc-flagged${bestPicksFlaggedOnly ? ' on' : ''}" data-bp-flaggedonly="1" title="Only picks carrying at least one caveat — ⚠ PROJ SAYS, ⚠ NEEDS ROUNDS, or negative EV. Note this widens sharply once real prices post (negative EV alone can flag a third of the board); when it does, use 2+ CAVEATS for the picks whose objections actually compound.">FLAGGED <i>${(overs.length + unders.length) - bpCleanCount}</i></button>
       ${bpMySpotsList || bestPicksMySpotsOnly ? `<button class="bpc-chip bpc-myspots${bestPicksMySpotsOnly ? ' on' : ''}" data-bp-myspots="1" title="Only picks on a side and stat your own settled record says you do well on: 10+ legs and a hit rate (shrunk toward 50/50 so a thin bucket cannot claim its extremes) 5+ points over your season. Your spots: ${bpMySpotsList || 'none yet'}. Click again to clear.">★ MY SPOTS <i>${bpMySpotsCount}</i></button>` : ''}
@@ -13470,9 +13698,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       // Calibrated EV under the confidence meter. MODEL v51: priced from the
       // BOARD's own calibration (boardWinProb), the same number bpViewMetric reads,
       // so the row's WIN %, EV chip, filters and header roll-up agree.
-      const evd = computeDetailedEV(f, el, 'board');
+      const evd = computeDetailedEV(f, el, 'board', displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? null);
       const evTag = evd
-        ? `<div class="bp-ev ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''} · ${evd.isAssumedVig ? 'assumed -110 vig' : 'actual odds'}">${evd.isAssumedVig ? '~' : ''}EV ${evd.ev > 0 ? '+' : ''}${evd.ev}%${evd.recalibrated ? ' ↻' : ''}</div>`
+        ? `<div class="bp-ev ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''}. ${evd.priceNote}">${evd.isAssumedVig ? '~' : ''}EV ${evd.ev > 0 ? '+' : ''}${evd.ev}%${evd.recalibrated ? ' ↻' : ''}</div>`
         : '';
       // Signal ≠ price: High/Med tier next to a red EV isn't a contradiction —
       // tier grades signal strength + sample depth, EV prices the calibrated
@@ -13487,7 +13715,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         ? `<div class="bp-proj-split${projConflict.gap >= 12 ? ' is-wide' : ''}" title="This pick's own projection (${projConflict.proj}) sits ${projConflict.gap.toFixed(1)} on the ${projConflict.implies} side of the ${line} line — the projection argues ${projConflict.implies}, the pick is ${(el.lean || '').toUpperCase()}. Not necessarily wrong: projection-vs-line contributes at most ±2.5 to the lean score, so hit-rate, opponent and matchup terms can outvote it. Gaps under ${PROJ_CONFLICT_MIN_GAP} are not flagged at all — the score cannot fully express them either. Worth checking manually before entering.">⚠ PROJ SAYS ${projConflict.implies} <b>${projConflict.gap.toFixed(1)}</b></div>`
         : '';
       const splitNote = evd && evd.ev <= -3 && tier.label !== 'Low'
-        ? `<div class="bp-ev-split" title="${tier.label.toUpperCase()} tier grades signal strength and sample depth; EV prices the calibrated ${Math.round(evd.prob * 100)}% hit probability against the ${evd.isAssumedVig ? 'assumed -110' : 'posted'} odds. Strong directional lean, but the price doesn't clear breakeven — fine as a pick-em leg, not a value play.">LEAN ✓ · VALUE ✗</div>`
+        ? `<div class="bp-ev-split" title="${tier.label.toUpperCase()} tier grades signal strength and sample depth; EV prices the calibrated ${Math.round(evd.prob * 100)}% hit probability against ${evd.priceKind === 'posted' ? 'the posted odds' : evd.priceKind === 'slip' ? 'what your usual slip on this book pays' : 'an assumed price'} (${(evd.breakEven * 100).toFixed(1)}% to break even). Strong directional lean, but the price doesn't clear breakeven: a lean, not a value play.">LEAN ✓ · VALUE ✗</div>`
         : '';
 
       // Brighten the key numbers in the reason (projection + edge vs line)
@@ -13803,10 +14031,15 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       // probabilities sum to exactly 1. Printing "0.0%" would dress that artifact
       // up as a measured overround, so it is suppressed instead.
       const vigTxt = (evd && evd.vig != null && evd.vig > 0) ? `${evd.vig.toFixed(1)}%` : '';
+      // GLOW-UP 605 — three kinds now: a sportsbook's posted price (@ -118), a pick'em
+      // book's payouts for your usual slip there (UD 3-pick), or a stand-in (≈ -110,
+      // ≈ P6 2-pick while Pick6's payouts are unconfirmed). The sentence is evd's own.
       const priceChip = evd
-        ? (evd.isAssumedVig
-            ? `<span class="bp-price assumed" title="No posted odds for this side, so EV is computed against a standard -110 (52.4% breakeven). This is a PLACEHOLDER, not this book's price — the true number could be materially better or worse, and the EV moves with it. Treat the EV as an estimate of shape, not size.">≈ -110</span>`
-            : `<span class="bp-price real" title="EV priced from the book's own posted number for this side (${evd.leanOdds != null ? fmtOdds(evd.leanOdds) : 'unknown'})${vigTxt ? ` — two-way vig ${vigTxt}` : ', and the two sides imply exactly 100% so no vig can be measured — pick-em books post mirrored multipliers, which is an artifact of the feed rather than a juice-free market'}. This is a real posted price, not the assumed-vig fallback.">@ ${evd.leanOdds != null ? fmtOdds(evd.leanOdds) : '?'}${vigTxt ? `<i class="bp-vig">${vigTxt}</i>` : ''}</span>`)
+        ? (evd.priceKind === 'assumed'
+            ? `<span class="bp-price assumed" title="${evd.priceNote} Treat the EV as an estimate of shape, not size.">${evd.priceShort}</span>`
+            : evd.priceKind === 'slip'
+              ? `<span class="bp-price real is-slip" title="${evd.priceNote}">${evd.priceShort}</span>`
+              : `<span class="bp-price real" title="${evd.priceNote}${vigTxt ? ` Two-way vig ${vigTxt}.` : ''}">@ ${evd.leanOdds != null ? fmtOdds(evd.leanOdds) : '?'}${vigTxt ? `<i class="bp-vig">${vigTxt}</i>` : ''}</span>`)
         : '';
       // ── GLOW-UP 305 L5 · which book's clock this line is on ────────────────
       // The masthead age is a slate-wide worst case. Per pick it matters which
@@ -13844,11 +14077,20 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
           if (tm.projConflict) topFlags.push('its own projection argues the other way');
           if (tm.needsRounds) topFlags.push('it is a volume over against a finisher, so it needs rounds it may not get');
           if (tm.ev != null && tm.ev < 0) topFlags.push('its EV is below breakeven');
-          if (tm.assumedVig) topFlags.push('its EV rests on an assumed -110 placeholder rather than a posted price');
+          if (tm.assumedVig) topFlags.push(`its EV rests on an assumed price (${tm.priceShort || '≈ -110'}) rather than a posted one or a known payout`);
           if (tm.edge != null && tm.edge < 0) topFlags.push(`the model projects ${Math.abs(tm.edge).toFixed(1)} on the WRONG side of the line being entered`);
         }
       }
-      const topPickBadge = i === 0
+      // GLOW-UP 606 — a #1 below breakeven isn't a top pick. Under MODEL order that only
+      // happens when nothing in the column clears breakeven (v73 ranks those rows last);
+      // under CONF / Δ / MOVE it can be any row. It says so instead of wearing the star.
+      const topMetric = i === 0 ? (type === 'over' ? overMetrics : underMetrics).get(f.name) : undefined;
+      const topNegEv = !!topMetric && topMetric.ev != null && topMetric.ev < 0;
+      const topPickBadge = i === 0 && topNegEv
+        ? ` <span class="bp-top-pick qualified is-noval" title="${bestPicksSortMode === 'model'
+            ? `Nothing in this column clears breakeven at the price you'd get (your usual slip on each pick'em book, or a sportsbook's posted odds), so there is no top pick. This row is the strongest read left, at EV ${topMetric!.ev}%: a lean, not a value play.`
+            : `Ranked #1 by this sort, but its EV is ${topMetric!.ev}%, below breakeven, so it isn't a top pick. MODEL order puts the picks that clear breakeven first.`}">−EV<span class="bp-tp-txt"> · NO TOP PICK</span></span>`
+        : i === 0
         ? ` <span class="bp-top-pick${topFlags.length ? ' qualified' : ''}" title="${topFlags.length
             ? `Ranked #1 by the current sort — but that sort is score-and-demotions, not a quality check, so read this before it anchors your slip. ${topFlags.length} thing${topFlags.length === 1 ? '' : 's'} to weigh: ${topFlags.join('; ')}. Being #1 does not mean unqualified.`
             : 'Ranked #1 by the current sort, and carrying no caveat: no projection conflict, no rounds dependency, EV above breakeven off a real posted price.'}">★<span class="bp-tp-txt"> TOP PICK</span>${topFlags.length ? `<i class="bp-tp-warn">⚠${topFlags.length}</i>` : ''}</span>`
@@ -13932,7 +14174,13 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       // nothing reads the readout's text back.
       const bpLineTxt = line ? String(line) : '—';
       const bpLineParts = bpLineTxt.match(/^(-?\d+)(\.\d+m?)$/);
-      const bpReadout = bpLineParts ? `${bpLineParts[1]}<small class="bp-dec">${bpLineParts[2]}</small>` : bpLineTxt;
+      const bpReadoutNum = `<span class="bp-num">${bpLineParts ? `${bpLineParts[1]}<small class="bp-dec">${bpLineParts[2]}</small>` : bpLineTxt}</span>`;
+      // GLOW-UP 613 — the pick before the numbers: on the phone the readout box
+      // carries the side, stat and book (▲ TD · 3.5 · UD), so the row reads as a
+      // pick before WIN and EV. The tags are hidden on the laptop (CSS), where
+      // the column and the chips beside the box already say it.
+      const bpBookAbbr = bpBookKey ? (BP_SLATE_BOOK_ABBR[bpBookKey] || '') : '';
+      const bpReadout = `<span class="bp-pick-tag ${typeClass}">${typeClass === 'under' ? '▼' : '▲'} ${bpStatShort || 'FP'}</span>${bpReadoutNum}${bpBookAbbr ? `<span class="bp-pick-book">${bpBookAbbr}</span>` : ''}`;
       // GLOW-UP 486 — the side chip drops OVER/UNDER on the board (the column,
       // its colour and the chip's ▲/▼ already say it) and keeps the stat; FP
       // rows, which had no stat label, now say FP. The word stays in the DOM
@@ -13969,14 +14217,14 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
             <div class="best-pick-line">${bpReadout}</div>
             <div class="bp-hero-side">
               <div class="bp-hs" title="Calibrated win probability for this pick — the number EV is priced from"><span class="bp-hs-label">WIN</span><b class="bp-hs-val" style="--p:${Math.round(evd.prob * 100)}">${Math.round(evd.prob * 100)}<small class="bp-unit">%</small></b></div>
-              <div class="bp-hs${evd.ev < 0 ? ' bp-hs-neg' : ''}" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''} · ${evd.isAssumedVig ? 'assumed -110 vig' : 'actual odds'}"><span class="bp-hs-label">EV${evd.recalibrated && Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0)) >= 2 ? '<i class="bp-recal" title="The win probability this EV is priced from was moved ${Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0))} points off the model&#39;s raw ${Number(el.conf) || 0}% — by the CLV boost and then the recalibration engine, which corrects each source-type and confidence bucket against its realized hit rate. Shown only when that adjustment is 2+ points: the engine touches essentially every row, so a mark that fired on all of them would be decoration rather than signal.">&#8635;</i>' : ''}</span><b class="bp-hs-val ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}${evd.isAssumedVig ? ' bp-assumed' : ''}">${evd.isAssumedVig ? '~' : ''}${evd.ev > 0 ? '+' : ''}${evd.ev}<small class="bp-unit">%</small></b></div>
+              <div class="bp-hs${evd.ev < 0 ? ' bp-hs-neg' : ''}" title="EV from ${Math.round(evd.prob * 100)}% win prob${evd.recalibrated ? ' (recalibrated ↻)' : ''}. ${evd.priceNote}"><span class="bp-hs-label">EV${evd.recalibrated && Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0)) >= 2 ? '<i class="bp-recal" title="The win probability this EV is priced from was moved ${Math.abs(Math.round(evd.prob * 100) - (Number(el.conf) || 0))} points off the model&#39;s raw ${Number(el.conf) || 0}% — by the CLV boost and then the recalibration engine, which corrects each source-type and confidence bucket against its realized hit rate. Shown only when that adjustment is 2+ points: the engine touches essentially every row, so a mark that fired on all of them would be decoration rather than signal.">&#8635;</i>' : ''}</span><b class="bp-hs-val ${evd.ev > 0 ? 'pos' : evd.ev < 0 ? 'neg' : ''}${evd.isAssumedVig ? ' bp-assumed' : ''}">${evd.isAssumedVig ? '~' : ''}${evd.ev > 0 ? '+' : ''}${evd.ev}<small class="bp-unit">%</small></b></div>
             </div>
           </div>` : `<div class="best-pick-line">${bpReadout}</div>`}
           ${el.conf ? `<div class="best-pick-conf ${tier.label.toLowerCase()}" title="Model confidence: ${el.conf}%"><i style="width:${Math.min(100, Math.max(8, Number(el.conf) || 0))}%"></i></div>` : ''}
@@ -14171,7 +14419,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         const assumed = priced.filter(x => x.m.assumedVig).length;
         if (!assumed) return '';
         const pct = Math.round((assumed / priced.length) * 100);
-        return `<span class="bpx-item${pct >= 50 ? ' warn' : ''}" title="${assumed} of ${priced.length} priced picks have NO posted odds for the side being leaned, so their EV is computed against a standard -110 placeholder. Those numbers estimate the shape of an edge rather than its size, and they move with whatever the real price turns out to be. ${pct >= 50 ? 'Most of this board is unpriced, so read the headline average EV as provisional.' : 'The majority of the board is priced from real numbers.'}">${pct >= 50 ? '⚠ ' : ''}<b>${assumed}</b>/${priced.length} assumed price</span>`;
+        return `<span class="bpx-item${pct >= 50 ? ' warn' : ''}" title="${assumed} of ${priced.length} priced picks rest on an assumed price: a sportsbook side with no posted odds (priced at -110), or a pick'em book whose payouts aren't confirmed yet (estimated until your slips there show what it pays). Those numbers estimate the shape of an edge rather than its size. ${pct >= 50 ? 'Most of this board is unpriced, so read the headline average EV as provisional.' : 'The majority of the board is priced from real numbers.'}">${pct >= 50 ? '⚠ ' : ''}<b>${assumed}</b>/${priced.length} assumed price</span>`;
       })()
     }
     </div>`;
@@ -14709,11 +14957,15 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       bestPicksFlaggedOnly = false;
       bestPicksSevereOnly = false;
       bestPicksMySpotsOnly = false;
+      bestPicksBackedOnly = false;
       bpRerender();
     });
   });
   container.querySelectorAll<HTMLElement>('[data-bp-myspots]').forEach(btn => {
     btn.addEventListener('click', () => { bestPicksMySpotsOnly = !bestPicksMySpotsOnly; bpRerender(); });
+  });
+  container.querySelectorAll<HTMLElement>('[data-bp-backed]').forEach(btn => {
+    btn.addEventListener('click', () => { bestPicksBackedOnly = !bestPicksBackedOnly; bpRerender(); });
   });
 
   // GLOW-UP 168: slate handlers — toggle on rows, remove/clear/collapse in
@@ -15281,6 +15533,8 @@ let parlayPoolDir: 'all' | 'over' | 'under' = 'all';
 // GLOW-UP 246: filter the pool to props you've already marked placed. Same
 // session-scoped, draw-only contract as the rest of the strip.
 let parlayPoolPlacedOnly = false;
+// GLOW-UP 617: only legs two or more breakdowns back. Same draw-only contract.
+let parlayPoolBackedOnly = false;
 // GLOW-UP 207: off-board section is collapsed by default — it is deliberately
 // the LONGER of the two lists (every side of every prop), and expanding it by
 // default would bury the ranked pool the view is built around.
@@ -15814,6 +16068,8 @@ function buildRankedParlayLeg(
 // P(all of them) ÷ the product of each alone — is applied to the slip's own leg
 // probabilities, so the deck's numbers are untouched and this sits beside them.
 type SameFightCheck = { label: string; lift: number; joint: number; naive: number; pair: string[] };
+/** 563 — the engine's lift per listed pair, so a click in the Lab doesn't re-simulate. */
+const _sffCache = new Map<string, number | null>();
 function sameFightEngineCheck(legs: ParlayLeg[], fighterFor: (l: ParlayLeg) => AnalyzerFighter | undefined): { groups: SameFightCheck[]; skipped: string[] } {
   const groups = new Map<string, Array<{ l: ParlayLeg; f: AnalyzerFighter }>>();
   const skipped: string[] = [];
@@ -15981,7 +16237,7 @@ function currentPredictionEvent(): PredictionEvent | null {
 // 557b: an outcome leg on a ledger row: YES / NO and what it pays on, in
 // place of side, line and stat. The label can be typed wording, so escaped.
 function outcomeBetHtml(stat: string, dir: string, statLabel: string, fighter: string): string {
-  const label = String(statLabel || outcomeLabel(stat, null)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const label = shownOutcomeLabel(stat, String(statLabel || outcomeLabel(stat, null))).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const yes = String(dir).toUpperCase() === 'OVER';
   const tip = `${prettyName(fighter)}: ${yes ? 'YES' : 'NO'} on ${label}${outcomeKind(stat)?.hand ? ' (graded by hand)' : ''}`.replace(/"/g, '&quot;');
   return `<b class="bps-dir ${yes ? 'ov' : 'un'}">${yes ? 'YES' : 'NO'}</b><i class="bps-stat st-outcome" title="${tip}">${label}</i>`;
@@ -16228,6 +16484,8 @@ function suggestParlays(
   fighters: AnalyzerFighter[],
   maxLegs: number = 3,
   count: number = 3,
+  // GLOW-UP 617: an optional leg filter (the 🎙 BACKED slip). Omitted, nothing changes.
+  keep?: (leg: ParlayLeg) => boolean,
 ): { legs: ParlayLeg[]; health: ParlayHealth }[] {
   // Collect all available legs from fighters with leans
   const available: { leg: ParlayLeg; fighter: AnalyzerFighter }[] = [];
@@ -16236,7 +16494,7 @@ function suggestParlays(
     const addLeg = (lean: LeanResult | null | undefined, stat: LeanSource) => {
       if ((lean?.conf || 0) < 55) return; // skip low confidence
       const leg = buildRankedParlayLeg(f, lean, stat);
-      if (leg) available.push({ leg, fighter: f });
+      if (leg && (!keep || keep(leg))) available.push({ leg, fighter: f });
     };
     // GLOW-UP 208: same seven families the pool ranks. Suggestions drawing from a
     // NARROWER set than the list they sit beside was the older half of the same
@@ -16321,6 +16579,9 @@ function renderParlayLab(container: HTMLElement): void {
   // Same again for the card's placed SLIPS, which feed the exposure preview.
   void backfillSameFightSnaps();
   void refreshPlacedParlaysForEvent().then((changed) => {
+    if (changed && currentView === 'parlaylab') renderParlayLab(container);
+  });
+  void refreshSameFightRates().then((changed) => {
     if (changed && currentView === 'parlaylab') renderParlayLab(container);
   });
   // YOU n/m chip for a leg's stat + direction — informational only (house
@@ -16743,7 +17004,7 @@ function renderParlayLab(container: HTMLElement): void {
   // health order is preserved untouched. That deliberately avoids inventing a
   // weighting between "well built" and "well priced" — there is no evidence for
   // what that trade should be, and health remains the tiebreak it always was.
-  const suggestionsRanked = [...suggestionPool].sort((a, b) => {
+  const bySuggestionValue = (a: { legs: ParlayLeg[]; health: ParlayHealth }, b: { legs: ParlayLeg[]; health: ParlayHealth }): number => {
     const ea = analyzeSlipLegs(a.legs)?.best?.ev ?? null;
     const eb = analyzeSlipLegs(b.legs)?.best?.ev ?? null;
     const pa = ea != null && ea >= 0 ? 1 : 0;
@@ -16751,8 +17012,15 @@ function renderParlayLab(container: HTMLElement): void {
     if (pa !== pb) return pb - pa;                       // +EV first
     if (b.health.score !== a.health.score) return b.health.score - a.health.score;
     return b.health.avgConfidence - a.health.avgConfidence;
-  });
+  };
+  const suggestionsRanked = [...suggestionPool].sort(bySuggestionValue);
   const suggestions = suggestionsRanked.slice(0, 3);
+  // GLOW-UP 617 — one more card: the best slip built only from legs the model AND
+  // two or more breakdowns lean the same way on, ranked the same way as the three.
+  // When it's already one of the three, that card gets the 🎙 tag instead.
+  const backedSuggestion = bdDoc()
+    ? [...suggestParlays(visibleFighters, 3, 12, l => bdBacked(l.fighter, l.stat, l.direction))].sort(bySuggestionValue)[0] || null
+    : null;
   // If nothing on the board clears breakeven, say so rather than quietly serving
   // the three least-bad losers under an "excellent" badge.
   const anySuggestionPositive = suggestionsRanked.some(s => (analyzeSlipLegs(s.legs)?.best?.ev ?? -1) >= 0);
@@ -16784,6 +17052,16 @@ function renderParlayLab(container: HTMLElement): void {
   const isBookPlaced = (l: ParlayLeg): boolean =>
     l.bookKey != null && placedBookKeys.has(`${legPlacedKey(l)}|${l.bookKey}`);
   const placedInPool = new Set(poolLegs.filter(a => isLegPlaced(a.leg)).map(a => legPlacedKey(a.leg))).size;
+  // GLOW-UP 617 — legs two or more breakdowns back. In the ranked pool (the model's
+  // own side) that's the model and the analysts agreeing; off-board, the analysts alone.
+  const isLegBacked = (l: ParlayLeg): boolean => bdBacked(l.fighter, l.stat, l.direction);
+  const backedRanked = new Set(availableLegs.filter(a => isLegBacked(a.leg)).map(a => legPlacedKey(a.leg))).size;
+  const backedOff = new Set(offBoardLegs.filter(a => isLegBacked(a.leg)).map(a => legPlacedKey(a.leg))).size;
+  const backedTag = (l: ParlayLeg): string => {
+    if (!isLegBacked(l)) return '';
+    const v = bdPickVerdict(bdDoc(), l.fighter, l.stat, l.direction);
+    return `<span class="parlay-leg-bd" title="${bdEsc(`${v ? `${v.n} of ${v.of}` : 'Two or more'} breakdowns lean ${l.direction.toUpperCase()} here${v?.why ? ` (${v.why})` : ''}.${l.offBoard ? ' This side is off the ranked pool, so the model isn\'t backing it with them (the row\'s own tooltip says why).' : ' The model leans the same way.'} The 🎙 BACKED chip filters to these.`)}">🎙</span>`;
+  };
 
   const evOf = (a: typeof availableLegs[number]): number | null =>
     parlayLegEv.get(parlayLegKeyOf(a.leg)) ?? null;
@@ -16795,7 +17073,8 @@ function renderParlayLab(container: HTMLElement): void {
     const out = legs.filter(a =>
       (parlayPoolStat === 'all' || a.leg.stat === parlayPoolStat)
       && (parlayPoolDir === 'all' || a.leg.direction === parlayPoolDir)
-      && (!parlayPoolPlacedOnly || isLegPlaced(a.leg)));
+      && (!parlayPoolPlacedOnly || isLegPlaced(a.leg))
+      && (!parlayPoolBackedOnly || isLegBacked(a.leg)));
     if (parlayPoolSort === 'ev') {
       return [...out].sort((a, b) => (evOf(b) ?? -Infinity) - (evOf(a) ?? -Infinity));
     }
@@ -16843,6 +17122,9 @@ function renderParlayLab(container: HTMLElement): void {
       <button class="plq-chip${parlayPoolDir === 'over' ? ' on' : ''}" data-plq-dir="over" title="Only OVER legs">OVER <i>${plDirCounts.over}</i></button>
       <button class="plq-chip${parlayPoolDir === 'under' ? ' on' : ''}" data-plq-dir="under" title="Only UNDER legs">UNDER <i>${plDirCounts.under}</i></button>
     </span>
+    ${bdDoc() || parlayPoolBackedOnly ? `<span class="plq-group">
+      <button class="plq-chip plq-backed${parlayPoolBackedOnly ? ' on' : ''}" data-plq-backed title="${bdEsc(`Only legs two or more of your breakdowns lean the same way on. ${backedRanked} in the ranked pool, where the model leans that way too (the count on the chip), and ${backedOff} off-board, which the model doesn't rank. ${bdBackedRecordText()} Display only: nothing here changes a leg.`)}">🎙 BACKED <i>${backedRanked}</i></button>
+    </span>` : ''}
     ${placedPropKeys.size ? `<span class="plq-group">
       <button class="plq-chip plq-placed${parlayPoolPlacedOnly ? ' on' : ''}" data-plq-placed title="Show only props you marked placed for this event — the fastest way to rebuild a ticket from legs you already hold, since a leg placed against the model's lean sorts to the bottom of the pool.${placedInPool < placedPropKeys.size ? ` ${placedPropKeys.size - placedInPool} of your ${placedPropKeys.size} placed props aren't in the pool at all — no book the scraper can see still posts them.` : ''}">● PLACED <i>${placedInPool}</i></button>
     </span>` : ''}
@@ -17001,7 +17283,7 @@ function renderParlayLab(container: HTMLElement): void {
       <span class="parlay-leg-check">${sel ? '☑' : '☐'}</span>
       <span class="plr-id">
         <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${a.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(a.leg.fighter)}">${prettyName(a.leg.fighter)}</span>
-        ${vsTag}${placedTag}${offTag}${warnTag}${synTag}
+        ${vsTag}${placedTag}${backedTag(a.leg)}${offTag}${warnTag}${synTag}
       </span>
       <span class="parlay-leg-dir ${a.leg.direction}">${a.leg.direction.toUpperCase()}</span>
       <span class="parlay-leg-stat src-${a.leg.stat}">${a.leg.stat === 'ss_r1' ? 'R1 SS' : a.leg.stat.toUpperCase()}</span>
@@ -17086,7 +17368,7 @@ function renderParlayLab(container: HTMLElement): void {
       <span class="parlay-leg-check is-multi" data-parlay-key="${bestKey}" title="${selected.length} of ${books.length} books on this prop are in your slip. Click to ${parlaySelectedLegs.has(bestKey) ? 'remove' : 'add'} ${rowIsYours ? 'the book you placed at' : `the best ${dir.toUpperCase()} entry`} (${bestBk ? (PL_BOOK_NAME[bestBk] || bestBk) : 'no book'} ${rowPick.leg.line}) — or click any book chip for that specific number.">${selected.length ? `☑<i>${selected.length}</i>` : '☐'}</span>
       <span class="plr-id">
         <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${head.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(head.leg.fighter)}">${prettyName(head.leg.fighter)}</span>
-        ${vsTag}${placedTag}
+        ${vsTag}${placedTag}${backedTag(head.leg)}
       </span>
       <span class="parlay-leg-dir ${dir}">${dir.toUpperCase()}</span>
       <span class="parlay-leg-stat src-${head.leg.stat}">${head.leg.stat === 'ss_r1' ? 'R1 SS' : head.leg.stat.toUpperCase()}</span>
@@ -17653,7 +17935,7 @@ function renderParlayLab(container: HTMLElement): void {
   // Suggested parlays
   let suggestHtml = '';
   if (suggestions.length > 0) {
-    const cards = suggestions.map((s, i) => {
+    const suggestCard = (s: { legs: ParlayLeg[]; health: ParlayHealth }, label: string, backedCard = false): string => {
       const legsText = s.legs.map(l =>
         `${l.fighter} <span class="parlay-leg-dir ${l.direction}" style="display:inline">${l.direction.toUpperCase()}</span> ${l.stat.toUpperCase()} ${l.line}`
       ).join('<br>');
@@ -17692,13 +17974,22 @@ function renderParlayLab(container: HTMLElement): void {
       // GLOW-UP 467 L1: same priced view as the slip's health panel (display only —
       // the ranking above still runs on the raw health score).
       const sv = pricedHealthView(s.health, s.legs, sa?.best ? sa.best.ev : null);
-      return `<div class="parlay-suggest-card grade-${sv.grade}${sNeg ? ' psg-negev' : ''}" data-suggest-legs="${legsDataAttr}" title="Click to load these ${legKeys.length} legs into your slip (replaces the current selection)">
-        <div class="parlay-suggest-label">#${i + 1} — Score: ${sv.score} (${sv.grade}${sNeg ? '' : ' structure'})${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
+      const backedWhy = backedCard
+        ? `Every leg here is on the model's side, and two or more of your breakdowns lean the same way on each. Ranked like the suggestions above. ${bdBackedRecordText()} `
+        : '';
+      return `<div class="parlay-suggest-card grade-${sv.grade}${sNeg ? ' psg-negev' : ''}${backedCard ? ' psg-backed' : ''}" data-suggest-legs="${legsDataAttr}" title="${bdEsc(`${backedWhy}Click to load these ${legKeys.length} legs into your slip (replaces the current selection)`)}">
+        <div class="parlay-suggest-label">${label} — Score: ${sv.score} (${sv.grade}${sNeg ? '' : ' structure'})${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
         <div class="parlay-suggest-legs">${legsText}</div>
         <div class="parlay-suggest-meta">${combChip}${evChip}${diffChip}</div>
         <div class="parlay-suggest-score">Avg win: ${Math.round(sv.priced)}% · model conf ${Math.round(s.health.avgConfidence)}%${tags ? ` · ${tags}` : ''}</div>
       </div>`;
-    }).join('');
+    };
+    // GLOW-UP 617 — the 🎙 slip: tagged in place when it's already one of the three.
+    const setOf = (s2: { legs: ParlayLeg[] }): string => s2.legs.map(l => parlayLegKeyOf(l)).sort().join(',');
+    const backedSet = backedSuggestion ? setOf(backedSuggestion) : '';
+    const backedInTop = !!backedSet && suggestions.some(s2 => setOf(s2) === backedSet);
+    const cards = suggestions.map((s, i) => suggestCard(s, `#${i + 1}${backedSet && setOf(s) === backedSet ? ' · 🎙 BACKED' : ''}`, !!backedSet && setOf(s) === backedSet)).join('')
+      + (backedSuggestion && !backedInTop ? suggestCard(backedSuggestion, '🎙 MODEL + BREAKDOWNS', true) : '');
 
     // ── GLOW-UP 278 — three cards, one bet ───────────────────────────────
     // On this board #1 is Gaziev TD UNDER + Reed SS UNDER, and #2 and #3 are that
@@ -17781,6 +18072,123 @@ function renderParlayLab(container: HTMLElement): void {
     </div>`;
   }
 
+  // ── GLOW-UP 563 · SAME-FIGHT FINDER ───────────────────────────────────────
+  // Synergy pairs above are the deck's rule-based read on the ranked pool. This
+  // scans EVERY placeable side on the card (ranked and off-board) and pairs the
+  // two fighters of each fight on the same pick'em app (the apps won't take one
+  // fighter twice). Each pair is priced from YOUR archive: how often that pair
+  // type on that book both landed on past cards (services/same-fight-rates.ts;
+  // held out by card, types rated 40%+ hit 44% against 33% to break even at 3x).
+  // The leg model's own chances aren't used: they sit near 56% for any side,
+  // which is right for legs you pick and far too high for an over nobody leaned
+  // (SS overs land 41%). Valued at the standard 2-pick 3x; Underdog legs priced
+  // off standard are left out. The 🎲 engine plays each listed fight out once
+  // more and its lift is shown as a check, not as the price. Display only.
+  const sameFightFinderHtml = (() => {
+    if (!_sfRates) return '';
+    const PICKEM = new Set(['pick6', 'underdog', 'prizepicks', 'betr']);
+    const typeOf = (stat: string, book: string, line: number): string | null =>
+      stat === 'ss' ? 'SS' : stat === 'ss_r1' ? 'SS_R1' : stat === 'td' ? 'TD' : stat === 'ft' ? sfLegType('FightTime', line) : stat === 'fp' ? (book === 'prizepicks' ? 'Fantasy_PP' : 'Fantasy') : null;
+    type Cand = { leg: ParlayLeg; f: AnalyzerFighter; book: string; type: string };
+    // One leg per fighter, stat, side and app: the friendliest number that app posts.
+    const best = new Map<string, Cand>();
+    for (const a of poolLegs) {
+      const l = a.leg;
+      const book = String(parlayLegBook(l, a.fighter) ?? '');
+      if (!PICKEM.has(book) || !Number.isFinite(Number(l.line))) continue;
+      // Only sides the app actually takes (Pick6 and Betr TD are More only).
+      if (!bookTakesSide(a.fighter, l.stat, l.direction, book)) continue;
+      const type = typeOf(String(l.stat), book, Number(l.line));
+      if (!type) continue;
+      // The history has no record of Underdog's per-leg multipliers, so a leg UD
+      // prices off standard (its own read that the side is likelier or less
+      // likely than usual) is one the pair rates can't speak for.
+      if (book === 'underdog') { const m = udSideMult(a.fighter, l.stat, l.direction); if (m != null && Math.abs(m - 1) > 0.05) continue; }
+      const k = `${legNorm(l.fighter)}|${l.stat}|${l.direction}|${book}`;
+      const cur = best.get(k);
+      if (!cur || (l.direction === 'over' ? Number(l.line) < Number(cur.leg.line) : Number(l.line) > Number(cur.leg.line))) best.set(k, { leg: l, f: a.fighter, book, type });
+    }
+    const byFight = new Map<string, Cand[]>();
+    for (const c of best.values()) {
+      const o = opponentEntryOf(c.f);
+      if (!o) continue;
+      const k = [legNorm(c.f.name), legNorm(o.name)].sort().join('|');
+      byFight.set(k, [...(byFight.get(k) || []), c]);
+    }
+    type Found = { fight: string; a: Cand; b: Cand; p: number; n: number; cards: number; ev: number; mult: number; lift: number | null };
+    const found: Found[] = [];
+    for (const [fk, cands] of byFight) {
+      const an = legNorm(cands[0]!.f.name);
+      const la = cands.filter(c => legNorm(c.f.name) === an), lb = cands.filter(c => legNorm(c.f.name) !== an);
+      for (const a of la) for (const b of lb) {
+        if (a.book !== b.book) continue;
+        const t = sfPairType(a.type, a.leg.direction === 'over' ? 'O' : 'U', b.type, b.leg.direction === 'over' ? 'O' : 'U');
+        const h = t ? sameFightRate(_sfRates, a.book, t) : null;
+        if (!h) continue;
+        const mult = 3;
+        found.push({ fight: fk, a, b, p: h.p, n: h.n, cards: h.cards, ev: h.p * mult - 1, mult, lift: null });
+      }
+    }
+    if (!found.length) return '';
+    found.sort((x, y) => y.ev - x.ev);
+    // The best pair per fight, so one bout can't fill the list.
+    const seenFight = new Set<string>();
+    const top: Found[] = [];
+    for (const x of found) {
+      if (seenFight.has(x.fight)) continue;
+      seenFight.add(x.fight);
+      top.push(x);
+      if (top.length >= 6) break;
+    }
+    const platOf = (book: string): HistoricalScoringPlatform => book === 'underdog' ? 'underdog' : book === 'prizepicks' ? 'prizepicks' : book === 'betr' ? 'betr' : 'pick6';
+    for (const x of top) {
+      const sig = [parlayLegKeyOf(x.a.leg), parlayLegKeyOf(x.b.leg)].sort().join(',') + `@${x.a.leg.line}/${x.b.leg.line}`;
+      let lift = _sffCache.get(sig);
+      if (lift === undefined) {
+        lift = null;
+        try {
+          const A = x.a.f, B = x.b.f;
+          const mA = engineModel(A, B, false), mB = engineModel(B, A, false);
+          const stOk = (s: string): boolean => s !== 'ctrl';
+          if (mA && mB && stOk(x.a.leg.stat) && stOk(x.b.leg.stat)) {
+            const jl: JointLeg[] = [
+              { who: 0, stat: x.a.leg.stat as JointLeg['stat'], dir: x.a.leg.direction, line: Number(x.a.leg.line) || 0, platform: platOf(x.a.book) },
+              { who: 1, stat: x.b.leg.stat as JointLeg['stat'], dir: x.b.leg.direction, line: Number(x.b.leg.line) || 0, platform: platOf(x.b.book) },
+            ];
+            const r = simulateFightJoint({ d: mA.d, r: [mA.r, mB.r], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], legs: jl, seed: seedOf(sig), hw: [mA.hw, mB.hw] });
+            const naive = r.marg[0]! * r.marg[1]!;
+            lift = naive > 0.01 ? r.joint / naive : null;
+          }
+        } catch { lift = null; }
+        if (_sffCache.size > 300) _sffCache.clear();
+        _sffCache.set(sig, lift);
+      }
+      x.lift = lift;
+    }
+    const st = (s: string): string => (s === 'ss_r1' ? 'R1 SS' : s.toUpperCase());
+    const legHtml = (c: Cand): string => `<span class="synergy-pair-leg"><span class="parlay-leg-name">${prettyName(c.leg.fighter)}</span> <span class="parlay-leg-dir ${c.leg.direction}">${c.leg.direction.toUpperCase()}</span> <span class="parlay-leg-stat">${st(c.leg.stat)}</span> <span class="parlay-leg-line">${c.leg.line}</span></span>`;
+    const cards = top.map(x => {
+      const k1 = parlayLegKeyOf(x.a.leg), k2 = parlayLegKeyOf(x.b.leg);
+      const both = parlaySelectedLegs.has(k1) && parlaySelectedLegs.has(k2);
+      const ev = Math.round(x.ev * 100);
+      const bookLbl = LEAN_BOOK_LABEL[x.a.book] || x.a.book;
+      const multTxt = `${Math.round(x.mult * 100) / 100}x`;
+      const engTxt = x.lift == null ? 'The engine could not play this fight out (no history).'
+        : `The 🎲 engine, playing this fight out, has these two landing together ${x.lift.toFixed(2)}x as often as unrelated legs${x.lift < 1 ? ', so it disagrees with the history here' : ''}.`;
+      const tip = `On ${bookLbl}, this pair type (one fighter's ${st(x.a.leg.stat)} ${x.a.leg.direction}, the other's ${st(x.b.leg.stat)} ${x.b.leg.direction}) both landed ${Math.round(x.p * 100)}% of the time over ${x.n} past pairs on ${x.cards} cards. At ${multTxt} that is ${ev >= 0 ? '+' : ''}${ev}% per entry; you need 33% to break even at 3x. Fair payout ${(1 / x.p).toFixed(2)}x. ${engTxt} Check the multiplier in the app; promos change it.`.replace(/"/g, '&quot;');
+      return `<div class="synergy-pair-card sff-card${both ? ' synergy-active' : ''}" data-synergy-key1="${k1}" data-synergy-key2="${k2}" title="${tip}">
+        <div class="synergy-pair-legs">${legHtml(x.a)}<span class="synergy-pair-plus">+</span>${legHtml(x.b)}<span class="synergy-pair-scope same-fight">${bookLbl.toUpperCase()}</span></div>
+        <div class="synergy-pair-meta"><span class="synergy-pair-conf">both ${Math.round(x.p * 100)}% <i class="sff-n">${x.n} past</i></span><span class="synergy-pair-ev ${ev >= 0 ? 'pos' : 'neg'}">${multTxt} <b>${ev >= 0 ? '+' : ''}${ev}%</b></span>${x.lift != null ? `<span class="sff-lift${x.lift >= 1.15 ? ' hot' : x.lift < 1 ? ' off' : ''}">🎲 ×${x.lift.toFixed(2)}</span>` : ''}<span class="sff-fair">fair ${(1 / x.p).toFixed(2)}x</span>${both ? '<span class="synergy-pair-added">IN SLIP</span>' : ''}</div>
+      </div>`;
+    }).join('');
+    const pos = top.filter(x => x.ev >= 0).length;
+    return `<div class="synergy-pairs-section sff-section">
+      <div class="synergy-pairs-title">🎲 SAME-FIGHT FINDER</div>
+      <div class="synergy-pairs-subtitle">One leg on each fighter of a fight, same app, priced by how often that pair type landed on your past cards. ${pos ? `${pos} of ${top.length} clear break-even.` : 'None clear break-even right now.'} Best pair per fight; tap one to add both legs.</div>
+      ${cards}
+    </div>`;
+  })();
+
   // ── GLOW-UP 281 — stop reserving a column for nothing ─────────────────
   // The marginal-delta chip only exists once the slip has two legs to re-score
   // against; below that EVERY row renders the empty placeholder, and the track
@@ -17845,6 +18253,7 @@ function renderParlayLab(container: HTMLElement): void {
         </div>
         ${suggestHtml}
         ${synergyHtml}
+        ${sameFightFinderHtml}
       </div>
     </div>
   </div>`;
@@ -17966,6 +18375,9 @@ function renderParlayLab(container: HTMLElement): void {
       renderParlayLab(container);
     });
   });
+  container.querySelectorAll<HTMLElement>('[data-plq-backed]').forEach(btn => {
+    btn.addEventListener('click', () => { parlayPoolBackedOnly = !parlayPoolBackedOnly; renderParlayLab(container); });
+  });
   container.querySelectorAll<HTMLElement>('[data-plq-offboard]').forEach(btn => {
     btn.addEventListener('click', () => {
       parlayPoolShowOffBoard = !parlayPoolShowOffBoard;
@@ -17974,7 +18386,7 @@ function renderParlayLab(container: HTMLElement): void {
   });
   container.querySelectorAll<HTMLElement>('.plq-reset').forEach(btn => {
     btn.addEventListener('click', () => {
-      parlayPoolSort = 'conf'; parlayPoolStat = 'all'; parlayPoolDir = 'all'; parlayPoolPlacedOnly = false;
+      parlayPoolSort = 'conf'; parlayPoolStat = 'all'; parlayPoolDir = 'all'; parlayPoolPlacedOnly = false; parlayPoolBackedOnly = false;
       renderParlayLab(container);
     });
   });
@@ -18115,6 +18527,21 @@ function renderParlayLab(container: HTMLElement): void {
 }
 
 let _archiveAutoSettleFired = false;
+// GLOW-UP 573: the Archive keeps prop_archive_v1 (~9 MB, 52k rows) in memory
+// between opens instead of reading it from storage every time. Any write to the
+// key (a settle, a fetch, a fix) drops the copy, and the next open reads fresh.
+// The generation guards a read that was in flight when a write landed. Laptop
+// only: the phone's storage hands back its own objects already, and its
+// onChanged never fires, so a copy there could go stale.
+let _archiveRowsMemo: PropArchiveRecord[] | null = null;
+let _archiveRowsGen = 0;
+const _archiveMemoOn = typeof chrome !== 'undefined' && !!chrome.storage?.onChanged
+  && !document.documentElement.classList.contains('is-phone-web');
+if (_archiveMemoOn) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && STORAGE_PROP_ARCHIVE_KEY in changes) { _archiveRowsMemo = null; _archiveRowsGen++; }
+  });
+}
 let _archiveBiasSortKey: 'hitRate' | 'avgEdge' | 'total' = 'avgEdge';
 const _archiveCollapsedSections = new Set<string>();
 
@@ -18354,8 +18781,15 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   bankroll: 'My Bets',
   events: 'Results', 'ai-accuracy': 'Results', grading: 'Results',
   'placed-ledger': 'My Bets', 'parlay-ledger': 'My Bets', 'entry-clv': 'My Bets',
+  // GLOW-UP 570 — these four read your own bets; they sat in an 'Other' group.
+  'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'same-fight-score': 'My Bets',
   'fp-hitrate': 'Hit Rates', 'ss-hitrate': 'Hit Rates', 'td-hitrate': 'Hit Rates',
   calibration: 'Model', backtest: 'Model', bias: 'Model',
+  // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
+  // made a poor tab name once the groups became tabs. No colour rule is keyed
+  // to it, so their headers keep the default gold.
+  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', 'ss-stack-score': 'Scoreboards',
+  'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
 };
@@ -18366,18 +18800,103 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   bankroll: 'Bankroll',
   events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV',
+  'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
   calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
   'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
+// ── GLOW-UP 570 · My Bets ───────────────────────────────────────────────────
+// The ledgers lived 3 taps deep (Data > Archive > the rail's Placed chip), on
+// the screen opened before, during and after every card. My Bets renders the
+// Archive panel (so every ledger tool, search and settle keeps working) and
+// keeps only your bets' sections, in the order a card week reads them. Archive
+// itself is unchanged.
+const MY_BETS_SECTIONS = ['card-exposure', 'placed-ledger', 'parlay-ledger', 'bankroll', 'season-buckets', 'vs-board', 'same-fight-score'];
+/** Every Archive / Calibration section the quick search can open: id, title, screen. */
+const PALETTE_SECTIONS: Array<[string, string, string]> = [
+  ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
+  ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'],
+  ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
+  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'],
+  ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
+  ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
+  ['entry-clv', 'Board CLV', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
+  ['fp-hitrate', 'FP Hit Rate', 'archive'], ['ss-hitrate', 'SS Hit Rate', 'archive'], ['td-hitrate', 'TD Hit Rate', 'archive'],
+  ['bias', 'Platform Bias', 'archive'], ['calibration', 'Calibration Curve (Archive)', 'archive'], ['backtest', 'Backtesting Dashboard', 'archive'],
+  ['grading', 'Prop Archive Grading', 'archive'],
+  ['cal-curve', 'Calibration Curve', 'calibration'], ['cal-diagnosis', 'Overconfidence Diagnosis', 'calibration'], ['cal-trend', 'Calibration Trend', 'calibration'],
+  ['cal-recal', 'Recalibration Engine', 'calibration'], ['cal-bias', 'Platform Line Bias Tracker', 'calibration'],
+];
+/** Open a screen and land on one of its sections once it has rendered. */
+function goToSection(view: string, id: string): void {
+  if (currentView !== view) document.querySelector<HTMLElement>(`.tab-btn[data-view="${view}"]`)?.click();
+  const t0 = Date.now();
+  const tryLand = (): void => {
+    if (currentView !== view) return;
+    const container = document.getElementById('cardContainer');
+    const sec = container?.querySelector<HTMLElement>(`.best-picks-section[data-section-id="${CSS.escape(id)}"]`);
+    if (!container || !sec) { if (Date.now() - t0 < 8000) setTimeout(tryLand, 120); return; }
+    // The rail's chip opens the section and lands it under the rail (the phone re-lands it under its own).
+    const chip = container.querySelector<HTMLElement>(`.data-subnav .dsn-chip[data-target="${CSS.escape(id)}"]`);
+    if (chip) { chip.click(); return; }
+    revealDataSection(sec);
+    if (sec.classList.contains('collapsed')) sec.querySelector<HTMLElement>('.best-picks-header')?.click();
+    window.scrollTo({ top: Math.max(0, sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + 8)), behavior: 'smooth' });
+  };
+  setTimeout(tryLand, 60);
+}
+function trimToMyBets(container: HTMLElement): void {
+  const keep = new Set(MY_BETS_SECTIONS);
+  const secs = new Map<string, HTMLElement>();
+  for (const sec of Array.from(container.querySelectorAll<HTMLElement>('.best-picks-section[data-section-id]'))) {
+    const id = sec.dataset['sectionId'] || '';
+    if (keep.has(id)) secs.set(id, sec); else sec.remove();
+  }
+  container.querySelectorAll('.best-picks-grid').forEach((g) => { if (!g.children.length) g.remove(); });
+  // Archive upkeep buttons stay on Archive; settling grades your bets, so it stays.
+  ['archiveBackfillBtn', 'archiveRepairBtn', 'archiveLineImportBtn'].forEach((id) => document.getElementById(id)?.remove());
+  // Pulse tiles whose section is not on this screen would do nothing.
+  container.querySelectorAll<HTMLElement>('[data-apl-jump]').forEach((t) => { if (!secs.has(t.dataset['aplJump'] || '')) t.remove(); });
+  let after: Element | null = container.querySelector('.a464-bar');
+  for (const id of MY_BETS_SECTIONS) {
+    const sec = secs.get(id);
+    if (!sec) continue;
+    if (after) after.after(sec); else container.appendChild(sec);
+    after = sec;
+  }
+}
+
 // header (54) + sticky filter bar (34). Matches .fighter-header-row's top.
 const DATA_SUBNAV_STICKY_TOP = 88;
 // Held so each rebuild can detach the previous listener instead of stacking one
 // per archive re-render.
 let _dataSubNavScrollHandler: (() => void) | null = null;
 
+// ── GLOW-UP 575 · Data tabs ────────────────────────────────────────────────
+// The rail's groups are tabs: a screen with two or more groups shows one
+// group's sections at a time (ALL keeps the one long page), and remembers the
+// tab per screen. Hidden sections are display:none, so the browser lays out
+// one group instead of the whole 25,000px Archive.
+const DATA_TAB_KEY = 'ufc_data_tab_v1';
+let _dataTabSwitch: ((tab: string) => void) | null = null;
+function readDataTab(view: string): string {
+  try { return (JSON.parse(localStorage.getItem(DATA_TAB_KEY) || '{}') as Record<string, string>)[view] || ''; } catch { return ''; }
+}
+function saveDataTab(view: string, tab: string): void {
+  try {
+    const m = JSON.parse(localStorage.getItem(DATA_TAB_KEY) || '{}') as Record<string, string>;
+    m[view] = tab;
+    localStorage.setItem(DATA_TAB_KEY, JSON.stringify(m));
+  } catch { /* storage off: the tab just isn't remembered */ }
+}
+/** A jump to a section another tab is hiding opens that section's tab first. */
+function revealDataSection(sec: HTMLElement): void {
+  if (sec.classList.contains('dsn-off')) _dataTabSwitch?.(sec.dataset.dgrp || 'all');
+}
+
 function buildDataSubNav(container: HTMLElement): void {
+  _dataTabSwitch = null;
   container.querySelector('.data-subnav')?.remove();
   const sections = Array.from(container.querySelectorAll<HTMLElement>('.best-picks-section[data-section-id]'));
   if (sections.length < 3) return;   // a short view navigates fine by scrolling
@@ -18407,9 +18926,17 @@ function buildDataSubNav(container: HTMLElement): void {
     }
   }
 
+  const slug = (g: string) => g.toLowerCase().replace(/[^a-z]+/g, '-');
+  const tabbed = groups.size >= 2;
   const nav = document.createElement('div');
-  nav.className = 'data-subnav';
+  nav.className = tabbed ? 'data-subnav dsn-tabbed' : 'data-subnav';
+  // Each tab carries its first section as data-target, so the phone lands a
+  // tab exactly as it lands a chip.
   nav.innerHTML = `
+    ${tabbed ? `<div class="dsn-tabs" role="tablist" aria-label="Sections">
+      <button class="dsn-tab" type="button" role="tab" data-dtab="all" data-target="${sections[0]?.dataset.sectionId || ''}" title="Every section on one page">ALL<i>${sections.length}</i></button>
+      ${Array.from(groups.entries()).map(([group, items]) => `<button class="dsn-tab${items.every(i => i.empty) ? ' dsn-empty' : ''}" type="button" role="tab" data-dtab="${slug(group)}" data-dgrp="${slug(group)}" data-target="${items[0]?.id || ''}" title="${items.map(i => i.label).join(' · ')}">${group}<i>${items.length}</i></button>`).join('')}
+    </div>` : ''}
     <div class="dsn-rail">
       ${Array.from(groups.entries()).map(([group, items]) => `
         <div class="dsn-group" data-dgrp="${group.toLowerCase().replace(/[^a-z]+/g, '-')}">
@@ -18430,21 +18957,85 @@ function buildDataSubNav(container: HTMLElement): void {
   const expand = (sec: HTMLElement) => {
     if (sec.classList.contains('collapsed')) sec.querySelector<HTMLElement>('.best-picks-header')?.click();
   };
+  const landUnderRail = (sec: HTMLElement, behavior: ScrollBehavior) => {
+    const top = sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + nav.offsetHeight + 8);
+    window.scrollTo({ top: Math.max(0, top), behavior });
+  };
+
+  // Scroll-spy state, declared ahead of the tabs because a tab switch resets it.
+  // GLOW-UP 573: anchor is measured on the first spy frame, not here. Reading
+  // the rail's height while the freshly built archive was still unlaid-out
+  // forced a full layout of it (~0.6 s), and the browser laid it out again for
+  // the paint.
+  let anchor = NaN;
+  let lastActive = '';
+  let scheduled = false;
+  // GLOW-UP 575 — the sections the current tab shows (all of them on ALL).
+  let shown = sections;
+  if (tabbed) {
+    const tabs = Array.from(nav.querySelectorAll<HTMLElement>('.dsn-tab'));
+    const railGroups = Array.from(nav.querySelectorAll<HTMLElement>('.dsn-group'));
+    const grids = Array.from(container.querySelectorAll<HTMLElement>('.best-picks-grid'));
+    const apply = (tab: string) => {
+      const all = tab === 'all';
+      nav.dataset.dtab = tab;
+      for (const t of tabs) {
+        const on = t.dataset.dtab === tab;
+        t.classList.toggle('on', on);
+        t.setAttribute('aria-selected', String(on));
+      }
+      for (const g of railGroups) g.classList.toggle('dsn-off', !all && g.dataset.dgrp !== tab);
+      for (const sec of sections) sec.classList.toggle('dsn-off', !all && sec.dataset.dgrp !== tab);
+      // A grid row whose every section is hidden would leave its margin behind.
+      for (const grid of grids) {
+        const kids = Array.from(grid.children).filter(k => k.classList.contains('best-picks-section'));
+        grid.classList.toggle('dsn-off', kids.length > 0 && kids.every(k => k.classList.contains('dsn-off')));
+      }
+      shown = all ? sections : sections.filter(sec => sec.dataset.dgrp === tab);
+      // The rail's height changes with its tab (ALL lists every chip).
+      anchor = NaN;
+      lastActive = '';
+      _dataSubNavScrollHandler?.();
+      // The phone's tab row swipes sideways: bring the open tab into view.
+      requestAnimationFrame(() => {
+        const on = tabs.find(t => t.classList.contains('on'));
+        const row = on?.parentElement;
+        if (!on || !row || row.scrollWidth <= row.clientWidth + 1) return;
+        const r = row.getBoundingClientRect(); const c = on.getBoundingClientRect();
+        if (c.left >= r.left + 12 && c.right <= r.right - 12) return;
+        row.scrollLeft += (c.left - r.left) - (r.width - c.width) / 2;
+      });
+    };
+    const saved = readDataTab(currentView);
+    apply(tabs.some(t => t.dataset.dtab === saved) ? saved : (tabs[1]?.dataset.dtab || 'all'));
+    const view = currentView;
+    _dataTabSwitch = (tab: string) => { apply(tab); saveDataTab(view, tab); };
+    for (const t of tabs) {
+      t.addEventListener('click', () => {
+        const tab = t.dataset.dtab || 'all';
+        if (nav.dataset.dtab !== tab) { apply(tab); saveDataTab(view, tab); }
+        // A tab is a new page: land its first section under the rail at once.
+        const first = shown[0];
+        if (first) landUnderRail(first, 'auto');
+      });
+    }
+  }
 
   nav.querySelectorAll<HTMLElement>('.dsn-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       const sec = sectionById(chip.dataset.target || '');
       if (!sec) return;
+      revealDataSection(sec);
       expand(sec);
-      const top = sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + nav.offsetHeight + 8);
-      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      landUnderRail(sec, 'smooth');
     });
   });
 
   nav.querySelectorAll<HTMLElement>('.dsn-action').forEach(btn => {
     btn.addEventListener('click', () => {
       const wantCollapsed = btn.dataset.dsnAction === 'collapse';
-      sections.forEach(sec => {
+      // GLOW-UP 575 — the current tab's sections only.
+      shown.forEach(sec => {
         if (sec.classList.contains('collapsed') !== wantCollapsed) {
           sec.querySelector<HTMLElement>('.best-picks-header')?.click();
         }
@@ -18460,23 +19051,21 @@ function buildDataSubNav(container: HTMLElement): void {
   // Semantics: the last section whose top has passed under the rail is the one
   // you are reading.
   if (_dataSubNavScrollHandler) window.removeEventListener('scroll', _dataSubNavScrollHandler);
-  const anchor = DATA_SUBNAV_STICKY_TOP + nav.offsetHeight + 12;
   const chips = Array.from(nav.querySelectorAll<HTMLElement>('.dsn-chip'));
-  let scheduled = false;
-  let lastActive = '';
   // Active = the last section whose top has passed under the rail, i.e. the one
   // you are reading. Two alternatives were measured and rejected: an
   // IntersectionObserver visible-set went stale on these very tall sections
   // (reported "backtest" while sitting on "events"), and "section filling the
   // most screen" let a tall section win from anywhere on the page (6/14 vs
   // 12/14). The last section is reachable because the container reserves
-  // trailing scroll room — see #cardContainer:has(> .data-subnav) in the CSS.
+  // trailing scroll room — see #cardContainer.cc-subnav in the CSS.
   const updateSpy = () => {
     scheduled = false;
     if (!nav.isConnected) return;
-    let activeId = sections[0]?.dataset.sectionId || '';
+    if (!Number.isFinite(anchor)) anchor = DATA_SUBNAV_STICKY_TOP + nav.offsetHeight + 12;
+    let activeId = shown[0]?.dataset.sectionId || '';
     let bestTop = -Infinity;
-    for (const sec of sections) {
+    for (const sec of shown) {
       const top = sec.getBoundingClientRect().top;
       // Strict > keeps the first of a side-by-side pair (ss/td hit rates share
       // a .best-picks-grid row, so their tops are identical).
@@ -18496,7 +19085,7 @@ function buildDataSubNav(container: HTMLElement): void {
     requestAnimationFrame(updateSpy);
   };
   window.addEventListener('scroll', _dataSubNavScrollHandler, { passive: true });
-  updateSpy();
+  _dataSubNavScrollHandler();
 }
 
 // ── Cached backtest results (computed once per renderArchivePanel call) ────
@@ -19829,7 +20418,11 @@ function startGeneratePredictions(container: HTMLElement): void {
   setPredGenState('Finding upcoming card...');
   _predGenRun = generatePredictions(container)
     .catch(err => { showToast('Prediction error — ' + (err instanceof Error ? err.message : String(err))); })
-    .finally(() => { _predGenRun = null; _predGenState = null; paintPredGenButtons(); });
+    .finally(() => {
+      _predGenRun = null; _predGenState = null; paintPredGenButtons();
+      // The board goes back to the stored card (its lines are still loaded).
+      if (_predGenCard) { _predGenCard = null; void syncUpcomingCardContext().catch(() => undefined); }
+    });
   paintPredGenButtons();
 }
 
@@ -19837,13 +20430,15 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   // Always force-refresh to get the nearest upcoming event (not a stale cached card).
   // The background fetch walks several UFCStats pages and gives up on the first one
   // that fails, so a rate-limited moment reads as "no card". Retry before believing it.
+  // 590: skipFinished — a card whose every bout has a result gives way to the next one,
+  // even on its own card day, and the run holds that card until it ends.
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) {
       setPredGenState(`Retrying card lookup (${attempt + 1}/3)...`);
       await new Promise<void>(r => setTimeout(r, 2000 * attempt));
     }
-    await syncUpcomingCardContext(true);
-    if (upcomingCardPairs.length) break;
+    const card = await syncUpcomingCardContext(true, true);
+    if (upcomingCardPairs.length) { _predGenCard = card; break; }
   }
   if (!upcomingCardPairs.length) {
     showToast('No upcoming card found — UFCStats did not return an upcoming event after 3 tries. Check that ufcstats.com loads, then click again.');
@@ -20023,6 +20618,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
       const shaped = PropLinePredictorService.applyStrikeShape(p, ml, oppMl, rounds);
       p.ss = shaped.ss;
       p.ss_r1 = shaped.ss_r1;
+      p.td = shaped.td;   // MODEL v71: TD gets the 5-round scale too
       p.ss = PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6);
       p.td = PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5);
       if (p.ss_r1) p.ss_r1 = PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3);
@@ -20033,6 +20629,34 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     // the anchor above. Only fires when the fighter has no history at all (SS / R1 SS).
     p1 = PropLinePredictorService.applyDebutMoneylineSplit(p1, ml1, !!(f1DB?.history?.length));
     p2 = PropLinePredictorService.applyDebutMoneylineSplit(p2, ml2, !!(f2DB?.history?.length));
+
+    // ── GLOW-UP 564 — where DK should open (services/line-forecast.ts) ─────────────
+    // Built from the pre-line number exactly as dev/replay_lines.js builds it, the
+    // number the forecaster was fit on: no market length, no learned trends, no
+    // anchor. Using the stored line instead would forecast from a number that has
+    // already been pulled toward the book.
+    try {
+      const iw = (ml: number): number => PropLinePredictorService.impliedWinProb(ml);
+      const pwOf = (ml: number | null, oppMl: number | null): number | null =>
+        ml == null ? null : oppMl != null ? iw(ml) / (iw(ml) + iw(oppMl)) : iw(ml);
+      let q1 = PropLinePredictorService.predictFighter(pair.f1, pair.f2, f1DB, f2DB, rounds, weights, null, pair.weightClass, f1Book, null, null);
+      let q2 = PropLinePredictorService.predictFighter(pair.f2, pair.f1, f2DB, f1DB, rounds, weights, null, pair.weightClass, f2Book, null, null);
+      q1 = PropLinePredictorService.applyMoneylineShade(q1, ml1, ml2, f1DB?.history?.length ?? 0);
+      q2 = PropLinePredictorService.applyMoneylineShade(q2, ml2, ml1, f2DB?.history?.length ?? 0);
+      for (const [q, name, ml, oppMl] of [[q1, pair.f1, ml1, ml2], [q2, pair.f2, ml2, ml1]] as Array<[PropPrediction, string, number | null, number | null]>) {
+        q.ss = PropLinePredictorService.applyBookPrior(q.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS');
+        q.td = PropLinePredictorService.applyBookPrior(q.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
+        const shaped = PropLinePredictorService.applyStrikeShape(q, ml, oppMl, rounds);
+        q.ss = shaped.ss;
+        q.td = shaped.td;
+      }
+      q1 = PropLinePredictorService.applyDebutMoneylineSplit(q1, ml1, !!(f1DB?.history?.length));
+      q2 = PropLinePredictorService.applyDebutMoneylineSplit(q2, ml2, !!(f2DB?.history?.length));
+      for (const [p, q, db, ml, oppMl] of [[p1, q1, f1DB, ml1, ml2], [p2, q2, f2DB, ml2, ml1]] as Array<[PropPrediction, PropPrediction, FighterDB | null, number | null, number | null]>) {
+        const hist = db?.history?.length ?? 0, pw = pwOf(ml, oppMl);
+        p.forecast = { ss: lineForecast('SS', q.ss.line, pw, rounds, hist), td: lineForecast('TD', q.td.line, pw, rounds, hist) };
+      }
+    } catch (e) { debugLog('Line forecast skipped: ' + String(e)); }
 
     predictions.push(p1, p2);
   }
@@ -20086,7 +20710,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     showToast(`✓ ${predictions.length} predictions generated for ${eventName}`);
   }
   // Moved to another tab while it ran: the saved board shows next time Archive opens.
-  if (currentView === 'archive') void renderArchivePanel(container);
+  if (isArchiveView()) void renderArchivePanel(container);
 }
 
 function renderPredictionsHtml(
@@ -21485,7 +22109,7 @@ function ruleScoreboardHtml(
     return `<div class="rsb-card st-${status}">
         <div class="rsb-top"><span class="rsb-ver">v${r.version}</span><span class="rsb-title">${r.title}</span><span class="rsb-status">${statusLabel}</span></div>
         <div class="rsb-what">${r.what}.</div>
-        <div class="rsb-main"><div class="rsb-big">${big}</div>${meter}</div>
+        <div class="rsb-main"><div class="rsb-big" style="--p:${fillW}">${big}</div>${meter}</div>
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">PROMISED</span><span class="rsb-v"><b class="is-gold">${r.promise}%</b></span><span class="rsb-note">${r.promiseNote}</span></div>
           ${statRow}
@@ -21848,7 +22472,7 @@ function challengersHtml(
     return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status}">
         <div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">${statusLabel}</span></div>
         <div class="rsb-what">${spec.what}.</div>
-        <div class="rsb-main"><div class="rsb-big">${big}</div>${meter}</div>
+        <div class="rsb-main"><div class="rsb-big" style="--p:${D ? pct(W, D) : 0}">${big}</div>${meter}</div>
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">BUILT ON</span><span class="rsb-v"><b class="is-gold">${spec.built}%</b></span><span class="rsb-note">${spec.builtNote}</span></div>
           ${callsRow}
@@ -21862,11 +22486,64 @@ function challengersHtml(
   const summary = winning + losing + close + early === 0
     ? `${n} challengers · ${pendingCards.size ? `calls logged for ${pendingCards.size} card${pendingCards.size === 1 ? '' : 's'}, waiting for results` : 'logging before the next card'}`
     : [winning && `${winning} winning`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
-  const html = `<div class="rsb">
+  const html = `<div class="rsb rsb-board-chal">
       <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean.</span></div>
       <div class="rsb-grid">${cards.join('')}</div>
     </div>`;
   return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
+}
+
+// ── GLOW-UP 596 · ⚖ judges' scores for a round spread leg ────────────────────
+// When the scorecard reader can't read a round (or reads it wrong), the leg's ⚖
+// opens three judges' rows: tap the leg fighter's score on each card and SAVE.
+// The laptop (or, from the phone, the laptop on its next pull) writes the RSD
+// rows the reader would have, so every ledger and Fight night grade from them.
+const JUDGE_SCORES: Array<[number, number]> = [[10, 9], [9, 10], [10, 8], [8, 10], [10, 10]];
+
+function judgesBtn(fighter: unknown, pick: unknown, line: unknown, note: string | undefined): string {
+  const round = Number(pick);
+  if (!fighter || !(round >= 1 && round <= 5) || (note && /never started/i.test(note))) return '';
+  const q = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<button type="button" class="oc-judges" data-rsg-f="${q(fighter)}" data-rsg-r="${round}" data-rsg-l="${q(line)}" title="Type the judges' R${round} scores for ${q(fighter)} (when ufc.com's scorecard didn't read, or read wrong)">⚖</button>`;
+}
+
+function openJudgesModal(fighter: string, round: number, line: number | null, onSaved: () => void): void {
+  document.getElementById('judgesModal')?.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'judgesModal';
+  wrap.className = 'jdg-modal';
+  const picks: Array<number | null> = [null, null, null];
+  const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const total = (): number => picks.reduce<number>((s, p) => s + JUDGE_SCORES[p as number][0] - JUDGE_SCORES[p as number][1], 0);
+  const paint = (): void => {
+    const done = picks.every(p => p != null);
+    const margin = done ? total() : null;
+    const ln = line != null && Number.isFinite(line) ? `${line > 0 ? '+' : ''}${line}` : '';
+    const verdict = margin == null || !ln ? '' : margin + (line as number) === 0 ? ' · a push' : margin + (line as number) > 0 ? ` · covers ${ln}` : ` · misses ${ln}`;
+    wrap.innerHTML = `<div class="jdg-card" role="dialog" aria-label="Judges' scores">
+      <div class="jdg-head"><b>⚖ R${round} JUDGES</b><span>${esc(fighter)}'s score first</span><button type="button" class="jdg-x" aria-label="Close">✕</button></div>
+      ${[0, 1, 2].map(j => `<div class="jdg-row"><i>J${j + 1}</i>${JUDGE_SCORES.map(([a, b], k) => `<button type="button" class="jdg-pick${picks[j] === k ? ' on' : ''}" data-j="${j}" data-k="${k}">${a}-${b}</button>`).join('')}</div>`).join('')}
+      <div class="jdg-foot"><span class="jdg-sum">${margin == null ? 'Tap a score on each card' : `Total ${margin > 0 ? '+' : ''}${margin}${verdict}`}</span><button type="button" class="jdg-save"${done ? '' : ' disabled'}>SAVE</button></div>
+    </div>`;
+  };
+  paint();
+  wrap.addEventListener('click', async (e) => {
+    const el = e.target as HTMLElement;
+    if (el === wrap || el.closest('.jdg-x')) { wrap.remove(); return; }
+    const pick = el.closest<HTMLElement>('.jdg-pick');
+    if (pick) { picks[Number(pick.dataset.j)] = Number(pick.dataset.k); paint(); return; }
+    if (el.closest('.jdg-save') && picks.every(p => p != null)) {
+      const margin = total();
+      const res = await runtimeSendMessage<{ ok: boolean; queued?: boolean }>({ type: 'SET_ROUND_SPREAD', fighter, round, margin }).catch(() => null);
+      wrap.remove();
+      const m = `${margin > 0 ? '+' : ''}${margin}`;
+      showToast(!res?.ok ? `⚖ Couldn't save: no settled result for ${fighter}'s fight yet`
+        : res.queued ? `⚖ Sent to the laptop: ${fighter} R${round} ${m}. It grades within a few minutes.`
+        : `⚖ Saved ${fighter} R${round} ${m}`);
+      if (res?.ok && !res.queued) onSaved();
+    }
+  });
+  document.body.appendChild(wrap);
 }
 
 async function renderArchivePanel(container: HTMLElement): Promise<void> {
@@ -21895,15 +22572,18 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // an Auto-Fetch — the view-scoped hydration bug, invisible to tsc and to the
   // second render. The later load stays (it also drives the auto-correct and
   // the market shift); a second read of storage is cheap.
+  const memoRows = _archiveMemoOn ? _archiveRowsMemo : null;
+  const memoGen = _archiveRowsGen;
   const [result, linesPayload, predsEarly] = await Promise.all([
-    storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY]),
+    storageGet<Record<string, unknown>>([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY]),
     storageGet<Record<string, unknown>>(STORAGE_LINE_KEYS as unknown as string[]),
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
   ]);
   _cachedPredictions = predsEarly;
   __lap('storage');
-  const allRowsRaw = result[STORAGE_PROP_ARCHIVE_KEY];
+  const allRowsRaw = memoRows ?? result[STORAGE_PROP_ARCHIVE_KEY];
   const allRows = Array.isArray(allRowsRaw) ? (allRowsRaw as PropArchiveRecord[]) : [];
+  if (_archiveMemoOn && !memoRows && memoGen === _archiveRowsGen) _archiveRowsMemo = allRows;
   _btRows = allRows; // 510 — the engine backtest replays these on demand
   const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
   __lap('rowsByEvent');
@@ -21983,16 +22663,23 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     if (days >= 1) return { key: 'd1', label: '1D', order: 2 };
     return { key: 'dayof', label: 'DAY OF', order: 3 };
   };
+  // GLOW-UP 573: one pass over the archive builds event -> earliest date. The
+  // old per-call scan ran once per placed leg (52k rows each time) and was 3 of
+  // the Archive's 5.5 seconds to open.
+  let evDateIdx: Map<string, number> | null = null;
   const ledgerEvDate = (evKey: string): number | null => {
-    const k = String(evKey).trim().toLowerCase();
-    let best: number | null = null;
-    for (const r of allRows) {
-      if (String(r?.event ?? '').trim().toLowerCase() !== k) continue;
-      const t = Date.parse(String(r?.date ?? ''));
-      if (!Number.isFinite(t)) continue;
-      if (best === null || t < best) best = t;
+    if (!evDateIdx) {
+      evDateIdx = new Map();
+      for (const r of allRows) {
+        const t = Date.parse(String(r?.date ?? ''));
+        if (!Number.isFinite(t)) continue;
+        const k = String(r?.event ?? '').trim().toLowerCase();
+        const cur = evDateIdx.get(k);
+        if (cur === undefined || t < cur) evDateIdx.set(k, t);
+      }
     }
-    return best;
+    const best = evDateIdx.get(String(evKey).trim().toLowerCase());
+    return best === undefined ? null : best;
   };
   const fmtEvDate = (ms: number | null): string => {
     if (ms === null) return '';
@@ -22145,14 +22832,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // grade from the WIN / MTH / RND rows settle writes per fighter, through the
   // same gradeOutcome the fight night tracker calls. Anything else is a count
   // prop and goes to resolveVsArchive as before.
-  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss'): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null } => {
+  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss'): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string; void?: boolean } => {
     if (!outcomeKind(stat)) return resolveVsArchive(evDk, fighterRaw, propTypesFor(stat, book), line, dir);
     const fighterNorm = normalizeName(fighterRaw)?.toLowerCase() || fighterRaw.toLowerCase();
     const idx = archiveIdx();
     return gradeOutcome(stat, pick, dir, pt => {
       const m = idx.get(`${evDk}|${fighterNorm}|${pt}`);
       return m ? normalizeArchiveResult(pt, Number(m.result)) : null;
-    }, manual);
+    }, manual, line);
   };
   // "Most Takedowns" (DK head-to-head): no line, just whose count is higher.
   // Graded from the same settled TD rows as every other takedown leg, one per
@@ -22345,7 +23032,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, dir, rec.pick);
         if (res.outcome !== 'pending') updates.push({ evKey, legKey, outcome: res.outcome, actual: res.actual });
         // Freshly resolved this render — it cannot be stale, so never marked.
-        return { rec, legKey, outcome: res.outcome, actual: res.actual, drift: null };
+        return { rec, legKey, outcome: res.outcome, actual: res.actual, drift: null, note: res.note };
       });
       events.push({ evKey, newest: Math.max(0, ...legEntries.map(([, r]) => Number(r.placedAt) || 0)), legs });
     }
@@ -22854,9 +23541,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         lastFight = fk;
         const unit = r.source === 'ft' ? 'm' : '';
         const okP = outcomeKind(r.source);
-        const status = okP && (okP.hand || l.outcome === 'pending')
+        const status = (okP && (okP.hand || l.outcome === 'pending')
           // 557b: graded by hand, like a slip's outcome leg.
-          ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
+          ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="${'note' in l && l.note ? `${String(l.note).replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
           : okP && l.outcome !== 'pending'
           ? `<span class="plg-status ${l.outcome}" title="Settled from the fight result">${l.outcome === 'hit' ? '✓ HIT' : '✗ MISS'}</span>`
           : l.outcome === 'hit'
@@ -22871,7 +23558,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // this leg from its neighbours.
           : evSettled > 0
           ? `<span class="plg-status pending" title="No settled archive result for this prop yet">○ PENDING</span>`
-          : '';
+          : '')
+          // 596: ⚖ types the judges' scores for a round spread leg.
+          + (r.source === 'rsprd' ? judgesBtn(r.name, r.pick, r.line, 'note' in l && l.note ? String(l.note) : undefined) : '');
         // ── GLOW-UP 356 · the drift marker rides INSIDE .plg-actual ──────────────
         // NOT as a twelfth child. .plg-leg emits ELEVEN, and all four grid
         // declarations (base + <=1500px + <=1180px) carry eleven tracks; adding one
@@ -23294,8 +23983,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const res = l.stat === 'td_most'
             ? resolveMostVsArchive(evDk, l.fighter, l.opponent, propTypesFor('td', l.book))
             : resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result);
-          return { l, outcome: res.outcome, actual: res.actual };
+          return { l, outcome: res.outcome, actual: res.actual, note: 'note' in res ? res.note : undefined, void: 'void' in res && !!res.void };
         });
+        // 587: a leg the book voided (its round never started) drops out of the
+        // slip, which settles on the rest at a reduced price.
+        const voidN = legs.filter(x => x.void).length;
         if (!p.voidedAt && p.sameFight?.length) {
           const byKey = new Map(legs.map(x => [legKeyOf(x.l), x.outcome]));
           for (const g of p.sameFight) {
@@ -23306,18 +23998,21 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         }
         const settledN = legs.filter(x => x.outcome !== 'pending').length;
         const hitN = legs.filter(x => x.outcome === 'hit').length;
-        const anyPending = legs.some(x => x.outcome === 'pending');
+        const anyPending = legs.some(x => x.outcome === 'pending' && !x.void);
         const anyMiss = legs.some(x => x.outcome === 'miss');
-        const isVoid = !!p.voidedAt;
+        const isVoid = !!p.voidedAt || (voidN > 0 && voidN === legs.length);
+        // 587: a missed leg settles the slip as lost, as the book does, even with
+        // a leg still to grade by hand; the fight night tracker counts it so too.
+        const done = !anyPending || anyMiss;
         // A void has no outcome. It is not a pending bet, not a win and not a
         // loss, so it must not reach the cash record or the outcome strip — the
         // whole reason this state exists rather than deleting the slip.
         if (!isVoid) {
-          if (!anyPending) { settledSlips++; if (!anyMiss) cashed++; }
-          slipOutcomes.push(anyPending ? 'pending' : anyMiss ? 'miss' : 'hit');
+          if (done) { settledSlips++; if (!anyMiss) cashed++; }
+          slipOutcomes.push(anyMiss ? 'miss' : anyPending ? 'pending' : 'hit');
         } else voidSlips++;
         // L4 — the live states. `remaining` is what still has to land.
-        const remaining = legs.filter(x => x.outcome === 'pending');
+        const remaining = legs.filter(x => x.outcome === 'pending' && !x.void);
         const remainingNames = remaining.map(x => prettyName(x.l.fighter)).join(', ');
         if (!isVoid) {
           if (!anyPending) { if (!anyMiss) evLive.cashed++; else evLive.dead++; }
@@ -23325,10 +24020,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           else if (settledN > 0) evLive.alive++;
           else evLive.open++;
         }
-        if (!isVoid && !anyPending && anyMiss) {
+        if (!isVoid && anyMiss) {
           evBust++; seasonBusts++;
           const missed = legs.filter(x => x.outcome === 'miss');
-          if (missed.length === 1) { evNear++; nearMiss++; }
+          if (missed.length === 1 && !anyPending) { evNear++; nearMiss++; }
           const stakeV = Number(p.stake);
           for (const x of missed) {
             const skk = `${String(x.l.dir || '').toUpperCase()}|${String(x.l.stat || '').toLowerCase()}`;
@@ -23369,12 +24064,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           : `<span class="plg-status hit" title="All ${legs.length} legs hit — slip cashes">✓ CASH ${hitN}/${legs.length}</span>`;
         const legRows = legs.map((x, li) => {
           const ok = outcomeKind(x.l.stat);
-          const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : '○';
+          const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : x.void ? '⊘' : '○';
           // 557b: an outcome leg settle can't grade (a round spread, OTHER, a no
           // contest) or one graded by hand takes a tap: ○ → ✓ → ✗ → ○.
-          const st = ok && (ok.hand || x.outcome === 'pending' || x.l.result)
-            ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
-            : `<span class="plp-mini ${x.outcome}">${mark}</span>`;
+          const st = (ok && (ok.hand || x.outcome === 'pending' || x.l.result)
+            ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
+            : `<span class="plp-mini ${x.outcome}">${mark}</span>`)
+            + (x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '');
           // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
           // rather than only summarised on the header, because when you are reading
           // down a slip deciding what hurt, the shared one is the row that matters.
@@ -23404,13 +24100,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // until the slip actually settles; a pending slip shows the wager only.
         // wagerMoney() holds the rules — see its comment. Identical behaviour to
         // the inline version this replaces.
-        const pm = wagerMoney(p, { settled: !anyPending, lost: anyMiss });
-        const pStake = pm.stake, pPayout = Number.isFinite(Number(p.payout)) ? Number(p.payout) : null;
+        const pPayout = voidReducedPayout(Number.isFinite(Number(p.stake)) ? Number(p.stake) : null, Number.isFinite(Number(p.payout)) ? Number(p.payout) : null, legs.length, voidN, legs.filter(x => !x.void).map(x => x.l.odds));
+        const pm = wagerMoney(voidN ? { ...p, payout: pPayout ?? undefined } : p, { settled: done, lost: anyMiss });
+        const pStake = pm.stake;
         const pReturned = Number.isFinite(Number(p.returned)) ? Number(p.returned) : null;
         const pPL = pm.pl, plActual = pm.actual;
         evRows.push({
           n: legs.length, hits: hitN,
-          outcome: isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit',
+          outcome: isVoid ? 'void' : anyMiss ? 'miss' : anyPending ? 'pending' : 'hit',
           near: !isVoid && !anyPending && legs.filter(x => x.outcome === 'miss').length === 1,
           book: String(p.legs[0]?.bookLabel || 'No book'), bk: ledgerBookClass(String(p.legs[0]?.book || p.legs[0]?.bookLabel || '')),
           stake: pStake ?? null, payout: pReturned != null ? pReturned : pPayout, pl: pPL ?? null, placedAt: Number(p.placedAt) || 0,
@@ -23420,7 +24117,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // Ledger-wide money. A settled slip with a stake but NO way to know what
         // came back — cashed, no `returned`, no `payout` — is SKIPPED, not counted
         // at zero return. Counting it would invent a total loss on a winner.
-        if (pStake != null && !anyPending && !isVoid) {
+        if (pStake != null && done && !isVoid) {
           const ret = pm.returned;
           if (ret == null) { money.skipped++; evSkipped++; }
           else {
@@ -23513,7 +24210,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const condNote = conditional ? ` — CONDITIONAL: ${settledN} leg${settledN === 1 ? ' has' : 's have'} already landed, so this is the chance the remaining ${remaining.length} do` : '';
           return `<i class="plp-odds${odds.assumed ? ' assumed' : ''}${conditional ? ' cond' : ''}" style="--p:${pct}" title="${esc(`Model's chance every ${conditional ? 'remaining ' : ''}leg hits: ${pct}%${condNote}.\n\n${perLeg}${assumedNote}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${odds.assumed ? '~' : ''}${pct}%</i>`;
         })();
-        const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${anyPending ? '' : '1'}" title="${pStake == null
+        const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${done ? '1' : ''}" title="${pStake == null
           ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
           : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add' : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${multChip}${plTag}</button>`;
         // TWO controls, because the old single ✕ conflated two different things.
@@ -23818,6 +24515,112 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const parlayLedgerSummary = parlayLedgerData.count
     ? `<span style="font-size:10px;color:var(--text-muted)" title="${parlayLedgerData.near ? `${parlayLedgerData.near} of the ${parlayLedgerData.settled - parlayLedgerData.cashed} busted slips missed by exactly one leg.` : ''}">${parlayLedgerData.count} parlay${parlayLedgerData.count === 1 ? '' : 's'} · ${parlayLedgerData.settled ? `${parlayLedgerData.cashed}/${parlayLedgerData.settled} cashed` : 'none settled yet'}${parlayLedgerData.near ? ` · ${parlayLedgerData.near} one-away` : ''}${parlayLedgerData.money.slips ? ` · ${(() => { const mm = parlayLedgerData.money; const nn = mm.returned - mm.staked; return `<b style="color:${nn >= 0 ? '#6ee7a8' : '#ff8fa3'}">${nn >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(nn))}</b>`; })()}` : ''}</span>${ledgerSpark(parlayLedgerData.perEvent, 'cashed')}`
     : `<span style="font-size:10px;color:var(--text-muted)">no placed parlays yet</span>`;
+
+  // ── GLOW-UP 562 · CARD EXPOSURE MAP ───────────────────────────────────────
+  // Every OPEN straight bet and slip on the card, across every book, turned into
+  // what each fight has to do for the money to come back (services/card-exposure.ts).
+  // One card: the newest one still holding open wagers. A stakeless straight leg
+  // that also rides in one of that card's slips is the slip's leg, not a second bet.
+  const cardExposure = ((): { html: string; summary: string } => {
+    const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
+    const placedAll = placedRaw && typeof placedRaw === 'object' && !Array.isArray(placedRaw) ? (placedRaw as Record<string, Record<string, PlacedLedgerRec>>) : {};
+    const slipRaw = result[STORAGE_PARLAY_PLACED_KEY];
+    const slipAll = slipRaw && typeof slipRaw === 'object' && !Array.isArray(slipRaw) ? (slipRaw as Record<string, PlacedParlay[]>) : {};
+    const sig = (f: string, dir: string, stat: string): string => `${String(f).toLowerCase()}|${String(dir).toUpperCase()}|${stat}`;
+    // Book spellings differ (Loneer / Lone'er): fights key on the normalized
+    // name, which is also the title-cased spelling shown.
+    const shown = new Map<string, string>();
+    const nk = (raw: string | null | undefined): string | null => {
+      if (!raw) return null;
+      const canon = normalizeName(raw) || raw;
+      const k = canon.toLowerCase();
+      if (!shown.has(k)) shown.set(k, prettyName(canon));
+      return k;
+    };
+    const byEvent = new Map<string, { at: number; wagers: ExpWagerIn[] }>();
+    for (const evKey of new Set([...Object.keys(placedAll), ...Object.keys(slipAll)])) {
+      const evDk = eventDedupeKey(evKey);
+      const wagers: ExpWagerIn[] = [];
+      let at = 0;
+      const inSlips = new Set<string>();
+      const slips = Array.isArray(slipAll[evKey]) ? slipAll[evKey]! : [];
+      for (const p of slips) {
+        if (!p || p.voidedAt || p.returned != null || !(p.legs || []).length) continue;
+        const oc = p.legs.map(l => l.stat === 'td_most' ? 'pending'
+          : resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result).outcome);
+        if (oc.includes('miss') || oc.every(o => o === 'hit')) continue;
+        for (const l of p.legs) inSlips.add(sig(l.fighter, l.dir, l.stat));
+        const books = [...new Set(p.legs.map(l => l.bookLabel).filter(Boolean))];
+        wagers.push({ id: p.id, kind: 'slip', book: books.join('/') || '—', stake: p.stake ?? null,
+          legs: p.legs.map(l => ({ fighter: nk(l.fighter) || l.fighter, opponent: nk(l.opponent), dir: l.dir, stat: l.stat, pick: l.pick, label: `${prettyName(l.fighter)} ${l.statLabel} ${l.dir === 'OVER' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}` })) });
+        at = Math.max(at, p.placedAt || 0);
+      }
+      for (const [legKey, rec] of Object.entries(placedAll[evKey] || {})) {
+        if (!rec || rec.outcome) continue;
+        if (rec.stake == null && inSlips.has(sig(rec.name, rec.dir, rec.source))) continue;
+        const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, rec.dir === 'OVER' ? 'over' : 'under', rec.pick);
+        if (res.outcome !== 'pending') continue;
+        wagers.push({ id: `leg:${legKey}`, kind: 'straight', book: rec.bookLabel || '—', stake: rec.stake ?? null,
+          legs: [{ fighter: nk(rec.name) || rec.name, opponent: nk(rec.opponent), dir: rec.dir, stat: rec.source, pick: rec.pick, label: `${prettyName(rec.name)} ${rec.statLabel} ${rec.dir === 'OVER' ? '▲' : '▼'}${rec.line != null ? ` ${rec.line}` : ''}` }] });
+        at = Math.max(at, rec.placedAt || 0);
+      }
+      if (wagers.length) byEvent.set(evKey, { at, wagers });
+    }
+    const pick = [...byEvent.entries()].sort((a, b) => b[1].at - a[1].at)[0];
+    if (!pick) return { html: '<div class="inline-empty-msg" style="font-size:10px">No open bets right now. Once you place bets for a card, this shows what each fight has to do for them to cash.</div>', summary: 'no open bets' };
+    const [evKey, { wagers }] = pick;
+    const rep = buildExposure(wagers);
+    const q = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const nm = (k: string): string => shown.get(k) || prettyName(k);
+    const sur = (k: string): string => surnameOf(nm(k));
+    const money = (s: ExpSide): string => s.dollars > 0 ? `$${Math.round(s.dollars)}` : (s.unpriced ? '$?' : '—');
+    const idLabel = new Map(wagers.map(w => [w.id, `${w.kind === 'slip' ? `${w.legs.length}-leg slip` : 'straight'} (${w.book})${w.stake != null ? ` $${w.stake}` : ''}`]));
+    const tip = (s: ExpSide, what: string): string => s.wagers.length
+      ? q(`${s.wagers.length} open bet${s.wagers.length === 1 ? '' : 's'} need ${what}${s.dollars > 0 ? `, $${Math.round(s.dollars)} staked` : ''}${s.unpriced ? ` (${s.unpriced} with no stake recorded)` : ''}: ${[...new Set(s.legs)].join(', ')}.`)
+      : q(`No open bet needs ${what}.`);
+    // A two-sided meter: each side's share of the stake this fight's needs carry.
+    const pair = (lab: string, l: ExpSide, lName: string, lWhat: string, r: ExpSide, rName: string, rWhat: string): string => {
+      if (!l.wagers.length && !r.wagers.length) return '';
+      const wl = l.dollars + l.unpriced, wr = r.dollars + r.unpriced;
+      const lw = l.dollars || r.dollars ? l.dollars : wl, rw = l.dollars || r.dollars ? r.dollars : wr;
+      const tot = lw + rw || 1;
+      const both = l.wagers.length && r.wagers.length;
+      return `<div class="cxp-axis"><span class="cxp-ax">${lab}</span>
+        <span class="cxp-side cxp-l${lw >= rw && lw ? ' lead' : ''}" title="${tip(l, lWhat)}"><b>${lName}</b><i>${money(l)}</i></span>
+        <span class="cxp-bar${both ? ' both' : ''}"><i class="cxp-fl${lw >= rw && lw ? ' lead' : ''}" style="width:${Math.round((lw / tot) * 100)}%"></i><i class="cxp-fr${rw > lw ? ' lead' : ''}" style="width:${Math.round((rw / tot) * 100)}%"></i></span>
+        <span class="cxp-side cxp-r${rw > lw ? ' lead' : ''}" title="${tip(r, rWhat)}"><i>${money(r)}</i><b>${rName}</b></span></div>`;
+    };
+    const hedgedFights = new Set(rep.selfHedged.map(h => h.fight));
+    const rows = rep.fights.filter(f => f.long.wagers.length || f.short.wagers.length || f.winA.wagers.length || f.winB.wagers.length).map(f => {
+      const share = rep.dollars ? Math.round((f.dollars / rep.dollars) * 100) : 0;
+      return `<div class="cxp-fight${hedgedFights.has(f.key) ? ' self' : ''}">
+        <div class="cxp-head"><span class="cxp-name">${nm(f.a)} <em>vs</em> ${nm(f.b)}</span>
+          <span class="cxp-meta" title="${q(`${f.wagers} open bet${f.wagers === 1 ? '' : 's'} touch this fight${f.dollars ? `, $${Math.round(f.dollars)} staked in all (${share}% of the card's open money; a slip counts its whole stake on every fight it touches)` : ''}.`)}">${f.wagers} BET${f.wagers === 1 ? '' : 'S'}${f.dollars ? ` · $${Math.round(f.dollars)} · ${share}%` : ''}</span></div>
+        ${pair('LENGTH', f.long, 'GOES LONG', 'this fight to go long', f.short, 'ENDS EARLY', 'this fight to end early')}
+        ${pair('WINNER', f.winA, sur(f.a), `${nm(f.a)} to win`, f.winB, sur(f.b), `${nm(f.b)} to win`)}
+      </div>`;
+    }).join('');
+    const fightName = (k: string): string => { const [a, b] = k.split('|'); return `${sur(a || '')} vs ${sur(b || '')}`; };
+    const flags: string[] = [];
+    if (rep.top && rep.top.share >= 0.4 && rep.wagers > 1) {
+      const t = rep.top;
+      const what = t.axis === 'length' ? `${fightName(t.fight)} ${t.side === 'long' ? 'going long' : 'ending early'}` : `${sur(t.side)} winning`;
+      flags.push(`<span class="cxp-flag hot" title="${q(`$${Math.round(t.dollars)} of the card's $${Math.round(rep.dollars)} open money needs ${what}. If that goes the other way, all of it goes together.`)}">◉ ${Math.round(t.share * 100)}% NEEDS ${q(what.toUpperCase())}</span>`);
+    }
+    for (const h of rep.selfHedged) flags.push(`<span class="cxp-flag self" title="${q(`${idLabel.get(h.id) || 'A slip'} needs ${fightName(h.fight)} to ${h.axis === 'length' ? 'go long and end early' : 'be won by both fighters'} at once, so at least one of its legs is very likely dead before the fight starts.`)}">⚠ FIGHTS ITSELF · ${q(fightName(h.fight))}</span>`);
+    for (const g of rep.sameBet) {
+      const what = g.needs.map(n => n.axis === 'length' ? `${fightName(n.fight)} ${n.side === 'long' ? 'long' : 'early'}` : `${sur(n.side)} wins`).join(' + ');
+      flags.push(`<span class="cxp-flag same" title="${q(`${g.ids.length} open bets need exactly the same outcomes (${what}), even though the legs differ: ${g.ids.map(id => idLabel.get(id) || id).join('; ')}. They cash or bust together, so treat them as one bet.`)}">⧉ SAME BET ×${g.ids.length} · ${q(what)}</span>`);
+    }
+    const head = `<div class="cxp-top"><span class="cxp-card">${q(evKey.toUpperCase())}</span>
+      <span class="cxp-stat"><b>${rep.wagers}</b> open bet${rep.wagers === 1 ? '' : 's'}</span>
+      ${rep.dollars ? `<span class="cxp-stat"><b>$${Math.round(rep.dollars)}</b> at risk</span>` : ''}
+      ${rep.unpriced ? `<span class="cxp-stat" title="Bets with no stake recorded are counted but carry no dollars. Add the stake in the ledger to price them.">${rep.unpriced} no stake</span>` : ''}</div>`;
+    return {
+      html: `<div class="cxp">${head}${flags.length ? `<div class="cxp-flags">${flags.join('')}</div>` : ''}<div class="cxp-fights">${rows || '<div class="inline-empty-msg" style="font-size:10px">None of the open bets say anything about how a fight ends (KD and R1 SS legs only).</div>'}</div></div>`,
+      summary: `<span style="font-size:10px;color:var(--text-muted)" title="What each fight has to do for your open bets to cash.">${rep.wagers} open${rep.dollars ? ` · $${Math.round(rep.dollars)}` : ''}</span>`,
+    };
+  })();
 
   __lap('bankroll');
   // ── Per-event breakdown ────────────────────────────────────────────────
@@ -24904,7 +25707,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const calibActiveBuckets = calibBuckets.filter(b => b.total > 0);
   const calibCurveHtml = calibActiveBuckets.length >= 2 ? (() => {
     const maxBarH = 96;
-    const BREAKEVEN_PCT = 52.4; // -110 pick-em breakeven — same goalpost the KPI meter uses
+    // GLOW-UP 605 — your usual slip's per-leg breakeven, the same goalpost the KPI meter uses.
+    const goal = pickemGoalpost(_pickemProfile);
+    const BREAKEVEN_PCT = goal.pct;
     const beY = Math.round((BREAKEVEN_PCT / 100) * maxBarH);
     const barRows = calibBuckets.map(b => {
       if (b.total === 0) return '';
@@ -24920,7 +25725,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       return `<div class="cal-col${lowN ? ' cal-low-n' : ''}">
         <span class="cal-diff cal-diff-${diffCls}" title="Actual minus predicted for this bucket${lowN ? ' — thin sample, read lightly' : ''}">${diffSign}${diff}%</span>
         <div class="cal-track" style="height:${maxBarH}px">
-          <i class="cal-be" style="bottom:${beY}px" title="52.4% breakeven (-110) — buckets above this line profit"></i>
+          <i class="cal-be" style="bottom:${beY}px" title="${BREAKEVEN_PCT}% breakeven (a leg of your usual slip, ${goal.label}) — buckets above this line profit"></i>
           <div class="cal-pred" style="height:${predictedH}px" title="Predicted: ${predicted}%"></div>
           <div class="cal-actual cal-actual-${barCls}" style="height:${actualH}px" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
         </div>
@@ -24988,7 +25793,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       <div class="cal-legend">
         <span class="cal-key"><i class="cal-key-pred"></i>predicted</span>
         <span class="cal-key"><i class="cal-key-actual"></i>actual hit rate</span>
-        <span class="cal-key"><i class="cal-key-be"></i>52.4% breakeven</span>
+        <span class="cal-key"><i class="cal-key-be"></i>${BREAKEVEN_PCT}% breakeven</span>
       </div>
       <div class="cal-chart">${barRows}</div>
       ${typeCalibHtml ? `<div class="cal-stat-block">
@@ -26311,6 +27116,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${(() => { const sc = sameFightScorecardHtml(parlayLedgerData.sfGrades); return cSec('same-fight-score', '', '', 'Same-Fight Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${sc.n} settled same-fight groups · deck rule vs 🎲 engine</span>`, sc.html, 'margin-bottom:12px'); })()}
     ${cSec('engine-backtest', '', '', 'Engine Backtest', `<span style="font-size:10px;color:var(--text-muted)">the 🎲 Probability Engine replayed on settled lines</span>`, `<div class="bt-host">${engineBacktestHtml(_btReport)}</div>`, 'margin-bottom:12px')}
     ${cSec('miss-autopsy', '', '', 'Miss Autopsy', `<span style="font-size:10px;color:var(--text-muted)">${autopsyHtml.n} misses · why each one missed</span>`, autopsyHtml.html, 'margin-bottom:12px')}
+    ${cSec('card-exposure', '', '', 'Card Exposure', cardExposure.summary, cardExposure.html, 'margin-bottom:12px')}
     ${cSec('placed-ledger', '', '', 'My Placed Ledger', placedLedgerSummary, placedLedgerData.html, 'margin-bottom:12px')}
     ${cSec('parlay-ledger', '', '', 'My Parlay Ledger', parlayLedgerSummary, parlayLedgerData.html, 'margin-bottom:12px')}
     ${cSec('bankroll', '', '', 'Bankroll', bankrollData.summary, bankrollData.html, 'margin-bottom:12px')}
@@ -26332,6 +27138,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     btn.addEventListener('click', () => {
       const sec = container.querySelector<HTMLElement>(`.best-picks-section[data-section-id="${btn.dataset.aplJump}"]`);
       if (!sec) return;
+      revealDataSection(sec); // 575: its tab may be hidden
       if (sec.classList.contains('collapsed')) sec.querySelector<HTMLElement>('.best-picks-header')?.click();
       const nav = document.querySelector<HTMLElement>('.data-subnav');
       const top = sec.getBoundingClientRect().top + window.scrollY - (DATA_SUBNAV_STICKY_TOP + (nav?.offsetHeight || 0) + 8);
@@ -26351,6 +27158,13 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         _fighterArchiveStats = null; // force reload so fighter cards reflect new results
         _fighterClvDrift = null;
         void renderArchivePanel(container);
+        // 581: a tap on Settle also reads ufc.com's Official Scorecards for any
+        // round spread leg waiting on the judges, now, and says what it found.
+        void runtimeSendMessage<{ ok: boolean; wrote?: number; notes?: string[] }>({ type: 'SCORECARDS_NOW' }).then(sc => {
+          const notes = (sc?.ok && sc.notes) || [];
+          if (!notes.length || /^no round spread leg/.test(notes[0])) return;
+          showToast(`📋 Scorecards: ${sc?.wrote ? `${sc.wrote} round score${sc.wrote === 1 ? '' : 's'} read · ` : ''}${notes.join(' · ')}`);
+        }).catch(() => {});
       } else {
         showToast('Settle failed — check console');
       }
@@ -26379,7 +27193,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     // L6 — sticky column heads: the offset is the stuck sub-nav's bottom edge
     // (its own top plus its height), measured once per bind.
     // GLOW-UP 433 L12 / L13 — the rail: the open chip in view, the wheel scrolling it sideways.
-    { const rail = dgRoot.querySelector<HTMLElement>('.dg-cards'); if (rail) { const on = rail.querySelector<HTMLElement>('.dg-card.on'); if (on && (on.offsetLeft + on.offsetWidth > rail.scrollLeft + rail.clientWidth || on.offsetLeft < rail.scrollLeft)) rail.scrollLeft = Math.max(0, on.offsetLeft - 80); rail.addEventListener('wheel', (ev) => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && rail.scrollWidth > rail.clientWidth) { rail.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false }); } }
+    // GLOW-UP 573: the scroll-into-view waits for the next frame, so it reads a layout the paint needs anyway instead of forcing one (~0.9 s on a fresh Archive).
+    { const rail = dgRoot.querySelector<HTMLElement>('.dg-cards'); if (rail) { requestAnimationFrame(() => { const on = rail.querySelector<HTMLElement>('.dg-card.on'); if (on && (on.offsetLeft + on.offsetWidth > rail.scrollLeft + rail.clientWidth || on.offsetLeft < rail.scrollLeft)) rail.scrollLeft = Math.max(0, on.offsetLeft - 80); }); rail.addEventListener('wheel', (ev) => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && rail.scrollWidth > rail.clientWidth) { rail.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false }); } }
     const setSticky = (): boolean => { try { const nav = document.querySelector<HTMLElement>('.data-subnav'); if (!nav || !nav.offsetHeight) return false; dgRoot.style.setProperty('--dg-sticky-top', `${Math.round((parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight + 4)}px`); return true; } catch { return false; } };
     // The sub-nav is laid out after this bind on a fresh ARCHIVE render, so retry once it has a height.
     if (!setSticky()) setTimeout(() => { if (!setSticky()) setTimeout(setSticky, 400); }, 60);
@@ -26555,14 +27370,14 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       const t = ev.target as HTMLElement;
       if (t.closest('.dg-filter-clear')) { ev.stopPropagation(); delete dgRoot.dataset['filter']; _digestFilter = ''; applyFilter(); return; }
       if ((ev.ctrlKey || ev.metaKey) && t.closest('.dg-read-grp.ctx .dg-bkm[data-join="sidestat"]')) { ev.stopPropagation(); (document.querySelector('.tab-btn[data-view="bestpicks"]') as HTMLElement | null)?.click(); return; }
-      if (t.closest('.dg-fold em.nx')) { ev.stopPropagation(); const sec = container.querySelector<HTMLElement>('[data-section-id="predictions"]'); if (sec) { sec.classList.remove('collapsed'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+      if (t.closest('.dg-fold em.nx')) { ev.stopPropagation(); const sec = container.querySelector<HTMLElement>('[data-section-id="predictions"]'); if (sec) { revealDataSection(sec); sec.classList.remove('collapsed'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       if (t.closest('.dg-fold') && !dgRoot.classList.contains('is-new')) { ev.stopPropagation(); container.querySelector<HTMLElement>('.dg-ack')?.click(); return; }
       if (t.closest('.dg-title u')) { ev.stopPropagation(); container.querySelector<HTMLElement>('.dg-ack')?.click(); return; }
       if (t.closest('.dg-ksum')) { ev.stopPropagation(); setFilter('killer=1', false); return; }
       const nxc = t.closest<HTMLElement>('.dg-next-card');
       if (nxc && t.closest('[data-dg-board]')) { ev.stopPropagation(); (document.querySelector('.tab-btn[data-view="bestpicks"]') as HTMLElement | null)?.click(); return; }
       if (nxc && (ev.ctrlKey || ev.metaKey)) { ev.stopPropagation(); (document.querySelector('.tab-btn[data-view="all"]') as HTMLElement | null)?.click(); return; }
-      if (nxc) { ev.stopPropagation(); const sec = container.querySelector<HTMLElement>('[data-section-id="predictions"]'); if (sec) { sec.classList.remove('collapsed'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+      if (nxc) { ev.stopPropagation(); const sec = container.querySelector<HTMLElement>('[data-section-id="predictions"]'); if (sec) { revealDataSection(sec); sec.classList.remove('collapsed'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       const nx = t.closest<HTMLElement>('.dg-next');
       if (nx) { ev.stopPropagation(); drill('placed', nx.dataset['name'] || ''); return; }
       // GLOW-UP 426 L4 — the LAST CARD row opens that card.
@@ -26655,7 +27470,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       if (!lgr || !box) return;
       box.value = name;
       box.dispatchEvent(new Event('input', { bubbles: true }));
-      lgr.closest<HTMLElement>('.best-picks-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const sec = lgr.closest<HTMLElement>('.best-picks-section');
+      if (sec) { revealDataSection(sec); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     };
     // GLOW-UP 439 L12 — the hover lights that were `.dg:has(... :hover)` rules are root classes now:
     // a :has() on the digest root made EVERY class toggle inside it a full-subtree recalc (measured
@@ -26699,7 +27515,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       ev.stopPropagation(); ev.stopImmediatePropagation();
       const i = Number(btn.dataset['dgCard'] || 0); const card = placedLedgerData.digests[i]; if (!card) return;
       const target = container.querySelector<HTMLElement>(`.plg-event[data-ledger="placed"][data-evkey="${card.evKey.replace(/"/g, '\\"')}"]`);
-      if (target) { target.classList.remove('ev-collapsed'); target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (target) { const sec = target.closest<HTMLElement>('.best-picks-section'); if (sec) revealDataSection(sec); target.classList.remove('ev-collapsed'); target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     }, true));
     dgRoot.addEventListener('click', (ev) => {
       const t = ev.target as HTMLElement;
@@ -27126,6 +27942,14 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
       const ok = await setOutcomeLegGrade(d.ocg === 'placed' ? 'placed' : 'parlay', d.ocgEv || '', d.ocgKey || '', Number(d.ocgLeg) || 0, grade);
       showToast(!ok ? 'Could not save that grade' : grade === 'hit' ? '✓ Graded as won' : grade === 'miss' ? '✗ Graded as lost' : '○ Grade cleared');
       if (ok) void renderArchivePanel(container);
+    });
+  });
+  container.querySelectorAll<HTMLElement>('.oc-judges').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const d = btn.dataset;
+      const line = d.rsgL ? Number(d.rsgL) : NaN;
+      openJudgesModal(d.rsgF || '', Number(d.rsgR), Number.isFinite(line) ? line : null, () => void renderArchivePanel(container));
     });
   });
   container.querySelectorAll<HTMLElement>('.plp-remove').forEach(btn => {
@@ -27699,6 +28523,7 @@ Save anyway?`)) return;
     }
   });
 
+  if (currentView === 'mybets') trimToMyBets(container); // 570
   buildDataSubNav(container);
 
   // ── Animate archive bars (grade bars, etc.) on scroll into view ──────
@@ -28561,7 +29386,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     return `<div class="calib-col" style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:42px">
       <div class="calib-col-diff" style="font-size:9px;color:${diffColor};font-weight:700${lowN ? ';opacity:0.5' : ''}">${diffSign}${diff}%</div>
       <div class="calib-col-plot bp-flex-end" style="position:relative;width:100%;height:${maxBarH}px;display:flex;align-items:flex-end;justify-content:center">
-        <i class="calib-be" style="bottom:${Math.round((52.4 / 100) * maxBarH)}px" title="52.4% breakeven (-110): buckets whose bar clears this line profit"></i>
+        <i class="calib-be" style="bottom:${Math.round((pickemGoalpost(_pickemProfile).pct / 100) * maxBarH)}px" title="${pickemGoalpost(_pickemProfile).pct}% breakeven (a leg of your usual slip, ${pickemGoalpost(_pickemProfile).label}): buckets whose bar clears this line profit"></i>
         <div class="calib-pred" style="position:absolute;bottom:0;width:60%;height:${predictedH}px;background:rgba(125,145,190,0.12);border:1px dashed rgba(125,145,190,0.3);border-radius:3px" title="Predicted: ${predicted}%"></div>
         <div class="calib-act" style="--act-c:${actualColor};position:relative;width:50%;height:${actualH}px;background:${actualColor};opacity:${lowN ? 0.45 : 0.85};border-radius:4px 4px 2px 2px;box-shadow:0 0 10px ${actualColor};z-index:1" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
       </div>
@@ -28572,7 +29397,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   }).filter(Boolean).join('');
 
   const curveHtml = activeBuckets.length >= 2
-    ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ 52.4% breakeven</span></div>
+    ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ ${pickemGoalpost(_pickemProfile).pct}% breakeven</span></div>
        <div class="bp-flex-end" style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveBarHtml}</div>`
     : `<div class="archive-empty-state"><div class="archive-empty-icon">📊</div><div class="archive-empty-text">Need picks across at least 2 confidence ranges for a meaningful curve.</div></div>`;
 
@@ -29635,6 +30460,8 @@ function slateFilterAccepts(
   const directional = lean.lean === 'over' || lean.lean === 'under';
   if (_slateFilter === 'lean') return directional;
   if (_slateFilter === 'ev') {
+    // GLOW-UP 608 — the pill's play: an alt play is above breakeven by definition.
+    if (boardAltPlay(f, lean)) return true;
     if (!directional) return false;
     const ev = computeFighterEV(f, lean);
     return ev != null && ev > 0;
@@ -29664,7 +30491,9 @@ function slateFilterAccepts(
 function attachSlateSlipButton(row: HTMLElement, f: AnalyzerFighter): void {
   const pill = row.querySelector('.play-pill');
   if (!pill) return;
-  const lean = getEffectiveLean(f);
+  // GLOW-UP 608 — the + adds the play the pill shows (the alt play when there is one).
+  const head = getEffectiveLean(f);
+  const lean = boardAltPlay(f, head)?.lean ?? head;
   if (lean.lean !== 'over' && lean.lean !== 'under') return;
   const { key, pick } = buildLeanSlatePick(f, lean);
   _leanSlateData.set(key, pick);
@@ -29732,7 +30561,7 @@ function buildSlateViewHeader(shown: AnalyzerFighter[], total: number): HTMLElem
       <span class="sch-filters">
         ${chip('all', 'ALL', 'Every fighter on the slate')}
         ${chip('lean', 'HAS LEAN', 'Only fighters with a directional lean (over or under)')}
-        ${chip('ev', '+EV', 'Only leans priced above breakeven')}
+        ${chip('ev', '+EV', 'Only fighters whose play (the pill: the headline lean, or a ★ better-priced one) is above breakeven')}
         ${chip('gaps', 'LINE GAPS', 'Fighters missing at least one book — the fetch worklist behind Slate Check coverage')}
         ${(() => {
           // A pattern filter arrives from the Learning Drilldown, not from these
@@ -29858,9 +30687,11 @@ function updateViewTabCounts(): void {
       if (!shouldSkipFpSideForFighter(f, el._source, 'under', el._platform)) bestUnder++;
     }
   }
+  // GLOW-UP 577 — an unchanged count is left alone: rewriting it dirties the
+  // page, and the board is still on screen when this runs.
   const setText = (id: string, n: number): void => {
     const el = document.getElementById(id);
-    if (el) el.textContent = String(n);
+    if (el && el.textContent !== String(n)) el.textContent = String(n);
   };
   // Best Picks panel caps each section at 8; this approximates the visible pick count.
   setText('tabCountAll', allFighters.length);
@@ -30593,6 +31424,55 @@ function buildFormTicksHtml(f: AnalyzerFighter, stat: LeanSource, line: number |
   return `<div class="bp-form" title="Last ${pts.length} fights, oldest → newest: ${list} against today's ${s.label} ${fvlFmt(line, s.clock)}. ${overs} went over, ${pts.length - overs} did not. Open the fighter card for the full Form vs line panel.">${ticks}<b>${overs}/${pts.length}</b></div>`;
 }
 
+// ── GLOW-UP 613 · the scan row ──────────────────────────────────────────────
+// On the phone every fight carried the MATCHUP bars and the L5 TRENDS sparklines
+// open, ~290px of the ~1,400px a fight takes. A closed fight now shows them as
+// one scan row: the three MATCHUP numbers, left fighter's on the left, and each
+// side's rising / falling tally. Tapping it opens the full block for that fight
+// (remembered while the page is open); an open fight (DETAILS) shows it as before.
+// Laptop: the spine's filled block only shows on an open fight, so this never shows.
+const _spineOpen = new Set<string>();
+const spineKey = (a: AnalyzerFighter, b: AnalyzerFighter): string =>
+  `${(normalizeName(a.name) || a.name).toLowerCase()}|${(normalizeName(b.name) || b.name).toLowerCase()}`;
+function spineScanHTML(a: AnalyzerFighter, b: AnalyzerFighter): string {
+  const da = a.db, db2 = b.db;
+  const ok = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+  const pair = (va: number | null | undefined, vb: number | null | undefined, label: string, pct: boolean, tip: string): string => {
+    if (!ok(va) && !ok(vb)) return '';
+    const f = (v: number | null | undefined): string => (!ok(v) ? '—' : pct ? `${Math.round(v * 100)}%` : v.toFixed(1));
+    const wa = ok(va) && ok(vb) && va > vb, wb = ok(va) && ok(vb) && vb > va;
+    return `<span class="sc-pair" title="${spineEscape(tip)}"><b class="sc-a${wa ? ' win' : ''}">${f(va)}</b><i>${label}</i><b class="sc-b${wb ? ' win' : ''}">${f(vb)}</b></span>`;
+  };
+  // Each side's L5 tally, the same fitted-change rule the TRENDS section uses.
+  const tally = (f: AnalyzerFighter): { up: number; down: number } => {
+    const hist = spineHistorySorted(f.db).slice(0, 5).reverse();
+    const t = { up: 0, down: 0 };
+    if (hist.length < 2) return t;
+    for (const [k, flat] of [['sigStr', 4], ['fp', 5], ['td', 0.5]] as const) {
+      const vals = hist.map(h => (k === 'sigStr' ? h.sigStr : k === 'fp' ? h.fp : h.td)).filter((v): v is number => v != null && Number.isFinite(v));
+      if (vals.length < 2) continue;
+      const n = vals.length, mx = (n - 1) / 2, my = vals.reduce((x, v) => x + v, 0) / n;
+      let num = 0, den = 0;
+      vals.forEach((v, i) => { num += (i - mx) * (v - my); den += (i - mx) * (i - mx); });
+      const ch = den ? (num / den) * (n - 1) : 0;
+      if (ch >= flat) t.up++; else if (ch <= -flat) t.down++;
+    }
+    return t;
+  };
+  const ta = tally(a), tb = tally(b);
+  const trend = (t: { up: number; down: number }, who: string): string =>
+    `<span class="sc-trend" title="${spineEscape(who)}: ${t.up} of SS, FP and TD rising over the last 5 fights, ${t.down} falling"><b class="up${t.up ? ' on' : ''}">▲${t.up}</b><b class="down${t.down ? ' on' : ''}">▼${t.down}</b></span>`;
+  const pairs = [
+    pair(da?.avgSigStr, db2?.avgSigStr, 'SS', false, 'Significant strikes landed per fight'),
+    pair(spineOppAbsorbsSS(da), spineOppAbsorbsSS(db2), 'ABS', false, "Strikes their opponents absorb per fight"),
+    pair(da?.finishRate, db2?.finishRate, 'FIN', true, 'Share of their fights that ended early'),
+  ].join('');
+  if (!pairs) return '';
+  return `<button type="button" class="spine-scan" aria-expanded="false" title="Matchup and last-5 trends. Tap for the full block.">
+    ${trend(ta, displaySurname(a.name))}<span class="sc-pairs">${pairs}</span>${trend(tb, displaySurname(b.name))}<span class="sc-car" aria-hidden="true">▾</span>
+  </button>`;
+}
+
 // Built once per fight-pair render. Returns '' for placeholder fighters so
 // the spine stays narrow and only the shared-header chips show. CSS hides
 // the wrapper in default state — `.fight-pair:has(.fighter-row.expanded)`
@@ -30601,6 +31481,7 @@ function buildFilledSpineWrapper(a: AnalyzerFighter, b: AnalyzerFighter | null):
   if (!b || isPlaceholderFighter(a) || isPlaceholderFighter(b)) return '';
   return `
     <div class="fight-spine-filled">
+      ${spineScanHTML(a, b)}
       ${spineMatchupHTML(a, b)}
       ${spineCommonOppsHTML(a, b)}
       ${spineL5TrendsHTML(a, b)}
@@ -30689,7 +31570,110 @@ function buildFightSpine(fight: FightPair): HTMLDivElement {
     ${topEdgeBlock}
     ${filledBlock}
   `;
+  // 613 — the scan row opens and closes this fight's MATCHUP + TRENDS without
+  // opening head-to-head (the rest of the spine's click).
+  const scan = spine.querySelector<HTMLButtonElement>('.spine-scan');
+  if (scan && fight.fighterB) {
+    const key = spineKey(fight.fighterA, fight.fighterB);
+    const set = (open: boolean): void => { spine.classList.toggle('spine-open', open); scan.setAttribute('aria-expanded', String(open)); };
+    set(_spineOpen.has(key));
+    scan.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const open = !_spineOpen.has(key);
+      if (open) _spineOpen.add(key); else _spineOpen.delete(key);
+      set(open);
+    });
+  }
   return spine;
+}
+
+// ── GLOW-UP 577 · the board updates only the fights that changed ────────────
+// A line or odds update rebuilt every row and re-opened the open fight: about
+// 0.45 s of frozen page with every fight closed and 1 to 1.6 s with one open,
+// measured on the 23 Oct card, when one row of 28 had changed. The rows are
+// still built as before, but each piece of the board (a fight's header, pair
+// and foot, or a row) is compared, as built, with the same piece on screen.
+// One that came out the same stays exactly as it is: open or closed, same
+// panels, same scroll, nothing re-levelled. One that differs takes the new
+// markup in place (adoptBoardNode).
+type BoardUnit = { key: string; sigs: string[]; nodes: HTMLElement[] };
+let _boardUnits: { mode: string; units: BoardUnit[] } | null = null;
+
+/** The nodes, and everything inside them, that match `sel`. */
+function nodesMatching(nodes: HTMLElement[], sel: string): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (const n of nodes) {
+    if (n.matches(sel)) out.push(n);
+    out.push(...Array.from(n.querySelectorAll<HTMLElement>(sel)));
+  }
+  return out;
+}
+
+/** Makes `live` (on the board) into `next` (just built) where it stands: next's
+ *  attributes and children. Taking a fight off the middle of #cardContainer and
+ *  putting a new one in restyled every element after it (21k with a fight open,
+ *  0.3 s); a change inside one fight restyles that fight. */
+function adoptBoardNode(live: HTMLElement, next: HTMLElement): void {
+  for (const a of Array.from(live.attributes)) if (!next.hasAttribute(a.name)) live.removeAttribute(a.name);
+  for (const a of Array.from(next.attributes)) if (live.getAttribute(a.name) !== a.value) live.setAttribute(a.name, a.value);
+  // An open fight's layout state goes out with its old insides.
+  _researchObservers.get(live)?.disconnect();
+  _researchObservers.delete(live);
+  _researchSeen.delete(live);
+  const builder = _pendingDetailBuilders.get(next);
+  if (builder) _pendingDetailBuilders.set(live, builder); else _pendingDetailBuilders.delete(live);
+  live.replaceChildren(...Array.from(next.childNodes));
+}
+
+/** A piece that stays: its rows not opened yet build their panels from this render's data. */
+function keepBoardNode(live: HTMLElement, next: HTMLElement): void {
+  const built = new Map(nodesMatching([next], '.fighter-row').map((r) => [r.dataset['name'] || '', r]));
+  for (const r of nodesMatching([live], '.fighter-row')) {
+    const twin = built.get(r.dataset['name'] || '');
+    const builder = twin ? _pendingDetailBuilders.get(twin) : undefined;
+    if (builder && _pendingDetailBuilders.has(r)) _pendingDetailBuilders.set(r, builder);
+  }
+}
+
+/** Puts the board on screen and returns the nodes whose insides are new (the
+ *  handlers below are bound on those alone). With the same pieces in the same
+ *  order as last time (same view, same fights) only the changed ones change;
+ *  otherwise the board is replaced whole. */
+function boardCommit(container: HTMLElement, frag: DocumentFragment, units: BoardUnit[], mode: string): HTMLElement[] {
+  // Markup as built: before anything opens, fills or loads into it.
+  for (const u of units) u.sigs = u.nodes.map((n) => n.outerHTML);
+  const prev = _boardUnits;
+  _boardUnits = { mode, units };
+  const onScreen = prev ? prev.units.reduce((s, u) => s + u.nodes.length, 0) : -1;
+  const same = !!prev && prev.mode === mode && container.dataset['boardView'] === currentView
+    && prev.units.length === units.length && container.childElementCount === onScreen
+    && prev.units.every((u, i) => u.key === units[i].key && u.nodes.length === units[i].nodes.length
+      && u.nodes.every((n, j) => n.parentNode === container && n.tagName === units[i].nodes[j].tagName));
+  if (!same) {
+    container.innerHTML = '';
+    container.appendChild(frag);
+    return units.flatMap((u) => u.nodes);
+  }
+  const open = _boardOpenView === currentView ? _boardOpenRows : new Set<string>();
+  const fresh: HTMLElement[] = [];
+  units.forEach((u, i) => {
+    const old = prev!.units[i];
+    // A row has to be in the state it is meant to be in (open or closed); a piece where one is not is redone.
+    const astray = nodesMatching(old.nodes, '.fighter-row').some((r) => r.classList.contains('expanded') !== open.has(r.dataset['name'] || ''));
+    let changed = false;
+    u.nodes.forEach((next, j) => {
+      const live = old.nodes[j];
+      if (!astray && u.sigs[j] === old.sigs[j]) { keepBoardNode(live, next); return; }
+      adoptBoardNode(live, next);
+      fresh.push(live);
+      changed = true;
+    });
+    u.nodes = old.nodes;
+    // An open fight whose header or foot was redone: put their open state back.
+    const pair = changed ? u.nodes.find((n) => n.classList.contains('fight-pair')) : undefined;
+    if (pair && pair.querySelector(':scope > .fighter-row.expanded')) markFightOpen(pair);
+  });
+  return fresh;
 }
 
 function _renderFightersImpl(): void {
@@ -30717,12 +31701,17 @@ function _renderFightersImpl(): void {
   const viewSeq = _viewRenderSeq;
   primeCaches();
   updateViewTabCounts();
-  container.innerHTML = '';
+  // GLOW-UP 577 — the board views keep their rows on screen until the new ones
+  // are built and compared (see the commit below); the other views start empty.
+  const boardView = !(currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration' || isArchiveView());
+  if (!boardView) { container.innerHTML = ''; _boardUnits = null; }
   applyBpChrome();
+  syncPropRadar(); // GLOW-UP 576
+  syncCompareDock(); // GLOW-UP 577
   if (currentView === 'bestpicks') { bestPicksRenderSeq++; void renderBestPicks(container, bestPicksRenderSeq).then(() => restoreViewScroll(container, viewSeq)); return; }
   if (currentView === 'parlaylab') { renderParlayLab(container); restoreViewScroll(container, viewSeq); return; }
   if (currentView === 'calibration') { void renderCalibrationPanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
-  if (currentView === 'archive') { void renderArchivePanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
+  if (isArchiveView()) { void renderArchivePanel(container).then(() => restoreViewScroll(container, viewSeq)); return; }
 
   // Load archive stats once per session for per-fighter accuracy badges
   if (_fighterArchiveStats === null) { void loadFighterArchiveStats(); }
@@ -30781,6 +31770,7 @@ function _renderFightersImpl(): void {
 
   if (fighters.length === 0) {
     container.innerHTML = '<div class="inline-empty-msg">No fighters match this filter</div>';
+    _boardUnits = null;
     container.dataset['boardView'] = currentView;
     releaseBoardHold(container);
     renderModelHealthWidget();
@@ -30974,9 +31964,17 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
   // when the fragment is committed at the end. Direct container.appendChild
   // per row triggers a layout pass per row (~80 passes for a 26-fighter card).
   const frag = document.createDocumentFragment();
+  // GLOW-UP 577 — what the board is made of, in order: its header, then one
+  // unit per fight (header, pair, foot) or per row. boardCommit changes only
+  // the pieces that differ from the ones on screen.
+  const units: BoardUnit[] = [];
+  const addUnit = (key: string, ...nodes: HTMLElement[]): void => {
+    units.push({ key, sigs: [], nodes });
+    for (const n of nodes) frag.appendChild(n);
+  };
 
-  if (isSlateView && preLinesMode) frag.appendChild(buildPreLinesBanner());
-  else if (isSlateView) frag.appendChild(buildSlateViewHeader(activeFighters, _slateTotalBeforeFilter));
+  if (isSlateView && preLinesMode) addUnit('prelines', buildPreLinesBanner());
+  else if (isSlateView) addUnit('slate-head', buildSlateViewHeader(activeFighters, _slateTotalBeforeFilter));
 
   // A filter breaks opponent adjacency, so fall back to the flat list — same
   // reason an active search does.
@@ -31022,15 +32020,14 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       const header = document.createElement('div');
       header.className = `fight-group-header fgh-${badgeCls}`;
       const f2Name = b?.name || '';
-      header.innerHTML = `<div class="fight-group-line"></div><span class="fight-badge ${badgeCls}">${badgeText}</span><button class="fight-cancel-btn" title="Mark fight as cancelled — hides both fighters from the slate (use for withdrawals)">× Cancel fight</button><div class="fight-group-line"></div>`;
+      header.innerHTML = `<button class="fgh-step" data-step="-1" type="button" title="Previous fight (←)">‹ PREV</button><div class="fight-group-line"></div><span class="fight-badge ${badgeCls}">${badgeText}</span><span class="fgh-pos"></span><button class="fight-cancel-btn" title="Mark fight as cancelled — hides both fighters from the slate (use for withdrawals)">× Cancel fight</button><div class="fight-group-line"></div><button class="fgh-step" data-step="1" type="button" title="Next fight (→)">NEXT ›</button>`;
       const cancelBtn = header.querySelector('.fight-cancel-btn') as HTMLButtonElement;
       cancelBtn?.addEventListener('click', () => { void cancelFight(a.name, f2Name); });
-      frag.appendChild(header);
 
       const rowA = buildRowForFighter(a, idx * 2, idx);
 
       if (!b) {
-        frag.appendChild(rowA);
+        addUnit(`fight:${a.name}`, header, rowA);
         return;
       }
 
@@ -31044,6 +32041,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       rowB.classList.add('fight-pair-fighter-b');
 
       pair.appendChild(rowA);
+      pair.appendChild(buildFightHub(a.name, b.name)); // 572
       if (hasSpine) {
         pair.appendChild(buildFightSpine(fight));
       } else {
@@ -31055,14 +32053,29 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
         pair.appendChild(emptySpine);
       }
       pair.appendChild(rowB);
-      frag.appendChild(pair);
+      // GLOW-UP 570 — the same steps at the foot of an open fight, where you
+      // finish reading it.
+      const foot = document.createElement('div');
+      foot.className = 'fight-foot';
+      foot.innerHTML = `<button class="fgh-step" data-step="-1" type="button" title="Previous fight (←)">‹ PREV FIGHT</button><span class="fgh-pos"></span><button class="fgh-step" data-step="1" type="button" title="Next fight (→)">NEXT FIGHT ›</button>`;
+      addUnit(`fight:${a.name}|${b.name}`, header, pair, foot);
+      // 577: the steps act on the pair beside their bar when clicked, which is
+      // the one on screen after a board update moves these buttons into it.
+      for (const el of [header, foot]) {
+        el.querySelectorAll<HTMLElement>('.fgh-step').forEach((b) => b.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const bar = b.closest<HTMLElement>('.fight-group-header, .fight-foot');
+          const at = bar?.classList.contains('fight-foot') ? bar.previousElementSibling : bar?.nextElementSibling;
+          if (at instanceof HTMLElement && at.classList.contains('fight-pair')) stepFight(at, b.dataset['step'] === '-1' ? -1 : 1);
+        }));
+      }
     });
   } else {
     // GLOW-UP 194 — Lean Over/Under triage: command header (L1), rank badges (L2),
     // same-fight correlation flags (L4), one-click add-to-slip (L5).
     if (isLeanView) {
       _leanSlateData.clear();
-      frag.appendChild(buildLeanViewHeader(activeFighters, currentView as 'over' | 'under'));
+      addUnit('lean-head', buildLeanViewHeader(activeFighters, currentView as 'over' | 'under'));
     }
     const inViewNames = isLeanView ? new Set(activeFighters.map(x => normalizeName(x.name))) : null;
     // GLOW-UP 502 — rank of each fighter in this view, so a corr flag can name
@@ -31076,6 +32089,8 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
     let lastLeanTier = '';
     activeFighters.forEach((f, i) => {
       const row = buildRowForFighter(f, i, Math.floor(i / 2));
+      const nodes: HTMLElement[] = []; // 577: this row's unit
+      let unitKey = `row:${f.name}`;
       if (isLeanView) {
         const tier = leanTierOf(f);
         if (tier !== lastLeanTier) {
@@ -31084,7 +32099,8 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
           div.className = `lean-tier-div lean-tier-${tier}`;
           div.id = `leanTier-${tier}`;
           div.innerHTML = `<span class="ltd-label">${tier.toUpperCase()}</span><span class="ltd-band">${tier === 'high' ? `≥${LEAN_TIER_HIGH}%` : tier === 'med' ? `58–${LEAN_TIER_HIGH - 1}%` : '&lt;58%'}</span><span class="ltd-n">${leanTierCount[tier]}</span>`;
-          frag.appendChild(div);
+          nodes.push(div);
+          unitKey += `|${tier}`;
         }
         row.classList.add('lean-view-row');
         const lean = getEffectiveLean(f);
@@ -31128,14 +32144,16 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
           hit?.classList.add('is-pick');
         }
       }
-      frag.appendChild(row);
+      nodes.push(row);
       // 502: the pair spacer groups rows two by two, which means fights in the
       // card views and nothing in a ranked lean list.
       if (!isLeanView && i % 2 === 1 && i < activeFighters.length - 1) {
         const sp = document.createElement('div');
         sp.style.cssText = 'height:8px';
-        frag.appendChild(sp);
+        nodes.push(sp);
+        unitKey += '|gap';
       }
+      addUnit(unitKey, ...nodes);
     });
   }
 
@@ -31144,7 +32162,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
     const cancelHeader = document.createElement('div');
     cancelHeader.className = 'fight-group-header';
     cancelHeader.innerHTML = `<div class="fight-group-line"></div><span class="fight-badge cancelled">CANCELLED</span><div class="fight-group-line"></div>`;
-    frag.appendChild(cancelHeader);
+    const cancelled: HTMLElement[] = [cancelHeader];
     for (const pair of cancelledFightPairs) {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 8px;opacity:0.5;font-size:12px;color:var(--text3);';
@@ -31154,22 +32172,26 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       restoreBtn.textContent = 'Restore';
       restoreBtn.addEventListener('click', () => { void restoreCancelledFight(pair.f1, pair.f2); });
       row.appendChild(restoreBtn);
-      frag.appendChild(row);
+      cancelled.push(row);
     }
+    addUnit(`cancelled:${cancelledFightPairs.map((p) => `${p.f1}|${p.f2}`).join(',')}`, ...cancelled);
   }
 
-  // Commit the entire fragment in one DOM operation.
-  container.appendChild(frag);
+  // GLOW-UP 577 — commit: the whole board when it is new, else only what changed.
+  // `fresh` holds the nodes with new insides; the handlers below are bound on
+  // those alone, since a piece kept from the last render still has its own.
+  const fresh = boardCommit(container, frag, units, `${currentView}|${showFightGroups ? 'fights' : isLeanView ? 'lean' : 'rows'}`);
+  const inFresh = (sel: string): HTMLElement[] => nodesMatching(fresh, sel);
 
   // GLOW-UP 198 L2/L3 — slate filter + density handlers. Bound after the commit
   // because the header lives inside the fragment.
   container.classList.toggle('slate-compact', isSlateView && _slateCompact);
   if (isSlateView) {
-    container.querySelector<HTMLElement>('[data-slate-compact]')?.addEventListener('click', () => {
+    inFresh('[data-slate-compact]').forEach((b) => b.addEventListener('click', () => {
       _slateCompact = !_slateCompact;
       renderFighters();
-    });
-    container.querySelectorAll<HTMLElement>('[data-slate-filter]').forEach(btn => {
+    }));
+    inFresh('[data-slate-filter]').forEach(btn => {
       btn.addEventListener('click', () => {
         const next = (btn.dataset['slateFilter'] || 'all') as SlateFilter;
         // Re-clicking the active chip clears it, so the filter is never a trap.
@@ -31179,14 +32201,14 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
     });
     // The My Slate tray is built inside the Best Picks render path only, so adding
     // from here has nowhere to show itself. Jump the user to the tray instead.
-    container.querySelector<HTMLElement>('[data-slate-jump]')?.addEventListener('click', (e) => {
+    inFresh('[data-slate-jump]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       bestPicksSlateOpen = true;
       (document.querySelector('.tab-btn[data-view="bestpicks"]') as HTMLElement | null)?.click();
-    });
+    }));
     // L5 — same toggle semantics as the lean views' .lean-slate-btn. stopPropagation
     // matters: the row itself is clickable and would otherwise expand underneath.
-    container.querySelectorAll<HTMLElement>('.slate-slip-btn').forEach(btn => {
+    inFresh('.slate-slip-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const key = btn.dataset['slateKey'] || '';
@@ -31205,7 +32227,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
   container.classList.toggle('lean-triage', isLeanView);
   container.classList.toggle('lean-compact', isLeanView && _leanCompact);
   if (isLeanView) {
-    container.querySelectorAll<HTMLElement>('.lean-slate-btn').forEach(btn => {
+    inFresh('.lean-slate-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const key = btn.dataset['slateKey'] || '';
@@ -31218,24 +32240,24 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
         renderFighters();
       });
     });
-    container.querySelector<HTMLElement>('[data-lean-compact]')?.addEventListener('click', (e) => {
+    inFresh('[data-lean-compact]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       _leanCompact = !_leanCompact;
       renderFighters();
-    });
+    }));
     // 502 — a header tier count jumps to its divider.
-    container.querySelectorAll<HTMLElement>('.lch-tier.has[data-lean-tier]').forEach(el => {
+    inFresh('.lch-tier.has[data-lean-tier]').forEach(el => {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         document.getElementById(`leanTier-${el.dataset['leanTier']}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });
-    // 502 — hovering a corr flag outlines the same-fight partner row.
-    container.querySelectorAll<HTMLElement>('.lean-corr-flag[data-corr-with]').forEach(el => {
-      const partner = container.querySelector<HTMLElement>(`.lean-view-row[data-lean-rank="${el.dataset['corrWith']}"]`);
-      if (!partner) return;
-      el.addEventListener('mouseenter', () => partner.classList.add('lean-corr-partner'));
-      el.addEventListener('mouseleave', () => partner.classList.remove('lean-corr-partner'));
+    // 502 — hovering a corr flag outlines the same-fight partner row. Found on
+    // hover (577): the partner may be a row swapped in after this one.
+    inFresh('.lean-corr-flag[data-corr-with]').forEach(el => {
+      const partner = (): HTMLElement | null => container.querySelector<HTMLElement>(`.lean-view-row[data-lean-rank="${el.dataset['corrWith']}"]`);
+      el.addEventListener('mouseenter', () => partner()?.classList.add('lean-corr-partner'));
+      el.addEventListener('mouseleave', () => partner()?.classList.remove('lean-corr-partner'));
     });
   }
 
@@ -31265,10 +32287,10 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       });
     }, { threshold: 0.1 });
 
-    container.querySelectorAll('.fighter-row').forEach(row => barObserver.observe(row));
+    inFresh('.fighter-row').forEach(row => barObserver.observe(row));
   } else {
     // Fallback: fill all bars immediately
-    fillBarsInElement(container);
+    fresh.forEach(fillBarsInElement);
   }
 
   restoreBoardPlace(container); // GLOW-UP 544h
@@ -31787,11 +32809,13 @@ function buildPayoutEVPanel(
   const vigLabel = evDetail.vig != null
     ? `<span style="font-size:9px;color:${evDetail.vig > 5 ? 'var(--red)' : evDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};margin-left:6px">${evDetail.vig}% vig</span>`
     : '';
-  const sourceLabel = evDetail.isAssumedVig
+  // GLOW-UP 605 — Live: a sportsbook's posted odds · Slip: a pick'em book's payouts
+  // for your usual slip there · Est: an assumed price.
+  const sourceLabel = evDetail.priceKind === 'assumed'
     ? '<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(125,145,190,0.10);border:1px solid rgba(125,145,190,0.25);color:var(--text2);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">Est</span>'
-    : '<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.10);border:1px solid rgba(72,199,142,0.25);color:var(--green);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">Live</span>';
+    : `<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.10);border:1px solid rgba(72,199,142,0.25);color:var(--green);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">${evDetail.priceKind === 'slip' ? 'Slip' : 'Live'}</span>`;
 
-  const profitLabel = `${evDetail.profit.toFixed(2)}x payout`;
+  const profitLabel = `${evDetail.priceShort} · needs ${(evDetail.breakEven * 100).toFixed(1)}%`;
 
   // Per-book EV breakdown rows (only when there are actual odds)
   const bookRows = perBookEv.map(b => {
@@ -31825,10 +32849,7 @@ function buildPayoutEVPanel(
       ${sourceLabel}${vigLabel}
       <span style="font-size:9px;color:var(--text2)">${profitLabel}</span>
     </div>
-    <div style="font-size:10px;color:var(--text2);margin-bottom:8px">${evDetail.isAssumedVig
-      ? 'Estimated EV using assumed -110 standard vig (no book odds available for this prop type). Win prob from confidence score.'
-      : `Actual payout-weighted EV using scraped ${lean.lean?.toUpperCase()} odds. Win prob ${((lean.conf || 0)).toFixed(0)}% × ${evDetail.profit.toFixed(3)}x return − ${(100 - (lean.conf || 0)).toFixed(0)}% loss.`
-    }</div>
+    <div style="font-size:10px;color:var(--text2);margin-bottom:8px">${evDetail.priceNote} Win prob ${Math.round(evDetail.prob * 100)}% × ${(1 + evDetail.profit).toFixed(3)} return − 1.</div>
     ${bookRows ? `<div style="display:grid;gap:6px;margin-top:6px">${bookRows}</div>` : ''}
   </div>`;
 }
@@ -33057,6 +34078,65 @@ const _pendingDetailBuilders = new WeakMap<HTMLElement, () => string>();
 // by the render loop before iterating fighters; lineCell skips slots not in
 // this set so dead columns don't take horizontal space.
 let _slatePresentSlots: Set<string> | null = null;
+
+/**
+ * GLOW-UP 603 — the play pill's conviction grade, one classifier for every
+ * reader. PASS outranks NO BOOK: a bad play you can't place is still a bad
+ * play. Rival-model dissent never blocks LEAN, only PLAY.
+ */
+function playPillGrade(ev: number | null, grade: string, dissent: boolean, placeable: boolean): 'play' | 'lean' | 'pass' | 'nobook' {
+  const PLAY_MIN_EV = 5, PASS_MAX_EV = -5;
+  if (grade === 'F' || (ev != null && ev < PASS_MAX_EV)) return 'pass';
+  if (!placeable) return 'nobook';
+  if (!dissent && ev != null && ev >= PLAY_MIN_EV && (grade === 'A' || grade === 'B' || grade === 'C')) return 'play';
+  return 'lean';
+}
+
+// ── GLOW-UP 608 · the board's pill shows the fighter's best-priced play ───────
+// The pill showed the headline lean (FP first when a book takes it), whatever its
+// price, so Petr Yan's pill read ▲ FP 82.5 at -14% while Best Picks had his ▼ TD 2.5
+// at +22%. Now the pill shows another of the fighter's own leans when that lean is
+// placeable, above breakeven, and at least BEST_PLAY_MIN_GAIN EV points better than
+// the headline (or the headline has no placeable side). The pill gets ★ and its title
+// names the headline it replaced; the lean cell and everything stored (snapshots,
+// calibration, the effective lean) keep the headline. Display only: no model change.
+// Candidates are the leans _computeEffectiveLean considers, plus CTRL; KO, SUB and
+// CTRL over only (their unders are More-only, as in Best Picks); a grade-F read never
+// (the pill would grade it PASS). Each is priced as the lean cell prices the headline:
+// computeDetailedEV on the lean map, at leanBestBook.
+const BEST_PLAY_MIN_GAIN = 5;
+interface BoardPlay { lean: EffectiveLean; evd: EVResult; book: string; line: number | null }
+function bestPricedPlay(f: AnalyzerFighter): BoardPlay | null {
+  const cands: Array<[LeanResult | null | undefined, LeanSource, string, boolean]> = [
+    [f.lean, 'fp', '', false], [f.lean_ss, 'ss', ' (SS)', false], [f.lean_td, 'td', ' (TD)', false],
+    [f.lean_ft, 'ft', ' (FT)', false], [f.lean_ss_r1, 'ss_r1', ' (R1 SS)', false], [f.lean_kd, 'kd', ' (KD)', false],
+    [f.lean_ko, 'ko', ' (KO)', true], [f.lean_sub, 'sub', ' (SUB)', true], [f.lean_ctrl, 'ctrl', ' (CTRL)', true],
+  ];
+  let best: BoardPlay | null = null;
+  for (const [l, src, label, overOnly] of cands) {
+    if (!l || (l.lean !== 'over' && l.lean !== 'under')) continue;
+    if (overOnly && l.lean !== 'over') continue;
+    const { book, line } = leanBestBook(f, src, l.lean);
+    if (!book) continue;
+    const el: EffectiveLean = { ...l, _source: src, _label: label };
+    // A grade-F read (under 50% shown) is a PASS on the pill whatever its price.
+    if (getConfidenceGrade(displayedConfFor(f, el)) === 'F') continue;
+    const evd = computeDetailedEV(f, el, 'lean', book);
+    if (!evd) continue;
+    if (!best || evd.ev > best.evd.ev) best = { lean: el, evd, book, line };
+  }
+  return best;
+}
+/** The play the pill shows instead of `headline`, or null to keep the headline. */
+function boardAltPlay(f: AnalyzerFighter, headline: EffectiveLean): BoardPlay | null {
+  const bp = bestPricedPlay(f);
+  if (!bp || bp.evd.ev <= 0) return null;
+  const directional = headline.lean === 'over' || headline.lean === 'under';
+  if (directional && bp.lean._source === (headline._source || 'fp') && bp.lean.lean === headline.lean) return null;
+  const headBook = directional ? leanBestBook(f, headline._source || 'fp', headline.lean).book : null;
+  const headEv = headBook ? (computeDetailedEV(f, headline)?.ev ?? null) : null;
+  return headEv == null || bp.evd.ev - headEv >= BEST_PLAY_MIN_GAIN ? bp : null;
+}
 
 function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fightIndex = 0): HTMLDivElement {
   _h2hFighterMap.set(f.name.toLowerCase(), f);
@@ -34431,22 +35511,55 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   // line included and the verdict reason on hover.
   const playPillHtml = (() => {
     if (!lean || lean.lean === 'none' || !db.loaded) return '';
-    const stat = EFFECTIVE_LEAN_STAT_LABEL[lean._source || 'fp'] || 'FP';
-    const arrow = lean.lean === 'over' ? '▲' : lean.lean === 'under' ? '▼' : '~';
-    const sideCls = lean.lean === 'over' ? 'over' : lean.lean === 'under' ? 'under' : 'push';
-    const sideTxt = lean.lean === 'push' ? 'TOSS-UP' : lean.lean.toUpperCase();
-    // Slimmed to a pure scan anchor — direction · stat · line · book. Conf% and EV
-    // live on the right-side lean cell; repeating them here read as redundant (and
-    // the EV divider was visually busy). GLOW-UP 195 L4: resolve the line/book
-    // through leanBestBook so the pill names the book that will actually TAKE the
-    // play (the card head never showed placement) — matches the slim-row play line.
-    const resolved = lean.lean === 'push' ? { book: null, line: null } : leanBestBook(f, lean._source || 'fp', lean.lean);
-    const shownLine = resolved.line ?? lean.line ?? null;
+    // GLOW-UP 608 — another of the fighter's leans, when it prices clearly better.
+    const alt = boardAltPlay(f, lean);
+    const pl: EffectiveLean = alt ? alt.lean : lean;
+    const plEv: EVResult | null = alt ? alt.evd : leanEvDetail;
+    const plGrade = alt ? (() => { const c = displayedConfFor(f, alt.lean); return c > 0 ? getConfidenceGrade(c) : ''; })() : gradeLetter;
+    const stat = EFFECTIVE_LEAN_STAT_LABEL[pl._source || 'fp'] || 'FP';
+    const arrow = pl.lean === 'over' ? '▲' : pl.lean === 'under' ? '▼' : '~';
+    const sideCls = pl.lean === 'over' ? 'over' : pl.lean === 'under' ? 'under' : 'push';
+    const sideTxt = pl.lean === 'push' ? 'TOSS-UP' : pl.lean.toUpperCase();
+    // Slimmed to a pure scan anchor — direction · stat · line · book. Conf% stays
+    // on the right-side lean cell. GLOW-UP 195 L4: resolve the line/book through
+    // leanBestBook so the pill names the book that will actually TAKE the play
+    // (the card head never showed placement) — matches the slim-row play line.
+    const resolved = alt ? { book: alt.book, line: alt.line }
+      : pl.lean === 'push' ? { book: null, line: null } : leanBestBook(f, pl._source || 'fp', pl.lean);
+    const shownLine = resolved.line ?? pl.line ?? null;
     const lineTxt = shownLine != null ? ` ${shownLine}` : '';
+    // GLOW-UP 603 — the pill is graded PLAY / LEAN / PASS / NO BOOK from the same
+    // leanEvDetail and gradeLetter the lean cell prints, so the two can't disagree.
+    // EV came back onto the pill as the grade's evidence (193/195 had dropped it as
+    // redundant). To fit it in the 192–214px identity column the arrow carries the
+    // side and the book shows as the rail's own code; the full words move into the
+    // title. Styling is the translucent ladder in analyzer.html's 603 block.
+    // 608: an alt play is graded on its own EV and grade letter.
+    const directional = pl.lean === 'over' || pl.lean === 'under';
+    const pillGrade = directional ? playPillGrade(plEv?.ev ?? null, plGrade, !!pl.rivalryDissent, !!resolved.book) : null;
+    const bookShort: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT', draftkings_sportsbook: 'DK' };
+    const bookName = resolved.book ? (LEAN_BOOK_LABEL[resolved.book] || resolved.book) : null;
     const bookTxt = resolved.book
-      ? `<span class="play-pill-book" title="Best placeable entry for this side">@ ${LEAN_BOOK_LABEL[resolved.book] || resolved.book}</span>`
-      : (lean.lean !== 'push' ? `<span class="play-pill-book blocked" title="No book takes this side — see the lean panel for the per-book breakdown">no book</span>` : '');
-    return `<div class="play-pill play-${sideCls}" title="${(lean.verdict || '').replace(/"/g, '&quot;')}">${arrow} ${sideTxt} ${stat}${lineTxt}${bookTxt}</div>`;
+      ? `<span class="play-pill-book" title="Best placeable entry for this side: ${bookName}">${bookShort[resolved.book] || bookName}</span>`
+      : (directional ? `<span class="play-pill-book blocked" title="No book takes this side — see the lean panel for the per-book breakdown">no book</span>` : '');
+    const evStr = directional && plEv != null ? `${plEv.ev > 0 ? '+' : ''}${plEv.ev}%` : '';
+    const evTxt = evStr
+      ? `<span class="play-pill-ev" title="${plEv!.isAssumedVig ? '~' : ''}EV. ${plEv!.priceNote}">${evStr}</span>`
+      : '';
+    const gradeTxt = pillGrade === 'pass' ? '<span class="play-pill-grade">PASS</span>' : '';
+    const gradeWord = pillGrade === 'nobook' ? 'NO BOOK' : (pillGrade || '').toUpperCase();
+    const headDirectional = lean.lean === 'over' || lean.lean === 'under';
+    const headStat = EFFECTIVE_LEAN_STAT_LABEL[lean._source || 'fp'] || 'FP';
+    const altNote = alt
+      ? ` ★ Best-priced play for ${prettyName(f.name)}. The headline read is ${headDirectional ? `${lean.lean.toUpperCase()} ${headStat}` : `a toss-up on ${headStat}`}${headDirectional && leanEvDetail != null && leanBestBook(f, lean._source || 'fp', lean.lean).book ? ` at ${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}% EV` : headDirectional ? ', which no book takes' : ''} (the lean cell); this ${stat} ${sideTxt.toLowerCase()} prices better, so the pill and its + show it.`
+      : '';
+    const titleTxt = directional
+      ? `${gradeWord} · ${sideTxt} ${stat}${lineTxt}${bookName ? ` @ ${bookName}` : ' · no book'}${evStr ? ` · ${plEv!.isAssumedVig ? '~' : ''}EV ${evStr}` : ''}${altNote}${pl.verdict ? ` — ${pl.verdict}` : ''}`
+      : (pl.verdict || '');
+    const altMark = alt ? '<span class="play-pill-alt" aria-hidden="true">★</span>' : '';
+    return directional
+      ? `<div class="play-pill play-${sideCls}${alt ? ' is-alt' : ''}" data-grade="${pillGrade}" title="${titleTxt.replace(/"/g, '&quot;')}">${gradeTxt}${altMark}${arrow} ${stat}${lineTxt}${bookTxt}${evTxt}</div>`
+      : `<div class="play-pill play-${sideCls}" title="${titleTxt.replace(/"/g, '&quot;')}">${arrow} ${sideTxt} ${stat}${lineTxt}</div>`;
   })();
   // 401 follow-on — what you already HOLD on this fighter, beside what the board
   // would hand you. One token per side held (stat · ×n), with the board's current
@@ -34553,8 +35666,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
+          ${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
+          ${lineWatchChipsHtml(f)}
+          ${breakdownChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
           ${oppProfileHtml}
@@ -34688,7 +35804,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           const totalEvents = Math.max(...Object.values(stats).map(d => d.total));
           return `<div class="archive-accuracy-badge" title="Archive hit rate for ${f.name} across ${totalEvents} settled event(s)">📊 ${parts.join(' · ')}</div>`;
         })()}
-        ${leanEvDetail != null ? `<div class="ev-label ${leanEvDetail.ev > 0 ? 'ev-pos' : leanEvDetail.ev < 0 ? 'ev-neg' : ''}" title="EV from ${Math.round(leanEvDetail.prob * 100)}% win prob${leanEvDetail.recalibrated ? ' (recalibrated from realized accuracy ↻)' : ''} · ${leanEvDetail.isAssumedVig ? 'assumed -110 vig (no book odds for FP)' : `actual odds · profit ${leanEvDetail.profit.toFixed(2)}x${leanEvDetail.vig != null ? ` · vig ${leanEvDetail.vig}%` : ''}`}">${leanEvDetail.isAssumedVig ? '~' : ''}EV: ${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%${leanEvDetail.recalibrated ? ' <span style="font-size:8px;opacity:0.6">↻</span>' : ''}${!leanEvDetail.isAssumedVig && leanEvDetail.vig != null ? ` <span style="color:${leanEvDetail.vig > 5 ? 'var(--red)' : leanEvDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};font-size:8px">(${leanEvDetail.vig}%)</span>` : ''}</div>` : ''}
+        ${leanEvDetail != null ? `<div class="ev-label ${leanEvDetail.ev > 0 ? 'ev-pos' : leanEvDetail.ev < 0 ? 'ev-neg' : ''}" title="EV from ${Math.round(leanEvDetail.prob * 100)}% win prob${leanEvDetail.recalibrated ? ' (recalibrated from realized accuracy ↻)' : ''}. ${leanEvDetail.priceNote}${leanEvDetail.vig != null ? ` Vig ${leanEvDetail.vig}%.` : ''}">${leanEvDetail.isAssumedVig ? '~' : ''}EV: ${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%${leanEvDetail.recalibrated ? ' <span style="font-size:8px;opacity:0.6">↻</span>' : ''}${!leanEvDetail.isAssumedVig && leanEvDetail.vig != null ? ` <span style="color:${leanEvDetail.vig > 5 ? 'var(--red)' : leanEvDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};font-size:8px">(${leanEvDetail.vig}%)</span>` : ''}</div>` : ''}
         ${weightedAvg != null ? `<div class="weighted-avg-label">W.Avg: ${weightedAvg.toFixed(1)}</div>` : ''}
         ${(() => {
           const fvEdge = lean.fairValueEdge;
@@ -34786,7 +35902,8 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     const rest = i > 0 ? verdict.slice(i + 3) : '';
     return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}</div>`;
   };
-  const lpPanel = (state: 'over' | 'under' | 'none'): string => `detail-panel lean-panel lp-${state}`;
+  // GLOW-UP 572 — data-fk names the fight tab(s) a lean panel belongs to.
+  const lpPanel = (state: 'over' | 'under' | 'none', fk = ''): string => `detail-panel lean-panel lp-${state}"${fk ? ` data-fk="${fk}` : ''}`;
   // The model's confidence drawn as a meter along the panel's top edge; the
   // stylesheet reads it from --lp-conf. Passes carry none.
   const lpConf = (on: boolean, conf: number | null | undefined): string =>
@@ -34819,7 +35936,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     const dir = mlean && mlean.lean === 'over' ? 'over' : null;
     const label = kind === 'ko' ? 'KO' : 'SUB';
     const full = kind === 'ko' ? 'Knockouts' : 'Submissions';
-    return `<div class="${lpPanel(dir ? 'over' : 'none')}"${lpConf(!!dir, mlean?.conf)}>${lpFx}
+    return `<div class="${lpPanel(dir ? 'over' : 'none', 'kd')}"${lpConf(!!dir, mlean?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">${label} ${mlean ? 'Lean' : 'Line'}</span>${lpDir(dir, mlean?.conf, !!mlean)}${lpBooks([['P6', line]])}${mult != null ? ` <span class="mov-mult${mult >= 1 ? ' boost' : ''}" title="Pick6's per-pick multiplier — the price of this prop">${mult}x</span>` : assumed ? ` <span class="mov-mult" title="Pick6 posts every fighter at 0.5 on the ${full} tab; the multiplier was not captured on the last fetch, so the price is unknown here — check it on the card before entering.">0.5 assumed · price ?</span>` : ''}${buildBookPlacementControl(f, kind, dir)}</div>
           <div class="ctrl-overonly-note" title="Pick6 posts ${full} More-only. The OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; there is no under side to take.">↑ More-only — the OVER is a win by ${kind === 'ko' ? 'KO/TKO' : 'submission'}; the confidence shown is the model's chance of that exact outcome, read against the multiplier.</div>
           ${mlean ? buildLeanFactorBlock(mlean.reasons, mlean.lean) : ''}
@@ -34827,7 +35944,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         </div>`;
   };
   const kdPanel = (f.lean_kd || f.line_pp_kd != null)
-    ? `<div class="${lpPanel(kdStandard && kdDir ? kdDir : 'none')}"${lpConf(kdStandard && !!kdDir, f.lean_kd?.conf)}>${lpFx}
+    ? `<div class="${lpPanel(kdStandard && kdDir ? kdDir : 'none', 'kd')}"${lpConf(kdStandard && !!kdDir, f.lean_kd?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">KD ${f.lean_kd ? 'Lean' : 'Lines'}</span>${lpDir(kdDir, f.lean_kd?.conf, !!f.lean_kd)}${lpBooks([['PP', f.line_pp_kd]])}${kdStandard && kdDir ? buildPlacementChip(f, 'kd', kdDir) : ''}${buildSidePicker(f, 'kd', kdDir)}</div>
           ${kdStandard
             ? ''
@@ -34848,11 +35965,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // some other stat, fantasy points had no home in the panel stack and no way to
     // be queued from either side. Minimal by design: per-book FP lines plus a side
     // picker, no factor block — the FP rationale is already the row's main verdict.
-    (f.line_p6 != null || f.line_ud != null || f.line_pp != null || f.line_betr != null) ? `<div class="${lpPanel(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under') ? lean.lean : 'none')} lp-fp"${lpConf(!!(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under')), lean?.conf)}>${lpFx}
+    (f.line_p6 != null || f.line_ud != null || f.line_pp != null || f.line_betr != null) ? `<div class="${lpPanel(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under') ? lean.lean : 'none')} lp-fp" data-fk="fp"${lpConf(!!(lean && lean._source === 'fp' && (lean.lean === 'over' || lean.lean === 'under')), lean?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">FP Lines</span>${buildFpBookPickers(f, lean && lean._source === 'fp' ? lean.lean : null)}</div>
           ${historyReadHtml(f, 'fp', leanForStat(f, 'fp'))}
         </div>` : '',
-    (f.lean_ss || ssHasLine) ? `<div class="${lpPanel(ssDir ?? 'none')}"${lpConf(!!ssDir, f.lean_ss?.conf)}>${lpFx}
+    (f.lean_ss || ssHasLine) ? `<div class="${lpPanel(ssDir ?? 'none', 'ss')}"${lpConf(!!ssDir, f.lean_ss?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">SS ${f.lean_ss ? 'Lean' : 'Lines'}</span>${lpDir(ssDir, f.lean_ss?.conf, !!f.lean_ss)}${lpBooks([['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]])}${buildBookPlacementControl(f, 'ss', ssDir)}</div>
           ${f.lean_ss ? buildLeanFactorBlock(f.lean_ss.reasons, f.lean_ss.lean) : ''}
           ${historyReadHtml(f, 'ss', f.lean_ss)}
@@ -34869,14 +35986,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // than an edge case: Lucas Fernando held an Underdog R1 SS 16.5 that had
     // already been bet, with nothing on the card to track it against.
     // FP gates on lines and KD gates on `lean || line` — R1 SS now matches.
-    (f.lean_ss_r1 || r1HasLine) ? `<div class="${lpPanel(r1Dir ?? 'none')}"${lpConf(!!r1Dir, f.lean_ss_r1?.conf)}>${lpFx}
+    (f.lean_ss_r1 || r1HasLine) ? `<div class="${lpPanel(r1Dir ?? 'none', 'ss')}"${lpConf(!!r1Dir, f.lean_ss_r1?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">R1 SS ${f.lean_ss_r1 ? 'Lean' : 'Lines'}</span>${lpDir(r1Dir, f.lean_ss_r1?.conf, !!f.lean_ss_r1)}${lpBooks([['PP', f.line_pp_ss_r1], ['UD', f.line_ud_ss_r1], ['DK', f.line_dk_ss_r1]])}${buildBookPlacementControl(f, 'ss_r1', r1Dir)}</div>
           ${f.lean_ss_r1 ? buildLeanFactorBlock(f.lean_ss_r1.reasons, f.lean_ss_r1.lean) : ''}
           ${f.lean_ss_r1
             ? lpVerdict(f.lean_ss_r1.lean, f.lean_ss_r1.verdict)
             : '<div class="ctrl-noplay">No round-one read — the model needs round-one history this fighter does not have, so it takes no side. The line is live and either side can still be queued.</div>'}
         </div>` : '',
-    (f.lean_td || tdHasLine) ? `<div class="${lpPanel(tdDir ?? 'none')}"${lpConf(!!tdDir, f.lean_td?.conf)}>${lpFx}
+    (f.lean_td || tdHasLine) ? `<div class="${lpPanel(tdDir ?? 'none', 'td')}"${lpConf(!!tdDir, f.lean_td?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">TD ${f.lean_td ? 'Lean' : 'Lines'}</span>${lpDir(tdDir, f.lean_td?.conf, !!f.lean_td)}${lpBooks([['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]])}${buildBookPlacementControl(f, 'td', tdDir)}</div>
           ${f.lean_td ? buildLeanFactorBlock(f.lean_td.reasons, f.lean_td.lean) : ''}
           ${historyReadHtml(f, 'td', f.lean_td)}
@@ -34884,7 +36001,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
             ? lpVerdict(f.lean_td.lean, f.lean_td.verdict)
             : noReadNote('takedown')}
         </div>` : '',
-    (f.lean_ft || ftHasLine) ? `<div class="${lpPanel(ftDir ?? 'none')}"${lpConf(!!ftDir, f.lean_ft?.conf)}>${lpFx}
+    (f.lean_ft || ftHasLine) ? `<div class="${lpPanel(ftDir ?? 'none', 'ft')}"${lpConf(!!ftDir, f.lean_ft?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">FT ${f.lean_ft ? 'Lean' : 'Lines'}</span>${lpDir(ftDir, f.lean_ft?.conf, !!f.lean_ft)}${lpBooks([['P6', f.line_p6_ft], ['UD', f.line_ud_ft], ['PP', f.line_pp_ft], ['BT', f.line_betr_ft], ['DK', f.line_dk_ft]])}${buildBookPlacementControl(f, 'ft', ftDir)}</div>
           ${f.lean_ft ? buildLeanFactorBlock(f.lean_ft.reasons, f.lean_ft.lean) : ''}
           ${historyReadHtml(f, 'ft', f.lean_ft)}
@@ -34896,7 +36013,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // lean panel, so its verdict was computed and never shown. The over-only rule
     // is stated ON the panel rather than left implicit: when the model lands on
     // UNDER, the honest answer is "no play", not a pick you can't enter.
-    (f.lean_ctrl || ctrlHasLine) ? `<div class="${lpPanel(ctrlDir === 'over' ? 'over' : 'none')}"${lpConf(ctrlDir === 'over', f.lean_ctrl?.conf)}>${lpFx}
+    (f.lean_ctrl || ctrlHasLine) ? `<div class="${lpPanel(ctrlDir === 'over' ? 'over' : 'none', 'ctrl')}"${lpConf(ctrlDir === 'over', f.lean_ctrl?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">CTRL ${f.lean_ctrl ? 'Lean' : 'Lines'}</span>${ctrlDir === 'under' ? `<span class="lp-dir none" title="The model leans UNDER, but the under side is not offered, so there is no play">▼ UNDER · NO PLAY</span>` : lpDir(ctrlDir === 'over' ? 'over' : null, f.lean_ctrl?.conf, !!f.lean_ctrl)}${lpBooks([['P6', f.line_p6_ctrl], ['UD', f.line_ud_ctrl], ['PP', f.line_pp_ctrl], ['BT', f.line_betr_ctrl], ['DK', f.line_dk_ctrl]])}${buildBookPlacementControl(f, 'ctrl', ctrlDir)}</div>
           <div class="ctrl-overonly-note" title="Control-time props are More-only in practice — Pick6 is the primary CTRL book and posts no Less button, and no other book reliably offers the under. So CTRL contributes OVER picks to the board and nothing else; an under lean is information, not a play.">⚠ OVER-ONLY market — the under side isn't offered, so only an OVER can become a pick.</div>
           ${f.lean_ctrl ? buildLeanFactorBlock(f.lean_ctrl.reasons, f.lean_ctrl.lean) : ''}
@@ -35039,11 +36156,13 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
 
   // Async fighter headshot — same cached pipeline as the H2H modal.
   // Falls back silently to the flag emoji when no image resolves.
+  // The avatar and badge are found now, not when the fetch lands: a board
+  // update (577) can move this row's insides into the row already on screen.
+  const av = row.querySelector('.fighter-avatar');
+  const img = row.querySelector('.fighter-avatar-img') as HTMLImageElement | null;
   void fetchFighterImageUrl(f.name)
     .then(url => {
       if (!url) return;
-      const av = row.querySelector('.fighter-avatar');
-      const img = row.querySelector('.fighter-avatar-img') as HTMLImageElement | null;
       if (av && img) {
         img.onload = () => av.classList.add('has-img');
         img.src = url;
@@ -35054,15 +36173,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   // Country badge: DK's representing-country code wins (it's what fans expect —
   // Pereira BRA, Topuria GEO), ufc.com birthplace is the fallback.
   const dkCc = resolveFromDkMap(dkCountryByName, f.name);
+  const badge = row.querySelector<HTMLElement>('.fighter-avatar-country');
   if (dkCc) {
-    const badge = row.querySelector('.fighter-avatar-country');
-    if (badge) { badge.textContent = dkCc; (badge as HTMLElement).title = `Representing: ${dkCc} (DK)`; }
+    if (badge) { badge.textContent = dkCc; badge.title = `Representing: ${dkCc} (DK)`; }
   } else {
     void fetchFighterCountry(f.name)
       .then(c => {
         if (!c) return;
-        const badge = row.querySelector('.fighter-avatar-country');
-        if (badge) { badge.textContent = countryShort(c); (badge as HTMLElement).title = c; }
+        if (badge) { badge.textContent = countryShort(c); badge.title = c; }
       })
       .catch(() => { /* cosmetic only */ });
   }
@@ -35218,6 +36336,7 @@ function withFillWidths(html: string): string {
 // card — switches to All Fighters, expands the row, scrolls, and flashes it.
 function jumpToFighterCard(name: string): void {
   if (!name) return;
+  openStatusPane(null); // 574: a jump from a status-strip panel lands on the board, not under its drawer
   const go = (attempt = 0): void => {
     const row = document.querySelector<HTMLElement>(`.fighter-row[data-name="${CSS.escape(name)}"]`);
     if (!row) {
@@ -35313,8 +36432,7 @@ function restoreOpenRowScroll(row: HTMLElement): void {
 /** The fight or row under the reading line (just below the sticky bars), where it
  *  sits on screen, and the path down to the panel the line crosses. */
 function readReadingLine(container: HTMLElement): Pick<BoardHold, 'name' | 'offset' | 'path'> {
-  const cs = getComputedStyle(document.documentElement);
-  const line = (parseFloat(cs.getPropertyValue('--chrome-h')) || 0) + (parseFloat(cs.getPropertyValue('--fhr-h')) || 0) + 8;
+  const line = _chromeH + _fhrH + 8;
   let name: string | null = null;
   let offset = 0;
   const path: BoardHold['path'] = [];
@@ -35498,7 +36616,14 @@ function saveLastPlace(): void {
 }
 function saveLastPlaceSoon(): void {
   if (_lastPlaceTimer) clearTimeout(_lastPlaceTimer);
-  _lastPlaceTimer = setTimeout(saveLastPlace, 800);
+  // GLOW-UP 565 — reading the place measures the page, which forced a restyle of
+  // whatever the last click or scroll left pending (40-130 ms, right while the
+  // new tab was still settling). Wait for an idle moment, when there is none.
+  _lastPlaceTimer = setTimeout(() => {
+    _lastPlaceTimer = null;
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { if (!_lastPlaceTimer) saveLastPlace(); }, { timeout: 4000 });
+    else saveLastPlace();
+  }, 1500);
 }
 
 /** At start-up, before the first render: the saved tab, open fights and place. */
@@ -35519,6 +36644,109 @@ function restoreLastPlace(): void {
   if (p.view !== currentView) btn.click();
 }
 
+// ── GLOW-UP 570 · fight to fight ────────────────────────────────────────────
+// Moving down the card meant closing a fight, scrolling to find the next one
+// and opening it. An open fight now carries ‹ PREV / NEXT › above and below it
+// (← / → on the keyboard, a sideways swipe on the phone): one tap closes this
+// fight, opens the next and puts its header at the top of the screen.
+function boardFightPairs(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('#cardContainer > .fight-pair'));
+}
+// ── GLOW-UP 572 · Fight Hub: one stat at a time ────────────────────────────
+// An open fight ran about 10,500px on the laptop (12 screens): the leans, the
+// engine, nine stat histories, the trend timeline and the models, every one
+// stacked. A bar pinned to the top of the open fight names the two fighters,
+// steps along the card and switches the fight between tabs: ALL (as before),
+// LEANS, one stat (its lean panels and its histories), TRENDS or MODELS. The
+// panels are the same; a tab only hides the ones it isn't about (CSS keyed on
+// the pair's data-ftab). The tab you pick stays picked for every fight.
+const FIGHT_TABS: Array<[string, string]> = [
+  ['all', 'ALL'], ['leans', 'LEANS'], ['fp', 'FP'], ['ss', 'SS'], ['td', 'TD'], ['ctrl', 'CTRL'],
+  ['ft', 'FT'], ['kd', 'KD'], ['trends', 'TRENDS'], ['models', 'MODELS'],
+];
+const FIGHT_TAB_KEY = 'ufc_fight_tab_v1';
+let _fightTab = ((): string => {
+  try { const t = localStorage.getItem(FIGHT_TAB_KEY) || 'all'; return FIGHT_TABS.some(([k]) => k === t) ? t : 'all'; } catch { return 'all'; }
+})();
+function buildFightHub(nameA: string, nameB: string): HTMLElement {
+  const hub = document.createElement('div');
+  hub.className = 'fight-hub';
+  const surname = (n: string): string => { const p = prettyName(n).split(/\s+/); return p[p.length - 1] || n; };
+  hub.innerHTML = `<button class="fgh-step fhub-step" data-step="-1" type="button" title="Previous fight (←)">‹</button>`
+    + `<div class="fhub-names" title="${prettyName(nameA)} vs ${prettyName(nameB)}"><b>${surname(nameA)}</b><i>vs</i><b>${surname(nameB)}</b></div>`
+    + `<div class="fhub-tabs" role="tablist">${FIGHT_TABS.map(([k, label]) => `<button type="button" role="tab" data-ftab="${k}">${label}</button>`).join('')}</div>`
+    + `<span class="fgh-pos fhub-pos"></span>`
+    + `<button class="fgh-step fhub-step" data-step="1" type="button" title="Next fight (→)">›</button>`;
+  hub.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    // 577: the fight the bar sits in when clicked (a board update can move it into the one on screen).
+    const pair = hub.parentElement;
+    if (!pair) return;
+    const t = ev.target as HTMLElement;
+    const step = t.closest<HTMLElement>('.fgh-step');
+    if (step) { stepFight(pair, step.dataset['step'] === '-1' ? -1 : 1); return; }
+    const tab = t.closest<HTMLElement>('[data-ftab]');
+    if (tab) setFightTab(tab.dataset['ftab'] || 'all', pair);
+  });
+  return hub;
+}
+function setFightTab(tab: string, from: HTMLElement): void {
+  _fightTab = tab;
+  try { localStorage.setItem(FIGHT_TAB_KEY, tab); } catch { /* private mode */ }
+  for (const p of boardFightPairs()) if (p.classList.contains('fp-open')) applyFightTab(p);
+  // Stuck to the top part-way down the fight: start the new tab from its top.
+  const hub = from.querySelector<HTMLElement>(':scope > .fight-hub');
+  if (hub && from.getBoundingClientRect().top < 0) {
+    window.scrollTo({ top: Math.max(0, from.getBoundingClientRect().top + window.scrollY - (_chromeH + _fhrH + 4)), behavior: 'instant' as ScrollBehavior });
+  }
+}
+function applyFightTab(pair: HTMLElement): void {
+  if (pair.dataset['ftab'] !== _fightTab) pair.dataset['ftab'] = _fightTab;
+  pair.querySelectorAll<HTMLElement>(':scope > .fight-hub [data-ftab]').forEach((b) => {
+    const on = b.dataset['ftab'] === _fightTab;
+    if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+  });
+}
+
+/** Header above and foot below a fight show the steps while it is open. */
+function markFightOpen(pair: HTMLElement): void {
+  const open = !!pair.querySelector(':scope > .fighter-row.expanded');
+  if (pair.classList.contains('fp-open') !== open) pair.classList.toggle('fp-open', open); // 572
+  if (open) applyFightTab(pair);
+  const head = pair.previousElementSibling as HTMLElement | null;
+  const foot = pair.nextElementSibling as HTMLElement | null;
+  const pairs = open ? boardFightPairs() : [];
+  const i = pairs.indexOf(pair);
+  for (const el of [head, foot, pair.querySelector<HTMLElement>(':scope > .fight-hub')]) {
+    if (!el || !el.matches('.fight-group-header, .fight-foot, .fight-hub')) continue;
+    if (el.classList.contains('fgh-open') !== open) el.classList.toggle('fgh-open', open);
+    if (!open) continue;
+    const pos = el.querySelector('.fgh-pos');
+    const txt = i >= 0 ? `FIGHT ${i + 1} / ${pairs.length}` : '';
+    if (pos && pos.textContent !== txt) pos.textContent = txt;
+    el.querySelectorAll<HTMLButtonElement>('.fgh-step').forEach((b) => { b.disabled = !pairs[i + (b.dataset['step'] === '-1' ? -1 : 1)]; });
+  }
+}
+function stepFight(from: HTMLElement, dir: 1 | -1): void {
+  const pairs = boardFightPairs();
+  const to = pairs[pairs.indexOf(from) + dir];
+  if (!to) return;
+  const open = from.querySelector<HTMLElement>(':scope > .fighter-row.expanded');
+  if (open) toggleRow(open);
+  const row = to.querySelector<HTMLElement>(':scope > .fighter-row');
+  if (row && !row.classList.contains('expanded')) toggleRow(row);
+  const head = to.previousElementSibling?.classList.contains('fight-group-header') ? to.previousElementSibling as HTMLElement : to;
+  const top = head.getBoundingClientRect().top + window.scrollY - (_chromeH + _fhrH + 4);
+  window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
+}
+/** The open fight under the reading line, else the first open one. */
+function currentOpenFight(): HTMLElement | null {
+  const open = boardFightPairs().filter((p) => p.querySelector(':scope > .fighter-row.expanded'));
+  if (!open.length) return null;
+  const line = _chromeH + _fhrH + 8;
+  return open.find((p) => { const r = p.getBoundingClientRect(); return r.top <= line + 40 && r.bottom > line; }) || open[0];
+}
+
 function toggleRow(row: HTMLElement): void {
   const wasExpanded = row.classList.contains('expanded');
   const desiredExpanded = !wasExpanded;
@@ -35536,6 +36764,7 @@ function toggleRow(row: HTMLElement): void {
       if (desiredExpanded) expandRowDetailPanel(partner);
     }
     if (desiredExpanded) setupResearchPair(pair as HTMLElement);
+    markFightOpen(pair as HTMLElement); // 570
     rememberBoardRows(partner ? [row, partner] : [row], desiredExpanded);
   } else {
     rememberBoardRows([row], desiredExpanded);
@@ -35552,6 +36781,7 @@ function toggleRow(row: HTMLElement): void {
 // off there.
 const RESEARCH_STAT: Record<string, string> = { fp: 'FP', ss: 'SS', r1: 'R1 SS', body: 'Body SS', leg: 'Leg SS', td: 'TD', kd: 'KD', ctrl: 'CTRL', ft: 'Fight time' };
 const _researchObservers = new WeakMap<HTMLElement, ResizeObserver>();
+const _researchFreshBound = new WeakSet<HTMLElement>();
 
 function isOppPanel(panel: Element): boolean {
   return /^\s*⚔/.test(panel.querySelector(':scope > .detail-panel-title')?.textContent || '');
@@ -35597,9 +36827,13 @@ function setupResearchPair(pair: HTMLElement): void {
     _researchObservers.set(pair, ro);
     // Anything you do inside the fight (a fold, SIGNAL ONLY, a book chip) is a
     // real change, so it clears the loop guard's memory of past sizes.
-    const fresh = (): void => { _researchSeen.delete(pair); };
-    pair.addEventListener('click', fresh, true);
-    pair.addEventListener('toggle', fresh, true);
+    // Once per pair (577: a board update can set the same pair up again).
+    if (!_researchFreshBound.has(pair)) {
+      _researchFreshBound.add(pair);
+      const fresh = (): void => { _researchSeen.delete(pair); };
+      pair.addEventListener('click', fresh, true);
+      pair.addEventListener('toggle', fresh, true);
+    }
     // First open: level before the first frame paints.
     scheduleResearchLevel(pair);
   }
@@ -35700,8 +36934,7 @@ document.addEventListener('mouseleave', () => { _mouseY = -1; });
 type ResearchSpot = { el: HTMLElement; top: number; at: number };
 function researchSpot(pair: HTMLElement): ResearchSpot | null {
   const pr = pair.getBoundingClientRect();
-  const cs = getComputedStyle(document.documentElement);
-  const topLine = (parseFloat(cs.getPropertyValue('--chrome-h')) || 0) + (parseFloat(cs.getPropertyValue('--fhr-h')) || 0) + 8;
+  const topLine = _chromeH + _fhrH + 8;
   const line = _mouseY > topLine && _mouseY < innerHeight ? _mouseY : topLine;
   // Only a fight that reaches up to your line can move what you are reading.
   if (pr.top > line || pr.bottom < 0) return null;
@@ -37053,12 +38286,17 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
   void initPlatformBiasCache();
   void loadBayesianPriors();
   void loadPlacedHistory();
+  void loadPickemProfile();
   void loadPeCalib();
   renderFighters();
   renderLineMovementSummary();
-  void persistAiLeanSnapshot(allFighters);
-  void persistPeLiveLog(allFighters);
-  void persistShadowCalls(allFighters);
+  // GLOW-UP 577 — the laptop's records of each board; the phone site would only
+  // write them into its own tab, where a reload drops them.
+  if (!document.documentElement.classList.contains('is-phone-web')) {
+    void persistAiLeanSnapshot(allFighters);
+    void persistPeLiveLog(allFighters);
+    void persistShadowCalls(allFighters);
+  }
   void fetchAllFighterNews();
 }
 
@@ -37709,6 +38947,10 @@ async function processData(data: AnalyzerDataPayload): Promise<void> {
   detectAndRecordMovements();
   snapshotOpeningLines();
   snapshotLineHistory();
+  // 611 — the background's Line Watch, and any stray card's "same fighter?" ask.
+  void loadLineWatch().then(() => toastNewLineWatch()); // the toast waits for a loaded board
+  void loadBreakdowns(); // 615
+  void refreshNameSplitPrompts();
   // Re-render AFTER snapshots so the first render the user sees reflects the
   // up-to-date baselines (including any grace-period re-anchors). Without this
   // the prior renderFighters() call from inside mergeAndEnrich runs against
@@ -37929,6 +39171,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
       console.log('[UFC Analyzer] Lines updated:', msg.platform, msg.count);
       requestDataReload();
     }
+    if (msg.type === 'LINE_WATCH') void loadLineWatch(); // 611
+    if ((msg.type as string) === 'BREAKDOWNS') void loadBreakdowns(); // 615
     if (msg.type === 'ODDS_UPDATED') {
       console.log('[UFC Analyzer] Odds updated:', msg.count);
       requestDataReload();
@@ -37942,14 +39186,14 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
       const settled = (msg as any).settled ?? 0;
       showToast(`✓ Archive settled: ${settled} result${settled !== 1 ? 's' : ''} updated`);
       // 552f — the open Archive re-checks the rule switch as it renders; anywhere else, check here.
-      if (currentView !== 'archive') recheckRuleSwitchesSoon();
+      if (!isArchiveView()) recheckRuleSwitchesSoon();
       // 556h — the fight night chip and window follow each live settle.
       void refreshFightNight();
       // If archive or calibration panel is open, re-render it
-      if (currentView === 'archive' || currentView === 'calibration') {
+      if (isArchiveView() || currentView === 'calibration') {
         const container = document.getElementById('cardContainer');
         if (container) {
-          if (currentView === 'archive') void renderArchivePanel(container);
+          if (isArchiveView()) void renderArchivePanel(container);
           else void renderCalibrationPanel(container);
         }
       }
@@ -38634,6 +39878,8 @@ async function archivePerformanceForRosterFighter(
   }
 
   const records: PropArchiveRecord[] = [];
+  // GLOW-UP 573: collected and written in one pass (PropArchiveService.updateResults).
+  const updates: Parameters<typeof PropArchiveService.updateResults>[0] = [];
 
   for (const fight of ufcData.fightHistory) {
     const dateIso = toIsoDateOrNull(fight.date);
@@ -38658,12 +39904,12 @@ async function archivePerformanceForRosterFighter(
       if (fight.ctrlSecs != null) records.push({ fighter: fighterNorm, opponent, event: eventName, date: dateIso, propType: 'Control', result: ctrlMinsOf(fight.ctrlSecs) });
       if (fight.timeSecs != null) records.push({ fighter: fighterNorm, opponent, event: eventName, date: dateIso, propType: 'FightTime', result: parseFloat((Number(fight.timeSecs) / 60).toFixed(2)) });
 
-      await PropArchiveService.updateResult(fighterNorm, eventName, 'Fantasy', fantasy, { date: dateIso, opponent });
-      await PropArchiveService.updateResult(fighterNorm, eventName, 'Fantasy_PP', fantasyPP, { date: dateIso, opponent });
-      if (fight.sigStr != null) await PropArchiveService.updateResult(fighterNorm, eventName, 'SS', Number(fight.sigStr), { date: dateIso, opponent });
-      if (fight.td != null) await PropArchiveService.updateResult(fighterNorm, eventName, 'TD', Number(fight.td), { date: dateIso, opponent });
-      if (fight.ctrlSecs != null) await PropArchiveService.updateResult(fighterNorm, eventName, 'Control', ctrlMinsOf(fight.ctrlSecs), { date: dateIso, opponent });
-      if (fight.timeSecs != null) await PropArchiveService.updateResult(fighterNorm, eventName, 'FightTime', parseFloat((Number(fight.timeSecs) / 60).toFixed(2)), { date: dateIso, opponent });
+      updates.push({ fighter: fighterNorm, event: eventName, propType: 'Fantasy', result: fantasy, options: { date: dateIso, opponent } });
+      updates.push({ fighter: fighterNorm, event: eventName, propType: 'Fantasy_PP', result: fantasyPP, options: { date: dateIso, opponent } });
+      if (fight.sigStr != null) updates.push({ fighter: fighterNorm, event: eventName, propType: 'SS', result: Number(fight.sigStr), options: { date: dateIso, opponent } });
+      if (fight.td != null) updates.push({ fighter: fighterNorm, event: eventName, propType: 'TD', result: Number(fight.td), options: { date: dateIso, opponent } });
+      if (fight.ctrlSecs != null) updates.push({ fighter: fighterNorm, event: eventName, propType: 'Control', result: ctrlMinsOf(fight.ctrlSecs), options: { date: dateIso, opponent } });
+      if (fight.timeSecs != null) updates.push({ fighter: fighterNorm, event: eventName, propType: 'FightTime', result: parseFloat((Number(fight.timeSecs) / 60).toFixed(2)), options: { date: dateIso, opponent } });
     }
 
     const oppStats = fight.oppStats;
@@ -38679,15 +39925,16 @@ async function archivePerformanceForRosterFighter(
       if (oppStats.ctrlSecs != null) records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Control', result: ctrlMinsOf(oppStats.ctrlSecs) });
       if (fight.timeSecs != null) records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'FightTime', result: parseFloat((Number(fight.timeSecs) / 60).toFixed(2)) });
 
-      await PropArchiveService.updateResult(oppName, eventName, 'Fantasy', oppFantasy, { date: dateIso, opponent: fighterNorm });
-      await PropArchiveService.updateResult(oppName, eventName, 'Fantasy_PP', oppFantasyPP, { date: dateIso, opponent: fighterNorm });
-      if (oppStats.sigStr != null) await PropArchiveService.updateResult(oppName, eventName, 'SS', Number(oppStats.sigStr), { date: dateIso, opponent: fighterNorm });
-      if (oppStats.td != null) await PropArchiveService.updateResult(oppName, eventName, 'TD', Number(oppStats.td), { date: dateIso, opponent: fighterNorm });
-      if (oppStats.ctrlSecs != null) await PropArchiveService.updateResult(oppName, eventName, 'Control', ctrlMinsOf(oppStats.ctrlSecs), { date: dateIso, opponent: fighterNorm });
-      if (fight.timeSecs != null) await PropArchiveService.updateResult(oppName, eventName, 'FightTime', parseFloat((Number(fight.timeSecs) / 60).toFixed(2)), { date: dateIso, opponent: fighterNorm });
+      updates.push({ fighter: oppName, event: eventName, propType: 'Fantasy', result: oppFantasy, options: { date: dateIso, opponent: fighterNorm } });
+      updates.push({ fighter: oppName, event: eventName, propType: 'Fantasy_PP', result: oppFantasyPP, options: { date: dateIso, opponent: fighterNorm } });
+      if (oppStats.sigStr != null) updates.push({ fighter: oppName, event: eventName, propType: 'SS', result: Number(oppStats.sigStr), options: { date: dateIso, opponent: fighterNorm } });
+      if (oppStats.td != null) updates.push({ fighter: oppName, event: eventName, propType: 'TD', result: Number(oppStats.td), options: { date: dateIso, opponent: fighterNorm } });
+      if (oppStats.ctrlSecs != null) updates.push({ fighter: oppName, event: eventName, propType: 'Control', result: ctrlMinsOf(oppStats.ctrlSecs), options: { date: dateIso, opponent: fighterNorm } });
+      if (fight.timeSecs != null) updates.push({ fighter: oppName, event: eventName, propType: 'FightTime', result: parseFloat((Number(fight.timeSecs) / 60).toFixed(2)), options: { date: dateIso, opponent: fighterNorm } });
     }
   }
 
+  if (updates.length) await PropArchiveService.updateResults(updates);
   if (!records.length) return;
   await PropArchiveService.addProps(records);
 }
@@ -38880,6 +40127,33 @@ let _heldSigSeen = '';
 // by the ledger render, so a reload picks new ones up); the board repaints
 // once when it lands, same as the held join.
 type PlacedHist = { evKey: string; dir: string; source: string; statLabel: string; line: number | null; outcome: 'hit' | 'miss'; actual: number | null; placedAt: number; book: string };
+// ── GLOW-UP 605 · your usual slip on each pick'em book ─────────────────────────
+// computeDetailedEV prices a pick'em leg as one leg of the slip you play most on its
+// book (services/pickem-ev.ts). The sizes come from the Parlay Ledger: read at boot
+// and again whenever the ledger changes. Until the first read every book prices at
+// the 2-pick default (_pickemProfile, in MODULE STATE). A changed profile
+// re-renders, since every EV on screen moves.
+async function loadPickemProfile(): Promise<void> {
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_PARLAY_PLACED_KEY]);
+    const raw = payload[STORAGE_PARLAY_PLACED_KEY];
+    const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, PlacedParlay[]> : {};
+    const slips: SlipLike[] = [];
+    for (const list of Object.values(all)) if (Array.isArray(list)) slips.push(...list);
+    const next = buildPickemProfile(slips, PICKEM_PAYOUTS);
+    const sig = pickemProfileSig(next);
+    if (sig === _pickemProfileSig) return;
+    _pickemProfile = next;
+    _pickemProfileSig = sig;
+    if (allFighters.length) renderFighters();
+  } catch { /* keeps the last profile, or the 2-pick defaults */ }
+}
+if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && STORAGE_PARLAY_PLACED_KEY in changes) void loadPickemProfile();
+  });
+}
+
 const _placedHistory = new Map<string, PlacedHist[]>();
 let _placedHistoryLoaded = false;
 async function loadPlacedHistory(): Promise<void> {
@@ -39074,6 +40348,420 @@ const POSITION_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD
 const MIDDLE_WIDE: Record<string, number> = { fp: 6, ss: 5, ss_r1: 2, td: 1, ft: 1.5, ctrl: 1, kd: 0.5 };
 const POSITION_BOOKS: SourcePlatformKey[] = ['pick6', 'underdog', 'prizepicks', 'betr', 'draftkings_sportsbook'];
 let _positionsCollapsed = false;
+
+// ── GLOW-UP 611 · LINE WATCH ─────────────────────────────────────────────────
+// The background compares each scheduled fetch with the last one (rules in
+// services/line-watch.ts) and keeps line_watch_v1: lines a book pulled or put
+// back, every line of a fighter pulled at once, DK prices that flipped + / − or
+// steamed at the same number, Underdog's cheaper side swapping, and big moves.
+// This draws it: a LINE WATCH chip in the status strip with its panel in the
+// drawer, chips on the fighter's card, one toast per new batch, and a What's due
+// row when an alert touches a leg you hold. "Seen" and "toasted" are per device
+// (localStorage), so the phone and the laptop each say what they haven't shown.
+let _lineWatch: LwState | null = null;
+let _lineWatchSig = '';
+const LW_SEEN_LS = 'lw_seen_at_v1';
+const LW_TOAST_LS = 'lw_toast_at_v1';
+/** The seen mark when the pane was opened: rows newer than it keep NEW while it's open. */
+let _lwNewSince: number | null = null;
+let _lwShowAll = false;
+let _lwBoardKeys: { sig: string; map: Map<string, string> } | null = null;
+/** 612 — the phone's alert sign-up ('on' | 'off' | 'home' | 'denied' | 'unsupported'); '' off the phone. */
+let _lwPushState = '';
+type PhoneHooks = { pushState?: () => Promise<string>; openAlerts?: () => void; alertsChanged?: () => void; freshBreakdowns?: () => Promise<boolean> };
+const phoneHooks = (): PhoneHooks | null => (window as unknown as { __ufcPhone?: PhoneHooks }).__ufcPhone ?? null;
+function refreshPushState(): void {
+  const ph = phoneHooks();
+  if (!ph?.pushState) return;
+  void ph.pushState().then((st) => { if (st !== _lwPushState) { _lwPushState = st; renderLineWatch(); } }).catch(() => { /* keep what's shown */ });
+}
+const LW_TO_SRC: Record<LwBook, SourcePlatformKey> = { p6: 'pick6', ud: 'underdog', pp: 'prizepicks', betr: 'betr', dk: 'draftkings_sportsbook' };
+const LW_TAG: Record<LwEvent['kind'], string> = { pulled: 'PULLED', back: 'BACK UP', scratch: 'ALL PULLED', flip: '+/− FLIP', steam: 'STEAM', move: 'BIG MOVE' };
+const LW_TAB: Record<LwStat, string> = { fp: 'fp', ss: 'ss', ss_r1: 'ss', td: 'td', ft: 'ft', ctrl: 'ctrl', kd: 'kd' };
+const lwLsNum = (k: string): number => { try { return Number(localStorage.getItem(k)) || 0; } catch { return 0; } };
+const lwLsSet = (k: string, v: number): void => { try { localStorage.setItem(k, String(v)); } catch { /* a per-device nicety */ } };
+const lwEsc = (s: string): string => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+function lwAgo(at: number): string {
+  const m = Math.max(0, Math.round((Date.now() - at) / 60000));
+  return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+}
+
+async function loadLineWatch(): Promise<boolean> {
+  let raw: unknown = null;
+  try { raw = (await storageGet<Record<string, unknown>>([LINE_WATCH_KEY]))[LINE_WATCH_KEY] ?? null; } catch { return false; }
+  const next = isLineWatchState(raw) ? raw : null;
+  const sig = next ? `${next.card}|${next.at}|${next.events.length}` : '';
+  if (sig === _lineWatchSig) return false;
+  _lineWatchSig = sig;
+  _lineWatch = next;
+  _lwBoardKeys = null;
+  renderLineWatch();
+  if (allFighters.length) { renderFighters(); toastNewLineWatch(); }
+  queueDuePaint();
+  return true;
+}
+
+/** Board fighter key (normalizeName, lowercased) → the Line Watch key for him. */
+function lwKeyFor(name: string): string | null {
+  const st = _lineWatch;
+  if (!st) return null;
+  const sig = `${_lineWatchSig}|${allFighters.length}|${allFighters[0]?.name || ''}`;
+  if (!_lwBoardKeys || _lwBoardKeys.sig !== sig) {
+    const map = new Map<string, string>();
+    const watched = [...new Set(Object.values(st.keys).map(k => k.f))];
+    const set = new Set(watched);
+    for (const bf of allFighters) {
+      const bk = fnNormName(bf.name);
+      if (set.has(bk)) { map.set(bk, bk); continue; }
+      const fits = watched.filter(w => lwSameFighter(w, bk));
+      if (fits.length === 1) map.set(bk, fits[0]);
+    }
+    _lwBoardKeys = { sig, map };
+  }
+  return _lwBoardKeys.map.get(fnNormName(name)) ?? null;
+}
+function lwBoardFighter(f: string): AnalyzerFighter | null {
+  return allFighters.find(bf => lwKeyFor(bf.name) === f) || null;
+}
+/** The watch belongs to the card on the board (an old card's state waits for the next pass). */
+function lineWatchOnThisCard(): boolean {
+  const st = _lineWatch;
+  if (!st) return false;
+  if (!allFighters.length) return true;
+  const watched = new Set(Object.values(st.keys).map(k => k.f));
+  let hit = 0;
+  for (const bf of allFighters) if (lwKeyFor(bf.name)) hit++;
+  return hit >= Math.min(3, watched.size);
+}
+
+type LwNote = { text: string; tone: 'good' | 'bad' | 'warn' | 'info' };
+/** What the alert means for a leg you hold on that fighter and stat. */
+function lwHeldNote(e: LwEvent, bf: AnalyzerFighter | null): LwNote | null {
+  const key = bf ? fnNormName(bf.name) : e.f;
+  if (!e.s) {
+    // A fight that's off takes every leg in it down, his and his opponent's.
+    const heldOn = (k: string): string[] => (['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd'] as LwStat[]).flatMap(s => {
+      const h = _heldByFighterStat.get(`${k}|${s}`);
+      if (!h) return [];
+      return (['over', 'under'] as const).filter(d => h[d].n > 0).map(d => `${LW_STAT_LABEL[s]} ${d.toUpperCase()}${h[d].best != null ? ` ${h[d].best}` : ''}`);
+    });
+    const ob = lwBoardFighter(fnNormName(e.opp)) || allFighters.find(x => lwSameFighter(fnNormName(x.name), fnNormName(e.opp))) || null;
+    const his = heldOn(key);
+    const opp = heldOn(ob ? fnNormName(ob.name) : fnNormName(e.opp));
+    if (!his.length && !opp.length) return null;
+    const parts = [
+      his.length ? `${his.join(', ')} on him` : '',
+      opp.length ? `${prettyName(ob?.name || e.opp)} ${opp.join(', ')}` : '',
+    ].filter(Boolean);
+    return { text: `Your bets in this fight: ${parts.join('; ')}`, tone: 'bad' };
+  }
+  const h = _heldByFighterStat.get(`${key}|${e.s}`);
+  if (!h || !(h.over.n + h.under.n)) return null;
+  const both = h.over.n > 0 && h.under.n > 0;
+  const side: 'over' | 'under' = h.over.n > 0 ? 'over' : 'under';
+  const hs = h[side];
+  const stat = LW_STAT_LABEL[e.s];
+  const held = both ? `${stat} both sides` : `${stat} ${side.toUpperCase()}${hs.best != null ? ` ${hs.best}` : ''}`;
+  const onBook = !both && e.b ? hs.books.has(LW_TO_SRC[e.b]) : false;
+  switch (e.kind) {
+    case 'pulled': return { text: `You hold ${held}${onBook ? ` on ${LW_BOOK_LABEL[e.b!]}` : ''}`, tone: 'warn' };
+    case 'back': return { text: `You hold ${held}`, tone: 'info' };
+    case 'flip':
+    case 'steam':
+      if (both) return { text: `You hold ${held}`, tone: 'info' };
+      return e.side === side
+        ? { text: `Money's on your side (you hold ${held})`, tone: 'good' }
+        : { text: `Money's against you (you hold ${held})`, tone: 'bad' };
+    case 'move': {
+      if (both || hs.best == null || e.to == null) return { text: `You hold ${held}`, tone: 'info' };
+      const gap = Math.round(Math.abs(e.to - hs.best) * 10) / 10;
+      if (gap === 0) return { text: `You hold ${held}, the number it moved to`, tone: 'info' };
+      const better = side === 'over' ? hs.best < e.to : hs.best > e.to;
+      return better
+        ? { text: `Your ${held} beats this number by ${gap}`, tone: 'good' }
+        : { text: `Your ${held} is ${gap} worse than this number`, tone: 'bad' };
+    }
+  }
+  return null;
+}
+/** The model's side on that stat against the alert. */
+function lwLeanNote(e: LwEvent, bf: AnalyzerFighter | null): string | null {
+  if (!bf || !e.s) return null;
+  const l = leanForStat(bf, e.s);
+  const dir = l && (l.lean === 'over' || l.lean === 'under') ? l.lean : null;
+  if (!dir) return null;
+  const D = dir.toUpperCase();
+  if (e.kind === 'flip' || e.kind === 'steam') return e.side === dir ? `With the model's ${D} lean` : `Against the model's ${D} lean`;
+  if (e.kind === 'move' && e.from != null && e.to != null) {
+    const rose = e.to > e.from;
+    return (rose === (dir === 'under')) ? `Better number for the model's ${D}` : `Worse number for the model's ${D}`;
+  }
+  return null;
+}
+
+/** Same-fetch pulls of one fighter on one book read as one row. */
+function lwRows(events: LwEvent[]): LwEvent[][] {
+  const rows: LwEvent[][] = [];
+  for (const e of events) {
+    const prev = rows[rows.length - 1];
+    if (prev && e.kind === 'pulled' && prev[0].kind === 'pulled' && prev[0].at === e.at && prev[0].f === e.f && prev[0].b === e.b) prev.push(e);
+    else rows.push([e]);
+  }
+  return rows;
+}
+
+function lwRowHtml(group: LwEvent[], newSince: number): string {
+  const e = group[0];
+  const bf = lwBoardFighter(e.f);
+  const who = prettyName(bf?.name || e.name);
+  const book = e.b ? `<b class="lw-book">${LW_BOOK_LABEL[e.b]}</b>` : '';
+  const stat = e.s ? LW_STAT_LABEL[e.s] : '';
+  let what = '';
+  switch (e.kind) {
+    case 'pulled': what = `${book} took down ${group.map(g => `${LW_STAT_LABEL[g.s!]} ${g.from ?? ''}`.trim()).join(' · ')}`; break;
+    case 'back': what = `${book} ${stat} back up at <b>${e.to}</b>${e.from != null && e.from !== e.to ? ` (was ${e.from})` : ''}${e.awayMin != null ? ` · down ${e.awayMin < 90 ? `${e.awayMin}m` : `${Math.round(e.awayMin / 60)}h`}` : ''}`; break;
+    case 'scratch': what = `Every book pulled his lines (${(e.books || []).map(b => LW_BOOK_LABEL[b]).join(', ')}). Check the fight is still on.`; break;
+    case 'flip':
+    case 'steam': {
+      const other = e.side === 'over' ? 'UNDER' : 'OVER';
+      const otherPx = e.opxFrom != null && e.opxTo != null && e.opxFrom !== e.opxTo ? ` · ${other} ${fmtPrice(e.b, e.opxFrom)} → ${fmtPrice(e.b, e.opxTo)}` : '';
+      what = `${book} ${stat} ${e.to} · money on the <b>${(e.side || '').toUpperCase()}</b>${e.pxFrom != null || e.pxTo != null ? ` ${fmtPrice(e.b, e.pxFrom)} → <b>${fmtPrice(e.b, e.pxTo)}</b>` : ''}${otherPx}`;
+      break;
+    }
+    case 'move': {
+      const d = e.from != null && e.to != null ? Math.round((e.to - e.from) * 10) / 10 : null;
+      what = `${book} ${stat} ${e.from} → <b>${e.to}</b>${d != null ? ` <span class="lw-d ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>` : ''}${e.open != null && e.open !== e.from ? ` · opened ${e.open}` : ''}${e.books?.length ? ` · ${e.books.map(b => LW_BOOK_LABEL[b]).join(', ')} moved the same way` : ''}`;
+      break;
+    }
+  }
+  const held = lwHeldNote(e, bf);
+  const lean = lwLeanNote(e, bf);
+  const notes = [
+    held ? `<span class="lw-note lw-n-${held.tone}">${lwEsc(held.text)}</span>` : '',
+    lean ? `<span class="lw-note lw-n-lean">${lwEsc(lean)}</span>` : '',
+  ].join('');
+  const isNew = e.at > newSince;
+  const clock = new Date(e.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const tip = group.map(describeLineWatchEvent).join('\n');
+  return `<div class="lw-row lw-k-${e.kind}${isNew ? ' lw-new' : ''}${held ? ` lw-held lw-h-${held.tone}` : ''}" data-lwn="${lwEsc(bf?.name || '')}" data-lwt="${e.s ? LW_TAB[e.s] : ''}" title="${lwEsc(tip)}">
+    <div class="lw-top"><span class="lw-tag">${LW_TAG[e.kind]}</span><span class="lw-who"><b>${lwEsc(who)}</b><i>vs ${lwEsc(prettyName(e.opp))}</i></span><span class="lw-when" title="${lwEsc(clock)}">${isNew ? '<em>NEW</em> ' : ''}${lwAgo(e.at)}</span></div>
+    <div class="lw-what">${what}</div>${notes ? `<div class="lw-notes">${notes}</div>` : ''}
+  </div>`;
+}
+
+function renderLineWatch(): void {
+  const box = document.getElementById('lineWatch');
+  const body = document.getElementById('lineWatchBody');
+  const mini = document.getElementById('lineWatchMini');
+  if (!box || !body) return;
+  const st = _lineWatch;
+  if (!st || !lineWatchOnThisCard()) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const newSince = _lwNewSince ?? lwLsNum(LW_SEEN_LS);
+  const events = [...st.events].reverse();
+  const down = Object.values(st.keys).filter(k => k.gone).length;
+  const lines = Object.values(st.keys).filter(k => !k.gone).length;
+  const books = [...new Set(Object.values(st.keys).map(k => k.b))].map(b => LW_BOOK_LABEL[b]).join(' ');
+  if (mini) mini.textContent = `${events.length ? `${events.length} alert${events.length === 1 ? '' : 's'}` : 'quiet'} · ${down} line${down === 1 ? '' : 's'} down now · checked ${lwAgo(st.at)}`;
+  const rows = lwRows(events);
+  const cap = _lwShowAll ? rows.length : 25;
+  const thin = st.thin.length ? `<div class="lw-foot">Last check skipped ${st.thin.map(t => { const [b, s] = t.split('|'); return `${LW_BOOK_LABEL[b as LwBook] || b}${s === '*' ? '' : ` ${LW_STAT_LABEL[s as LwStat] || s}`}`; }).join(', ')}: the feed came back half empty, so nothing in it counted as pulled.</div>` : '';
+  // 612 — on the phone, while alerts are off, the panel offers them.
+  const pushAsk = _lwPushState === 'off' || _lwPushState === 'home'
+    ? `<button type="button" class="lw-push">🔔 Get alerts on your bets on this phone</button>`
+    : '';
+  body.innerHTML = pushAsk + (rows.length
+    ? rows.slice(0, cap).map(g => lwRowHtml(g, newSince)).join('')
+      + (rows.length > cap ? `<button type="button" class="lw-more">SHOW ALL ${rows.length}</button>` : '')
+      + thin
+    : `<div class="lw-empty">Watching ${lines} lines on ${books || 'the books'} since ${new Date(st.startedAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. Nothing pulled, flipped or moved far yet. It checks with every line fetch: every 4 hours early in fight week, every 30 minutes on fight day, until 10 minutes before the first fight.</div>${thin}`);
+  queueStatusPaint();
+}
+
+/** Unseen alerts worth a What's due row: a scratch, or one that touches a leg you hold. */
+function lineWatchDue(): { text: string } | null {
+  const st = _lineWatch;
+  if (!st || !lineWatchOnThisCard()) return null;
+  const seen = lwLsNum(LW_SEEN_LS);
+  const hot = st.events.filter(e => {
+    if (e.at <= seen || e.kind === 'back') return false;
+    if (e.kind === 'scratch') return true;
+    const tone = lwHeldNote(e, lwBoardFighter(e.f))?.tone;
+    return tone === 'bad' || tone === 'warn';
+  });
+  if (!hot.length) return null;
+  const top = hot[hot.length - 1];
+  return { text: `Line Watch: ${describeLineWatchEvent(top)}${hot.length > 1 ? ` (+${hot.length - 1} more on your bets)` : ''}` };
+}
+
+function lineWatchChip(): { v: string; tone: string } {
+  const st = _lineWatch;
+  if (!st) return { v: '', tone: '' };
+  const seen = lwLsNum(LW_SEEN_LS);
+  const fresh = st.events.filter(e => e.at > seen).length;
+  const down = Object.values(st.keys).filter(k => k.gone).length;
+  const v = fresh ? `${fresh} new · ${down} down` : st.events.length ? `${st.events.length} alert${st.events.length === 1 ? '' : 's'} · ${down} down` : 'quiet';
+  return { v, tone: lineWatchDue() ? 'err' : '' };
+}
+
+/** Opening the pane marks everything seen; rows keep NEW until it closes. */
+function lineWatchPaneOpened(open: boolean): void {
+  const st = _lineWatch;
+  if (open) {
+    _lwNewSince = lwLsNum(LW_SEEN_LS);
+    const last = st?.events.length ? st.events[st.events.length - 1].at : 0;
+    if (last > _lwNewSince) lwLsSet(LW_SEEN_LS, last);
+  } else {
+    _lwNewSince = null;
+  }
+  renderLineWatch();
+  queueDuePaint();
+}
+
+function toastNewLineWatch(): void {
+  const st = _lineWatch;
+  if (!st || !st.events.length || !lineWatchOnThisCard()) return;
+  const last = lwLsNum(LW_TOAST_LS);
+  const fresh = st.events.filter(e => e.at > last);
+  if (!fresh.length) return;
+  lwLsSet(LW_TOAST_LS, fresh[fresh.length - 1].at);
+  const recent = fresh.filter(e => Date.now() - e.at < 24 * 3600e3);
+  if (!recent.length) return;
+  // Bad news on a bet you hold first, then good news on one, then by kind.
+  const rank = (e: LwEvent): number => {
+    const tone = lwHeldNote(e, lwBoardFighter(e.f))?.tone;
+    return (tone === 'bad' || tone === 'warn' ? 20 : tone === 'good' ? 10 : 0) + ({ scratch: 8, pulled: 6, flip: 5, steam: 4, move: 3, back: 1 } as Record<LwEvent['kind'], number>)[e.kind];
+  };
+  const top = [...recent].sort((a, b) => rank(b) - rank(a) || b.at - a.at)[0];
+  const held = lwHeldNote(top, lwBoardFighter(top.f));
+  showToast(`📡 Line Watch: ${describeLineWatchEvent(top)}${held && held.tone !== 'info' ? ` · ${held.text}` : ''}${recent.length > 1 ? ` · +${recent.length - 1} more in Line Watch` : ''}`, 8000);
+}
+
+/** The fighter card's Line Watch chips: lines down now, and the latest price alert. */
+function lineWatchChipsHtml(f: AnalyzerFighter): string {
+  const st = _lineWatch;
+  if (!st) return '';
+  const key = lwKeyFor(f.name);
+  if (!key) return '';
+  const mine = Object.values(st.keys).filter(k => k.f === key);
+  const gone = mine.filter(k => k.gone);
+  const chips: string[] = [];
+  const now = Date.now();
+  const latest = (pred: (e: LwEvent) => boolean): LwEvent | undefined => { for (let i = st.events.length - 1; i >= 0; i--) if (pred(st.events[i])) return st.events[i]; return undefined; };
+  if (mine.length && gone.length === mine.length) {
+    const sc = latest(e => e.f === key && e.kind === 'scratch');
+    chips.push(`<span class="lw-chip lw-k-scratch" title="${lwEsc(sc ? describeLineWatchEvent(sc) : 'Every book has pulled his lines')}">⚠ ALL LINES PULLED</span>`);
+  } else if (gone.length) {
+    const byBook = new Map<LwBook, string[]>();
+    for (const k of gone) { const l = byBook.get(k.b) || []; l.push(`${LW_STAT_LABEL[k.s]}`); byBook.set(k.b, l); }
+    const label = [...byBook].map(([b, ss]) => `${LW_BOOK_LABEL[b]} ${ss.join('·')}`).join(' / ');
+    const tip = gone.map(k => `${LW_BOOK_LABEL[k.b]} pulled ${LW_STAT_LABEL[k.s]} ${k.line} (${lwAgo(k.gone)})`).join('\n');
+    chips.push(`<span class="lw-chip lw-k-pulled" title="${lwEsc(tip)}">⊘ PULLED ${lwEsc(label)}</span>`);
+  }
+  const px = latest(e => e.f === key && (e.kind === 'flip' || e.kind === 'steam') && now - e.at < 24 * 3600e3);
+  if (px && px.b && px.s) {
+    chips.push(`<span class="lw-chip lw-k-${px.kind}" title="${lwEsc(describeLineWatchEvent(px))} · ${lwAgo(px.at)}">${px.kind === 'flip' ? '⇄' : '🔥'} ${LW_BOOK_LABEL[px.b]} ${LW_STAT_LABEL[px.s]} ${(px.side || '').toUpperCase()} ${lwEsc(fmtPrice(px.b, px.pxTo))}</span>`);
+  }
+  const back = latest(e => e.f === key && e.kind === 'back' && now - e.at < 6 * 3600e3);
+  if (back && back.b && back.s && !gone.some(k => k.b === back.b && k.s === back.s)) {
+    chips.push(`<span class="lw-chip lw-k-back" title="${lwEsc(describeLineWatchEvent(back))} · ${lwAgo(back.at)}">↩ ${LW_BOOK_LABEL[back.b]} ${LW_STAT_LABEL[back.s]} BACK ${back.to}</span>`);
+  }
+  return chips.length ? `<div class="lw-chips">${chips.join('')}</div>` : '';
+}
+
+function bindLineWatch(): void {
+  const box = document.getElementById('lineWatch');
+  if (!box || box.dataset['bound']) return;
+  box.dataset['bound'] = '1';
+  box.addEventListener('click', (ev) => {
+    const t = ev.target as HTMLElement;
+    if (t.closest('.lw-more')) { _lwShowAll = true; renderLineWatch(); return; }
+    if (t.closest('.lw-push')) { openStatusPane(null); phoneHooks()?.openAlerts?.(); return; }
+    const row = t.closest<HTMLElement>('.lw-row');
+    const name = row?.dataset['lwn'];
+    if (name) { openStatusPane(null); openFightOnTab(name, row?.dataset['lwt'] || ''); }
+  });
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged && !document.documentElement.classList.contains('is-phone-web')) {
+    chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => {
+      if (area === 'local' && LINE_WATCH_KEY in changes) void loadLineWatch();
+    });
+  }
+  void loadLineWatch();
+  // 612 — the phone's alert sign-up: read now, and again when the sheet changes it.
+  const ph = phoneHooks();
+  if (ph) { ph.alertsChanged = refreshPushState; refreshPushState(); }
+  // 612 — a tapped notification opens its screen: #line-watch or #fight-night.
+  const openFromHash = (): void => {
+    const h = location.hash;
+    if (h !== '#line-watch' && h !== '#fight-night') return;
+    void _firstDataLoad.then(() => {
+      if (h === '#line-watch') { if (_statusOpen !== 'watch') openStatusPane('watch'); window.scrollTo({ top: 0 }); }
+      else void openFightNight();
+      try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the hash just stays */ }
+    });
+  };
+  window.addEventListener('hashchange', openFromHash);
+  openFromHash();
+}
+
+// ── GLOW-UP 611 · "Same fighter?" on the stray card ──────────────────────────
+// The name-join guard (GLOW-UP 444) already finds a board name that UFCStats
+// spells differently, but it said so only under ⋯ More > Name fixes and in the
+// Ready check. Underdog's "Ana Talita De Oliviera Alencar" sat on the board as a
+// second card all evening that way. Now the stray card asks, with the same
+// one-tap fix (saveNameFix) and a ✕ for two different people.
+const SF_DISMISS_LS = 'same_fighter_dismissed_v1';
+let _nameSplitPrompts = new Map<string, string>(); // board key → the card's spelling
+let _nameSplitSig = '';
+function sfDismissed(): Set<string> {
+  try { const v = JSON.parse(localStorage.getItem(SF_DISMISS_LS) || '[]'); return new Set(Array.isArray(v) ? v.map(String) : []); } catch { return new Set(); }
+}
+async function refreshNameSplitPrompts(): Promise<void> {
+  let hits: NameJoinHit[] = [];
+  try { hits = await nameJoinHits(); } catch { return; }
+  const next = new Map<string, string>();
+  for (const h of hits) if (h.kind === 'ufcstats') next.set(h.fighter.toLowerCase(), h.other);
+  const sig = [...next].map(([a, b]) => `${a}>${b}`).sort().join('|');
+  if (sig === _nameSplitSig) return;
+  _nameSplitSig = sig;
+  _nameSplitPrompts = next;
+  if (allFighters.length) renderFighters();
+}
+function sameFighterPromptHtml(f: AnalyzerFighter): string {
+  if (!_nameSplitPrompts.size) return '';
+  const key = (normalizeName(f.name) || f.name).toLowerCase();
+  const to = _nameSplitPrompts.get(key);
+  if (!to) return '';
+  const from = normalizeName(f.name) || f.name;
+  if (sfDismissed().has(`${from.toLowerCase()}>${to.toLowerCase()}`)) return '';
+  return `<div class="sf-prompt" title="UFCStats has ${lwEsc(prettyName(to))} on this card and no ${lwEsc(prettyName(from))}. If they're one person, the fix joins this card's lines to ${lwEsc(prettyName(to))} and grades the bets under that name. Saved fixes reach the phone and the laptop.">
+    <span class="sf-q">Same fighter as <b>${lwEsc(prettyName(to))}</b>?</span>
+    <button type="button" class="sf-yes" data-from="${lwEsc(from)}" data-to="${lwEsc(to)}">✓ SAME FIGHTER</button>
+    <button type="button" class="sf-no" data-from="${lwEsc(from)}" data-to="${lwEsc(to)}" aria-label="Not the same fighter" title="Different people: stop asking on this device">✕</button>
+  </div>`;
+}
+function bindSameFighterPrompts(): void {
+  document.addEventListener('click', (ev) => {
+    const b = (ev.target as HTMLElement).closest<HTMLElement>('.sf-yes, .sf-no');
+    if (!b) return;
+    ev.stopPropagation();
+    const from = b.dataset['from'] || '', to = b.dataset['to'] || '';
+    if (b.classList.contains('sf-no')) {
+      const d = sfDismissed();
+      d.add(`${from.toLowerCase()}>${to.toLowerCase()}`);
+      try { localStorage.setItem(SF_DISMISS_LS, JSON.stringify([...d])); } catch { /* per device */ }
+      renderFighters();
+      return;
+    }
+    b.setAttribute('disabled', '');
+    void saveNameFix(from, to).then((err) => {
+      if (err) { showToast(err); b.removeAttribute('disabled'); return; }
+      showToast(`✓ ${prettyName(from)} now counts as ${prettyName(to)}. Merging the cards…`);
+      _nameSplitSig = '';
+      requestDataReload();
+    });
+  }, true);
+}
 
 function renderMyPositions(): void {
   const container = document.getElementById('myPositions');
@@ -39473,6 +41161,7 @@ function renderMyPositions(): void {
 
 function renderLineMovementSummary(): void {
   renderMyPositions();
+  renderLineWatch(); // 611: reads the held-leg join renderMyPositions just filled
   const container = document.getElementById('lineMovementSummary');
   const body = document.getElementById('movementSummaryBody');
   const timeEl = document.getElementById('movementSummaryTime');
@@ -40575,7 +42264,7 @@ function exportToCSV(): void {
       const kellyBetSize = el.kellyBetSize != null ? el.kellyBetSize.toFixed(2) : '';
       const evDetail = computeDetailedEV(f, el);
       const evStr = evDetail != null ? `${evDetail.ev}%` : '';
-      const evSource = evDetail != null ? (evDetail.isAssumedVig ? 'assumed-110' : 'actual') : '';
+      const evSource = evDetail != null ? evDetail.priceKind : '';
       const vigStr = evDetail?.vig != null ? `${evDetail.vig}%` : '';
       const fairValue = el.fairValue != null ? el.fairValue.toFixed(1) : '';
       const fairValueEdge = el.fairValueEdge != null ? el.fairValueEdge.toFixed(1) : '';
@@ -41651,8 +43340,11 @@ async function cardWeekStepRun(id: CardWeekStep, fin: CardWeekCard, next: CardWe
   const short = cardWeekShort(fin);
   if (id === 'backup') {
     const n = await downloadStorageBackup();
+    // 594: and the card night's page copies, for the cloud to replay.
+    let cap = '';
+    try { const p = await downloadCardCapture(); if (p) cap = `, ${p} card-night pages to captures`; } catch { /* the backup is what matters */ }
     // 556j: then the old ones go, unless the tidy switch is off.
-    return { ok: true, note: `Saved ${n} keys to Downloads${await cardWeekTidy()}` };
+    return { ok: true, note: `Saved ${n} keys to Downloads${cap}${await cardWeekTidy()}` };
   }
   if (id === 'settle') {
     type SettleRes = { ok: boolean; settled: number; errors: string[]; stuck?: number; busy?: true };
@@ -41768,7 +43460,7 @@ function runCardWeek(): void {
   };
   _cardWeekRun = go()
     .catch(err => { _cw.msg = `Card week stopped: ${err instanceof Error ? err.message : String(err)}`; })
-    .finally(() => { _cardWeekRun = null; paintCardWeek(); if (currentView === 'archive') { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); } });
+    .finally(() => { _cardWeekRun = null; paintCardWeek(); if (isArchiveView()) { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); } });
   paintCardWeek();
 }
 
@@ -41900,12 +43592,348 @@ function bindCardWeekAuto(): void {
   }
 }
 
+// ── GLOW-UP 615 · BREAKDOWNS ─────────────────────────────────────────────────
+// YouTube breakdowns of the card (services/breakdowns.ts): he pastes links here
+// or on the phone, the laptop saves each video's transcript beside the project,
+// Claude writes notes per fight, and they show up three ways: a 🎙 chip on the
+// fighter's card, a mark on the Best Picks row when the analysts lean the same
+// way or the other way, and this window. Display only: nothing here moves a lean.
+let _bdNotes: BdNotesStore = {};
+let _bdLinks: BdLinks = {};
+let _bdStatus: BdStatuses = {};
+let _bdCard: BdCard | null = null;
+let _bdSig = '';
+let _bdFocus = '';
+let _bdFocusShown = false;
+// 616 — the card's breakdown leans: locked ones once the line refresh stops, else live at today's lines.
+let _bdLeanStore: BdLeanStore = {};
+let _bdLeans: BdLean[] = [];
+let _bdLeansLocked: number | null = null;
+const bdEsc = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const bdSurname = (n: string | null | undefined): string => prettyName(String(n || '')).trim().split(/\s+/).slice(-1)[0] || '';
+const bdDoc = (): BdNotes | null => (_bdCard ? _bdNotes[_bdCard.key] || null : null);
+
+async function loadBreakdowns(): Promise<boolean> {
+  let raw: Record<string, unknown> = {};
+  try { raw = await storageGet<Record<string, unknown>>([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, BD_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']); } catch { return false; }
+  const card = bdCardOf(raw['upcoming_ufc_card']);
+  const notes = (raw[BD_NOTES_KEY] && typeof raw[BD_NOTES_KEY] === 'object' ? raw[BD_NOTES_KEY] : {}) as BdNotesStore;
+  // 616: the leans, locked or at the lines posted now.
+  const leanStore = (raw[BD_LEANS_KEY] && typeof raw[BD_LEANS_KEY] === 'object' ? raw[BD_LEANS_KEY] : {}) as BdLeanStore;
+  const locked = card ? leanStore[card.key] : undefined;
+  const doc = card ? notes[card.key] : undefined;
+  const leans = locked?.lockedAt ? locked.leans : bdLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
+  const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], leans, Object.keys(leanStore).length]);
+  if (sig === _bdSig) return false;
+  const notesChanged = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), leans]) !== JSON.stringify([_bdCard?.key, Object.values(_bdNotes).map(n => n.at), _bdLeans]);
+  _bdLeanStore = leanStore;
+  _bdLeans = leans;
+  _bdLeansLocked = locked?.lockedAt ?? null;
+  _bdSig = sig;
+  _bdCard = card;
+  _bdNotes = notes;
+  _bdLinks = (raw[BD_LINKS_KEY] && typeof raw[BD_LINKS_KEY] === 'object' ? raw[BD_LINKS_KEY] : {}) as BdLinks;
+  _bdStatus = (raw[BD_STATUS_KEY] && typeof raw[BD_STATUS_KEY] === 'object' ? raw[BD_STATUS_KEY] : {}) as BdStatuses;
+  // The board's chips and the Best Picks marks follow the notes; the window follows everything.
+  if (notesChanged && allFighters.length) renderFighters();
+  if (!document.getElementById('breakdownsModal')?.classList.contains('is-hidden')) paintBreakdowns();
+  return true;
+}
+
+const bdArrow = (s: BdSignal): string => (s.dir === 'over' ? '▲' : s.dir === 'under' ? '▼' : '⇅');
+/** The fighter card's 🎙 chip: who the breakdowns pick in his fight, and his stat signals. */
+function breakdownChipHtml(f: AnalyzerFighter): string {
+  const doc = bdDoc();
+  const fight = bdFightFor(doc, f.name);
+  if (!fight) return '';
+  const of = fight.of ?? fight.picks.length;
+  // Two Santoses in one fight: the surname alone wouldn't say which.
+  const who = (n: string): string => (bdSurname(fight.f1) === bdSurname(fight.f2) ? prettyName(n) : bdSurname(n)).toUpperCase();
+  const pick = fight.status === 'off' ? 'FIGHT OFF'
+    : fight.consensus ? `${fight.agree ?? of}/${of} ${who(fight.consensus)}`
+    : 'SPLIT PICK';
+  // 616: calls two or more breakdowns agree on are leans (gold, with the line); the rest stay small.
+  const leans = bdLeansForFighter(f.name);
+  const leanKeys = new Set(leans.map(l => `${l.fighter ? fnNormName(l.fighter) : 'fight'}|${l.stat}`));
+  const leanHtml = leans.map(l => bdLeanChipHtml(l, f.name)).join('');
+  const mine = bdSignalsFor(doc, f.name).filter(s => s.fighter != null && !leanKeys.has(`${fnNormName(s.fighter)}|${s.stat}`)).slice(0, 3)
+    .map(s => `<i class="bd-sig bd-${s.dir}">${BD_STAT_LABEL[s.stat]} ${bdArrow(s)}${s.dir !== 'split' && s.of > 1 ? `<sub>${s.n}/${s.of}</sub>` : ''}</i>`).join('');
+  const tip = `${doc?.sources.length || 0} breakdown${doc?.sources.length === 1 ? '' : 's'}: ${fight.picks.map(p => `${p.src.toUpperCase()} ${p.pick || 'no pick'}${p.method ? ` (${p.method})` : ''}`).join(' · ')}. Open the notes for this fight.`;
+  const tone = fight.status === 'off' ? 'off' : fight.consensus ? (bdSurname(fight.consensus) && fnNormName(fight.consensus) === fnNormName(f.name) ? 'mine' : 'theirs') : 'split';
+  return `<div class="bd-chips"><button type="button" class="bd-chip bd-${tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🎙 ${bdEsc(pick)}</button>${leanHtml}${mine}</div>`;
+}
+
+/** 616: the card's leans on this fighter, his winner lean, and his fight's time. */
+function bdLeansForFighter(name: string): BdLean[] {
+  const key = fnNormName(name);
+  const sameName = (n: string | null): boolean => !!n && (fnNormName(n) === key || lwSameFighter(fnNormName(n), key));
+  return _bdLeans.filter(l => l.fighter ? sameName(l.fighter) : sameName(l.f1) || sameName(l.f2));
+}
+const bdLeanBet = (l: BdLean): string => l.stat === 'ml'
+  ? `WIN${l.odds != null ? ` ${l.odds > 0 ? '+' : '−'}${Math.abs(l.odds)}` : ''}`
+  : `${BD_STAT_LABEL[l.stat]} ${l.dir === 'over' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}`;
+const bdLeanResult = (l: BdLean): string => l.result === 'hit' ? '✓' : l.result === 'miss' ? '✗' : l.result === 'void' ? '–' : '';
+function bdLeanChipHtml(l: BdLean, name: string): string {
+  const res = bdLeanResult(l);
+  const tip = `Breakdown lean: ${l.n} of ${l.of} breakdowns ${l.stat === 'ml' ? `pick ${l.fighter} to win` : `lean ${l.dir.toUpperCase()}${l.fighter ? ` on ${l.fighter}` : ' on the fight time'}`}${l.line != null ? ` (${l.book} ${l.line})` : ''}${l.why ? `: ${l.why}` : ''}.${l.model ? ` The model reads ${l.model.lean.toUpperCase()} (${l.model.conf}%).` : ''} Tracked for the breakdown record; it doesn't change the model.`;
+  return `<button type="button" class="bd-lean bd-lr-${l.result || 'open'}" data-bd-open="${bdEsc(name)}" title="${bdEsc(tip)}">🎙 LEAN ${bdEsc(bdLeanBet(l))}${res ? ` <b>${res}</b>` : ''}</button>`;
+}
+
+/** 616: the window's leans list and the record across cards. */
+function bdLeansHtml(): string {
+  const leans = _bdLeans;
+  const rec = bdLeanRecord(_bdLeanStore);
+  const pct = (h: number, m: number): string => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
+  const wl = (x: [number, number]): string => `${x[0]}–${x[1]}${pct(x[0], x[1])}`;
+  const graded = leans.filter(l => l.result === 'hit' || l.result === 'miss');
+  const hits = graded.filter(l => l.result === 'hit').length;
+  const state = !leans.length ? '' : graded.length ? `This card: ${hits}–${graded.length - hits}` : _bdLeansLocked
+    ? `Locked ${new Date(_bdLeansLocked).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })} at these lines`
+    : 'At the lines posted now. They lock when the line refresh stops before the first fight.';
+  const rows = leans.map(l => {
+    const who = l.fighter ? prettyName(l.fighter) : `${bdSurname(l.f1)} vs ${bdSurname(l.f2)}`;
+    const model = l.stat !== 'ml' && l.model
+      ? `<span class="bd-lm ${l.model.lean === l.dir ? 'agree' : 'against'}">model ${l.model.lean === l.dir ? 'agrees' : l.model.lean.toUpperCase()} ${l.model.conf}%</span>` : '<span class="bd-lm"></span>';
+    const res = l.result === 'hit' || l.result === 'miss' ? `<span class="bd-lr ${l.result}">${bdLeanResult(l)}${l.actual != null && l.stat !== 'ml' ? ` ${Math.round(l.actual * 10) / 10}` : ''}</span>`
+      : l.result === 'void' ? '<span class="bd-lr void">no result</span>' : '';
+    return `<li class="bd-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span><span class="bd-ln">${l.n}/${l.of}</span>${model}${res}</li>`;
+  }).join('');
+  const total = rec.hits + rec.misses;
+  const by = Object.entries(rec.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
+  const record = total
+    ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${pct(rec.hits, rec.misses)}</b> · every source agreeing ${wl(rec.unanimous)} · model agreed ${wl(rec.modelAgree)} · model read it the other way ${wl(rec.modelAgainst)}${by ? ` · ${by}` : ''}</p>`
+    : '<p class="bd-rec">No graded leans yet. The record starts after this card.</p>';
+  // The record sits under the heading: it's the point of the list, and a card can carry 25+ leans.
+  return `<section class="bd-leans"><div class="bd-lh"><span>🎙 BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}</section>`;
+}
+
+/** A Best Picks row's mark: the breakdowns lean the same way (or the other way) on this pick. */
+function bdPickChipHtml(f: AnalyzerFighter, src: string, dir: string): string {
+  if (dir !== 'over' && dir !== 'under') return '';
+  const v = bdPickVerdict(bdDoc(), f.name, src, dir);
+  if (!v) return '';
+  // 617: two or more agreeing is a breakdown lean, so the model and the analysts
+  // agree: the gold mark, and the row counts toward 🎙 BACKED.
+  if (bdBacks(bdDoc(), f.name, src, dir)) {
+    return `<span class="bd-pick bd-backed" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(`Backed: ${v.n} of ${v.of} breakdowns lean ${dir.toUpperCase()} too${v.why ? ` (${v.why})` : ''}, so the model and the analysts agree. ${bdBackedRecordText()} Display only; it doesn't change the pick.`)}">🎙 ✓ ${v.n}/${v.of}</span>`;
+  }
+  const label = v.tone === 'split' ? '🎙 ⇅' : v.tone === 'agree' ? `🎙 ✓${v.of > 1 ? ` ${v.n}/${v.of}` : ''}` : `🎙 ✗${v.of > 1 ? ` ${v.n}/${v.of}` : ''}`;
+  const what = v.tone === 'split' ? 'The breakdowns split on this' : v.tone === 'agree' ? `The breakdowns lean ${dir.toUpperCase()} too` : `The breakdowns lean ${v.signal.dir.toUpperCase()}, against this pick`;
+  return `<span class="bd-pick bd-${v.tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(`${what}${v.of > 1 ? ` (${v.n} of ${v.of} sources)` : ''}${v.why ? `: ${v.why}` : ''}. Display only; it doesn't change the pick.`)}">${label}</span>`;
+}
+
+/** 617: is this side a breakdown lean (2+ agree, none against)? For the BACKED filters. */
+function bdBacked(name: string, stat: string, dir: string): boolean {
+  return (dir === 'over' || dir === 'under') && !!bdBacks(bdDoc(), name, stat, dir);
+}
+/** 617: how breakdown leans the model agreed with have done, for the BACKED tooltips. */
+function bdBackedRecordText(): string {
+  const [h, m] = bdLeanRecord(_bdLeanStore).modelAgree;
+  return h + m ? `So far, breakdown leans the model agreed with went ${h}–${m} (${Math.round((h / (h + m)) * 100)}%).` : 'Their record starts after this card (🎙 Breakdowns).';
+}
+
+function bdStatusLine(id: string): { cls: string; text: string; retry: boolean } {
+  const st = _bdStatus[id];
+  if (!st) return { cls: 'wait', text: fnIsPhone() ? 'Waiting for the laptop to read it' : 'Waiting to be read', retry: false };
+  if (st.state === 'working') return { cls: 'wait', text: 'Reading the captions…', retry: false };
+  if (st.state === 'saved') {
+    const bits = [st.secs ? bdClock(st.secs) : '', st.captions && /auto/i.test(st.captions) ? 'auto-captions' : st.captions ? 'captions' : '', st.chars ? `${Math.round(st.chars / 1000)}k characters` : ''].filter(Boolean);
+    return { cls: 'ok', text: `Transcript saved${bits.length ? ` · ${bits.join(' · ')}` : ''}`, retry: false };
+  }
+  const left = st.tries < BD_MAX_TRIES;
+  return { cls: 'bad', text: `${st.err || 'Couldn’t read it'}${left ? ' · tries again in a while' : ''}`, retry: true };
+}
+
+function bdFightHtml(f: BdFight, srcNames: Record<string, string>): string {
+  const of = f.of ?? f.picks.length;
+  const head = f.status === 'off' ? '<span class="bd-cons off">FIGHT OFF</span>'
+    : f.consensus ? `<span class="bd-cons agree">${f.agree ?? of}/${of} PICK ${bdEsc(prettyName(f.consensus).toUpperCase())}</span>`
+    : `<span class="bd-cons split">SPLIT${of > 1 ? ` · ${of} SOURCES` : ''}</span>`;
+  const picks = f.picks.map(p => `<li><span class="bd-src">${bdEsc(srcNames[p.src] || p.src)}</span><span class="bd-pk">${p.pick ? `<b>${bdEsc(prettyName(p.pick))}</b>` : 'no pick'}${p.method ? ` · ${bdEsc(p.method)}` : ''}${p.note ? ` <i>${bdEsc(p.note)}</i>` : ''}</span>${p.conf ? `<span class="bd-conf bd-c-${p.conf}">${p.conf === 'solid' ? 'confident' : p.conf}</span>` : ''}</li>`).join('');
+  const sigs = f.signals.map(sg => `<li class="bd-s bd-${sg.dir}"><span class="bd-sk">${BD_STAT_LABEL[sg.stat]} ${bdArrow(sg)}</span><span class="bd-sw">${sg.fighter ? `<b>${bdEsc(prettyName(sg.fighter))}</b> ` : ''}${bdEsc(sg.why || '')}${sg.dir !== 'split' ? ` <em class="bd-n${sg.n >= 2 && sg.n === sg.of ? ' all' : ''}">${sg.n}/${sg.of}</em>` : ''}</span></li>`).join('');
+  return `<article class="bd-fight${f.status === 'off' ? ' is-off' : ''}" data-bd-f1="${bdEsc(f.f1)}" data-bd-f2="${bdEsc(f.f2)}">
+    <header class="bd-fh"><span class="bd-names">${bdEsc(prettyName(f.f1))} <small>vs</small> ${bdEsc(prettyName(f.f2))}</span>${head}</header>
+    <ul class="bd-picks">${picks}</ul>
+    ${f.read ? `<p class="bd-read">${bdEsc(f.read)}</p>` : ''}
+    ${sigs ? `<ul class="bd-sigs">${sigs}</ul>` : ''}
+    ${f.line ? `<p class="bd-line">${bdEsc(f.line)}</p>` : ''}
+  </article>`;
+}
+
+function paintBreakdowns(): void {
+  const sub = document.getElementById('bdSub');
+  const linksEl = document.getElementById('bdLinks');
+  const body = document.getElementById('bdBody');
+  if (!sub || !linksEl || !body) return;
+  const card = _bdCard;
+  const doc = bdDoc();
+  sub.textContent = card ? card.event : 'No upcoming card yet';
+  const links = card ? bdLinksFor(_bdLinks, card.key) : [];
+  linksEl.innerHTML = links.length ? `<ul class="bd-links">${links.map(l => {
+    const st = _bdStatus[l.id];
+    const line = bdStatusLine(l.id);
+    const name = st?.title ? `${bdEsc(st.channel || '')}${st.channel ? ' · ' : ''}${bdEsc(st.title)}` : bdEsc(l.url.replace(/^https?:\/\/(www\.)?/, ''));
+    return `<li class="bd-link"><a href="${bdEsc(bdWatchUrl(l.id))}" target="_blank" rel="noopener">${name}</a><span class="bd-st bd-st-${line.cls}">${bdEsc(line.text)}</span>${line.retry ? `<button type="button" class="bd-retry" data-bd-retry="${bdEsc(l.id)}">RETRY</button>` : ''}<button type="button" class="bd-del" data-bd-del="${bdEsc(l.id)}" title="Remove this breakdown from the card" aria-label="Remove">✕</button></li>`;
+  }).join('')}</ul>` : `<p class="bd-empty">${card ? 'No breakdowns for this card yet. Paste a YouTube link above: a full-card breakdown or a fight preview.' : ''}</p>`;
+  const saved = links.filter(l => _bdStatus[l.id]?.state === 'saved');
+  const inNotes = new Set((doc?.sources || []).map(s => s.video ? youtubeId(s.video) : null).filter(Boolean) as string[]);
+  const newer = saved.filter(l => !inNotes.has(l.id));
+  const ask = '<b>summarize the breakdowns</b>';
+  let next = '';
+  if (!doc && saved.length) next = `${saved.length} transcript${saved.length === 1 ? '' : 's'} ready. Next: tell Claude to ${ask}, and the notes appear here, on the fighter cards and in Best Picks.`;
+  else if (doc && newer.length) next = `${newer.length} new breakdown${newer.length === 1 ? '' : 's'} since these notes. Tell Claude to ${ask} again to add ${newer.length === 1 ? 'it' : 'them'}${fnIsPhone() ? ' (if you already did, the new notes reach the phone with the laptop\u2019s next sync, within about 15 minutes)' : ''}.`;
+  const srcNames = Object.fromEntries((doc?.sources || []).map(s => [s.id, s.name]));
+  const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames)).join('') : '';
+  const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.</p>` : '';
+  body.innerHTML = `${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${made}${fights}`;
+  // The fight a chip opened stays marked while the window is open; it scrolls into view once.
+  if (_bdFocus) {
+    const key = fnNormName(_bdFocus);
+    const el = Array.from(body.querySelectorAll<HTMLElement>('.bd-fight')).find(a => fnNormName(a.dataset['bdF1'] || '') === key || fnNormName(a.dataset['bdF2'] || '') === key);
+    if (el) {
+      el.classList.add('bd-focus');
+      if (!_bdFocusShown) { _bdFocusShown = true; requestAnimationFrame(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' })); }
+    }
+  }
+}
+
+async function openBreakdowns(focus = ''): Promise<void> {
+  const modal = document.getElementById('breakdownsModal');
+  if (!modal) return;
+  _bdFocus = focus;
+  _bdFocusShown = false;
+  modal.classList.remove('is-hidden');
+  paintBreakdowns();
+  // The laptop checks for new notes and waiting transcripts right away; the phone
+  // asks for what the laptop last sent (616).
+  if (!fnIsPhone()) void runtimeSendMessage({ type: 'BD_RUN' });
+  else await phoneHooks()?.freshBreakdowns?.().catch(() => false);
+  _bdSig = '';
+  await loadBreakdowns();
+  paintBreakdowns();
+}
+
+/** 618: another try at a link that couldn't be read. The phone asks through the link itself, which syncs to the laptop. */
+async function bdTryAgain(raw: unknown, cardKey: string, id: string): Promise<string> {
+  const next = bdAskAgain(raw, cardKey, id, Date.now());
+  if (!next) return 'That video isn’t on this card anymore.';
+  await storageSet({ [BD_LINKS_KEY]: next });
+  if (!fnIsPhone()) void runtimeSendMessage({ type: 'BD_RUN' });
+  _bdSig = '';
+  await loadBreakdowns();
+  return fnIsPhone() ? 'Trying it again: the laptop reads it on its next sync, within a few minutes if it’s on.' : 'Trying it again now (about a minute).';
+}
+
+async function addBreakdownLink(input: string): Promise<string> {
+  const id = youtubeId(input);
+  if (!id) return 'That doesn’t look like a YouTube link.';
+  const card = _bdCard;
+  if (!card) return 'There’s no upcoming card to file it under yet.';
+  const raw = (await storageGet<Record<string, unknown>>([BD_LINKS_KEY]))[BD_LINKS_KEY];
+  if (bdLinksFor(_bdLinks, card.key).some(l => l.id === id)) {
+    // 618: pasting a link that couldn't be read (say it had no captions yet) tries it again.
+    const st = _bdStatus[id];
+    if (!st || st.state !== 'failed') return st?.state === 'saved' ? 'That video is already on this card.' : 'That video is already on this card, waiting to be read.';
+    return bdTryAgain(raw, card.key, id);
+  }
+  await storageSet({ [BD_LINKS_KEY]: bdAddLink(raw, card.key, { id, url: bdWatchUrl(id), at: Date.now(), by: fnIsPhone() ? 'phone' : 'laptop', event: card.event }) });
+  _bdSig = '';
+  await loadBreakdowns();
+  return fnIsPhone() ? 'Added. The laptop reads it on its next sync, within a few minutes if it’s on.' : 'Added. Reading its captions now (about a minute).';
+}
+
+function bindBreakdowns(): void {
+  const modal = document.getElementById('breakdownsModal');
+  if (!modal) return;
+  const close = (): void => { modal.classList.add('is-hidden'); _bdFocus = ''; };
+  document.getElementById('breakdownsBtn')?.addEventListener('click', () => { void openBreakdowns(); });
+  document.getElementById('bdClose')?.addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  const input = document.getElementById('bdUrl') as HTMLInputElement | null;
+  const msg = document.getElementById('bdMsg');
+  const add = async (): Promise<void> => {
+    if (!input || !input.value.trim()) return;
+    const text = await addBreakdownLink(input.value);
+    if (msg) msg.textContent = text;
+    if (/^Added/.test(text)) input.value = '';
+  };
+  document.getElementById('bdAddBtn')?.addEventListener('click', () => { void add(); });
+  input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void add(); } });
+  modal.addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const del = t.closest<HTMLElement>('[data-bd-del]')?.dataset['bdDel'];
+    if (del && _bdCard) {
+      const raw = (await storageGet<Record<string, unknown>>([BD_LINKS_KEY]))[BD_LINKS_KEY];
+      await storageSet({ [BD_LINKS_KEY]: bdRemoveLink(raw, _bdCard.key, del) });
+      _bdSig = ''; await loadBreakdowns();
+      return;
+    }
+    const retry = t.closest<HTMLElement>('[data-bd-retry]')?.dataset['bdRetry'];
+    if (retry && _bdCard) {
+      if (msg) msg.textContent = 'Trying it again…';
+      const raw = (await storageGet<Record<string, unknown>>([BD_LINKS_KEY]))[BD_LINKS_KEY];
+      const text = await bdTryAgain(raw, _bdCard.key, retry);
+      if (msg) msg.textContent = text;
+    }
+  });
+  // A 🎙 chip on a fighter card or a Best Picks row opens his fight's notes.
+  document.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-bd-open]');
+    if (!el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void openBreakdowns(el.dataset['bdOpen'] || '');
+  }, true);
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged && !fnIsPhone()) {
+    chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => {
+      if (area === 'local' && (BD_NOTES_KEY in changes || BD_LINKS_KEY in changes || BD_STATUS_KEY in changes)) void loadBreakdowns();
+    });
+  }
+  void loadBreakdowns();
+  // 616: the phone picks up the laptop's latest breakdowns on open and whenever it comes back to the front.
+  const fresh = (): void => { void phoneHooks()?.freshBreakdowns?.().then((changed) => { if (changed) { _bdSig = ''; void loadBreakdowns(); } }).catch(() => {}); };
+  if (fnIsPhone()) {
+    fresh();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fresh(); });
+  }
+}
+
 // ── GLOW-UP 556g · What's new ───────────────────────────────────────────────
 // On the first open after an update, the window lists the entries in
 // config/whats-new.ts this device hasn't seen, each with where to find it and an
 // OPEN button where there's something to press. ⋯ More › 📝 What's new lists
 // them all. Seen is kept per device (localStorage), so the phone says it once
 // too after its next deploy.
+// ── GLOW-UP 599 · Generate Predictions after a model update ─────────────────
+// A pass that changes the model (MODEL_VERSION) only shows once the card's
+// predictions are rebuilt, which took a ⚡ Generate Predictions click after every
+// update. Now the first open after the update does it when the saved predictions
+// for the current card are on an older model: once per model and card, never
+// within 12 h of the card (the night's lines and leans stay as they were), and
+// never on the phone. A card with nothing saved yet is left to Card week.
+const MODEL_REGEN_KEY = 'model_regen_v1';
+async function regenOnNewModel(): Promise<void> {
+  try {
+    if (fnIsPhone() || _predGenRun || !upcomingEventName) return;
+    if (Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 && Date.now() > upcomingEventTs - 12 * 3_600_000) return;
+    const ek = cardWeekKey(upcomingEventName);
+    const cur = (await PropLinePredictorService.getPredictions()).find(p => cardWeekKey(p.event) === ek);
+    if (!cur?.predictions?.length) return;
+    const ver = Math.min(...cur.predictions.map(p => Number(p.modelVersion) || 0));
+    if (ver >= MODEL_VERSION) return;
+    const raw = await storageGet<Record<string, { version?: number; ek?: string } | undefined>>([MODEL_REGEN_KEY]);
+    const done = raw[MODEL_REGEN_KEY];
+    if (done?.version === MODEL_VERSION && done.ek === ek) return;
+    const container = document.getElementById('cardContainer');
+    if (!container) return;
+    await storageSet({ [MODEL_REGEN_KEY]: { version: MODEL_VERSION, ek, at: Date.now() } });
+    showToast(`⚡ New model v${MODEL_VERSION}: rebuilding the predictions for ${upcomingEventName} (they were on v${ver})`);
+    startGeneratePredictions(container);
+  } catch (e) {
+    debugLog('model regen skipped: ' + String(e));
+  }
+}
+
 const WHATS_NEW_SEEN_LS = 'whats_new_seen_v1';
 
 function whatsNewUnseen(): WhatsNewEntry[] {
@@ -41961,6 +43989,8 @@ function bindWhatsNew(): void {
   });
   // After the Card week note (if any), once the board has loaded.
   if (whatsNewUnseen().length) void _firstDataLoad.then(() => setTimeout(() => whenFree(() => openWhatsNew(false)), 2500));
+  // 599: an update that brought a new model rebuilds the card's predictions by itself.
+  void _firstDataLoad.then(() => setTimeout(() => whenFree(() => { void regenOnNewModel(); }), 4000));
 }
 
 // ── GLOW-UP 556h · 📺 Fight night tracker ────────────────────────────────────
@@ -41971,10 +44001,13 @@ function bindWhatsNew(): void {
 // reads the summary the laptop sends after each live settle (/api/live), every
 // minute while it is open, and falls back to the synced copy.
 type PhoneBridge = { live?: () => Promise<unknown>; syncedAt?: () => string | null };
-const FN_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN' };
+const FN_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN', kalshi: 'KAL' };
 let _fn: FightNightState | null = null;
 let _fnFromPhoneFeed = false;
 let _fnTimer: number | null = null;
+// 580g: the hedge helper's open slip and typed prices survive the minute repaint.
+let _fnHedgeOpen: string | null = null;
+const _fnHedgeOdds = new Map<string, string>();
 
 const fnIsPhone = (): boolean => document.documentElement.classList.contains('is-phone-web');
 const fnPhone = (): PhoneBridge | undefined => (window as unknown as { __ufcPhone?: PhoneBridge }).__ufcPhone;
@@ -42015,9 +44048,29 @@ function fnLegHtml(l: FnLeg): string {
   const yn = !!outcomeKind(l.stat);
   const side = most ? '<b class="fn-side ov">MOST</b>' : yn ? `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'NO' : 'YES'}</b>` : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
   const what = most ? 'TD' : yn ? esc(l.label) : `${l.line ?? '—'} ${esc(l.label)}`;
-  const res = l.outcome === 'pending' ? '<span class="fn-res">…</span>'
+  // 566: a fight still running reads from the rounds UFCStats has posted (services/live-pace.ts).
+  const lv = l.outcome === 'pending' ? l.live : undefined;
+  const thru = lv ? `thru R${lv.k}` : '';
+  const sofar = lv ? (l.stat === 'ft' ? `${lv.sofar}+ min` : String(lv.sofar ?? '')) : '';
+  const liveTip = !lv ? '' : lv.state !== 'live'
+    ? `UFCStats' official count ${thru}: ${sofar}, already ${l.dir === 'OVER' ? 'past' : 'over'} the ${l.line} line, so this leg ${lv.state === 'hit' ? 'has landed' : 'has lost'}. It grades when the fight's result posts.`
+    : lv.p != null
+      ? `${sofar} after round 1 on UFCStats' official count. Tested on 957 past SS lines (25 cards, one card held out at a time), a round 1 like this ends ${l.dir === 'OVER' ? 'over' : 'under'} the ${l.line} line about ${Math.round(lv.p * 100)}% of the time. Calls at 80%+ or 20% and under were right 89%. Updates about every 5 minutes; grading waits for the result.`
+      : `${sofar} ${thru} on UFCStats' official count, against a ${l.line} line. Only round 1 has a tested chance; later rounds show the count.`;
+  const res = lv
+    ? `<span class="fn-res ${lv.state === 'live' ? 'live' : lv.state}" title="${esc(liveTip)}">${esc(sofar)}${lv.state === 'live' ? (lv.p != null ? ` · ${Math.round(lv.p * 100)}%` : ` <i>${thru}</i>`) : ` ${lv.state === 'hit' ? '✓' : '✗'}`}</span>`
+    : l.outcome === 'pending' ? '<span class="fn-res">…</span>'
     : `<span class="fn-res ${l.outcome}">${l.actual != null ? fmtMoney(l.actual) : ''} ${l.outcome === 'hit' ? '✓' : '✗'}</span>`;
+  // 580c: what a live count leg still needs per round left, if the fight goes the distance.
+  const unit = l.stat === 'td' ? 'TD' : l.stat === 'kd' ? 'KD' : '';
+  const paceTip = lv?.per == null ? '' : l.dir === 'OVER'
+    ? `Needs ${lv.need} more ${unit || 'strikes'} to pass ${l.line}: about ${lv.per} a round over the rounds left, if the fight goes the distance. At the pace so far (${lv.sofar} in ${lv.k} round${lv.k === 1 ? '' : 's'}) it ends near ${lv.pace}, ${lv.on ? 'over the line' : 'short of the line'}.`
+    : `Can give up ${lv.need} more ${unit || 'strikes'} and stay under ${l.line}: about ${lv.per} a round over the rounds left, if the fight goes the distance. At the pace so far (${lv.sofar} in ${lv.k} round${lv.k === 1 ? '' : 's'}) it ends near ${lv.pace}, ${lv.on ? 'under the line' : 'over the line'}.`;
+  const meter = lv?.per != null && l.line ? `<span class="fn-meter${lv.on ? ' on' : ''}" title="${esc(paceTip)}"><i style="width:${Math.min(100, Math.round(((lv.sofar ?? 0) / l.line) * 100))}%"></i></span>` : '';
   const tags = [
+    lv ? `<u class="fn-tag live" title="${esc(liveTip)}">LIVE R${lv.k}</u>` : '',
+    lv?.per != null ? `<u class="fn-tag ${lv.on ? 'pace' : 'warn'}" title="${esc(paceTip)}">${l.dir === 'OVER' ? 'NEEDS' : 'ROOM'} ${lv.per}/RD${unit ? ` ${unit}` : ''}</u>${meter}` : '',
+    lv?.p != null && lv.p <= 0.25 && (l.stake != null || l.slips > 0) ? `<u class="fn-tag warn" title="This leg is down to about ${Math.round(lv.p * 100)}% after round 1. If you can hedge it, now is when the price moves.">HEDGE?</u>` : '',
     l.slips > 1 ? `<u class="fn-tag" title="In ${l.slips} slips">×${l.slips}</u>` : '',
     l.stake != null ? `<u class="fn-tag gold" title="Straight bet${l.payout != null ? `, $${fmtMoney(l.payout)} back if it hits` : ''}">${l.stake === 0 ? 'BONUS' : `$${fmtMoney(l.stake)}`}</u>` : '',
     l.oppChanged ? `<u class="fn-tag warn" title="The bet names ${esc(prettyName(l.opp || ''))}, who isn't this fighter's opponent on the card. If that bout fell off, the book voids the leg.">OPP CHANGED</u>` : '',
@@ -42037,16 +44090,139 @@ function fnSlipHtml(x: FnSlip): string {
     : x.state === 'cashed' ? `<u class="fn-st cashed">CASHED</u><span class="fn-note">${net != null && x.stake != null ? fnMoney(net - x.stake) : ''}</span>`
     : x.state === 'dead' ? `<u class="fn-st dead">BUSTED</u><span class="fn-note">✗ ${names(x.missed)}</span>`
     : '<u class="fn-st void">VOID</u><span class="fn-note">the book voided it</span>';
-  return `<div class="fn-slip" data-st="${x.state}"><u class="fn-book">${esc(book)}</u><b class="fn-slip-n">${x.n}-LEG</b><span class="fn-pips">${pips}</span>${money}${status}</div>`;
+  // 580b: the chance it cashes from here.
+  const chanceTip = x.chance == null ? '' : `About ${Math.round(x.chance * 100)}% to cash from here. Legs that already hit count as in; ${x.liveLegs ? `${x.liveLegs} leg${x.liveLegs === 1 ? '' : 's'} on the fight in progress use${x.liveLegs === 1 ? 's' : ''} UFCStats' official count (round 1's tested chance, or already past the line); ` : ''}the rest use ${x.stake && x.payout && x.payout > x.stake ? "the book's own price per leg (what this slip pays, spread evenly over its legs)" : '56% a leg, where the model prices legs'}.`;
+  const chance = x.chance == null ? '' : `<u class="fn-tag ${x.chance >= 0.5 ? 'gold' : ''} fn-chance" title="${esc(chanceTip)}">${Math.round(x.chance * 100)}% TO CASH</u>`;
+  // 580g: the hedge helper, on a slip down to its last leg.
+  const canHedge = !!x.last && x.stake != null && x.stake > 0 && x.payout != null && x.payout > x.stake && (x.state === 'alive' || x.state === 'open');
+  const hedgeBtn = canHedge ? `<button type="button" class="fn-hedge-btn${_fnHedgeOpen === x.id ? ' is-on' : ''}" data-hedge="${esc(x.id)}" title="Work out a hedge on the last leg">⇄ HEDGE</button>` : '';
+  const hedge = canHedge && _fnHedgeOpen === x.id && x.last ? `<div class="fn-hedge">
+      <span class="fn-hedge-q">Price on the other side (${esc(fnOtherSide(x.last))})</span>
+      <input class="fn-hedge-odds" data-slip="${esc(x.id)}" type="text" inputmode="text" autocomplete="off" placeholder="-150 or +130" value="${esc(_fnHedgeOdds.get(x.id) || '')}">
+      <span class="fn-hedge-out" data-slip="${esc(x.id)}">${fnHedgeText(x, _fnHedgeOdds.get(x.id) || '')}</span>
+    </div>` : '';
+  return `<div class="fn-slip" data-st="${x.state}" data-id="${esc(x.id)}"><u class="fn-book">${esc(book)}</u><b class="fn-slip-n">${x.n}-LEG</b><span class="fn-pips">${pips}</span>${money}${chance}${status}${hedgeBtn}${hedge}</div>`;
 }
 
-function fnBoutHtml(b: FnBout, next: number | null, live: boolean): string {
+/** 580g: the other side of a slip's last leg, in words. */
+function fnOtherSide(l: NonNullable<FnSlip['last']>): string {
+  const who = surnameOf(l.fighter);
+  if (l.stat === 'ml') return l.dir === 'OVER' ? `against ${who}` : `${who} ML`;
+  if (l.stat === 'td_most') return `${who}'s opponent most TD`;
+  if (outcomeKind(l.stat)) return `${l.dir === 'OVER' ? 'NO' : 'YES'} on ${who} ${l.label}`;
+  return `${who} ${l.dir === 'OVER' ? 'Under' : 'Over'} ${l.line ?? ''} ${l.label}`;
+}
+
+/** 580g: an equal-result hedge. American odds in, the bet that makes both
+ *  outcomes pay the same, and what each way then nets. */
+function fnHedgeText(x: FnSlip, oddsText: string): string {
+  const stake = x.stake ?? 0, pay = x.payout ?? 0;
+  const m = String(oddsText).replace(/\s/g, '').match(/^([+-]?)(\d{3,5})$/);
+  if (!m) return `Type the other side's price, like -150 or +130. If you let it ride: ${fnMoney(pay - stake)} if the leg lands, ${fnMoney(-stake)} if it doesn't.`;
+  const o = Number(m[2]) * (m[1] === '-' ? -1 : 1);
+  if (Math.abs(o) < 100) return 'American odds are 100 or more, like -150 or +130.';
+  const dec = o > 0 ? 1 + o / 100 : 1 + 100 / Math.abs(o);
+  const h = pay / dec;
+  const lock = pay - stake - h;
+  const half = h / 2;
+  const halfWin = pay - stake - half, halfLose = half * dec - half - stake;
+  return `Bet <b>$${fmtMoney(Math.round(h * 100) / 100)}</b> at ${o > 0 ? '+' : ''}${o} and you ${lock >= 0 ? `lock <b class="pos">${fnMoney(lock)}</b>` : `lose <b class="neg">${fnMoney(lock)}</b>`} either way. Half that ($${fmtMoney(Math.round(half * 100) / 100)}): ${fnMoney(halfWin)} if the leg lands, ${fnMoney(halfLose)} if it doesn't.`;
+}
+
+/** 580d: what your bets on a fight want, in a few words (who wins, finish or
+ *  distance, whose numbers go over or under), and whether they pull against each other. */
+function fnRootHtml(b: FnBout): string {
+  const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const open = b.legs.filter(l => l.outcome === 'pending');
+  if (!open.length) return '';
+  const sur = (n: string): string => surnameOf(n);
+  const other = (n: string): string => { const s0 = fnNormName(n), a = fnNormName(b.f1); return s0 === a || a.split(' ').pop() === s0.split(' ').pop() ? b.f2 : b.f1; };
+  const winners = new Set<string>(), long: string[] = [], short: string[] = [];
+  const overs = new Map<string, Set<string>>(), unders = new Map<string, Set<string>>();
+  for (const l of open) {
+    const yes = l.dir === 'OVER';
+    const k = outcomeKind(l.stat);
+    const what = `${sur(l.fighter)} ${l.label}`;
+    if (yes && k && !k.fight && !k.hand && l.stat !== 'rsprd') winners.add(sur(l.fighter));
+    if (!yes && l.stat === 'ml') winners.add(sur(other(l.fighter)));
+    if (l.stat === 'td_most') winners.add(`${sur(l.fighter)} (most TD)`);
+    const toDec = (yes && (l.stat === 'gtd' || l.stat === 'fudec' || l.stat === 'fsdec' || l.stat === 'udec' || l.stat === 'sdec' || (l.stat === 'rnd' && l.pick === 'D')))
+      || (!yes && (l.stat === 'itd' || l.stat === 'g60')) || (l.stat === 'ft' && yes);
+    const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D')))
+      || (!yes && l.stat === 'gtd') || (l.stat === 'ft' && !yes);
+    if (toDec) long.push(what);
+    if (finish) short.push(what);
+    // Count props: whose numbers you need up, whose down.
+    if (!k && l.stat !== 'td_most' && l.stat !== 'ft' && l.stat !== 'ko' && l.stat !== 'sub') {
+      const m = yes ? overs : unders;
+      if (!m.has(sur(l.fighter))) m.set(sur(l.fighter), new Set());
+      m.get(sur(l.fighter))!.add(l.label);
+    }
+  }
+  const parts: string[] = [];
+  const win = [...winners].filter(w => !w.includes('(most TD)'));
+  if (win.length === 1) parts.push(`<b>${esc(win[0])}</b> wins`);
+  if (short.length && !long.length) parts.push('a finish');
+  if (long.length && !short.length) parts.push('goes the distance');
+  for (const [who, st] of overs) parts.push(`<b>${esc(who)}</b> ${esc([...st].join('/'))} <em class="ov">over</em>`);
+  for (const [who, st] of unders) parts.push(`<b>${esc(who)}</b> ${esc([...st].join('/'))} <em class="un">under</em>`);
+  for (const w of winners) if (w.includes('(most TD)')) parts.push(`<b>${esc(w.replace(' (most TD)', ''))}</b> most TD`);
+  const clash = win.length > 1 ? `${win.join(' and ')} both need to win` : long.length && short.length ? `${long[0]} needs it to go long, ${short[0]} needs it to end early` : '';
+  if (!parts.length && !clash) return '';
+  return `<div class="fn-root"><u class="fn-tag gold">WANT</u><span>${parts.join(' <s>·</s> ')}</span>${clash ? `<u class="fn-tag warn" title="${esc(`Your bets on this fight pull against each other: ${clash}. One side of it loses whatever happens.`)}">PULLS BOTH WAYS</u>` : ''}</div>`;
+}
+
+/** 580e: a walkout time, "~9:40 PM". */
+function fnClock(ms: number): string {
+  return `~${new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+/** 580h: the night's net after each fight, as a small line. */
+function fnTimelineHtml(st: FightNightState): string {
+  const tl = st.timeline || [];
+  if (tl.length < 2) return '';
+  const W = 600, H = 84, pad = 8;
+  const vals = tl.map(p => p.net);
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const span = hi - lo || 1;
+  const x = (i: number): number => pad + (i / Math.max(1, st.fights)) * (W - pad * 2);
+  const y = (v: number): number => pad + (1 - (v - lo) / span) * (H - pad * 2);
+  const pts = tl.map((p, i) => `${x(i).toFixed(1)},${y(p.net).toFixed(1)}`).join(' ');
+  const last = tl[tl.length - 1];
+  const area = `${x(0).toFixed(1)},${y(0).toFixed(1)} ${pts} ${x(tl.length - 1).toFixed(1)},${y(0).toFixed(1)}`;
+  const dots = tl.slice(1).map((p, i) => `<circle cx="${x(i + 1).toFixed(1)}" cy="${y(p.net).toFixed(1)}" r="3"><title>After fight ${p.no}: ${fnMoney(p.net)}</title></circle>`).join('');
+  return `<div class="fn-pl">
+      <div class="fn-pl-head"><span>NIGHT P/L</span><b class="${last.net > 0 ? 'pos' : last.net < 0 ? 'neg' : ''}">${fnMoney(last.net)}</b><i>after fight ${last.no} of ${st.fights}</i></div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Net after each fight"><line class="fn-pl-zero" x1="${pad}" x2="${W - pad}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><polygon class="fn-pl-area" points="${area}"/><polyline class="fn-pl-line" points="${pts}"/>${dots}</svg>
+    </div>`;
+}
+
+/** 580f: the night in one place once every fight has a result. */
+function fnRecapHtml(r: FnRecap): string {
+  const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const rate = r.hits + r.misses ? Math.round((r.hits / (r.hits + r.misses)) * 100) : 0;
+  const near = r.near.slice(0, 8).map(n => `<div class="fn-near"><b class="fn-side ${n.dir === 'UNDER' ? 'un' : 'ov'}">${n.dir === 'UNDER' ? 'U' : 'O'}</b><span class="fn-who">${esc(surnameOf(n.fighter))}</span><span class="fn-what">${n.line} ${esc(n.label)}</span><span class="fn-res miss">${fmtMoney(n.actual)} · ${n.by} ${esc(n.unit)} ${n.dir === 'OVER' ? 'short' : 'too many'}</span></div>`).join('');
+  return `<div class="fn-sect"><span>NIGHT RECAP</span><i>every fight has a result</i></div>
+    <div class="fn-board fn-recap">
+      <div class="fn-tile"><span>LEGS</span><b>${r.hits}<s>-${r.misses}</s></b><em>${rate}% hit</em></div>
+      <div class="fn-tile"><span>BEST</span><b class="${r.best ? 'pos' : ''}">${r.best ? fnMoney(r.best.net) : '—'}</b><em>${r.best ? esc(r.best.what) : 'no winning bet with a stake'}</em></div>
+      <div class="fn-tile"><span>WORST</span><b class="${r.worst ? 'neg' : ''}">${r.worst ? fnMoney(r.worst.net) : '—'}</b><em>${r.worst ? esc(r.worst.what) : 'no losing bet with a stake'}</em></div>
+    </div>
+    ${r.oneAway ? `<div class="fn-next"><u class="fn-st dead">ONE AWAY</u> ${r.oneAway} slip${r.oneAway === 1 ? '' : 's'} lost by a single leg${r.oneAwayPay ? ` (${fnMoney(r.oneAwayPay, false)} ${r.oneAway === 1 ? 'it' : 'they'} would have paid)` : ''}</div>` : ''}
+    ${near ? `<div class="fn-sub-sect">NEAR MISSES <i>lost by 2 strikes, 1 takedown, 3 points or a minute or less · saved for the weekly study</i></div><div class="fn-legs fn-off">${near}</div>` : ''}`;
+}
+
+function fnBoutHtml(b: FnBout, next: number | null, live: boolean, shift = 0): string {
   const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const st = b.done ? 'done' : live && b.no === next ? 'next' : 'later';
-  const tag = st === 'done' ? '<u class="fn-st done">DONE</u>' : st === 'next' ? '<u class="fn-st next">NEXT</u>' : '';
+  // 580e: ON NOW once UFCStats posts its rounds; otherwise the estimated walkout.
+  const when = b.done ? '' : b.onNow ? '<u class="fn-st next" title="UFCStats has posted rounds for this fight">ON NOW</u>'
+    : b.eta != null ? `<span class="fn-eta" title="Estimated walkout: the card's first bell from Underdog / PrizePicks start times, then each fight before it at its real length (or an average one) plus about 15 minutes of walkouts. Moves later when the night runs behind.">${fnClock(b.eta + shift)}</span>` : '';
+  const tag = (st === 'done' ? '<u class="fn-st done">DONE</u>' : st === 'next' && !b.onNow ? '<u class="fn-st next">NEXT</u>' : '') + when;
   const legs = b.legs.slice().sort((a, c) => a.fighter.localeCompare(c.fighter));
   return `<div class="fn-bout${b.legs.length ? '' : ' is-empty'}" data-st="${st}">
       <div class="fn-bout-head"><span class="fn-no">${b.no}</span><b>${esc(surnameOf(b.f1))} <s>vs</s> ${esc(surnameOf(b.f2))}</b>${b.rounds === 5 ? '<u class="fn-tag">5 RD</u>' : ''}${b.legs.length ? `<span class="fn-count">${b.legs.length} bet${b.legs.length === 1 ? '' : 's'}</span>` : ''}${tag}</div>
+      ${!b.done ? fnRootHtml(b) : ''}
       ${legs.length ? `<div class="fn-legs">${legs.map(fnLegHtml).join('')}</div>` : ''}
     </div>`;
 }
@@ -42070,9 +44246,9 @@ function paintFightNight(): void {
   const bets = fnBetCount(st);
   const ago = Math.max(0, Math.round((Date.now() - st.at) / 60000));
   if (msg) msg.textContent = _fnFromPhoneFeed
-    ? `From your laptop ${ago < 1 ? 'just now' : `${ago}m ago`}. It checks UFCStats every 5 minutes on card day.`
+    ? `From your laptop ${ago < 1 ? 'just now' : `${ago}m ago`}. It checks UFCStats every 2 minutes while a fight you bet is on.`
     : fnIsPhone() ? 'From your last sync. Live updates come from your laptop on card day, if Chrome is open there.'
-    : st.live ? 'Fights grade as UFCStats posts them; your laptop checks every 5 minutes on card day.'
+    : st.live ? 'Fights grade as UFCStats posts them; your laptop checks every 2 minutes while a fight you bet is on.'
     : 'On card day each fight grades as UFCStats posts it.';
   if (!bets) {
     body.innerHTML = `<div class="fn-empty">No bets on ${esc(short(st.event))} yet. Bets you place, or add with ＋ Add bet, show up here in fight order.</div>`;
@@ -42081,19 +44257,29 @@ function paintFightNight(): void {
   const m = st.money;
   const segs = st.bouts.map(b => `<i class="${b.done ? 'on' : st.live && b.no === st.next ? 'next' : ''}"></i>`).join('');
   const nextBout = st.next != null ? st.bouts.find(b => b.no === st.next) : undefined;
+  // 580e: when the night runs behind, the fights still to come move back by as much.
+  const first = st.bouts.find(b => !b.done);
+  let shift = 0;
+  if (st.live && first?.eta != null) {
+    const k = Math.max(0, ...first.legs.map(l => l.live?.k ?? 0));
+    const started = first.onNow ? Date.now() - k * 6 * 60_000 : Date.now();
+    shift = Math.max(0, started - first.eta);
+  }
   const counts = { alive: 0, open: 0, cashed: 0, dead: 0, void: 0 } as Record<FnSlip['state'], number>;
   for (const x of st.slips) counts[x.state]++;
   const slipSum = [counts.alive ? `${counts.alive} alive` : '', counts.open ? `${counts.open} to go` : '', counts.cashed ? `${counts.cashed} cashed` : '', counts.dead ? `${counts.dead} busted` : ''].filter(Boolean).join(' · ');
   body.innerHTML = `
+    ${st.recap ? fnRecapHtml(st.recap) : ''}
     <div class="fn-board">
       <div class="fn-tile"><span>FIGHTS</span><b>${st.done}<s>/${st.fights}</s></b><div class="fn-segs" style="--n:${st.fights}">${segs}</div></div>
       <div class="fn-tile"><span>SETTLED</span><b class="${m.net > 0 ? 'pos' : m.net < 0 ? 'neg' : ''}">${fnMoney(m.net)}</b><em>${m.settled ? `on ${fnMoney(m.settled, false)}` : 'nothing graded yet'}</em></div>
       <div class="fn-tile"><span>RIDING</span><b>${fnMoney(m.riding, false)}</b><em>${m.ridingWin ? `${fnMoney(m.ridingWin, false)} back if all land` : 'nothing left open'}</em></div>
     </div>
-    ${st.live && nextBout ? `<div class="fn-next"><u class="fn-st next">NEXT</u> Fight ${nextBout.no} · ${esc(prettyName(nextBout.f1))} vs ${esc(prettyName(nextBout.f2))}</div>` : ''}
+    ${st.live && nextBout ? `<div class="fn-next"><u class="fn-st next">${nextBout.onNow ? 'ON NOW' : 'NEXT'}</u> Fight ${nextBout.no} · ${esc(prettyName(nextBout.f1))} vs ${esc(prettyName(nextBout.f2))}${!nextBout.onNow && nextBout.eta != null ? ` <span class="fn-eta">${fnClock(nextBout.eta + shift)}</span>` : ''}</div>` : ''}
+    ${fnTimelineHtml(st)}
     ${st.slips.length ? `<div class="fn-sect"><span>SLIPS</span><i>${slipSum}</i></div><div class="fn-slips">${st.slips.map(fnSlipHtml).join('')}</div>` : ''}
     <div class="fn-sect"><span>FIGHTS</span><i>first fight first</i></div>
-    <div class="fn-bouts">${st.bouts.map(b => fnBoutHtml(b, st.next, st.live)).join('')}</div>
+    <div class="fn-bouts">${st.bouts.map(b => fnBoutHtml(b, st.next, st.live, shift)).join('')}</div>
     ${st.off.length ? `<div class="fn-sect"><span>NOT ON THE CARD</span><i>bout fell off or a name didn't match</i></div><div class="fn-legs fn-off">${st.off.map(fnLegHtml).join('')}</div>` : ''}`;
 }
 
@@ -42115,6 +44301,8 @@ function paintFightNightChip(): void {
 async function refreshFightNight(): Promise<void> {
   await loadFightNight();
   paintFightNightChip();
+  // 580g: a repaint would drop the hedge price being typed.
+  if (document.activeElement?.classList.contains('fn-hedge-odds')) return;
   if (!document.getElementById('fightNightModal')?.classList.contains('is-hidden')) paintFightNight();
 }
 
@@ -42129,7 +44317,7 @@ async function openFightNight(): Promise<void> {
   if (_fnTimer == null) _fnTimer = window.setInterval(() => {
     if (modal.classList.contains('is-hidden')) { if (_fnTimer != null) clearInterval(_fnTimer); _fnTimer = null; return; }
     if (document.visibilityState === 'visible') void refreshFightNight();
-  }, 60_000);
+  }, fnIsPhone() ? 30_000 : 60_000); // 580a: the phone asks every 30 seconds
 }
 
 function bindFightNight(): void {
@@ -42141,6 +44329,29 @@ function bindFightNight(): void {
   document.getElementById('fightNightClose')?.addEventListener('click', close);
   document.getElementById('fightNightRefresh')?.addEventListener('click', () => { void refreshFightNight().then(paintFightNight); });
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  // 580a: back on the page (the phone woken, a tab switched back) with the window open: catch up now.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !modal.classList.contains('is-hidden')) void refreshFightNight();
+  });
+  // 580g: the hedge helper.
+  const fnBody = document.getElementById('fightNightBody');
+  fnBody?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-hedge]');
+    if (!btn) return;
+    const id = btn.dataset.hedge || '';
+    _fnHedgeOpen = _fnHedgeOpen === id ? null : id;
+    paintFightNight();
+    if (_fnHedgeOpen) fnBody.querySelector<HTMLInputElement>(`.fn-hedge-odds[data-slip="${CSS.escape(id)}"]`)?.focus();
+  });
+  fnBody?.addEventListener('input', (e) => {
+    const inp = e.target as HTMLInputElement;
+    if (!inp.classList?.contains('fn-hedge-odds')) return;
+    const id = inp.dataset.slip || '';
+    _fnHedgeOdds.set(id, inp.value);
+    const slip = _fn?.slips.find(x => x.id === id);
+    const out = fnBody.querySelector<HTMLElement>(`.fn-hedge-out[data-slip="${CSS.escape(id)}"]`);
+    if (slip && out) out.innerHTML = fnHedgeText(slip, inp.value);
+  });
   // The chip: after the first load, then every 5 minutes around a card (a live
   // settle's ARCHIVE_SETTLED message refreshes it sooner on the laptop).
   void _firstDataLoad.then(() => {
@@ -42287,6 +44498,41 @@ function bindBackupTidy(): void {
   });
 }
 
+/** 594: the card-night capture (services/card-night-capture.ts) to
+ *  Downloads/ufc_project_v2/captures/, beside the project, where a cloud thread can
+ *  read it. Returns the page count, or null on the phone or with nothing kept. */
+async function downloadCardCapture(): Promise<number | null> {
+  if (fnIsPhone() || !chrome.downloads?.download) return null;
+  const cap = await exportCapture();
+  if (!cap.pages.length) return null;
+  const card = cap.cards[cap.cards.length - 1]?.event || cap.cards[0]?.event || 'card';
+  const slug = card.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(cap)], { type: 'application/json' }));
+  try {
+    await new Promise<void>((res, rej) => chrome.downloads.download(
+      { url, filename: `ufc_project_v2/captures/ufc-card-capture-${slug}-${stamp}.json`, conflictAction: 'uniquify', saveAs: false },
+      () => (chrome.runtime.lastError ? rej(new Error(chrome.runtime.lastError.message)) : res())));
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+  return cap.pages.length;
+}
+
+function bindCardCapture(): void {
+  const btn = document.getElementById('cardCaptureBtn');
+  if (!btn) return;
+  if (fnIsPhone()) { btn.hidden = true; return; }
+  btn.addEventListener('click', async () => {
+    try {
+      const n = await downloadCardCapture();
+      showToast(n ? `🎬 Saved ${n} card-night pages to Downloads/ufc_project_v2/captures` : '🎬 Nothing captured yet. Pages are kept from the day before a card to the morning after.');
+    } catch (e) {
+      showToast(`🎬 Capture didn't save: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  });
+}
+
 /** Full chrome.storage.local copy to Downloads; returns the key count. Shared by
  *  💾 Backup and Card week. */
 async function downloadStorageBackup(): Promise<number> {
@@ -42329,11 +44575,11 @@ async function downloadStorageBackup(): Promise<number> {
 // goes through the bet outbox (554), so the laptop saves it on its next pull.
 const ADD_BET_BOOKS: Array<[key: string, label: string]> = [
   ['draftkings_sportsbook', 'DraftKings'], ['pick6', 'Pick6'], ['underdog', 'Underdog'], ['prizepicks', 'PrizePicks'],
-  ['betr', 'Betr'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['other', 'Other'],
+  ['betr', 'Betr'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['kalshi', 'Kalshi'], ['other', 'Other'],
 ];
 // FT lines are minutes; KO, SUB and DEC are "wins by KO / SUB / decision" props,
 // so over 0.5. DEC (557) is a book's "by decision" or FanDuel's "by Points";
-// a fight going the distance either way is still FT over 14.5 / 24.5.
+// a fight going the distance either way is GOES THE DISTANCE (557h).
 const ADD_BET_STATS: Array<[source: string, hint: string]> = [
   ['ss', '54.5'], ['ss_r1', '18.5'], ['fp', '80.5'], ['td', '1.5'], ['ft', '14.5'], ['ctrl', '2.5'], ['kd', '0.5'], ['ko', '0.5'], ['sub', '0.5'], ['dec', '0.5'],
 ];
@@ -42357,12 +44603,21 @@ function addBetPickHtml(l: AddBetLeg): string {
     : k.hand ? `<input class="ab-pick ab-hand" placeholder="As the book words it" value="${abEsc(l.pick)}">` : '';
   return `<span class="ab-pickw${k.spread ? ' has-spread' : ''}">${inner}</span>`;
 }
-type AddBetLeg = { who: string; stat: string; dir: 'OVER' | 'UNDER'; line: string; pick: string };
+// 557h: a bet on the fight itself (goes the distance, decision type) picks the
+// bout, not a fighter, so it can't read as that fighter needing to win. It
+// saves under the fighter picked, whose result rows grade the whole fight.
+function addBetWhoHtml(card: AddBetCard | undefined, l: AddBetLeg): string {
+  const fights = card?.fights || [];
+  if (!outcomeKind(l.stat)?.fight || !fights.length) return `<input class="ab-who" list="addBetNames" placeholder="Fighter" value="${abEsc(l.who)}" autocomplete="off">`;
+  const at = addBetResolve(card, l.who);
+  return `<select class="ab-who ab-bout" title="The fight this bet is on"><option value="">Fight…</option>${fights.map(f => `<option value="${abEsc(f.f1)}"${at && (at.name === f.f1 || at.name === f.f2) ? ' selected' : ''}>${abEsc(surnameOf(f.f1))} v ${abEsc(surnameOf(f.f2))}</option>`).join('')}</select>`;
+}
+type AddBetLeg = { who: string; stat: string; dir: 'OVER' | 'UNDER'; line: string; pick: string; odds: string };
 interface AddBetCard { event: string; fights: UpcomingCardFighter[] }
 const _ab: { cards: AddBetCard[]; card: number; book: string; legs: AddBetLeg[]; stake: string; payout: string; free: boolean; msg: string; saving: boolean } = {
   cards: [], card: 0, book: 'draftkings_sportsbook', legs: [], stake: '', payout: '', free: false, msg: '', saving: false,
 };
-const addBetBlankLeg = (): AddBetLeg => ({ who: '', stat: 'ss', dir: 'OVER', line: '', pick: '' });
+const addBetBlankLeg = (): AddBetLeg => ({ who: '', stat: 'ss', dir: 'OVER', line: '', pick: '', odds: '' });
 const abEsc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** The fighter on the chosen card a typed name points at, with the opponent. */
@@ -42426,6 +44681,8 @@ function paintAddBetCards(): void {
   document.querySelectorAll<HTMLElement>('#addBetLegs .ab-leg').forEach(row => {
     const note = row.querySelector('.ab-note');
     const l = _ab.legs[Number(row.dataset['i'])];
+    const bout = row.querySelector('.ab-bout');
+    if (bout && l) bout.outerHTML = addBetWhoHtml(card, l);
     if (note && l) note.innerHTML = addBetNote(card, l);
   });
 }
@@ -42442,8 +44699,8 @@ function addBetNote(card: AddBetCard | undefined, l: AddBetLeg): string {
   const says = kind
     ? `<span class="ab-vs">${l.dir === 'OVER' ? 'YES: ' : 'NO: not '}${abEsc(kind.says(l.pick || (kind.picks ? '…' : '')))}</span>`
     : how ? `<span class="ab-vs">${l.dir === 'OVER' ? 'wins' : "doesn't win"} by ${how}</span>` : '';
-  if (!l.who.trim()) return says;
   const hit = addBetResolve(card, l.who);
+  if (!l.who.trim() || (kind?.fight && hit)) return says;
   return (hit ? `<span class="ab-vs">vs ${abEsc(prettyName(hit.opp))}</span>` : '<span class="ab-warn">not on this card · saved as typed</span>')
     + (says ? `<span class="ab-vs"> · </span>${says}` : '');
 }
@@ -42457,15 +44714,17 @@ function paintAddBet(): void {
   if (legsEl) {
     legsEl.innerHTML = _ab.legs.map((l, i) => {
       const hint = (ADD_BET_STATS.find(s => s[0] === l.stat) || ['', ''])[1];
-      const yn = !!outcomeKind(l.stat);
-      return `<div class="ab-leg${yn ? ' is-outcome' : ''}" data-i="${i}">
+      const ok = outcomeKind(l.stat);
+      const yn = !!ok;
+      return `<div class="ab-leg${yn ? ' is-outcome' : ''}${ok && !ok.picks && !ok.hand ? ' no-pick' : ''}" data-i="${i}">
         <span class="ab-n">${i + 1}</span>
-        <input class="ab-who" list="addBetNames" placeholder="Fighter" value="${abEsc(l.who)}" autocomplete="off">
+        ${addBetWhoHtml(card, l)}
         <select class="ab-stat">${addBetStatOptions(l.stat)}</select>
         <button type="button" class="ab-dir" data-dir="${l.dir}">${yn ? (l.dir === 'OVER' ? '✓ YES' : '✗ NO') : l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>
         ${yn ? addBetPickHtml(l) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
         <button type="button" class="ab-del" title="Remove this leg"${_ab.legs.length === 1 ? ' hidden' : ''}>✕</button>
         <div class="ab-note">${addBetNote(card, l)}</div>
+        ${_ab.legs.length > 1 ? `<label class="ab-oddsw">ODDS <input class="ab-odds" inputmode="text" placeholder="+120" value="${abEsc(l.odds)}"><span>optional · the leg's own price, so a slip with a voided leg pays out exactly</span></label>` : ''}
       </div>`;
     }).join('');
   }
@@ -42486,13 +44745,15 @@ function paintAddBet(): void {
 /** Reads the form, checks it, and writes the bet; problems show in the foot. */
 async function saveAddBet(): Promise<void> {
   if (_ab.saving) return;
+  // 588: a leg's own American price, kept only when it reads as one.
+  const legOdds = (l: AddBetLeg): { odds?: number } => { const n = Number(String(l.odds || '').replace(/[\s+]/g, '')); return decimalOdds(n) != null ? { odds: n } : {}; };
   const card = _ab.cards[_ab.card];
   if (!card) { _ab.msg = 'No card is loaded yet. Refresh the board, then try again.'; paintAddBet(); return; }
   const legs: PlacedParlayLeg[] = [];
   for (let i = 0; i < _ab.legs.length; i++) {
     const l = _ab.legs[i];
-    if (!l.who.trim()) { _ab.msg = `Leg ${i + 1} needs a fighter.`; paintAddBet(); return; }
     const kind = outcomeKind(l.stat);
+    if (!l.who.trim() || (kind?.fight && card.fights.length && !addBetResolve(card, l.who))) { _ab.msg = `Leg ${i + 1} needs ${kind?.fight ? 'the fight' : 'a fighter'}.`; paintAddBet(); return; }
     if (kind) {
       const pick = l.pick.trim();
       if (kind.picks && !pick) { _ab.msg = `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`; paintAddBet(); return; }
@@ -42502,7 +44763,7 @@ async function saveAddBet(): Promise<void> {
       const hitO = addBetResolve(card, l.who);
       const bookLabelO = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
       const lineO = kind.spread ? spread : null;
-      legs.push({ fighter: hitO?.name || l.who.trim(), opponent: hitO?.opp || null, dir: l.dir, stat: l.stat, statLabel: outcomeLabel(l.stat, pick, lineO), line: lineO, book: _ab.book, bookLabel: bookLabelO, pick });
+      legs.push({ fighter: hitO?.name || l.who.trim(), opponent: hitO?.opp || null, dir: l.dir, stat: l.stat, statLabel: outcomeLabel(l.stat, pick, lineO), line: lineO, book: _ab.book, bookLabel: bookLabelO, pick, ...legOdds(l) });
       continue;
     }
     const typed = l.line.trim() || (ADD_BET_HALF.includes(l.stat) ? '0.5' : '');
@@ -42510,7 +44771,7 @@ async function saveAddBet(): Promise<void> {
     if (!Number.isFinite(line) || line < 0) { _ab.msg = `Leg ${i + 1} needs a line, like ${(ADD_BET_STATS.find(s => s[0] === l.stat) || ['', '54.5'])[1]}.`; paintAddBet(); return; }
     const hit = addBetResolve(card, l.who);
     const bookLabel = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
-    legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: addBetStatLabel(l.stat), line, book: _ab.book, bookLabel });
+    legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: addBetStatLabel(l.stat), line, book: _ab.book, bookLabel, ...legOdds(l) });
   }
   const stake = _ab.free ? 0 : Number(_ab.stake);
   const payout = Number(_ab.payout);
@@ -42562,7 +44823,7 @@ async function saveAddBet(): Promise<void> {
     document.getElementById('addBetModal')?.classList.add('is-hidden');
     showToast(`✓ Saved to ${where}${document.documentElement.classList.contains('is-phone-web') ? ' · your laptop saves it on its next sync' : ''}`);
     void refresh();
-    if (currentView === 'archive') { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); }
+    if (isArchiveView()) { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); }
   } catch (err) {
     _ab.msg = `Could not save: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
@@ -42597,6 +44858,7 @@ function bindAddBet(): void {
     if (t.classList.contains('ab-line')) _ab.legs[i].line = t.value;
     if (t.classList.contains('ab-who')) _ab.legs[i].who = t.value;
     if (t.classList.contains('ab-hand')) _ab.legs[i].pick = t.value;
+    if (t.classList.contains('ab-odds')) _ab.legs[i].odds = t.value;
   });
   // The matched opponent shows once the name is done. Only that row's note and
   // hint change: repainting the list here would drop the field being tabbed into.
@@ -42645,12 +44907,24 @@ function bindAddBet(): void {
 // a one-shot fade still finishes, and the toast keeps its timer bar. Ones under
 // the mouse are left running: a hover-only shimmer resumed by play() would stay
 // on after the hover ends.
+//
+// 557d/557f: an open window sits on a solid navy backdrop (.on-rest) instead of
+// a live blur of the board. The blur, stacked on ~40 blurred board panels
+// (header, filter bars, tiles, chips), was redrawn on every caret blink and
+// keystroke. Solid, because Chrome skips drawing whatever an opaque layer fully
+// covers: each frame's draw went from ~110 ms to ~18 ms with the board left as
+// it is. 557d hid the board too (opacity 0), but on his laptop the top bar, the
+// view tabs and Slate Check then stayed blank after the window closed and
+// typing stalled, so 557f leaves the board alone.
 function restBoardBehindWindows(): void {
   const overlays = Array.from(document.querySelectorAll<HTMLElement>('.modal-overlay'));
-  if (!overlays.length || typeof document.getAnimations !== 'function') return;
+  if (!overlays.length) return;
+  const canPause = typeof document.getAnimations === 'function';
   let rested: Animation[] = [];
   const sync = (): void => {
     const open = overlays.some(m => !m.classList.contains('is-hidden'));
+    for (const m of overlays) m.classList.toggle('on-rest', open);
+    if (!canPause) return;
     if (open && !rested.length) {
       rested = document.getAnimations().filter(a => {
         if (!(a instanceof CSSAnimation) || a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline)) return false;
@@ -42666,6 +44940,7 @@ function restBoardBehindWindows(): void {
   };
   const mo = new MutationObserver(sync);
   for (const m of overlays) mo.observe(m, { attributes: true, attributeFilter: ['class'] });
+  sync();
 }
 
 // ── GLOW-UP 556b · name fixes ──────────────────────────────────────────────
@@ -42822,7 +45097,22 @@ async function checkForUpdate(): Promise<void> {
   }
 }
 
+// GLOW-UP 578: the phone's ↻ Reload laptop. After an update run from the phone,
+// the laptop reloads by itself once nobody is using it; this asks for the reload
+// now. It goes through the outbox, so it lands on the laptop's next pull.
+function bindReloadLaptop(): void {
+  const btn = document.getElementById('reloadLaptopBtn');
+  if (!btn || !document.documentElement.classList.contains('is-phone-web')) return;
+  btn.addEventListener('click', async () => {
+    const res = await runtimeSendMessage<{ queued?: boolean }>({ type: 'RELOAD_EXTENSION' });
+    showToast(res?.queued
+      ? '↻ Sent. Your laptop reloads the extension on its next sync, within about 2 minutes, if Chrome is open there.'
+      : 'Could not send it. Check your connection and try again.', 6000);
+  });
+}
+
 function initUpdateWatch(): void {
+  bindReloadLaptop();
   if (document.documentElement.classList.contains('is-phone-web') || typeof chrome === 'undefined' || !chrome.runtime?.getURL || !chrome.runtime?.reload) return;
   document.getElementById('updateReadyBtn')?.addEventListener('click', () => {
     void storageSet({ reopen_analyzer_after_reload: Date.now() }).then(() => chrome.runtime.reload());
@@ -42830,6 +45120,903 @@ function initUpdateWatch(): void {
   void checkForUpdate();
   setInterval(() => { void checkForUpdate(); }, 60_000);
   document.addEventListener('visibilitychange', () => { void checkForUpdate(); });
+}
+
+// ── GLOW-UP 574 · status strip and What's due ─────────────────────────────
+// The board used to start ~1,400px down the page: Slate check, Learning, Line
+// movers and My positions stacked above it. They now sit in one row of chips,
+// and a chip opens its panel in a drawer over the board, so the board never
+// moves. The panels are MOVED into the drawer, not rebuilt: every renderer still
+// finds them by id and keeps its own state. Each chip reads its summary from its
+// panel's text and hides whenever its panel would be hidden (a view, bp-focus).
+type StatusPane = 'radar' | 'slate' | 'watch' | 'learn' | 'moves' | 'pos';
+const STATUS_PANES: Array<{ id: StatusPane; el: string; label: string }> = [
+  { id: 'radar', el: 'propRadar', label: 'PROP RADAR' }, // 576
+  { id: 'slate', el: 'slateStatusBanner', label: 'SLATE' },
+  { id: 'watch', el: 'lineWatch', label: 'LINE WATCH' }, // 611
+  { id: 'learn', el: 'learningDiagnosticsWidget', label: 'LEARNING' },
+  { id: 'moves', el: 'lineMovementSummary', label: 'LINE MOVERS' },
+  { id: 'pos', el: 'myPositions', label: 'MY POSITIONS' },
+];
+let _statusOpen: StatusPane | null = null;
+let _statusPaintQueued = false;
+
+function statusChipText(id: StatusPane): { v: string; tone: string } {
+  const txt = (sel: string): string => (document.querySelector<HTMLElement>(sel)?.textContent || '').replace(/\s+/g, ' ').trim();
+  if (id === 'radar') {
+    const { leans, strong } = _radarCounts;
+    return { v: leans ? `${leans} lean${leans === 1 ? '' : 's'} · ${strong} at ${RADAR_CUT}+` : 'lines, no leans yet', tone: '' };
+  }
+  if (id === 'slate') {
+    const qa = document.getElementById('qaPanel');
+    if (qa && qa.style.display !== 'none' && qa.childElementCount > 0) {
+      const verdict = txt('#qaPanel .qa-verdict').replace(/^[^A-Za-z0-9]+/, '');
+      const tone = qa.classList.contains('qa-err') ? 'err' : qa.classList.contains('qa-warn') ? 'warn' : 'ok';
+      return { v: [verdict, txt('#qaPanel .qa-sum-err')].filter(Boolean).join(' · '), tone };
+    }
+    return { v: `${txt('#mhHitRate')} hit · ${txt('#mhCoverage')} leans`, tone: '' };
+  }
+  if (id === 'watch') return lineWatchChip();
+  if (id === 'learn') {
+    const target = txt('#ldDrilldownTitle .ld-target');
+    if (!target) return { v: txt('#ldDrilldownTitle'), tone: '' };
+    return { v: `${document.querySelector('#ldDrilldownTitle .ld-chip-fade') ? '▼ FADE' : '▲'} ${target}`, tone: '' };
+  }
+  const mini = txt(id === 'moves' ? '#movementSummaryMini' : '#myPositionsMini');
+  return { v: mini.split(' · ').slice(0, 2).join(' · '), tone: '' };
+}
+
+function paintStatusStrip(): void {
+  _statusPaintQueued = false;
+  const strip = document.getElementById('statusStrip');
+  if (!strip) return;
+  let any = false;
+  for (const p of STATUS_PANES) {
+    const chip = strip.querySelector<HTMLElement>(`.ss-chip[data-pane="${p.id}"]`);
+    const el = document.getElementById(p.el);
+    if (!chip || !el) continue;
+    // A panel's own display, not its pane's: the drawer hides the panes, the
+    // views and bp-focus hide the panels.
+    const shown = getComputedStyle(el).display !== 'none' && !el.classList.contains('is-hidden');
+    if (chip.hidden !== !shown) chip.hidden = !shown;
+    if (!shown) { if (_statusOpen === p.id) openStatusPane(null); continue; }
+    any = true;
+    const { v, tone } = statusChipText(p.id);
+    const vEl = chip.querySelector<HTMLElement>('.ss-v');
+    if (vEl && vEl.textContent !== v) { vEl.textContent = v; chip.title = `${p.label}: ${v}`; }
+    if ((chip.dataset['tone'] || '') !== tone) chip.dataset['tone'] = tone;
+  }
+  const dock = document.getElementById('statusDock');
+  if (dock && dock.hidden === any) dock.hidden = !any;
+}
+
+function queueStatusPaint(): void {
+  if (_statusPaintQueued) return;
+  _statusPaintQueued = true;
+  requestAnimationFrame(paintStatusStrip);
+}
+
+/** Opens a chip's panel (the open one again, or null, closes it). False when there is no strip. */
+function openStatusPane(id: StatusPane | null): boolean {
+  const dock = document.getElementById('statusDock');
+  const drawer = document.getElementById('statusDrawer');
+  if (!dock || !drawer) return false;
+  _statusOpen = id && id !== _statusOpen ? id : null;
+  if (_statusOpen && _cmp.open && document.documentElement.classList.contains('is-phone-web')) setCompareOpen(false); // 577: one sheet at a time
+  if (_statusOpen === 'radar') renderPropRadar(); // 576: built on open, so a closed radar costs the board nothing
+  if ((_statusOpen === 'watch') !== (_lwNewSince != null)) lineWatchPaneOpened(_statusOpen === 'watch'); // 611: opening marks seen
+  dock.dataset['open'] = _statusOpen || '';
+  drawer.hidden = !_statusOpen;
+  if (_statusOpen) drawer.scrollTop = 0;
+  dock.querySelectorAll<HTMLElement>('.ss-chip').forEach(c => {
+    const on = c.dataset['pane'] === _statusOpen;
+    c.classList.toggle('on', on);
+    c.setAttribute('aria-expanded', String(on));
+  });
+  return true;
+}
+
+function initStatusDock(): void {
+  const first = document.getElementById('slateStatusBanner');
+  if (!first?.parentElement || document.getElementById('statusDock')) return;
+  // 576 — the Prop Radar has no panel of its own on the page; it is made here
+  // and moved into its pane with the others.
+  const radar = document.createElement('div');
+  radar.id = 'propRadar';
+  radar.className = 'prop-radar';
+  radar.style.display = 'none';
+  first.parentElement.insertBefore(radar, first);
+  radar.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rn]');
+    if (b) openFightOnTab(b.dataset['rn'] || '', b.dataset['rt'] || '');
+  });
+  const dock = document.createElement('div');
+  dock.id = 'statusDock';
+  dock.className = 'status-dock';
+  dock.hidden = true;
+  dock.innerHTML = `<div id="statusStrip" class="status-strip" role="toolbar" aria-label="Board status">${STATUS_PANES.map(p =>
+    `<button type="button" class="ss-chip" data-pane="${p.id}" aria-expanded="false" aria-controls="statusDrawer" hidden><span class="ss-k">${p.label}</span><span class="ss-v"></span><span class="ss-car" aria-hidden="true">▾</span></button>`).join('')}</div>`
+    + `<div id="statusDrawer" class="status-drawer" role="region" aria-label="Status panel" hidden>${STATUS_PANES.map(p => `<div class="sd-pane" data-pane="${p.id}"></div>`).join('')}</div>`;
+  first.parentElement.insertBefore(dock, first);
+  const mo = new MutationObserver(queueStatusPaint);
+  for (const p of STATUS_PANES) {
+    const el = document.getElementById(p.el);
+    dock.querySelector(`.sd-pane[data-pane="${p.id}"]`)?.appendChild(el as Node);
+    if (el) mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  }
+  // View switches and bp-focus flip classes on body.
+  mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  dock.querySelector('#statusStrip')?.addEventListener('click', (e) => {
+    const chip = (e.target as HTMLElement).closest<HTMLElement>('.ss-chip');
+    if (chip) openStatusPane(chip.dataset['pane'] as StatusPane);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && _statusOpen) openStatusPane(null); });
+  document.addEventListener('click', (e) => {
+    if (_statusOpen && !(e.target as HTMLElement).closest?.('#statusDock, #dueLight, #duePop, #qaMiniVerdict')) openStatusPane(null);
+  }, true);
+  document.querySelectorAll<HTMLElement>('.tab-btn[data-view]').forEach(b => b.addEventListener('click', () => openStatusPane(null)));
+  queueStatusPaint();
+}
+
+// ── GLOW-UP 576 · Prop Radar ──────────────────────────────────────────────
+// The whole card against every prop on one screen: a row per fighter, a cell
+// per stat, each holding the model's side (▲ over, ▼ under) and its confidence,
+// gold from 72 (the cutoff above which leans have hit ~61%). It opens from the
+// status strip like the other panels. A cell opens that fight on that stat's
+// tab; a name opens it on LEANS. Same leans and lines the fight panels show.
+const RADAR_COLS: Array<{ key: FvlStat; label: string; full: string; tab: string; clock: boolean }> = [
+  { key: 'fp', label: 'FP', full: 'FP', tab: 'fp', clock: false },
+  { key: 'ss', label: 'SS', full: 'SS', tab: 'ss', clock: false },
+  { key: 'ss_r1', label: 'R1', full: 'R1 SS', tab: 'ss', clock: false },
+  { key: 'td', label: 'TD', full: 'TD', tab: 'td', clock: false },
+  { key: 'ctrl', label: 'CTRL', full: 'CTRL', tab: 'ctrl', clock: true },
+  { key: 'ft', label: 'FT', full: 'FT', tab: 'ft', clock: true },
+  { key: 'kd', label: 'KD', full: 'KD', tab: 'kd', clock: false },
+];
+const RADAR_CUT = WIN_CELL_CUT;
+const RADAR_HOT = 80;
+let _radarCounts = { leans: 0, strong: 0 };
+/** "fighter|stat|dir" for every leg you hold on this card, read when the radar opens. */
+let _radarHeld = new Set<string>();
+const radarKey = (name: string, stat: string, dir: string): string =>
+  `${(normalizeName(name) || name).toLowerCase()}|${stat}|${dir.toLowerCase()}`;
+
+/** The line the board shows for a prop: the active book's, else the next book in
+ *  the same order, skipping books hidden from the board. */
+function boardLineFor(f: AnalyzerFighter, stat: LeanSource): { line: number; book: SourcePlatformKey } | null {
+  const entries = getSourceLineEntries(f, stat).filter(e => sourceVisibility[OPEN_PLAT_TOKEN[e.platform] as BookKey]);
+  for (const p of getSourcePlatformPriority(stat)) {
+    const e = entries.find(x => x.platform === p);
+    if (e) return { line: e.value, book: p };
+  }
+  return entries[0] ? { line: entries[0].value, book: entries[0].platform } : null;
+}
+
+type RadarCell = { dir: 'over' | 'under' | null; conf: number; line: number | null; book: SourcePlatformKey | null; why: string };
+/** null when the prop has neither a line nor a lean. `why` is set when no book takes the side. */
+function radarCell(f: AnalyzerFighter, stat: FvlStat): RadarCell | null {
+  const lean = leanForStat(f, stat);
+  const dir = lean && (lean.lean === 'over' || lean.lean === 'under') ? lean.lean : null;
+  const at = boardLineFor(f, stat);
+  if (!dir && !at) return null;
+  const why = !dir ? ''
+    : stat === 'kd' && f.kd_under_available !== true ? 'PrizePicks posts it More-only, so it is display-only'
+    : leanBestBook(f, stat, dir).book == null ? 'no book takes this side' : '';
+  return { dir, conf: dir ? Math.round(lean?.conf || 0) : 0, line: at?.line ?? null, book: at?.book ?? null, why };
+}
+
+function radarFighters(): AnalyzerFighter[] {
+  return applySourceVisibilityFilter(allFighters.filter(f => !isCancelledFighter(f.name)));
+}
+
+/** Board renders call this: the chip's counts, and the radar itself when it is open. */
+function syncPropRadar(): void {
+  const el = document.getElementById('propRadar');
+  if (!el) return;
+  let leans = 0, strong = 0, cells = 0;
+  if (currentView === 'all' || currentView === 'over' || currentView === 'under') {
+    for (const f of radarFighters()) {
+      for (const c of RADAR_COLS) {
+        const cell = radarCell(f, c.key);
+        if (!cell) continue;
+        cells++;
+        if (!cell.dir || cell.why) continue;
+        leans++;
+        if (cell.conf >= RADAR_CUT) strong++;
+      }
+    }
+  }
+  _radarCounts = { leans, strong };
+  const want = cells ? '' : 'none';
+  if (el.style.display !== want) el.style.display = want;
+  if (cells && _statusOpen === 'radar') requestAnimationFrame(() => renderPropRadar(false));
+  queueStatusPaint();
+}
+
+function renderPropRadar(readHeld = true): void {
+  const el = document.getElementById('propRadar');
+  if (!el) return;
+  const esc = (x: string): string => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+  const fights = buildFights(orderFightersByCard(radarFighters()))
+    .map(fp => [fp.fighterA, fp.fighterB]
+      .filter((x): x is AnalyzerFighter => !!x)
+      .map(f => ({ f, cells: RADAR_COLS.map(c => radarCell(f, c.key)) })))
+    .filter(rows => rows.some(r => r.cells.some(Boolean)));
+  // A stat no fighter on the card has a line or a lean for takes no column.
+  const used = RADAR_COLS.map((_, i) => fights.some(rows => rows.some(r => r.cells[i])));
+  const cols = RADAR_COLS.filter((_, i) => used[i]);
+  const cellHtml = (f: AnalyzerFighter, c: typeof RADAR_COLS[number], cell: RadarCell | null): string => {
+    if (!cell) return '<span class="pr-cell pr-empty" aria-hidden="true"></span>';
+    const who = esc(prettyName(f.name));
+    const line = cell.line != null ? fvlFmt(cell.line, c.clock) : '';
+    const at = line ? ` ${line}${cell.book ? ` (${BP_SLATE_BOOK_ABBR[cell.book] || ''})` : ''}` : '';
+    const attrs = `data-rn="${esc(f.name)}" data-rt="${c.tab}"`;
+    if (!cell.dir) return `<button type="button" class="pr-cell pr-none" ${attrs} title="${who} · ${c.full}${at} · no lean. Tap to open the fight on ${c.tab.toUpperCase()}"><b>·</b><small>${line}</small></button>`;
+    const held = _radarHeld.has(radarKey(f.name, c.key, cell.dir));
+    const tier = cell.conf >= RADAR_HOT ? ' pr-hi pr-hot' : cell.conf >= RADAR_CUT ? ' pr-hi' : '';
+    const tip = `${who} · ${c.full} ${cell.dir.toUpperCase()}${at} · confidence ${cell.conf}${cell.why ? ` · ${cell.why}` : ''}${held ? ' · you hold this' : ''}. Tap to open the fight on ${c.tab.toUpperCase()}`;
+    return `<button type="button" class="pr-cell ${cell.dir}${tier}${cell.why ? ' pr-np' : ''}${held ? ' pr-held' : ''}" ${attrs} title="${tip}"><b><i>${cell.dir === 'over' ? '▲' : '▼'}</i>${cell.conf}</b><small>${line}</small></button>`;
+  };
+  const nameHtml = (f: AnalyzerFighter): string => {
+    const parts = prettyName(f.name).split(/\s+/);
+    const last = displaySurname(prettyName(f.name));
+    const firstPart = parts.slice(0, Math.max(0, parts.length - last.split(/\s+/).length)).join(' ');
+    return `<button type="button" class="pr-name" data-rn="${esc(f.name)}" data-rt="leans" title="Open ${esc(prettyName(f.name))}'s fight on LEANS">${firstPart ? `<span class="pr-first">${esc(firstPart)} </span>` : ''}<b>${esc(last)}</b></button>`;
+  };
+  el.innerHTML = `<div class="pr-head"><span class="pr-k">PROP RADAR</span><span class="pr-legend"><b class="over">▲</b> over · <b class="under">▼</b> under · the number is the model's confidence · <b class="pr-g">gold</b> ${RADAR_CUT}+ · dashed: no book takes it · <b class="pr-g">●</b> you hold it · tap a cell to open that fight on that stat</span></div>`
+    + (fights.length
+      ? `<div class="pr-grid" role="table" aria-label="Prop Radar" style="--pr-cols:${cols.length}">`
+        + `<div class="pr-row pr-colhead" role="row"><span class="pr-ch pr-ch-name" role="columnheader">FIGHTER</span>${cols.map(c => `<span class="pr-ch" role="columnheader">${c.label}</span>`).join('')}</div>`
+        + fights.map(rows => `<div class="pr-fight">${rows.map(r => `<div class="pr-row" role="row">${nameHtml(r.f)}${RADAR_COLS.map((c, i) => used[i] ? cellHtml(r.f, c, r.cells[i]) : '').join('')}</div>`).join('')}</div>`).join('')
+        + '</div>'
+      : '<div class="pr-none-msg">No lines or leans on the card yet.</div>');
+  // The legs you hold: read on each open, painted again if they changed.
+  if (!readHeld) return;
+  void readHeldLegs().then((legs) => {
+    const next = new Set(legs.map(l => radarKey(l.name, l.stat, l.dir)));
+    const same = next.size === _radarHeld.size && [...next].every(k => _radarHeld.has(k));
+    _radarHeld = next;
+    if (!same && _statusOpen === 'radar') renderPropRadar(false);
+  });
+}
+
+/** Opens a fighter's fight on one of its tabs (Prop Radar cells, quick view rows). */
+function openFightOnTab(name: string, tab: string): void {
+  if (!name) return;
+  if (tab && tab !== _fightTab && FIGHT_TABS.some(([k]) => k === tab)) {
+    _fightTab = tab;
+    try { localStorage.setItem(FIGHT_TAB_KEY, tab); } catch { /* private mode */ }
+    for (const p of boardFightPairs()) if (p.classList.contains('fp-open')) applyFightTab(p);
+  }
+  jumpToFighterCard(name);
+}
+
+type HeldLeg = { name: string; stat: string; dir: string; leg: string; parlay: number; stake: number | null };
+/** The legs you placed on this card, straight (parlay 0) and inside parlays (the
+ *  slip's leg count); voided slips left out. `leg` reads like the ledgers. */
+async function readHeldLegs(): Promise<HeldLeg[]> {
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_PARLAY_PLACED_KEY]);
+    const ev = bestPicksEventKey();
+    const forEvent = (k: string): unknown => {
+      const raw = payload[k];
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>)[ev] : undefined;
+    };
+    const legText = (stat: string, statLabel: string | undefined, dir: string, line: number | null | undefined, book: string | undefined): string => {
+      const what = outcomeKind(stat)
+        ? `${String(dir).toUpperCase() === 'OVER' ? 'YES' : 'NO'} ${shownOutcomeLabel(stat, String(statLabel || outcomeLabel(stat, null)))}`
+        : `${statLabel || stat.toUpperCase()} ${String(dir || '').toUpperCase()} ${line ?? ''}`.trim();
+      return `${what}${book ? ` · ${book}` : ''}`;
+    };
+    const num = (v: unknown): number | null => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+    const out: HeldLeg[] = [];
+    const straight = forEvent(STORAGE_BEST_PICKS_PLACED_KEY);
+    if (straight && typeof straight === 'object') {
+      for (const r of Object.values(straight as Record<string, BestPicksPlacedRecord>)) {
+        if (!r || typeof r !== 'object' || !r.name) continue;
+        const stat = String(r.source || '');
+        out.push({ name: r.name, stat, dir: String(r.dir || ''), leg: legText(stat, r.statLabel, r.dir, r.line, r.bookLabel), parlay: 0, stake: num(r.stake) });
+      }
+    }
+    const slips = forEvent(STORAGE_PARLAY_PLACED_KEY);
+    if (Array.isArray(slips)) {
+      for (const p of slips as PlacedParlay[]) {
+        if (!p || !Array.isArray(p.legs) || p.voidedAt) continue;
+        for (const l of p.legs) {
+          if (!l?.fighter) continue;
+          const stat = String(l.stat || '');
+          out.push({ name: l.fighter, stat, dir: String(l.dir || ''), leg: legText(stat, l.statLabel, l.dir, l.line, l.bookLabel), parlay: p.legs.length, stake: num(p.stake) });
+        }
+      }
+    }
+    return out;
+  } catch { return []; }
+}
+
+// What's due: one light in the top bar for what needs doing now: a Slate check
+// blocker, the finished card's wrap-up, a downloaded update. Otherwise ALL CLEAR.
+// A click lists them, each with the button that does it.
+type DueItem = { tone: 'err' | 'due'; text: string; act: string; run: () => void };
+let _dueItems: DueItem[] = [];
+let _dueTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function collectDueItems(): Promise<DueItem[]> {
+  const items: DueItem[] = [];
+  const qa = document.getElementById('qaPanel');
+  if (qa && qa.classList.contains('qa-err') && qa.style.display !== 'none') {
+    const n = (qa.querySelector('.qa-sum-err')?.textContent || '').trim() || 'a blocker';
+    const next = (qa.querySelector('.qa-next-text')?.textContent || '').replace(/\s+/g, ' ').trim();
+    items.push({ tone: 'err', text: `Slate check has ${n}${next ? `: ${next}` : ''}`, act: 'OPEN', run: () => { openStatusPane('slate'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+  }
+  const upd = document.getElementById('updateReadyBtn');
+  if (upd && !upd.hidden) items.push({ tone: 'due', text: 'New code is downloaded: reload the extension to run it', act: 'RELOAD', run: () => upd.click() });
+  // 611 — a Line Watch alert on a leg you hold, or a fighter whose lines all went.
+  const lw = lineWatchDue();
+  if (lw) items.push({ tone: 'due', text: lw.text, act: 'SHOW', run: () => { if (_statusOpen !== 'watch') openStatusPane('watch'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+  try {
+    const { finished } = await cardWeekCards();
+    if (finished) {
+      const st = await cardWeekState(finished);
+      const left = CARD_WEEK_STEPS.filter(s => !st.done[s.id]);
+      if (left.length) items.push({ tone: 'due', text: `${cardWeekShort(finished)} wrap-up: ${left.map(s => s.name.toLowerCase()).join(', ')} still to run`, act: 'CARD WEEK', run: () => { void openCardWeek(); } });
+    }
+  } catch { /* no card context yet */ }
+  return items;
+}
+
+async function paintDueLight(): Promise<void> {
+  const btn = document.getElementById('dueLight');
+  if (!btn) return;
+  _dueItems = await collectDueItems();
+  const tone = _dueItems.some(i => i.tone === 'err') ? 'err' : _dueItems.length ? 'due' : 'ok';
+  btn.dataset['tone'] = tone;
+  const label = btn.querySelector<HTMLElement>('.dl-t');
+  if (label) label.textContent = _dueItems.length ? `${_dueItems.length} DUE` : 'ALL CLEAR';
+  btn.title = _dueItems.length ? _dueItems.map(i => i.text).join('\n') : 'Nothing needs doing';
+  const pop = document.getElementById('duePop');
+  if (pop && !pop.hidden) paintDuePop();
+}
+
+function paintDuePop(): void {
+  const pop = document.getElementById('duePop');
+  if (!pop) return;
+  const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  pop.innerHTML = `<div class="dp-head">WHAT'S DUE</div>` + (_dueItems.length
+    ? _dueItems.map((it, i) => `<div class="dp-row" data-tone="${it.tone}"><span class="dp-dot" aria-hidden="true"></span><span class="dp-text">${esc(it.text)}</span><button type="button" class="dp-act" data-due="${i}">${esc(it.act)}</button></div>`).join('')
+    : `<div class="dp-row dp-clear"><span class="dp-dot" aria-hidden="true"></span><span class="dp-text">Nothing needs doing. Slate check is clear, the last card is wrapped up and the code is current.</span></div>`);
+}
+
+function queueDuePaint(): void {
+  if (_dueTimer) return;
+  _dueTimer = setTimeout(() => { _dueTimer = null; void paintDueLight(); }, 1500);
+}
+
+function initDueLight(): void {
+  const right = document.querySelector('.header-right');
+  if (!right || document.getElementById('dueLight')) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'due-wrap';
+  wrap.innerHTML = `<button type="button" id="dueLight" class="due-light" data-tone="ok" aria-haspopup="true" aria-expanded="false"><i class="dl-dot" aria-hidden="true"></i><span class="dl-t">ALL CLEAR</span></button><div id="duePop" class="due-pop" role="dialog" aria-label="What's due" hidden></div>`;
+  right.insertBefore(wrap, right.querySelector('#autoScrapeBtn') || right.firstChild);
+  const btn = wrap.querySelector<HTMLElement>('#dueLight')!;
+  const pop = wrap.querySelector<HTMLElement>('#duePop')!;
+  const show = (on: boolean): void => { pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) paintDuePop(); };
+  btn.addEventListener('click', () => { show(pop.hidden); void paintDueLight(); });
+  pop.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.dp-act');
+    if (!b) return;
+    const it = _dueItems[Number(b.dataset['due'])];
+    show(false);
+    it?.run();
+  });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !(e.target as HTMLElement).closest?.('.due-wrap')) show(false); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) show(false); });
+  // Repaints: the Slate check and the update button change on their own; the
+  // card week state changes after a run. A minute's poll catches the rest.
+  const qa = document.getElementById('qaPanel');
+  if (qa) new MutationObserver(queueDuePaint).observe(qa, { attributes: true, attributeFilter: ['class', 'style'], childList: true });
+  const upd = document.getElementById('updateReadyBtn');
+  if (upd) new MutationObserver(queueDuePaint).observe(upd, { attributes: true, attributeFilter: ['hidden'] });
+  setInterval(() => { if (document.visibilityState === 'visible') void paintDueLight(); }, 60_000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') queueDuePaint(); });
+  void paintDueLight();
+}
+
+// ── GLOW-UP 576 · quick view ──────────────────────────────────────────────
+// Hold a fighter's row (the board, Best Picks, Parlay Lab) for half a second and
+// a card opens over it: his lean, each prop's line against his last five fights,
+// and what you already hold on him. The row itself does not open. A prop row in
+// the card opens the fight on that stat; OPEN FIGHT opens it on your tab. Tap
+// outside, ✕ or Esc closes it.
+const QV_HOLD_MS = 480;
+const QV_SLOP_PX = 8;
+const QV_ROWS = '.fighter-row .fighter-main, .best-pick-row[data-jump], .parlay-leg-row[data-fighter]';
+const QV_SKIP = 'button, a, input, select, textarea, label, [contenteditable], .fighter-detail';
+let _qvSwallowUntil = 0;
+let _qvName = '';
+
+function quickViewFighter(name: string): AnalyzerFighter | null {
+  return allFighters.find(f => f.name === name) || _fighterByNorm?.get((normalizeName(name) || name).toLowerCase()) || null;
+}
+
+function quickViewHtml(f: AnalyzerFighter): string {
+  const esc = (x: string): string => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+  const opp = findOpponentFromUpcomingCard(f.name);
+  const sub = [opp ? `vs ${prettyName(opp)}` : '', f.db?.loaded && f.db.record && f.db.record !== '—' ? f.db.record : '', f.db?.loaded ? f.db.style : ''].filter(Boolean).join(' · ');
+  const el = getEffectiveLean(f);
+  const dir = el.lean === 'over' || el.lean === 'under' ? el.lean : null;
+  const mainAt = dir ? boardLineFor(f, el._source) : null;
+  const mainClock = el._source === 'ft' || el._source === 'ctrl';
+  const lean = dir
+    ? `<div class="qv-lean ${dir}" title="The board's lean for ${esc(prettyName(f.name))}. ${displayedConfFor(f, el)}% is how often leans like it have hit; the model's own confidence is ${Math.round(el.conf || 0)}."><b>${dir === 'over' ? '▲ OVER' : '▼ UNDER'}</b><span>${EFFECTIVE_LEAN_STAT_LABEL[el._source] || el._source.toUpperCase()}${mainAt ? ` ${fvlFmt(mainAt.line, mainClock)}` : ''}</span><em>${displayedConfFor(f, el)}%</em></div>`
+    : '<div class="qv-lean none"><span>No lean on the board for him yet</span></div>';
+  const rows = FVL_STATS.map((s) => {
+    const sl = fvlLeanFor(f, s.key);
+    const d = sl && (sl.lean === 'over' || sl.lean === 'under') ? sl.lean : null;
+    const at = boardLineFor(f, s.key);
+    if (!d && !at) return '';
+    const conf = d ? Math.round(sl?.conf || 0) : 0;
+    const pts = at ? fvlPoints(f, s.key, at.book) : [];
+    const overs = at ? pts.filter(p => p.v > at.line).length : 0;
+    // FP to the whole point so five fit across a phone; the colour and the
+    // hover keep the exact number against the line.
+    const shown = (v: number): string => (!s.clock && Math.abs(v) >= 10 ? String(Math.round(v)) : fvlFmt(v, s.clock));
+    const l5 = !at ? '' : pts.length
+      ? pts.map(p => `<em class="${p.v > at.line ? 'over' : p.v < at.line ? 'under' : 'push'}" title="${fvlFightTip(p, at.line, s.clock, s.label)}">${shown(p.v)}</em>`).join('')
+      : '<span class="qv-nolog">no fights logged</span>';
+    const tab = s.key === 'ss_r1' ? 'ss' : s.key;
+    return `<button type="button" class="qv-row" data-qt="${tab}" title="Open the fight on ${tab.toUpperCase()}">`
+      + `<span class="qv-k">${s.key === 'ss_r1' ? 'R1<i> SS</i>' : s.label}</span>`
+      + `<span class="qv-line">${at ? `${fvlFmt(at.line, s.clock)}<i>${BP_SLATE_BOOK_ABBR[at.book] || ''}</i>` : '—'}</span>`
+      + `<span class="qv-dir ${d || 'none'}${d && conf >= RADAR_CUT ? ' hi' : ''}">${d ? `<i>${d === 'over' ? '▲' : '▼'}</i>${conf}` : '·'}</span>`
+      + `<span class="qv-l5">${l5}</span>`
+      + `<span class="qv-hits">${at && pts.length ? `${overs}/${pts.length}` : ''}</span></button>`;
+  }).join('');
+  return `<div class="qv-head"><div class="qv-id"><b class="qv-name">${esc(prettyName(f.name))}</b>${sub ? `<span class="qv-sub">${esc(sub)}</span>` : ''}</div><button type="button" class="qv-x" aria-label="Close">✕</button></div>`
+    + lean
+    + (rows
+      ? `<div class="qv-cap"><span>PROP</span><span>LINE</span><span>LEAN</span><span>LAST 5, OLDEST → NEWEST</span><span>OVER</span></div><div class="qv-stats">${rows}</div>`
+      : '<div class="qv-muted">No lines posted for him yet.</div>')
+    + '<div class="qv-bets"><div class="qv-sec">YOUR BETS</div><div class="qv-muted">Checking…</div></div>'
+    + `<div class="qv-foot">${compareOnBoard() ? `<button type="button" class="qv-pin${_cmp.pins.includes(f.name) ? ' on' : ''}" data-qpin title="${_cmp.pins.includes(f.name) ? 'Take this fighter out of the comparison' : 'Pin to compare side by side with another fighter'}">${_cmp.pins.includes(f.name) ? '✓ COMPARING' : '⇄ COMPARE'}</button>` : ''}<button type="button" class="qv-open" data-qt="">OPEN FIGHT ›</button></div>`;
+}
+
+function closeQuickView(): void {
+  const qv = document.getElementById('quickView');
+  if (qv && !qv.hidden) qv.hidden = true;
+  _qvName = '';
+}
+
+function openQuickView(name: string, row: HTMLElement, x: number): void {
+  const qv = document.getElementById('quickView');
+  const f = quickViewFighter(name);
+  if (!qv || !f) return;
+  _qvName = f.name;
+  qv.innerHTML = quickViewHtml(f);
+  qv.hidden = false;
+  if (!document.documentElement.classList.contains('is-phone-web')) {
+    // Beside the row: under it when there is room, else over it.
+    const r = row.getBoundingClientRect();
+    const w = qv.offsetWidth, h = qv.offsetHeight;
+    const left = Math.max(12, Math.min(window.innerWidth - w - 12, x - w / 2));
+    const below = r.bottom + 8;
+    const top = below + h <= window.innerHeight - 12 ? below : Math.max(12, r.top - h - 8);
+    qv.style.left = `${Math.round(left)}px`;
+    qv.style.top = `${Math.round(top)}px`;
+  }
+  const norm = (normalizeName(f.name) || f.name).toLowerCase();
+  void readHeldLegs().then((legs) => {
+    if (_qvName !== f.name) return;
+    const box = qv.querySelector<HTMLElement>('.qv-bets');
+    if (!box) return;
+    // One line per bet you made on him; the same leg in three parlays is one line.
+    const byLeg = new Map<string, { straight: Array<number | null>; parlays: number }>();
+    for (const l of legs) {
+      if ((normalizeName(l.name) || l.name).toLowerCase() !== norm) continue;
+      const g = byLeg.get(l.leg) || { straight: [], parlays: 0 };
+      if (l.parlay) g.parlays++; else g.straight.push(l.stake);
+      byLeg.set(l.leg, g);
+    }
+    const esc = (x: string): string => x.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+    box.innerHTML = '<div class="qv-sec">YOUR BETS</div>' + (byLeg.size
+      ? [...byLeg].map(([leg, g]) => {
+        const how = [
+          ...g.straight.map(st => `straight${st != null ? ` $${st}` : ''}`),
+          g.parlays ? `in ${g.parlays === 1 ? 'a parlay' : `${g.parlays} parlays`}` : '',
+        ].filter(Boolean).join(' · ');
+        return `<div class="qv-bet"><b>${esc(leg)}</b><span>${esc(how)}</span></div>`;
+      }).join('')
+      : '<div class="qv-muted">None on him this card.</div>');
+  });
+}
+
+function initQuickView(): void {
+  if (document.getElementById('quickView')) return;
+  const qv = document.createElement('div');
+  qv.id = 'quickView';
+  qv.className = 'quick-view';
+  qv.setAttribute('role', 'dialog');
+  qv.setAttribute('aria-label', 'Quick view');
+  qv.hidden = true;
+  document.body.appendChild(qv);
+  qv.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('.qv-x')) { closeQuickView(); return; }
+    // 577 — pin the fighter to the Compare drawer.
+    if (t.closest('[data-qpin]')) { const name = _qvName; closeQuickView(); toggleComparePin(name); return; }
+    const go = t.closest<HTMLElement>('[data-qt]');
+    if (!go) return;
+    const name = _qvName, tab = go.dataset['qt'] || '';
+    closeQuickView();
+    if (tab) openFightOnTab(name, tab);
+    else jumpToFighterCard(name);
+  });
+  let timer = 0, sx = 0, sy = 0, fired = false, dismissing = false;
+  const cancel = (): void => { if (timer) { clearTimeout(timer); timer = 0; } };
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target as HTMLElement;
+    cancel();
+    fired = false;
+    // A tap outside only closes the card; it doesn't also open what was under it.
+    dismissing = !qv.hidden && !qv.contains(t);
+    if (dismissing) { closeQuickView(); _qvSwallowUntil = Date.now() + 10_000; }
+    if (e.button !== 0 || !e.isPrimary) return;
+    const row = t.closest<HTMLElement>(QV_ROWS);
+    if (!row || t.closest(QV_SKIP)) return;
+    const name = row.closest<HTMLElement>('.fighter-row')?.dataset['name'] || row.dataset['jump'] || row.dataset['fighter'] || '';
+    if (!name) return;
+    sx = e.clientX; sy = e.clientY;
+    timer = window.setTimeout(() => {
+      timer = 0;
+      fired = true;
+      _qvSwallowUntil = Date.now() + 10_000; // until the finger or button comes up
+      openQuickView(name, row, sx);
+      try { navigator.vibrate?.(8); } catch { /* no vibration */ }
+    }, QV_HOLD_MS);
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > QV_SLOP_PX) cancel();
+  }, { passive: true });
+  const release = (e: PointerEvent): void => {
+    cancel();
+    // A scroll that began as a dismissing touch sends no click to swallow.
+    if (fired || (dismissing && e.type === 'pointerup')) _qvSwallowUntil = Date.now() + 450;
+    else if (dismissing) _qvSwallowUntil = 0;
+    fired = dismissing = false;
+  };
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
+  // The click that ends a hold must not also open the row (window: ahead of every
+  // document listener).
+  window.addEventListener('click', (e) => {
+    if (Date.now() >= _qvSwallowUntil) return;
+    _qvSwallowUntil = 0;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  document.addEventListener('contextmenu', (e) => { if (timer || Date.now() < _qvSwallowUntil) e.preventDefault(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !qv.hidden) closeQuickView(); });
+}
+
+// ── GLOW-UP 577 · Compare drawer ─────────────────────────────────────────────
+// Two fighters side by side, prop by prop, from any two fights: for SS stacks
+// and "which over is better" calls. ⇄ COMPARE on the hold card pins a fighter;
+// pinning a second opens the drawer. A third replaces the second, so the first
+// stays the one you compare against (⇄ swaps them). Each side reads the same
+// numbers as the hold card: the board's line, the model's side and confidence,
+// the last five fights' average against that line, and how many went over.
+// Gold marks the stronger placeable lean on each prop. The pins, and whether
+// the drawer is open, stay on this device.
+const CMP_KEY = 'ufc_compare_v1';
+let _cmp: { pins: string[]; open: boolean } = { pins: [], open: false };
+try {
+  const v = JSON.parse(localStorage.getItem(CMP_KEY) || 'null') as { pins?: unknown; open?: unknown } | null;
+  if (v && Array.isArray(v.pins)) _cmp = { pins: v.pins.filter((n): n is string => typeof n === 'string').slice(0, 2), open: !!v.open };
+} catch { /* private mode */ }
+let _cmpPaint = 0;
+
+function saveCompare(): void {
+  try { localStorage.setItem(CMP_KEY, JSON.stringify(_cmp)); } catch { /* private mode */ }
+}
+
+/** The drawer lives on the board views: Best Picks and Parlay Lab keep their slip trays at the foot of the screen. */
+function compareOnBoard(): boolean {
+  return !(currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration' || isArchiveView());
+}
+
+function toggleComparePin(name: string): void {
+  const i = _cmp.pins.indexOf(name);
+  if (i >= 0) _cmp.pins.splice(i, 1);
+  else if (_cmp.pins.length < 2) _cmp.pins.push(name);
+  else _cmp.pins[1] = name;
+  if (i < 0 && _cmp.pins.length === 2) _cmp.open = true;
+  saveCompare();
+  renderCompareDock();
+  if (i < 0 && _cmp.pins.length === 1) showToast(`⇄ ${prettyName(name)} pinned. Hold another fighter's row and tap ⇄ COMPARE.`);
+}
+
+function setCompareOpen(open: boolean): void {
+  if (_cmp.open === open) return;
+  _cmp.open = open;
+  saveCompare();
+  renderCompareDock();
+}
+
+type CmpCell = RadarCell & { avg: number | null; hits: string; clock: boolean };
+function compareCell(f: AnalyzerFighter, s: (typeof FVL_STATS)[number]): CmpCell | null {
+  const c = radarCell(f, s.key);
+  if (!c) return null;
+  const line = c.line;
+  const pts = line != null ? fvlPoints(f, s.key, c.book) : [];
+  const avg = pts.length ? pts.reduce((t, p) => t + p.v, 0) / pts.length : null;
+  return { ...c, avg, hits: line != null && pts.length ? `${pts.filter((p) => p.v > line).length}/${pts.length}` : '', clock: s.clock };
+}
+
+function compareSideHtml(c: CmpCell | null, edge: boolean, name: string, s: (typeof FVL_STATS)[number], side: 'a' | 'b'): string {
+  const esc = (x: string): string => x.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
+  const tab = s.key === 'ss_r1' ? 'ss' : s.key;
+  if (!c) return `<span class="cmp-side cmp-${side} cmp-none">no line</span>`;
+  // Whole points for FP, as on the hold card, so the numbers fit a phone.
+  const num = (v: number): string => (!c.clock && Math.abs(v) >= 10 ? String(Math.round(v)) : fvlFmt(v, c.clock));
+  const d = c.avg != null && c.line != null ? c.avg - c.line : null;
+  const dTxt = d == null ? '' : `${d > 0 ? '+' : d < 0 ? '−' : '±'}${num(Math.abs(d))}`;
+  const parts = [
+    `<span class="cmp-line">${c.line != null ? `${fvlFmt(c.line, c.clock)}<i>${c.book ? BP_SLATE_BOOK_ABBR[c.book] || '' : ''}</i>` : '—'}</span>`,
+    `<span class="cmp-dir ${c.dir || 'none'}${c.dir && c.conf >= RADAR_CUT ? ' hi' : ''}">${c.dir ? `<i>${c.dir === 'over' ? '▲' : '▼'}</i>${c.conf}` : '·'}</span>`,
+    `<span class="cmp-avg${d != null && d > 0 ? ' over' : d != null && d < 0 ? ' under' : ''}">${c.avg != null ? `${num(c.avg)}${dTxt ? `<i>${dTxt}</i>` : ''}` : '—'}</span>`,
+    `<span class="cmp-hits">${c.hits}</span>`,
+  ];
+  // Mirrored: each side reads outward from the prop name in the middle.
+  if (side === 'a') parts.reverse();
+  const tip = `${prettyName(name)} ${s.label}: ${c.line != null ? `line ${fvlFmt(c.line, c.clock)}` : 'no line'}`
+    + `${c.dir ? `, the model leans ${c.dir.toUpperCase()} at ${c.conf}` : ', no lean'}${c.why ? ` (${c.why})` : ''}`
+    + `${c.avg != null ? `, last ${c.hits.split('/')[1] || ''} fights average ${num(c.avg)}${c.hits ? `, ${c.hits.split('/')[0]} over the line` : ''}` : ''}. Opens the fight on ${tab.toUpperCase()}.`;
+  return `<button type="button" class="cmp-side cmp-${side}${edge ? ' cmp-edge' : ''}${c.why ? ' cmp-np' : ''}" data-cn="${esc(name)}" data-ct="${tab}" title="${esc(tip)}">${parts.join('')}</button>`;
+}
+
+function compareDockHtml(fs: AnalyzerFighter[]): string {
+  const esc = (x: string): string => x.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
+  const surname = (n: string): string => { const p = prettyName(n).split(/\s+/); return p[p.length - 1] || n; };
+  const [a, b] = fs;
+  if (!_cmp.open || !b) {
+    return `<button type="button" class="cmp-bar" data-copen title="${b ? 'Open the comparison' : 'Hold another fighter\'s row and tap ⇄ COMPARE'}">`
+      + `<span class="cmp-k">⇄ COMPARE</span><b>${esc(surname(a.name))}</b><i>vs</i>${b ? `<b>${esc(surname(b.name))}</b>` : '<em>hold another fighter</em>'}`
+      + `<span class="cmp-chev">${b ? '▴' : ''}</span></button>`
+      + `<button type="button" class="cmp-bar-x" data-cclear title="Clear the comparison" aria-label="Clear the comparison">✕</button>`;
+  }
+  const who = (f: AnalyzerFighter, side: 'a' | 'b'): string => {
+    const opp = findOpponentFromUpcomingCard(f.name);
+    const sub = [opp ? `vs ${prettyName(opp)}` : '', f.db?.loaded && f.db.record && f.db.record !== '—' ? f.db.record : ''].filter(Boolean).join(' · ');
+    return `<div class="cmp-who cmp-${side}"><button type="button" class="cmp-name" data-cn="${esc(f.name)}" data-ct="leans" title="Open ${esc(prettyName(f.name))}'s fight">${esc(prettyName(f.name))}</button>`
+      + `${sub ? `<span class="cmp-sub">${esc(sub)}</span>` : ''}<button type="button" class="cmp-unpin" data-cx="${side}" title="Take ${esc(prettyName(f.name))} out" aria-label="Unpin">✕</button></div>`;
+  };
+  let edgesA = 0, edgesB = 0;
+  const rows = FVL_STATS.map((s) => {
+    const ca = compareCell(a, s), cb = compareCell(b, s);
+    if (!ca && !cb) return '';
+    const ea = ca && ca.dir && !ca.why ? ca.conf : 0;
+    const eb = cb && cb.dir && !cb.why ? cb.conf : 0;
+    const edgeA = ea > eb, edgeB = eb > ea;
+    if (edgeA) edgesA++;
+    if (edgeB) edgesB++;
+    return `<div class="cmp-row">${compareSideHtml(ca, edgeA, a.name, s, 'a')}<span class="cmp-stat">${s.key === 'ss_r1' ? 'R1 SS' : s.label}</span>${compareSideHtml(cb, edgeB, b.name, s, 'b')}</div>`;
+  }).join('');
+  const caps = ['LINE', 'LEAN', 'L5 AVG', 'OVER'];
+  return `<div class="cmp-head"><span class="cmp-k">⇄ COMPARE</span>`
+    + `<span class="cmp-score" title="Props where each fighter has the stronger lean the books take">stronger lean · <b>${esc(surname(a.name))} ${edgesA}</b> · <b>${esc(surname(b.name))} ${edgesB}</b></span>`
+    + `<button type="button" class="cmp-btn" data-cswap title="Swap sides">⇄ SWAP</button>`
+    + `<button type="button" class="cmp-btn" data-cmin title="Fold the drawer (Esc)">▾</button>`
+    + `<button type="button" class="cmp-btn" data-cclear title="Clear the comparison">✕</button></div>`
+    + `<div class="cmp-whos">${who(a, 'a')}<span class="cmp-vs">vs</span>${who(b, 'b')}</div>`
+    + `<div class="cmp-cap"><span class="cmp-capside cmp-a">${[...caps].reverse().map((c) => `<span>${c}</span>`).join('')}</span><span class="cmp-stat">PROP</span><span class="cmp-capside cmp-b">${caps.map((c) => `<span>${c}</span>`).join('')}</span></div>`
+    + `<div class="cmp-rows">${rows || '<div class="cmp-muted">No lines posted for either fighter yet.</div>'}</div>`;
+}
+
+function renderCompareDock(): void {
+  _cmpPaint = 0;
+  const dock = document.getElementById('compareDock');
+  if (!dock) return;
+  // A pin whose fighter left the board (a new card) goes, once the board has its rows.
+  if (allFighters.some((f) => !isPlaceholderFighter(f))) {
+    const keep = _cmp.pins.filter((n) => !!quickViewFighter(n));
+    if (keep.length !== _cmp.pins.length) { _cmp.pins = keep; saveCompare(); }
+  }
+  const fs = _cmp.pins.map(quickViewFighter);
+  const shown = fs.length > 0 && fs.every((f) => !!f) && compareOnBoard();
+  // Toasts rise above the bar instead of covering it.
+  document.getElementById('toast')?.classList.toggle('over-dock', shown);
+  if (!shown) { if (!dock.hidden) dock.hidden = true; return; }
+  const state = _cmp.open && fs.length === 2 ? 'open' : 'bar';
+  // The phone shows one sheet at a time above the tab bar: opening this one closes the status drawer.
+  if (state === 'open' && dock.dataset['state'] !== 'open' && _statusOpen && document.documentElement.classList.contains('is-phone-web')) openStatusPane(null);
+  if (dock.dataset['state'] !== state) dock.dataset['state'] = state;
+  const html = compareDockHtml(fs as AnalyzerFighter[]);
+  // Board renders call this each time; leave the drawer alone when nothing in it changed.
+  if (dock.dataset['sig'] !== html) { dock.dataset['sig'] = html; dock.innerHTML = html; }
+  if (dock.hidden) dock.hidden = false;
+}
+
+/** Board renders call this: the drawer follows the board's lines and leans. */
+function syncCompareDock(): void {
+  if (!_cmp.pins.length || _cmpPaint) return;
+  _cmpPaint = requestAnimationFrame(renderCompareDock);
+}
+
+function initCompareDock(): void {
+  if (document.getElementById('compareDock')) return;
+  const dock = document.createElement('div');
+  dock.id = 'compareDock';
+  dock.className = 'compare-dock';
+  dock.setAttribute('role', 'region');
+  dock.setAttribute('aria-label', 'Compare two fighters');
+  dock.hidden = true;
+  document.body.appendChild(dock);
+  dock.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-cclear]')) { _cmp.pins = []; _cmp.open = false; saveCompare(); renderCompareDock(); return; }
+    if (t.closest('[data-cmin]')) { setCompareOpen(false); return; }
+    if (t.closest('[data-copen]')) { if (_cmp.pins.length === 2) setCompareOpen(true); return; }
+    if (t.closest('[data-cswap]')) { _cmp.pins.reverse(); saveCompare(); renderCompareDock(); return; }
+    const x = t.closest<HTMLElement>('[data-cx]');
+    if (x) { const n = _cmp.pins[x.dataset['cx'] === 'b' ? 1 : 0]; if (n) toggleComparePin(n); return; }
+    const go = t.closest<HTMLElement>('[data-cn]');
+    if (go) {
+      // Fold first, so the fight it opens is in view.
+      setCompareOpen(false);
+      openFightOnTab(go.dataset['cn'] || '', go.dataset['ct'] || '');
+    }
+  });
+  // Capture: this runs before the hold card's own Esc closes it, so one Esc closes only the card.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !_cmp.open || dock.hidden) return;
+    if (!document.getElementById('quickView')?.hidden) return;
+    setCompareOpen(false);
+  }, true);
+  renderCompareDock();
+}
+
+// ── GLOW-UP 576 · one book control ────────────────────────────────────────
+// The book pills chose which book leads the board, and a second control
+// (Sources n/5, folded away on the phone) hid books from it. Now each pill has a
+// ⋯ menu that does both: make it the active book, hide it from the board, show
+// only it, or show every book. A hidden pill stays in the row, dimmed and marked
+// HIDDEN; tapping it brings it back as the active book. One book always stays on.
+type BookKey = 'p6' | 'ud' | 'pp' | 'betr' | 'dk';
+const PILL_BOOK: Record<string, BookKey> = { pick6: 'p6', underdog: 'ud', prizepicks: 'pp', betr: 'betr', draftkings_sportsbook: 'dk' };
+const PILL_ORDER = ['pick6', 'underdog', 'prizepicks', 'draftkings_sportsbook', 'betr'];
+
+function pillName(platform: string): string {
+  return document.querySelector(`.platform-pill[data-platform="${platform}"] > span`)?.textContent?.trim() || LEAN_BOOK_LABEL[platform] || platform;
+}
+
+/** Pills mirror the board's hidden books (called from updateSourceToggleUI). */
+function syncBookPills(): void {
+  document.querySelectorAll<HTMLElement>('.platform-pill[data-platform]').forEach((p) => {
+    const key = PILL_BOOK[p.dataset['platform'] || ''];
+    if (!key) return;
+    const off = !sourceVisibility[key];
+    if (p.classList.contains('pill-off') !== off) p.classList.toggle('pill-off', off);
+  });
+}
+
+function afterBookChange(): void {
+  updateSourceToggleUI();
+  updateSourceRowVisibility(true);
+  renderFighters();
+}
+
+/** The active book left the board: the first visible book with lines leads it. */
+function leadWithVisibleBook(): void {
+  if (sourceVisibility[PILL_BOOK[currentPlatform]]) return;
+  const has = (p: string): boolean => !!document.querySelector(`.platform-pill[data-platform="${p}"]`)?.classList.contains('active');
+  const next = PILL_ORDER.find(p => sourceVisibility[PILL_BOOK[p]] && has(p)) || PILL_ORDER.find(p => sourceVisibility[PILL_BOOK[p]]);
+  if (next) setActivePlatform(next);
+}
+
+/** False when it would hide the last book on the board. */
+function setSourceVisible(key: BookKey, on: boolean): boolean {
+  if (sourceVisibility[key] === on) return true;
+  if (!on && !(Object.keys(sourceVisibility) as BookKey[]).some(k => k !== key && sourceVisibility[k])) return false;
+  sourceVisibility[key] = on;
+  leadWithVisibleBook();
+  afterBookChange();
+  return true;
+}
+
+function closeBookMenu(): void {
+  const m = document.getElementById('bookMenu');
+  if (!m || m.hidden) return;
+  m.hidden = true;
+  document.querySelectorAll('.pill-more[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+}
+
+function openBookMenu(pill: HTMLElement, btn: HTMLElement): void {
+  const menu = document.getElementById('bookMenu');
+  const plat = pill.dataset['platform'] || '';
+  const key = PILL_BOOK[plat];
+  if (!menu || !key) return;
+  if (!menu.hidden && menu.dataset['for'] === plat) { closeBookMenu(); return; }
+  closeBookMenu();
+  const name = pillName(plat);
+  const on = sourceVisibility[key];
+  const shown = (Object.keys(sourceVisibility) as BookKey[]).filter(k => sourceVisibility[k]).length;
+  const last = on && shown === 1;
+  const item = (act: string, label: string, sub: string, disabled = false): string =>
+    `<button type="button" class="bm-item" role="menuitem" data-bm="${act}"${disabled ? ' disabled' : ''}><b>${label}</b><span>${sub}</span></button>`;
+  menu.dataset['for'] = plat;
+  menu.innerHTML = `<div class="bm-head">${name.replace(/</g, '&lt;')}</div>`
+    + (on && plat !== currentPlatform ? item('lead', 'Make it the active book', 'its lines lead the board and the line history panels') : '')
+    + (on ? item('hide', 'Hide on the board', last ? 'one book always stays on the board' : 'its lines and fighters leave the board until you show it', last)
+      : item('show', 'Show on the board', 'and make it the active book'))
+    + item('only', `Show only ${name.replace(/</g, '&lt;')}`, 'every other book leaves the board', on && shown === 1)
+    + (shown < 5 ? item('all', 'Show all books', `${5 - shown} hidden now`) : '');
+  menu.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect();
+  const w = menu.offsetWidth;
+  menu.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)))}px`;
+  menu.style.top = `${Math.round(r.bottom + 6)}px`;
+}
+
+function initBookControl(): void {
+  const row = document.querySelector<HTMLElement>('.platform-pills-row');
+  if (!row || document.getElementById('bookMenu')) return;
+  row.querySelectorAll<HTMLElement>('.platform-pill[data-platform]').forEach((p) => {
+    const name = pillName(p.dataset['platform'] || '');
+    const tag = document.createElement('span');
+    tag.className = 'pill-hidden-tag';
+    tag.textContent = 'HIDDEN';
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'pill-more';
+    more.textContent = '⋯';
+    more.title = `${name}: active book, show or hide on the board`;
+    more.setAttribute('aria-label', `${name} options`);
+    more.setAttribute('aria-haspopup', 'menu');
+    more.setAttribute('aria-expanded', 'false');
+    more.addEventListener('click', (e) => { e.stopPropagation(); openBookMenu(p, more); });
+    p.append(tag, more);
+  });
+  // A hidden pill comes back when tapped; its own handler then makes it active.
+  row.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const pill = t.closest<HTMLElement>('.platform-pill.pill-off');
+    if (!pill || t.closest('.pill-more')) return;
+    const key = PILL_BOOK[pill.dataset['platform'] || ''];
+    if (key) { sourceVisibility[key] = true; updateSourceToggleUI(); updateSourceRowVisibility(true); }
+  }, true);
+  const menu = document.createElement('div');
+  menu.id = 'bookMenu';
+  menu.className = 'book-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  document.body.appendChild(menu);
+  menu.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('.bm-item');
+    const plat = menu.dataset['for'] || '';
+    const key = PILL_BOOK[plat];
+    if (!b || b.disabled || !key) return;
+    const act = b.dataset['bm'];
+    closeBookMenu();
+    if (act === 'lead') setActivePlatform(plat);
+    else if (act === 'hide') setSourceVisible(key, false);
+    else if (act === 'show') { sourceVisibility[key] = true; setActivePlatform(plat); afterBookChange(); }
+    else if (act === 'only') {
+      for (const k of Object.keys(sourceVisibility) as BookKey[]) sourceVisibility[k] = k === key;
+      if (currentPlatform !== plat) setActivePlatform(plat);
+      afterBookChange();
+    } else if (act === 'all') {
+      for (const k of Object.keys(sourceVisibility) as BookKey[]) sourceVisibility[k] = true;
+      afterBookChange();
+    }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target as HTMLElement;
+    if (!menu.hidden && !menu.contains(t) && !t.closest('.pill-more')) closeBookMenu();
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBookMenu(); });
+  window.addEventListener('scroll', closeBookMenu, { passive: true });
+  syncBookPills();
 }
 
 // ── UI INIT ───────────────────────────────────────────────────────────────
@@ -42942,7 +46129,18 @@ function initAnalyzerCore(): void {
   restBoardBehindWindows();
   bindAddBet();
   bindNameFixes();
+  bindLineWatch(); // 611
+  bindBreakdowns(); // 615
+  bindSameFighterPrompts(); // 611
   initUpdateWatch();
+  // GLOW-UP 574 — status strip over the board, What's due light in the top bar.
+  initStatusDock();
+  initDueLight();
+  // GLOW-UP 576 — hold a row for the quick view; the book pills' ⋯ menu.
+  initQuickView();
+  initBookControl();
+  // GLOW-UP 577 — two fighters side by side.
+  initCompareDock();
   // GLOW-UP 552c — Card week; 556f — its autopilot, and the phone asks the laptop to run it.
   document.getElementById('cardWeekBtn')?.addEventListener('click', () => { void openCardWeek(); });
   document.getElementById('cardWeekRunBtn')?.addEventListener('click', () => {
@@ -42955,6 +46153,7 @@ function initAnalyzerCore(): void {
   bindFightNight();
   // GLOW-UP 556j — backup tidy-up.
   bindBackupTidy();
+  bindCardCapture();
   document.getElementById('cardWeekArchiveBtn')?.addEventListener('click', () => {
     document.getElementById('cardWeekModal')?.classList.add('is-hidden');
     document.querySelector<HTMLElement>('.tab-btn[data-view="archive"]')?.click();
@@ -43107,7 +46306,7 @@ function initAnalyzerCore(): void {
   bindExclusiveButtons('.tab-btn[data-view]', (btn) => {
     currentView = btn.dataset['view'] || 'all';
     // Archive and best picks work without lines — ensure container is visible
-    if (currentView === 'archive' || currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration') {
+    if (isArchiveView() || currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration') {
       const empty = document.getElementById('emptyState');
       const container = document.getElementById('cardContainer');
       if (empty) empty.style.display = 'none';
@@ -43314,30 +46513,94 @@ function initAnalyzerCore(): void {
   const cmdResults = document.getElementById('cmdPaletteResults');
   let cmdSel = 0;
   const closePalette = (): void => { cmdPalette?.classList.add('is-hidden'); };
+  // GLOW-UP 570 — the palette finds screens, sections and actions as well as
+  // fighters, so any of them is a word away (K on the laptop, 🔍 on the phone).
+  type PaletteCmd = { key: string; icon: string; label: string; meta: string; words: string; run: () => void };
+  const clickId = (id: string) => () => { document.getElementById(id)?.click(); };
+  const tab = (v: string) => () => { document.querySelector<HTMLElement>(`.tab-btn[data-view="${v}"]`)?.click(); };
+  const shown = (id: string): boolean => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none'; };
+  const paletteCmds = (): PaletteCmd[] => {
+    const screens: Array<[string, string, string, string]> = [
+      ['all', '◉', 'Fight Board', 'all fighters card board'], ['over', '▲', 'Lean Over', 'overs'], ['under', '▼', 'Lean Under', 'unders'],
+      ['bestpicks', '⚡', 'AI Best Picks', 'picks confidence'], ['parlaylab', '🔗', 'Parlay Lab', 'slip parlay legs'],
+      ['mybets', '🎟', 'My Bets', 'ledger placed parlays bankroll exposure'], ['calibration', '📈', 'Calibration', 'accuracy model'], ['archive', '🗂', 'Archive', 'results history'],
+    ];
+    const actions: Array<[string, string, string, string]> = [
+      ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
+      ['breakdownsBtn', '🎙', 'Breakdowns', 'youtube analysts video notes predictions'],
+      ['lineShopBtn', '🛒', 'Line Shop', 'odds value compare books'], ['reportCardBtn', '📊', 'Report card', 'event breakdown'],
+      ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],
+      ['whatsNewBtn', '📝', "What's new", 'updates'], ['reloadLaptopBtn', '↻', 'Reload laptop', 'extension update refresh'], ['exportBtn', '📄', 'Export leans', 'csv'],
+      ['backupStorageBtn', '💾', 'Backup', 'download storage'], ['backupTidyBtn', '🧹', 'Tidy backups', 'delete old'],
+      ['cardCaptureBtn', '🎬', 'Save card capture', 'card night pages replay ufcstats scorecards'],
+      ['restoreStorageBtn', '📥', 'Restore backup', 'import storage'],
+    ];
+    const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
+    for (const [id, icon, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon, label, meta: 'ACTION', words, run: clickId(id) });
+    // 576 — the Prop Radar, while its chip shows (the board, with lines posted).
+    if (document.querySelector<HTMLElement>('.ss-chip[data-pane="radar"]')?.hidden === false) {
+      out.push({ key: 'a:radar', icon: '📡', label: 'Prop Radar', meta: 'ACTION', words: 'every prop grid leans card overview', run: () => { if (_statusOpen !== 'radar') openStatusPane('radar'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    }
+    // 577 — the Compare drawer, once two fighters are pinned.
+    if (_cmp.pins.length === 2) {
+      out.push({ key: 'a:compare', icon: '⇄', label: 'Compare drawer', meta: 'ACTION', words: `side by side ${_cmp.pins.join(' ')}`, run: () => setCompareOpen(true) });
+    }
+    for (const [id, label, view] of PALETTE_SECTIONS) {
+      out.push({ key: `s:${id}`, icon: '§', label, meta: view === 'mybets' ? 'MY BETS' : view === 'calibration' ? 'CALIBRATION' : 'ARCHIVE', words: `${id} ${DATA_SECTION_LABELS[id] || ''}`, run: () => goToSection(view, id) });
+    }
+    return out;
+  };
+  let paletteRun: Array<() => void> = [];
   const renderPalette = (q: string): void => {
     if (!cmdResults) return;
     const ql = q.trim().toLowerCase();
-    const items = allFighters
+    const fighters = allFighters
       .filter(f => !ql || f.name.toLowerCase().includes(ql) || (f.opponent || '').toLowerCase().includes(ql))
-      .slice(0, 12);
-    cmdSel = Math.min(cmdSel, Math.max(0, items.length - 1));
-    cmdResults.innerHTML = items.length ? items.map((f, i) => {
+      .slice(0, ql ? 8 : 12);
+    // A name match ranks above a keyword match ("placed" → My Placed Ledger before My Bets).
+    const cmds = paletteCmds().filter(c => ql
+      ? ql.split(/\s+/).every(w => `${c.label} ${c.words} ${c.meta}`.toLowerCase().includes(w))
+      : c.meta === 'SCREEN' || ['a:addBetBtn', 'a:fightNightBtn', 'a:lineShopBtn', 'a:reportCardBtn'].includes(c.key))
+      .map((c, i) => ({ c, i, r: ql && c.label.toLowerCase().includes(ql) ? 0 : 1 }))
+      .sort((x, y) => x.r - y.r || x.i - y.i).map(x => x.c)
+      .slice(0, ql ? 10 : 12);
+    // Typing a name puts fighters first; anything else, the screens and actions.
+    const fighterFirst = !!ql && fighters.length > 0 && fighters.some(f => f.name.toLowerCase().startsWith(ql) || f.name.toLowerCase().includes(` ${ql}`));
+    paletteRun = [];
+    const fighterHtml = fighters.map((f) => {
       const cl = f.lean?.lean;
       const leanChip = (cl === 'over' || cl === 'under') && f.lean?.conf
         ? `<span class="cmd-item-lean ${cl}">${cl === 'over' ? '▲' : '▼'} ${f.lean.conf}%</span>`
         : '';
+      const name = f.name;
+      paletteRun.push(() => jumpToFighterCard(name));
       return `
-      <div class="cmd-item ${i === cmdSel ? 'sel' : ''}" data-name="${f.name}">
+      <div class="cmd-item" data-name="${f.name}" data-i="${paletteRun.length - 1}">
         <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></span>
         <span class="cmd-item-name">${prettyName(f.name)}</span>${leanChip}
         <span class="cmd-item-meta">${f.db?.record || ''} · vs ${prettyName(f.opponent || '—')}</span>
       </div>`;
-    }).join('') : '<div class="cmd-item-empty">No fighters match</div>';
+    }).join('');
+    const cmdHtml = cmds.map((c) => {
+      paletteRun.push(c.run);
+      return `
+      <div class="cmd-item cmd-item-cmd" data-i="${paletteRun.length - 1}">
+        <span class="cmd-item-icon" aria-hidden="true">${c.icon}</span>
+        <span class="cmd-item-name">${c.label}</span>
+        <span class="cmd-item-meta">${c.meta}</span>
+      </div>`;
+    }).join('');
+    const html = fighterFirst ? fighterHtml + cmdHtml : cmdHtml + fighterHtml;
+    cmdResults.innerHTML = html || '<div class="cmd-item-empty">Nothing matches</div>';
+    const items = Array.from(cmdResults.querySelectorAll<HTMLElement>('.cmd-item'));
+    cmdSel = Math.min(cmdSel, Math.max(0, items.length - 1));
+    items[cmdSel]?.classList.add('sel');
     hydrateAvatarImgs(cmdResults);
-    cmdResults.querySelectorAll<HTMLElement>('.cmd-item').forEach(el => {
-      el.addEventListener('click', () => { closePalette(); jumpToFighterCard(el.dataset['name'] || ''); });
+    items.forEach(el => {
+      el.addEventListener('click', () => { closePalette(); paletteRun[Number(el.dataset['i'])]?.(); });
     });
   };
+  (window as any).__openPalette = (): void => openPalette();
   const openPalette = (): void => {
     if (!cmdPalette || !cmdInput) return;
     cmdSel = 0;
@@ -43359,7 +46622,7 @@ function initAnalyzerCore(): void {
     else if (ev.key === 'ArrowUp') { ev.preventDefault(); movePaletteSel(-1); }
     else if (ev.key === 'Enter') {
       const sel = cmdResults?.querySelectorAll<HTMLElement>('.cmd-item')[cmdSel];
-      if (sel?.dataset['name']) { closePalette(); jumpToFighterCard(sel.dataset['name']); }
+      if (sel?.dataset['i']) { closePalette(); paletteRun[Number(sel.dataset['i'])]?.(); }
     } else if (ev.key === 'Escape') { closePalette(); }
   });
   cmdPalette?.addEventListener('click', (e) => { if (e.target === cmdPalette) closePalette(); });
@@ -43379,7 +46642,12 @@ function initAnalyzerCore(): void {
     }
     if (ev.key === '?') { ev.preventDefault(); kbdHelp?.classList.toggle('is-hidden'); return; }
     if (ev.key === 'k' || ev.key === 'K') { ev.preventDefault(); openPalette(); return; }
-    const viewByKey: Record<string, string> = { '1': 'all', '2': 'over', '3': 'under', '4': 'bestpicks', '5': 'parlaylab' };
+    // GLOW-UP 570 — ← / → step through the card while a fight is open.
+    if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey && !document.querySelector('.modal-overlay:not(.is-hidden), .cmd-palette:not(.is-hidden)')) {
+      const pair = currentOpenFight();
+      if (pair) { ev.preventDefault(); stepFight(pair, ev.key === 'ArrowRight' ? 1 : -1); return; }
+    }
+    const viewByKey: Record<string, string> = { '1': 'all', '2': 'over', '3': 'under', '4': 'bestpicks', '5': 'parlaylab', '6': 'mybets' };
     const view = viewByKey[ev.key];
     if (view) {
       (document.querySelector(`.tab-btn[data-view="${view}"]`) as HTMLElement | null)?.click();
@@ -43444,7 +46712,7 @@ function initAnalyzerCore(): void {
   // Initial data load
   requestDataReload();
   startPeriodicDataReload(60000);
-  void runArchiveBackfillPass();
+  if (!document.documentElement.classList.contains('is-phone-web')) void runArchiveBackfillPass(); // 577: the laptop's job
 
   // Fighter modal
   document.getElementById('modalClose')?.addEventListener('click', () => {
@@ -43986,6 +47254,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --animation-duration, which no rule reads — a frame callback every 16ms
   // with no reader. The function stays for a future real use.
   void monitorPerformance;
+  watchCardKids(); // 565
   // GLOW-UP 309o — start measuring the control bar so the sticky stack below it
   // keys off its REAL height rather than a hardcoded copy of it.
   watchChromeHeight();

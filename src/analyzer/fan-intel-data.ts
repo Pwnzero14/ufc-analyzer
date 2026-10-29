@@ -2,7 +2,7 @@
 // Don't edit by hand: the weekly study loop regenerates it.
 import type { FanIntel } from './fan-intel.js';
 
-export const FAN_INTEL_UPDATED = '2026-10-23';
+export const FAN_INTEL_UPDATED = '2026-10-29';
 export const FAN_INTEL: Record<string, FanIntel> = {
  "aaron pico": {
   "name": "Aaron Pico",
@@ -10,8 +10,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": null,
   "fights": null,
   "arc": "improving",
-  "note": "Bounced back from his UFC debut KO loss to Murphy with a decision over Pitbull. Pressure wrestler.",
-  "date": "2026-10-23"
+  "note": "KO'd Keita in round 1 at UFC 333: two straight wins since the debut loss.",
+  "date": "2026-10-29"
  },
  "abdul rakhman yakhyaev": {
   "name": "Abdul Rakhman Yakhyaev",
@@ -24,17 +24,26 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 0,
   "fights": 4,
   "arc": "improving",
-  "note": "4-0 in the UFC, all finishes, and rising fast.",
-  "date": "2026-10-23"
+  "note": "5-0 in the UFC after a 2:38 KO of Krylov.",
+  "date": "2026-10-29"
+ },
+ "abubakar vagaev": {
+  "name": "Abubakar Vagaev",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "improving",
+  "note": "2-0 in the UFC after beating Malkoun by decision.",
+  "date": "2026-10-29"
  },
  "abus magomedov": {
   "name": "Abus Magomedov",
   "tags": [],
   "dist": 38,
   "fights": 8,
-  "arc": "plateauing",
-  "note": "Up and down at 5-3: a sub loss to Pyfer, then a sub win over Oleksiejczuk.",
-  "date": "2026-10-23"
+  "arc": "improving",
+  "note": "Two straight sub wins, the latest in 1:44 over Rowston.",
+  "date": "2026-10-29"
  },
  "adrian yanez": {
   "name": "Adrian Yanez",
@@ -165,9 +174,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 61,
   "fights": 18,
-  "arc": "plateauing",
-  "note": "37 and still champion-level on volume (6 per minute), but he was KO'd twice in 2023-24. Durability is what to watch, not output.",
-  "date": "2026-10-23"
+  "arc": "peaking",
+  "note": "KO'd the unbeaten Evloev at UFC 333 at 37. Late-career peak; the volume and the power are both still there.",
+  "date": "2026-10-29"
  },
  "alexander volkov": {
   "name": "Alexander Volkov",
@@ -178,8 +187,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 53,
   "fights": 19,
   "arc": "plateauing",
-  "note": "37, still top-10, winning decisions more than KOs lately.",
-  "date": "2026-10-23"
+  "note": "Outpointed Kuniev at UFC 333: decisions now, not KOs, at 37.",
+  "date": "2026-10-29"
  },
  "alexandre pantoja": {
   "name": "Alexandre Pantoja",
@@ -298,6 +307,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 54,
   "fights": 13
  },
+ "asaf chopurov": {
+  "name": "Asaf Chopurov",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Lost a split decision as a -500 favourite to Thicknesse.",
+  "date": "2026-10-29"
+ },
  "asu almabayev": {
   "name": "Asu Almabayev",
   "tags": [
@@ -346,9 +364,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 13,
   "fights": 8,
-  "arc": "plateauing",
-  "note": "His first loss was a KO to Costa in April, at 37. The power is still there, but he's back after a KO.",
-  "date": "2026-10-23"
+  "arc": "declining",
+  "note": "Two straight KO losses (Costa, then Reyes in round 1) at 37.",
+  "date": "2026-10-29"
  },
  "bekzat almakhan": {
   "name": "Bekzat Almakhan",
@@ -461,8 +479,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": null,
   "fights": null,
   "arc": "declining",
-  "note": "Two straight KO losses (Jones, Sousa).",
-  "date": "2026-10-23"
+  "note": "Three straight losses (assumed: lost to Santos by decision).",
+  "date": "2026-10-29"
  },
  "brady hiestand": {
   "name": "Brady Hiestand",
@@ -561,9 +579,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 40,
   "fights": 5,
-  "arc": "improving",
-  "note": "4-1, a young middleweight still climbing.",
-  "date": "2026-10-23"
+  "arc": "plateauing",
+  "note": "Subbed in round 1 by Magomedov, his first finish loss.",
+  "date": "2026-10-29"
  },
  "carli judice": {
   "name": "Carli Judice",
@@ -681,7 +699,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "chin concerns"
   ],
   "dist": 47,
-  "fights": 17
+  "fights": 17,
+  "arc": "declining",
+  "note": "9 UFC losses, subbed twice in 2025-26.",
+  "date": "2026-10-29"
  },
  "cody garbrandt": {
   "name": "Cody Garbrandt",
@@ -708,7 +729,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "goes the distance"
   ],
   "dist": 100,
-  "fights": 3
+  "fights": 3,
+  "arc": "improving",
+  "note": "Upset Chopurov at +425 by split decision; 4/4 to the distance in the UFC.",
+  "date": "2026-10-29"
  },
  "conor mcgregor": {
   "name": "Conor McGregor",
@@ -809,8 +833,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": null,
   "fights": null,
   "arc": "plateauing",
-  "note": "4-2, KO'd by Choi in May.",
-  "date": "2026-10-23"
+  "note": "Beat Oki by decision (assumed from his 76 strikes and FP).",
+  "date": "2026-10-29"
  },
  "daniil donchenko": {
   "name": "Daniil Donchenko",
@@ -953,9 +977,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 27,
   "fights": 15,
-  "arc": "declining",
-  "note": "Four KO losses since 2020. He edged Walker on a split in April, but his chin is the story.",
-  "date": "2026-10-23"
+  "arc": "plateauing",
+  "note": "Two straight wins, the latest a round-1 KO of Murzakanov. The chin is still a question against real finishers.",
+  "date": "2026-10-29"
  },
  "donte johnson": {
   "name": "Donte Johnson",
@@ -1148,6 +1172,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 88,
   "fights": 8
  },
+ "farman hasanov": {
+  "name": "Farman Hasanov",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "improving",
+  "note": "1-0, landed 17 takedowns in his debut.",
+  "date": "2026-10-29"
+ },
  "fatima kline": {
   "name": "Fatima Kline",
   "tags": [
@@ -1254,8 +1287,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 38,
   "fights": 16,
   "arc": "plateauing",
-  "note": "A top grappler, but KO losses to Green and Torres cap his ceiling.",
-  "date": "2026-10-23"
+  "note": "Beat Aliev on the mat (5 TDs, assumed decision win); elite grappler, chin still caps him.",
+  "date": "2026-10-29"
  },
  "gregory rodrigues": {
   "name": "Gregory Rodrigues",
@@ -1311,9 +1344,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "tags": [],
   "dist": null,
   "fights": null,
-  "arc": "plateauing",
-  "note": "Back after 440 days out. Goes the distance (6/7).",
-  "date": "2026-10-23"
+  "arc": "improving",
+  "note": "Back after 440 days and won a decision over Caliari.",
+  "date": "2026-10-29"
  },
  "ignacio bahamondes": {
   "name": "Ignacio Bahamondes",
@@ -1437,8 +1470,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 67,
   "fights": 9,
   "arc": "plateauing",
-  "note": "Decision wrestler at 6-3, steady but not climbing.",
-  "date": "2026-10-23"
+  "note": "Lost a decision to Vagaev.",
+  "date": "2026-10-29"
  },
  "jacobe smith": {
   "name": "Jacobe Smith",
@@ -1450,7 +1483,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "high volume"
   ],
   "dist": 0,
-  "fights": 5
+  "fights": 5,
+  "arc": "improving",
+  "note": "5-0 in the UFC, all finishes, wrestling and power.",
+  "date": "2026-10-29"
  },
  "jai herbert": {
   "name": "Jai Herbert",
@@ -1536,7 +1572,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "goes the distance"
   ],
   "dist": 67,
-  "fights": 3
+  "fights": 3,
+  "arc": "improving",
+  "note": "3-0 in the UFC, hasn't given up a takedown yet.",
+  "date": "2026-10-29"
  },
  "jean silva": {
   "name": "Jean Silva",
@@ -1555,6 +1594,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 67,
   "fights": 3
+ },
+ "jeongyeong lee": {
+  "name": "Jeongyeong Lee",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Back after 538 days.",
+  "date": "2026-10-29"
  },
  "jeremiah wells": {
   "name": "Jeremiah Wells",
@@ -1705,6 +1753,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 63,
   "fights": 8
+ },
+ "julian erosa": {
+  "name": "Julian Erosa",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "declining",
+  "note": "36 with 8 KO losses, the latest in March.",
+  "date": "2026-10-29"
  },
  "juliana miller": {
   "name": "Juliana Miller",
@@ -1862,6 +1919,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 75,
   "fights": 4
  },
+ "kody steele": {
+  "name": "Kody Steele",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "improving",
+  "note": "Round-1 sub at UFC 333 (assumed over Gugnon).",
+  "date": "2026-10-29"
+ },
  "kurtis campbell": {
   "name": "Kurtis Campbell",
   "tags": [
@@ -1937,8 +2003,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 50,
   "fights": 6,
   "arc": "improving",
-  "note": "Young flyweight. His only losses came against elite names (Johnson, Royval), and he's still building.",
-  "date": "2026-10-23"
+  "note": "KO'd the unbeaten Temirov in round 1 at UFC 333.",
+  "date": "2026-10-29"
  },
  "loopy godinez": {
   "name": "Loopy Godinez",
@@ -1954,9 +2020,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "tags": [],
   "dist": null,
   "fights": null,
-  "arc": "improving",
-  "note": "17-2, KO'd Naimov in September. Strikes and has never shot a takedown in the UFC.",
-  "date": "2026-10-23"
+  "arc": "plateauing",
+  "note": "KO'd in round 1 by Pico, his first finish loss.",
+  "date": "2026-10-29"
  },
  "louie sutherland": {
   "name": "Louie Sutherland",
@@ -1974,7 +2040,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "low volume"
   ],
   "dist": 57,
-  "fights": 7
+  "fights": 7,
+  "arc": "plateauing",
+  "note": "Low-volume grinder winning decisions.",
+  "date": "2026-10-29"
  },
  "ludovit klein": {
   "name": "Ludovit Klein",
@@ -2293,9 +2362,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 82,
   "fights": 17,
-  "arc": "plateauing",
-  "note": "35, lost the belt to Yan in Dec 2025 after a heavy schedule. Pace and wrestling are still elite, but the edge slipped.",
-  "date": "2026-10-23"
+  "arc": "declining",
+  "note": "Lost a second straight decision to Yan at UFC 333 at 35, though he still landed 131 strikes and 5 TDs.",
+  "date": "2026-10-29"
  },
  "michael aswell": {
   "name": "Michael Aswell",
@@ -2374,7 +2443,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "3-fight skid"
   ],
   "dist": 38,
-  "fights": 13
+  "fights": 13,
+  "arc": "declining",
+  "note": "Back after 713 days on a 3-fight skid.",
+  "date": "2026-10-29"
  },
  "mike davis": {
   "name": "Mike Davis",
@@ -2456,9 +2528,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 100,
   "fights": 10,
-  "arc": "peaking",
-  "note": "Unbeaten at 20-0. Beat Murphy in March and is at his best now, winning grinding decisions.",
-  "date": "2026-10-23"
+  "arc": "plateauing",
+  "note": "First loss, KO'd by Volkanovski at UFC 333. The grind works against the division, but not yet against the very top strikers.",
+  "date": "2026-10-29"
  },
  "muhammad naimov": {
   "name": "Muhammad Naimov",
@@ -2566,6 +2638,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 45,
   "fights": 38
  },
+ "nicolle caliari": {
+  "name": "Nicolle Caliari",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Lost a decision to Lucindo.",
+  "date": "2026-10-29"
+ },
  "nikita krylov": {
   "name": "Nikita Krylov",
   "tags": [
@@ -2578,8 +2659,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 18,
   "fights": 22,
   "arc": "declining",
-  "note": "Three straight KO losses (Reyes, Guskov, Whittaker).",
-  "date": "2026-10-23"
+  "note": "Four straight KO losses.",
+  "date": "2026-10-29"
  },
  "niko price": {
   "name": "Niko Price",
@@ -2591,6 +2672,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 18,
   "fights": 22
+ },
+ "noah gugnon": {
+  "name": "Noah Gugnon",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Subbed in round 1 by Steele (assumed).",
+  "date": "2026-10-29"
  },
  "nora cornolle": {
   "name": "Nora Cornolle",
@@ -2630,9 +2720,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 80,
   "fights": 5,
-  "arc": "improving",
-  "note": "12-0 and 5-0 in the UFC. A low-output grinder who keeps winning.",
-  "date": "2026-10-23"
+  "arc": "plateauing",
+  "note": "First loss, out-wrestled by Dawson.",
+  "date": "2026-10-29"
  },
  "oban elliott": {
   "name": "Oban Elliott",
@@ -2651,7 +2741,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "low volume"
   ],
   "dist": 29,
-  "fights": 14
+  "fights": 14,
+  "arc": "declining",
+  "note": "6-7 in the UFC, coming off a no-contest.",
+  "date": "2026-10-29"
  },
  "otari tanzilovi": {
   "name": "Otari Tanzilovi",
@@ -2718,8 +2811,17 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 69,
   "fights": 16,
   "arc": "peaking",
-  "note": "Took the belt back from Merab in Dec 2025, his best form since 2020. Never finished in the UFC.",
-  "date": "2026-10-23"
+  "note": "Beat Merab again over 25 minutes at UFC 333 (128 sig strikes, stuffed every takedown but 5).",
+  "date": "2026-10-29"
+ },
+ "piera rodriguez": {
+  "name": "Piera Rodriguez",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Decision wrestler, 6-2 in the UFC.",
+  "date": "2026-10-29"
  },
  "punahele soriano": {
   "name": "Punahele Soriano",
@@ -2783,9 +2885,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "tags": [],
   "dist": 33,
   "fights": 3,
-  "arc": "improving",
-  "note": "3-0 in the UFC, KO'd Erceg in July.",
-  "date": "2026-10-23"
+  "arc": "plateauing",
+  "note": "First UFC loss, KO'd in round 1 by Kavanagh.",
+  "date": "2026-10-29"
  },
  "ramiz brahimaj": {
   "name": "Ramiz Brahimaj",
@@ -2798,6 +2900,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 30,
   "fights": 10
+ },
+ "randy brown": {
+  "name": "Randy Brown",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "declining",
+  "note": "36, has lost 3 of 4 (Battle, Bonfim KO, Holland).",
+  "date": "2026-10-29"
  },
  "raoni barcelos": {
   "name": "Raoni Barcelos",
@@ -2855,7 +2966,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "chin concerns"
   ],
   "dist": 30,
-  "fights": 20
+  "fights": 20,
+  "arc": "plateauing",
+  "note": "37; lost to Islam and Dariush in 2025, then subbed Duncan. Still dangerous on the back, but every KO loss came against a real striker.",
+  "date": "2026-10-29"
  },
  "ricky simon": {
   "name": "Ricky Simon",
@@ -2884,9 +2998,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 40,
   "fights": 5,
-  "arc": "improving",
-  "note": "3 KO wins in 4 UFC fights. His only loss was a decision to Blaydes.",
-  "date": "2026-10-23"
+  "arc": "plateauing",
+  "note": "Lost a decision to Volkov; his ceiling against the top 10 looks like decisions he loses.",
+  "date": "2026-10-29"
  },
  "robelis despaigne": {
   "name": "Robelis Despaigne",
@@ -3241,6 +3355,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 57,
   "fights": 7
  },
+ "tom nolan": {
+  "name": "Tom Nolan",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "improving",
+  "note": "6-1 in the UFC, a long young striker; only loss a KO to Motta in 2024.",
+  "date": "2026-10-29"
+ },
  "tommy gantt": {
   "name": "Tommy Gantt",
   "tags": [
@@ -3431,6 +3554,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 79,
   "fights": 14
  },
+ "yana santos": {
+  "name": "Yana Santos",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "declining",
+  "note": "36 and back after 391 days.",
+  "date": "2026-10-29"
+ },
  "yazmin jauregui": {
   "name": "Yazmin Jauregui",
   "tags": [
@@ -3457,6 +3589,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "chin concerns"
   ],
   "dist": 30,
-  "fights": 10
+  "fights": 10,
+  "arc": "plateauing",
+  "note": "3 KO losses, most recently to Gandra in July.",
+  "date": "2026-10-29"
  }
 };

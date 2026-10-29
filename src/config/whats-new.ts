@@ -16,9 +16,267 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '561', date: '2026-10-23', title: 'Fan intel on every fighter',
+    id: '561', date: '2026-10-29', title: 'Fan intel on every fighter',
     text: 'Fighter rows now carry the weekly study loop\'s read. A gold arc chip (↗ RISING, ▲ PEAK, → PLATEAU, ↘ FADING) gives Claude\'s read of where the fighter\'s career is heading, and blue tags come from the fighter encyclopedia (WRESTLER, KO POWER, SUB THREAT, CHIN?, GOES LONG, ENDS EARLY, 5R record, NEVER FINISHED, 3-SKID). A gold ⚑ CHECK chip means a playbook check disagrees with one of the fighter\'s leans. The leans don\'t change, and each check grades itself in the Archive\'s Challengers, including a new one for TD overs that run into a playbook check. Hover any chip to see why it\'s there. The study loop updates these every Thursday.',
     where: 'Open a fight › chips under the fighter\'s name',
+  },
+  {
+    id: '617', date: '2026-10-27', title: 'Picks the model and your breakdowns agree on',
+    text: 'Best Picks has a 🎙 BACKED chip: tap it to see only the picks two or more of your breakdowns lean the same way on, with none going the other way. Those rows also carry a gold 🎙 ✓ 2/3 mark (a single breakdown agreeing keeps the green ✓). Parlay Lab gets the same 🎙 BACKED chip, a 🎙 beside each backed leg, and one more suggested slip, 🎙 MODEL + BREAKDOWNS, built only from legs where the model and the breakdowns agree (when one of the top three already is, it gets the 🎙 BACKED tag instead). The chips\' tooltips show how breakdown leans the model agreed with have done so far. Display only: nothing here moves a pick.',
+    where: 'Best Picks › SHOW › 🎙 BACKED · Parlay Lab › 🎙 BACKED and the suggested slips',
+    open: '.tab-btn[data-view="bestpicks"]',
+  },
+  {
+    id: '616', date: '2026-10-27', title: 'Breakdown leans, with a record',
+    text: 'A call that two or more of your breakdowns make, with none going the other way, is now a breakdown lean: a gold 🎙 LEAN badge on the fighter\'s card (🎙 LEAN TD ▲ 1.5), and the same for a winner two or more of them pick (🎙 LEAN WIN −118). Before the card each lean shows the line posted now (Underdog first, then PrizePicks, Pick6, Betr, DK). When the line refresh stops before the first fight, the laptop locks them at those lines along with the model\'s own read of each prop. After the card they\'re graded from the results like your bets, the badge turns ✓ or ✗, and the record builds card by card at the top of 🎙 Breakdowns: overall, when every breakdown agreed, when the model agreed or read it the other way, and by stat. They\'re tracked only; they don\'t change the model. Also: new notes now reach the laptop within 2 minutes.',
+    where: 'The 🎙 LEAN badges on fighter cards · ⋯ More › 🎙 Breakdowns › BREAKDOWN LEANS (phone: Data › Tools)',
+  },
+  {
+    id: '615', date: '2026-10-27', title: 'Breakdowns: what the YouTube analysts say, fight by fight',
+    text: 'Paste a YouTube breakdown of the card (a full-card show or a stream) into 🎙 Breakdowns, on the laptop or the phone. The laptop reads the video\'s captions by itself: it opens the video muted in a background tab for a minute or two (longer if ads play), saves the transcript beside the project, and closes the tab. Then tell Claude "summarize the breakdowns", and the notes come back per fight: each channel\'s pick and method, where they agree and split, a short read, and stat calls (TD ▲, FT ▼…) with how many channels back each one. They show on the fighter\'s card (🎙 2/2 SMITH, with his calls), on Best Picks rows (🎙 ✓ when the analysts lean the same way, 🎙 ✗ when they lean the other way), and in the window. They don\'t move the model: the calls are kept per card so they can be graded against results first. This week\'s notes from Lucrative James and DFS by the Numbers are already in.',
+    where: '⋯ More › 🎙 Breakdowns · Phone: Data › Tools › 🎙 Breakdowns · the 🎙 chips on fighter cards and Best Picks',
+  },
+  {
+    id: '614', date: '2026-10-27', title: 'Fight night on your phone, as it happens',
+    text: 'On fight night your phone now follows your bets fight by fight. Up next: the next fight you hold a leg on, with the legs ("Up next: Moicano vs Duncan. You have 2 bets in it"). In or Gone: a leg the official round count already decided before the fight ends ("In: Moicano TD OVER 1.5. 2 takedowns after R2"; "Gone: Rodriguez SS UNDER 46.5"), including R1 strikes legs once round 1 posts. Each fight\'s results once graded, with the numbers and your straight-bet money (skipped when every leg was already called live). One leg left on a slip that\'s still alive, with what it pays. Cashed and busted slips come through as before. Each buzzes once; if the laptop was off and catches up mid-card, finished fights are kept quietly. Don\'t want the play-by-play? Switch off Fight night live in the alerts sheet and you\'ll only hear about slips.',
+    where: 'Phone: Data › Tools › 🔔 Phone alerts (Fight night live switch)',
+  },
+  {
+    id: '613', date: '2026-10-27', title: 'A tighter board on the phone',
+    text: 'Each fight takes about 30% less scrolling on the phone. The MATCHUP bars and L5 TRENDS fold into one scan row under VS (SS per fight, strikes absorbed, finish rate, and each side\'s rising / falling count); tap it for the full block. The projection boxes keep their number and the line gap, and the step-by-step math waits for DETAILS. A tile two books share reads P6 DK over SS 61.5. In Best Picks the pick comes first: the line box reads ▲ TD · 3.5 · UD, ahead of WIN and EV. No text on the Board or Picks screens is smaller than 10px now, and the dim grey labels (records, "vs", sort buttons) read at about twice the contrast.',
+    where: 'Phone: the Board and Picks screens',
+  },
+  {
+    id: '612', date: '2026-10-26', title: 'Alerts on your phone',
+    text: 'Your phone can now buzz without the app open. It does that for three things: a Line Watch alert on a bet you hold when it\'s bad news (the line pulled, money moving to the other side, or the line moving past your number), every book pulling a fighter\'s lines (with your bets in that fight named), and a slip cashing or busting on fight night. Turn it on from Data › Tools › 🔔 Phone alerts, or the button at the top of Line Watch. On iPhone it works from the Home Screen app. Tap an alert to open Line Watch or the fight night tracker. The laptop sends them, so it works while the analyzer is closed; Send a test alert checks it end to end.',
+    where: 'Phone: Data › Tools › 🔔 Phone alerts; the top of the LINE WATCH panel',
+  },
+  {
+    id: '611', date: '2026-10-26', title: 'Line Watch: pulled lines, flipped odds, big moves',
+    text: 'After every line fetch the laptop compares each book with the last fetch and flags what changed: a line a book took down (and when it comes back), every line on a fighter pulled at once (check the fight is still on), DraftKings odds that flipped between + and − at the same number, a big price move on a side, Underdog making one side cheaper, and lines that moved a long way. It lives in the new LINE WATCH chip over the board, with a chip on the fighter\'s card, a pop-up when new alerts arrive, and a What\'s due row when one touches a bet you hold ("Money\'s against you", "You hold TD OVER 1.5 on UD"). It runs whether the analyzer is open or not and reaches the phone with the next sync; it stops 10 minutes before the first fight, when books start pulling lines as fights begin. Also: a stray card that UFCStats spells differently now asks "Same fighter as …?" with a one-tap fix.',
+    where: 'The LINE WATCH chip over the board; chips on fighter cards; What\'s due',
+  },
+  {
+    id: '610', date: '2026-10-26', title: 'One Alencar card',
+    text: 'Underdog lists Talita Alencar as "Ana Talita De Oliviera Alencar", so she showed up twice: on her fight with Piera Rodriguez with her Pick6 line, and again as a separate prelim card with her Underdog lines. Both names now point at Talita Alencar, so it\'s one card with all her lines, and her placed SS over grades the same as before.',
+    where: 'The board (Alencar vs Rodriguez)',
+  },
+  {
+    id: '609', date: '2026-10-26', title: 'Auto-update no longer gets stuck',
+    text: 'The laptop\'s auto-update skipped every update when any file in the project folder had changed. Claude Code on the laptop changes one of them (.claude/settings.local.json) each time you approve a command, so 608 sat waiting for two and a half hours. Now changed files don\'t stop it: git refuses a pull that would overwrite your changes, so your work stays safe either way, and changed build files are put back because the update rebuilds them. If something you changed really is in the way, npm run auto-update:status names the file. And after a restart, if Chrome isn\'t running, the laptop starts it once (minimized), since the extension runs inside Chrome. Close it yourself later and it stays closed until the next restart.',
+    where: 'The laptop: npm run auto-update:status',
+  },
+  {
+    id: '608', date: '2026-10-26', title: 'Each fighter\'s best play on the board',
+    text: 'The play pill on each fighter\'s row used to show the headline lean whatever its price, so Petr Yan\'s pill read ▲ FP at -14% while his ▼ TD 2.5 sat at +22% in Best Picks. Now, when another of the fighter\'s own leans prices at least 5 EV points better and above breakeven, the pill shows that one, marked with a gold ★, and its + adds that play to My Slate. The lean cell on the right still shows the headline read, and hovering the ★ pill says which read it replaced and why. The +EV filter on the board counts a fighter with a ★ play. Picks, win % and EV don\'t change.',
+    where: 'The board: the play pill next to each fighter\'s name',
+  },
+  {
+    id: '607', date: '2026-10-26', title: 'The laptop updates itself',
+    text: 'After a merge you no longer run npm run update. Once auto-update is on, the laptop checks GitHub every minute and runs the update itself when there is something new: it pulls, rebuilds the phone site, and the extension reloads within 30 seconds (it used to check every 2 minutes) once nobody is using the laptop. A merge lands in about 2 minutes, with the screen locked or someone else signed in on the laptop, as long as your account stays signed in and the laptop is awake. It never overwrites files you changed in the project folder: it skips and says why. Turn it on once with npm run auto-update:on; npm run auto-update:status shows the last check and update, and npm run auto-update:off removes it.',
+    where: 'The project folder on the laptop: npm run auto-update:on',
+  },
+  {
+    id: '606', date: '2026-10-26', title: 'Best Picks puts value first',
+    text: 'Best Picks used to rank by confidence alone, so a 61% pick at -27% EV (Piera Rodriguez\'s Underdog-only fight time over at 0.69x) could be the #1 TOP PICK. Now a pick below breakeven ranks after every pick that clears it; the rest of the order is the same as before. When nothing in a column clears breakeven, its first row says -EV · NO TOP PICK in red instead of ★ TOP PICK. The other sorts (EV, CONF%, Δ, MOVE) are unchanged, and a -EV row they put first gets the same red badge. Model v73.',
+    where: 'Best Picks, MODEL order (the default)',
+  },
+  {
+    id: '605', date: '2026-10-26', title: 'EV prices pick\'em legs like a slip',
+    text: 'EV used to price every Pick6, Underdog, PrizePicks and Betr leg as a -110 bet, which needs 52.4% to break even. A pick\'em leg is paid through the slip, so it needs more: 57.7% in a 2-pick at 3x, 55.0% in Underdog\'s 3-pick at 6x. Each leg is now priced as one leg of the slip you play most on that book (read from your Parlay Ledger), and an Underdog leg\'s own multiplier (0.83x, 1.08x) moves it the way it moves the slip. EV numbers drop, usually by 4 to 10 points, so fewer play pills say PLAY; WIN % and the picks themselves don\'t change. The price chip on each Best Picks row says what its EV used: UD 3-pick, @ -118 for a DraftKings price, or ≈ for an estimate. Pick6 and Betr show ≈ until your slips there say what they pay. The breakeven line in the hit-rate panels moved to your usual slip too. Model v72.',
+    where: 'Best Picks EV and price chips, the play pill, an open fighter\'s Payout EV',
+  },
+  {
+    id: '602', date: '2026-10-25', title: 'History rows keep their bar and number',
+    text: 'In the stat head-to-head, a narrow panel (say with the Claude side panel open) used to drop every history row\'s bar and number. Now those rows go onto two lines: the opponent and year on top, the bar, number and result underneath, like on the phone. At full width the bar is wider, and very long opponent names end in "…" (hover the row for the full fight). The "Allowed by" panels no longer scroll sideways.',
+    where: 'Open any fighter on the board, Stat Head-to-Head',
+  },
+  {
+    id: '601', date: '2026-10-25', title: 'The open fighter card is crisp, not foggy',
+    text: 'The leans, the probability panel, the stat head-to-head and the career trend lost their glow: no halos on the history bars or their numbers, the line is a solid gold tick, and the stat panels are a solid dark fill with a blue stripe on a fighter\'s own numbers and an orange one on what the opponent allows. Section headers are a gold label with a thin rule, panels no longer slide in one by one, and a faint grid sits behind the card. Same panels and numbers as before.',
+    where: 'Open any fighter on the board',
+  },
+  {
+    id: '600', date: '2026-10-25', title: 'Each card\'s round odds are kept',
+    text: 'DraftKings\' and BetOnline\'s Total Rounds odds used to be replaced by the next fetch or dropped a few weeks later. Now the laptop keeps each bout\'s first and latest price from both books, per card (UFC 333\'s are saved on the first start after this update). After a few cards that lets the 5-round strike lines be checked against what the books priced the fight length at. Also fixed: the card-night recording from 594 never saved anything, because it couldn\'t read UFCStats\' date format. It records from this card on. Nothing on the board changes.',
+  },
+  {
+    id: '599', date: '2026-10-25', title: 'Predictions rebuild themselves after a model update',
+    text: 'When an update brings a new model (like v71 tonight), the analyzer reruns Generate Predictions by itself the first time it opens, once the board has loaded. A toast says so. It does this once per model and card, never on the phone, and never within 12 hours of a card, so the night\'s lines and leans stay as they were. A card with no predictions yet is still made by Card week.',
+  },
+  {
+    id: '596', date: '2026-10-25', title: 'Type the judges\' scores for a round spread',
+    text: 'Every RND SPREAD leg in the Placed and Parlay Ledgers has a ⚖ button. When ufc.com\'s scorecard for that round didn\'t read, or read wrong, tap ⚖, pick the fighter\'s score on each of the three cards (10-9, 9-10, 10-8, 8-10 or 10-10) and SAVE. It shows the total and whether the leg covers before you save, and grades every slip with that leg the same way the scorecard reader would. On the phone it goes to the laptop, which grades it within a few minutes.',
+    where: 'Archive > Placed / Parlay Ledger, the ⚖ next to a round spread leg',
+  },
+  {
+    id: '594', date: '2026-10-25', title: 'Card nights are recorded for fixing later',
+    text: 'From the day before a card to the morning after, the laptop keeps a copy of each UFCStats event and fight page and each ufc.com scorecards page and image it reads (a new copy only when the page changed, kept 10 days). Card week\'s backup step saves them to Downloads/ufc_project_v2/captures, or do it any time from ⋯ More > 🎬 Save card capture. When something goes wrong on a card night, a fix can be tested against exactly what your laptop saw instead of a guess. Nothing on the board changes.',
+    where: '⋯ More > 🎬 Save card capture',
+  },
+  {
+    id: '591', date: '2026-10-24', title: 'Predicted R1 strike and takedown lines fit 5-round fights better',
+    text: 'Retested on the last 10 cards through UFC 333. Predicted R1 strike lines in 5-round fights ran about 1.3 low and now sit on the books (miss 2.8 -> 2.3). Predicted takedown lines in 5-round fights ran high and now take 0.8x (miss 0.59 -> 0.36). Full-fight strike lines are unchanged: a bigger 5-round bump made the other fights worse. Run Generate Predictions to see it.',
+    where: 'Archive > Prop Line Predictions',
+  },
+  {
+    id: '590', date: '2026-10-24', title: 'Generate builds the next card once a card is over',
+    text: 'The app keeps a card as the current one until about 4 AM the morning after, so the live settle and Fight night can finish it. Generate Predictions used to follow that and rebuild the card that just ended. Now, once UFCStats has a result for every bout, Generate builds the next card on UFCStats (no book lines needed). The rest of the app moves over the next morning as before.',
+    where: 'Archive > Prop Line Predictions',
+  },
+  {
+    id: '589', date: '2026-10-24', title: 'Phone sync no longer loses a snapshot',
+    text: 'When two syncs overlapped (Sync now, a reload and the timed sync on a card night), the phone site could be left pointing at a copy whose pieces had been deleted, so it kept showing older numbers. The laptop now sends one sync at a time, and the phone site never deletes a copy that is still arriving.',
+  },
+  {
+    id: '588', date: '2026-10-24', title: 'Voided legs pay out exactly',
+    text: 'A slip with a voided leg now works out what the book paid from each kept leg\'s own odds. Your UFC 333 DK 5-leg now shows the $50.70 DraftKings paid (Yan +120 × Dawson +130), with nothing to type. ＋ Add bet has an optional ODDS box on each leg of a slip for this.',
+    where: '⋯ More > ＋ Add bet',
+  },
+  {
+    id: '587', date: '2026-10-24', title: 'Void round legs, one money total',
+    text: 'A round bet whose round never started (an earlier finish) is now voided by itself, as the book does: a slip drops that leg and settles on the rest (⊘ on the leg). Until you record what the book paid, the slip\'s return is an estimate; tap its $ chip and enter the RETURNED amount. A slip with a missed leg also counts as lost right away in the digest and ledgers, even if a leg still waits on a hand grade, so the digest and Fight night show the same money.',
+    where: 'Parlay Ledger and Fight night',
+  },
+  {
+    id: '586', date: '2026-10-24', title: '5-round scorecards read',
+    text: 'Round spreads on 5-round fights (main events like Yan vs Dvalishvili) now grade from the ufc.com scorecard. The reader was counting letters of the judge\'s name as extra rounds and giving up.',
+  },
+  {
+    id: '585', date: '2026-10-24', title: 'Scorecards always read fresh',
+    text: 'The laptop was reading an old saved copy of ufc.com\'s scorecards page, from before later fights were added, so Merab\'s R1 spread kept waiting. It now fetches the page fresh every time.',
+  },
+  {
+    id: '584', date: '2026-10-24', title: 'Sync now grades round spreads too',
+    text: 'Tapping 📱 Sync now on the phone, or reloading the laptop, now also reads ufc.com\'s scorecards for any round spread still waiting, so it grades right then instead of at the next check.',
+    where: 'Phone: 📱 Sync now',
+  },
+  {
+    id: '583', date: '2026-10-24', title: 'Round spreads grade minutes after the fight',
+    text: 'On card night the laptop now checks ufc.com\'s scorecards on every live settle (about every 5 minutes), so a round spread grades soon after its fight\'s scorecard goes up, and it reads them once more when the card is over. A scorecard with a hand-corrected point deduction (Dawson vs Aliev R1) no longer throws out the whole card: the other rounds still grade.',
+    where: 'Placed Ledger / Parlay Ledger',
+  },
+  {
+    id: '582', date: '2026-10-24', title: 'Round bets use the round the fight really ended in',
+    text: 'UFC 333 wrote Kavanagh vs Temirov as ending in round 3 when it was a 4:28 round-1 TKO, so the R1 spreads on that fight waited on judges\' scores that don\'t exist. Round bets now go by the fight\'s finish time when it puts the end in an earlier round, and a settle always rewrites how a fight ended with the newest read from UFCStats. Temirov\'s R1 spreads now grade (Kavanagh won inside R1), and a leg on a round that never started shows as void.',
+    where: 'Archive › Placed Ledger / Parlay Ledger',
+  },
+  {
+    id: '581', date: '2026-10-24', title: 'Round spreads find their scorecards',
+    text: 'A round spread (like R1 SPREAD -1.5) that went to the judges grades from ufc.com\'s Official Scorecards. The laptop now also looks for the scorecards article at the addresses ufc.com usually gives it, so it no longer depends on one list page. ⚡ Settle from UFCStats now reads the scorecards right away too, and a toast says what it found for each fight (scores read, or why not yet). Hover a ○ GRADE to see what the leg is waiting on; you can still tap it to grade by hand.',
+    where: 'Archive › ⚡ Settle from UFCStats',
+  },
+  {
+    id: '580', date: '2026-10-24', title: 'Fight night, amplified',
+    text: 'The 📺 Fight night window does more on card night. Your laptop now checks the fight that\'s on every 2 minutes (was 5) and the phone asks for news every 30 seconds while the window is open. Each live slip shows its chance to cash from here. A strike or takedown leg on the fight in progress shows what it still needs per round, with a meter that turns gold when it\'s on pace. Each fight still to come has a WANT line (who you need to win, finish or distance, whose numbers over or under) and flags bets that pull against each other, plus an estimated walkout time. A slip down to its last leg gets ⇄ HEDGE: type the other side\'s price and it tells you what to bet to lock a result either way. NIGHT P/L charts your net after each fight, and once every fight has a result a NIGHT RECAP shows your record, best and worst bet, slips lost by one leg and near misses (also saved for the weekly study).',
+    where: 'More menu › 📺 Fight night',
+  },
+  {
+    id: '578', date: '2026-10-24', title: 'Updates without the click',
+    text: 'After `npm run update`, your laptop reloads the extension by itself once nobody is using it (no typing or mouse for 2 minutes, or the screen locked), and an open analyzer comes back where it was. If you\'re at the laptop with the analyzer open, it leaves that to the ↻ UPDATE READY button as before. On the phone, ⋯ More › ↻ Reload laptop asks for the reload right away; it lands on the laptop\'s next sync, within about 2 minutes. The phone\'s My Parlay Ledger also has each slip\'s ⊘ void and ✕ remove buttons now, so a slip saved twice by mistake can be deleted there.',
+    where: 'Phone: More menu › ↻ Reload laptop', open: '#reloadLaptopBtn',
+  },
+  {
+    id: '579', date: '2026-10-24', title: 'Live tracking keeps going on early cards',
+    text: 'On a card that starts early in the day (UFC 333 in Abu Dhabi began at 10 AM ET), the laptop switched to next week\'s card as soon as UFCStats moved this one to its completed page, which stopped the 5-minute live grading after the first fights. The card that is on now stays the card until 4 AM the next morning. ⚡ Settle from UFCStats now also sends the 📺 Fight night tracker to the phone right away. A fight nobody had lines on now counts as over once a later fight is, so NEXT moves on instead of sticking on it.',
+    where: 'More menu › 📺 Fight night',
+  },
+  {
+    id: '557h', date: '2026-10-24', title: 'Fight goes the distance in Add bet',
+    text: 'Add bet has a GOES THE DISTANCE bet in the Fight result group, for a book\'s "Will the fight go the distance?". Pick it and the name box turns into a list of the card\'s fights, so the leg is on the fight, not on a fighter winning. YES hits when the fight goes to the judges, whoever wins, a draw included; NO hits on a finish. FIGHT U-DEC and FIGHT S/M-DEC pick the fight the same way. A fighter winning by decision ("by Points") is still DEC.',
+    where: 'More menu › ＋ Add bet › stat: GOES THE DISTANCE', open: '#addBetBtn',
+  },
+  {
+    id: '577', date: '2026-10-24', title: 'Compare drawer, steadier board, faster phone',
+    text: 'Hold any fighter\'s row on the board and tap ⇄ COMPARE to pin that fighter. Pin a second one, from any fight, and the Compare drawer opens at the foot of the board: the two side by side, prop by prop (FP, SS, R1 SS, TD, CTRL, FT, KD), each with the line, the model\'s side and confidence, the last five fights\' average against the line, and how many of them went over. Gold outlines the stronger lean a book takes on each prop, and the top line counts them. ⇄ SWAP flips the sides, ▾ or Esc folds the drawer to a bar, ✕ clears it, and tapping a cell opens that fight on that stat. The pins stay until you clear them. The drawer lives on the board views, not in Best Picks or Parlay Lab, which keep their slip trays there. When lines or odds move, the board now redraws only the fights that changed: an open fight stays open where you were reading it, with no jump, and the page stalls for about 0.2 s instead of 0.4 to 1.6 s. The phone site shows the board about four times sooner. Every open, it was redoing the laptop\'s archive upkeep (a full pass of the 9 MB archive for each fighter on the card) and then throwing the result away; now only the laptop does it, so nothing on the phone reads differently.',
+    where: 'Fight Board: hold a row, then ⇄ COMPARE · phone site',
+  },
+  {
+    id: '576', date: '2026-10-24', title: 'Prop Radar, quick view and one book control',
+    text: 'PROP RADAR is the new first chip above the board. It opens the whole card on one screen: a row per fighter, a cell per prop (FP, SS, R1, TD, CTRL, FT, KD), each with the model\'s side (▲ over, ▼ under) and its confidence. Cells at 72 or more are gold and 80 or more are lit gold; a dashed cell is a side no book takes; a gold dot is a prop you already bet. Tap a cell to open that fight on that stat\'s tab, or a name to open it on LEANS. Hold any fighter\'s row on the board, in Best Picks or in Parlay Lab for half a second to get a quick view: his lean, every prop\'s line against his last five fights, and your bets on him, without opening the fight. Each book pill now has a ⋯ menu that makes it the active book, hides it from the board, shows only it, or brings every book back. A hidden pill says HIDDEN; tap it to bring it back as the active book. The Sources 5/5 button is gone, since the pills do its job.',
+    where: 'Fight Board: PROP RADAR chip · hold a row · ⋯ on the book pills',
+  },
+  {
+    id: '575', date: '2026-10-24', title: 'Archive tabs',
+    text: 'The Archive\'s groups are now tabs across the top of the jump rail: ALL · SCOREBOARDS · FORECAST · RESULTS · MY BETS · HIT RATES · MODEL. A tab shows only its own sections, so each group is a short page instead of one 25,000px scroll, and the Archive draws about twice as fast on a light tab. The row under the tabs lists that group\'s sections to jump to, and ⊞ ALL / ⊟ NONE open or fold just those. ALL shows every section on one page, as before. The Archive remembers your tab. A pulse tile, a search result or a link to a section on another tab opens that tab for you. Rule Scoreboard, Challengers, SS Stack Scorecard, Engine Backtest and Miss Autopsy, which sat under "Other", are now the Scoreboards group.',
+    where: 'Data > Archive', open: '[data-view="archive"]',
+  },
+  {
+    id: '574', date: '2026-10-24', title: 'Status strip and What\'s due',
+    text: 'The four panels stacked above the board (Slate check, Learning, Line movers, My positions) are now one row of chips, so the first fight is on your first screen (it started about 1,100px lower on the laptop). Each chip shows the panel\'s headline, like NOT READY · 64% · 1 blocker or 59 movers · 22 steam; tap it and the full panel opens over the board, tap it again or press Esc to close. A Slate check blocker keeps its chip lit gold. In the top bar, the new What\'s due light says ALL CLEAR, or how many things need you: a Slate check blocker, the last card\'s wrap-up still to run, or an update waiting. Tap it for the list, each with its button. On the phone the chips scroll sideways and a panel opens as a sheet above the tab bar.',
+    where: 'Fight Board: chips above the first fight · top bar: What\'s due',
+  },
+  {
+    id: '573', date: '2026-10-23', title: 'Archive, My Bets and the phone open faster',
+    text: 'The Archive and 🎟 My Bets open about three times faster: the Placed ledger was looking up each leg\'s card date by reading all 52,000 archive rows once per leg, and the page measured itself twice before drawing. On the laptop the Archive also keeps its rows in memory between opens and reads them again only after a settle or fetch changes them. Every page load also used to re-file the past fight results of everyone on the card by reading the whole 9 MB archive about 2,600 times and writing it back almost as often, even when nothing had changed, which kept the laptop busy in the background for a long while after each open. Now it is one read per fighter and a write only when a result actually changes. The phone site now shows its saved copy straight away and checks for newer data after. If newer data is there and you haven\'t touched the screen yet, it switches to it on its own; once you have, the pill offers ↻ Fresh data · tap to load. The pill also stops saying "✓ Sent" every time you open the site when nothing was sent. Nothing looks different.',
+    where: 'Data > Archive · 🎟 My Bets · phone site', open: '[data-view="mybets"]',
+  },
+  {
+    id: '572', date: '2026-10-23', title: 'Fight Hub: tabs inside an open fight',
+    text: 'An open fight now has a bar across its top that stays in view while you scroll through it: the two fighters, ‹ and › to step to the fight before or after, and tabs for ALL · LEANS · FP · SS · TD · CTRL · FT · KD · TRENDS · MODELS. A tab shows only that part of the fight (SS shows the SS and round 1 leans and both fighters\' SS histories), so you don\'t scroll past 30 panels to reach one stat. ALL shows everything, as before. The tab you pick stays picked as you step from fight to fight and next time you open the analyzer. Closed fights look the same.',
+    where: 'Fight Board: open any fight',
+  },
+  {
+    id: '570', date: '2026-10-23', title: 'Faster ways around the analyzer',
+    text: 'An open fight now has ‹ PREV and NEXT › above and below it: one tap closes it, opens the next fight on the card and puts it at the top (← / → on the laptop, swipe sideways on the phone). Your bets have their own 🎟 My Bets tab: Card Exposure, both ledgers, Bankroll and your season breakdowns, without going through Archive (Archive still has them too). Press K (or 🔍 Search in the phone\'s Data sheet, or hold the Board tab) to find a fighter, a screen, an Archive section or an action like Add bet. The ⋯ More menu lists the card-week actions first and the upkeep ones under a divider. On the phone, Over and Under moved to chips at the top of the board, and the tab bar is now Board · Picks · Parlay · Bets · Live · Data, where Live opens the fight night tracker.',
+    where: 'Tab row: 🎟 My Bets · press K to search', open: '[data-view="mybets"]',
+  },
+  {
+    id: '571', date: '2026-10-23', title: 'Rule Scoreboard and Challengers glow-up',
+    text: 'Both boards in the Archive get the Report Card look: a faint grid, lit top edges and corner brackets on each card, the big hit rate inside a segmented ring that fills to the number, a taller segmented meter with a 0 to 100 scale and a gold diamond on the promise, lit labels on each row, glass card chips and a glass verdict bar in the status colour. A second layer adds depth: a grid floor under each board, a glass header plate and a bevelled frame on each card, an orbit ring with tick marks around the hit-rate ring, and the meter set in a recessed channel. Same rows, same order, same colours; only the look changed.',
+    where: 'Archive > Rule Scoreboard and Challengers',
+  },
+  {
+    id: '569', date: '2026-10-23', title: 'Ledgers keep every bet',
+    text: 'Placing a slip from the Parlay Lab used to keep only the newest 30 slips on a card, so your 31st slip on UFC 333 quietly deleted the three oldest Underdog slips ($175 staked). That cap is gone, and so is a hidden 20-card limit on both ledgers that would have started deleting your oldest cards. Nothing else changes.',
+    where: 'Archive > Parlays',
+  },
+  {
+    id: '566', date: '2026-10-23', title: 'Live pace in the fight night tracker',
+    text: 'On card night your laptop now reads the round stats UFCStats posts while a fight is still going (round 1 shows up during round 2) for the fight on now and the next one, if you hold a leg on them. Those are the official counts, so a recount can\'t fool it. Each leg on that fight gets a gold LIVE chip. After round 1, an SS leg shows its count and the chance it lands: on your past cards it was right 89% of the time when it said 80% or more, or 20% or less. A leg already past its line on the official count shows ✓ or ✗ straight away, and a leg down to 25% or less gets a HEDGE? tag. Grading still waits for the result.',
+    where: 'Top bar on card day: 📺 FIGHT NIGHT', open: '#fightNightBtn',
+  },
+  {
+    id: '565', date: '2026-10-23', title: 'Snappier clicking around',
+    text: 'Switching tabs and opening fights is quicker. Each tab switch used to restyle the whole page three to five times over, and every row it drew set off another restyle across the page; now it restyles once. Nothing you can see looks different.',
+  },
+  {
+    id: '564', date: '2026-10-23', title: 'OFF FORECAST chip',
+    text: 'Generate Predictions now also works out where DraftKings should open each fighter\'s SS and TD lines, from the price, the rounds and how much UFC history they have. When a book posts a line 15% or more above that, the fighter\'s row gets a gold ▼ OFF FORECAST chip. On your past cards lines like that went under 69% of the time on SS and 75% on TD. Hover it to see the forecast and which books are high. It is a check on the board: the leans don\'t use it. Run Generate Predictions once after updating so the forecasts exist.',
+    where: 'Fighter rows on the board, next to the other chips',
+  },
+  {
+    id: '563', date: '2026-10-23', title: 'Same-fight finder in Parlay Lab',
+    text: 'Parlay Lab now scans every fight on the card for pairs you can put on one app, one leg on each fighter, and prices each one by how often that kind of pair landed on your past cards on that app. Each pair shows that rate and how many past pairs it comes from, the value at the standard 2-pick 3x, the fair payout, and the 🎲 engine\'s check (gold when the engine also has the two landing together much more often than unrelated legs). It shows the best pair per fight. Tap one to add both legs to your slip.',
+    where: 'Parlay Lab › 🎲 Same-Fight Finder (under Synergy Pairs)', open: '[data-view="parlaylab"]',
+  },
+  {
+    id: '562', date: '2026-10-23', title: 'Card exposure map',
+    text: 'A new Card Exposure section reads every open bet on the card, straight bets and slips from every book, and shows what each fight has to do for your money to come back: go long or end early, and which fighter has to win. Gold marks the side most of your money needs. It also warns when one outcome carries 40% or more of the card, when a slip needs a fight to go long and end early at once, and when two bets need exactly the same outcomes even though the legs are different.',
+    where: 'Archive › Card Exposure (just above My Placed Ledger)',
+  },
+  {
+    id: '557e', date: '2026-10-23', title: 'Round spreads grade from the scorecards',
+    text: 'After a card, your laptop opens the card\'s Official Scorecards page on ufc.com, reads each judge\'s score for the round your RND SPREAD bet is on, and grades the leg: the fighter\'s three-judge total for that round minus the opponent\'s, plus your spread. It checks the cards against the result and the totals before it trusts a number, and leaves a leg for your ○ tap if a card is missing, a point was taken or it can\'t tell which corner is which. It keeps trying for five days after the card, since ufc.com posts the scorecards a while after the fights.',
+    where: 'Archive › My Placed Ledger and My Parlay Ledger',
+  },
+  {
+    id: '557g', date: '2026-10-23', title: 'Decision label, round spreads on finishes',
+    text: 'A ROUND bet on Decision now just says Decision, in Add bet and in the ledgers (bets you already saved too). Round spreads grade themselves when the round ends in a finish: the fighter who finished it wins the leg whatever the spread. If the round never starts, the leg says the book voids it. A round that goes to the judges still waits for your ○ tap, until the scorecard reader lands.',
+  },
+  {
+    id: '557f', date: '2026-10-23', title: 'Add bet fixed, Kalshi added',
+    text: 'Add bet no longer freezes, and the top bar, view tabs and Slate Check no longer go blank after you close a window. The board now stays put behind a window, which sits on solid navy, so typing stays quick. Kalshi is in Add bet\'s book list.',
+    where: 'More menu › ＋ Add bet › Book', open: '#addBetBtn',
+  },
+  {
+    id: '557d', date: '2026-10-23', title: 'Smoother windows',
+    text: 'Typing and moving around in Add bet (and every other window) no longer lags. The blurred board behind a window had to be redrawn on every keystroke; now the board hides while a window is open and the window sits on plain navy glass. Close it and the board is back where you left it.',
+  },
+  {
+    id: '557c', date: '2026-10-23', title: 'R4, R5 or DEC in alt rounds',
+    text: 'ALT ROUND has an R4, R5 or DEC option. It hits when the fighter wins in round 4, round 5 or by decision.',
+    where: 'More menu › ＋ Add bet › stat: ALT ROUND', open: '#addBetBtn',
   },
   {
     id: '557b', date: '2026-10-23', title: 'Fight-result bets in Add bet',

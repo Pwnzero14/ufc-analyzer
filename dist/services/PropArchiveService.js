@@ -61,6 +61,17 @@ function normalizeEvent(eventName) {
         return '';
     return eventName.replace(/\s+/g, ' ').trim().toLowerCase();
 }
+// Same fields, same values (NaN equals NaN). A nested value compares by
+// reference, so anything unusual counts as a change and still gets written.
+function sameRecord(a, b) {
+    const ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length)
+        return false;
+    for (const k of kb)
+        if (!Object.is(a[k], b[k]))
+            return false;
+    return true;
+}
 /** Exported so bulk repairs key rows the same way updateResult matches them. */
 export function normalizePropType(propType) {
     const v = String(propType || '').trim();
@@ -236,6 +247,11 @@ export class PropArchiveService {
         await this.runExclusive(async () => {
             const all = await this.getAllRecords();
             const byKey = new Map(all.map((r) => [recordKey(r), r]));
+            // GLOW-UP 573: skip the write when it would store what is already there.
+            // Every page load archives each card fighter's past fights again, and
+            // each of those rewrote the whole 9 MB archive to say nothing new.
+            // Duplicate keys collapsing counts as a change, so that cleanup still lands.
+            let changed = byKey.size !== all.length;
             for (const rec of records) {
                 const normalized = normalizeRecord(rec);
                 if (!normalized)
@@ -246,6 +262,7 @@ export class PropArchiveService {
                     if (normalized.openLine == null && normalized.line != null)
                         normalized.openLine = normalized.line;
                     byKey.set(key, normalized);
+                    changed = true;
                     continue;
                 }
                 const merged = { ...prev, ...normalized };
@@ -257,90 +274,141 @@ export class PropArchiveService {
                     merged.openLine = prev.openLine;
                 else if (merged.openLine == null && merged.line != null)
                     merged.openLine = merged.line;
+                if (!changed && !sameRecord(prev, merged))
+                    changed = true;
                 byKey.set(key, merged);
             }
-            await this.setAllRecords(Array.from(byKey.values()));
+            if (changed)
+                await this.setAllRecords(Array.from(byKey.values()));
         });
     }
     static async updateResult(fighter, event, propType, result, options) {
+        const q = this.resultQuery(fighter, event, propType, result, options);
+        if (!q)
+            return false;
+        return this.runExclusive(async () => {
+            const all = await this.getAllRecords();
+            const candidates = all.filter((row) => {
+                if (normalizeName(row.fighter) !== q.fighter)
+                    return false;
+                if (String(normalizePropType(row.propType)).toLowerCase() !== q.prop)
+                    return false;
+                return true;
+            });
+            const changed = this.applyResult(candidates, q).matched;
+            if (changed)
+                await this.setAllRecords(all);
+            return changed;
+        });
+    }
+    // GLOW-UP 573: a fighter's whole set of results in one read and one write.
+    // archivePerformanceForRosterFighter used to call updateResult once per stat
+    // per fight (hundreds of calls per page load), and each call re-read the
+    // full archive and scanned all of it. Same matching, same order, same rows
+    // written: results never feed the match, so applying them to one copy in
+    // sequence equals re-reading between them.
+    static async updateResults(updates) {
+        const qs = updates.map((u) => this.resultQuery(u.fighter, u.event, u.propType, u.result, u.options))
+            .filter((q) => q !== null);
+        if (!qs.length)
+            return 0;
+        return this.runExclusive(async () => {
+            const all = await this.getAllRecords();
+            const want = new Set(qs.map((q) => `${q.fighter}|${q.prop}`));
+            const byKey = new Map();
+            for (const row of all) {
+                const k = `${normalizeName(row.fighter)}|${String(normalizePropType(row.propType)).toLowerCase()}`;
+                if (!want.has(k))
+                    continue;
+                const list = byKey.get(k);
+                if (list)
+                    list.push(row);
+                else
+                    byKey.set(k, [row]);
+            }
+            // Unlike updateResult, a result already on its rows is no change: on most
+            // page loads every one is, and the 9 MB write each fighter forced was waste.
+            let changed = 0;
+            for (const q of qs)
+                if (this.applyResult(byKey.get(`${q.fighter}|${q.prop}`) || [], q).diff)
+                    changed++;
+            if (changed)
+                await this.setAllRecords(all);
+            return changed;
+        });
+    }
+    static resultQuery(fighter, event, propType, result, options) {
         const normalizedFighter = normalizeName(fighter);
         const normalizedEvent = normalizeEvent(event);
         const normalizedProp = String(normalizePropType(propType)).toLowerCase();
         const numericResult = Number(result);
         if (!normalizedFighter || !normalizedEvent || !Number.isFinite(numericResult))
-            return false;
-        return this.runExclusive(async () => {
-            const all = await this.getAllRecords();
-            const candidates = all.filter((row) => {
-                if (normalizeName(row.fighter) !== normalizedFighter)
-                    return false;
-                if (String(normalizePropType(row.propType)).toLowerCase() !== normalizedProp)
-                    return false;
-                return true;
-            });
-            if (!candidates.length)
-                return false;
-            const exactEvent = candidates.filter((row) => normalizeEvent(row.event) === normalizedEvent);
-            const targetDateTs = options?.date ? Date.parse(options.date) : NaN;
-            const normalizedOpponent = normalizeName(options?.opponent || '');
-            let targetRows = [];
-            if (exactEvent.length > 0) {
-                targetRows = exactEvent;
+            return null;
+        return { fighter: normalizedFighter, event: normalizedEvent, prop: normalizedProp, result: numericResult, options };
+    }
+    /** Picks the rows one result belongs to among that fighter's rows of that stat, and writes it on them. */
+    static applyResult(candidates, q) {
+        const normalizedEvent = q.event;
+        const numericResult = q.result;
+        const options = q.options;
+        if (!candidates.length)
+            return { matched: false, diff: false };
+        const exactEvent = candidates.filter((row) => normalizeEvent(row.event) === normalizedEvent);
+        const targetDateTs = options?.date ? Date.parse(options.date) : NaN;
+        const normalizedOpponent = normalizeName(options?.opponent || '');
+        let targetRows = [];
+        if (exactEvent.length > 0) {
+            targetRows = exactEvent;
+        }
+        else if (Number.isFinite(targetDateTs)) {
+            const dated = candidates
+                .map((row) => ({ row, ts: Date.parse(row.date) }))
+                .filter((x) => Number.isFinite(x.ts));
+            let nearestDelta = Infinity;
+            for (const x of dated) {
+                const delta = Math.abs(x.ts - targetDateTs);
+                if (delta < nearestDelta)
+                    nearestDelta = delta;
             }
-            else if (Number.isFinite(targetDateTs)) {
-                const dated = candidates
-                    .map((row) => ({ row, ts: Date.parse(row.date) }))
-                    .filter((x) => Number.isFinite(x.ts));
-                let nearestDelta = Infinity;
-                for (const x of dated) {
-                    const delta = Math.abs(x.ts - targetDateTs);
-                    if (delta < nearestDelta)
-                        nearestDelta = delta;
-                }
-                if (nearestDelta <= this.RESULT_MATCH_WINDOW_MS) {
-                    targetRows = dated
-                        .filter((x) => Math.abs(x.ts - targetDateTs) === nearestDelta)
-                        .map((x) => x.row);
-                    if (normalizedOpponent) {
-                        const oppMatches = targetRows.filter((row) => normalizeName(row.opponent) === normalizedOpponent);
-                        if (oppMatches.length)
-                            targetRows = oppMatches;
-                    }
+            if (nearestDelta <= this.RESULT_MATCH_WINDOW_MS) {
+                targetRows = dated
+                    .filter((x) => Math.abs(x.ts - targetDateTs) === nearestDelta)
+                    .map((x) => x.row);
+                if (normalizedOpponent) {
+                    const oppMatches = targetRows.filter((row) => normalizeName(row.opponent) === normalizedOpponent);
+                    if (oppMatches.length)
+                        targetRows = oppMatches;
                 }
             }
-            // Last-resort rescue for a call whose event NAME does not match the archive's
-            // spelling (platforms and UFCStats disagree constantly). It used to accept the
-            // lone candidate unconditionally, which also let a settle write one fight's
-            // stats onto a DIFFERENT fight's row — the right fighter and the right stat,
-            // but the wrong bout. Thin-coverage fighters are the exposure, because
-            // `candidates.length === 1` is exactly their situation: three placed legs were
-            // found frozen at a sigStr from another of that fighter's fights (Fernandes 23
-            // from his Nov 04 bout, Douglas 7 from a DWCS bout, Mederos 110 from UFC 316).
-            //
-            // So the rescue now requires the dates to agree when we know the target date.
-            // A missing date still falls through, because that was the original behaviour
-            // and tightening it further would silently stop legitimate settles.
-            if (!targetRows.length && candidates.length === 1) {
-                const loneTs = Date.parse(candidates[0].date);
-                const datesKnown = Number.isFinite(targetDateTs) && Number.isFinite(loneTs);
-                if (!datesKnown || Math.abs(loneTs - targetDateTs) <= this.RESULT_MATCH_WINDOW_MS) {
-                    targetRows = [candidates[0]];
-                }
+        }
+        // Last-resort rescue for a call whose event NAME does not match the archive's
+        // spelling (platforms and UFCStats disagree constantly). It used to accept the
+        // lone candidate unconditionally, which also let a settle write one fight's
+        // stats onto a DIFFERENT fight's row — the right fighter and the right stat,
+        // but the wrong bout. Thin-coverage fighters are the exposure, because
+        // `candidates.length === 1` is exactly their situation: three placed legs were
+        // found frozen at a sigStr from another of that fighter's fights (Fernandes 23
+        // from his Nov 04 bout, Douglas 7 from a DWCS bout, Mederos 110 from UFC 316).
+        //
+        // So the rescue now requires the dates to agree when we know the target date.
+        // A missing date still falls through, because that was the original behaviour
+        // and tightening it further would silently stop legitimate settles.
+        if (!targetRows.length && candidates.length === 1) {
+            const loneTs = Date.parse(candidates[0].date);
+            const datesKnown = Number.isFinite(targetDateTs) && Number.isFinite(loneTs);
+            if (!datesKnown || Math.abs(loneTs - targetDateTs) <= this.RESULT_MATCH_WINDOW_MS) {
+                targetRows = [candidates[0]];
             }
-            if (!targetRows.length)
-                return false;
-            let changed = false;
-            const targetSet = new Set(targetRows);
-            for (const row of all) {
-                if (!targetSet.has(row))
-                    continue;
-                row.result = numericResult;
-                changed = true;
-            }
-            if (changed)
-                await this.setAllRecords(all);
-            return changed;
-        });
+        }
+        if (!targetRows.length)
+            return { matched: false, diff: false };
+        let diff = false;
+        for (const row of targetRows) {
+            if (!(typeof row.result === 'number' && row.result === numericResult))
+                diff = true;
+            row.result = numericResult;
+        }
+        return { matched: true, diff };
     }
     static async getFighterHistory(fighter) {
         const normalizedFighter = normalizeName(fighter);

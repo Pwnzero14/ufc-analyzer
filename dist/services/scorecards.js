@@ -1,0 +1,333 @@
+// GLOW-UP 557e (part 2) — round spreads graded from ufc.com's Official Scorecards.
+//
+// A round point spread ("Petr Yan R1 -1.5") that went to the cards grades on
+// each fighter's judges' score for that round. After a card ufc.com posts an
+// Official Scorecards article (www.ufc.com/scorecards lists them) with one
+// scorecard image per fight, under a line like "SuYoung You defeated Cody
+// Chovancek by submission...". The laptop finds the article for the card,
+// picks the image of each fight with a spread leg still waiting on the judges,
+// reads it (scorecard-reader.ts) and writes RSD<round> rows to the archive:
+// the fighter's three judges' scores for that round added up, minus the
+// opponent's (30-27 is 3). The leg covers when that plus its spread is above 0
+// (outcome-bets.ts).
+//
+// Corners: the image's file name is "<red>-vs-<blue>" and the red corner's
+// scores are on the left. On a decision the judges' totals must also agree
+// with who won; a card that doesn't is left alone. Anything that doesn't read
+// cleanly leaves the leg for his ○ tap.
+import { readScorecard, SCORECARD_WIDTH } from './scorecard-reader.js';
+import { fnNormName } from './fight-night.js';
+import { MTH, roundEnded } from './outcome-bets.js';
+import { capturePage } from './card-night-capture.js';
+export const SCORECARDS_KEY = 'scorecards_v1';
+export const SCORECARDS_LIST_URL = 'https://www.ufc.com/scorecards';
+/** Retry a card no sooner than this, and give up this long after it. */
+export const SCORECARDS_RETRY_MS = 30 * 60000;
+export const SCORECARDS_GIVE_UP_MS = 5 * 86400000;
+/** 583: within this long of the card's date (its whole night, in any time
+ *  zone), each live settle tick reads again, at most this often. */
+export const SCORECARDS_CARD_NIGHT_MS = 36 * 3600000;
+export const SCORECARDS_LIVE_RETRY_MS = 4 * 60000;
+const finite = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const isDecision = (m) => m === MTH.UDEC || m === MTH.SDEC || m === MTH.MDEC || m === MTH.DEC;
+const isFinish = (m) => m === MTH.KO || m === MTH.SUB || m === MTH.DQ;
+/** Fights with a pending RND SPREAD leg whose round went to the judges and has
+ *  no RSD row yet, grouped by the archive's event name. Legs settle hasn't
+ *  reached (no RND row) wait for it; a round that never started or ended in a
+ *  finish grades without scorecards. */
+export function spreadFights(placed, parlays, archive, now = Date.now()) {
+    const legs = [];
+    const recent = (t) => { const n = finite(t); return n == null || now - n < 21 * 86400000; };
+    const evs = (o) => (o && typeof o === 'object' ? Object.values(o) : []);
+    for (const ev of evs(placed))
+        for (const r of evs(ev)) {
+            if (r && r['source'] === 'rsprd' && !r['outcome'] && recent(r['placedAt']))
+                legs.push({ who: String(r['name'] || ''), round: Number(r['pick']) });
+        }
+    for (const ev of evs(parlays))
+        for (const p of (Array.isArray(ev) ? ev : [])) {
+            if (!p || !recent(p['placedAt']))
+                continue;
+            for (const l of (Array.isArray(p['legs']) ? p['legs'] : [])) {
+                if (l && l['stat'] === 'rsprd' && !l['result'])
+                    legs.push({ who: String(l['fighter'] || ''), round: Number(l['pick']) });
+            }
+        }
+    const out = new Map();
+    if (!legs.length)
+        return out;
+    // The settled result rows of the last ten days, by fighter, event and type.
+    const rows = new Map();
+    const rnd = new Map();
+    for (const r of archive) {
+        const pt = String(r.propType || '');
+        if (pt !== 'RND' && pt !== 'MTH' && pt !== 'WIN' && pt !== 'FightTime' && !pt.startsWith('RSD'))
+            continue;
+        const ts = Date.parse(String(r.date || ''));
+        if (!Number.isFinite(ts) || now - ts > 10 * 86400000 || finite(r.result) == null)
+            continue;
+        const who = fnNormName(r.fighter);
+        rows.set(`${who}|${String(r.event || '').toLowerCase()}|${pt}`, r);
+        const prev = rnd.get(who);
+        if (pt === 'RND' && (!prev || Date.parse(String(prev.date)) < ts))
+            rnd.set(who, r);
+    }
+    for (const leg of legs) {
+        const who = fnNormName(leg.who);
+        const r = rnd.get(who);
+        if (!r || !(leg.round >= 1))
+            continue;
+        const ev = String(r.event || '');
+        const get = (pt) => finite(rows.get(`${who}|${ev.toLowerCase()}|${pt}`)?.result);
+        const ended = roundEnded(pt => (pt === 'RND' ? finite(r.result) : get(pt))) ?? Number(r.result), mth = get('MTH');
+        if (leg.round > ended || (leg.round === ended && isFinish(mth)) || get(`RSD${leg.round}`) != null)
+            continue;
+        const list = out.get(ev) || [];
+        let f = list.find(x => fnNormName(x.fighter) === who || fnNormName(x.opponent) === who);
+        if (!f) {
+            f = { fighter: String(r.fighter), opponent: String(r.opponent || ''), event: ev, date: String(r.date), won: get('WIN'), decision: isDecision(mth), rounds: [] };
+            list.push(f);
+        }
+        if (!f.rounds.includes(leg.round))
+            f.rounds.push(leg.round);
+        out.set(ev, list);
+    }
+    return out;
+}
+// ── Finding the article and its images ────────────────────────────────────
+const fold = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&amp;/g, '&');
+const words = (s) => fold(s).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+const NOT_A_NAME = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'de', 'da', 'do', 'dos', 'van', 'von', 'the']);
+const lastName = (name) => words(name).filter(w => !NOT_A_NAME.has(w)).pop() || '';
+const stripTags = (h) => h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+/** The card's Official Scorecards article on ufc.com's scorecards list: the
+ *  link that names the main event's two fighters (or the card's number and
+ *  one of them). */
+export function findArticle(listHtml, event) {
+    const title = event.includes(':') ? event.slice(event.indexOf(':') + 1) : event;
+    const sides = title.split(/\s+vs\.?\s+/i);
+    const heads = sides.length === 2 ? sides.map(lastName).filter(Boolean) : [];
+    const no = (event.match(/\bUFC\s+(\d{2,4})\b/i) || [])[1];
+    let best = null, bestScore = 1;
+    for (const m of listHtml.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+        const href = m[1];
+        if (!/scorecard/i.test(href) || !/\/news\//i.test(href))
+            continue;
+        const hay = ` ${words(`${href} ${stripTags(m[2])}`).join(' ')} `;
+        const score = heads.filter(h => hay.includes(` ${h} `)).length + (no && hay.includes(` ${no} `) ? 1 : 0);
+        if (score > bestScore) {
+            best = new URL(href, 'https://www.ufc.com').href;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+/** The scorecard images in an article, in order, each with the line above it. */
+export function articleImages(html) {
+    const out = [];
+    let from = 0;
+    for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+        const tag = m[0];
+        // The last line of text since the previous image that names a result.
+        const lines = html.slice(from, m.index).split(/<\/(?:h[1-6]|p|div|li|strong|figcaption)>|<br\s*\/?>/i).map(stripTags).map(t => t.trim()).filter(Boolean);
+        from = (m.index ?? 0) + tag.length;
+        const attr = (n) => (tag.match(new RegExp(`\\s${n}="([^"]*)"`, 'i')) || [])[1] || '';
+        const set = (attr('srcset') || attr('data-srcset')).split(',').map(s => s.trim().split(/\s+/)).filter(p => p[0]);
+        const widest = set.sort((a, b) => (parseInt(b[1] || '0', 10) || 0) - (parseInt(a[1] || '0', 10) || 0))[0]?.[0];
+        const raw = attr('data-src') || widest || attr('src');
+        if (!raw || raw.startsWith('data:'))
+            continue;
+        const url = new URL(raw.replace(/&amp;/g, '&'), 'https://www.ufc.com').href;
+        const file = decodeURIComponent(new URL(url).pathname.split('/').pop() || '').replace(/\.[a-z0-9]+$/i, '').toLowerCase()
+            .replace(/^(official-)?scorecards?[-_]/, '').replace(/[-_]\d+$/, '');
+        const vs = file.split(/[-_]vs[-_]/);
+        const heading = (lines.reverse().find(t => /\b(defeated|def\.|vs\.?|draw|no contest)\b/i.test(t)) || '').slice(0, 200);
+        if (vs.length !== 2 && !/\b(defeated|def\.|draw|no contest)\b/i.test(heading))
+            continue;
+        out.push({ url, red: vs.length === 2 ? words(vs[0]) : null, blue: vs.length === 2 ? words(vs[1]) : null, heading });
+    }
+    return out;
+}
+/** Whether a set of name words (from a file name or a sentence) names this fighter. */
+function names(ws, fighter) {
+    const mine = words(fighter).filter(w => !NOT_A_NAME.has(w));
+    const last = mine[mine.length - 1];
+    const theirs = ws.filter(w => !NOT_A_NAME.has(w));
+    return !!last && (theirs.includes(last) || (theirs.length > 0 && mine.includes(theirs[theirs.length - 1])));
+}
+/** The image for a fight, and whether the fighter is the red corner (null when
+ *  only the line above it named the fight, so the corners aren't known). */
+export function imageFor(images, f) {
+    for (const image of images) {
+        if (image.red && image.blue) {
+            if (names(image.red, f.fighter) && names(image.blue, f.opponent))
+                return { image, fighterRed: true };
+            if (names(image.red, f.opponent) && names(image.blue, f.fighter))
+                return { image, fighterRed: false };
+        }
+    }
+    for (const image of images) {
+        const ws = words(image.heading);
+        if (names(ws, f.fighter) && names(ws, f.opponent))
+            return { image, fighterRed: null };
+    }
+    return null;
+}
+/** The decision's winner by the cards: true red, false blue, null a draw or a
+ *  card that didn't read. */
+function cardsWinnerRed(read) {
+    let red = 0, blue = 0;
+    for (const j of read.judges) {
+        // 583: a judge with a round that didn't read (a hand-corrected deduction)
+        // still says who led, from the rounds that did, when all three agree.
+        const partial = j.bad.some(Boolean);
+        if (j.problems.some(p => !/^judge \d+ R\d+:/.test(p)))
+            return null;
+        const sum = (xs) => xs.reduce((t, x, i) => t + (j.bad[i] || !Number.isFinite(x ?? 0) ? 0 : (x ?? 0)), 0);
+        const d = sum(j.red) - sum(j.blue);
+        if (d > 0)
+            red++;
+        else if (d < 0)
+            blue++;
+        else if (partial)
+            return null;
+    }
+    if (read.judges.some(j => j.bad.some(Boolean)) && red !== 3 && blue !== 3)
+        return null;
+    return red === blue ? null : red > blue;
+}
+/** RSD rows for one fight from its scorecard, both fighters, every round all
+ *  three judges scored. Returns why not when it can't. */
+export function rowsFromCard(f, read, fighterRed) {
+    const who = `${f.fighter} vs ${f.opponent}`;
+    if (read.problems.length && read.margins.every(m => m == null))
+        return { rows: [], note: `${who}: scorecard didn't read (${read.problems[0]})` };
+    // On a decision the cards' winner must be the fighter settle says won.
+    if (f.decision && (f.won === 0 || f.won === 1)) {
+        const redWon = cardsWinnerRed(read);
+        if (redWon != null) {
+            const red = f.won === 1 ? redWon : !redWon;
+            if (fighterRed != null && fighterRed !== red)
+                return { rows: [], note: `${who}: the cards' winner isn't the fighter UFCStats has winning, left for a tap` };
+            fighterRed = red;
+        }
+    }
+    if (fighterRed == null)
+        return { rows: [], note: `${who}: can't tell which corner is which, left for a tap` };
+    const rows = [];
+    read.margins.forEach((m, i) => {
+        if (m == null)
+            return;
+        const mine = fighterRed ? m : -m;
+        rows.push({ fighter: f.fighter, opponent: f.opponent, event: f.event, date: f.date, propType: `RSD${i + 1}`, result: mine });
+        rows.push({ fighter: f.opponent, opponent: f.fighter, event: f.event, date: f.date, propType: `RSD${i + 1}`, result: -mine });
+    });
+    const missing = f.rounds.filter(r => read.margins[r - 1] == null);
+    const got = read.margins.map((m, i) => {
+        if (m == null)
+            return null;
+        const v = fighterRed ? m : -m;
+        return `R${i + 1} ${v > 0 ? '+' : ''}${v}`;
+    }).filter(Boolean).join(', ');
+    return { rows, note: `${who}: ${got || 'no round read'}${missing.length ? `; R${missing.join(', R')} didn't read${read.problems.length ? ` (${read.problems[0]})` : ''}` : ''}` };
+}
+// ── Reading an image (service worker) ─────────────────────────────────────
+/** The image's pixels at SCORECARD_WIDTH, on white (a transparent PNG would
+ *  otherwise read as black). */
+export async function scorecardPixels(url) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+    if (!res.ok)
+        throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    void capturePage(url, blob); // 594: card-night copy
+    const bmp = await createImageBitmap(blob);
+    const w = SCORECARD_WIDTH, h = Math.round(bmp.height * w / bmp.width);
+    const canvas = new OffscreenCanvas(w, h);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close();
+    return { px: ctx.getImageData(0, 0, w, h).data, w, h };
+}
+/** 581: the article addresses ufc.com has used for a card's scorecards
+ *  ("/news/official-judges-scorecards-ufc-323-dvalishvili-vs-yan-2"), tried in
+ *  order when the scorecards list doesn't load or doesn't link the card. */
+export function guessArticles(event) {
+    const title = event.includes(':') ? event.slice(event.indexOf(':') + 1) : event;
+    const sides = title.split(/\s+vs\.?\s+/i);
+    const heads = sides.length === 2 ? sides.map(lastName).filter(Boolean) : [];
+    const no = (event.match(/\bUFC\s+(\d{2,4})\b/i) || [])[1];
+    const card = no ? `ufc-${no}` : words(event.includes(':') ? event.slice(0, event.indexOf(':')) : event).join('-');
+    const vs = heads.length === 2 ? `${heads[0]}-vs-${heads[1]}` : '';
+    const slugs = [
+        vs && `official-judges-scorecards-${card}-${vs}`,
+        vs && `official-scorecards-${card}-${vs}`,
+        vs && `${card}-official-judges-scorecards-${heads[0]}-${heads[1]}`,
+        vs && `${card}-official-scorecards-${heads[0]}-${heads[1]}`,
+        `official-judges-scorecards-${card}`,
+        `official-scorecards-${card}`,
+        `${card}-official-judges-scorecards`,
+        `${card}-official-scorecards`,
+    ].filter(Boolean);
+    return [...new Set(slugs)].map(s => `https://www.ufc.com/news/${s}`);
+}
+/** One card: find its article, read the waiting fights' images, return the rows. */
+export async function readCardScorecards(event, fights, deps) {
+    const notes = [];
+    let article = null;
+    let images = [];
+    let listProblem = '';
+    try {
+        article = findArticle(await deps.text(SCORECARDS_LIST_URL), event);
+    }
+    catch (e) {
+        listProblem = e instanceof Error ? e.message : String(e);
+    }
+    if (article)
+        images = articleImages(await deps.text(article));
+    // 581: the list page can be missing, slow to link a card, or shaped
+    // differently than expected; try the addresses ufc.com names these at.
+    if (!images.length) {
+        for (const url of guessArticles(event)) {
+            if (url === article)
+                continue;
+            let got;
+            try {
+                got = articleImages(await deps.text(url));
+            }
+            catch {
+                continue;
+            }
+            if (got.length) {
+                article = url;
+                images = got;
+                break;
+            }
+        }
+    }
+    if (!article)
+        return { rows: [], notes: [`no Official Scorecards article for ${event} on ufc.com yet${listProblem ? ` (the scorecards list: ${listProblem})` : ''}`], article };
+    if (!images.length)
+        return { rows: [], notes: [`the article has no scorecard images yet (${article})`], article };
+    const rows = [];
+    for (const f of fights) {
+        const hit = imageFor(images, f);
+        if (!hit) {
+            notes.push(`${f.fighter} vs ${f.opponent}: no scorecard in the article yet`);
+            continue;
+        }
+        try {
+            const { px, w, h } = await deps.pixels(hit.image.url);
+            const got = rowsFromCard(f, readScorecard(px, w, h), hit.fighterRed);
+            rows.push(...got.rows);
+            notes.push(got.note);
+        }
+        catch (e) {
+            notes.push(`${f.fighter} vs ${f.opponent}: image didn't load (${e instanceof Error ? e.message : String(e)}, ${new URL(hit.image.url).host})`);
+        }
+    }
+    return { rows, notes, article };
+}
+//# sourceMappingURL=scorecards.js.map

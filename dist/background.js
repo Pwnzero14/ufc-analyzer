@@ -1,12 +1,21 @@
 import { StorageService, PropArchiveService, } from './services/index.js';
 import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
-import { initCloudSync, onPhoneMessage, pushLive } from './services/cloud-sync.js';
-import { buildFightNight, FIGHT_NIGHT_KEYS } from './services/fight-night.js';
+import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns } from './services/cloud-sync.js';
+import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
+import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans } from './services/breakdowns.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
+import { fnNormName } from './services/fight-night.js';
+import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
+import { capturePage } from './services/card-night-capture.js';
+import { syncRoundTotalsArchive, watchRoundTotals } from './services/round-totals-archive.js';
+import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECARDS_CARD_NIGHT_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
-import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft } from './services/card-week.js';
+import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
+import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, lwCardFrom, buildObservations, stepLineWatch, describeLineWatchEvent } from './services/line-watch.js';
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
 const store = { pick6: null, underdog: null, betr: null, prizepicks: null, draftkings_sportsbook: null };
 const BEST_FIGHT_ODDS_URL = 'https://www.bestfightodds.com/';
@@ -217,6 +226,24 @@ async function initializeBetrLines() {
 // Content script sends LINES_CAPTURED messages with scraped fighter data
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     console.log(`[UFC BG] Message received from ${sender.url?.substring(0, 80) || 'unknown'}: type=${request.type}`);
+    // 615 — the Breakdowns window: read the notes file and any waiting transcripts now
+    // (RETRY first clears a failed link's tries).
+    if (request.type === 'BD_RUN') {
+        void (async () => {
+            const id = typeof request.retry === 'string' ? request.retry : '';
+            if (id) {
+                const raw = await chrome.storage.local.get([BD_STATUS_KEY]);
+                const all = { ...(raw[BD_STATUS_KEY] || {}) };
+                if (all[id]) {
+                    delete all[id];
+                    await chrome.storage.local.set({ [BD_STATUS_KEY]: all });
+                }
+            }
+            await runBreakdowns(id ? 'retry' : 'window');
+        })();
+        sendResponse({ ok: true });
+        return;
+    }
     if (request.type === 'LINES_CAPTURED') {
         console.log(`[UFC BG] LINES_CAPTURED for platform="${request.platform}" with ${request.data?.fighters?.length || 0} fighters`);
         handleLinesCaptured(request.platform, request.data).catch((e) => {
@@ -339,7 +366,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         sendResponse({ inProgress: autoScrapeInProgress });
     }
     else if (request.type === 'GET_UPCOMING_CARD') {
-        fetchUpcomingUFCCard(Boolean(request.forceRefresh))
+        fetchUpcomingUFCCard(Boolean(request.forceRefresh), { skipFinished: Boolean(request.skipFinished) })
             .then((card) => sendResponse({ card }))
             .catch((e) => {
             console.error('[UFC] GET_UPCOMING_CARD error:', e);
@@ -382,6 +409,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         });
         return true;
     }
+    else if (request.type === 'SET_ROUND_SPREAD') {
+        setRoundSpreadByHand(String(request.fighter || ''), Number(request.round), Number(request.margin))
+            .then((ok) => { void updatePendingBadge(); sendResponse({ ok }); })
+            .catch((e) => sendResponse({ ok: false, error: String(e) }));
+        return true;
+    }
     else if (request.type === 'RESOLVE_STUCK') {
         resolveStuckRows(Array.isArray(request.items) ? request.items : [])
             .then((fixed) => {
@@ -407,8 +440,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: result.settled });
             }
             void updatePendingBadge();
+            void roundSpreadScorecards().catch(() => { });
+            void pushFightNight(); // 579: a hand settle reaches the phone's tracker too
             sendResponse({ ok: true, ...result });
         })
+            .catch(e => sendResponse({ ok: false, error: String(e) }));
+        return true;
+    }
+    else if (request.type === 'SCORECARDS_NOW') {
+        // 557e: read ufc.com's scorecards for waiting round spread legs right away.
+        roundSpreadScorecards(true)
+            .then(r => sendResponse({ ok: true, ...r }))
             .catch(e => sendResponse({ ok: false, error: String(e) }));
         return true;
     }
@@ -697,6 +739,10 @@ const LIVE_SETTLE_ALARM = 'ufc_live_settle';
 // hours ended at 8 AM, before a US card's first fight. It now runs until the
 // post-event pass 28 hours in, so fights grade as UFCStats posts them all night.
 const LIVE_SETTLE_HOURS = 28;
+// GLOW-UP 580a: between the 5-minute live settles, a lighter tick every 2 minutes
+// reads only the fight on now (UFCStats' posted rounds) and sends the tracker to
+// the phone when it changed. It runs while the live settle does.
+const LIVE_PACE_ALARM = 'ufc_live_pace';
 const LINE_REFRESH_ALARM = 'ufc_line_refresh';
 function parseCtrlTime(ctrl) {
     const m = ctrl.match(/^(\d+):(\d{2})$/);
@@ -735,7 +781,8 @@ function decResult(f) {
 // the method didn't read); RND the round it ended in.
 function outcomeRows(f) {
     const win = f.res === 'W' ? 1 : f.res === 'L' ? 0 : f.res === 'D' || f.res === 'N' ? 0.5 : NaN;
-    return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', f.round > 0 ? f.round : NaN]];
+    const rnd = f.roundRead ?? f.round;
+    return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', rnd > 0 ? rnd : NaN]];
 }
 async function fetchFightDetails(url) {
     try {
@@ -783,6 +830,10 @@ async function fetchFightDetails(url) {
         // fight that ended in round 1 or 2 cannot have gone to the cards.
         const method = methodM ? methodM[1].trim() : '';
         const round = roundM ? parseInt(roundM[1]) : 3;
+        // 582: the round it ended in only when the page says it. The 3 above stays
+        // for the scorers, but as an RND row it graded a round-1 TKO (Kavanagh vs
+        // Temirov, UFC 333) as if it reached round 3.
+        const roundRead = roundM ? round : NaN;
         // Total fight time in minutes: completed rounds + time in last round
         const lastRoundMins = timeM ? (parseInt(timeM[1]) + parseInt(timeM[2]) / 60) : 5;
         const fightTimeMins = Math.round(((round - 1) * 5 + lastRoundMins) * 100) / 100;
@@ -831,7 +882,7 @@ async function fetchFightDetails(url) {
             const ssBody = bodyM ? parseInt(bodyM[1]) : 0;
             const legM = cellVal(sigCells[5] ?? '', i).match(/(\d+)\s+of\s+\d+/);
             const ssLeg = legM ? parseInt(legM[1]) : 0;
-            result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, fightTimeMins, ssBody, ssLeg });
+            result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, roundRead, fightTimeMins, ssBody, ssLeg });
         }
         return result;
     }
@@ -1130,7 +1181,11 @@ async function _fetchAndSettleFromUFCStats(opts) {
                     continue;
                 if (_normProp(String(row.propType || '')) !== nProp)
                     continue;
-                if (Number.isFinite(Number(row.result)) && !opts?.includeZeroResults)
+                // 582: how the fight ended (WIN, MTH, RND) always takes the newest read,
+                // so a row written from a half-posted fight page is put right on the
+                // next settle instead of standing.
+                const outcome = nProp === _normProp('WIN') || nProp === _normProp('MTH') || nProp === _normProp('RND');
+                if (Number.isFinite(Number(row.result)) && !opts?.includeZeroResults && !(outcome && Number(row.result) !== result))
                     continue; // already resolved
                 row.result = result;
                 resolvedKeys.set(_resKey(String(row.fighter || ''), nEvent, nProp), result);
@@ -2366,6 +2421,35 @@ async function removeStorageKeys(keys) {
         });
     });
 }
+// 588: leg prices for slips saved before ＋ Add bet took them, read off the
+// book's slip, so a slip with voided legs works out what the book paid. Each
+// fix runs once its slip is found; ids in ledger_fixes_v1 are skipped.
+const LEDGER_FIXES_KEY = 'ledger_fixes_v1';
+const LEDGER_FIXES = [
+    // UFC 333 DK R3 spreads (Yan, Kavanagh, Pico, Rowston, Dawson): three legs
+    // voided on R1 finishes; DK paid $50.70 on Yan +120 and Dawson +130.
+    { id: '588-ufc333-dk-r3', event: 'ufc 333: volkanovski vs. evloev', slip: '1792736844988_oupxt', odds: [120, -105, -110, 135, 130] },
+];
+async function applyLedgerFixes() {
+    const rec = await getStorageRecord([LEDGER_FIXES_KEY, 'parlay_placed_v1']);
+    const done = new Set(Array.isArray(rec[LEDGER_FIXES_KEY]) ? rec[LEDGER_FIXES_KEY] : []);
+    const todo = LEDGER_FIXES.filter(f => !done.has(f.id));
+    if (!todo.length)
+        return;
+    const book = rec['parlay_placed_v1'] && typeof rec['parlay_placed_v1'] === 'object' ? rec['parlay_placed_v1'] : {};
+    let changed = false;
+    for (const f of todo) {
+        const slip = (book[f.event] || []).find(p => p.id === f.slip);
+        if (slip?.legs?.length === f.odds.length) {
+            slip.legs.forEach((l, i) => { if (l.odds == null) {
+                l.odds = f.odds[i];
+                changed = true;
+            } });
+            done.add(f.id);
+        }
+    }
+    await setStorageRecord({ ...(changed ? { parlay_placed_v1: book } : {}), [LEDGER_FIXES_KEY]: [...done] });
+}
 async function runStartupMigrationIfNeeded() {
     const record = await getStorageRecord([STARTUP_MIGRATION_KEY]);
     const applied = String(record[STARTUP_MIGRATION_KEY] || '');
@@ -2435,6 +2519,7 @@ async function autoBackupOnStartup() {
 (async () => {
     try {
         await runStartupMigrationIfNeeded();
+        await applyLedgerFixes().catch(e => console.warn('[UFC] ledger fixes:', e));
         const lines = await StorageService.getLines();
         const normalizePersistedPlatform = async (platform) => {
             const payload = lines[platform];
@@ -5311,8 +5396,95 @@ async function autoScrapeAllPlatforms() {
         await refreshDKDistanceFromApi('auto-scrape');
         await refreshDKTimeOfFinishFromApi('auto-scrape');
         // DK bet-handle fetch is manual-only (Auto-Fetch button) to avoid tab spam
+        // GLOW-UP 611: every book is fresh now, so compare with the last fetch.
+        await runLineWatch();
     }
     return { status: 'done', results, attempts };
+}
+// ── GLOW-UP 612 · phone alerts ───────────────────────────────────────────
+// Line Watch alerts on bets you hold and fights that look off, and slips that
+// cash or bust on fight night, sent to the phones that turned alerts on (rules
+// in services/phone-alerts.ts). An alert is marked sent only once the Worker
+// took it, so a failed send is retried on the next pass while it's under 6 hours old.
+async function alertPhoneForLineWatch(events, lwCard) {
+    try {
+        const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, PHONE_ALERTS_KEY]);
+        const kept = (raw[PHONE_ALERTS_KEY] || {});
+        const st = phoneAlertsState(raw[PHONE_ALERTS_KEY], lwCard);
+        const fn = buildFightNight(raw);
+        // The tracker follows the card you bet on; its legs count only when it's this card.
+        const legs = fn && lwCard.startsWith(`${fn.key}|`) ? pendingLegs(fn) : [];
+        const sent = new Set(st.lw);
+        const due = lineWatchPushes(events.filter(e => !sent.has(e.id)), legs);
+        // Everything looked at is settled either way: sent, or not worth a buzz.
+        const looked = events.filter(e => !sent.has(e.id)).map(e => e.id);
+        if (due.length && !(await sendPhoneAlerts(capPushes(due))))
+            return;
+        st.lw = [...st.lw, ...looked].slice(-400);
+        await chrome.storage.local.set({ [PHONE_ALERTS_KEY]: { ...kept, ...st } });
+    }
+    catch (e) {
+        console.warn('[Phone alerts] Line Watch alerts failed:', e);
+    }
+}
+// 614: fight night, live: the fight up next, legs called on the count, a fight's
+// results, one leg left; with 612's slips cashed or busted in the same batch.
+async function alertPhoneForFightNight(fn) {
+    try {
+        const raw = await chrome.storage.local.get([PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY]);
+        // The fight night marks keep their own card: the tracker's, not Line Watch's.
+        const kept = (raw[PHONE_ALERTS_KEY] || { v: 1, card: '', lw: [] });
+        const { msgs, mark, changed } = fightNightAlerts(fn, kept, { live: liveAlertsOn(raw[PHONE_ALERT_PREFS_KEY]) });
+        if (!changed)
+            return;
+        if (msgs.length) {
+            if (!(await sendPhoneAlerts(capPushes(msgs, '/#fight-night'))))
+                return;
+            console.log(`[Phone alerts] fight night: ${msgs.map(m => m.title).join(' · ')}`);
+        }
+        await chrome.storage.local.set({ [PHONE_ALERTS_KEY]: { ...kept, ...mark } });
+    }
+    catch (e) {
+        console.warn('[Phone alerts] fight night alerts failed:', e);
+    }
+}
+// ── GLOW-UP 611 · Line Watch ─────────────────────────────────────────────
+// After each full fetch: lines a book pulled (or put back), DK prices that flipped
+// + / − or steamed, Underdog's cheaper side swapping, and big line moves. Rules in
+// services/line-watch.ts; the result lives in line_watch_v1, which syncs to the
+// phone. Stops with the line refresh, 10 minutes before the first fight, because
+// from then on the books take lines down as each fight starts.
+async function runLineWatch() {
+    try {
+        const raw = await chrome.storage.local.get([...LINE_WATCH_LINE_KEYS, 'upcoming_ufc_card', LINE_WATCH_KEY, USER_NAME_ALIASES_KEY]);
+        const card = lwCardFrom(raw.upcoming_ufc_card);
+        if (!card)
+            return;
+        const stored = raw.upcoming_ufc_card;
+        const eventTs = stored?.date ? parseEventDateMs(stored.date) : NaN;
+        if (stored && Number.isFinite(eventTs) && Date.now() >= await lineRefreshStopTs(stored, eventTs))
+            return;
+        try {
+            applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]);
+        }
+        catch { /* built-in map only */ }
+        const obs = buildObservations(raw, card);
+        if (!obs.length)
+            return;
+        const { state, fresh } = stepLineWatch(raw[LINE_WATCH_KEY], obs, card, Date.now());
+        await chrome.storage.local.set({ [LINE_WATCH_KEY]: state });
+        if (fresh.length) {
+            console.log(`[UFC Line Watch] ${fresh.length} new: ${fresh.map(describeLineWatchEvent).join(' · ')}`);
+            notifyAnalyzerTabs({ type: 'LINE_WATCH', count: fresh.length });
+            await alertPhoneForLineWatch(state.events, card.key);
+        }
+        else {
+            console.log(`[UFC Line Watch] pass ${state.runs}: ${obs.length} lines, nothing new${state.thin.length ? ` (thin feeds skipped: ${state.thin.join(', ')})` : ''}`);
+        }
+    }
+    catch (e) {
+        console.warn('[UFC Line Watch] pass failed:', e);
+    }
 }
 // Map a UFCStats "Weight class" cell string to our internal WeightClass enum.
 // Returns null for catchweight/openweight/unknown — those fall through to `default` calibration.
@@ -5368,9 +5540,17 @@ function isCardDateUsable(raw) {
     // night and into the morning after, when result absorption typically runs.
     return ts >= now - 30 * 60 * 60 * 1000;
 }
-async function fetchUpcomingUFCCard(forceRefresh = false) {
+async function fetchUpcomingUFCCard(forceRefresh = false, opts = {}) {
     const hit = await StorageService.getUpcomingCard();
-    if (!forceRefresh && hit && hit.fetchedAt && Date.now() - hit.fetchedAt < 2 * 60 * 60 * 1000 && isCardDateUsable(hit.date)) {
+    // 579: a cached LATER card while the last completed one is still in its card
+    // day is the swap below gone wrong (an older build made it): look again.
+    let liveBehind = false;
+    if (hit && parseEventDateMs(hit.date) > Date.now()) {
+        const last = (await chrome.storage.local.get(['last_completed_ufc_card'])).last_completed_ufc_card;
+        const lastTs = last?.date ? parseEventDateMs(last.date) : NaN;
+        liveBehind = Number.isFinite(lastTs) && lastTs <= Date.now() && Date.now() < lastTs + LIVE_SETTLE_HOURS * 60 * 60 * 1000;
+    }
+    if (!forceRefresh && !liveBehind && hit && hit.fetchedAt && Date.now() - hit.fetchedAt < 2 * 60 * 60 * 1000 && isCardDateUsable(hit.date)) {
         return hit;
     }
     try {
@@ -5443,6 +5623,42 @@ async function fetchUpcomingUFCCard(forceRefresh = false) {
             if (closeEnough.length) {
                 console.log(`[UFC Card] Upcoming page had no close event; using completed page: ${closeEnough[0].name}`);
                 nextEvent = closeEnough[0];
+            }
+        }
+        // ── GLOW-UP 579 · the card that is on now stays the card ──────────────
+        // UFCStats moves a card to its completed page once the first results post.
+        // From then the upcoming page's first row is next week's card, and the 7-day
+        // check above only falls back when that card is over 7 days off. For a US
+        // night card it is (midnight to midnight plus the hours since), but UFC 333 in
+        // Abu Dhabi started at 10 AM ET: by fight 3 next Saturday was 6.5 days away,
+        // the card swapped mid-card, schedulePostEventAlarm moved the live settle to
+        // next week, and the 📺 Fight night tracker froze at 2 of 14. Through its
+        // card day (the live settle's window) the card that has started wins.
+        const liveWindowMs = LIVE_SETTLE_HOURS * 60 * 60 * 1000;
+        const onNow = (await loadCompletedEvents())
+            .filter((e) => e.ts <= now && now < e.ts + liveWindowMs)
+            .sort((a, b) => b.ts - a.ts)[0];
+        if (onNow && (!nextEvent || nextEvent.ts > onNow.ts)) {
+            console.log(`[UFC Card] "${onNow.name}" is on today; keeping it over "${nextEvent?.name ?? 'nothing'}"`);
+            nextEvent = onNow;
+        }
+        // ── GLOW-UP 590 · Generate Predictions skips a card that is over ─────────
+        // The card-day hold above (and the 7-day fallback) keep a card until 4 AM
+        // the next morning, so Generate Predictions rebuilt UFC 333 the evening it
+        // ended instead of Moicano vs. Nolan. Generate asks with skipFinished: once
+        // UFCStats has a result for every bout, the next card on the upcoming page
+        // wins. That answer is NOT stored and moves no alarm, so the live settle,
+        // scorecards and 📺 Fight night stay on the finished card through its day.
+        let transient = false;
+        const held = nextEvent;
+        if (opts.skipFinished && held && held.ts <= now) {
+            const html = await ufcstatsFetchText(held.url);
+            const bouts = html ? eventBoutLinks(html) : [];
+            const later = events.filter((e) => e.ts > held.ts).sort((a, b) => a.ts - b.ts)[0];
+            if (bouts.length && bouts.every((b) => b.done) && later) {
+                console.log(`[UFC Card] "${held.name}" is over; using "${later.name}" for predictions`);
+                nextEvent = later;
+                transient = true;
             }
         }
         // ── Cache the most recently completed event. ──────────────────────────
@@ -5570,6 +5786,8 @@ async function fetchUpcomingUFCCard(forceRefresh = false) {
             fetchedAt: Date.now(),
             location,
         };
+        if (transient)
+            return card;
         await StorageService.setUpcomingCard(card);
         schedulePostEventAlarm(card);
         return card;
@@ -5833,6 +6051,7 @@ async function runSettle() {
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === CARD_WEEK_AUTO_ALARM) {
         cardWeekAutoCheck('auto').catch(e => console.warn('[Card week] autopilot check failed:', e));
+        roundSpreadScorecards().catch(e => console.warn('[Scorecards] check failed:', e));
         return;
     }
     if (alarm.name === LINE_REFRESH_ALARM) {
@@ -5853,6 +6072,16 @@ chrome.alarms.onAlarm.addListener((alarm) => {
         });
         return;
     }
+    if (alarm.name === LIVE_PACE_ALARM) {
+        chrome.alarms.get(LIVE_SETTLE_ALARM, (live) => {
+            if (!live) {
+                chrome.alarms.clear(LIVE_PACE_ALARM);
+                return;
+            }
+            void readLiveRounds().finally(() => { void pushFightNight(); });
+        });
+        return;
+    }
     if (alarm.name === LIVE_SETTLE_ALARM) {
         console.log('[UFC Settle] Live alarm fired — checking UFCStats for new results...');
         // Stop the live alarm once we're past the live window (556h: the card's whole day)
@@ -5861,20 +6090,83 @@ chrome.alarms.onAlarm.addListener((alarm) => {
             const eventTs = card?.date ? parseEventDateMs(card.date) : NaN;
             if (Number.isFinite(eventTs) && Date.now() > eventTs + LIVE_SETTLE_HOURS * 60 * 60 * 1000) {
                 chrome.alarms.clear(LIVE_SETTLE_ALARM);
+                chrome.alarms.clear(LIVE_PACE_ALARM);
                 console.log('[UFC Settle] Live alarm window ended — alarm cleared');
+            }
+            else {
+                chrome.alarms.get(LIVE_PACE_ALARM, (a) => { if (!a)
+                    chrome.alarms.create(LIVE_PACE_ALARM, { delayInMinutes: 2, periodInMinutes: 2 }); });
             }
         });
         void raw; // suppress unused var
-        runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => void pushFightNight());
+        runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => { void readLiveRounds().finally(() => { void pushFightNight(); }); void roundSpreadScorecards().catch(() => { }); });
         return;
     }
     if (alarm.name === POST_EVENT_SETTLE_ALARM) {
         console.log('[UFC Settle] Post-event alarm fired — final settle pass from UFCStats...');
         // Cancel live alarm — post-event alarm takes over
         chrome.alarms.clear(LIVE_SETTLE_ALARM);
-        runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => void pushFightNight());
+        chrome.alarms.clear(LIVE_PACE_ALARM);
+        // 583: and one last read of the scorecards once the card is over, whatever the wait.
+        runSettle().catch(e => console.error('[UFC Settle] Post-event settle error:', e)).finally(() => { void pushFightNight(); void roundSpreadScorecards(true).catch(() => { }); });
     }
 });
+// ── GLOW-UP 566 · live pace: the rounds UFCStats has posted so far ─────────
+// On each live tick, after the settle, the card's UFCStats event page says which
+// bouts have a result. The two lowest without one (the fight on now and the one
+// after it) are read when you hold a leg on them, and their posted rounds go to
+// live_rounds_v1 (services/live-pace.ts) for the fight night tracker. Written
+// only when a round changed, so a quiet tick doesn't trigger a phone sync.
+let _liveReadBusy = false;
+async function readLiveRounds() {
+    // 580a: the 2-minute tick and the live settle can land together; one read at a time.
+    if (_liveReadBusy)
+        return;
+    _liveReadBusy = true;
+    try {
+        const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY]);
+        try {
+            applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]);
+        }
+        catch { /* built-in map only */ }
+        const st = buildFightNight(raw);
+        const card = raw.upcoming_ufc_card;
+        if (!st?.live || !card?.url || !/ufcstats\.com\/event-details\//i.test(card.url))
+            return;
+        const held = st.bouts.filter(b => !b.done && b.legs.some(l => l.outcome === 'pending')).map(b => [fnNormName(b.f1), fnNormName(b.f2)]);
+        if (!held.length)
+            return;
+        const evHtml = await ufcstatsFetchText(card.url, { signal: AbortSignal.timeout(12000) });
+        if (!evHtml)
+            return;
+        const prev = raw[LIVE_ROUNDS_KEY];
+        const bouts = prev?.v === 1 && prev.key === st.key ? { ...prev.bouts } : {};
+        let changed = !(prev?.v === 1 && prev.key === st.key);
+        for (const l of eventBoutLinks(evHtml).filter(x => !x.done).slice(-2)) {
+            const [a, b] = l.names.map(fnNormName);
+            if (!held.some(([x, y]) => (x === a && y === b) || (x === b && y === a)))
+                continue;
+            const html = await ufcstatsFetchText(l.url, { signal: AbortSignal.timeout(12000) });
+            const lb = html ? parseLiveRounds(html, l.url, Date.now()) : null;
+            if (!lb)
+                continue;
+            const was = bouts[l.url];
+            if (!was || was.final !== lb.final || JSON.stringify(was.rounds) !== JSON.stringify(lb.rounds)) {
+                bouts[l.url] = lb;
+                changed = true;
+            }
+            console.log(`[Live pace] ${l.names.join(' vs ')}: ${lb.rounds[0].length} round(s) posted${lb.final ? ', final' : ''}`);
+        }
+        if (changed)
+            await chrome.storage.local.set({ [LIVE_ROUNDS_KEY]: { v: 1, key: st.key, at: Date.now(), bouts } });
+    }
+    catch (e) {
+        console.warn('[Live pace] read failed:', e instanceof Error ? e.message : String(e));
+    }
+    finally {
+        _liveReadBusy = false;
+    }
+}
 // ── GLOW-UP 556h · fight night tracker summary for the phone ─────────────
 // After each live settle, the same summary the analyzer's 📺 Fight night window
 // shows goes to the phone site (cloud-sync pushLive: only when it changed, or
@@ -5897,10 +6189,152 @@ async function pushFightNight() {
         }
         if (state?.live)
             await pushLive(state);
+        // 612 / 614: the phone hears what changed: slips settled, the fight up next, legs called live.
+        if (state)
+            await alertPhoneForFightNight(state);
+        // 580f: a finished card's recap stays for the weekly study (near misses, best and worst bets).
+        if (state?.recap) {
+            const prev = ((await chrome.storage.local.get([FIGHT_NIGHT_RECAP_KEY]))[FIGHT_NIGHT_RECAP_KEY] || {});
+            const entry = { event: state.event, date: state.date, ...state.recap };
+            const was = prev[state.key];
+            if (!was || JSON.stringify({ ...was, at: 0 }) !== JSON.stringify({ ...entry, at: 0 })) {
+                const next = { ...prev, [state.key]: { ...entry, at: Date.now() } };
+                const keep = Object.entries(next).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 12);
+                await chrome.storage.local.set({ [FIGHT_NIGHT_RECAP_KEY]: Object.fromEntries(keep) });
+            }
+        }
     }
     catch (e) {
         console.warn('[UFC Settle] fight night summary failed:', e);
     }
+}
+// ── GLOW-UP 557e · round spreads from ufc.com's Official Scorecards ──────
+// A round spread leg whose round went to the judges waits on each judge's
+// score for that round. After the card's settle, this reads ufc.com's Official
+// Scorecards for every fight that has such a leg and writes RSD<round> rows
+// (services/scorecards.ts). It runs after each live and post-card settle, on
+// SETTLE, and on the hourly card-week tick, but only while a leg is waiting,
+// at most every 30 minutes per card, and not past 5 days after the card.
+// What each try found sits in scorecards_v1; SCORECARDS_NOW runs it at once
+// and answers with the same notes.
+let _scorecardsRun = null;
+let _scorecardsForced = false;
+function roundSpreadScorecards(force = false) {
+    // 581: a forced run asked for while a timed one is going (Settle starts
+    // both) waits for it and then runs, rather than taking its skipped answer.
+    if (_scorecardsRun && force && !_scorecardsForced)
+        return _scorecardsRun.catch(() => null).then(() => roundSpreadScorecards(true));
+    if (!_scorecardsRun) {
+        _scorecardsForced = force;
+        _scorecardsRun = readRoundSpreadScorecards(force).finally(() => { _scorecardsRun = null; });
+    }
+    return _scorecardsRun;
+}
+async function readRoundSpreadScorecards(force) {
+    const raw = await chrome.storage.local.get(['best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', SCORECARDS_KEY, USER_NAME_ALIASES_KEY]);
+    try {
+        applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]);
+    }
+    catch { /* built-in map only */ }
+    const archive = Array.isArray(raw.prop_archive_v1) ? raw.prop_archive_v1 : [];
+    const byEvent = spreadFights(raw.best_picks_placed_v1, raw.parlay_placed_v1, archive);
+    if (!byEvent.size)
+        return { wrote: 0, notes: ['no round spread leg is waiting on the judges'] };
+    const now = Date.now();
+    const state = { ...(raw[SCORECARDS_KEY] || {}) };
+    const text = async (url) => {
+        // 585: no-store, or Chrome hands back the copy from the first read (UFC 333's
+        // article before Merab's card was added) for hours.
+        const res = await fetch(url, { signal: AbortSignal.timeout(15000), cache: 'no-store', headers: { 'Accept': 'text/html' } });
+        if (!res.ok)
+            throw new Error(`${new URL(url).pathname} answered ${res.status}`);
+        const body = await res.text();
+        void capturePage(url, body); // 594: card-night copy
+        return body;
+    };
+    const rows = [];
+    const notes = [];
+    for (const [event, fights] of byEvent) {
+        const prev = state[event];
+        const cardTs = Date.parse(fights[0].date);
+        if (!force && Number.isFinite(cardTs) && now - cardTs > SCORECARDS_GIVE_UP_MS)
+            continue;
+        // 583: on card night every live settle (5 min) looks, so a spread grades
+        // within minutes of its fight's scorecard going up; later, every 30 min.
+        const gap = Number.isFinite(cardTs) && now - cardTs < SCORECARDS_CARD_NIGHT_MS ? SCORECARDS_LIVE_RETRY_MS : SCORECARDS_RETRY_MS;
+        if (!force && prev && now - prev.at < gap)
+            continue;
+        let got;
+        try {
+            got = await readCardScorecards(event, fights, { text, pixels: scorecardPixels });
+        }
+        catch (e) {
+            got = { rows: [], notes: [`${event}: ${e instanceof Error ? e.message : String(e)}`], article: null };
+        }
+        rows.push(...got.rows);
+        notes.push(...got.notes);
+        state[event] = { at: now, tries: (prev?.tries || 0) + 1, ...(got.article ? { article: got.article } : {}), notes: got.notes };
+        console.log(`[Scorecards] ${event}: ${got.notes.join(' | ')}`);
+    }
+    for (const [k, v] of Object.entries(state))
+        if (now - (v?.at || 0) > 30 * 86400000)
+            delete state[k];
+    await chrome.storage.local.set({ [SCORECARDS_KEY]: state });
+    let wrote = 0;
+    if (rows.length) {
+        await PropArchiveService.mutate((fresh) => {
+            const have = new Set(fresh.filter(r => String(r.propType || '').startsWith('RSD'))
+                .map(r => `${fnNormName(r.fighter)}|${String(r.event || '').toLowerCase()}|${r.propType}`));
+            for (const r of rows) {
+                const k = `${fnNormName(r.fighter)}|${r.event.toLowerCase()}|${r.propType}`;
+                if (have.has(k))
+                    continue;
+                have.add(k);
+                fresh.push({ fighter: r.fighter, opponent: r.opponent, event: r.event, date: r.date, propType: r.propType, result: r.result });
+                wrote++;
+            }
+            return fresh;
+        });
+        if (wrote)
+            notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: wrote });
+    }
+    return { wrote, notes };
+}
+/** 596: the judges' scores for one round, typed in from ⚖ on a round spread leg
+ *  (laptop or phone): writes the fighter's RSD<round> row (his three-judge total
+ *  minus the opponent's) and the opponent's mirror, replacing any the scorecard
+ *  reader wrote, on the fight his newest RND row belongs to. */
+async function setRoundSpreadByHand(fighter, round, margin) {
+    if (!fighter || !(round >= 1 && round <= 5) || !Number.isFinite(margin) || Math.abs(margin) > 15)
+        return false;
+    const raw = await chrome.storage.local.get([USER_NAME_ALIASES_KEY]);
+    try {
+        applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]);
+    }
+    catch { /* built-in map only */ }
+    const who = fnNormName(fighter);
+    let ok = false;
+    await PropArchiveService.mutate((fresh) => {
+        const now = Date.now();
+        const rnd = fresh
+            .filter(r => r.propType === 'RND' && fnNormName(r.fighter) === who && now - Date.parse(String(r.date || '')) < 21 * 86400000)
+            .sort((a, b) => Date.parse(String(b.date)) - Date.parse(String(a.date)))[0];
+        if (!rnd)
+            return fresh;
+        const ev = String(rnd.event || '').toLowerCase();
+        const opp = String(rnd.opponent || '');
+        const pt = `RSD${round}`;
+        const mine = (r, name) => r.propType === pt && String(r.event || '').toLowerCase() === ev && fnNormName(r.fighter) === fnNormName(name);
+        const kept = fresh.filter(r => !mine(r, rnd.fighter) && !(opp && mine(r, opp)));
+        kept.push({ fighter: rnd.fighter, opponent: opp, event: rnd.event, date: rnd.date, propType: pt, result: margin });
+        if (opp)
+            kept.push({ fighter: opp, opponent: rnd.fighter, event: rnd.event, date: rnd.date, propType: pt, result: -margin });
+        ok = true;
+        return kept;
+    });
+    if (ok)
+        notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: 1 });
+    return ok;
 }
 // ── NOTIFY ANALYZER TABS ───────────────────────────────────────────────
 function notifyAnalyzerTabs(msg) {
@@ -5926,6 +6360,25 @@ onPhoneMessage(async (msg) => {
     // 556f: ▶ RUN ON LAPTOP tapped in the phone's Card week window.
     if (msg.type === 'RUN_CARD_WEEK') {
         await cardWeekAutoCheck('phone');
+        return;
+    }
+    // 584: 📱 Sync now on the phone also reads waiting round spreads' scorecards
+    // first, so the snapshot it brings back has them graded.
+    if (msg.type === 'PUSH_NOW') {
+        await roundSpreadScorecards(true).catch(() => null);
+        return;
+    }
+    // 578: ↻ Reload laptop. From an alarm, so this pull records the request as
+    // done before the reload ends the service worker.
+    if (msg.type === 'RELOAD_EXTENSION') {
+        void chrome.alarms.create(UPDATE_RELOAD_ALARM, { delayInMinutes: 0.5 });
+        return;
+    }
+    // 596: ⚖ judges' scores typed in on the phone.
+    if (msg.type === 'SET_ROUND_SPREAD') {
+        const ok = await setRoundSpreadByHand(String(msg['fighter'] || ''), Number(msg['round']), Number(msg['margin']));
+        void updatePendingBadge();
+        console.log(`[Phone sync] round spread from the phone: ${String(msg['fighter'])} R${String(msg['round'])} ${String(msg['margin'])} ${ok ? 'saved' : 'not matched'}`);
         return;
     }
     if (msg.type !== 'RESOLVE_STUCK')
@@ -5990,6 +6443,349 @@ chrome.alarms.get(CARD_WEEK_AUTO_ALARM).then((a) => {
     if (!a)
         chrome.alarms.create(CARD_WEEK_AUTO_ALARM, { delayInMinutes: 5, periodInMinutes: 60 });
 }).catch(() => { });
+// ── GLOW-UP 615 · Breakdowns: transcripts of the YouTube breakdowns ─────────
+// Each link he adds (BD_LINKS_KEY, from the analyzer or the phone's outbox) gets
+// its English captions read here: the video opens muted in a background tab, the
+// player is asked for its caption track (YouTube's caption files need a token only
+// its own player makes), the response is kept as it arrives, and the tab closes.
+// The text goes beside the project as breakdowns/transcripts/<video>.txt, with the
+// card's roster in breakdowns/card.json, for a Claude session to summarize into
+// breakdowns/notes.json, which this then reads into BD_NOTES_KEY. Rules and file
+// formats in services/breakdowns.ts.
+const BD_ALARM = 'breakdowns';
+let _bdBusy = false;
+let _bdTimer = null;
+/**
+ * Runs inside the YouTube tab (MAIN world), so it must be self-contained. Starts
+ * the read and returns at once; the result lands on window.__ufcBd, which the
+ * background polls (a single call held open for minutes of ads could outlive the
+ * service worker).
+ */
+function bdStartGrab(id) {
+    const box = window;
+    if (box.__ufcBd && !box.__ufcBd.done)
+        return 'running';
+    box.__ufcBd = { done: false };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const caps = [];
+    const w = window;
+    const of = w.fetch;
+    w.fetch = async function (...a) {
+        const res = await of.apply(this, a);
+        try {
+            const u = String(a[0]?.url || a[0]);
+            if (u.includes('/api/timedtext'))
+                void res.clone().text().then((t) => caps.push({ u, t }));
+        }
+        catch { /* not ours */ }
+        return res;
+    };
+    const X = XMLHttpRequest.prototype;
+    const oo = X.open, os = X.send;
+    X.open = function (m, u, ...r) { this.__bdu = String(u); return oo.call(this, m, u, ...r); };
+    X.send = function (...a) {
+        if (String(this.__bdu || '').includes('/api/timedtext'))
+            this.addEventListener('load', () => caps.push({ u: String(this.__bdu), t: this.responseText }));
+        return os.apply(this, a);
+    };
+    const run = async () => {
+        let p = null;
+        for (let i = 0; i < 60; i++) {
+            p = document.getElementById('movie_player');
+            if (p?.loadModule && p.getPlayerResponse?.()?.videoDetails)
+                break;
+            await sleep(500);
+        }
+        if (!p?.loadModule)
+            return { ok: false, err: 'The YouTube player didn’t load' };
+        const pr = (p.getPlayerResponse?.() || window.ytInitialPlayerResponse || {});
+        const vd = pr.videoDetails || {};
+        const tracks = pr.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+        const en = tracks.find((t) => t.languageCode === 'en' && t.kind !== 'asr') || tracks.find((t) => /^en/.test(t.languageCode) && t.kind !== 'asr') || tracks.find((t) => /^en/.test(t.languageCode));
+        const meta = {
+            title: String(vd.title || ''), channel: String(vd.author || ''), secs: Number(vd.lengthSeconds) || 0,
+            published: String(pr.microformat?.playerMicroformatRenderer?.publishDate || '').slice(0, 10),
+            captions: en ? (en.name?.simpleText || en.languageCode) : '',
+        };
+        if (vd.videoId && vd.videoId !== id)
+            return { ok: false, err: 'YouTube opened a different video', meta };
+        if (!en)
+            return { ok: false, err: tracks.length ? 'No English captions on this video' : 'This video has no captions', meta };
+        const wasMuted = !!p.isMuted?.();
+        try {
+            p.mute?.();
+            p.playVideo?.();
+        }
+        catch { /* the ad or the video may not start yet */ }
+        // Ads carry their own captions, so they're waited out (muted). A long ad
+        // break can run several minutes.
+        const t0 = Date.now();
+        while (document.querySelector('.ad-showing') && Date.now() - t0 < 360000) {
+            document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button')?.click();
+            try {
+                p.playVideo?.();
+            }
+            catch { /* keep waiting */ }
+            await sleep(1500);
+        }
+        const vid = (u) => (u.match(/[?&]v=([^&]+)/) || [])[1] || '';
+        const mine = () => caps.find((c) => vid(c.u) === id && c.t && c.t.length > 50);
+        for (let attempt = 0; attempt < 3 && !mine(); attempt++) {
+            try {
+                p.unloadModule?.('captions');
+            }
+            catch { /* not loaded yet */ }
+            await sleep(800);
+            try {
+                p.loadModule('captions');
+                p.setOption?.('captions', 'track', { languageCode: en.languageCode });
+            }
+            catch { /* try again */ }
+            for (let i = 0; i < 24 && !mine(); i++)
+                await sleep(500);
+        }
+        try {
+            p.pauseVideo?.();
+            if (!wasMuted)
+                p.unMute?.();
+        }
+        catch { /* the tab closes next */ }
+        const got = mine();
+        if (!got)
+            return { ok: false, err: document.querySelector('.ad-showing') ? 'Ads were still playing after 6 minutes' : 'YouTube didn’t send the captions', meta };
+        try {
+            const events = (JSON.parse(got.t).events || []);
+            // Only the start time and the words: the raw file is ~20x bigger.
+            const segs = events.filter((e) => Array.isArray(e.segs)).map((e) => [e.tStartMs || 0, e.segs.map((x) => x.utf8 || '').join('')]);
+            return { ok: true, meta, segs };
+        }
+        catch {
+            return { ok: false, err: 'The captions came back unreadable', meta };
+        }
+    };
+    void run().then((r) => { box.__ufcBd = { done: true, ...r }; }, (e) => { box.__ufcBd = { done: true, ok: false, err: String(e) }; });
+    return 'started';
+}
+function bdPollGrab() {
+    return window.__ufcBd ?? null;
+}
+async function bdWaitTab(tabId, ms) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+        const t = await chrome.tabs.get(tabId).catch(() => null);
+        if (!t)
+            throw new Error('The YouTube tab closed');
+        if (t.status === 'complete')
+            return;
+        await new Promise((r) => setTimeout(r, 500));
+    }
+}
+/** Saves text beside the project (Downloads/ufc_project_v2/…), replacing the old copy. */
+async function bdSaveFile(path, text, mime = 'text/plain') {
+    // A service worker can't make blob: URLs; a data: URL carries the text instead.
+    const url = `data:${mime};charset=utf-8,${encodeURIComponent(text)}`;
+    const dl = await chrome.downloads.download({ url, filename: path, conflictAction: 'overwrite', saveAs: false });
+    // Keep Chrome's download list tidy: the file stays, the row goes.
+    setTimeout(() => { void chrome.downloads.erase({ id: dl }).catch(() => { }); }, 15000);
+}
+async function bdSetStatus(id, patch) {
+    const raw = await chrome.storage.local.get([BD_STATUS_KEY]);
+    const all = { ...(raw[BD_STATUS_KEY] || {}) };
+    all[id] = { ...(all[id] || { tries: 0 }), ...patch, at: Date.now() };
+    // Keep the newest 60.
+    const keep = Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 60);
+    await chrome.storage.local.set({ [BD_STATUS_KEY]: Object.fromEntries(keep) });
+    notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+    bdPhoneSoon();
+}
+async function bdCapture(cardKey, link, card) {
+    const prev = ((await chrome.storage.local.get([BD_STATUS_KEY]))[BD_STATUS_KEY] || {});
+    // 618: a link asked for again (re-added, or RETRY on the phone) starts its tries over.
+    const p0 = prev[link.id];
+    const tries = (!p0 || p0.state === 'saved' || bdAskedAgain(link, p0) ? 0 : p0.tries || 0) + 1;
+    await bdSetStatus(link.id, { state: 'working', tries, err: undefined });
+    let tabId;
+    try {
+        const tab = await chrome.tabs.create({ url: `${bdWatchUrl(link.id)}&ufcbd=1`, active: false });
+        tabId = tab.id;
+        if (tabId == null)
+            throw new Error('Chrome didn’t open the tab');
+        await bdWaitTab(tabId, 45000);
+        await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: bdStartGrab, args: [link.id] });
+        let out = null;
+        for (const end = Date.now() + 8 * 60000; Date.now() < end;) {
+            await new Promise((r) => setTimeout(r, 3000));
+            const [res] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: bdPollGrab });
+            out = (res?.result ?? null);
+            if (out?.done)
+                break;
+        }
+        if (!out?.done)
+            throw new Error('Timed out waiting for the captions');
+        if (!out.ok || !out.segs)
+            throw new Error(out.err || 'No captions came back');
+        const meta = (out.meta || {});
+        const body = bdParagraphs(out.segs.map(([t, x]) => ({ tStartMs: t, segs: [{ utf8: x }] })));
+        if (body.length < 500)
+            throw new Error('The captions were almost empty');
+        const fileCard = card && card.key === cardKey ? card : { event: link.event || cardKey, key: cardKey };
+        const file = `${BD_DOWNLOAD_DIR}/transcripts/${link.id}.txt`;
+        await bdSaveFile(file, bdTranscriptFile(link.id, meta, fileCard, body, Date.now()));
+        if (card && card.key === cardKey)
+            await bdSaveFile(`${BD_DOWNLOAD_DIR}/card.json`, JSON.stringify({ ...card, savedAt: new Date().toISOString() }, null, 1), 'application/json');
+        await bdSetStatus(link.id, { state: 'saved', tries, title: meta.title, channel: meta.channel, published: meta.published, secs: meta.secs, captions: meta.captions, chars: body.length, file: `breakdowns/transcripts/${link.id}.txt`, err: undefined });
+        console.log(`[Breakdowns] saved ${link.id} (${meta.channel || '?'}: ${meta.title || '?'}), ${body.length} chars`);
+        return true;
+    }
+    catch (e) {
+        const err = e instanceof Error ? e.message : String(e);
+        console.warn(`[Breakdowns] ${link.id} failed (try ${tries}):`, err);
+        await bdSetStatus(link.id, { state: 'failed', tries, err });
+        return false;
+    }
+    finally {
+        if (tabId != null)
+            void chrome.tabs.remove(tabId).catch(() => { });
+    }
+}
+/** Reads breakdowns/notes.json (Claude writes it) into BD_NOTES_KEY when it's new. */
+async function bdImportNotes() {
+    let doc;
+    try {
+        const r = await fetch(chrome.runtime.getURL(BD_NOTES_FILE), { cache: 'no-store' });
+        if (!r.ok)
+            return false;
+        doc = await r.json();
+    }
+    catch {
+        return false;
+    } // no notes yet
+    if (!isBdNotes(doc)) {
+        console.warn('[Breakdowns] breakdowns/notes.json isn’t in the notes shape:', bdNotesProblems(doc).slice(0, 3).join('; '));
+        return false;
+    }
+    const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_LINKS_KEY]);
+    const { notes, changed } = bdMergeNotes(raw[BD_NOTES_KEY], doc);
+    if (!changed)
+        return false;
+    const links = bdSourceLinks(raw[BD_LINKS_KEY], doc, Date.now());
+    await chrome.storage.local.set({ [BD_NOTES_KEY]: notes, ...(links ? { [BD_LINKS_KEY]: links } : {}) });
+    console.log(`[Breakdowns] notes for ${doc.card.event}: ${doc.fights.length} fights from ${doc.sources.length} breakdowns`);
+    notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+    bdPhoneSoon();
+    return true;
+}
+async function runBreakdowns(why) {
+    if (_bdBusy)
+        return;
+    _bdBusy = true;
+    try {
+        await bdImportNotes();
+        const raw = await chrome.storage.local.get([BD_LINKS_KEY, BD_STATUS_KEY, 'upcoming_ufc_card']);
+        const card = bdCardOf(raw.upcoming_ufc_card);
+        const due = bdPending(raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], Date.now());
+        if (due.length)
+            console.log(`[Breakdowns] ${due.length} transcript(s) to read (${why})`);
+        // One at a time, a few per pass: each holds a tab open for up to a few minutes.
+        for (const d of due.slice(0, 4))
+            await bdCapture(d.card, d.link, card);
+        await bdLeansPass(); // 616
+        bdPhoneSoon(); // 616: a no-op unless something changed since the last send
+    }
+    catch (e) {
+        console.warn('[Breakdowns] pass failed:', e);
+    }
+    finally {
+        _bdBusy = false;
+    }
+}
+// ── GLOW-UP 616 · Breakdown leans: locked when the line refresh stops, then graded ──
+// Calls two or more breakdowns agree on (services/breakdowns.ts) are locked at the
+// line each would be graded at, with the model's read beside it, once the card's
+// line refresh stops (just before the first bell). After the card, the settled
+// archive grades them; breakdown_leans_v1 keeps 30 cards for the record.
+let _bdGradedAt = 0;
+async function bdLeansPass() {
+    const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
+    const card = bdCardOf(raw.upcoming_ufc_card);
+    const doc = card ? (raw[BD_NOTES_KEY] || {})[card.key] : undefined;
+    const stored = raw.upcoming_ufc_card;
+    const eventTs = stored?.date ? parseEventDateMs(stored.date) : NaN;
+    let store = raw[BD_LEANS_KEY];
+    let wrote = false;
+    if (doc && stored && Number.isFinite(eventTs) && Date.now() >= await lineRefreshStopTs(stored, eventTs)) {
+        const leans = bdLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
+        const next = bdLockLeans(store, doc, leans, Date.now());
+        if (next) {
+            store = next;
+            wrote = true;
+            console.log(`[Breakdowns] locked ${leans.length} breakdown lean(s) for ${doc.card.event}`);
+        }
+    }
+    // The archive is big: read it only while a locked card still has leans to grade,
+    // and at most every 15 minutes (the settle that fills it runs every 5 on fight night).
+    if (store && Date.now() - _bdGradedAt > 15 * 60000 && Object.values(store).some(c => c.lockedAt && c.leans.some(l => !l.result))) {
+        _bdGradedAt = Date.now();
+        const arc = (await chrome.storage.local.get(['prop_archive_v1'])).prop_archive_v1;
+        const graded = bdGradeLeans(store, arc, cardWeekKey);
+        if (graded) {
+            store = graded;
+            wrote = true;
+        }
+    }
+    if (wrote && store) {
+        await chrome.storage.local.set({ [BD_LEANS_KEY]: store });
+        notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+        bdPhoneSoon();
+    }
+}
+// 616: anything the Breakdowns window shows goes to the phone within ~20 seconds
+// of changing (Worker /api/bd), instead of with the next snapshot.
+let _bdPhoneTimer = null;
+function bdPhoneSoon() {
+    if (_bdPhoneTimer)
+        clearTimeout(_bdPhoneTimer);
+    _bdPhoneTimer = setTimeout(() => {
+        _bdPhoneTimer = null;
+        void (async () => {
+            const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_STATUS_KEY, BD_LEANS_KEY]);
+            const body = { notes: raw[BD_NOTES_KEY] || {}, status: raw[BD_STATUS_KEY] || {}, leans: raw[BD_LEANS_KEY] || {} };
+            // Only what changed since the last send this browser session (session storage,
+            // so the mark itself never syncs and a restart sends once).
+            const text = JSON.stringify(body);
+            let h = 5381;
+            for (let i = 0; i < text.length; i++)
+                h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+            const sig = `${text.length}:${h}`;
+            const sess = chrome.storage.session;
+            const was = sess ? (await sess.get(['bd_phone_sig']))['bd_phone_sig'] : null;
+            if (sig === was)
+                return;
+            if (await pushBreakdowns({ v: 1, at: Date.now(), ...body })) {
+                if (sess)
+                    await sess.set({ bd_phone_sig: sig });
+                console.log('[Breakdowns] sent to the phone');
+            }
+        })();
+    }, 20000);
+}
+const bdSoon = (why, ms = 2000) => {
+    if (_bdTimer)
+        clearTimeout(_bdTimer);
+    _bdTimer = setTimeout(() => { _bdTimer = null; void runBreakdowns(why); }, ms);
+};
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[BD_LINKS_KEY])
+        bdSoon('a link was added');
+});
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === BD_ALARM)
+    void runBreakdowns('timer'); });
+// 616: every 2 minutes, so notes Claude writes reach the app quickly (a pass with
+// nothing new is a local file read and one storage read).
+chrome.alarms.get(BD_ALARM).then((a) => {
+    if (!a || a.periodInMinutes !== 2)
+        chrome.alarms.create(BD_ALARM, { delayInMinutes: 1, periodInMinutes: 2 });
+}).catch(() => { });
 // ── GLOW-UP 556c · ↻ UPDATE READY ───────────────────────────────────────────
 // `npm run update` writes update-stamp.json (gitignored) after it pulls. The
 // stamp the extension was loaded with is recorded whenever Chrome loads the code
@@ -5998,26 +6794,96 @@ chrome.alarms.get(CARD_WEEK_AUTO_ALARM).then((a) => {
 // sets UPDATE_REOPEN_KEY first, and the reload's onInstalled reopens the tab.
 const UPDATE_LOADED_KEY = 'ext_loaded_update_stamp';
 const UPDATE_REOPEN_KEY = 'reopen_analyzer_after_reload';
-async function recordLoadedUpdateStamp() {
-    let stamp = null;
+async function readUpdateStamp() {
     try {
         const r = await fetch(chrome.runtime.getURL('update-stamp.json'), { cache: 'no-store' });
         if (r.ok)
-            stamp = (await r.text()).trim();
+            return (await r.text()).trim();
     }
     catch { /* no stamp yet: the laptop has never run npm run update */ }
-    await chrome.storage.local.set({ [UPDATE_LOADED_KEY]: stamp });
+    return null;
 }
-chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); });
+async function recordLoadedUpdateStamp() {
+    await chrome.storage.local.set({ [UPDATE_LOADED_KEY]: await readUpdateStamp() });
+}
+// 584: a reload or a fresh start looks for waiting round spreads' scorecards
+// at once rather than at the next settle or hourly tick.
+// 600: keep each card's Total Rounds odds (DK and BetOnline) as they're fetched; a
+// fresh start or reload folds in what's already stored (UFC 333's on the first run).
+watchRoundTotals();
+chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void roundSpreadScorecards().catch(() => { }); void syncRoundTotalsArchive(); });
 chrome.runtime.onInstalled.addListener(() => {
+    void roundSpreadScorecards().catch(() => { });
+    void syncRoundTotalsArchive();
     void (async () => {
         await recordLoadedUpdateStamp();
-        const at = Number((await chrome.storage.local.get(UPDATE_REOPEN_KEY))[UPDATE_REOPEN_KEY]) || 0;
+        const raw = await chrome.storage.local.get([UPDATE_REOPEN_KEY, UPDATE_AUTO_KEY]);
+        const at = Number(raw[UPDATE_REOPEN_KEY]) || 0;
         if (!at)
             return;
         await chrome.storage.local.remove(UPDATE_REOPEN_KEY);
+        // 578: a reload nobody clicked puts the analyzer back where it was: in front
+        // only if it was the tab in front.
+        const auto = raw[UPDATE_AUTO_KEY];
+        const front = auto && Math.abs((auto.at || 0) - at) < 5000 ? !!auto.front : true;
         if (Date.now() - at < 2 * 60 * 1000)
-            chrome.tabs.create({ url: chrome.runtime.getURL('analyzer.html') });
+            chrome.tabs.create({ url: chrome.runtime.getURL('analyzer.html'), active: front });
     })();
 });
+// ── GLOW-UP 578 · updates without the click ─────────────────────────────────
+// `npm run update` run from the phone (through a laptop Claude session) leaves
+// the extension on the old code until someone clicks ↻ UPDATE READY. Every 2
+// minutes this compares update-stamp.json with the stamp the code was loaded
+// with, and when they differ it reloads by itself, but only while nobody is
+// using the laptop (no input for 2 minutes, or locked) or no analyzer tab is
+// open; someone at the keyboard with the analyzer open keeps the button. An
+// open analyzer reopens itself afterwards. At most one such reload per 10
+// minutes (3 since 607), so a stamp that can't be read the same way twice can't loop it.
+// The phone's ↻ Reload laptop (RELOAD_EXTENSION) reloads whatever the state.
+// 607: with the laptop updating itself (scripts/auto-update.mjs, every minute) this
+// was the slow step, so it checks every 30 seconds (Chrome's shortest alarm), and the
+// one-reload guard is 3 minutes, so two merges in a row both land.
+const UPDATE_WATCH_ALARM = 'update_watch';
+const UPDATE_WATCH_MIN = 0.5;
+const UPDATE_RELOAD_GAP_MS = 3 * 60000;
+const UPDATE_RELOAD_ALARM = 'update_reload';
+const UPDATE_AUTO_KEY = 'update_auto_reload_v1';
+async function reloadExtension(why) {
+    const url = chrome.runtime.getURL('analyzer.html');
+    const open = (await chrome.tabs.query({})).some(t => !!t.url && t.url.startsWith(url));
+    const front = (await chrome.tabs.query({ active: true, lastFocusedWindow: true })).some(t => !!t.url && t.url.startsWith(url));
+    const at = Date.now();
+    await chrome.storage.local.set({ [UPDATE_AUTO_KEY]: { at, why, front }, ...(open ? { [UPDATE_REOPEN_KEY]: at } : {}) });
+    console.log(`[Update] reloading the extension (${why === 'phone' ? 'asked from the phone' : 'new code on disk'})`);
+    chrome.runtime.reload();
+}
+async function updateWatch() {
+    const raw = await chrome.storage.local.get([UPDATE_LOADED_KEY, UPDATE_AUTO_KEY]);
+    // undefined: loaded before 556c recorded stamps, so there's nothing to compare.
+    if (raw[UPDATE_LOADED_KEY] === undefined)
+        return;
+    const stamp = await readUpdateStamp();
+    if (!stamp || stamp === raw[UPDATE_LOADED_KEY])
+        return;
+    const last = Number(raw[UPDATE_AUTO_KEY]?.at) || 0;
+    if (Date.now() - last < UPDATE_RELOAD_GAP_MS)
+        return;
+    if ((await chrome.idle.queryState(120)) === 'active') {
+        const url = chrome.runtime.getURL('analyzer.html');
+        if ((await chrome.tabs.query({})).some(t => !!t.url && t.url.startsWith(url)))
+            return;
+    }
+    await reloadExtension('update');
+}
+chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === UPDATE_WATCH_ALARM)
+        void updateWatch().catch(e => console.warn('[Update] watch failed:', e));
+    else if (alarm.name === UPDATE_RELOAD_ALARM)
+        void reloadExtension('phone');
+});
+chrome.alarms.get(UPDATE_WATCH_ALARM).then((a) => {
+    // 607: also replaces the 2-minute alarm an older version left behind.
+    if (!a || a.periodInMinutes !== UPDATE_WATCH_MIN)
+        chrome.alarms.create(UPDATE_WATCH_ALARM, { delayInMinutes: UPDATE_WATCH_MIN, periodInMinutes: UPDATE_WATCH_MIN });
+}).catch(() => { });
 //# sourceMappingURL=background.js.map

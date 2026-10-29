@@ -358,6 +358,13 @@ export const NAME_ALIASES: Record<string, string> = {
   // Rodriguez". Settle matches on the last word, so his three PrizePicks lines
   // (SS, KD, R1 SS) never graded.
   'Imanol Rodriguez Pillado': 'Imanol Rodriguez',
+  // 2026-10-26 (vs. Piera Rodriguez): Underdog lists her full name "Ana Talita De
+  // Oliviera Alencar" (their spelling); Pick6, UFCStats and the card use "Talita
+  // Alencar". namesMatch bridges the two, but merging the books keys on the exact
+  // normalized name, so she showed as two fighter cards: the paired one with her
+  // Pick6 line, and a phantom PRELIM card carrying her Underdog SS and TD lines.
+  'Ana Talita De Oliviera Alencar': 'Talita Alencar',
+  'Ana Talita De Oliveira Alencar': 'Talita Alencar',
 };
 
 // GLOW-UP 556b — name fixes saved from the analyzer (✓ SAME FIGHTER on a name
@@ -884,7 +891,28 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      chin read is off when the opponent finished under 35% of his wins. Replay on 2026 posted FT lines: 56%
 //      vs 55% overall, 5R fights 47% vs 42%, sides 164 over / 133 under (was 111 / 286).
 //      engine-diag/ft-lean-555.
-export const MODEL_VERSION = 70;
+//  v71 (2026-10-24) 5-round line shape refit after UFC 333 (pass 591). R1 SS lines lose
+//      the 0.9 five-round cut (5R bias -1.25 -> ~0) and TD lines take x0.8 in 5-round
+//      fights (5R bias +0.23 -> -0.14); each held out a card at a time on the 10 cards
+//      through UFC 333. SS keeps its 0.9: a bigger SS scale lost held out. Predicted
+//      lines only (TD / R1 SS leans compare against them where no book line exists).
+//  v72 (2026-10-26) Pick'em EV priced at what a slip pays (pass 605). A leg on Pick6,
+//      Underdog, PrizePicks or Betr was priced as a -110 bet (52.4% to break even); it is
+//      now one leg of your usual slip on that book (services/pickem-ev.ts): each leg needs
+//      the slip's per-leg breakeven (2-pick 3x 57.7%, UD 3-pick 6x 55.0%, 5-pick 20x
+//      54.9%), and UD's own multiplier scales it as in Parlay Lab. A 57% leg read ~+9%; in
+//      a 2-pick at 3x it is -1%. Slip size per book from the Parlay Ledger (most played in
+//      the last 50 slips, 2-pick with none). Sportsbook legs keep their posted odds; -110
+//      is now only for a sportsbook side with no odds. Win % and pick selection are
+//      unchanged; the EV chip, play pill grade (603), +EV filter and EV sorts move.
+//  v73 (2026-10-26) Best Picks ranks price first (pass 606). MODEL order put Piera
+//      Rodriguez FT OVER 12.5 (61%, Underdog only at 0.69x, EV -27% under v72) at
+//      ★ TOP PICK. A row whose EV is known and below 0 now ranks after every row at 0
+//      or above (or with no EV); within each group the tier / confidence / demotion
+//      order is unchanged. The 8-per-column cut and the 7-pick backfill take the new
+//      order, so -EV rows fill only what +EV rows leave. A -EV #1 reads -EV · NO TOP
+//      PICK instead of ★ TOP PICK. Which lean a fighter shows, win % and EV unchanged.
+export const MODEL_VERSION = 73;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
@@ -906,6 +934,8 @@ export const FP_CONFIDENCE_CEILING = 92;
 // and state rules shift them. Betr and Pick6 are intentionally absent until
 // their multipliers are confirmed in-app; adding an entry here is all it takes
 // to light them up in Parlay Lab's slip EV row.
+// GLOW-UP 605 — also prices single pick'em legs (services/pickem-ev.ts). A Pick6 or Betr
+// table added here under the key 'pick6' / 'betr' replaces the stand-in those books use.
 export const PICKEM_PAYOUTS: Record<string, { label: string; byLegs: Record<number, Record<number, number>> }> = {
   ud_standard: { label: 'UD', byLegs: {
     2: { 2: 3 }, 3: { 3: 6 }, 4: { 4: 10 }, 5: { 5: 20 },

@@ -9,7 +9,8 @@
     "tabs",
     "scripting",
     "alarms",
-    "downloads"
+    "downloads",
+    "idle"
   ],
   "host_permissions": [
     "https://*.draftkings.com/*",
@@ -26,9 +27,11 @@
     "https://*.prizepicks.com/*",
     "https://www.bestfightodds.com/*",
     "https://www.ufc.com/*",
+    "https://ufc.com/*",
     "https://news.google.com/*",
     "https://*.workers.dev/*",
-    "https://*.betonline.ag/*"
+    "https://*.betonline.ag/*",
+    "https://www.youtube.com/*"
   ],
   "background": {
     "service_worker": "dist/background.js",

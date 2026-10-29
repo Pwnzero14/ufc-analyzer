@@ -547,13 +547,14 @@ export class PropLinePredictorService {
             if (p != null && priceF !== 1)
                 parts.push(`${(p * 100).toFixed(0)}% to win → ×${priceF.toFixed(3)} (favourites land more, underdogs get finished sooner)`);
             if (lenF !== 1)
-                parts.push(`5-round fight ×${lenF} (books post 5-rounders lower than rate × minutes)`);
+                parts.push(`5-round fight ×${lenF} (books post 5-rounders ${lenF < 1 ? 'lower' : 'higher'} than rate × minutes)`);
             return { ...sp, line: after, reasons: [...sp.reasons, `${label} shape: ${parts.join('; ')} → ${before.toFixed(1)}→${after.toFixed(1)}`] };
         };
         return {
             ...pred,
             ss: shape(pred.ss, this.SS_ML_SCALE, this.SS_FIVE_ROUND_SCALE, 'SS'),
             ss_r1: shape(pred.ss_r1, this.SS_R1_ML_SCALE, this.SS_R1_FIVE_ROUND_SCALE, 'R1 SS'),
+            td: shape(pred.td, 0, this.TD_FIVE_ROUND_SCALE, 'TD'),
         };
     }
     static computeBookPriorFP(archive, fighter) {
@@ -1972,5 +1973,15 @@ PropLinePredictorService.FP_ML_SHADE_CAP = 25;
 PropLinePredictorService.SS_ML_SCALE = 0.3;
 PropLinePredictorService.SS_R1_ML_SCALE = 0.6;
 PropLinePredictorService.SS_FIVE_ROUND_SCALE = 0.9;
-PropLinePredictorService.SS_R1_FIVE_ROUND_SCALE = 0.9;
+/**
+ * MODEL v71 (pass 591, after UFC 333): refit on the 10 cards through UFC 333 (backup
+ * 2026-10-24, 22 five-round rows per stat), each scale picked on nine cards and
+ * scored on the tenth:
+ *     R1 SS  0.9 → 1.0: 5R bias −1.25 → about 0, 5R MAE 2.84 → 2.34; held out 3.13 → 3.10, better on 5, worse on 2
+ *     TD     1.0 → 0.8: 5R bias +0.23 → −0.14, 5R MAE 0.59 → 0.41; held out 0.41 → 0.39, better on 4, worse on 0
+ * SS still runs ~4.7 low on 5-rounders, but a bigger SS scale lost held out (worse on
+ * 5 of 10 cards, it drags the shared calibration offset on 3-round rows), so it stays.
+ */
+PropLinePredictorService.SS_R1_FIVE_ROUND_SCALE = 1.0;
+PropLinePredictorService.TD_FIVE_ROUND_SCALE = 0.8;
 //# sourceMappingURL=PropLinePredictorService.js.map
