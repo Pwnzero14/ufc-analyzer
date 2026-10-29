@@ -14,7 +14,7 @@ import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdown
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import type { FnAlertMark } from './services/phone-alerts.js';
 import type { FightNightState } from './services/fight-night.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
 import type { BdLink, BdStatus, BdStatuses, BdCard, BdMeta, BdNotes, BdLeanStore } from './services/breakdowns.js';
 import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans } from './services/breakdowns.js';
 import type { LwEvent } from './services/line-watch.js';
@@ -6345,7 +6345,9 @@ async function bdSetStatus(id: string, patch: Partial<BdStatus> & Pick<BdStatus,
 
 async function bdCapture(cardKey: string, link: BdLink, card: BdCard | null): Promise<boolean> {
   const prev = ((await chrome.storage.local.get([BD_STATUS_KEY]))[BD_STATUS_KEY] || {}) as BdStatuses;
-  const tries = (prev[link.id]?.state === 'saved' ? 0 : prev[link.id]?.tries || 0) + 1;
+  // 618: a link asked for again (re-added, or RETRY on the phone) starts its tries over.
+  const p0 = prev[link.id];
+  const tries = (!p0 || p0.state === 'saved' || bdAskedAgain(link, p0) ? 0 : p0.tries || 0) + 1;
   await bdSetStatus(link.id, { state: 'working', tries, err: undefined });
   let tabId: number | undefined;
   try {

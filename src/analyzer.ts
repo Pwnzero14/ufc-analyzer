@@ -8,7 +8,7 @@ import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
 import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore } from './services/breakdowns.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
@@ -43693,7 +43693,7 @@ function bdStatusLine(id: string): { cls: string; text: string; retry: boolean }
     return { cls: 'ok', text: `Transcript saved${bits.length ? ` · ${bits.join(' · ')}` : ''}`, retry: false };
   }
   const left = st.tries < BD_MAX_TRIES;
-  return { cls: 'bad', text: `${st.err || 'Couldn’t read it'}${left ? ' · tries again in a while' : ''}`, retry: !fnIsPhone() };
+  return { cls: 'bad', text: `${st.err || 'Couldn’t read it'}${left ? ' · tries again in a while' : ''}`, retry: true };
 }
 
 function bdFightHtml(f: BdFight, srcNames: Record<string, string>): string {
@@ -43765,13 +43765,29 @@ async function openBreakdowns(focus = ''): Promise<void> {
   paintBreakdowns();
 }
 
+/** 618: another try at a link that couldn't be read. The phone asks through the link itself, which syncs to the laptop. */
+async function bdTryAgain(raw: unknown, cardKey: string, id: string): Promise<string> {
+  const next = bdAskAgain(raw, cardKey, id, Date.now());
+  if (!next) return 'That video isn’t on this card anymore.';
+  await storageSet({ [BD_LINKS_KEY]: next });
+  if (!fnIsPhone()) void runtimeSendMessage({ type: 'BD_RUN' });
+  _bdSig = '';
+  await loadBreakdowns();
+  return fnIsPhone() ? 'Trying it again: the laptop reads it on its next sync, within a few minutes if it’s on.' : 'Trying it again now (about a minute).';
+}
+
 async function addBreakdownLink(input: string): Promise<string> {
   const id = youtubeId(input);
   if (!id) return 'That doesn’t look like a YouTube link.';
   const card = _bdCard;
   if (!card) return 'There’s no upcoming card to file it under yet.';
-  if (bdLinksFor(_bdLinks, card.key).some(l => l.id === id)) return 'That video is already on this card.';
   const raw = (await storageGet<Record<string, unknown>>([BD_LINKS_KEY]))[BD_LINKS_KEY];
+  if (bdLinksFor(_bdLinks, card.key).some(l => l.id === id)) {
+    // 618: pasting a link that couldn't be read (say it had no captions yet) tries it again.
+    const st = _bdStatus[id];
+    if (!st || st.state !== 'failed') return st?.state === 'saved' ? 'That video is already on this card.' : 'That video is already on this card, waiting to be read.';
+    return bdTryAgain(raw, card.key, id);
+  }
   await storageSet({ [BD_LINKS_KEY]: bdAddLink(raw, card.key, { id, url: bdWatchUrl(id), at: Date.now(), by: fnIsPhone() ? 'phone' : 'laptop', event: card.event }) });
   _bdSig = '';
   await loadBreakdowns();
@@ -43805,9 +43821,11 @@ function bindBreakdowns(): void {
       return;
     }
     const retry = t.closest<HTMLElement>('[data-bd-retry]')?.dataset['bdRetry'];
-    if (retry) {
+    if (retry && _bdCard) {
       if (msg) msg.textContent = 'Trying it again…';
-      void runtimeSendMessage({ type: 'BD_RUN', retry });
+      const raw = (await storageGet<Record<string, unknown>>([BD_LINKS_KEY]))[BD_LINKS_KEY];
+      const text = await bdTryAgain(raw, _bdCard.key, retry);
+      if (msg) msg.textContent = text;
     }
   });
   // A 🎙 chip on a fighter card or a Best Picks row opens his fight's notes.
