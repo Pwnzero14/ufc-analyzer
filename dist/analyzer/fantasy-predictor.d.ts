@@ -1,0 +1,127 @@
+import { type HistoricalScoringPlatform } from './fantasy-scoring.js';
+import { type FighterRates, type LenDist } from './prob-engine.js';
+/** A posted line and, when the book shows both prices, its de-vigged P(over). */
+export type FpxLine = {
+    line: number;
+    book: string;
+    pOver?: number | null;
+};
+export type FpxLines = {
+    ss: FpxLine | null;
+    td: FpxLine | null;
+    ctrl: FpxLine | null;
+};
+/** Per-minute paces this fight's prop lines imply (ctrl in seconds). `src`
+ *  says, per stat, whether the pace came from a line or the engine. */
+export type FpxPace = {
+    ss: number;
+    nonSig: number;
+    td: number;
+    ctrlSec: number;
+    kd: number;
+    sub: number;
+    src: {
+        ss: string;
+        td: string;
+        ctrl: string;
+    };
+};
+export type FpxStats = {
+    ss: number;
+    nonSig: number;
+    td: number;
+    ctrlSec: number;
+    kd: number;
+    sub: number;
+    rev?: number;
+};
+export type FpxScenario = {
+    key: string;
+    won: boolean;
+    method: 'KO/TKO' | 'SUB' | 'DEC';
+    round: number;
+    t: number;
+    p: number;
+    stats: FpxStats;
+    fp: {
+        ud: number;
+        pp: number;
+    };
+};
+export type FpxSummary = {
+    win: number;
+    loss: number;
+    all: number;
+    ceiling: number;
+    floorWin: number;
+};
+export type FpxResult = {
+    pace: FpxPace;
+    expMin: number;
+    rounds: number;
+    pWin: number;
+    koShare: number;
+    oppKoShare: number;
+    scenarios: FpxScenario[];
+    ud: FpxSummary;
+    pp: FpxSummary;
+    pQuickR1: number;
+    /** Median of 4,000 simulated fights at the line paces, per posted FP book. */
+    sims: Array<{
+        platform: HistoricalScoringPlatform;
+        line: number;
+        median: number;
+        p10: number;
+        p90: number;
+        pOver: number;
+    }>;
+};
+/** The whole-fight count a line implies. Books build these lines as pace ×
+ *  expected minutes (the line predictor matches their openers that way), so a
+ *  line is read as his average count, shifted by its de-vigged price when the
+ *  book shows both sides. SS / CTRL: near-normal around the line. TD: a
+ *  Poisson whose P(≥ next whole number) is the price's chance, else 50%. */
+export declare function impliedTotal(kind: 'ss' | 'td' | 'ctrl', l: FpxLine): number;
+/** Paces from the posted lines (count ÷ the markets' expected minutes); the
+ *  engine's own pace stands in for a stat with no line. Non-sig strikes follow
+ *  the SS line's scale. */
+export declare function linePace(d: LenDist, r: FighterRates, lines: FpxLines): FpxPace;
+/** Tunables, kept as inputs so the backtest can try them (dev). `winPace`:
+ *  win/loss output ratios; `fin`: each side's share of wins that end early
+ *  (his, then his opponent's), which decides who the finishes belong to;
+ *  `revPerMin`: his reversal pace. */
+export type FpxTune = {
+    winPace?: {
+        ss: number;
+        td: number;
+        ctrl: number;
+    };
+    fin?: [number, number] | null;
+    revPerMin?: number;
+};
+/** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
+ *  knockdown half the time and the finishing submission is an attempt, the
+ *  same rules the engine's FP simulation plays. */
+export declare function scenarioStats(pace: FpxPace, t: number, won: boolean, method: 'KO/TKO' | 'SUB' | 'DEC', pWin: number, tune?: FpxTune): FpxStats;
+/** Fantasy points for one ending, UD/Pick6/Betr scoring and PrizePicks'. The
+ *  60-second R1 finish bonus is left out here (see pQuickR1). */
+export declare function scenarioFp(s: FpxStats, won: boolean, method: string, round: number, t: number): {
+    ud: number;
+    pp: number;
+};
+export declare function predictFantasy(opts: {
+    d: LenDist;
+    r: FighterRates;
+    lines: FpxLines;
+    pWin: number;
+    koShare: number;
+    oppKoShare: number;
+    fpLines: Array<{
+        platform: HistoricalScoringPlatform;
+        line: number;
+    }>;
+    seed: number;
+    tune?: FpxTune;
+    n?: number;
+}): FpxResult;
+//# sourceMappingURL=fantasy-predictor.d.ts.map
