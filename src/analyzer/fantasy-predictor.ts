@@ -39,7 +39,7 @@ export type FpxResult = {
 export type FpxSim = {
   platform: HistoricalScoringPlatform; line: number; median: number; p10: number; p90: number; pOver: number;
   pOverWin: number; pOverLoss: number;
-  ends: Record<string, { pOver: number; p10: number; p90: number; n: number }>;
+  ends: Record<string, { pOver: number; p10: number; p90: number; n: number; hist?: { rate: number; over: number; fights: number; model: number } }>;
 };
 
 const clamp01 = (p: number): number => Math.min(0.97, Math.max(0.03, p));
@@ -86,7 +86,7 @@ export function linePace(d: LenDist, r: FighterRates, lines: FpxLines, tune: Fpx
  *  win/loss output ratios; `fin`: each side's share of wins that end early
  *  (his, then his opponent's), which decides who the finishes belong to;
  *  `revPerMin`: his reversal pace. */
-export type FpxTune = { winPace?: { ss: number; td: number; ctrl: number }; fin?: [number, number] | null; revPerMin?: number; cvMul?: number; finBoost?: number; histW?: { ss: number; td: number; ctrl: number }; ctrlMatch?: number; ctrlCapSec?: number | null; ctrlCapShare?: number | null; burstLast?: boolean; decHist?: FpxEndHist | null; decHistK?: number; decHistTd?: boolean; decHistCtrl?: boolean; decHistLoss?: boolean };
+export type FpxTune = { winPace?: { ss: number; td: number; ctrl: number }; fin?: [number, number] | null; revPerMin?: number; cvMul?: number; finBoost?: number; histW?: { ss: number; td: number; ctrl: number }; ctrlMatch?: number; ctrlCapSec?: number | null; ctrlCapShare?: number | null; burstLast?: boolean; decHist?: FpxEndHist | null; decHistK?: number; decHistTd?: boolean; decHistCtrl?: boolean; decHistLoss?: boolean; decLine?: { own: HistFight[] | null | undefined; opp: HistFight[] | null | undefined; now?: number } | null; decLineK?: number };
 
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -208,6 +208,19 @@ export function predictFantasy(opts: { d: LenDist; r: FighterRates; lines: FpxLi
   // ending from the table (so who wins and how agree with it), a minute inside
   // that round, one pace factor shared by every stat, then counts.
   const sims = opts.fpLines.length ? simulateEndings(scenarios, ptsOf, r.ss.cv * (tune.cvMul ?? FPX_CV_MUL), opts.fpLines, opts.seed, opts.n ?? 4000) : [];
+  // 626: a decision win's % over also leans on how often this fight's decision
+  // wins cleared this very line (his decision wins and what this opponent gave
+  // up in his decision losses, at the line's scoring, newer fights counting
+  // more), with FPX_DEC_LINE_K fights of weight for the simulation.
+  const wdec = scenarios.find(x => x.won && x.method === 'DEC');
+  const pTot = scenarios.reduce((a, x) => a + x.p, 0), pWinTot = scenarios.filter(x => x.won).reduce((a, x) => a + x.p, 0);
+  if (tune.decLine && wdec && wdec.p > 0 && pTot > 0 && pWinTot > 0) for (const sm of sims) {
+    const e = sm.ends[wdec.key], hr = sm.line > 0 && e?.n ? decisionWinOverRate(tune.decLine.own, tune.decLine.opp, sm.platform, sm.line, tune.decLine.now, d.maxMin) : null;
+    if (!e || !hr) continue;
+    const K = tune.decLineK ?? FPX_DEC_LINE_K, p1 = (e.pOver * K + hr.rate * hr.n) / (K + hr.n), dp = p1 - e.pOver;
+    sm.pOver += (wdec.p / pTot) * dp; sm.pOverWin += (wdec.p / pWinTot) * dp;
+    e.pOver = p1; e.hist = { rate: hr.rate, over: hr.over, fights: hr.fights, model: p1 - dp };
+  }
   return { pace, expMin: expectedMinutes(d), rounds, pWin, koShare, oppKoShare, scenarios, ud: summary('ud'), pp: summary('pp'), pQuickR1, sims, mov: !!mov, rmov: !!rm };
 }
 
@@ -241,7 +254,8 @@ export const FPX_CTRL_SHARE_MIN_SECS = 300;
  *  his decision losses with what the opponent's victims landed in his decision
  *  wins. Each fight weighs 0.5^(years ago / half-life); `n` is the weight sum. */
 export type FpxEndHist = { win: { ss: number; td: number; ctrl: number; n: number; fights: number } | null; loss: { ss: number; td: number; ctrl: number; n: number; fights: number } | null };
-type HistFight = { date?: string | null; result?: string | null; method?: string | null; timeSecs?: number | null; sigStr?: number | null; td?: number | null; ctrlSecs?: number | null; oppStats?: { sigStr?: number | null; td?: number | null; ctrlSecs?: number | null } | null };
+type FpxHistStats = { sigStr?: number | null; totStr?: number | null; td?: number | null; ctrlSecs?: number | null; kd?: number | null; rev?: number | null; sub?: number | null };
+type HistFight = FpxHistStats & { date?: string | null; result?: string | null; method?: string | null; timeSecs?: number | null; round?: number | null; oppStats?: FpxHistStats | null };
 export function decisionHistory(own: HistFight[] | null | undefined, oppHist: HistFight[] | null | undefined, now = Date.now(), halfLifeYrs = FPX_DEC_HIST_HALF_LIFE): FpxEndHist {
   const age = (f: HistFight): number => { const t = Date.parse(String(f.date || '').replace(/\./g, '')); return Number.isFinite(t) ? Math.max(0, (now - t) / 31557600000) : 5; };
   const dec = (f: HistFight, r: string): boolean => f.result === r && /DEC/i.test(String(f.method || '')) && Number(f.timeSecs) > 0;
@@ -264,6 +278,52 @@ export const FPX_DEC_HIST_TD = true;
 export const FPX_DEC_HIST_LOSS = false;
 /** 625: control stays off: it cut decision-win CTRL misses (2.38 -> 2.20 min) but read worse on the early half. */
 export const FPX_DEC_HIST_CTRL = false;
+/** 626 — how often his wins are finishes, shrunk with one finish and one
+ *  decision: with no DK method prices, a finisher owns more of the finishes and a
+ *  decision fighter's wins go long more often (`tune.fin`). */
+export function finishRate(hist: Array<{ result?: string | null; method?: string | null }> | null | undefined): number {
+  const W = (hist || []).filter(f => f.result === 'win');
+  return (W.filter(f => !/DEC/i.test(String(f.method || ''))).length + 1) / (W.length + 2);
+}
+/** 626 — fight length when DK's round markets are missing (the history fallback):
+ *  the same finish times reweighted so the decision share is DK's distance price,
+ *  else so `surv` of fights are still going at the pick'em fight-time line. */
+export function fpxLenFallback(d: LenDist, opts: { pDec?: number | null; ftLine?: number | null; surv?: number }): { d: LenDist; how: 'distance' | 'ft-line' } | null {
+  const pd0 = d.pts.filter(x => x.dec).reduce((a, x) => a + x.p, 0);
+  if (!(pd0 > 0 && pd0 < 1)) return null;
+  const rw = (pd: number): LenDist => ({ ...d, pts: d.pts.map(x => ({ ...x, p: x.dec ? (x.p * pd) / pd0 : (x.p * (1 - pd)) / (1 - pd0) })) });
+  if (opts.pDec != null && opts.pDec > 0 && opts.pDec < 1) return { d: rw(opts.pDec), how: 'distance' };
+  const L = opts.ftLine, S = opts.surv ?? FPX_FT_LINE_SURV;
+  if (L == null || !(L > 0)) return null;
+  if (L >= d.maxMin - 0.1) return { d: rw(S), how: 'ft-line' };
+  const surv = (dd: LenDist): number => dd.pts.filter(x => x.t > L).reduce((a, x) => a + x.p, 0);
+  let lo = 0.01, hi = 0.99;
+  for (let k = 0; k < 30; k++) { const md = (lo + hi) / 2; if (surv(rw(md)) < S) lo = md; else hi = md; }
+  return { d: rw((lo + hi) / 2), how: 'ft-line' };
+}
+/** 626: pick'em fight-time lines went over 42% of the time across the archive. */
+export const FPX_FT_LINE_SURV = 0.42;
+/** 626: fights of weight the simulated decision-win % over carries against the
+ *  history's rate at the line (4 read best on past lines; 1 and 2 ran too far). */
+export const FPX_DEC_LINE_K = 4;
+/** 626 — how often this fight's decision wins cleared `line` under `platform`'s
+ *  scoring: his decision wins, plus the winners' scores in this opponent's
+ *  decision losses, each weighted 0.5^(years ago / half-life). Only decisions of
+ *  this fight's full length count (a 3-round decision says little about 25 minutes). */
+export function decisionWinOverRate(own: HistFight[] | null | undefined, oppHist: HistFight[] | null | undefined, platform: HistoricalScoringPlatform, line: number, now = Date.now(), fullMin = 15, halfLifeYrs = FPX_DEC_HIST_HALF_LIFE): { rate: number; n: number; over: number; fights: number } | null {
+  let w = 0, o = 0, over = 0, fights = 0;
+  const add = (f: HistFight, st: FpxHistStats | null | undefined): void => {
+    if (!st || Math.abs(Number(f.timeSecs) / 60 - fullMin) > 1 || !/DEC/i.test(String(f.method || ''))) return;
+    const t = Date.parse(String(f.date || '').replace(/\./g, ''));
+    const k = Math.pow(0.5, (Number.isFinite(t) ? Math.max(0, (now - t) / 31557600000) : 5) / halfLifeYrs);
+    const fp = calcFPForPlatform(platform, st.sigStr, st.totStr, st.ctrlSecs, f.timeSecs, st.kd, st.td, st.rev, st.sub, true, f.method, f.round);
+    const hit = fp > line ? 1 : 0;
+    w += k; o += k * hit; over += hit; fights++;
+  };
+  for (const f of own || []) if (f.result === 'win') add(f, f);
+  for (const f of oppHist || []) if (f.result === 'loss') add(f, f.oppStats);
+  return w > 0 ? { rate: o / w, n: w, over, fights } : null;
+}
 /** 624: the finishing burst lands in the finishing round only. */
 export const FPX_BURST_LAST = true;
 /** Average control seconds per fight minute across the cached roster. */
@@ -324,22 +384,23 @@ function simulateEndings(sc: FpxScenario[], ptsOf: Array<Array<{ t: number; p: n
   });
   return lines.map((l, li) => {
     const qOf = (ys: number[], f: number): number => ys[Math.min(ys.length - 1, Math.floor(f * ys.length))] ?? 0;
+    const ws = sc.map(s => (tot > 0 ? s.p / tot : 0)), yss = sc.map((_, j) => vals[li][j].sort((a, b) => a - b));
+    const all: Array<[number, number]> = [];
+    yss.forEach((ys, j) => { for (const y of ys) all.push([y, ws[j] / ys.length]); });
+    all.sort((a, b) => a[0] - b[0]);
+    const wq = (f: number): number => { let c = 0; for (const [y, w] of all) { c += w; if (c >= f) return y; } return all.length ? all[all.length - 1][0] : 0; };
+    const median = wq(0.5);
     const over = (ys: number[]): number => (ys.length ? ys.filter(v => v > l.line).length / ys.length : 0);
     const ends: FpxSim['ends'] = {};
-    const all: Array<[number, number]> = [];
     let pOver = 0, wWin = 0, oWin = 0, wLoss = 0, oLoss = 0;
     sc.forEach((s, j) => {
-      const ys = vals[li][j].sort((a, b) => a - b);
-      const po = over(ys), w = tot > 0 ? s.p / tot : 0;
+      const ys = yss[j], po = over(ys), w = ws[j];
       ends[s.key] = { pOver: po, p10: qOf(ys, 0.1), p90: qOf(ys, 0.9), n: ys.length };
       if (!ys.length) return;
       pOver += w * po;
       if (s.won) { wWin += w; oWin += w * po; } else { wLoss += w; oLoss += w * po; }
-      for (const y of ys) all.push([y, w / ys.length]);
     });
-    all.sort((a, b) => a[0] - b[0]);
-    const wq = (f: number): number => { let c = 0; for (const [y, w] of all) { c += w; if (c >= f) return y; } return all.length ? all[all.length - 1][0] : 0; };
-    return { platform: l.platform, line: l.line, pOver, median: wq(0.5), p10: wq(0.1), p90: wq(0.9), pOverWin: wWin > 0 ? oWin / wWin : 0, pOverLoss: wLoss > 0 ? oLoss / wLoss : 0, ends };
+    return { platform: l.platform, line: l.line, pOver, median, p10: wq(0.1), p90: wq(0.9), pOverWin: wWin > 0 ? oWin / wWin : 0, pOverLoss: wLoss > 0 ? oLoss / wLoss : 0, ends };
   });
 }
 

@@ -92,6 +92,12 @@ export type FpxSim = {
         p10: number;
         p90: number;
         n: number;
+        hist?: {
+            rate: number;
+            over: number;
+            fights: number;
+            model: number;
+        };
     }>;
 };
 /** The whole-fight count a line implies. Books build these lines as pace ×
@@ -132,6 +138,12 @@ export type FpxTune = {
     decHistTd?: boolean;
     decHistCtrl?: boolean;
     decHistLoss?: boolean;
+    decLine?: {
+        own: HistFight[] | null | undefined;
+        opp: HistFight[] | null | undefined;
+        now?: number;
+    } | null;
+    decLineK?: number;
 };
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -235,19 +247,22 @@ export type FpxEndHist = {
         fights: number;
     } | null;
 };
-type HistFight = {
+type FpxHistStats = {
+    sigStr?: number | null;
+    totStr?: number | null;
+    td?: number | null;
+    ctrlSecs?: number | null;
+    kd?: number | null;
+    rev?: number | null;
+    sub?: number | null;
+};
+type HistFight = FpxHistStats & {
     date?: string | null;
     result?: string | null;
     method?: string | null;
     timeSecs?: number | null;
-    sigStr?: number | null;
-    td?: number | null;
-    ctrlSecs?: number | null;
-    oppStats?: {
-        sigStr?: number | null;
-        td?: number | null;
-        ctrlSecs?: number | null;
-    } | null;
+    round?: number | null;
+    oppStats?: FpxHistStats | null;
 };
 export declare function decisionHistory(own: HistFight[] | null | undefined, oppHist: HistFight[] | null | undefined, now?: number, halfLifeYrs?: number): FpxEndHist;
 export declare const FPX_DEC_HIST_HALF_LIFE = 2;
@@ -259,6 +274,39 @@ export declare const FPX_DEC_HIST_TD = true;
 export declare const FPX_DEC_HIST_LOSS = false;
 /** 625: control stays off: it cut decision-win CTRL misses (2.38 -> 2.20 min) but read worse on the early half. */
 export declare const FPX_DEC_HIST_CTRL = false;
+/** 626 — how often his wins are finishes, shrunk with one finish and one
+ *  decision: with no DK method prices, a finisher owns more of the finishes and a
+ *  decision fighter's wins go long more often (`tune.fin`). */
+export declare function finishRate(hist: Array<{
+    result?: string | null;
+    method?: string | null;
+}> | null | undefined): number;
+/** 626 — fight length when DK's round markets are missing (the history fallback):
+ *  the same finish times reweighted so the decision share is DK's distance price,
+ *  else so `surv` of fights are still going at the pick'em fight-time line. */
+export declare function fpxLenFallback(d: LenDist, opts: {
+    pDec?: number | null;
+    ftLine?: number | null;
+    surv?: number;
+}): {
+    d: LenDist;
+    how: 'distance' | 'ft-line';
+} | null;
+/** 626: pick'em fight-time lines went over 42% of the time across the archive. */
+export declare const FPX_FT_LINE_SURV = 0.42;
+/** 626: fights of weight the simulated decision-win % over carries against the
+ *  history's rate at the line (4 read best on past lines; 1 and 2 ran too far). */
+export declare const FPX_DEC_LINE_K = 4;
+/** 626 — how often this fight's decision wins cleared `line` under `platform`'s
+ *  scoring: his decision wins, plus the winners' scores in this opponent's
+ *  decision losses, each weighted 0.5^(years ago / half-life). Only decisions of
+ *  this fight's full length count (a 3-round decision says little about 25 minutes). */
+export declare function decisionWinOverRate(own: HistFight[] | null | undefined, oppHist: HistFight[] | null | undefined, platform: HistoricalScoringPlatform, line: number, now?: number, fullMin?: number, halfLifeYrs?: number): {
+    rate: number;
+    n: number;
+    over: number;
+    fights: number;
+} | null;
 /** 624: the finishing burst lands in the finishing round only. */
 export declare const FPX_BURST_LAST = true;
 /** Average control seconds per fight minute across the cached roster. */
