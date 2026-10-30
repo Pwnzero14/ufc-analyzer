@@ -127,6 +127,11 @@ export type FpxTune = {
     ctrlCapSec?: number | null;
     ctrlCapShare?: number | null;
     burstLast?: boolean;
+    decHist?: FpxEndHist | null;
+    decHistK?: number;
+    decHistTd?: boolean;
+    decHistCtrl?: boolean;
+    decHistLoss?: boolean;
 };
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -210,6 +215,50 @@ export declare function ctrlCapShare(own: Array<{
 /** 95th percentile of control per minute fought across the cached roster (fights of 5+ min). */
 export declare const FPX_CTRL_SHARE_LEAGUE = 0.67;
 export declare const FPX_CTRL_SHARE_MIN_SECS = 300;
+/** 625 — per-minute SS and TD in this fight's two decision endings from history:
+ *  his decision wins with what the opponent gave up in his decision losses, and
+ *  his decision losses with what the opponent's victims landed in his decision
+ *  wins. Each fight weighs 0.5^(years ago / half-life); `n` is the weight sum. */
+export type FpxEndHist = {
+    win: {
+        ss: number;
+        td: number;
+        ctrl: number;
+        n: number;
+        fights: number;
+    } | null;
+    loss: {
+        ss: number;
+        td: number;
+        ctrl: number;
+        n: number;
+        fights: number;
+    } | null;
+};
+type HistFight = {
+    date?: string | null;
+    result?: string | null;
+    method?: string | null;
+    timeSecs?: number | null;
+    sigStr?: number | null;
+    td?: number | null;
+    ctrlSecs?: number | null;
+    oppStats?: {
+        sigStr?: number | null;
+        td?: number | null;
+        ctrlSecs?: number | null;
+    } | null;
+};
+export declare function decisionHistory(own: HistFight[] | null | undefined, oppHist: HistFight[] | null | undefined, now?: number, halfLifeYrs?: number): FpxEndHist;
+export declare const FPX_DEC_HIST_HALF_LIFE = 2;
+/** 625: fights of weight the line-based decision numbers carry against that history. */
+export declare const FPX_DEC_HIST_K = 2;
+/** 625: takedowns are pulled too (both halves of the backtest read better with them). */
+export declare const FPX_DEC_HIST_TD = true;
+/** 625: decision losses keep the line pace (pulling them raised the whole-line Brier). */
+export declare const FPX_DEC_HIST_LOSS = false;
+/** 625: control stays off: it cut decision-win CTRL misses (2.38 -> 2.20 min) but read worse on the early half. */
+export declare const FPX_DEC_HIST_CTRL = false;
 /** 624: the finishing burst lands in the finishing round only. */
 export declare const FPX_BURST_LAST = true;
 /** Average control seconds per fight minute across the cached roster. */
@@ -240,4 +289,5 @@ export declare function fpNeeds(s: FpxStats, fpNow: number, line: number, scorin
     extraTd: number;
     reach: boolean;
 };
+export {};
 //# sourceMappingURL=fantasy-predictor.d.ts.map
