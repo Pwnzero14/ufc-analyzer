@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '632', date: '2026-10-30', title: '🎞 Tape index: the whole card\'s tape in one window',
+    text: 'The FightingStats tape index now has its own window, with the same controls as the site: Striking or Grappling numbers, pick a fighter (or all of them, fight by fight), filter the bouts (UFC with stats, last 5 UFC, with film, finishes, decisions), W or L, "column > value" (say Stand SS/min over 5) and an opponent or event search. Tap a column header to sort each fighter\'s bouts by it. Every bout has its ▶ film link where there is one. Open it from ⋯ More › 🎞 Tape index, or 🔎 ALL TAPE in a fighter\'s TAPE window. Display only.',
+    where: '⋯ More › 🎞 Tape index', open: '#tapeIndexBtn',
+  },
+  {
     id: '631', date: '2026-10-30', title: 'Strength of schedule from Tapology on every fighter card',
     text: 'Fighter cards now show Tapology\'s strength of schedule: a 1-99 score for how good his last six UFC opponents were. The chip shows the number and a tier: ELITE (75+, gold), STRONG (60-74, blue), AVERAGE (40-59) and SOFT (under 40, dashed). Hover it to see his opponent\'s score too; tap it to open his Tapology page. Once a day the laptop reads Tapology\'s UFC rankings for every division (they run 60+ deep) in a quiet background tab, since Tapology blocks plain requests, then fills anyone on the card still missing from the event page or his profile. If Tapology doesn\'t give a number for a fighter, he simply gets no chip: nothing is guessed. Display only: it doesn\'t move a lean. Reload the extension once so it can reach tapology.com.',
     where: 'Fighter cards › SOS chip',
