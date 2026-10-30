@@ -47160,6 +47160,7 @@ function bindTapeIndex() {
     on('tixMin', 'input', el => { _tix.min = Number(el.value) || 0; });
     on('tixQ', 'input', el => { _tix.q = el.value.trim().toLowerCase(); });
     document.getElementById('tapeIndexBtn')?.addEventListener('click', () => openTapeIndex());
+    document.getElementById('tapeTabBtn')?.addEventListener('click', () => openTapeIndex()); // 633: its own tab
     document.getElementById('tapeAllBtn')?.addEventListener('click', () => { const f = _tapeFocus; document.getElementById('tapeModal')?.classList.add('is-hidden'); _tapeFocus = ''; openTapeIndex(f); });
 }
 // ── GLOW-UP 556g · What's new ───────────────────────────────────────────────

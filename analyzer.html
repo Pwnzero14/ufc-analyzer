@@ -51513,7 +51513,7 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .sos-chip.sos-soft { opacity: .7; border-style: dashed; }
 .sos-chip:hover { filter: brightness(1.2); }
 /* 632: 🎞 Tape index window (the whole card's tape, searchable). */
-.tix-modal-box { max-width: 1240px; width: min(1240px, calc(100vw - 24px)); }
+.tix-modal-box { max-width: 1400px; width: min(1400px, calc(100vw - 24px)); min-height: min(860px, calc(100vh - 48px)); }
 .tix-headbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .tix-bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; padding: 10px 12px; margin-bottom: 14px; border: 1px solid rgba(240,192,79,.3); border-radius: 8px; background: rgba(240,192,79,.04); }
 .tix-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
@@ -53134,6 +53134,7 @@ html.is-phone-web .lw-what { font-size: 12px; }
     <button class="tab-btn tab-btn-primary" data-view="bestpicks">⚡ AI Best Picks <span class="tab-count" id="tabCountBestPicks">—</span></button>
     <button class="tab-btn" data-view="parlaylab">🔗 Parlay Lab</button>
     <button class="tab-btn" data-view="mybets" title="Your bets: Card Exposure, Placed and Parlay ledgers, Bankroll (6)">🎟 My Bets</button>
+    <button class="tab-btn tab-tape" id="tapeTabBtn" type="button" title="The FightingStats tape index for the card: every bout of every fighter, searchable, with film (GLOW-UP 633)">🎞 Tape</button>
     <div class="data-tabs-wrap">
       <button class="tab-btn data-tabs-trigger" id="dataTabsTrigger" type="button" aria-haspopup="menu" aria-expanded="false" title="Calibration and Archive views">
         <span id="dataTabsLabel">Data</span>
