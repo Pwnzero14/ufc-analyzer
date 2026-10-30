@@ -18,6 +18,8 @@ import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_D
 import type { BdLink, BdStatus, BdStatuses, BdCard, BdMeta, BdNotes, BdLeanStore } from './services/breakdowns.js';
 import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans } from './services/breakdowns.js';
 import { TAPE_KEY, TAPE_URL, TAPE_REFRESH_MS, parseTapeIndex, isTapeCard } from './services/tape-index.js';
+import { SOS_KEY, SOS_LIST_URL, SOS_RANKINGS_URL, SOS_MAX_RANKINGS, SOS_REFRESH_MS, SOS_MAX_PROFILES, isSosStore, sosCardKey, sosSameName, sosPickEvent, readTapologySos } from './services/tapology-sos.js';
+import type { SosFighter, SosPageRead, SosStore } from './services/tapology-sos.js';
 import type { LwEvent } from './services/line-watch.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
@@ -6659,6 +6661,112 @@ chrome.alarms.get(TAPE_ALARM).then((a: { periodInMinutes?: number } | undefined)
 // A new card: its tape pack may already be up.
 chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => {
   if (area === 'local' && changes['upcoming_ufc_card']) setTimeout(() => void refreshTapeIndex('new card', true), 5000);
+});
+
+// ── GLOW-UP 631 · STRENGTH OF SCHEDULE (tapology.com) ───────────────────────
+// Once a day per card (services/tapology-sos.ts): every UFC division's rankings
+// page (they run deep, so this covers nearly everyone), then for anyone on the
+// card still missing, the card's event page and his profile.
+// Tapology turns plain requests away with a Cloudflare check, so this reads the
+// pages in one quiet background tab. Kept under SOS_KEY for the analyzer and phone.
+const SOS_ALARM = 'tapology_sos';
+let _sosBusy = false;
+async function readSosTab(tabId: number, url: string, waitMs: number): Promise<SosPageRead | null> {
+  await chrome.tabs.update(tabId, { url });
+  await waitForTabLoad(tabId, 25000).catch(() => {});
+  const until = Date.now() + waitMs;
+  let last: SosPageRead | null = null;
+  // The Cloudflare check reloads the page by itself; read until the real page is up.
+  while (Date.now() < until) {
+    const res = await chrome.scripting.executeScript({ target: { tabId }, func: readTapologySos }).catch(() => null);
+    last = (res?.[0]?.result as SosPageRead | undefined) || last;
+    if (last?.ready) return last;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return last;
+}
+async function refreshTapologySos(why: string, force = false): Promise<boolean> {
+  if (_sosBusy) return false;
+  _sosBusy = true;
+  let tabId: number | null = null;
+  try {
+    const raw = await chrome.storage.local.get([SOS_KEY, 'upcoming_ufc_card']);
+    const card = raw['upcoming_ufc_card'] as UpcomingCardCache | undefined;
+    if (!card?.event || !Array.isArray(card.fighters) || !card.fighters.length) return false;
+    const key = sosCardKey(card);
+    const cur = raw[SOS_KEY];
+    if (isSosStore(cur) && cur.cardKey === key && Date.now() - cur.fetchedAt < (force ? 30 * 60_000 : SOS_REFRESH_MS)) return false;
+    const diag: string[] = [];
+    const got = new Map<string, SosFighter>();
+    const keep = (r: SosPageRead | null, from: SosFighter['from']): void => {
+      for (const f of r?.found || []) if (f.name && !got.has(f.href)) got.set(f.href, { name: f.name, url: f.href, sos: f.sos, from });
+    };
+    const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
+    tabId = tab.id ?? null;
+    if (tabId == null) return false;
+    // Every division's rankings, starting from one and following its links to the rest.
+    const queue = [SOS_RANKINGS_URL];
+    const seen = new Set<string>();
+    while (queue.length && seen.size < SOS_MAX_RANKINGS) {
+      const url = queue.shift()!;
+      if (seen.has(url)) continue;
+      seen.add(url);
+      const page = await readSosTab(tabId, url, 30000);
+      diag.push(`rankings ${url.split('/').pop()}: ${page ? `${page.ready ? 'ok' : 'blocked'}, ${page.links.length} fighters, ${page.found.length} scored` : 'no read'}`);
+      if (page?.sample && seen.size === 1) diag.push(`rankings sample: ${page.sample}`);
+      keep(page, 'list');
+      if (!page?.ready) break;
+      for (const r of page.rankings) if (!seen.has(r) && !queue.includes(r)) queue.push(r);
+    }
+    const names = (card.fighters as Array<{ f1: string; f2: string }>).flatMap((b) => [b.f1, b.f2]).filter(Boolean);
+    const scored = (n: string): boolean => [...got.values()].some((g) => sosSameName(g.name, n));
+    const missing = names.filter((n) => !scored(n));
+    const list = missing.length ? await readSosTab(tabId, SOS_LIST_URL, 30000) : null;
+    diag.push(`list: ${list ? `${list.ready ? 'ok' : 'blocked'} "${list.title}", ${list.events.length} events` : 'no read'}`);
+    const ev = list?.ready ? sosPickEvent(list.events, card as { event: string; fighters: Array<{ f1: string; f2: string }> }) : null;
+    let links: Array<{ href: string; name: string }> = [];
+    if (ev) {
+      const page = await readSosTab(tabId, ev.href, 30000);
+      diag.push(`event: ${ev.text} ${page ? `${page.ready ? 'ok' : 'blocked'}, ${page.links.length} fighters, ${page.found.length} scored${page.label ? ', label seen' : ''}` : 'no read'}`);
+      if (page?.sample) diag.push(`event sample: ${page.sample}`);
+      keep(page, 'event');
+      links = page?.links || [];
+    } else if (missing.length) diag.push(`event: none matched "${card.event}"`);
+    // Anyone on the card still unscored: his profile.
+    let visits = 0;
+    for (const n of names) {
+      if (scored(n) || visits >= SOS_MAX_PROFILES) continue;
+      const link = links.find((l) => sosSameName(l.name, n));
+      if (!link) continue;
+      visits++;
+      const page = await readSosTab(tabId, link.href, 20000);
+      if (page?.sample && visits <= 2) diag.push(`profile sample (${link.name}): ${page.sample}`);
+      for (const f of page?.found || []) if (f.href === link.href) got.set(f.href, { name: f.name || link.name, url: f.href, sos: f.sos, from: 'profile' });
+      if (!page?.ready) { diag.push(`profile blocked at ${link.name}`); break; }
+    }
+    const store: SosStore = {
+      v: 1, source: 'tapology.com', fetchedAt: Date.now(), cardKey: key,
+      ...(ev ? { event: { title: ev.text, url: ev.href } } : {}),
+      fighters: [...got.values()], diag: diag.map((d) => d.slice(0, 1600)),
+    };
+    await chrome.storage.local.set({ [SOS_KEY]: store });
+    console.log(`[SOS] ${store.fighters.length}/${names.length} fighters scored, ${visits} profiles (${why})`, diag);
+    notifyAnalyzerTabs({ type: 'SOS' });
+    return store.fighters.length > 0;
+  } catch (e) {
+    console.warn('[SOS] read failed:', e);
+    return false;
+  } finally {
+    if (tabId != null) chrome.tabs.remove(tabId).catch(() => {});
+    _sosBusy = false;
+  }
+}
+chrome.alarms.onAlarm.addListener((a: { name: string }) => { if (a.name === SOS_ALARM) void refreshTapologySos('timer'); });
+chrome.alarms.get(SOS_ALARM).then((a: { periodInMinutes?: number } | undefined) => {
+  if (!a || a.periodInMinutes !== 180) chrome.alarms.create(SOS_ALARM, { delayInMinutes: 3, periodInMinutes: 180 });
+}).catch(() => {});
+chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => {
+  if (area === 'local' && changes['upcoming_ufc_card']) setTimeout(() => void refreshTapologySos('new card'), 60_000);
 });
 
 // ── GLOW-UP 556c · ↻ UPDATE READY ───────────────────────────────────────────

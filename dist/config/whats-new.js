@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '631', date: '2026-10-30', title: 'Strength of schedule from Tapology on every fighter card',
+        text: 'Fighter cards now show Tapology\'s strength of schedule: a 1-99 score for how good his last six UFC opponents were. The chip shows the number and a tier: ELITE (75+, gold), STRONG (60-74, blue), AVERAGE (40-59) and SOFT (under 40, dashed). Hover it to see his opponent\'s score too; tap it to open his Tapology page. Once a day the laptop reads Tapology\'s UFC rankings for every division (they run 60+ deep) in a quiet background tab, since Tapology blocks plain requests, then fills anyone on the card still missing from the event page or his profile. If Tapology doesn\'t give a number for a fighter, he simply gets no chip: nothing is guessed. Display only: it doesn\'t move a lean. Reload the extension once so it can reach tapology.com.',
+        where: 'Fighter cards › SOS chip',
+    },
+    {
         id: '630', date: '2026-10-30', title: 'Tape: every bout from the FightingStats tape index, with film',
         text: 'The laptop now reads fightingstats.com\'s tape index for the card a few times a day: every career bout of every fighter, with the UFCStats numbers per fight, FightingStats\' standing numbers (sig strikes per standing minute, for and against, and how much of the fight was on the feet) and a ▶ film link to Fight Pass or YouTube where there is one. Each fighter card gets a 🎞 chip with his last five UFC fights: standing strikes landed and taken a minute, and the share of time standing. Tap it for the 🎞 TAPE window: both corners side by side (standing rates, takedowns, control, sub attempts, knockdowns, round-one margin), a rough read of this fight on tape (how much of it should be standing and each man\'s standing strikes a round, next to his SS and R1 SS lines), and every bout with ▶ film. Display only: it doesn\'t move a lean.',
         where: 'Fighter cards › 🎞 chip · 🎞 TAPE window',

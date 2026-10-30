@@ -32,7 +32,8 @@
     "https://*.workers.dev/*",
     "https://*.betonline.ag/*",
     "https://www.youtube.com/*",
-    "https://fightingstats.com/*"
+    "https://fightingstats.com/*",
+    "https://www.tapology.com/*"
   ],
   "background": {
     "service_worker": "dist/background.js",
