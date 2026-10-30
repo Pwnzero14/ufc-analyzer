@@ -91,12 +91,15 @@ export type FpxSim = {
         pOver: number;
         p10: number;
         p90: number;
+        mid: number;
         n: number;
         hist?: {
             rate: number;
             over: number;
             fights: number;
             model: number;
+            mid: number;
+            mean: number;
         };
     }>;
 };
@@ -144,6 +147,7 @@ export type FpxTune = {
         now?: number;
     } | null;
     decLineK?: number;
+    decMidK?: number;
 };
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -297,6 +301,11 @@ export declare const FPX_FT_LINE_SURV = 0.42;
 /** 626: fights of weight the simulated decision-win % over carries against the
  *  history's rate at the line (4 read best on past lines; 1 and 2 ran too far). */
 export declare const FPX_DEC_LINE_K = 4;
+/** 626b — fights of weight the simulated middle of a decision win keeps against
+ *  what this fight's full-length decision wins scored at that book. On 124 past
+ *  decision wins (4 seeds) the shown FP missed by 17.1 / 16.0 a fight (early /
+ *  late half) at the row's stats, 14.5 / 13.2 at K 1, 15.0 / 13.1 at K 2. */
+export declare const FPX_DEC_MID_K = 1;
 /** 626 — how often this fight's decision wins cleared `line` under `platform`'s
  *  scoring: his decision wins, plus the winners' scores in this opponent's
  *  decision losses, each weighted 0.5^(years ago / half-life). Only decisions of
@@ -306,6 +315,7 @@ export declare function decisionWinOverRate(own: HistFight[] | null | undefined,
     n: number;
     over: number;
     fights: number;
+    mean: number;
 } | null;
 /** 624: the finishing burst lands in the finishing round only. */
 export declare const FPX_BURST_LAST = true;

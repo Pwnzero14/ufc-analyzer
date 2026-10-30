@@ -193,8 +193,14 @@ export function predictFantasy(opts) {
             const K = tune.decLineK ?? FPX_DEC_LINE_K, p1 = (e.pOver * K + hr.rate * hr.n) / (K + hr.n), dp = p1 - e.pOver;
             sm.pOver += (wdec.p / pTot) * dp;
             sm.pOverWin += (wdec.p / pWinTot) * dp;
+            // 626b: the ending's middle moves toward what these fights scored at this
+            // book (FPX_DEC_MID_K fights of weight for the simulation), its spread with it.
+            const KM = tune.decMidK ?? FPX_DEC_MID_K, sh = (e.mid * KM + hr.mean * hr.n) / (KM + hr.n) - e.mid;
+            e.hist = { rate: hr.rate, over: hr.over, fights: hr.fights, model: p1 - dp, mid: e.mid, mean: hr.mean };
             e.pOver = p1;
-            e.hist = { rate: hr.rate, over: hr.over, fights: hr.fights, model: p1 - dp };
+            e.mid += sh;
+            e.p10 += sh;
+            e.p90 += sh;
         }
     return { pace, expMin: expectedMinutes(d), rounds, pWin, koShare, oppKoShare, scenarios, ud: summary('ud'), pp: summary('pp'), pQuickR1, sims, mov: !!mov, rmov: !!rm };
 }
@@ -286,12 +292,17 @@ export const FPX_FT_LINE_SURV = 0.42;
 /** 626: fights of weight the simulated decision-win % over carries against the
  *  history's rate at the line (4 read best on past lines; 1 and 2 ran too far). */
 export const FPX_DEC_LINE_K = 4;
+/** 626b — fights of weight the simulated middle of a decision win keeps against
+ *  what this fight's full-length decision wins scored at that book. On 124 past
+ *  decision wins (4 seeds) the shown FP missed by 17.1 / 16.0 a fight (early /
+ *  late half) at the row's stats, 14.5 / 13.2 at K 1, 15.0 / 13.1 at K 2. */
+export const FPX_DEC_MID_K = 1;
 /** 626 — how often this fight's decision wins cleared `line` under `platform`'s
  *  scoring: his decision wins, plus the winners' scores in this opponent's
  *  decision losses, each weighted 0.5^(years ago / half-life). Only decisions of
  *  this fight's full length count (a 3-round decision says little about 25 minutes). */
 export function decisionWinOverRate(own, oppHist, platform, line, now = Date.now(), fullMin = 15, halfLifeYrs = FPX_DEC_HIST_HALF_LIFE) {
-    let w = 0, o = 0, over = 0, fights = 0;
+    let w = 0, o = 0, over = 0, fights = 0, sum = 0;
     const add = (f, st) => {
         if (!st || Math.abs(Number(f.timeSecs) / 60 - fullMin) > 1 || !/DEC/i.test(String(f.method || '')))
             return;
@@ -301,6 +312,7 @@ export function decisionWinOverRate(own, oppHist, platform, line, now = Date.now
         const hit = fp > line ? 1 : 0;
         w += k;
         o += k * hit;
+        sum += k * fp;
         over += hit;
         fights++;
     };
@@ -310,7 +322,7 @@ export function decisionWinOverRate(own, oppHist, platform, line, now = Date.now
     for (const f of oppHist || [])
         if (f.result === 'loss')
             add(f, f.oppStats);
-    return w > 0 ? { rate: o / w, n: w, over, fights } : null;
+    return w > 0 ? { rate: o / w, n: w, over, fights, mean: sum / w } : null;
 }
 /** 624: the finishing burst lands in the finishing round only. */
 export const FPX_BURST_LAST = true;
@@ -404,7 +416,7 @@ function simulateEndings(sc, ptsOf, cv, lines, seed, n) {
         let pOver = 0, wWin = 0, oWin = 0, wLoss = 0, oLoss = 0;
         sc.forEach((s, j) => {
             const ys = yss[j], po = over(ys), w = ws[j];
-            ends[s.key] = { pOver: po, p10: qOf(ys, 0.1), p90: qOf(ys, 0.9), n: ys.length };
+            ends[s.key] = { pOver: po, p10: qOf(ys, 0.1), p90: qOf(ys, 0.9), mid: qOf(ys, 0.5), n: ys.length };
             if (!ys.length)
                 return;
             pOver += w * po;
