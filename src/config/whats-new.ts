@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '622', date: '2026-10-30', title: 'Fantasy predictor: control from the matchup',
+    text: 'The 🧮 FANTASY LINE PREDICTOR no longer takes control time from the CTRL line. It uses the fighter\'s own control per minute in his past fights, scaled by how much control this opponent has given up per minute (a fighter who gets held down a lot gives more, a fighter who never does gives less). The top line shows it, for example CTRL matchup 1.4 min/round (line 3.5). On 610 past FP lines this beat the CTRL line on both halves of the backtest, partly because pick\'em CTRL lines run high. Blending his SS or TD history into those lines, or using his own win-vs-loss split, was tested too and did not help, so SS and TD still come from their lines. Display only.',
+    where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR',
+  },
+  {
     id: '621', date: '2026-10-30', title: 'Fantasy predictor: wins that go under, losses that go over',
     text: 'Every ending in the 🧮 FANTASY LINE PREDICTOR now has its own chance to clear the posted FP line, not just its average, so a slow decision win can show as mostly under and a busy decision loss as sometimes over. The last column reads, for example, 23% 83 SS · +3 TD: 23% of fights that end that way clear the line, and the average needs 83 SS or 3 more takedowns. IN A WIN and IN A LOSS now say how many of his wins go under and how many losses go over, and MOST LIKELY WIN / LOSS show their chance too. On 610 past FP lines wins went under 22% of the time (decision wins 39%) and losses over 3% (PrizePicks 11%), and the new spread matched those within a few points. Finishing wins also score at a burst pace now, which made the whole-line read better on both halves of the backtest, so lines from his props and FP TARGETS shift up a little for finishers. Display only.',
     where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR',

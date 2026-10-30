@@ -98,7 +98,7 @@ export declare function impliedTotal(kind: 'ss' | 'td' | 'ctrl', l: FpxLine): nu
 /** Paces from the posted lines (count ÷ the markets' expected minutes); the
  *  engine's own pace stands in for a stat with no line. Non-sig strikes follow
  *  the SS line's scale. */
-export declare function linePace(d: LenDist, r: FighterRates, lines: FpxLines): FpxPace;
+export declare function linePace(d: LenDist, r: FighterRates, lines: FpxLines, tune?: FpxTune): FpxPace;
 /** Tunables, kept as inputs so the backtest can try them (dev). `winPace`:
  *  win/loss output ratios; `fin`: each side's share of wins that end early
  *  (his, then his opponent's), which decides who the finishes belong to;
@@ -113,6 +113,12 @@ export type FpxTune = {
     revPerMin?: number;
     cvMul?: number;
     finBoost?: number;
+    histW?: {
+        ss: number;
+        td: number;
+        ctrl: number;
+    };
+    ctrlMatch?: number;
 };
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -141,6 +147,26 @@ export declare function predictFantasy(opts: {
 }): FpxResult;
 /** How much wider than his SS pace spread a fight's output runs (621 backtest). */
 export declare const FPX_CV_MUL = 1;
+/** 622: weight on his own matchup pace when a line exists (0 = line only). */
+export declare const FPX_HIST_W: {
+    ss: number;
+    td: number;
+    ctrl: number;
+};
+/** Average control seconds per fight minute across the cached roster. */
+export declare const FPX_LEAGUE_CTRL = 12;
+/** 622 — his control pace against this opponent: his own control seconds per
+ *  minute, scaled by how much control this opponent has given up per minute
+ *  (shrunk with 15 minutes of league average), against the league average. */
+export declare function ctrlMatchPace(ownPerMin: number, oppHist: Array<{
+    timeSecs?: number | null;
+    oppStats?: {
+        ctrlSecs?: number | null;
+    } | null;
+}> | null | undefined): {
+    pace: number;
+    allowed: number | null;
+};
 /** Stat multiplier on finishing wins (621 backtest). */
 export declare const FPX_FIN_BOOST = 1.6;
 /** GLOW-UP 619c — what one ending needs to clear a posted FP line: the SS total
