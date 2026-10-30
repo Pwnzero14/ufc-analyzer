@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '620', date: '2026-10-30', title: 'Correlated pairs: favourite FP under + opponent TD/SS over',
+        text: 'Best Picks has a new ⛓ CORRELATED PAIRS strip under FP TARGETS: the favourite\'s FP under (or the pick\'em fighter the book put the under on) paired with the opponent\'s TD or SS over, at the lowest over line a book takes. Each pair shows the favourite\'s record under his FP line in fights where the opponent cleared that line, the opponent\'s record on it, DK\'s price when DK posts the same line, and a chance for both legs. On 290 settled fights the favourite\'s FP under hit 75% when the underdog\'s TD over hit against 49% when it missed, so the pair lands more often than two separate legs, but both legs hit only about 21% (TD) to 26% (SS) overall, and a 2-pick at 2.7x needs about 37%. Career TD rates did not pick which TD overs hit, so trust a DK price over a record. Display only.',
+        where: 'AI Best Picks › ⛓ CORRELATED PAIRS',
+    },
+    {
         id: '619b', date: '2026-10-30', title: 'FP targets get a scorecard, and every ending says what it needs',
         text: 'The 🧮 FANTASY LINE PREDICTOR table has a new NEEDS column: for every ending, what it takes to clear the posted FP line at its other stats, for example 74 SS or +3 TD, ✓ when it already clears, or ✗ out of reach. WHAT IF shows the same for the numbers you type. Every posted FP line on the card is now saved before the fights with the chance his props gave it, and the Archive\'s new FP Target Scorecard grades them once the card settles: target unders and overs, any line called 58%+, favourite unders (the under books actually offer), against how often FP lines go under anyway.',
         where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR › NEEDS · Archive › FP Target Scorecard',
