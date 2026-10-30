@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '629', date: '2026-10-30', title: 'Scouting reads move the leans (model v74)',
+    text: 'The FightingStats matchup reports are now part of the model. Each report is turned into prop reads where its numbers clearly point one way (say SS UNDER for a wrestler who lands under two strikes a minute), kept with the card\'s breakdown notes on the laptop. When a read leans the same way as the model\'s lean on that stat, the lean\'s confidence goes up 4; when it leans the other way, down 5. It never flips a lean or moves a projection, and the lean\'s reasons say what it did (🔎 FightingStats reads OVER too … +4 conf). Best Picks rows show a 🔎 ✓ or 🔎 ✗ beside the 🎙 mark, fighter cards show 🔎 chips (solid when the model agrees, dashed when it has no lean), and the 🎙 Breakdowns window lists each fight\'s reads. The YouTube analysts\' calls still don\'t move anything. The model version is now 74, so the Archive compares cards scored with scouting against cards without.',
+    where: 'AI Best Picks › 🔎 marks · fighter cards › 🔎 chips · 🎙 Breakdowns',
+    open: '.tab-btn[data-view="bestpicks"]',
+  },
+  {
     id: '628', date: '2026-10-30', title: 'R1 SS and TD targets',
     text: 'Best Picks has two new strips under ◆ FP TARGETS. ◇ R1 SS TARGETS and ◈ TD TARGETS list the posted lines that sit furthest from the line predictor\'s own number (Generate Predictions), the best three overs and the best three unders each, on sides the book takes. A takedown line counts when the two are 0.75 of a takedown or more apart, a round-one strikes line when they are 15% of the line and 1.5 strikes apart. Each row shows the line and book, the predictor\'s number, the gap, the board\'s own lean on that stat, and for TD overs a ⚑ when a TD-under check applies. Each strip also replays the same rule on every past card with stored predictions and settled lines, so its header shows how its overs and unders did on your cards, next to how often any line of that stat went over. Those fighters\' cards get a ◇ R1 or ◈ TD chip with the rank. Targets to check, not picks: nothing here moves a lean.',
     where: 'AI Best Picks › ◇ R1 SS TARGETS and ◈ TD TARGETS · the chips on fighter cards',

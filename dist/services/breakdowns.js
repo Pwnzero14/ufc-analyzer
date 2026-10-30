@@ -17,9 +17,12 @@
 //      mark on the Best Picks row when the analysts lean the same way or the
 //      other way, and the 📺 Breakdowns window.
 //
-// The notes don't move a lean. Their stat signals are what each analyst's read
-// implies for the props, kept with the card so they can be graded against
-// results before they ever earn a say in the model.
+// The analysts' notes don't move a lean. Their stat signals are what each
+// analyst's read implies for the props, kept with the card so they can be graded
+// against results before they ever earn a say in the model. The one exception
+// (GLOW-UP 629, MODEL v74) is a fight's `scout` reads, from the FightingStats
+// matchup reports: those nudge the matching lean's confidence (analyzer.ts,
+// applyScoutToFighter).
 import { fnNormName, propTypesFor, archiveResult } from './fight-night.js';
 import { lwSameFighter, lwCardFrom, buildObservations } from './line-watch.js';
 import { cardWeekKey, cardEventName } from './card-week.js';
@@ -203,7 +206,24 @@ export function bdNotesProblems(v) {
             if (s.stat === 'ft' && s.fighter != null)
                 out.push(`${where}: an FT signal is the fight's, so fighter must be null`);
         }
+        // 629: scout reads.
+        if (f.scout != null && !Array.isArray(f.scout))
+            out.push(`${where}: scout must be a list`);
+        for (const s of Array.isArray(f.scout) ? f.scout : []) {
+            if (!s || !BD_STATS.includes(s.stat)) {
+                out.push(`${where}: scout read with unknown stat "${s?.stat}"`);
+                continue;
+            }
+            if (s.dir !== 'over' && s.dir !== 'under')
+                out.push(`${where}: a scout read's dir must be over or under`);
+            if (s.stat === 'ft' ? s.fighter != null : !isStr(s.fighter))
+                out.push(`${where}: a scout read needs its fighter (null only for FT)`);
+            else if (s.fighter != null && fnNormName(s.fighter) !== fnNormName(f.f1) && fnNormName(s.fighter) !== fnNormName(f.f2))
+                out.push(`${where}: scout read names ${s.fighter}, who isn't in this fight`);
+        }
     });
+    if (d.fights?.some(f => Array.isArray(f?.scout) && f.scout.length) && !(d.scoutSource && isStr(d.scoutSource.name)))
+        out.push('scout reads need scoutSource (its name)');
     if (!out.length && !isBdNotes(d))
         out.push('shape check failed');
     return out;
@@ -240,6 +260,17 @@ export function bdFightFor(doc, name) {
     if (!doc)
         return null;
     return doc.fights.find(f => same(f.f1, name) || same(f.f2, name)) || null;
+}
+/**
+ * 629: the scout read on a fighter's stat (FT: his fight's), or null. Malformed
+ * entries are skipped rather than trusted, since this one moves a lean.
+ */
+export function bdScoutFor(doc, name, stat) {
+    const f = bdFightFor(doc, name);
+    if (!f || f.status === 'off' || !Array.isArray(f.scout))
+        return null;
+    return f.scout.find(s => s && s.stat === stat && (s.dir === 'over' || s.dir === 'under')
+        && (stat === 'ft' ? s.fighter == null : typeof s.fighter === 'string' && same(s.fighter, name))) || null;
 }
 /** A fighter's signals in his fight, then the fight's own (fight time). */
 export function bdSignalsFor(doc, name) {

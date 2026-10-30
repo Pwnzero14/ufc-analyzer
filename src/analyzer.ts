@@ -1,7 +1,7 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
 import type { OppFightResult } from './types/index.js';
 import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatType } from './types/index.js';
-import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
+import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
@@ -10,8 +10,8 @@ import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
 import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './services/stat-targets.js';
 import type { TargetStat, StatTarget, TargetRecord } from './services/stat-targets.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
-import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor } from './services/breakdowns.js';
+import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore, BdScout } from './services/breakdowns.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
@@ -10908,7 +10908,9 @@ function _getOppPace(fighter: AnalyzerFighter): { oppPaceHigh: boolean; oppPaceT
 // priority-picked effective lean. Idempotent across re-priming via shadow-copy
 // snapshot keyed by signal: same signal → skip; different/cleared → restore + re-apply.
 type WeightMissShadow = { conf: number; avg: number | undefined; lean: 'over' | 'under' | 'push' | 'none'; reasonsLen: number };
-type LeanWithShadow = LeanResult & { _wmKey?: string; _wmOrig?: WeightMissShadow };
+// 629: what the scout pass changed, so the next pass can undo it first.
+interface ScoutShadow { conf: number; reasonsLen: number; after: number; reasonsAfter: number }
+type LeanWithShadow = LeanResult & { _wmKey?: string; _wmOrig?: WeightMissShadow; _scOrig?: ScoutShadow };
 
 function applyWeightMissToFighter(fighter: AnalyzerFighter): void {
   const sig = _weightMissSignals.get(fighter.name.toLowerCase());
@@ -10972,6 +10974,61 @@ function applyWeightMissToFighter(fighter: AnalyzerFighter): void {
     }
   }
 }
+// ── GLOW-UP 629 · SCOUT READS MOVE LEANS (MODEL v74) ─────────────────────────
+// A scout read is one prop read taken from a FightingStats matchup report (kept in
+// the private brain) where the report's numbers clearly point one way, written into
+// breakdowns/notes.json beside the analysts' notes. It moves the matching sub-lean's
+// confidence: +SCOUT_AGREE_CONF when it leans the same way, -SCOUT_AGAINST_CONF the
+// other way. It never flips a lean or moves its projection. Runs after the
+// weight-miss pass on every primeCaches: it first undoes its own last change (only
+// if that change is still in place: the weight-miss pass may have reset the lean
+// under it), then applies the current read. The analysts' 🎙 signals stay display only.
+const SCOUT_TARGETS: Array<['lean' | 'lean_ss' | 'lean_ss_r1' | 'lean_td' | 'lean_ft' | 'lean_ctrl', LeanSource]> = [
+  ['lean', 'fp'], ['lean_ss', 'ss'], ['lean_ss_r1', 'ss_r1'], ['lean_td', 'td'], ['lean_ft', 'ft'], ['lean_ctrl', 'ctrl'],
+];
+/** The card's notes, or null before the breakdowns block has loaded. */
+function scoutDoc(): BdNotes | null {
+  try { return bdDoc(); } catch { return null; }
+}
+function scoutSourceName(doc: BdNotes | null): string {
+  return doc?.scoutSource?.name || 'Scouting';
+}
+function applyScoutToFighter(fighter: AnalyzerFighter, doc: BdNotes | null): void {
+  for (const [key, source] of SCOUT_TARGETS) {
+    const lean = fighter[key] as LeanWithShadow | null | undefined;
+    if (!lean) continue;
+    const o = lean._scOrig;
+    if (o) {
+      if (lean.conf === o.after && (lean.reasons?.length ?? 0) === o.reasonsAfter) {
+        lean.conf = o.conf;
+        if (lean.reasons) lean.reasons.length = o.reasonsLen;
+      }
+      delete lean._scOrig;
+    }
+    if (lean.lean !== 'over' && lean.lean !== 'under') continue;
+    const read = doc ? bdScoutFor(doc, fighter.name, source) : null;
+    if (!read) continue;
+    const agree = read.dir === lean.lean;
+    const delta = agree ? SCOUT_AGREE_CONF : -SCOUT_AGAINST_CONF;
+    const before = lean.conf;
+    const len = lean.reasons?.length ?? 0;
+    lean.conf = Math.max(0, Math.min(95, lean.conf + delta));
+    if (!lean.reasons) lean.reasons = [];
+    const who = scoutSourceName(doc);
+    lean.reasons.push({
+      icon: agree ? 'pos' : 'neg',
+      text: `🔎 ${who} ${agree ? `reads ${read.dir.toUpperCase()} too` : `reads ${read.dir.toUpperCase()}, against this`}${read.why ? `: ${read.why}` : ''} (${delta > 0 ? '+' : '−'}${Math.abs(delta)} conf)`,
+    });
+    lean._scOrig = { conf: before, reasonsLen: len, after: lean.conf, reasonsAfter: lean.reasons.length };
+  }
+}
+/** 629: the scout read behind a lean and how it moved it, for the Best Picks mark. */
+function scoutVerdict(f: AnalyzerFighter, src: string, dir: string): { read: BdScout; agree: boolean } | null {
+  if (dir !== 'over' && dir !== 'under') return null;
+  const read = bdScoutFor(scoutDoc(), f.name, src);
+  return read ? { read, agree: read.dir === dir } : null;
+}
+
 function getEffectiveLean(f: AnalyzerFighter): EffectiveLean {
   return _leanCache?.get(f.name) ?? _computeEffectiveLean(f);
 }
@@ -11249,6 +11306,9 @@ function primeCaches(): void {
   }
   // Apply weight-miss adjustments to all sub-leans (mutates in place; idempotent).
   for (const f of allFighters) applyWeightMissToFighter(f);
+  // 629: then the scout reads (same restore-and-reapply shape; never flips a lean).
+  const scDoc = scoutDoc();
+  for (const f of allFighters) applyScoutToFighter(f, scDoc);
   // Compute effective leans now that sub-leans are adjusted.
   _leanCache = new Map();
   for (const f of allFighters) {
@@ -14995,7 +15055,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${thinOverChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${thinOverChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}${scoutPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -44453,7 +44513,8 @@ function bindCardWeekAuto(): void {
 // or on the phone, the laptop saves each video's transcript beside the project,
 // Claude writes notes per fight, and they show up three ways: a 🎙 chip on the
 // fighter's card, a mark on the Best Picks row when the analysts lean the same
-// way or the other way, and this window. Display only: nothing here moves a lean.
+// way or the other way, and this window. The analysts' calls move nothing; the
+// 🔎 scout reads kept in the same notes do (GLOW-UP 629, applyScoutToFighter).
 let _bdNotes: BdNotesStore = {};
 let _bdLinks: BdLinks = {};
 let _bdStatus: BdStatuses = {};
@@ -44516,7 +44577,37 @@ function breakdownChipHtml(f: AnalyzerFighter): string {
     .map(s => `<i class="bd-sig bd-${s.dir}">${BD_STAT_LABEL[s.stat]} ${bdArrow(s)}${s.dir !== 'split' && s.of > 1 ? `<sub>${s.n}/${s.of}</sub>` : ''}</i>`).join('');
   const tip = `${doc?.sources.length || 0} breakdown${doc?.sources.length === 1 ? '' : 's'}: ${fight.picks.map(p => `${p.src.toUpperCase()} ${p.pick || 'no pick'}${p.method ? ` (${p.method})` : ''}`).join(' · ')}. Open the notes for this fight.`;
   const tone = fight.status === 'off' ? 'off' : fight.consensus ? (bdSurname(fight.consensus) && fnNormName(fight.consensus) === fnNormName(f.name) ? 'mine' : 'theirs') : 'split';
-  return `<div class="bd-chips"><button type="button" class="bd-chip bd-${tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🎙 ${bdEsc(pick)}</button>${leanHtml}${mine}</div>`;
+  return `<div class="bd-chips"><button type="button" class="bd-chip bd-${tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🎙 ${bdEsc(pick)}</button>${leanHtml}${mine}${scoutChipsHtml(f, fight, doc)}</div>`;
+}
+
+/** 629: the fighter's scout reads (and his fight's FT read), each saying what it did to the model's lean. */
+function scoutChipsHtml(f: AnalyzerFighter, fight: BdFight, doc: BdNotes | null): string {
+  if (fight.status === 'off' || !Array.isArray(fight.scout)) return '';
+  const key = fnNormName(f.name);
+  const mine = fight.scout.filter(r => r && (r.dir === 'over' || r.dir === 'under')
+    && (r.fighter == null ? r.stat === 'ft' : fnNormName(r.fighter) === key || lwSameFighter(fnNormName(r.fighter), key)));
+  const who = scoutSourceName(doc);
+  return mine.map(r => {
+    const target = SCOUT_TARGETS.find(([, src]) => src === r.stat);
+    const lean = target ? (f[target[0]] as LeanResult | null | undefined) : null;
+    const dir = lean?.lean === 'over' || lean?.lean === 'under' ? lean.lean : null;
+    const effect = !dir ? 'The model has no lean on this, so it moves nothing.'
+      : dir === r.dir ? `The model leans ${dir.toUpperCase()} too, so its confidence goes up ${SCOUT_AGREE_CONF}.`
+      : `The model leans ${dir.toUpperCase()}, so its confidence goes down ${SCOUT_AGAINST_CONF}.`;
+    const tip = `${who}${doc?.scoutSource?.asOf ? ` (as of ${doc.scoutSource.asOf})` : ''}: ${r.stat === 'ft' ? 'fight time' : BD_STAT_LABEL[r.stat]} ${r.dir.toUpperCase()}${r.why ? `, ${r.why}` : ''}. ${effect}`;
+    return `<i class="sc-chip sc-${r.dir}${dir ? (dir === r.dir ? ' sc-agree' : ' sc-against') : ''}" title="${bdEsc(tip)}">🔎 ${BD_STAT_LABEL[r.stat]} ${r.dir === 'over' ? '▲' : '▼'}</i>`;
+  }).join('');
+}
+
+/** 629: a Best Picks row's scout mark, beside the 🎙 one. This one did move the pick's confidence. */
+function scoutPickChipHtml(f: AnalyzerFighter, src: string, dir: string): string {
+  const v = scoutVerdict(f, src, dir);
+  if (!v) return '';
+  const who = scoutSourceName(scoutDoc());
+  const tip = v.agree
+    ? `${who} reads ${dir.toUpperCase()} too${v.read.why ? `: ${v.read.why}` : ''}. That added ${SCOUT_AGREE_CONF} to this pick's confidence (model v74).`
+    : `${who} reads ${v.read.dir.toUpperCase()}, against this pick${v.read.why ? `: ${v.read.why}` : ''}. That took ${SCOUT_AGAINST_CONF} off this pick's confidence (model v74).`;
+  return `<span class="sc-pick ${v.agree ? 'sc-agree' : 'sc-against'}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🔎 ${v.agree ? '✓' : '✗'}</span>`;
 }
 
 /** 616: the card's leans on this fighter, his winner lean, and his fight's time. */
@@ -44600,18 +44691,21 @@ function bdStatusLine(id: string): { cls: string; text: string; retry: boolean }
   return { cls: 'bad', text: `${st.err || 'Couldn’t read it'}${left ? ' · tries again in a while' : ''}`, retry: true };
 }
 
-function bdFightHtml(f: BdFight, srcNames: Record<string, string>): string {
+function bdFightHtml(f: BdFight, srcNames: Record<string, string>, scoutName = 'Scouting'): string {
   const of = f.of ?? f.picks.length;
   const head = f.status === 'off' ? '<span class="bd-cons off">FIGHT OFF</span>'
     : f.consensus ? `<span class="bd-cons agree">${f.agree ?? of}/${of} PICK ${bdEsc(prettyName(f.consensus).toUpperCase())}</span>`
     : `<span class="bd-cons split">SPLIT${of > 1 ? ` · ${of} SOURCES` : ''}</span>`;
   const picks = f.picks.map(p => `<li><span class="bd-src">${bdEsc(srcNames[p.src] || p.src)}</span><span class="bd-pk">${p.pick ? `<b>${bdEsc(prettyName(p.pick))}</b>` : 'no pick'}${p.method ? ` · ${bdEsc(p.method)}` : ''}${p.note ? ` <i>${bdEsc(p.note)}</i>` : ''}</span>${p.conf ? `<span class="bd-conf bd-c-${p.conf}">${p.conf === 'solid' ? 'confident' : p.conf}</span>` : ''}</li>`).join('');
   const sigs = f.signals.map(sg => `<li class="bd-s bd-${sg.dir}"><span class="bd-sk">${BD_STAT_LABEL[sg.stat]} ${bdArrow(sg)}</span><span class="bd-sw">${sg.fighter ? `<b>${bdEsc(prettyName(sg.fighter))}</b> ` : ''}${bdEsc(sg.why || '')}${sg.dir !== 'split' ? ` <em class="bd-n${sg.n >= 2 && sg.n === sg.of ? ' all' : ''}">${sg.n}/${sg.of}</em>` : ''}</span></li>`).join('');
+  // 629: the scout reads, which (unlike the signals above) move the model.
+  const scouts = (Array.isArray(f.scout) ? f.scout : []).filter(r => r && (r.dir === 'over' || r.dir === 'under')).map(r => `<li class="bd-s bd-${r.dir}"><span class="bd-sk">🔎 ${BD_STAT_LABEL[r.stat]} ${r.dir === 'over' ? '▲' : '▼'}</span><span class="bd-sw">${r.fighter ? `<b>${bdEsc(prettyName(r.fighter))}</b> ` : ''}${bdEsc(r.why || '')} <em class="sc-src">${bdEsc(scoutName)}</em></span></li>`).join('');
   return `<article class="bd-fight${f.status === 'off' ? ' is-off' : ''}" data-bd-f1="${bdEsc(f.f1)}" data-bd-f2="${bdEsc(f.f2)}">
     <header class="bd-fh"><span class="bd-names">${bdEsc(prettyName(f.f1))} <small>vs</small> ${bdEsc(prettyName(f.f2))}</span>${head}</header>
     <ul class="bd-picks">${picks}</ul>
     ${f.read ? `<p class="bd-read">${bdEsc(f.read)}</p>` : ''}
     ${sigs ? `<ul class="bd-sigs">${sigs}</ul>` : ''}
+    ${scouts ? `<ul class="bd-sigs sc-sigs" title="${bdEsc(`${scoutName} reads. These move the model's confidence on the matching lean (+${SCOUT_AGREE_CONF} same way, −${SCOUT_AGAINST_CONF} the other way).`)}">${scouts}</ul>` : ''}
     ${f.line ? `<p class="bd-line">${bdEsc(f.line)}</p>` : ''}
   </article>`;
 }
@@ -44639,8 +44733,8 @@ function paintBreakdowns(): void {
   if (!doc && saved.length) next = `${saved.length} transcript${saved.length === 1 ? '' : 's'} ready. Next: tell Claude to ${ask}, and the notes appear here, on the fighter cards and in Best Picks.`;
   else if (doc && newer.length) next = `${newer.length} new breakdown${newer.length === 1 ? '' : 's'} since these notes. Tell Claude to ${ask} again to add ${newer.length === 1 ? 'it' : 'them'}${fnIsPhone() ? ' (if you already did, the new notes reach the phone with the laptop\u2019s next sync, within about 15 minutes)' : ''}.`;
   const srcNames = Object.fromEntries((doc?.sources || []).map(s => [s.id, s.name]));
-  const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames)).join('') : '';
-  const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.</p>` : '';
+  const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames, scoutSourceName(doc))).join('') : '';
+  const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.${doc.fights.some(f => Array.isArray(f.scout) && f.scout.length) ? ` The 🔎 reads are from ${bdEsc(scoutSourceName(doc))}${doc.scoutSource?.asOf ? ` (as of ${bdEsc(doc.scoutSource.asOf)})` : ''}, and those do move the model: +${SCOUT_AGREE_CONF} confidence on a lean that agrees, −${SCOUT_AGAINST_CONF} on one that doesn't.` : ''}</p>` : '';
   body.innerHTML = `${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${made}${fights}`;
   // The fight a chip opened stays marked while the window is open; it scrolls into view once.
   if (_bdFocus) {

@@ -165,7 +165,10 @@ export declare function foldLetters(s: string): string;
 export declare const FP_SHRINK_K = 3;
 export declare const FP_LEAGUE_MEAN_SHARED = 69.4;
 export declare const FP_LEAGUE_MEAN_PP = 50.8;
-export declare const MODEL_VERSION = 73;
+export declare const MODEL_VERSION = 74;
+/** GLOW-UP 629: a scout read's pull on a lean's confidence (points). */
+export declare const SCOUT_AGREE_CONF = 4;
+export declare const SCOUT_AGAINST_CONF = 5;
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
 export declare const SS_PROJECTION_BIAS = 6;
 /** Weight on the de-biased projection vs the posted line (0.5 = plain average). */

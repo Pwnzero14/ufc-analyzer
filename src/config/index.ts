@@ -912,7 +912,20 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      order is unchanged. The 8-per-column cut and the 7-pick backfill take the new
 //      order, so -EV rows fill only what +EV rows leave. A -EV #1 reads -EV · NO TOP
 //      PICK instead of ★ TOP PICK. Which lean a fighter shows, win % and EV unchanged.
-export const MODEL_VERSION = 73;
+//  v74 (2026-10-30) Scouting reads move leans (GLOW-UP 629). A scout read (FightingStats
+//      matchup reports, turned into one prop read each where the report's numbers clearly
+//      point one way, written into breakdowns/notes.json beside the analysts' notes) moves
+//      the matching sub-lean's confidence: +SCOUT_AGREE_CONF when it leans the same way,
+//      -SCOUT_AGAINST_CONF when it leans the other way. Applied after the weight-miss
+//      pass, in the same restore-and-reapply way. It never flips a lean, never touches
+//      its projection, and writes its reason into the lean's reasons. The YouTube
+//      analysts' signals stay display only. Bumped so the Archive splits cards scored
+//      with scouting from those without.
+export const MODEL_VERSION = 74;
+
+/** GLOW-UP 629: a scout read's pull on a lean's confidence (points). */
+export const SCOUT_AGREE_CONF = 4;
+export const SCOUT_AGAINST_CONF = 5;
 
 // MODEL v37 · SS market anchor. See the v37 note above for the measurement.
 /** Strikes the raw SS projection runs above reality, removed before anchoring. */
