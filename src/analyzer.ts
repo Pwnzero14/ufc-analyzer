@@ -8846,6 +8846,117 @@ function fpTargetsHtml(fighters: AnalyzerFighter[]): string {
     <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
   </div>`;
 }
+// ── GLOW-UP 620 · CORRELATED FP PAIRS ──────────────────────────────────────
+// His Piera Rodriguez read: the favourite's FP UNDER paired with the opponent's
+// TD or SS OVER, because when the opponent lands takedowns or strikes the
+// favourite scores less. On 290 settled fights with FP lines on both sides the
+// favourite's FP under hit 49% when the underdog's TD over missed and 75% when
+// it hit (SS over: 50% → 65%), so the pair lands more often than two separate
+// legs. The catch from the same backtest: a fighter's career TD-over rate did
+// not tell which TD overs would hit, so each pair shows what drives it (the
+// favourite's own record when the opponent cleared that line, the opponent's
+// record on it, DK's price) and the chance is pulled hard toward the market
+// rates (10 fights of weight on the over, 5 on the under) unless DK prices the line.
+// The under goes on the fighter the book offers it on (the favourite, or the
+// one a pick'em book chose). Display only: it moves no pick.
+const CFP_RECORD = { fights: 290, tdUnderIfOver: 0.75, tdUnderIfNot: 0.49, ssUnderIfOver: 0.65, ssUnderIfNot: 0.50, tdOver: 0.28, ssOver: 0.40, tdBoth: '21%', ssBoth: '26%' };
+type CfpLeg = { stat: 'td' | 'ss'; book: string; line: number; pOver: number; src: string; oppOver: [number, number]; underWhen: [number, number]; underElse: [number, number]; pUnder: number; pBoth: number };
+type CfpPair = { u: AnalyzerFighter; o: AnalyzerFighter; book: string; fpLine: number; leg: CfpLeg };
+const CFP_FP_BOOKS: Array<[SourcePlatformKey, keyof AnalyzerFighter, string]> = [['pick6', 'line_p6', 'P6'], ['underdog', 'line_ud', 'UD'], ['betr', 'line_betr', 'BETR']];
+const CFP_LEG_BOOKS: Array<[SourcePlatformKey, string, string]> = [['pick6', 'p6', 'P6'], ['underdog', 'ud', 'UD'], ['betr', 'betr', 'BETR'], ['prizepicks', 'pp', 'PP'], ['draftkings_sportsbook', 'dk', 'DK']];
+function cfpPairsOnCard(fighters: AnalyzerFighter[]): CfpPair[] {
+  const out: CfpPair[] = [];
+  const seen = new Set<string>();
+  const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  for (const a of fighters) {
+    // A book's spelling (Ode' Osbourne) can leave a second entry without the Pick6 lines.
+    const letters = (n: string): string => (normalizeName(n) || n).toLowerCase().replace(/[^a-z]/g, '');
+    const opp0 = opponentEntryOf(a);
+    const b = opp0 ? (fighters.find(x => x !== opp0 && letters(x.name) === letters(opp0.name) && x.line_p6 != null && opp0.line_p6 == null) ?? opp0) : null;
+    if (!b || !isUpcomingCardFighter(a.name)) continue;
+    const key = [a.name, b.name].sort().join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    // Who carries the FP under: the side a book offers it on, favourite first.
+    const underOn = (f: AnalyzerFighter): { book: string; line: number } | null => {
+      for (const [bk, field, lab] of CFP_FP_BOOKS) {
+        const l = num(f[field]);
+        if (l != null && sideOfferedOnBook(f, 'fp', 'under', bk) && !(bk === 'pick6' && f.fp_under_available == null)) return { book: lab, line: l };
+      }
+      return null;
+    };
+    const favA = a.moneyline != null && b.moneyline != null ? a.moneyline <= b.moneyline : (num(a.line_p6) ?? 0) >= (num(b.line_p6) ?? 0);
+    const order = favA ? [a, b] : [b, a];
+    const u = order.find(f => underOn(f)) ?? null;
+    if (!u) continue;
+    const o = u === a ? b : a;
+    const fpu = underOn(u)!;
+    const hist = (u.db?.history || []).filter(h => h.result === 'win' || h.result === 'loss');
+    if (hist.length < 2) continue;
+    const fpOf = (h: FightResult): number => calcFPForPlatform('pick6', h.sigStr, h.totStr, h.ctrlSecs, h.timeSecs, h.kd, h.td, h.rev, h.sub, h.result === 'win', h.method, h.round);
+    const oHist = o.db?.history || [];
+    let best: CfpLeg | null = null;
+    for (const stat of ['td', 'ss'] as const) {
+      // The lowest over line any book takes on the opponent.
+      let pick: { book: string; line: number; bk: SourcePlatformKey } | null = null;
+      for (const [bk, pre, lab] of CFP_LEG_BOOKS) {
+        const l = num((o as unknown as Record<string, unknown>)[`line_${pre}_${stat}`]);
+        if (l == null || !sideOfferedOnBook(o, stat, 'over', bk)) continue;
+        if (!pick || l < pick.line) pick = { book: lab, line: l, bk };
+      }
+      if (!pick) continue;
+      const line = pick.line;
+      const oppVal = (h: FightResult): number => Number((stat === 'td' ? h.oppStats?.td : h.oppStats?.sigStr) ?? 0);
+      const when = hist.filter(h => h.oppStats && oppVal(h) > line), other = hist.filter(h => h.oppStats && oppVal(h) <= line);
+      const under = (xs: FightResult[]): number => xs.filter(h => fpOf(h) < fpu.line).length;
+      const ownVal = (h: FightResult): number => Number((stat === 'td' ? h.td : h.sigStr) ?? 0);
+      const oOver = oHist.filter(h => ownVal(h) > line).length;
+      const baseOver = stat === 'td' ? CFP_RECORD.tdOver : CFP_RECORD.ssOver;
+      const baseUnder = stat === 'td' ? CFP_RECORD.tdUnderIfOver : CFP_RECORD.ssUnderIfOver;
+      // DK's no-vig price when DK posts the same line; otherwise his record pulled to the market rate.
+      const dkLine = num((o as unknown as Record<string, unknown>)[`line_dk_${stat}`]);
+      // Underdog writes its multipliers (1.05) into the same fields, so only American prices count.
+      const am = (v: number | null | undefined): number | null => (v != null && Math.abs(v) >= 100 ? v : null);
+      const ov = americanToImplied(am(stat === 'td' ? o.td_over_odds : o.ss_over_odds)), un = americanToImplied(am(stat === 'td' ? o.td_under_odds : o.ss_under_odds));
+      let pOver: number, src: string;
+      if (dkLine === line && ov != null && un != null) { pOver = ov / (ov + un); src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`; }
+      else if (dkLine === line && ov != null) { pOver = ov * 0.95; src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`; }
+      else { pOver = (oOver + baseOver * 10) / (oHist.length + 10); src = dkLine != null ? `DK line ${dkLine}` : 'his record'; }
+      // The prior is the market rate scaled by how often he goes under this line at all.
+      const ownRate = (under(hist) + 0.56 * 5) / (hist.length + 5);
+      const prior = Math.min(0.9, baseUnder * ownRate / 0.56);
+      const pUnder = (under(when) + prior * 5) / (when.length + 5);
+      const leg: CfpLeg = { stat, book: pick.book, line, pOver, src, oppOver: [oOver, oHist.length], underWhen: [under(when), when.length], underElse: [under(other), other.length], pUnder, pBoth: pOver * pUnder };
+      if (!best || leg.pBoth > best.pBoth) best = leg;
+    }
+    if (best) out.push({ u, o, book: fpu.book, fpLine: fpu.line, leg: best });
+  }
+  return out.sort((x, y) => y.leg.pBoth - x.leg.pBoth);
+}
+function fmtAmerican(a: number | null | undefined): string {
+  return a == null ? '' : a > 0 ? `+${a}` : String(a);
+}
+function correlatedFpPairsHtml(fighters: AnalyzerFighter[]): string {
+  let pairs: CfpPair[] = [];
+  try { pairs = cfpPairsOnCard(fighters).slice(0, 5); } catch { /* strip is optional */ }
+  if (!pairs.length) return '';
+  const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
+  const pct = (v: number): string => `${Math.round(v * 100)}%`;
+  const kn = (x: [number, number]): string => `${x[0]}/${x[1]}`;
+  const row = (p: CfpPair, i: number): string => {
+    const g = p.leg, st = g.stat.toUpperCase();
+    const same = last(p.u.name) === last(p.o.name);
+    const nm = (n: string): string => (same ? prettyName(n) : last(n));
+    const tip = `${prettyName(p.u.name)} FP UNDER ${p.fpLine} (${p.book}) + ${prettyName(p.o.name)} ${st} OVER ${g.line} (${g.book}). In ${prettyName(p.u.name)}'s fights where the opponent went over ${g.line} ${st}, he scored under ${p.fpLine} in ${kn(g.underWhen)} (other fights ${kn(g.underElse)}). ${prettyName(p.o.name)} has gone over ${g.line} ${st} in ${kn(g.oppOver)}. Over chance from ${g.src}. Both legs about ${pct(g.pBoth)}: the over chance times the under chance once the over hits, pulled toward the market rates (FP under ${pct(g.stat === 'td' ? CFP_RECORD.tdUnderIfOver : CFP_RECORD.ssUnderIfOver)} when the opponent's ${st} over hits). Click to open the card.`;
+    return `<button class="ssk-leg cfp-leg" data-jump="${p.u.name.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}">`
+      + `<span class="fpt-rank">#${i + 1}</span><b class="cfp-u">▼</b> ${nm(p.u.name)} FP <span class="cfp-ul">${p.fpLine}</span><i>${p.book}</i><span class="cfp-plus">+</span><b class="cfp-o">▲</b> ${nm(p.o.name)} ${st} <span class="cfp-ol">${g.line}</span><i>${g.book}</i>`
+      + `<span class="cfp-why">under ${kn(g.underWhen)} when opp ${st} over · ${nm(p.o.name)} over ${kn(g.oppOver)} · ${g.src}</span><span class="ssk-lean on">both ${pct(g.pBoth)}</span></button>`;
+  };
+  return `<div class="bp-ss-stacks bp-cfp">
+    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's TD or SS over. On ${CFP_RECORD.fights} settled fights the favourite's FP under hit ${pct(CFP_RECORD.tdUnderIfNot)} when the underdog's TD over missed and ${pct(CFP_RECORD.tdUnderIfOver)} when it hit (SS: ${pct(CFP_RECORD.ssUnderIfNot)} → ${pct(CFP_RECORD.ssUnderIfOver)}). Both legs hit ${CFP_RECORD.tdBoth} of the time with a TD over and ${CFP_RECORD.ssBoth} with an SS over, so pick pairs where the over is live on its own: a 2-pick at 3x needs 33%, at 2.7x about 37%. Career TD rates did not pick the TD overs that hit, so lean on DK's price. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">fav FP under + opponent TD/SS over · past: under ${pct(CFP_RECORD.tdUnderIfOver)} when the TD over hits vs ${pct(CFP_RECORD.tdUnderIfNot)}</span></div>
+    <div class="ssk-legs cfp-legs">${pairs.map(row).join('')}</div>
+  </div>`;
+}
 // ── GLOW-UP 619b · FP TARGET SCORECARD ──────────────────────────────────────
 // Every posted FP line on the card is saved with the chance the props gave it
 // (and the strip's targets with their rank) until 15h into fight day, then
@@ -15068,7 +15179,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const verdict = onlyAll
         ? verdictHtml.replace('<span class="bpv-sep"></span>', `<span class="bpv-only" title="Every pick on this board (${bpOnlyAbbrs.length}) is placeable only on ${onlyAll} — no second book to shop or fall back to on any leg. The per-row ⚑ ${onlyAll} ONLY chips are hidden while that holds.">⚑ all ${onlyAll} only</span><span class="bpv-sep"></span>`)
         : verdictHtml;
-      return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${fpTargetsHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
+      return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${fpTargetsHtml(visibleFighters)}${correlatedFpPairsHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
     })()
     : hasAnyPicks
     ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
