@@ -8,6 +8,8 @@ import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
+import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './services/stat-targets.js';
+import type { TargetStat, StatTarget, TargetRecord } from './services/stat-targets.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
 import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore } from './services/breakdowns.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
@@ -2548,6 +2550,12 @@ function fillOffForecastSlots(): void {
   document.querySelectorAll<HTMLElement>('.ofc-slot[data-ofc]').forEach((slot) => {
     const f = allFighters.find((x) => x.name === slot.dataset['ofc']);
     if (f) slot.innerHTML = offForecastBadgeHtml(f);
+  });
+  // 628: the R1 SS / TD target chips read the same predictions.
+  _sttMemo = null;
+  document.querySelectorAll<HTMLElement>('.stt-slot[data-stt]').forEach((slot) => {
+    const f = allFighters.find((x) => x.name === slot.dataset['stt']);
+    if (f) slot.innerHTML = statTargetBadgesHtml(f);
   });
 }
 function offForecastSlotHtml(f: AnalyzerFighter): string {
@@ -9025,6 +9033,122 @@ function fpTargetsHtml(fighters: AnalyzerFighter[]): string {
     <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
   </div>`;
 }
+// ── GLOW-UP 628 · R1 SS and TD TARGETS ─────────────────────────────────────
+// The posted R1 SS and TD lines furthest from the line predictor's own number
+// (services/stat-targets.ts), the best three overs and unders each, on sides the
+// book takes, in the FP TARGETS look. Each strip's record is replayed from your
+// stored predictions and settled lines (loadStatTargetRecords), so it shows how
+// the same rule did on past cards. Display only: it moves no lean and no pick.
+const ST_ICON: Record<TargetStat, string> = { ss_r1: '◇', td: '◈' };
+const ST_BOOK: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT', draftkings_sportsbook: 'DK' };
+function statTargetsOnCard(fighters: AnalyzerFighter[], stat: TargetStat): { over: StatTarget[]; under: StatTarget[] } {
+  const cands: StatTarget[] = [];
+  for (const f of fighters) {
+    const pred = projectionForLeg(f.name, stat, null);
+    if (pred == null) continue;
+    for (const e of getSourceLineEntries(f, stat)) {
+      if (!Number.isFinite(e.value) || e.value <= 0) continue;
+      const t = targetAt(f.name, stat, pred, {
+        book: e.platform, line: e.value,
+        overOk: sideOfferedOnBook(f, stat, 'over', e.platform),
+        underOk: sideOfferedOnBook(f, stat, 'under', e.platform),
+      });
+      if (t) cands.push(t);
+    }
+  }
+  return pickTargets(cands);
+}
+let _stRec: Record<TargetStat, TargetRecord> | null = null;
+let _stRecSig = '';
+let _stRecBusy = false;
+let _stRecStale = true;
+if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes: { [key: string]: unknown }, area: string) => {
+    if (area === 'local' && (STORAGE_PROP_ARCHIVE_KEY in changes || 'prop_predictions_v1' in changes)) _stRecStale = true;
+  });
+}
+/** Replays both rules on every past card once, then again after a settle or a new prediction set. */
+async function loadStatTargetRecords(): Promise<void> {
+  if (_stRecBusy || !_stRecStale) return;
+  _stRecBusy = true;
+  _stRecStale = false;
+  try {
+    const preds = await PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []);
+    const d = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const rows = Array.isArray(d[STORAGE_PROP_ARCHIVE_KEY]) ? d[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[] : [];
+    const next: Record<TargetStat, TargetRecord> = { ss_r1: replayTargets(preds, rows, 'ss_r1'), td: replayTargets(preds, rows, 'td') };
+    const sig = JSON.stringify(next);
+    if (sig !== _stRecSig) {
+      _stRecSig = sig;
+      _stRec = next;
+      if (currentView === 'bestpicks') renderFighters();
+    }
+  } catch (e) {
+    debugLog(`R1 SS / TD target records failed: ${(e as Error).message}`);
+  } finally {
+    _stRecBusy = false;
+  }
+}
+let _sttMemo: { at: number; n: number; byKey: Map<string, { t: StatTarget; rank: number }> } | null = null;
+function statTargetOf(f: AnalyzerFighter, stat: TargetStat): { t: StatTarget; rank: number } | null {
+  const now = Date.now();
+  if (!_sttMemo || now - _sttMemo.at > 1000 || _sttMemo.n !== allFighters.length) {
+    const byKey = new Map<string, { t: StatTarget; rank: number }>();
+    const vis = applySourceVisibilityFilter(allFighters);
+    for (const st of ['ss_r1', 'td'] as TargetStat[]) {
+      try { const c = statTargetsOnCard(vis, st); for (const l of [c.over, c.under]) l.forEach((t, i) => byKey.set(`${st}|${t.name}`, { t, rank: i + 1 })); } catch { /* chip is optional */ }
+    }
+    _sttMemo = { at: now, n: allFighters.length, byKey };
+  }
+  return _sttMemo.byKey.get(`${stat}|${f.name}`) ?? null;
+}
+function stGapText(t: StatTarget): string {
+  return t.stat === 'td' ? `${t.side === 'over' ? '+' : '−'}${t.gap.toFixed(2).replace(/0$/, '')}` : `${t.side === 'over' ? '+' : '−'}${Math.round(t.rel * 100)}%`;
+}
+function stWhy(t: StatTarget): string {
+  const lab = TARGET_RULES[t.stat].label;
+  const unit = t.stat === 'td' ? 'takedowns' : 'round-one strikes';
+  return `${prettyName(t.name)} ${lab} ${t.side.toUpperCase()} ${t.line} on ${LEAN_BOOK_LABEL[t.book] || t.book}. The line predictor has him at ${t.pred} ${unit}, ${t.stat === 'td' ? `${t.gap.toFixed(2).replace(/0$/, '')} ${t.side === 'over' ? 'above' : 'below'}` : `${Math.round(t.rel * 100)}% ${t.side === 'over' ? 'above' : 'below'}`} this line.`;
+}
+function statTargetBadgesHtml(f: AnalyzerFighter): string {
+  return (['ss_r1', 'td'] as TargetStat[]).map(st => {
+    const x = statTargetOf(f, st);
+    if (!x) return '';
+    const { t, rank } = x;
+    return `<span class="style-matchup-chip fpt-chip stt-chip ${t.side}" title="${`${TARGET_RULES[st].label} target #${rank} ${t.side} on this card. ${stWhy(t)} Listed under Best Picks.`.replace(/"/g, '&quot;')}">${ST_ICON[st]} ${st === 'td' ? 'TD' : 'R1'} ${t.side === 'over' ? '▲' : '▼'} #${rank}</span>`;
+  }).join('');
+}
+function statTargetsHtml(fighters: AnalyzerFighter[], stat: TargetStat): string {
+  let c: { over: StatTarget[]; under: StatTarget[] } = { over: [], under: [] };
+  try { c = statTargetsOnCard(fighters, stat); } catch { /* strip is optional */ }
+  void loadStatTargetRecords();
+  if (!c.over.length && !c.under.length) return '';
+  const r = TARGET_RULES[stat];
+  const rec = _stRec?.[stat] ?? null;
+  const byName = new Map(fighters.map(f => [f.name, f] as const));
+  const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
+  const leg = (t: StatTarget, i: number): string => {
+    const f = byName.get(t.name);
+    const l = f ? leanForStat(f, stat) : null;
+    const lside = l && (l.lean === 'over' || l.lean === 'under') ? l.lean : null;
+    const model = lside ? `<span class="ssk-lean ${lside === t.side ? 'on' : 'against'}" title="The board's own ${r.label} lean on him: ${lside.toUpperCase()} at ${Math.round(l?.conf || 0)}%.">model ${lside === 'over' ? '▲' : '▼'}${Math.round(l?.conf || 0)}</span>` : '';
+    const checks = stat === 'td' && t.side === 'over' && f ? tdUnderChecks(f, opponentEntryOf(f), t.line) : [];
+    const flag = checks.length ? `<span class="stt-flag" title="TD under checks that apply here: ${checks.join('; ').replace(/"/g, '&quot;')}.">⚑${checks.length}</span>` : '';
+    return `<button class="ssk-leg fpt-leg stt-leg ${t.side}" data-jump="${t.name.replace(/"/g, '&quot;')}" title="${`${stWhy(t)}${lside ? ` The board leans ${lside.toUpperCase()}${lside === t.side ? ' too' : ''}.` : ''} Click to open the card.`.replace(/"/g, '&quot;')}">`
+      + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.name)} <span class="ssk-line">${t.line}</span><i>${ST_BOOK[t.book] || t.book}</i><span class="fpt-fair">pred ${t.pred}</span><span class="stt-gap">${stGapText(t)}</span>${flag}${model}</button>`;
+  };
+  const col = (label: string, xs: StatTarget[]): string => (xs.length ? `<div class="ssk-fight fpt-col"><div class="ssk-head"><span class="ssk-name">${label}</span></div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>` : '');
+  const base = rec && rec.base.n ? `${Math.round((rec.base.over / rec.base.n) * 100)}%` : '';
+  const past = !rec ? 'past: replaying your cards…'
+    : rec.cards ? `past ${rec.cards} card${rec.cards === 1 ? '' : 's'}: overs ${fmtRec(rec.over)}, unders ${fmtRec(rec.under)}${base ? ` · any ${r.label} line over ${base}` : ''}`
+    : 'past: no card with stored predictions and settled lines yet';
+  const band = stat === 'td' ? `${r.minGap} of a takedown or more` : `${Math.round(r.minRel * 100)}% of the line and ${r.minGap} strikes or more`;
+  const tip = `Every posted ${r.label} line against the line predictor's number for the fighter (Generate Predictions), where the two sit ${band} apart, on sides the book takes. One per fighter, at the book where the gap is widest; the best three overs and unders. ${rec && rec.cards ? `The same rule replayed on ${rec.cards} past card${rec.cards === 1 ? '' : 's'} from your stored predictions and settled lines: overs ${fmtRec(rec.over)}, unders ${fmtRec(rec.under)}, against ${base} of all ${r.label} lines going over. Which sides a book offered isn't kept, so the past record counts every side.` : 'Past cards are replayed from your stored predictions and settled lines once they load.'} Targets to check, not picks: nothing here moves a lean.`;
+  return `<div class="bp-ss-stacks bp-fp-targets bp-stat-targets">
+    <div class="ssk-label" title="${tip.replace(/"/g, '&quot;')}">${ST_ICON[stat]} ${r.label} TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">lines furthest from the line predictor · ${past}</span></div>
+    <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
+  </div>`;
+}
 // ── GLOW-UP 620 · CORRELATED FP PAIRS ──────────────────────────────────────
 // His Piera Rodriguez read: the favourite's FP UNDER paired with the opponent's
 // TD or SS OVER, because when the opponent lands takedowns or strikes the
@@ -15359,7 +15483,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const verdict = onlyAll
         ? verdictHtml.replace('<span class="bpv-sep"></span>', `<span class="bpv-only" title="Every pick on this board (${bpOnlyAbbrs.length}) is placeable only on ${onlyAll} — no second book to shop or fall back to on any leg. The per-row ⚑ ${onlyAll} ONLY chips are hidden while that holds.">⚑ all ${onlyAll} only</span><span class="bpv-sep"></span>`)
         : verdictHtml;
-      return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${fpTargetsHtml(visibleFighters)}${correlatedFpPairsHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
+      return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${fpTargetsHtml(visibleFighters)}${statTargetsHtml(visibleFighters, 'ss_r1')}${statTargetsHtml(visibleFighters, 'td')}${correlatedFpPairsHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
     })()
     : hasAnyPicks
     ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
@@ -36381,7 +36505,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
           ${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
           ${lineWatchChipsHtml(f)}
