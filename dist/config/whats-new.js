@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '628', date: '2026-10-30', title: 'R1 SS and TD targets',
+        text: 'Best Picks has two new strips under ◆ FP TARGETS. ◇ R1 SS TARGETS and ◈ TD TARGETS list the posted lines that sit furthest from the line predictor\'s own number (Generate Predictions), the best three overs and the best three unders each, on sides the book takes. A takedown line counts when the two are 0.75 of a takedown or more apart, a round-one strikes line when they are 15% of the line and 1.5 strikes apart. Each row shows the line and book, the predictor\'s number, the gap, the board\'s own lean on that stat, and for TD overs a ⚑ when a TD-under check applies. Each strip also replays the same rule on every past card with stored predictions and settled lines, so its header shows how its overs and unders did on your cards, next to how often any line of that stat went over. Those fighters\' cards get a ◇ R1 or ◈ TD chip with the rank. Targets to check, not picks: nothing here moves a lean.',
+        where: 'AI Best Picks › ◇ R1 SS TARGETS and ◈ TD TARGETS · the chips on fighter cards',
+        open: '.tab-btn[data-view="bestpicks"]',
+    },
+    {
         id: '627', date: '2026-10-30', title: 'Accuracy checks: line predictor vs the TD and SS lines, a fantasy-predictor FP challenger, thin overs',
         text: 'Three new Challengers, graded live in the Archive before any of them can change a pick. When the line predictor\'s TD number sits 0.75+ takedowns above a posted line, the over went 34 of 56 on 10 past cards (TD overs usually hit about 30%), and the board only leaned over on 11 of them. When its SS number lands within 15% of a posted line, the under went 65%. Both show on the fighter\'s ⚑ CHECK chip when they disagree with the lean. The third calls the 🧮 fantasy line predictor\'s side at the board\'s FP line when it gives it 58%+. Separately, FP, SS and TD overs below 62 confidence (46% on the last 14 cards, against 59% at 62+) get a ◌ THIN OVER tag in Best Picks and stay out of suggested parlays. They keep their side.',
         where: 'Archive › Challengers · Best Picks',

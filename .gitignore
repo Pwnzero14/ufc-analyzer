@@ -48,3 +48,8 @@ captures/
 # GLOW-UP 615: breakdown transcripts and notes, written beside the project by the
 # extension and by Claude (personal, regenerated each card)
 breakdowns/
+
+# Third-party fighter reports dropped into the project folder (never in the public repo)
+FIghtingStats/
+fightingstats/
+FightingStats/
