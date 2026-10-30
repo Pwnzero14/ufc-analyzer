@@ -67,13 +67,26 @@ export type FpxResult = {
     pp: FpxSummary;
     pQuickR1: number;
     /** Median of 4,000 simulated fights at the line paces, per posted FP book. */
-    sims: Array<{
-        platform: HistoricalScoringPlatform;
-        line: number;
-        median: number;
+    sims: Array<FpxSim>;
+};
+/** GLOW-UP 621 — one posted FP line across the simulated fights: the whole
+ *  spread, and the spread inside the wins, the losses and each ending, so a win
+ *  can still go under (a slow decision) and a loss can still go over (a busy
+ *  striker on PrizePicks). */
+export type FpxSim = {
+    platform: HistoricalScoringPlatform;
+    line: number;
+    median: number;
+    p10: number;
+    p90: number;
+    pOver: number;
+    pOverWin: number;
+    pOverLoss: number;
+    ends: Record<string, {
+        pOver: number;
         p10: number;
         p90: number;
-        pOver: number;
+        n: number;
     }>;
 };
 /** The whole-fight count a line implies. Books build these lines as pace ×
@@ -98,6 +111,8 @@ export type FpxTune = {
     };
     fin?: [number, number] | null;
     revPerMin?: number;
+    cvMul?: number;
+    finBoost?: number;
 };
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -124,6 +139,10 @@ export declare function predictFantasy(opts: {
     tune?: FpxTune;
     n?: number;
 }): FpxResult;
+/** How much wider than his SS pace spread a fight's output runs (621 backtest). */
+export declare const FPX_CV_MUL = 1;
+/** Stat multiplier on finishing wins (621 backtest). */
+export declare const FPX_FIN_BOOST = 1.6;
 /** GLOW-UP 619c — what one ending needs to clear a posted FP line: the SS total
  *  at its other stats (non-sig strikes riding along at `nonSigRatio` on
  *  Underdog / Pick6 / Betr), or the extra takedowns at its SS (5 each on both
