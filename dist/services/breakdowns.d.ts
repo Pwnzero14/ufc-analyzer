@@ -75,9 +75,28 @@ export interface BdSignal {
     of: number;
     why?: string;
 }
+/**
+ * GLOW-UP 629 · a scouting read (FightingStats matchup reports, kept in the
+ * private brain) on one prop. Unlike the analysts' signals these DO move the
+ * model: services/scout.ts nudges the matching lean's confidence.
+ */
+export interface BdScout {
+    /** null: the fight's own stat (fight time). */
+    fighter: string | null;
+    stat: BdStat;
+    dir: 'over' | 'under';
+    why?: string;
+}
+export interface BdScoutSource {
+    id: string;
+    name: string;
+    asOf?: string;
+}
 export interface BdFight {
     f1: string;
     f2: string;
+    /** 629: scouting reads on this fight's props (see BdScout). */
+    scout?: BdScout[];
     status?: 'on' | 'off';
     /** The winner every covering source picked, or null when they split. */
     consensus?: string | null;
@@ -99,6 +118,8 @@ export interface BdNotes {
     at: string;
     by?: string;
     sources: BdSource[];
+    /** 629: where the fights' scout reads come from. */
+    scoutSource?: BdScoutSource;
     fights: BdFight[];
 }
 export type BdNotesStore = Record<string, BdNotes & {
@@ -136,6 +157,11 @@ export declare function bdMergeNotes(stored: unknown, doc: BdNotes, now?: number
 export declare function bdSourceLinks(raw: unknown, doc: BdNotes, now: number): BdLinks | null;
 /** The notes' fight for a fighter on the card. */
 export declare function bdFightFor(doc: BdNotes | null | undefined, name: string): BdFight | null;
+/**
+ * 629: the scout read on a fighter's stat (FT: his fight's), or null. Malformed
+ * entries are skipped rather than trusted, since this one moves a lean.
+ */
+export declare function bdScoutFor(doc: BdNotes | null | undefined, name: string, stat: string): BdScout | null;
 /** A fighter's signals in his fight, then the fight's own (fight time). */
 export declare function bdSignalsFor(doc: BdNotes | null | undefined, name: string): BdSignal[];
 export interface BdVerdict {

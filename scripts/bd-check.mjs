@@ -22,7 +22,8 @@ const problems = bdNotesProblems(doc);
 const card = doc?.card || {};
 const fights = Array.isArray(doc?.fights) ? doc.fights : [];
 const sigs = fights.reduce((n, f) => n + (Array.isArray(f.signals) ? f.signals.length : 0), 0);
-console.log(`${card.event || '?'} [${card.key || '?'}] · ${fights.length} fights · ${sigs} signals · ${(doc?.sources || []).length} sources · at ${doc?.at || '?'}`);
+const scouts = fights.reduce((n, f) => n + (Array.isArray(f.scout) ? f.scout.length : 0), 0);
+console.log(`${card.event || '?'} [${card.key || '?'}] · ${fights.length} fights · ${sigs} signals · ${(doc?.sources || []).length} sources${scouts ? ` · ${scouts} scout reads (${doc?.scoutSource?.name || '?'}; these move leans)` : ''} · at ${doc?.at || '?'}`);
 try {
   const roster = JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'card.json'), 'utf8'));
   if (roster.key && roster.key !== card.key) problems.push(`card.key "${card.key}" doesn't match card.json's "${roster.key}"`);

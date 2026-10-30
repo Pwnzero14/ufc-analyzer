@@ -107,9 +107,24 @@ URL needs a token only the player makes, so fetching it directly comes back empt
 - Every `src` in `picks` must be a source `id`. A signal's `fighter` must be one
   of the two in that fight.
 
+## Scout reads (GLOW-UP 629)
+
+notes.json can also carry scouting reads: a top-level
+`"scoutSource": { "id": "fs", "name": "FightingStats", "asOf": "2026-10-25" }`
+and, per fight, `"scout": [ { "fighter": "<a fighter in this fight>", "stat": "ss", "dir": "under", "why": "<the number behind it>" } ]`
+(`fighter` null for `ft`; `dir` only `over` or `under`). They come from the
+FightingStats matchup reports kept in the private brain (`source/scouting/`),
+one read per prop where the report's numbers clearly point one way.
+
+- Unlike the analysts' signals, these DO move the model (MODEL v74): +4
+  confidence on a lean that agrees, −5 on one that doesn't, never a flip.
+- When you rewrite notes.json for the analysts, keep `scoutSource` and every
+  fight's `scout` list exactly as they are, and still change `at`.
+- Don't add scout reads from a YouTube transcript. Those stay signals.
+
 ## House rules
 
-- Notes are display only. Never edit model code to use them. The signals get
+- The analysts' notes are display only (scout reads are the one exception, above). Never edit model code to use them. The signals get
   graded against results over several cards first, and only a measured edge
   earns them a say, following the ufc-lean-audit rules.
 - Keep each analyst's words as theirs: no long quotes, and no reproducing a
