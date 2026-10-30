@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '634', date: '2026-10-30', title: '🎞 Tape index in the FightingStats look',
+    text: 'The Tape index window now looks like the FightingStats site: near-black panels with gold labels, each fight in its own panel under a big condensed RED vs BLUE heading, and every stat split into For and Opp columns under a gold group header (Sig landed, Sig att., Total att., Stand time, Stand SS/min, Knockdowns, Round margin; or TD, Control, Sub att, Reversals, Ground sig, Fight time on Grappling). Results show W or L over the method. Tap a group header to sort by it.',
+    where: 'View tabs › 🎞 Tape', open: '#tapeTabBtn',
+  },
+  {
     id: '633', date: '2026-10-30', title: '🎞 Tape gets its own tab',
     text: 'The tape index now has its own 🎞 Tape tab next to My Bets, so the whole card\'s tape (every bout of every fighter, Striking or Grappling, fighter, filter, W or L, column > value, opponent search, sortable columns, ▶ film) is one click from the board. ⋯ More › 🎞 Tape index still opens it too.',
     where: 'View tabs › 🎞 Tape', open: '#tapeTabBtn',

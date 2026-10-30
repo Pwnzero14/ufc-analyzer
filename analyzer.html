@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>UFC Fantasy Analyzer</title>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Oswald:wght@600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
 <style>
 :root {
@@ -51512,27 +51512,79 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .sos-chip.sos-strong b { color: #a8e0ff; }
 .sos-chip.sos-soft { opacity: .7; border-style: dashed; }
 .sos-chip:hover { filter: brightness(1.2); }
-/* 632: 🎞 Tape index window (the whole card's tape, searchable). */
-.tix-modal-box { max-width: 1400px; width: min(1400px, calc(100vw - 24px)); min-height: min(860px, calc(100vh - 48px)); }
+/* 632/634: 🎞 Tape index window, in FightingStats' look: near-black panels,
+   gold labels, condensed caps headings, For / Opp sub-columns under each stat. */
+#tixModal .modal-box.tix-modal-box {
+  --fs-bg: #0f0e0b; --fs-panel: #15130f; --fs-head: #1b1913; --fs-row: #13110d; --fs-line: rgba(229,185,76,.2); --fs-rule: rgba(255,255,255,.07);
+  --fs-gold: #e5b94c; --fs-gold2: #f2cf6b; --fs-text: #f3eee3; --fs-mute: #9d9482; --fs-win: #e5b94c; --fs-loss: #e0605a;
+  max-width: 1440px; width: min(1440px, calc(100vw - 24px)); min-height: min(860px, calc(100vh - 48px));
+  background: var(--fs-bg) !important; border: 1px solid rgba(229,185,76,.32) !important; border-top: 3px solid var(--fs-gold) !important;
+  box-shadow: 0 24px 80px rgba(0,0,0,.75) !important; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--fs-text);
+}
+#tixModal .tix-modal-box::before { display: none; }
+#tixModal .modal-title { font: 700 30px/1 'Oswald', 'Space Grotesk', sans-serif; letter-spacing: .04em; color: var(--fs-text); text-shadow: none; text-transform: uppercase; }
+#tixModal .modal-sub { color: var(--fs-mute); font: 500 13px 'Sora', sans-serif; margin-top: 6px; }
+#tixModal .modal-close-btn { border-color: rgba(229,185,76,.4); color: var(--fs-gold); }
 .tix-headbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.tix-bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; padding: 10px 12px; margin-bottom: 14px; border: 1px solid rgba(240,192,79,.3); border-radius: 8px; background: rgba(240,192,79,.04); }
-.tix-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-.tix-seg button { font: 700 11px 'JetBrains Mono', monospace; letter-spacing: .1em; padding: 8px 12px; background: transparent; border: 0; color: var(--text3); cursor: pointer; }
-.tix-seg button.tix-on { background: var(--gold); color: #1a1306; }
-.tix-f { display: grid; gap: 4px; min-width: 0; }
-.tix-f > span { font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .12em; color: var(--gold); }
-.tix-f select, .tix-f input { font: 600 12px 'JetBrains Mono', monospace; background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 8px; min-width: 0; }
-.tix-cv { display: flex; gap: 6px; min-width: 0; } .tix-cv select { flex: 1 1 auto; min-width: 0; } .tix-cv input { width: 64px; flex: 0 0 64px; }
-.tix-q { flex: 1 1 200px; } .tix-q input { width: 100%; box-sizing: border-box; }
-#tixBody { display: grid; gap: 18px; } #tixBody > * { min-width: 0; }
-.tix-bout { display: grid; gap: 10px; min-width: 0; padding-top: 4px; border-top: 1px solid rgba(240,192,79,.25); }
+.tix-bar { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-end; padding: 16px 18px; margin: 16px 0 18px; border: 1px solid var(--fs-line); border-radius: 10px; background: var(--fs-panel); }
+.tix-seg { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--fs-rule); border-radius: 8px; background: #0b0a08; }
+.tix-seg button { font: 700 12px 'Sora', sans-serif; letter-spacing: .14em; padding: 10px 16px; background: transparent; border: 0; border-radius: 6px; color: var(--fs-mute); cursor: pointer; }
+.tix-seg button.tix-on { background: var(--fs-gold); color: #17130a; }
+.tix-f { display: grid; gap: 6px; min-width: 0; }
+.tix-f > span { font: 700 10.5px 'Sora', sans-serif; letter-spacing: .14em; color: var(--fs-gold); }
+.tix-f select, .tix-f input { font: 600 13px 'Sora', sans-serif; letter-spacing: .04em; background: #0b0a08; color: var(--fs-text); border: 1px solid var(--fs-rule); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.tix-f select:focus, .tix-f input:focus { outline: none; border-color: var(--fs-gold); }
+.tix-f select { min-width: 150px; }
+.tix-cv { display: flex; gap: 8px; min-width: 0; } .tix-cv select { flex: 1 1 auto; min-width: 0; } .tix-cv input { width: 70px; flex: 0 0 70px; }
+.tix-q { flex: 1 1 220px; } .tix-q input { width: 100%; box-sizing: border-box; background: rgba(229,185,76,.06); border-color: rgba(229,185,76,.18); }
+#tixBody { display: grid; gap: 22px; } #tixBody > * { min-width: 0; }
+.tix-bout { display: grid; gap: 18px; min-width: 0; padding: 20px 22px 22px; border: 1px solid var(--fs-line); border-radius: 12px; background: var(--fs-panel); }
 .tix-bout > * { min-width: 0; }
-.tix-bh small { font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .12em; color: var(--gold); text-transform: uppercase; }
-.tix-bh h3 { margin: 2px 0 0; font: 800 16px 'JetBrains Mono', monospace; letter-spacing: .04em; text-transform: uppercase; color: var(--text); }
-.tix-bh h3 i { color: var(--gold); font-style: normal; font-size: 12px; margin: 0 4px; }
-.tix-tbl { max-height: 380px; }
-.tix-th { cursor: pointer; user-select: none; } .tix-th:hover, .tix-th.tix-on { color: var(--gold); }
-@media (max-width: 640px) { .tix-bar { gap: 8px; } .tix-f { flex: 1 1 45%; } .tix-q, .tix-cvf { flex-basis: 100%; } .tix-seg { flex-basis: 100%; } .tix-seg button { flex: 1; } }
+.tix-bh small { font: 700 11px 'Sora', sans-serif; letter-spacing: .16em; color: var(--fs-gold); text-transform: uppercase; }
+.tix-bh h3 { margin: 6px 0 0; font: 700 34px/1.05 'Oswald', 'Space Grotesk', sans-serif; letter-spacing: .02em; text-transform: uppercase; color: var(--fs-text); }
+.tix-bh h3 i { color: var(--fs-gold); font-style: normal; margin: 0 6px; }
+.tix-fighter { display: grid; gap: 10px; min-width: 0; }
+.tix-fh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.tix-fh h4 { margin: 0; font: 700 22px/1.1 'Oswald', 'Space Grotesk', sans-serif; letter-spacing: .03em; text-transform: uppercase; color: var(--fs-text); }
+.tix-fh small { font: 500 12.5px 'Sora', sans-serif; color: var(--fs-mute); white-space: nowrap; }
+.tix-tbl { overflow: auto; max-height: 460px; border: 1px solid var(--fs-rule); border-radius: 10px; background: var(--fs-row); }
+.tix-table { width: 100%; border-collapse: separate; border-spacing: 0; font: 400 14px 'Sora', sans-serif; }
+.tix-table thead th { position: sticky; background: var(--fs-head); white-space: nowrap; }
+.tix-table thead tr:first-child th { top: 0; z-index: 2; }
+.tix-table thead tr:nth-child(2) th { top: 31px; z-index: 2; }
+.tix-table th.tix-h0 { top: 0; z-index: 3; text-align: left; vertical-align: bottom; padding: 8px 14px 9px; font: 700 12px 'Sora', sans-serif; color: var(--fs-gold); letter-spacing: .02em; border-bottom: 1px solid var(--fs-rule); }
+.tix-table th.tix-h0 + th.tix-h0 { text-transform: uppercase; letter-spacing: .1em; font-size: 11px; }
+.tix-g { height: 31px; box-sizing: border-box; padding: 9px 10px 4px; font: 700 11px 'Sora', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--fs-gold); text-align: center; border-left: 1px solid var(--fs-rule); border-bottom: 1px solid var(--fs-rule); cursor: pointer; user-select: none; }
+.tix-g[rowspan] { vertical-align: bottom; padding-bottom: 9px; cursor: default; }
+.tix-s { padding: 4px 10px 8px; font: 600 11.5px 'Sora', sans-serif; color: var(--fs-gold); opacity: .85; text-align: right; border-bottom: 1px solid var(--fs-rule); }
+.tix-s[data-tix-sort] { cursor: pointer; }
+.tix-g:hover[data-tix-sort], .tix-s:hover[data-tix-sort], th.tix-on { color: var(--fs-gold2) !important; text-shadow: 0 0 10px rgba(229,185,76,.35); }
+.tix-gl { border-left: 1px solid var(--fs-rule); }
+.tix-table tbody td { padding: 11px 10px; border-bottom: 1px solid var(--fs-rule); vertical-align: top; }
+.tix-table tbody tr:last-child td { border-bottom: 0; }
+.tix-table tbody tr:hover td { background: rgba(229,185,76,.05); }
+.tix-opp { min-width: 200px; padding-left: 14px !important; }
+.tix-opp b { display: block; font: 600 15px 'Sora', sans-serif; color: var(--fs-text); }
+.tix-opp small, .tix-res small { display: block; margin-top: 3px; font-size: 12px; color: var(--fs-mute); max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tix-res { min-width: 160px; }
+.tix-res b { display: block; font: 800 14px 'Sora', sans-serif; }
+.tix-res small { max-width: 200px; }
+.tix-w { color: var(--fs-win); } .tix-l { color: var(--fs-loss); } .tix-o { color: var(--fs-mute); }
+.tix-n { text-align: right; font: 500 15px 'Sora', sans-serif; font-variant-numeric: tabular-nums; color: var(--fs-text); white-space: nowrap; }
+.tix-n.tix-opp { color: #cfc8b8; min-width: 0; padding-left: 12px !important; }
+.tix-n.tix-dash { color: #6c6556; }
+.tix-n.tix-pos { color: #6fd08c; } .tix-n.tix-neg { color: var(--fs-loss); }
+.tix-film { text-align: center; vertical-align: middle !important; }
+.tix-play { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--fs-gold); color: var(--fs-gold); text-decoration: none; font-size: 11px; }
+.tix-play:hover { background: var(--fs-gold); color: #17130a; }
+#tixModal .tape-none { color: var(--fs-mute); }
+@media (max-width: 640px) {
+  #tixModal .modal-title { font-size: 24px; }
+  .tix-bar { gap: 10px; padding: 12px; } .tix-f { flex: 1 1 45%; } .tix-f select { min-width: 0; }
+  .tix-q, .tix-cvf { flex-basis: 100%; } .tix-seg { flex-basis: 100%; } .tix-seg button { flex: 1; }
+  .tix-bout { padding: 14px; } .tix-bh h3 { font-size: 24px; } .tix-fh h4 { font-size: 18px; }
+  .tix-opp { min-width: 170px; }
+}
 /* 629: scout reads (FightingStats). Unlike the 🎙 marks these move the model, so they get a solid edge. */
 .sc-chip { font: 700 10px 'JetBrains Mono', monospace; font-style: normal; padding: 2px 5px; border-radius: 4px; border: 1px dashed currentColor; background: transparent; }
 .sc-chip.sc-over { color: var(--green); } .sc-chip.sc-under { color: var(--red); }
