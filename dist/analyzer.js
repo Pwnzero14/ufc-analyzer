@@ -20,7 +20,7 @@ import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
-import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, predictFantasy, scenarioStats, scenarioFp, fpNeeds, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K } from './analyzer/fantasy-predictor.js';
+import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
@@ -8530,7 +8530,11 @@ function fpxDecHistHtml(f, opp, fm, mains) {
     // The win row's SS at his line pace alone vs after the pull toward this history.
     const dw = res.scenarios.find(s => s.won && s.method === 'DEC');
     const base = dw ? scenarioStats(res.pace, dw.t, true, 'DEC', res.pWin) : null;
-    const pull = dw && base && dh.win ? `<div class="fpx-dh-note">Decision-win row: <b>${Math.round(base.ss)}</b> SS and <b>${base.td.toFixed(1)}</b> TD at his line pace → <b>${Math.round(dw.stats.ss)}</b> SS and <b>${dw.stats.td.toFixed(1)}</b> TD once these fights count (${dh.win.n.toFixed(1)} fights of weight against ${FPX_DEC_HIST_K} for the lines; these fights ran at ~${Math.round(dh.win.ss * dw.t)} SS and ${(dh.win.td * dw.t).toFixed(1)} TD).</div>` : '';
+    const pct = (p) => (p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
+    // 626: the decision-win % over at each posted line, from the paces and after
+    // these fights' record against that very line.
+    const lineNote = dw ? fm.posted.map(x => ({ x, e: x.sim.ends[dw.key] })).filter(o => o.e?.hist).map(({ x, e }) => `${x.book} ${x.line} <b>${pct(e.hist.model)}</b> → <b>${pct(e.pOver)}</b> (${e.hist.over}/${e.hist.fights} cleared it)`).join(' · ') : '';
+    const pull = dw && base && dh.win ? `<div class="fpx-dh-note">Decision-win row: <b>${Math.round(base.ss)}</b> SS and <b>${base.td.toFixed(1)}</b> TD at his line pace → <b>${Math.round(dw.stats.ss)}</b> SS and <b>${dw.stats.td.toFixed(1)}</b> TD once these fights count (${dh.win.n.toFixed(1)} fights of weight against ${FPX_DEC_HIST_K} for the lines; these fights ran at ~${Math.round(dh.win.ss * dw.t)} SS and ${(dh.win.td * dw.t).toFixed(1)} TD).${lineNote ? ` Chance a decision win clears each line, from the paces → once these fights' record against that line counts (full-length decisions only): ${lineNote}.` : ''}</div>` : '';
     return `<div class="fpx-dh">
     <div class="fpx-dh-h"><b>📜 DECISION HISTORY</b><span>each fight: SS · FP at ${ls.map(l => l.book).join(' · ')}${ls.some(l => l.line != null) ? ' (green over, red under its line)' : ' scoring'} · newest first · newer fights count more (half weight every ${FPX_DEC_HIST_HALF_LIFE} years)</span></div>
     <div class="fpx-dh-row w"><span class="fpx-end"><i>WIN</i> Decision</span><div>${block(`${me}'s decision wins`, wMe)}${them ? block(`${them}'s decision losses (what the winner scored)`, wThem) : ''}${pull}</div></div>
@@ -8545,7 +8549,12 @@ function fpxModel(f, opp) {
     const posted0 = FPX_BOOKS.map(([book, platform, get, key]) => ({ book, platform, key, line: get(f) })).filter((x) => typeof x.line === 'number' && Number.isFinite(x.line) && x.line > 0);
     const mov = resolveDkMov(f.name, opp?.name);
     const rmRaw = [f.name, opp?.name].map(n => (n ? dkRoundMovByName[normalizeName(n) || ''] ?? null : null));
-    const sig = JSON.stringify([lines, posted0.map(x => x.line), f.moneyline, opp?.moneyline, opp?.name, f.db?.history?.length, opp?.db?.history?.length, mov, rmRaw]);
+    // 626: the pick'em fight-time line (UD / PP / Betr, either fighter's row) and
+    // DK's distance price, for when DK's round markets are missing.
+    const ftLs = [f, opp].flatMap(x => (x ? [x.line_ud_ft, x.line_pp_ft, x.line_betr_ft] : [])).filter((v) => typeof v === 'number' && v > 0);
+    const ftLine = ftLs.length ? ftLs.reduce((a, v) => a + v, 0) / ftLs.length : null;
+    const pDist = resolveDistanceDecisionProb(f.name) ?? (opp ? resolveDistanceDecisionProb(opp.name) : null);
+    const sig = JSON.stringify([lines, posted0.map(x => x.line), f.moneyline, opp?.moneyline, opp?.name, f.db?.history?.length, opp?.db?.history?.length, mov, rmRaw, ftLine, pDist]);
     const hit = _fpxMemo.get(f.name);
     if (hit && hit.sig === sig && Date.now() - hit.at < 10 * 60000)
         return hit.v;
@@ -8560,10 +8569,17 @@ function fpxModel(f, opp) {
         const cap = { sec: ctrlCapSec(f.db?.history, opp?.db?.history), share: ctrlCapShare(f.db?.history, opp?.db?.history) };
         // 625: his decision wins and what this opponent gave up in his decision losses.
         const dh = decisionHistory(f.db?.history, opp?.db?.history);
-        const res = predictFantasy({ d: m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: cap.sec, ctrlCapShare: cap.share, decHist: dh }, mov, rmov });
+        // 626: with no DK round markets the engine's length is both fighters' past
+        // fight times, which runs long (53% of wins called finishes vs 64% on past
+        // lines); it is reweighted to DK's distance price, else the fight-time line.
+        const lf = m.d.source === 'history' ? fpxLenFallback(m.d, { pDec: pDist, ftLine }) : null;
+        // 626: with no DK method prices a finisher owns more of the finishes and a
+        // decision fighter's wins go long more often.
+        const fin = [finishRate(f.db?.history), finishRate(opp?.db?.history)];
+        const res = predictFantasy({ d: lf?.d ?? m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: cap.sec, ctrlCapShare: cap.share, decHist: dh, fin, decLine: { own: f.db?.history, opp: opp?.db?.history } }, mov, rmov });
         const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver, sim: res.sims[i] }));
         res.sims = res.sims.slice(posted0.length);
-        v = { m, lines, res, posted, cap, dh };
+        v = { m, lines, res, posted, cap, dh, len: lf ? { how: lf.how, ft: lf.how === 'ft-line' ? ftLine : null } : null };
     }
     _fpxMemo.set(f.name, { sig, at: Date.now(), v });
     return v;
@@ -8578,6 +8594,15 @@ function buildFantasyPredictorHtml(f, opp) {
     const pct = (p) => (p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
     const f1 = (v) => v.toFixed(1);
     const vs = (v, line) => (line == null ? '' : v > line ? ' over' : ' under');
+    // 626: an ending's FP is coloured by how often fights that end that way clear
+    // that book's line, not by its average alone: 40-60% reads as a coin flip.
+    const band = (p) => (p >= 0.6 ? ' over' : p <= 0.4 ? ' under' : ' even');
+    const fpCell = (v, line, post, key) => {
+        const e = post?.sim.ends[key];
+        if (!post || line == null || !e || !e.n)
+            return `<span class="fpx-fp${vs(v, line)}">${f1(v)}</span>`;
+        return `<span class="fpx-fp${band(e.pOver)}" title="${post.book} ${line}: ${pct(e.pOver)} of simulated fights that end this way clear it (middle 80%: ${f1(e.p10)}–${f1(e.p90)})">${f1(v)}<small>${pct(e.pOver)}</small></span>`;
+    };
     const card = (label, pl, post) => {
         const s = res[pl];
         const sim = res.sims.find(x => x.platform === (pl === 'ud' ? 'underdog' : 'prizepicks'));
@@ -8608,14 +8633,16 @@ function buildFantasyPredictorHtml(f, opp) {
             const w = (f) => (p > 0 ? g.reduce((a, s) => a + s.p * f(s), 0) / p : 0);
             const top = g.reduce((a, s) => (s.p > a.p ? s : a), g[0]);
             const ov = mainSim ? w(s => mainSim.ends[s.key]?.pOver ?? 0) : null;
-            return { mt, p, top, ud: w(s => s.fp.ud), pp: w(s => s.fp.pp), ss: w(s => s.stats.ss), td: w(s => s.stats.td), ctrl: w(s => s.stats.ctrlSec / 60), ov };
+            const ppSim = ppPost[0]?.sim ?? null;
+            const ovPp = ppSim ? w(s => ppSim.ends[s.key]?.pOver ?? 0) : null;
+            return { mt, p, top, ud: w(s => s.fp.ud), pp: w(s => s.fp.pp), ss: w(s => s.stats.ss), td: w(s => s.stats.td), ctrl: w(s => s.stats.ctrlSec / 60), ov, ovPp };
         }).filter(g => g.top);
         const b = groups.reduce((a, g) => (g.p > a.p ? g : a), groups[0]);
         const lab = b.mt === 'DEC' ? 'Decision' : `${b.mt}${groups.length && b.top.round ? ` · R${b.top.round} likeliest` : ''}`;
         const src = res.rmov ? "DK's round and method prices" : res.mov ? "DK's method of victory prices" : 'his record and the moneyline';
-        const odds = b.ov != null ? `<i class="fpx-odd">${pct(b.ov)} over ${udPost[0]?.book ?? 'PP'} ${mainSim.line}</i>` : '';
+        const odds = b.ov != null ? `<i class="fpx-odd">${pct(b.ov)} over ${udPost[0]?.book ?? 'PP'} ${mainSim.line}${udPost[0] && b.ovPp != null ? ` · ${pct(b.ovPp)} over PP ${ppLine}` : ''}</i>` : '';
         const mix = groups.map(g => `${g.mt === 'DEC' ? 'decision' : g.mt} ${pct(side > 0 ? g.p / side : 0)}`).join(', ');
-        return `<button class="fpx-like ${won ? 'w' : 'l'}" type="button" data-fpx-load="${b.top.key}" title="How his ${won ? 'wins' : 'losses'} split, from ${src}: ${mix}. Averages over every round of this method: about ${Math.round(b.ss)} SS, ${f1(b.td)} TD, ${f1(b.ctrl)} min CTRL. Tap to load its likeliest round into WHAT IF."><em>MOST LIKELY ${won ? 'WIN' : 'LOSS'}</em><b>${lab}</b><i>${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}</i><span>UD·P6 <strong class="fpx-fp${vs(b.ud, udLine)}">${f1(b.ud)}</strong></span><span>PP <strong class="fpx-fp${vs(b.pp, ppLine)}">${f1(b.pp)}</strong></span>${odds}</button>`;
+        return `<button class="fpx-like ${won ? 'w' : 'l'}" type="button" data-fpx-load="${b.top.key}" title="How his ${won ? 'wins' : 'losses'} split, from ${src}: ${mix}. Averages over every round of this method: about ${Math.round(b.ss)} SS, ${f1(b.td)} TD, ${f1(b.ctrl)} min CTRL. Tap to load its likeliest round into WHAT IF."><em>MOST LIKELY ${won ? 'WIN' : 'LOSS'}</em><b>${lab}</b><i>${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}</i><span>UD·P6 <strong class="fpx-fp${b.ov != null && udPost[0] ? band(b.ov) : vs(b.ud, udLine)}">${f1(b.ud)}</strong></span><span>PP <strong class="fpx-fp${b.ovPp != null ? band(b.ovPp) : vs(b.pp, ppLine)}">${f1(b.pp)}</strong></span>${odds}</button>`;
     };
     // 619c — what each ending needs to clear the main posted line (the UD/P6/Betr
     // line, else PrizePicks'), and both in the tooltip.
@@ -8640,13 +8667,13 @@ function buildFantasyPredictorHtml(f, opp) {
     const row = (s) => `<div class="fpx-row ${s.won ? 'w' : 'l'}${s === top ? ' top' : ''}" data-fpx-load="${s.key}" title="Load this ending into WHAT IF. Ends around minute ${f1(s.t)}.">
       <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p">${pct(s.p)}</span>
       <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
-      <span class="fpx-fp${vs(s.fp.ud, udLine)}">${f1(s.fp.ud)}</span><span class="fpx-fp${vs(s.fp.pp, ppLine)}">${f1(s.fp.pp)}</span>${needCell(s)}</div>`;
+      ${fpCell(s.fp.ud, udLine, udPost[0], s.key)}${fpCell(s.fp.pp, ppLine, ppPost[0], s.key)}${needCell(s)}</div>`;
     const tR = Array.from({ length: res.rounds }, (_, k) => res.scenarios.find(s => s.won && s.method === 'KO/TKO' && s.round === k + 1)?.t ?? k * 5 + 2.5);
     const st = { cap: fm.cap, dh: fm.dh, pace: res.pace, pWin: res.pWin, rounds: res.rounds, maxMin: m.d.maxMin, tR, ud: udLine, pp: ppLine, ssL: lines.ss?.line ?? null, tdL: lines.td?.line ?? null, ctrlL: lines.ctrl?.line ?? null };
     const lineHint = (l) => (l != null ? `<i>line ${l}</i>` : '');
     const roundOpts = Array.from({ length: res.rounds }, (_, k) => `<option value="${k + 1}">R${k + 1}</option>`).join('');
     return `<div class="pe-panel fpx-panel" data-fpx="${JSON.stringify(st).replace(/"/g, '&quot;')}">
-    <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}${res.rmov ? ' · DK rounds' : res.mov ? ' · DK method' : ''}</span></div>
+    <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}${res.rmov ? ' · DK rounds' : res.mov ? ' · DK method' : ''}${fm.len ? (fm.len.how === 'distance' ? ' · length: DK distance' : ` · length: FT line ${f1(fm.len.ft ?? 0)}`) : ''}</span></div>
     <div class="fpx-cards">${card('UNDERDOG · PICK6 · BETR', 'ud', udPost)}${card('PRIZEPICKS', 'pp', ppPost)}</div>
     <div class="fpx-likes">${likely(true)}${likely(false)}</div>
     <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span><span title="Chance the ending clears the ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : 'posted'} FP line once the fight's swings are in, then what its average needs">% over · needs ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : ''}</span></div>${res.scenarios.map(row).join('')}</div>
@@ -8664,7 +8691,7 @@ function buildFantasyPredictorHtml(f, opp) {
       <label class="fpx-q" title="Underdog / Pick6 / Betr add 25 for a finish inside the first 60 seconds"><input type="checkbox" data-fpx-in="quick"> inside 60s</label>
       <span class="fpx-out" data-fpx-out></span>
     </div>
-    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). 621: each ending is now a spread, not one number. The % in the last column is how often fights that end that way clear the line once pace, the minute inside the round and the counts swing, so a slow decision win can sit under the line and a busy decision loss over it (on PrizePicks most of all, where SS carry the score). On ${FPX_SPREAD_RECORD.n} past FP lines: wins went under ${FPX_SPREAD_RECORD.winUnder} (decision wins ${FPX_SPREAD_RECORD.decWinUnder}), losses went over ${FPX_SPREAD_RECORD.lossOver} (PrizePicks ${FPX_SPREAD_RECORD.ppLossOver}), and the spread matched those within a few points. Finishing wins now score at a burst pace above the line pace, which tightened the whole-line read on both halves of the backtest. 622/623: control comes from the matchup, not the CTRL line: his own control per minute in past fights, scaled by how much control this opponent has given up per minute against the league's 12 seconds. On the same 610 lines that beat the CTRL line on both halves of the backtest (pick'em CTRL lines run high), while blending his SS or TD history into those lines, or using his own win-vs-loss split, did not. 624: a finishing win runs hot only in the round it ends, so a round 3 knockout no longer outscores a decision; control is capped by the most this matchup has shown, in total and as a share of the minutes fought; every ending gets at least 200 simulated fights, so rare endings' % over holds steady; and when DK posts Round and Method betting, every ending's chance comes straight from those prices (header shows DK rounds). The ENDING REPORT CARD above shows how each ending's numbers did on past fights. 625: the decision-win row's SS and TD are pulled toward this fight's decision history (his decision wins and what this opponent gave up in his decision losses, newer fights counting more), shrunk toward the lines when there are few such fights; the 📜 DECISION HISTORY strip lists them. On 384 past fights that cut decision-win FP misses from 16.4 to 14.6 a fight and read better on both halves; pulling the decision-loss row the same way read worse, so it is shown, not used. Display only: nothing here moves a pick.</div>
+    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). 621: each ending is now a spread, not one number. The % in the last column is how often fights that end that way clear the line once pace, the minute inside the round and the counts swing, so a slow decision win can sit under the line and a busy decision loss over it (on PrizePicks most of all, where SS carry the score). On ${FPX_SPREAD_RECORD.n} past FP lines: wins went under ${FPX_SPREAD_RECORD.winUnder} (decision wins ${FPX_SPREAD_RECORD.decWinUnder}), losses went over ${FPX_SPREAD_RECORD.lossOver} (PrizePicks ${FPX_SPREAD_RECORD.ppLossOver}), and the spread matched those within a few points. Finishing wins now score at a burst pace above the line pace, which tightened the whole-line read on both halves of the backtest. 622/623: control comes from the matchup, not the CTRL line: his own control per minute in past fights, scaled by how much control this opponent has given up per minute against the league's 12 seconds. On the same 610 lines that beat the CTRL line on both halves of the backtest (pick'em CTRL lines run high), while blending his SS or TD history into those lines, or using his own win-vs-loss split, did not. 624: a finishing win runs hot only in the round it ends, so a round 3 knockout no longer outscores a decision; control is capped by the most this matchup has shown, in total and as a share of the minutes fought; every ending gets at least 200 simulated fights, so rare endings' % over holds steady; and when DK posts Round and Method betting, every ending's chance comes straight from those prices (header shows DK rounds). The ENDING REPORT CARD above shows how each ending's numbers did on past fights. 625: the decision-win row's SS and TD are pulled toward this fight's decision history (his decision wins and what this opponent gave up in his decision losses, newer fights counting more), shrunk toward the lines when there are few such fights; the 📜 DECISION HISTORY strip lists them. On 384 past fights that cut decision-win FP misses from 16.4 to 14.6 a fight and read better on both halves; pulling the decision-loss row the same way read worse, so it is shown, not used. 626: with no DK round markets the fight length leans on DK's distance price or the pick'em fight-time line (header shows length: ...), which took the side it favours from 51% to 55% right on 610 past lines; with no DK method prices a finisher owns more of the finishes; a decision win's % over also weighs how often this fight's full-length decision wins cleared that exact line; and each ending's FP is coloured by its % over at that book (40-60% stays plain as a coin flip). Display only: nothing here moves a pick.</div>
   </div>`;
 }
 function fpTargetsOnCard(fighters) {
