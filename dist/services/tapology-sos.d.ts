@@ -1,5 +1,8 @@
 export declare const SOS_KEY = "tapology_sos_v1";
 export declare const SOS_LIST_URL = "https://www.tapology.com/fightcenter?group=ufc&schedule=upcoming";
+/** One division's rankings; its page links to the others. Each list runs deep (60+ names). */
+export declare const SOS_RANKINGS_URL = "https://www.tapology.com/rankings/ufc/ultimate-fighting-championship-mens-featherweight-145-pounds";
+export declare const SOS_MAX_RANKINGS = 16;
 /** Once a day is plenty: the score only moves when someone fights. */
 export declare const SOS_REFRESH_MS: number;
 export declare const SOS_MAX_PROFILES = 30;
@@ -63,6 +66,8 @@ export interface SosPageRead {
         href: string;
         text: string;
     }>;
+    /** Other UFC division rankings pages this page links to. */
+    rankings: string[];
     links: Array<{
         href: string;
         name: string;

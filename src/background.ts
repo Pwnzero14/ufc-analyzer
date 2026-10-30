@@ -18,7 +18,7 @@ import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_D
 import type { BdLink, BdStatus, BdStatuses, BdCard, BdMeta, BdNotes, BdLeanStore } from './services/breakdowns.js';
 import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans } from './services/breakdowns.js';
 import { TAPE_KEY, TAPE_URL, TAPE_REFRESH_MS, parseTapeIndex, isTapeCard } from './services/tape-index.js';
-import { SOS_KEY, SOS_LIST_URL, SOS_REFRESH_MS, SOS_MAX_PROFILES, isSosStore, sosCardKey, sosSameName, sosPickEvent, readTapologySos } from './services/tapology-sos.js';
+import { SOS_KEY, SOS_LIST_URL, SOS_RANKINGS_URL, SOS_MAX_RANKINGS, SOS_REFRESH_MS, SOS_MAX_PROFILES, isSosStore, sosCardKey, sosSameName, sosPickEvent, readTapologySos } from './services/tapology-sos.js';
 import type { SosFighter, SosPageRead, SosStore } from './services/tapology-sos.js';
 import type { LwEvent } from './services/line-watch.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
@@ -6661,8 +6661,9 @@ chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: st
 });
 
 // ── GLOW-UP 631 · STRENGTH OF SCHEDULE (tapology.com) ───────────────────────
-// Once a day per card (services/tapology-sos.ts): Tapology's UFC schedule, the
-// card's event page, then the profile of anyone the event page didn't score.
+// Once a day per card (services/tapology-sos.ts): every UFC division's rankings
+// page (they run deep, so this covers nearly everyone), then for anyone on the
+// card still missing, the card's event page and his profile.
 // Tapology turns plain requests away with a Cloudflare check, so this reads the
 // pages in one quiet background tab. Kept under SOS_KEY for the analyzer and phone.
 const SOS_ALARM = 'tapology_sos';
@@ -6700,9 +6701,25 @@ async function refreshTapologySos(why: string, force = false): Promise<boolean> 
     const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
     tabId = tab.id ?? null;
     if (tabId == null) return false;
-    const list = await readSosTab(tabId, SOS_LIST_URL, 30000);
-    diag.push(`list: ${list ? `${list.ready ? 'ok' : 'blocked'} "${list.title}", ${list.events.length} events` : 'no read'}`);
+    // Every division's rankings, starting from one and following its links to the rest.
+    const queue = [SOS_RANKINGS_URL];
+    const seen = new Set<string>();
+    while (queue.length && seen.size < SOS_MAX_RANKINGS) {
+      const url = queue.shift()!;
+      if (seen.has(url)) continue;
+      seen.add(url);
+      const page = await readSosTab(tabId, url, 30000);
+      diag.push(`rankings ${url.split('/').pop()}: ${page ? `${page.ready ? 'ok' : 'blocked'}, ${page.links.length} fighters, ${page.found.length} scored` : 'no read'}`);
+      if (page?.sample && seen.size === 1) diag.push(`rankings sample: ${page.sample}`);
+      keep(page, 'list');
+      if (!page?.ready) break;
+      for (const r of page.rankings) if (!seen.has(r) && !queue.includes(r)) queue.push(r);
+    }
     const names = (card.fighters as Array<{ f1: string; f2: string }>).flatMap((b) => [b.f1, b.f2]).filter(Boolean);
+    const scored = (n: string): boolean => [...got.values()].some((g) => sosSameName(g.name, n));
+    const missing = names.filter((n) => !scored(n));
+    const list = missing.length ? await readSosTab(tabId, SOS_LIST_URL, 30000) : null;
+    diag.push(`list: ${list ? `${list.ready ? 'ok' : 'blocked'} "${list.title}", ${list.events.length} events` : 'no read'}`);
     const ev = list?.ready ? sosPickEvent(list.events, card as { event: string; fighters: Array<{ f1: string; f2: string }> }) : null;
     let links: Array<{ href: string; name: string }> = [];
     if (ev) {
@@ -6711,9 +6728,8 @@ async function refreshTapologySos(why: string, force = false): Promise<boolean> 
       if (page?.sample) diag.push(`event sample: ${page.sample}`);
       keep(page, 'event');
       links = page?.links || [];
-    } else diag.push(`event: none matched "${card.event}"`);
-    // Anyone on the card the event page didn't score: his profile.
-    const scored = (n: string): boolean => [...got.values()].some((g) => sosSameName(g.name, n));
+    } else if (missing.length) diag.push(`event: none matched "${card.event}"`);
+    // Anyone on the card still unscored: his profile.
     let visits = 0;
     for (const n of names) {
       if (scored(n) || visits >= SOS_MAX_PROFILES) continue;

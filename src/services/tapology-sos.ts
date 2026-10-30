@@ -1,11 +1,12 @@
 // ── GLOW-UP 631 · STRENGTH OF SCHEDULE (tapology.com) ───────────────────────
 // Tapology scores every UFC fighter's last six UFC opponents on a 1-99 scale
 // (each opponent gets a 1-10 tier; the six are summed and adjusted) and shows
-// it on fighter profiles, event pages and ranking lists. There is no API, and
-// tapology.com sits behind a Cloudflare check that turns away plain requests,
-// so the laptop's background opens the card's Tapology event page in a quiet
-// background tab (a real browser passes the check), reads the numbers out of
-// the page, then visits the profile of anyone the event page didn't give.
+// it on fighter profiles, event pages and its UFC rankings, whose division
+// lists run deep enough to cover the roster. There is no API, and tapology.com
+// sits behind a Cloudflare check that turns away plain requests, so the
+// laptop's background reads every division's rankings page in a quiet
+// background tab (a real browser passes the check), then the card's event page
+// and profiles for anyone on the card the rankings didn't have.
 // It keeps them under SOS_KEY, which reaches the phone with the snapshot.
 //
 // The page markup isn't documented, so the reader is deliberately tolerant and
@@ -16,6 +17,9 @@
 
 export const SOS_KEY = 'tapology_sos_v1';
 export const SOS_LIST_URL = 'https://www.tapology.com/fightcenter?group=ufc&schedule=upcoming';
+/** One division's rankings; its page links to the others. Each list runs deep (60+ names). */
+export const SOS_RANKINGS_URL = 'https://www.tapology.com/rankings/ufc/ultimate-fighting-championship-mens-featherweight-145-pounds';
+export const SOS_MAX_RANKINGS = 16;
 /** Once a day is plenty: the score only moves when someone fights. */
 export const SOS_REFRESH_MS = 20 * 3_600_000;
 export const SOS_MAX_PROFILES = 30;
@@ -94,6 +98,8 @@ export interface SosPageRead {
   ready: boolean;
   label: boolean;
   events: Array<{ href: string; text: string }>;
+  /** Other UFC division rankings pages this page links to. */
+  rankings: string[];
   links: Array<{ href: string; name: string }>;
   found: Array<{ href: string; name: string; sos: number }>;
   sample?: string;
@@ -109,13 +115,16 @@ export function readTapologySos(): SosPageRead {
   const clean = (s: string): string => s.replace(/["“”][^"“”]*["“”]/g, ' ').replace(/\s+/g, ' ').trim();
   const body = document.body;
   const ready = !!body && !/just a moment|attention required/i.test(document.title) && !!document.querySelector('a[href*="/fightcenter/"]');
-  const out: SosPageRead = { title: document.title, url: location.href, ready, label: false, events: [], links: [], found: [] };
+  const out: SosPageRead = { title: document.title, url: location.href, ready, label: false, events: [], rankings: [], links: [], found: [] };
   if (!ready) return out;
 
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href*="/fightcenter/events/"]'))) {
     const text = clean(a.textContent || '');
     if (text) out.events.push({ href: a.href.split(/[?#]/)[0], text: text.slice(0, 160) });
   }
+  const here = location.href.split(/[?#]/)[0];
+  out.rankings = [...new Set(Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href*="/rankings/ufc/"]'))
+    .map((a) => a.href.split(/[?#]/)[0]).filter((h) => /\/rankings\/ufc\/[^/]+\/?$/.test(h) && h !== here))];
   const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href*="/fightcenter/fighters/"]'))
     .filter((a) => FIGHTER.test(a.href.split(/[?#]/)[0]) && clean(a.textContent || '').length > 2);
   const nameOf = new Map<string, string>();
@@ -149,6 +158,7 @@ export function readTapologySos(): SosPageRead {
   }
 
   const onProfile = FIGHTER.test(location.pathname);
+  const onRankings = /\/rankings\//.test(location.pathname);
   const pageName = clean((document.querySelector('h1')?.textContent || '').split(/\|/)[0]);
   const vals = new Map<string, number | null>();
   const give = (href: string, sos: number): void => {
@@ -165,7 +175,10 @@ export function readTapologySos(): SosPageRead {
       cands = Array.from(box.querySelectorAll<HTMLAnchorElement>('a[href*="/fightcenter/fighters/"]')).filter((a) => FIGHTER.test(a.href.split(/[?#]/)[0]) && nameOf.has(a.href.split(/[?#]/)[0]));
     }
     const hrefs = [...new Set(cands.map((a) => a.href.split(/[?#]/)[0]))];
-    if (!hrefs.length || hrefs.length > 2) continue;
+    if (!hrefs.length) continue;
+    // A rankings row is one fighter (any other name in it is his next opponent): the first link is his.
+    if (onRankings) { give(hrefs[0], sos); continue; }
+    if (hrefs.length > 2) continue;
     if (hrefs.length === 1) { give(hrefs[0], sos); continue; }
     const [x, y] = center(el);
     const d = (a: HTMLAnchorElement): number => { const [ax, ay] = center(a); return Math.hypot(ax - x, ay - y); };
