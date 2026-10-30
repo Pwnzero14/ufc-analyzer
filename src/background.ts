@@ -2480,6 +2480,7 @@ async function autoBackupOnStartup(): Promise<void> {
     void refreshDKFighterPropsFromApi('startup');
     void refreshDKRoundStartFromApi('startup');
     void refreshDKDistanceFromApi('startup');
+    void refreshDKMethodOfVictoryFromApi('startup');
     void refreshDKTimeOfFinishFromApi('startup');
     // DK bet-handle fetch is manual-only (Auto-Fetch button) to avoid tab spam
 
@@ -4372,6 +4373,54 @@ async function refreshDKTimeOfFinishFromApi(reason: string): Promise<number> {
   }
 }
 
+// GLOW-UP 623 — DK "Method of Victory" (category 726 / subcategory 18911): three
+// markets per fight named "KO/TKO/DQ", "Submission" and "Decision", each with one
+// selection per fighter. Stored as { [normName]: { ko, sub, dec } } in AMERICAN odds,
+// so the fantasy predictor can take who wins and how straight from the market.
+const DK_MOV_URL =
+  'https://sportsbook-nash.draftkings.com/api/sportscontent/dkusoh/v1/leagues/9034/categories/726/subcategories/18911';
+
+async function refreshDKMethodOfVictoryFromApi(reason: string): Promise<number> {
+  try {
+    const res = await fetch(DK_MOV_URL, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
+    if (!res.ok) { console.warn(`[UFC Odds] DK method of victory HTTP ${res.status} (${reason})`); return 0; }
+    const data: any = await res.json();
+    const markets = Array.isArray(data?.markets) ? data.markets : [];
+    const selections = Array.isArray(data?.selections) ? data.selections : [];
+    if (!markets.length || !selections.length) { console.warn(`[UFC Odds] DK method of victory empty payload (${reason})`); return 0; }
+    const methodOf: Record<string, 'ko' | 'sub' | 'dec'> = {};
+    for (const m of markets) {
+      const nm = String(m?.name || m?.marketType?.name || '').trim().toLowerCase();
+      const k = /^ko/.test(nm) ? 'ko' : /^sub/.test(nm) ? 'sub' : /^dec/.test(nm) ? 'dec' : null;
+      if (k && m?.id != null) methodOf[String(m.id)] = k;
+    }
+    const out: Record<string, { ko: number | null; sub: number | null; dec: number | null }> = {};
+    for (const sel of selections) {
+      const k = methodOf[String(sel?.marketId || '')];
+      if (!k) continue;
+      const who = normalizeOddsName(sel?.participants?.[0]?.name ?? sel?.label);
+      if (!who) continue;
+      const raw = String(sel?.displayOdds?.american ?? '').trim();
+      const neg = raw.charCodeAt(0) === 0x2212 || raw.charCodeAt(0) === 0x2d;
+      const digits = raw.replace(/[^0-9]/g, '');
+      const american = digits ? (neg ? -parseInt(digits, 10) : parseInt(digits, 10)) : NaN;
+      if (!Number.isFinite(american)) continue;
+      (out[who] ??= { ko: null, sub: null, dec: null })[k] = american;
+    }
+    const n = Object.keys(out).length;
+    if (n >= 2) {
+      await chrome.storage.local.set({ fight_mov_dk_v1: out });
+      console.log(`[UFC Odds] DK method of victory: ${n} fighters (${reason})`);
+      return n;
+    }
+    console.warn(`[UFC Odds] DK method of victory parsed ${n} fighters — structure changed? (${reason})`);
+    return 0;
+  } catch (e) {
+    console.warn(`[UFC Odds] DK method of victory fetch failed (${reason}):`, e);
+    return 0;
+  }
+}
+
 // DK "Fight to Go the Distance" market (category 556 / subcategory 17644 — stable
 // market-type IDs, event-agnostic). Yes = decision (goes the distance), No = finish.
 // De-vigging Yes gives P(decision), which lets the FT prior price lines in the FINAL
@@ -5242,6 +5291,7 @@ async function autoScrapeAllPlatforms(): Promise<any> {
     await refreshDKFighterPropsFromApi('auto-scrape');
     await refreshDKRoundStartFromApi('auto-scrape');
     await refreshDKDistanceFromApi('auto-scrape');
+    await refreshDKMethodOfVictoryFromApi('auto-scrape');
     await refreshDKTimeOfFinishFromApi('auto-scrape');
     // DK bet-handle fetch is manual-only (Auto-Fetch button) to avoid tab spam
     // GLOW-UP 611: every book is fresh now, so compare with the last fetch.

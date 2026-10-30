@@ -66,6 +66,8 @@ export type FpxResult = {
     ud: FpxSummary;
     pp: FpxSummary;
     pQuickR1: number;
+    /** True when who wins and how came from DK's Method of Victory. */
+    mov: boolean;
     /** Median of 4,000 simulated fights at the line paces, per posted FP book. */
     sims: Array<FpxSim>;
 };
@@ -119,6 +121,7 @@ export type FpxTune = {
         ctrl: number;
     };
     ctrlMatch?: number;
+    ctrlCapSec?: number | null;
 };
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -129,6 +132,16 @@ export declare function scenarioStats(pace: FpxPace, t: number, won: boolean, me
 export declare function scenarioFp(s: FpxStats, won: boolean, method: string, round: number, t: number): {
     ud: number;
     pp: number;
+};
+/** 623 — DK's Method of Victory, de-vigged: his KO / SUB / decision wins and
+ *  his opponent's (= his losses). The sharpest read of who finishes how. */
+export type FpxMov = {
+    winKo: number;
+    winSub: number;
+    winDec: number;
+    lossKo: number;
+    lossSub: number;
+    lossDec: number;
 };
 export declare function predictFantasy(opts: {
     d: LenDist;
@@ -144,6 +157,7 @@ export declare function predictFantasy(opts: {
     seed: number;
     tune?: FpxTune;
     n?: number;
+    mov?: FpxMov | null;
 }): FpxResult;
 /** How much wider than his SS pace spread a fight's output runs (621 backtest). */
 export declare const FPX_CV_MUL = 1;
@@ -153,6 +167,17 @@ export declare const FPX_HIST_W: {
     td: number;
     ctrl: number;
 };
+/** 623b — the most control one fight can realistically hold: the larger of his
+ *  own best control fight and the most this opponent has ever given up, times
+ *  `mul`. Null without 3+ fights on both sides. */
+export declare function ctrlCapSec(own: Array<{
+    ctrlSecs?: number | null;
+}> | null | undefined, oppHist: Array<{
+    oppStats?: {
+        ctrlSecs?: number | null;
+    } | null;
+}> | null | undefined, mul?: number): number | null;
+export declare const FPX_CTRL_CAP_MUL = 1;
 /** Average control seconds per fight minute across the cached roster. */
 export declare const FPX_LEAGUE_CTRL = 12;
 /** 622 — his control pace against this opponent: his own control seconds per

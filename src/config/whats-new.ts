@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '623', date: '2026-10-30', title: 'Fantasy predictor: endings from DK\'s method of victory, realistic control',
+    text: 'The laptop now pulls DraftKings\' Method of Victory prices (each fighter by KO/TKO, submission or decision), and the 🧮 FANTASY LINE PREDICTOR takes who wins and how straight from them when DK has the fight, instead of his record. The top line says · DK method when it does. MOST LIKELY WIN and MOST LIKELY LOSS now pick the likeliest METHOD across every round (with its likeliest round), so a fight DK prices at -400 to finish no longer shows a decision as the most likely ending just because the finishes are spread over five rounds. Hover either card for the full split. Control in any one ending is also capped at what has actually happened: the most control he has ever had in a fight, or the most this opponent has ever given up, whichever is higher. So a 15-minute decision can no longer show 13 minutes of control for a fighter whose best is 5 against an opponent who has never given up more than 7. Display only.',
+    where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR',
+  },
+  {
     id: '622', date: '2026-10-30', title: 'Fantasy predictor: control from the matchup',
     text: 'The 🧮 FANTASY LINE PREDICTOR no longer takes control time from the CTRL line. It uses the fighter\'s own control per minute in his past fights, scaled by how much control this opponent has given up per minute (a fighter who gets held down a lot gives more, a fighter who never does gives less). The top line shows it, for example CTRL matchup 1.4 min/round (line 3.5). On 610 past FP lines this beat the CTRL line on both halves of the backtest, partly because pick\'em CTRL lines run high. Blending his SS or TD history into those lines, or using his own win-vs-loss split, was tested too and did not help, so SS and TD still come from their lines. Display only.',
     where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR',

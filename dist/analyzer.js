@@ -20,7 +20,7 @@ import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
-import { ctrlMatchPace, predictFantasy, scenarioStats, scenarioFp, fpNeeds } from './analyzer/fantasy-predictor.js';
+import { ctrlCapSec, ctrlMatchPace, predictFantasy, scenarioStats, scenarioFp, fpNeeds } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
@@ -206,6 +206,8 @@ let dkTotalRoundsByName = {};
 // DK "Fight to Go the Distance" Yes/No by normalized fighter name (American odds).
 // De-vigged Yes = P(decision); lets the FT prior price final-round lines.
 let dkDistanceByName = {};
+// GLOW-UP 623 — DK Method of Victory, American odds per fighter.
+let dkMovByName = {};
 // DK "Time of Finish" 1-minute finish buckets by normalized fighter name:
 // [{ start: minutes-into-fight, odds: American }]. The actual finish-time shape,
 // preferred over the round ladder's uniform-within-round assumption.
@@ -7714,6 +7716,32 @@ function resolveTotalRoundsFromMap(name) {
     }
     return out.sort((a, b) => a.line - b.line);
 }
+// 623 — DK's six Method of Victory prices for a fight, de-vigged (draw left out),
+// seen from fighter `a`: his KO / SUB / decision wins and his opponent's.
+function resolveDkMov(a, b) {
+    const get = (n) => {
+        const k = n ? normalizeName(n) : null;
+        if (!k)
+            return null;
+        if (dkMovByName[k])
+            return dkMovByName[k];
+        for (const [x, v] of Object.entries(dkMovByName))
+            if (namesMatch(x, k))
+                return v;
+        return null;
+    };
+    const A = get(a), B = get(b);
+    if (!A || !B)
+        return null;
+    const ps = [A.ko, A.sub, A.dec, B.ko, B.sub, B.dec].map(o => americanToImplied(o));
+    if (ps.some(p => p == null))
+        return null;
+    const sum = ps.reduce((x, y) => x + y, 0);
+    if (!(sum > 0.9 && sum < 1.6))
+        return null;
+    const [winKo, winSub, winDec, lossKo, lossSub, lossDec] = ps.map(p => p / sum);
+    return { winKo, winSub, winDec, lossKo, lossSub, lossDec };
+}
 // De-vigged P(fight goes to DECISION) from DK's "Fight to Go the Distance" market.
 function resolveDistanceDecisionProb(name) {
     const normalized = normalizeName(name);
@@ -8412,7 +8440,8 @@ const _fpxMemo = new Map();
 function fpxModel(f, opp) {
     const lines = fpxLines(f);
     const posted0 = FPX_BOOKS.map(([book, platform, get, key]) => ({ book, platform, key, line: get(f) })).filter((x) => typeof x.line === 'number' && Number.isFinite(x.line) && x.line > 0);
-    const sig = JSON.stringify([lines, posted0.map(x => x.line), f.moneyline, opp?.moneyline, opp?.name, f.db?.history?.length]);
+    const mov = resolveDkMov(f.name, opp?.name);
+    const sig = JSON.stringify([lines, posted0.map(x => x.line), f.moneyline, opp?.moneyline, opp?.name, f.db?.history?.length, mov]);
     const hit = _fpxMemo.get(f.name);
     if (hit && hit.sig === sig && Date.now() - hit.at < 10 * 60000)
         return hit.v;
@@ -8421,7 +8450,7 @@ function fpxModel(f, opp) {
     if (m) {
         // Both scorings are always simulated, so a fair line shows before books post.
         const fpLines = [...posted0.map(x => ({ platform: x.platform, line: x.line })), { platform: 'underdog', line: 0 }, { platform: 'prizepicks', line: 0 }];
-        const res = predictFantasy({ d: m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace } });
+        const res = predictFantasy({ d: m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: ctrlCapSec(f.db?.history, opp?.db?.history) }, mov });
         const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver, sim: res.sims[i] }));
         res.sims = res.sims.slice(posted0.length);
         v = { m, lines, res, posted };
@@ -8458,14 +8487,25 @@ function buildFantasyPredictorHtml(f, opp) {
     const top = res.scenarios.reduce((a, s) => (s.p > a.p ? s : a), res.scenarios[0]);
     const mLab = (s) => (s.method === 'DEC' ? 'Decision' : `${s.method === 'SUB' ? 'SUB' : 'KO/TKO'} R${s.round}`);
     // The single most likely way he wins and loses, named with each book's score.
+    // The likeliest way he wins and loses by METHOD (KO/TKO, SUB, decision summed
+    // over the rounds), so five small finish rounds don't hide behind one decision.
     const likely = (won) => {
         const xs = res.scenarios.filter(s => s.won === won);
-        const b = xs.reduce((a, s) => (s.p > a.p ? s : a), xs[0]);
         const side = xs.reduce((a, s) => a + s.p, 0);
         const mainSim = udPost[0]?.sim ?? ppPost[0]?.sim ?? null;
-        const e = mainSim?.ends[b.key];
-        const odds = e && e.n ? `<i class="fpx-odd">${pct(e.pOver)} over ${udPost[0]?.book ?? 'PP'} ${mainSim.line}</i>` : '';
-        return `<button class="fpx-like ${won ? 'w' : 'l'}" type="button" data-fpx-load="${b.key}" title="The most likely of his ${won ? 'wins' : 'losses'}: ${pct(b.p)} of all fights, ${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}. Around ${Math.round(b.stats.ss)} SS, ${f1(b.stats.td)} TD, ${f1(b.stats.ctrlSec / 60)} min CTRL. Tap to load it into WHAT IF."><em>MOST LIKELY ${won ? 'WIN' : 'LOSS'}</em><b>${mLab(b)}</b><i>${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}</i><span>UD·P6 <strong class="fpx-fp${vs(b.fp.ud, udLine)}">${f1(b.fp.ud)}</strong></span><span>PP <strong class="fpx-fp${vs(b.fp.pp, ppLine)}">${f1(b.fp.pp)}</strong></span>${odds}</button>`;
+        const groups = ['KO/TKO', 'SUB', 'DEC'].map(mt => {
+            const g = xs.filter(s => s.method === mt), p = g.reduce((a, s) => a + s.p, 0);
+            const w = (f) => (p > 0 ? g.reduce((a, s) => a + s.p * f(s), 0) / p : 0);
+            const top = g.reduce((a, s) => (s.p > a.p ? s : a), g[0]);
+            const ov = mainSim ? w(s => mainSim.ends[s.key]?.pOver ?? 0) : null;
+            return { mt, p, top, ud: w(s => s.fp.ud), pp: w(s => s.fp.pp), ss: w(s => s.stats.ss), td: w(s => s.stats.td), ctrl: w(s => s.stats.ctrlSec / 60), ov };
+        }).filter(g => g.top);
+        const b = groups.reduce((a, g) => (g.p > a.p ? g : a), groups[0]);
+        const lab = b.mt === 'DEC' ? 'Decision' : `${b.mt}${groups.length && b.top.round ? ` · R${b.top.round} likeliest` : ''}`;
+        const src = res.mov ? "DK's method of victory prices" : 'his record and the moneyline';
+        const odds = b.ov != null ? `<i class="fpx-odd">${pct(b.ov)} over ${udPost[0]?.book ?? 'PP'} ${mainSim.line}</i>` : '';
+        const mix = groups.map(g => `${g.mt === 'DEC' ? 'decision' : g.mt} ${pct(side > 0 ? g.p / side : 0)}`).join(', ');
+        return `<button class="fpx-like ${won ? 'w' : 'l'}" type="button" data-fpx-load="${b.top.key}" title="How his ${won ? 'wins' : 'losses'} split, from ${src}: ${mix}. Averages over every round of this method: about ${Math.round(b.ss)} SS, ${f1(b.td)} TD, ${f1(b.ctrl)} min CTRL. Tap to load its likeliest round into WHAT IF."><em>MOST LIKELY ${won ? 'WIN' : 'LOSS'}</em><b>${lab}</b><i>${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}</i><span>UD·P6 <strong class="fpx-fp${vs(b.ud, udLine)}">${f1(b.ud)}</strong></span><span>PP <strong class="fpx-fp${vs(b.pp, ppLine)}">${f1(b.pp)}</strong></span>${odds}</button>`;
     };
     // 619c — what each ending needs to clear the main posted line (the UD/P6/Betr
     // line, else PrizePicks'), and both in the tooltip.
@@ -8496,7 +8536,7 @@ function buildFantasyPredictorHtml(f, opp) {
     const lineHint = (l) => (l != null ? `<i>line ${l}</i>` : '');
     const roundOpts = Array.from({ length: res.rounds }, (_, k) => `<option value="${k + 1}">R${k + 1}</option>`).join('');
     return `<div class="pe-panel fpx-panel" data-fpx="${JSON.stringify(st).replace(/"/g, '&quot;')}">
-    <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}</span></div>
+    <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}${res.mov ? ' · DK method' : ''}</span></div>
     <div class="fpx-cards">${card('UNDERDOG · PICK6 · BETR', 'ud', udPost)}${card('PRIZEPICKS', 'pp', ppPost)}</div>
     <div class="fpx-likes">${likely(true)}${likely(false)}</div>
     <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span><span title="Chance the ending clears the ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : 'posted'} FP line once the fight's swings are in, then what its average needs">% over · needs ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : ''}</span></div>${res.scenarios.map(row).join('')}</div>
@@ -8512,7 +8552,7 @@ function buildFantasyPredictorHtml(f, opp) {
       <label class="fpx-q" title="Underdog / Pick6 / Betr add 25 for a finish inside the first 60 seconds"><input type="checkbox" data-fpx-in="quick"> inside 60s</label>
       <span class="fpx-out" data-fpx-out></span>
     </div>
-    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). 621: each ending is now a spread, not one number. The % in the last column is how often fights that end that way clear the line once pace, the minute inside the round and the counts swing, so a slow decision win can sit under the line and a busy decision loss over it (on PrizePicks most of all, where SS carry the score). On ${FPX_SPREAD_RECORD.n} past FP lines: wins went under ${FPX_SPREAD_RECORD.winUnder} (decision wins ${FPX_SPREAD_RECORD.decWinUnder}), losses went over ${FPX_SPREAD_RECORD.lossOver} (PrizePicks ${FPX_SPREAD_RECORD.ppLossOver}), and the spread matched those within a few points. Finishing wins now score at a burst pace above the line pace, which tightened the whole-line read on both halves of the backtest. 622: control comes from the matchup, not the CTRL line: his own control per minute in past fights, scaled by how much control this opponent has given up per minute against the league's 12 seconds. On the same 610 lines that beat the CTRL line on both halves of the backtest (pick'em CTRL lines run high), while blending his SS or TD history into those lines, or using his own win-vs-loss split, did not. Display only: nothing here moves a pick.</div>
+    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). 621: each ending is now a spread, not one number. The % in the last column is how often fights that end that way clear the line once pace, the minute inside the round and the counts swing, so a slow decision win can sit under the line and a busy decision loss over it (on PrizePicks most of all, where SS carry the score). On ${FPX_SPREAD_RECORD.n} past FP lines: wins went under ${FPX_SPREAD_RECORD.winUnder} (decision wins ${FPX_SPREAD_RECORD.decWinUnder}), losses went over ${FPX_SPREAD_RECORD.lossOver} (PrizePicks ${FPX_SPREAD_RECORD.ppLossOver}), and the spread matched those within a few points. Finishing wins now score at a burst pace above the line pace, which tightened the whole-line read on both halves of the backtest. 622/623: control comes from the matchup, not the CTRL line: his own control per minute in past fights, scaled by how much control this opponent has given up per minute against the league's 12 seconds. On the same 610 lines that beat the CTRL line on both halves of the backtest (pick'em CTRL lines run high), while blending his SS or TD history into those lines, or using his own win-vs-loss split, did not. Display only: nothing here moves a pick.</div>
   </div>`;
 }
 function fpTargetsOnCard(fighters) {
@@ -40528,7 +40568,7 @@ async function loadData() {
             await loadLineHistory();
             await loadLineArchive();
             await loadConfidenceMemoryEngine();
-            const result = await storageGet([...STORAGE_LINE_KEYS, STORAGE_ODDS_KEY, STORAGE_BETR_MANUAL_KEY, 'fighter_countries_dk_v1', 'fight_trueprob_dk_v1', 'fight_bethandle_dk_v1', 'fight_round_start_dk_v1', 'fight_distance_dk_v1', 'fight_time_of_finish_dk_v1', 'fight_total_rounds_dk_v1', 'fight_total_rounds_bol_v1']);
+            const result = await storageGet([...STORAGE_LINE_KEYS, STORAGE_ODDS_KEY, STORAGE_BETR_MANUAL_KEY, 'fighter_countries_dk_v1', 'fight_trueprob_dk_v1', 'fight_bethandle_dk_v1', 'fight_round_start_dk_v1', 'fight_distance_dk_v1', 'fight_mov_dk_v1', 'fight_time_of_finish_dk_v1', 'fight_total_rounds_dk_v1', 'fight_total_rounds_bol_v1']);
             // Signature from the RAW storage values (before the betr manual-override
             // mutation below), so the periodic heartbeat — which reads raw storage —
             // compares apples to apples.
@@ -40585,6 +40625,15 @@ async function loadData() {
                     const nn = normalizeName(name);
                     if (nn && pair && typeof pair === 'object')
                         dkDistanceByName[nn] = pair;
+                }
+            }
+            dkMovByName = {};
+            const rawMov = result['fight_mov_dk_v1'];
+            if (rawMov && typeof rawMov === 'object') {
+                for (const [name, m] of Object.entries(rawMov)) {
+                    const nn = normalizeName(name);
+                    if (nn && m && typeof m === 'object')
+                        dkMovByName[nn] = m;
                 }
             }
             dkTimeOfFinishByName = {};
