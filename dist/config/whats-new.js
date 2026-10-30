@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '561', date: '2026-10-29', title: 'Fan intel on every fighter',
+        text: 'Fighter rows now carry the weekly study loop\'s read. A gold arc chip (↗ RISING, ▲ PEAK, → PLATEAU, ↘ FADING) gives Claude\'s read of where the fighter\'s career is heading, and blue tags come from the fighter encyclopedia (WRESTLER, KO POWER, SUB THREAT, CHIN?, GOES LONG, ENDS EARLY, 5R record, NEVER FINISHED, 3-SKID). A gold ⚑ CHECK chip means a playbook check disagrees with one of the fighter\'s leans. The leans don\'t change, and each check grades itself in the Archive\'s Challengers, including a new one for TD overs that run into a playbook check. Hover any chip to see why it\'s there. The study loop updates these every Thursday.',
+        where: 'Open a fight › chips under the fighter\'s name',
+    },
+    {
         id: '617', date: '2026-10-27', title: 'Picks the model and your breakdowns agree on',
         text: 'Best Picks has a 🎙 BACKED chip: tap it to see only the picks two or more of your breakdowns lean the same way on, with none going the other way. Those rows also carry a gold 🎙 ✓ 2/3 mark (a single breakdown agreeing keeps the green ✓). Parlay Lab gets the same 🎙 BACKED chip, a 🎙 beside each backed leg, and one more suggested slip, 🎙 MODEL + BREAKDOWNS, built only from legs where the model and the breakdowns agree (when one of the top three already is, it gets the 🎙 BACKED tag instead). The chips\' tooltips show how breakdown leans the model agreed with have done so far. Display only: nothing here moves a pick.',
         where: 'Best Picks › SHOW › 🎙 BACKED · Parlay Lab › 🎙 BACKED and the suggested slips',

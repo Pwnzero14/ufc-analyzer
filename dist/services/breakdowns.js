@@ -106,7 +106,22 @@ export function bdRemoveLink(raw, cardKey, id) {
         delete all[cardKey];
     return all;
 }
-/** Links still waiting for a transcript: never tried, or failed a while ago with tries left. */
+/** When he last asked for this link to be read: added, or asked again (618). */
+export const bdAskedAt = (link) => Math.max(Number(link.at) || 0, Number(link.again) || 0);
+/** 618: a link he asked for again after its last try starts over with a full set of tries. */
+export function bdAskedAgain(link, st) {
+    return !!st && st.state !== 'saved' && bdAskedAt(link) > (Number(st.at) || 0);
+}
+/** 618: asks for another try at a link that's already on the card (RETRY on the phone, or pasting it again). */
+export function bdAskAgain(raw, cardKey, id, now) {
+    const all = raw && typeof raw === 'object' ? { ...raw } : {};
+    const card = all[cardKey];
+    if (!card || !card[id])
+        return null;
+    all[cardKey] = { ...card, [id]: { ...card[id], again: now } };
+    return all;
+}
+/** Links still waiting for a transcript: never tried, asked for again since the last try (618), or failed a while ago with tries left. */
 export function bdPending(links, status, now, cards) {
     const st = (status && typeof status === 'object' ? status : {});
     const out = [];
@@ -123,6 +138,10 @@ export function bdPending(links, status, now, cards) {
             }
             if (s.state === 'saved')
                 continue;
+            if (bdAskedAgain(link, s)) {
+                out.push({ card, link });
+                continue;
+            }
             // A capture cut off by a reload is left 'working'; after the retry wait it counts as failed.
             if (s.tries >= BD_MAX_TRIES || now - s.at < BD_RETRY_MS)
                 continue;

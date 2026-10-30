@@ -3,7 +3,7 @@ import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, fold
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns } from './services/cloud-sync.js';
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
 import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans } from './services/breakdowns.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
@@ -6600,7 +6600,9 @@ async function bdSetStatus(id, patch) {
 }
 async function bdCapture(cardKey, link, card) {
     const prev = ((await chrome.storage.local.get([BD_STATUS_KEY]))[BD_STATUS_KEY] || {});
-    const tries = (prev[link.id]?.state === 'saved' ? 0 : prev[link.id]?.tries || 0) + 1;
+    // 618: a link asked for again (re-added, or RETRY on the phone) starts its tries over.
+    const p0 = prev[link.id];
+    const tries = (!p0 || p0.state === 'saved' || bdAskedAgain(link, p0) ? 0 : p0.tries || 0) + 1;
     await bdSetStatus(link.id, { state: 'working', tries, err: undefined });
     let tabId;
     try {

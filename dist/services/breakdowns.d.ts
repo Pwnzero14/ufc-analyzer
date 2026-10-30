@@ -25,12 +25,14 @@ export declare function bdCardOf(raw: unknown): BdCard | null;
 export type BdStat = 'fp' | 'ss' | 'ss_r1' | 'td' | 'ft' | 'ctrl' | 'kd';
 export declare const BD_STATS: BdStat[];
 export declare const BD_STAT_LABEL: Record<BdStat, string>;
+/** `again` (GLOW-UP 618): when he last asked for another try (RETRY, or adding the link again). */
 export interface BdLink {
     id: string;
     url: string;
     at: number;
     by: 'laptop' | 'phone' | 'notes';
     event?: string;
+    again?: number;
 }
 /** cardKey → videoId → link */
 export type BdLinks = Record<string, Record<string, BdLink>>;
@@ -110,7 +112,13 @@ export declare function bdLinksFor(raw: unknown, cardKey: string): BdLink[];
 /** Adds a link to the card (a no-op when it's already there). */
 export declare function bdAddLink(raw: unknown, cardKey: string, link: BdLink): BdLinks;
 export declare function bdRemoveLink(raw: unknown, cardKey: string, id: string): BdLinks;
-/** Links still waiting for a transcript: never tried, or failed a while ago with tries left. */
+/** When he last asked for this link to be read: added, or asked again (618). */
+export declare const bdAskedAt: (link: BdLink) => number;
+/** 618: a link he asked for again after its last try starts over with a full set of tries. */
+export declare function bdAskedAgain(link: BdLink, st: BdStatus | undefined): boolean;
+/** 618: asks for another try at a link that's already on the card (RETRY on the phone, or pasting it again). */
+export declare function bdAskAgain(raw: unknown, cardKey: string, id: string, now: number): BdLinks | null;
+/** Links still waiting for a transcript: never tried, asked for again since the last try (618), or failed a while ago with tries left. */
 export declare function bdPending(links: unknown, status: unknown, now: number, cards?: string[]): Array<{
     card: string;
     link: BdLink;

@@ -4,7 +4,7 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord } from './services/breakdowns.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
@@ -19,6 +19,7 @@ import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews,
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
+import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
@@ -22406,7 +22407,66 @@ const SHADOW_CHALLENGERS = [
             const leg = shadowLeanLeg(f, 'ss');
             return leg ? [{ stat: 'ss', ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
         } },
+    // 561. Round thirteen's TD checks. Each one sided with the model's TD unders 88-100%
+    // of the time on 6 cards, and its TD overs against a check went 0 of 2 fighters.
+    { id: 'td-check-under', tag: 'TD', title: 'TD overs against a playbook check → under',
+        what: 'A TD over is called under when the opponent stops 80%+ of takedowns, the line is 0.5, the fighter won by KO last time, or is back from a year out',
+        built: 79, builtNote: 'the model\'s TD unders hit 19 of 22 and its overs 4 of 10 over 6 cards; overs against one of these checks went 0 of 2',
+        calls: (f, opp) => {
+            const l = leanForStat(f, 'td');
+            if (!l || shadowSide(l) !== 'over')
+                return [];
+            const leg = shadowLeanLeg(f, 'td');
+            if (!leg || !tdUnderChecks(f, opp, leg.line).length)
+                return [];
+            return [{ stat: 'td', ...leg, side: 'under', live: 'over', conf: l.conf || 0 }];
+        } },
 ];
+/** 561 · Round thirteen's TD under checks that apply to a fighter at a line. */
+function tdUnderChecks(f, opp, line) {
+    const out = [];
+    const tdd = Number(opp?.db?.tdDef);
+    if (tdd >= 80)
+        out.push(`opponent stops ${Math.round(tdd)}% of takedowns`);
+    if (Math.abs(line - 0.5) < 1e-9)
+        out.push('the line is 0.5 (overs at 0.5 hit 25%)');
+    const last = f.db?.history?.[0];
+    if (last && String(last.result).toLowerCase() === 'win' && /KO|TKO/i.test(String(last.method || '')))
+        out.push('won by KO last time (TD over 20% after one)');
+    const c = comebackInfo(f.db?.history);
+    if (c && c.days >= 365)
+        out.push(`back from ${Math.round(c.days / 30.4)} months out`);
+    return out;
+}
+// ── 561 · PLAYBOOK CHECK CHIP ───────────────────────────────────────────────
+// The challengers built from the study loop's playbook checks, shown on the fighter
+// when one disagrees with a live lean, so the disagreement is seen while researching.
+// Display only: the lean keeps its side; each challenger grades itself in the Archive.
+const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under']);
+function playbookCheckChipHtml(f, opp) {
+    const lines = [];
+    for (const spec of SHADOW_CHALLENGERS) {
+        if (!PLAYBOOK_CHECK_IDS.has(spec.id))
+            continue;
+        let drafts = [];
+        try {
+            drafts = spec.calls(f, opp);
+        }
+        catch {
+            drafts = [];
+        }
+        for (const d of drafts) {
+            if (!d.live || d.live === d.side)
+                continue;
+            const why = spec.id === 'td-check-under' ? ` (${tdUnderChecks(f, opp, d.line).join('; ')})` : '';
+            lines.push(`${d.stat.toUpperCase()} ${d.line}: the lean says ${d.live.toUpperCase()}, the playbook says ${d.side.toUpperCase()}. ${spec.title}${why}. ${spec.builtNote}.`);
+        }
+    }
+    if (!lines.length)
+        return '';
+    const tip = `Playbook checks that disagree with the model here. These are Challengers, not picks: the lean keeps its side, and each check is graded in the Archive as cards settle.\n\n${lines.join('\n\n')}`;
+    return `<span class="style-matchup-chip fi-chip fi-check" title="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">⚑ ${lines.length > 1 ? `${lines.length} CHECKS` : 'CHECK'}</span>`;
+}
 async function persistShadowCalls(fighters) {
     try {
         const cardTs = upcomingEventTs;
@@ -36878,7 +36938,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${offForecastSlotHtml(f)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
           ${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
           ${lineWatchChipsHtml(f)}
@@ -45427,7 +45487,7 @@ function bdStatusLine(id) {
         return { cls: 'ok', text: `Transcript saved${bits.length ? ` · ${bits.join(' · ')}` : ''}`, retry: false };
     }
     const left = st.tries < BD_MAX_TRIES;
-    return { cls: 'bad', text: `${st.err || 'Couldn’t read it'}${left ? ' · tries again in a while' : ''}`, retry: !fnIsPhone() };
+    return { cls: 'bad', text: `${st.err || 'Couldn’t read it'}${left ? ' · tries again in a while' : ''}`, retry: true };
 }
 function bdFightHtml(f, srcNames) {
     const of = f.of ?? f.picks.length;
@@ -45504,6 +45564,18 @@ async function openBreakdowns(focus = '') {
     await loadBreakdowns();
     paintBreakdowns();
 }
+/** 618: another try at a link that couldn't be read. The phone asks through the link itself, which syncs to the laptop. */
+async function bdTryAgain(raw, cardKey, id) {
+    const next = bdAskAgain(raw, cardKey, id, Date.now());
+    if (!next)
+        return 'That video isn’t on this card anymore.';
+    await storageSet({ [BD_LINKS_KEY]: next });
+    if (!fnIsPhone())
+        void runtimeSendMessage({ type: 'BD_RUN' });
+    _bdSig = '';
+    await loadBreakdowns();
+    return fnIsPhone() ? 'Trying it again: the laptop reads it on its next sync, within a few minutes if it’s on.' : 'Trying it again now (about a minute).';
+}
 async function addBreakdownLink(input) {
     const id = youtubeId(input);
     if (!id)
@@ -45511,9 +45583,14 @@ async function addBreakdownLink(input) {
     const card = _bdCard;
     if (!card)
         return 'There’s no upcoming card to file it under yet.';
-    if (bdLinksFor(_bdLinks, card.key).some(l => l.id === id))
-        return 'That video is already on this card.';
     const raw = (await storageGet([BD_LINKS_KEY]))[BD_LINKS_KEY];
+    if (bdLinksFor(_bdLinks, card.key).some(l => l.id === id)) {
+        // 618: pasting a link that couldn't be read (say it had no captions yet) tries it again.
+        const st = _bdStatus[id];
+        if (!st || st.state !== 'failed')
+            return st?.state === 'saved' ? 'That video is already on this card.' : 'That video is already on this card, waiting to be read.';
+        return bdTryAgain(raw, card.key, id);
+    }
     await storageSet({ [BD_LINKS_KEY]: bdAddLink(raw, card.key, { id, url: bdWatchUrl(id), at: Date.now(), by: fnIsPhone() ? 'phone' : 'laptop', event: card.event }) });
     _bdSig = '';
     await loadBreakdowns();
@@ -45555,10 +45632,13 @@ function bindBreakdowns() {
             return;
         }
         const retry = t.closest('[data-bd-retry]')?.dataset['bdRetry'];
-        if (retry) {
+        if (retry && _bdCard) {
             if (msg)
                 msg.textContent = 'Trying it again…';
-            void runtimeSendMessage({ type: 'BD_RUN', retry });
+            const raw = (await storageGet([BD_LINKS_KEY]))[BD_LINKS_KEY];
+            const text = await bdTryAgain(raw, _bdCard.key, retry);
+            if (msg)
+                msg.textContent = text;
         }
     });
     // A 🎙 chip on a fighter card or a Best Picks row opens his fight's notes.
