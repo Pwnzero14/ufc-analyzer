@@ -42,14 +42,20 @@ export function impliedTotal(kind, l) {
 /** Paces from the posted lines (count ÷ the markets' expected minutes); the
  *  engine's own pace stands in for a stat with no line. Non-sig strikes follow
  *  the SS line's scale. */
-export function linePace(d, r, lines) {
+export function linePace(d, r, lines, tune = {}) {
     const E = Math.max(1, expectedMinutes(d));
-    const ss = lines.ss ? impliedTotal('ss', lines.ss) / E : r.ss.perMin;
+    // 622: a line's pace blended (geometric) with his own matchup pace (his
+    // history against what this opponent has given up), weight `w` on the history.
+    const W = tune.histW ?? FPX_HIST_W;
+    const mix = (fromLine, own, w) => (w > 0 && own > 0 && fromLine > 0 ? Math.exp((1 - w) * Math.log(fromLine) + w * Math.log(own)) : fromLine);
+    const ctrlOwn = tune.ctrlMatch ?? r.ctrlSecPerMin;
+    const ss = lines.ss ? mix(impliedTotal('ss', lines.ss) / E, r.ss.perMin, W.ss) : r.ss.perMin;
     const k = r.ss.perMin > 0 ? ss / r.ss.perMin : 1;
-    const td = lines.td ? impliedTotal('td', lines.td) / E : r.td.perMin;
-    const ctrlSec = lines.ctrl ? (impliedTotal('ctrl', lines.ctrl) * 60) / E : r.ctrlSecPerMin;
+    const td = lines.td ? mix(impliedTotal('td', lines.td) / E, r.td.perMin, W.td) : r.td.perMin;
+    const ctrlSec = lines.ctrl ? mix((impliedTotal('ctrl', lines.ctrl) * 60) / E, ctrlOwn, W.ctrl) : ctrlOwn;
+    const ctrlTag = W.ctrl >= 1 ? `matchup ${(ctrlOwn / 60 * 5).toFixed(1)} min/round${lines.ctrl ? ` (line ${lines.ctrl.line})` : ''}` : null;
     const tag = (l) => (l ? `${l.book} ${l.line}${l.pOver != null ? ` (${Math.round(l.pOver * 100)}% over)` : ''}` : 'engine pace');
-    return { ss, nonSig: r.nonSigPerMin * Math.max(0.5, Math.min(2, k)), td, ctrlSec, kd: r.kd.perMin, sub: r.subPerMin, src: { ss: tag(lines.ss), td: tag(lines.td), ctrl: tag(lines.ctrl) } };
+    return { ss, nonSig: r.nonSigPerMin * Math.max(0.5, Math.min(2, k)), td, ctrlSec, kd: r.kd.perMin, sub: r.subPerMin, src: { ss: tag(lines.ss), td: tag(lines.td), ctrl: ctrlTag ?? tag(lines.ctrl) } };
 }
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -80,7 +86,7 @@ export function predictFantasy(opts) {
     const { d, r, pWin, koShare, oppKoShare } = opts;
     const tune = opts.tune ?? {};
     const rounds = Math.max(1, Math.round(d.maxMin / 5));
-    const pace = linePace(d, r, opts.lines);
+    const pace = linePace(d, r, opts.lines, tune);
     // Finish mass and its mean minute, per round; the decision at full length.
     const mass = new Array(rounds).fill(0), tSum = new Array(rounds).fill(0);
     const ptsOf = Array.from({ length: rounds }, () => []);
@@ -143,6 +149,21 @@ export function predictFantasy(opts) {
 }
 /** How much wider than his SS pace spread a fight's output runs (621 backtest). */
 export const FPX_CV_MUL = 1;
+/** 622: weight on his own matchup pace when a line exists (0 = line only). */
+export const FPX_HIST_W = { ss: 0, td: 0, ctrl: 1 };
+/** Average control seconds per fight minute across the cached roster. */
+export const FPX_LEAGUE_CTRL = 12;
+/** 622 — his control pace against this opponent: his own control seconds per
+ *  minute, scaled by how much control this opponent has given up per minute
+ *  (shrunk with 15 minutes of league average), against the league average. */
+export function ctrlMatchPace(ownPerMin, oppHist) {
+    if (!oppHist || !oppHist.length)
+        return { pace: ownPerMin, allowed: null };
+    const m = oppHist.reduce((a, f) => a + (Number(f.timeSecs) || 0) / 60, 0);
+    const c = oppHist.reduce((a, f) => a + (Number(f.oppStats?.ctrlSecs) || 0), 0);
+    const allowed = (c + FPX_LEAGUE_CTRL * 15) / (m + 15);
+    return { pace: ownPerMin * (allowed / FPX_LEAGUE_CTRL), allowed };
+}
 /** Stat multiplier on finishing wins (621 backtest). */
 export const FPX_FIN_BOOST = 1.6;
 function mulberry(seed) {
