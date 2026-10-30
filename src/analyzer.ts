@@ -44870,10 +44870,13 @@ function tpSame(a: string, b: string): boolean {
   const x = fnNormName(a), y = fnNormName(b);
   return !!x && !!y && (x === y || lwSameFighter(x, y));
 }
+let _tapeAsked = false;
 async function loadTape(): Promise<void> {
   let raw: unknown;
   try { raw = (await storageGet<Record<string, unknown>>([TAPE_KEY]))[TAPE_KEY]; } catch { return; }
   const card = isTapeCard(raw) ? raw : null;
+  // No tape yet: the chip (and so the window) only shows with data, so ask for it here.
+  if (!card && !_tapeAsked && !fnIsPhone()) { _tapeAsked = true; void runtimeSendMessage({ type: 'TAPE_RUN' }); }
   if ((card?.fetchedAt || 0) === _tapeAt) return;
   _tape = card;
   _tapeAt = card?.fetchedAt || 0;
