@@ -20,7 +20,7 @@ import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
-import { predictFantasy, scenarioStats, scenarioFp } from './analyzer/fantasy-predictor.js';
+import { predictFantasy, scenarioStats, scenarioFp, fpNeeds } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
@@ -8462,10 +8462,26 @@ function buildFantasyPredictorHtml(f, opp) {
         const side = xs.reduce((a, s) => a + s.p, 0);
         return `<button class="fpx-like ${won ? 'w' : 'l'}" type="button" data-fpx-load="${b.key}" title="The most likely of his ${won ? 'wins' : 'losses'}: ${pct(b.p)} of all fights, ${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}. Around ${Math.round(b.stats.ss)} SS, ${f1(b.stats.td)} TD, ${f1(b.stats.ctrlSec / 60)} min CTRL. Tap to load it into WHAT IF."><em>MOST LIKELY ${won ? 'WIN' : 'LOSS'}</em><b>${mLab(b)}</b><i>${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}</i><span>UD·P6 <strong class="fpx-fp${vs(b.fp.ud, udLine)}">${f1(b.fp.ud)}</strong></span><span>PP <strong class="fpx-fp${vs(b.fp.pp, ppLine)}">${f1(b.fp.pp)}</strong></span></button>`;
     };
+    // 619c — what each ending needs to clear the main posted line (the UD/P6/Betr
+    // line, else PrizePicks'), and both in the tooltip.
+    const nsRatio = res.pace.ss > 0 ? res.pace.nonSig / res.pace.ss : 0;
+    const needTxt = (s, sc, line) => {
+        const n = fpNeeds(s.stats, s.fp[sc], line, sc, nsRatio);
+        return n.gap > 0 ? `clears ${line} by ${f1(n.gap)}` : `${line} ${n.reach ? '' : 'out of reach: would '}need${n.reach ? 's' : ''} ${Math.ceil(n.ss)} SS or +${n.extraTd} TD`;
+    };
+    const needCell = (s) => {
+        const main = udLine != null ? ['ud', udLine] : ppLine != null ? ['pp', ppLine] : null;
+        if (!main)
+            return '<span class="fpx-need">—</span>';
+        const n = fpNeeds(s.stats, s.fp[main[0]], main[1], main[0], nsRatio);
+        const tip = [udLine != null ? `${udPost[0].book} ${needTxt(s, 'ud', udLine)}` : '', ppLine != null ? `PP ${needTxt(s, 'pp', ppLine)}` : ''].filter(Boolean).join(' · ');
+        const txt = n.gap > 0 ? `✓ +${f1(n.gap)}` : !n.reach ? '✗ out of reach' : `${Math.ceil(n.ss)} SS · +${n.extraTd} TD`;
+        return `<span class="fpx-need${n.gap > 0 ? ' ok' : !n.reach ? ' no' : ''}" title="What this ending needs to clear the posted line, at its other stats: ${tip}. SS is his total; TD is extra takedowns at the SS shown.">${txt}</span>`;
+    };
     const row = (s) => `<div class="fpx-row ${s.won ? 'w' : 'l'}${s === top ? ' top' : ''}" data-fpx-load="${s.key}" title="Load this ending into WHAT IF. Ends around minute ${f1(s.t)}.">
       <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p">${pct(s.p)}</span>
       <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
-      <span class="fpx-fp${vs(s.fp.ud, udLine)}">${f1(s.fp.ud)}</span><span class="fpx-fp${vs(s.fp.pp, ppLine)}">${f1(s.fp.pp)}</span></div>`;
+      <span class="fpx-fp${vs(s.fp.ud, udLine)}">${f1(s.fp.ud)}</span><span class="fpx-fp${vs(s.fp.pp, ppLine)}">${f1(s.fp.pp)}</span>${needCell(s)}</div>`;
     const tR = Array.from({ length: res.rounds }, (_, k) => res.scenarios.find(s => s.won && s.method === 'KO/TKO' && s.round === k + 1)?.t ?? k * 5 + 2.5);
     const st = { pace: res.pace, pWin: res.pWin, rounds: res.rounds, maxMin: m.d.maxMin, tR, ud: udLine, pp: ppLine, ssL: lines.ss?.line ?? null, tdL: lines.td?.line ?? null, ctrlL: lines.ctrl?.line ?? null };
     const lineHint = (l) => (l != null ? `<i>line ${l}</i>` : '');
@@ -8474,7 +8490,7 @@ function buildFantasyPredictorHtml(f, opp) {
     <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}</span></div>
     <div class="fpx-cards">${card('UNDERDOG · PICK6 · BETR', 'ud', udPost)}${card('PRIZEPICKS', 'pp', ppPost)}</div>
     <div class="fpx-likes">${likely(true)}${likely(false)}</div>
-    <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span></div>${res.scenarios.map(row).join('')}</div>
+    <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span><span title="What the ending needs to clear the ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : 'posted'} FP line">needs ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : ''}</span></div>${res.scenarios.map(row).join('')}</div>
     <div class="fpx-build">
       <span class="fpx-bl">WHAT IF</span>
       <select data-fpx-in="res"><option value="W">Win</option><option value="L">Loss</option></select>
@@ -8549,6 +8565,7 @@ function fpTargetsHtml(fighters) {
         c = fpTargetsOnCard(fighters);
     }
     catch { /* strip is optional */ }
+    void persistFpTargetLog(fighters, c);
     if (!c.over.length && !c.under.length)
         return '';
     const last = (n) => prettyName(n).split(' ').slice(-1)[0];
@@ -8560,6 +8577,98 @@ function fpTargetsHtml(fighters) {
     <div class="ssk-label" title="Every posted FP line priced against the line his own SS, TD and CTRL props imply (🧮 FANTASY LINE PREDICTOR), each book under its own scoring: Underdog, Pick6 and Betr share one, PrizePicks has its own. The best three overs and unders, 58%+ simulated, on sides the book takes. Graded on 749 past FP lines: unders called at 58%+ hit ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}, against ${FPX_RECORD.baseUnder} of all FP lines going under. That is close to the base rate, so treat these as targets to check, not picks.">◆ FP TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">FP lines furthest from what his props imply · past: unders ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}</span></div>
     <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
   </div>`;
+}
+// ── GLOW-UP 619b · FP TARGET SCORECARD ──────────────────────────────────────
+// Every posted FP line on the card is saved with the chance the props gave it
+// (and the strip's targets with their rank) until 15h into fight day, then
+// graded in the Archive from the settled FP results: Fantasy (Underdog / Pick6 /
+// Betr scoring) and Fantasy_PP. This is the live test the backtest couldn't be:
+// it has DK's fight-length markets and the real moneylines.
+const FP_TARGET_LOG_KEY = 'fp_target_log_v1';
+let _fptLogSig = '';
+async function persistFpTargetLog(fighters, c) {
+    try {
+        const cardTs = upcomingEventTs;
+        const event = (upcomingEventName || '').trim();
+        if (!event || !Number.isFinite(cardTs) || cardTs <= 0 || Date.now() > cardTs + PE_LIVE_FREEZE_MS)
+            return;
+        const rankOf = new Map();
+        c.over.forEach((t, i) => rankOf.set(`${t.f.name}|${t.book}`, { side: 'over', rank: i + 1 }));
+        c.under.forEach((t, i) => rankOf.set(`${t.f.name}|${t.book}`, { side: 'under', rank: i + 1 }));
+        const rows = [];
+        for (const f of fighters) {
+            if (!isUpcomingCardFighter(f.name))
+                continue;
+            const fm = _fpxMemo.get(f.name)?.v;
+            if (!fm)
+                continue;
+            const opp = opponentEntryOf(f);
+            for (const x of fm.posted) {
+                const pp = x.platform === 'prizepicks';
+                const fair = fm.res.sims.find(s => s.platform === (pp ? 'prizepicks' : 'underdog'))?.median ?? 0;
+                const r = rankOf.get(`${f.name}|${x.book}`);
+                rows.push({ f: f.name, book: x.book, pl: x.platform, line: x.line, p: Math.round(x.pOver * 1000) / 1000, fair: Math.round(fair * 10) / 10, ...(r ? { side: r.side, rank: r.rank } : {}), offered: sideOfferedOnBook(f, 'fp', 'under', x.key), fav: f.moneyline != null && opp?.moneyline != null ? f.moneyline < opp.moneyline : undefined });
+            }
+        }
+        if (!rows.length)
+            return;
+        const sig = `${event}|${cardTs}|${JSON.stringify(rows)}`;
+        if (sig === _fptLogSig)
+            return;
+        _fptLogSig = sig;
+        const payload = await storageGet([FP_TARGET_LOG_KEY]);
+        const cur = Array.isArray(payload[FP_TARGET_LOG_KEY]) ? payload[FP_TARGET_LOG_KEY] : [];
+        const next = [{ event, cardTs, at: Date.now(), rows }, ...cur.filter(e => !(e && e.event === event && e.cardTs === cardTs))]
+            .sort((x, y) => y.cardTs - x.cardTs).slice(0, 60);
+        await storageSet({ [FP_TARGET_LOG_KEY]: next });
+    }
+    catch (e) {
+        debugLog(`FP target log save failed: ${e.message}`);
+    }
+}
+function fpTargetScorecardHtml(log, rowsForEvent, keyOf) {
+    const nowTs = Date.now();
+    const norm = (n) => normalizeName(String(n || ''))?.toLowerCase() || '';
+    const fpResult = (ek, fighter, pp) => {
+        const f = norm(fighter), type = pp ? 'Fantasy_PP' : 'Fantasy';
+        const m = rowsForEvent(ek).find(r => !r.dismissed && String(r.propType) === type && norm(r.fighter) === f && Number.isFinite(Number(r.result)) && !(Date.parse(r.date) > nowTs));
+        return m ? Number(m.result) : null;
+    };
+    const graded = [];
+    for (const e of log) {
+        if (!e || !Array.isArray(e.rows))
+            continue;
+        const ek = keyOf(e.event);
+        if (!ek)
+            continue;
+        for (const r of e.rows) {
+            const y = fpResult(ek, r.f, r.pl === 'prizepicks');
+            if (y == null || y === r.line)
+                continue;
+            graded.push({ event: e.event, f: r.f, book: r.book, line: r.line, y, p: r.p, fair: r.fair, side: r.side, rank: r.rank, offered: r.offered, fav: r.fav });
+        }
+    }
+    const hitOf = (g, side) => (side === 'over' ? g.y > g.line : g.y < g.line);
+    const tally = (xs, side) => (xs.length ? `${xs.filter(g => hitOf(g, side(g))).length}/${xs.length}` : '—');
+    const callSide = (g) => (g.p >= 0.5 ? 'over' : 'under');
+    const tU = graded.filter(g => g.side === 'under'), tO = graded.filter(g => g.side === 'over');
+    const call58 = graded.filter(g => Math.max(g.p, 1 - g.p) >= 0.58);
+    const favU = graded.filter(g => g.fav === true && g.p < 0.5);
+    const base = graded.length ? `${graded.filter(g => g.y < g.line).length}/${graded.length}` : '—';
+    const summary = graded.length ? `target unders ${tally(tU, () => 'under')} · overs ${tally(tO, () => 'over')} · all lines under ${base}` : 'nothing graded yet';
+    if (!graded.length)
+        return { summary, html: '<div class="dke-empty">Every posted FP line is saved with what his props implied when Best Picks shows the FP TARGETS strip, and graded here once the card settles. The first card logged is the next one you open Best Picks for.</div>' };
+    const cols = [
+        ['TARGET UNDERS', tally(tU, () => 'under'), `backtest ${FPX_RECORD.under58}`],
+        ['TARGET OVERS', tally(tO, () => 'over'), `backtest ${FPX_RECORD.over58}`],
+        ['ANY LINE 58%+', tally(call58, callSide), 'every posted line the props called 58%+, either side'],
+        ['FAVOURITE UNDERS', tally(favU, () => 'under'), 'props say under on the moneyline favourite (the under books offer)'],
+        ['ALL FP LINES UNDER', base, 'the base rate to beat'],
+    ];
+    const colHtml = cols.map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
+    const sur = (n) => prettyName(n).split(' ').slice(-1)[0];
+    const rows = graded.filter(g => g.side).slice(0, 15).map(g => { const hit = hitOf(g, g.side); return `<div class="ssc-row ${hit ? 'hit' : 'miss'}"><span class="ssc-rk">${g.side === 'over' ? '▲' : '▼'}#${g.rank}</span><span class="ssc-lab" title="${g.event.replace(/"/g, '&quot;')}">${sur(g.f)} ${g.book} ${g.line}</span><span class="ssc-det">scored ${g.y} · props ${g.fair} · ${Math.round(Math.max(g.p, 1 - g.p) * 100)}%</span><span></span><span class="${hit ? 'pos' : 'neg'}">${hit ? '✓ hit' : '✗ missed'}</span></div>`; }).join('');
+    return { summary, html: `<div class="ssc-head">${colHtml}</div><div class="ssc-list">${rows || '<div class="dke-empty">No strip targets graded yet; the columns above grade every logged line.</div>'}</div><div class="bt-foot">Graded on the lines and chances saved before the card. If target unders keep beating the ALL FP LINES UNDER row over a few cards, the strip has an edge beyond "FP lines go under"; if not, it is the base rate dressed up.</div>` };
 }
 function fpxRead(panel) {
     try {
@@ -8614,7 +8723,14 @@ function fpxScore(panel) {
     const fp = scenarioFp({ ss: ssV, nonSig, td: num('td'), ctrlSec: num('ctrl') * 60, kd: num('kd'), sub }, won, method, round, t);
     const ud = fp.ud + (quickEl?.checked ? FANTASY_SCORING.quickWinBonus : 0);
     const cmp = (v, line, book) => (line == null ? '' : `<i class="fpx-gap ${v > line ? 'over' : 'under'}">${v > line ? '▲' : '▼'} ${Math.abs(v - line).toFixed(1)} vs ${book} ${line}</i>`);
-    out.innerHTML = `<span>UD·P6 <b>${ud.toFixed(1)}</b>${cmp(ud, st.ud, 'posted')}</span><span>PP <b>${fp.pp.toFixed(1)}</b>${cmp(fp.pp, st.pp, 'PP')}</span>`;
+    // 619c — what this line still needs, at the TD / CTRL / KD typed.
+    const need = (sc, v, line) => {
+        if (line == null || v > line)
+            return '';
+        const n = fpNeeds({ ss: ssV, nonSig, td: num('td'), ctrlSec: num('ctrl') * 60, kd: num('kd'), sub }, v, line, sc, st.pace.ss > 0 ? st.pace.nonSig / st.pace.ss : 0);
+        return `<em class="fpx-needs">needs ${Math.ceil(n.ss)} SS or +${n.extraTd} TD</em>`;
+    };
+    out.innerHTML = `<span>UD·P6 <b>${ud.toFixed(1)}</b>${cmp(ud, st.ud, 'posted')}${need('ud', ud, st.ud)}</span><span>PP <b>${fp.pp.toFixed(1)}</b>${cmp(fp.pp, st.pp, 'PP')}${need('pp', fp.pp, st.pp)}</span>`;
 }
 document.addEventListener('change', (e) => {
     const el = e.target?.closest?.('[data-fpx-in]');
@@ -19196,7 +19312,7 @@ const DATA_SECTION_GROUPS = {
     // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
     // made a poor tab name once the groups became tabs. No colour rule is keyed
     // to it, so their headers keep the default gold.
-    'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', 'ss-stack-score': 'Scoreboards',
+    'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
     'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
     'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
     'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -19226,7 +19342,7 @@ const PALETTE_SECTIONS = [
     ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
     ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'],
     ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-    ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'],
+    ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
     ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
     ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
     ['entry-clv', 'Board CLV', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -25229,6 +25345,16 @@ async function renderArchivePanel(container) {
             return { html: '', summary: '' };
         }
     })();
+    const fpTargetBoard = await (async () => {
+        try {
+            const p = await storageGet([FP_TARGET_LOG_KEY]);
+            const log = Array.isArray(p[FP_TARGET_LOG_KEY]) ? p[FP_TARGET_LOG_KEY] : [];
+            return fpTargetScorecardHtml(log, rowsForEvent, eventDedupeKey);
+        }
+        catch {
+            return { html: '', summary: '' };
+        }
+    })();
     // 552f — re-check the rule switch on the record this render reads (a settle just
     // ran here, or the card week did), then show the state it applied.
     const switchState = await checkRuleSwitches(aiSnapshots, rowsForEvent, eventDedupeKey)
@@ -27927,6 +28053,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
+    ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
     ${cSec('events', '', '', 'Per-Event Results', `${resolvedRows.length} resolved`, eventHtml, 'margin-bottom:12px')}
     ${cSec('ai-accuracy', '', '', 'AI Pick Accuracy by Stat Type', `<span style="font-size:10px;color:var(--text-muted)">lean direction correct (over + under)</span>`, statSummaryHtml, 'margin-bottom:12px')}
