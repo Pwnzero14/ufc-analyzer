@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '633', date: '2026-10-30', title: '🎞 Tape gets its own tab',
+    text: 'The tape index now has its own 🎞 Tape tab next to My Bets, so the whole card\'s tape (every bout of every fighter, Striking or Grappling, fighter, filter, W or L, column > value, opponent search, sortable columns, ▶ film) is one click from the board. ⋯ More › 🎞 Tape index still opens it too.',
+    where: 'View tabs › 🎞 Tape', open: '#tapeTabBtn',
+  },
+  {
     id: '632', date: '2026-10-30', title: '🎞 Tape index: the whole card\'s tape in one window',
     text: 'The FightingStats tape index now has its own window, with the same controls as the site: Striking or Grappling numbers, pick a fighter (or all of them, fight by fight), filter the bouts (UFC with stats, last 5 UFC, with film, finishes, decisions), W or L, "column > value" (say Stand SS/min over 5) and an opponent or event search. Tap a column header to sort each fighter\'s bouts by it. Every bout has its ▶ film link where there is one. Open it from ⋯ More › 🎞 Tape index, or 🔎 ALL TAPE in a fighter\'s TAPE window. Display only.',
     where: '⋯ More › 🎞 Tape index', open: '#tapeIndexBtn',
