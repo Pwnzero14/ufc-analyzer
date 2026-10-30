@@ -25,6 +25,8 @@ export type FpxSummary = { win: number; loss: number; all: number; ceiling: numb
 export type FpxResult = {
   pace: FpxPace; expMin: number; rounds: number; pWin: number; koShare: number; oppKoShare: number;
   scenarios: FpxScenario[]; ud: FpxSummary; pp: FpxSummary; pQuickR1: number;
+  /** True when who wins and how came from DK's Method of Victory. */
+  mov: boolean;
   /** Median of 4,000 simulated fights at the line paces, per posted FP book. */
   sims: Array<FpxSim>;
 };
@@ -82,7 +84,7 @@ export function linePace(d: LenDist, r: FighterRates, lines: FpxLines, tune: Fpx
  *  win/loss output ratios; `fin`: each side's share of wins that end early
  *  (his, then his opponent's), which decides who the finishes belong to;
  *  `revPerMin`: his reversal pace. */
-export type FpxTune = { winPace?: { ss: number; td: number; ctrl: number }; fin?: [number, number] | null; revPerMin?: number; cvMul?: number; finBoost?: number; histW?: { ss: number; td: number; ctrl: number }; ctrlMatch?: number };
+export type FpxTune = { winPace?: { ss: number; td: number; ctrl: number }; fin?: [number, number] | null; revPerMin?: number; cvMul?: number; finBoost?: number; histW?: { ss: number; td: number; ctrl: number }; ctrlMatch?: number; ctrlCapSec?: number | null };
 
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -96,7 +98,7 @@ export function scenarioStats(pace: FpxPace, t: number, won: boolean, method: 'K
     ss: pace.ss * t * fS * fb,
     nonSig: pace.nonSig * t * fS * fb,
     td: pace.td * t * fT * fb,
-    ctrlSec: pace.ctrlSec * t * fC * fb,
+    ctrlSec: Math.min(pace.ctrlSec * t * fC * fb, tune.ctrlCapSec ?? Infinity),
     kd: pace.kd * t + (won && method === 'KO/TKO' ? 0.5 : 0),
     sub: pace.sub * t + (won && method === 'SUB' ? 1 : 0),
     rev: (tune.revPerMin ?? 0) * t,
@@ -111,8 +113,17 @@ export function scenarioFp(s: FpxStats, won: boolean, method: string, round: num
   return { ud: one('underdog'), pp: one('prizepicks') };
 }
 
-export function predictFantasy(opts: { d: LenDist; r: FighterRates; lines: FpxLines; pWin: number; koShare: number; oppKoShare: number; fpLines: Array<{ platform: HistoricalScoringPlatform; line: number }>; seed: number; tune?: FpxTune; n?: number }): FpxResult {
-  const { d, r, pWin, koShare, oppKoShare } = opts;
+/** 623 — DK's Method of Victory, de-vigged: his KO / SUB / decision wins and
+ *  his opponent's (= his losses). The sharpest read of who finishes how. */
+export type FpxMov = { winKo: number; winSub: number; winDec: number; lossKo: number; lossSub: number; lossDec: number };
+export function predictFantasy(opts: { d: LenDist; r: FighterRates; lines: FpxLines; pWin: number; koShare: number; oppKoShare: number; fpLines: Array<{ platform: HistoricalScoringPlatform; line: number }>; seed: number; tune?: FpxTune; n?: number; mov?: FpxMov | null }): FpxResult {
+  const { d, r } = opts;
+  const mov = opts.mov && Object.values(opts.mov).every(v => Number.isFinite(v) && v >= 0) ? opts.mov : null;
+  // With DK's method prices, who wins and how come from them; otherwise his
+  // record and the moneyline.
+  const pWin = mov ? mov.winKo + mov.winSub + mov.winDec : opts.pWin;
+  const koShare = mov && mov.winKo + mov.winSub > 0 ? mov.winKo / (mov.winKo + mov.winSub) : opts.koShare;
+  const oppKoShare = mov && mov.lossKo + mov.lossSub > 0 ? mov.lossKo / (mov.lossKo + mov.lossSub) : opts.oppKoShare;
   const tune = opts.tune ?? {};
   const rounds = Math.max(1, Math.round(d.maxMin / 5));
   const pace = linePace(d, r, opts.lines, tune);
@@ -130,9 +141,12 @@ export function predictFantasy(opts: { d: LenDist; r: FighterRates; lines: FpxLi
   // Who the finishes belong to. Without `fin` a finish is his in proportion to
   // his win chance; with it, a finisher owns more of the early endings and a
   // decision fighter's wins go long more often.
-  const pFin = Math.max(0, 1 - pDec);
+  let pFin = Math.max(0, 1 - pDec);
   let finW = pWin * pFin, finL = (1 - pWin) * pFin;
-  if (tune.fin && pFin > 0) {
+  if (mov) {
+    // The finish / decision split per side straight from the method prices.
+    finW = mov.winKo + mov.winSub; finL = mov.lossKo + mov.lossSub; pFin = finW + finL;
+  } else if (tune.fin && pFin > 0) {
     const [a, b] = tune.fin;
     const c = pFin / Math.max(1e-6, pWin * a + (1 - pWin) * b);
     finW = Math.min(pWin, pWin * a * c); finL = Math.min(1 - pWin, (1 - pWin) * b * c);
@@ -144,12 +158,13 @@ export function predictFantasy(opts: { d: LenDist; r: FighterRates; lines: FpxLi
     const stats = scenarioStats(pace, t, won, method, pWin, tune);
     scenarios.push({ key: `${won ? 'W' : 'L'}-${method}-${round}`, won, method, round, t, p, stats, fp: scenarioFp(stats, won, method, round, t) });
   };
+  const massTot = mass.reduce((x, y) => x + y, 0);
   for (const won of [true, false]) {
     const fin = won ? finW : finL, dec = (won ? pWin : 1 - pWin) - fin;
     const ko = won ? koShare : oppKoShare;
     for (let k = 0; k < rounds; k++) {
       const t = mass[k] > 0 ? tSum[k] / mass[k] : k * 5 + 2.5;
-      const share = pFin > 0 ? mass[k] / pFin : 0;
+      const share = massTot > 0 ? mass[k] / massTot : 0;
       add(won, 'KO/TKO', k + 1, t, fin * share * ko);
       add(won, 'SUB', k + 1, t, fin * share * (1 - ko));
     }
@@ -166,13 +181,23 @@ export function predictFantasy(opts: { d: LenDist; r: FighterRates; lines: FpxLi
   // ending from the table (so who wins and how agree with it), a minute inside
   // that round, one pace factor shared by every stat, then counts.
   const sims = opts.fpLines.length ? simulateEndings(scenarios, ptsOf, r.ss.cv * (tune.cvMul ?? FPX_CV_MUL), opts.fpLines, opts.seed, opts.n ?? 4000) : [];
-  return { pace, expMin: expectedMinutes(d), rounds, pWin, koShare, oppKoShare, scenarios, ud: summary('ud'), pp: summary('pp'), pQuickR1, sims };
+  return { pace, expMin: expectedMinutes(d), rounds, pWin, koShare, oppKoShare, scenarios, ud: summary('ud'), pp: summary('pp'), pQuickR1, sims, mov: !!mov };
 }
 
 /** How much wider than his SS pace spread a fight's output runs (621 backtest). */
 export const FPX_CV_MUL = 1;
 /** 622: weight on his own matchup pace when a line exists (0 = line only). */
 export const FPX_HIST_W = { ss: 0, td: 0, ctrl: 1 };
+/** 623b — the most control one fight can realistically hold: the larger of his
+ *  own best control fight and the most this opponent has ever given up, times
+ *  `mul`. Null without 3+ fights on both sides. */
+export function ctrlCapSec(own: Array<{ ctrlSecs?: number | null }> | null | undefined, oppHist: Array<{ oppStats?: { ctrlSecs?: number | null } | null }> | null | undefined, mul = FPX_CTRL_CAP_MUL): number | null {
+  if (!own || own.length < 3 || !oppHist || oppHist.length < 3) return null;
+  const a = Math.max(...own.map(f => Number(f.ctrlSecs) || 0));
+  const b = Math.max(...oppHist.map(f => Number(f.oppStats?.ctrlSecs) || 0));
+  return Math.max(60, Math.max(a, b) * mul);
+}
+export const FPX_CTRL_CAP_MUL = 1;
 /** Average control seconds per fight minute across the cached roster. */
 export const FPX_LEAGUE_CTRL = 12;
 /** 622 — his control pace against this opponent: his own control seconds per
