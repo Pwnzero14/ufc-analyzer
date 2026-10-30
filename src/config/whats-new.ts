@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '630', date: '2026-10-30', title: 'Tape: every bout from the FightingStats tape index, with film',
+    text: 'The laptop now reads fightingstats.com\'s tape index for the card a few times a day: every career bout of every fighter, with the UFCStats numbers per fight, FightingStats\' standing numbers (sig strikes per standing minute, for and against, and how much of the fight was on the feet) and a ▶ film link to Fight Pass or YouTube where there is one. Each fighter card gets a 🎞 chip with his last five UFC fights: standing strikes landed and taken a minute, and the share of time standing. Tap it for the 🎞 TAPE window: both corners side by side (standing rates, takedowns, control, sub attempts, knockdowns, round-one margin), a rough read of this fight on tape (how much of it should be standing and each man\'s standing strikes a round, next to his SS and R1 SS lines), and every bout with ▶ film. Display only: it doesn\'t move a lean.',
+    where: 'Fighter cards › 🎞 chip · 🎞 TAPE window',
+  },
+  {
     id: '629', date: '2026-10-30', title: 'Scouting reads move the leans (model v74)',
     text: 'The FightingStats matchup reports are now part of the model. Each report is turned into prop reads where its numbers clearly point one way (say SS UNDER for a wrestler who lands under two strikes a minute), kept with the card\'s breakdown notes on the laptop. When a read leans the same way as the model\'s lean on that stat, the lean\'s confidence goes up 4; when it leans the other way, down 5. It never flips a lean or moves a projection, and the lean\'s reasons say what it did (🔎 FightingStats reads OVER too … +4 conf). Best Picks rows show a 🔎 ✓ or 🔎 ✗ beside the 🎙 mark, fighter cards show 🔎 chips (solid when the model agrees, dashed when it has no lean), and the 🎙 Breakdowns window lists each fight\'s reads. The YouTube analysts\' calls still don\'t move anything. The model version is now 74, so the Archive compares cards scored with scouting against cards without.',
     where: 'AI Best Picks › 🔎 marks · fighter cards › 🔎 chips · 🎙 Breakdowns',
