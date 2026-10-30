@@ -8404,6 +8404,7 @@ function fpxRevPace(db) {
 // overall; calls at 58%+ went under 228/414 (55%) and over 11/21 (52%), at 65%+
 // under 133/237 (56%). The win and loss averages landed within ±3 FP of what
 // fighters scored. So the chance shown is the simulation's; the record is this.
+const FPX_SPREAD_RECORD = { n: 610, winUnder: '22%', decWinUnder: '39%', lossOver: '3%', ppLossOver: '11% (2/18)' };
 const FPX_RECORD = { under58: '228/414 (55%)', over58: '11/21 (52%)', baseUnder: '54%', winBias: '−3', lossBias: '+3' };
 // Rebuilt when his lines or the win price change, else every 10 minutes (the
 // whole card costs ~0.4s, so the board must not redo it on every draw).
@@ -8421,7 +8422,7 @@ function fpxModel(f, opp) {
         // Both scorings are always simulated, so a fair line shows before books post.
         const fpLines = [...posted0.map(x => ({ platform: x.platform, line: x.line })), { platform: 'underdog', line: 0 }, { platform: 'prizepicks', line: 0 }];
         const res = predictFantasy({ d: m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { revPerMin: fpxRevPace(f.db) } });
-        const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver }));
+        const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver, sim: res.sims[i] }));
         res.sims = res.sims.slice(posted0.length);
         v = { m, lines, res, posted };
     }
@@ -8442,13 +8443,14 @@ function buildFantasyPredictorHtml(f, opp) {
         const s = res[pl];
         const sim = res.sims.find(x => x.platform === (pl === 'ud' ? 'underdog' : 'prizepicks'));
         const fair = sim?.median ?? s.all;
+        const ps = post[0]?.sim ?? null;
         const books = post.map(x => { const gap = fair - x.line; return `<i class="fpx-gap${gap >= 0 ? ' over' : ' under'}" title="${x.book} posts ${x.line}. At his prop-line paces, ${pct(x.pOver)} of simulated fights score over it under ${pl === 'pp' ? 'PrizePicks' : 'Underdog / Pick6 / Betr'} scoring.">${x.book} ${x.line} · ${gap >= 0 ? '▲' : '▼'} ${Math.abs(gap).toFixed(1)} · ${pct(x.pOver)} over</i>`; }).join('');
         return `<div class="fpx-card">
       <div class="fpx-card-h"><b>${label}</b><span>${pl === 'pp' ? 'SS 0.5 · no CTRL · sub att 4 · win 50/40/30/20/10' : 'SS 0.4 · non-sig 0.2 · CTRL · win 90/70/45/40/30'}</span></div>
       <div class="fpx-fair" title="The middle of 4,000 simulated fights at the paces his prop lines imply${sim ? ` (middle 80%: ${f1(sim.p10)}–${f1(sim.p90)})` : ''}"><em>LINE FROM HIS PROPS</em><strong>${f1(fair)}</strong>${books || '<i class="fpx-none">no FP line posted</i>'}</div>
       <div class="fpx-split">
-        <span class="fpx-w" title="Average fantasy score over every way he wins, weighted by how likely each one is"><em>IN A WIN</em><b>${f1(s.win)}</b></span>
-        <span class="fpx-l" title="Average fantasy score over every way he loses"><em>IN A LOSS</em><b>${f1(s.loss)}</b></span>
+        <span class="fpx-w" title="Average fantasy score over every way he wins, weighted by how likely each one is${ps ? `. ${pct(1 - ps.pOverWin)} of his simulated wins still score under ${post[0].book} ${ps.line}: slow decisions and quiet finishes` : ''}"><em>IN A WIN</em><b>${f1(s.win)}</b>${ps ? `<i class="fpx-odd">${pct(1 - ps.pOverWin)} of wins under</i>` : ''}</span>
+        <span class="fpx-l" title="Average fantasy score over every way he loses${ps ? `. ${pct(ps.pOverLoss)} of his simulated losses still score over ${post[0].book} ${ps.line}: busy decision losses` : ''}"><em>IN A LOSS</em><b>${f1(s.loss)}</b>${ps ? `<i class="fpx-odd">${pct(ps.pOverLoss)} of losses over</i>` : ''}</span>
         <span title="His best ending: the earliest finish at his line pace${pl === 'ud' ? ', before the +25 for a finish inside 60 seconds' : ''}"><em>CEILING</em><b>${f1(s.ceiling)}</b></span>
       </div>
     </div>`;
@@ -8460,7 +8462,10 @@ function buildFantasyPredictorHtml(f, opp) {
         const xs = res.scenarios.filter(s => s.won === won);
         const b = xs.reduce((a, s) => (s.p > a.p ? s : a), xs[0]);
         const side = xs.reduce((a, s) => a + s.p, 0);
-        return `<button class="fpx-like ${won ? 'w' : 'l'}" type="button" data-fpx-load="${b.key}" title="The most likely of his ${won ? 'wins' : 'losses'}: ${pct(b.p)} of all fights, ${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}. Around ${Math.round(b.stats.ss)} SS, ${f1(b.stats.td)} TD, ${f1(b.stats.ctrlSec / 60)} min CTRL. Tap to load it into WHAT IF."><em>MOST LIKELY ${won ? 'WIN' : 'LOSS'}</em><b>${mLab(b)}</b><i>${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}</i><span>UD·P6 <strong class="fpx-fp${vs(b.fp.ud, udLine)}">${f1(b.fp.ud)}</strong></span><span>PP <strong class="fpx-fp${vs(b.fp.pp, ppLine)}">${f1(b.fp.pp)}</strong></span></button>`;
+        const mainSim = udPost[0]?.sim ?? ppPost[0]?.sim ?? null;
+        const e = mainSim?.ends[b.key];
+        const odds = e && e.n ? `<i class="fpx-odd">${pct(e.pOver)} over ${udPost[0]?.book ?? 'PP'} ${mainSim.line}</i>` : '';
+        return `<button class="fpx-like ${won ? 'w' : 'l'}" type="button" data-fpx-load="${b.key}" title="The most likely of his ${won ? 'wins' : 'losses'}: ${pct(b.p)} of all fights, ${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}. Around ${Math.round(b.stats.ss)} SS, ${f1(b.stats.td)} TD, ${f1(b.stats.ctrlSec / 60)} min CTRL. Tap to load it into WHAT IF."><em>MOST LIKELY ${won ? 'WIN' : 'LOSS'}</em><b>${mLab(b)}</b><i>${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}</i><span>UD·P6 <strong class="fpx-fp${vs(b.fp.ud, udLine)}">${f1(b.fp.ud)}</strong></span><span>PP <strong class="fpx-fp${vs(b.fp.pp, ppLine)}">${f1(b.fp.pp)}</strong></span>${odds}</button>`;
     };
     // 619c — what each ending needs to clear the main posted line (the UD/P6/Betr
     // line, else PrizePicks'), and both in the tooltip.
@@ -8475,8 +8480,12 @@ function buildFantasyPredictorHtml(f, opp) {
             return '<span class="fpx-need">—</span>';
         const n = fpNeeds(s.stats, s.fp[main[0]], main[1], main[0], nsRatio);
         const tip = [udLine != null ? `${udPost[0].book} ${needTxt(s, 'ud', udLine)}` : '', ppLine != null ? `PP ${needTxt(s, 'pp', ppLine)}` : ''].filter(Boolean).join(' · ');
-        const txt = n.gap > 0 ? `✓ +${f1(n.gap)}` : !n.reach ? '✗ out of reach' : `${Math.ceil(n.ss)} SS · +${n.extraTd} TD`;
-        return `<span class="fpx-need${n.gap > 0 ? ' ok' : !n.reach ? ' no' : ''}" title="What this ending needs to clear the posted line, at its other stats: ${tip}. SS is his total; TD is extra takedowns at the SS shown.">${txt}</span>`;
+        // 621: the chance this ending clears the line once the fight's own swings
+        // are in (pace, minute inside the round, counts), not just its average.
+        const e = (main[0] === 'ud' ? udPost[0] : ppPost[0])?.sim.ends[s.key];
+        const odds = e && e.n ? `<b class="fpx-podd${e.pOver >= 0.5 ? ' ok' : ''}">${pct(e.pOver)}</b> ` : '';
+        const txt = odds + (n.gap > 0 ? `✓ +${f1(n.gap)}` : !n.reach ? '✗ far' : `${Math.ceil(n.ss)} SS · +${n.extraTd} TD`);
+        return `<span class="fpx-need${n.gap > 0 ? ' ok' : !n.reach ? ' no' : ''}" title="${e && e.n ? `${pct(e.pOver)} of simulated fights that end this way clear the line (middle 80%: ${f1(e.p10)}–${f1(e.p90)} FP). ` : ''}What this ending needs on average to clear the posted line, at its other stats: ${tip}. SS is his total; TD is extra takedowns at the SS shown.">${txt}</span>`;
     };
     const row = (s) => `<div class="fpx-row ${s.won ? 'w' : 'l'}${s === top ? ' top' : ''}" data-fpx-load="${s.key}" title="Load this ending into WHAT IF. Ends around minute ${f1(s.t)}.">
       <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p">${pct(s.p)}</span>
@@ -8490,7 +8499,7 @@ function buildFantasyPredictorHtml(f, opp) {
     <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}</span></div>
     <div class="fpx-cards">${card('UNDERDOG · PICK6 · BETR', 'ud', udPost)}${card('PRIZEPICKS', 'pp', ppPost)}</div>
     <div class="fpx-likes">${likely(true)}${likely(false)}</div>
-    <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span><span title="What the ending needs to clear the ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : 'posted'} FP line">needs ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : ''}</span></div>${res.scenarios.map(row).join('')}</div>
+    <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span><span title="Chance the ending clears the ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : 'posted'} FP line once the fight's swings are in, then what its average needs">% over · needs ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : ''}</span></div>${res.scenarios.map(row).join('')}</div>
     <div class="fpx-build">
       <span class="fpx-bl">WHAT IF</span>
       <select data-fpx-in="res"><option value="W">Win</option><option value="L">Loss</option></select>
@@ -8503,7 +8512,7 @@ function buildFantasyPredictorHtml(f, opp) {
       <label class="fpx-q" title="Underdog / Pick6 / Betr add 25 for a finish inside the first 60 seconds"><input type="checkbox" data-fpx-in="quick"> inside 60s</label>
       <span class="fpx-out" data-fpx-out></span>
     </div>
-    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). Display only: nothing here moves a pick.</div>
+    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). 621: each ending is now a spread, not one number. The % in the last column is how often fights that end that way clear the line once pace, the minute inside the round and the counts swing, so a slow decision win can sit under the line and a busy decision loss over it (on PrizePicks most of all, where SS carry the score). On ${FPX_SPREAD_RECORD.n} past FP lines: wins went under ${FPX_SPREAD_RECORD.winUnder} (decision wins ${FPX_SPREAD_RECORD.decWinUnder}), losses went over ${FPX_SPREAD_RECORD.lossOver} (PrizePicks ${FPX_SPREAD_RECORD.ppLossOver}), and the spread matched those within a few points. Finishing wins now score at a burst pace above the line pace, which tightened the whole-line read on both halves of the backtest. Display only: nothing here moves a pick.</div>
   </div>`;
 }
 function fpTargetsOnCard(fighters) {

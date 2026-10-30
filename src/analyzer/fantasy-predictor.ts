@@ -26,7 +26,16 @@ export type FpxResult = {
   pace: FpxPace; expMin: number; rounds: number; pWin: number; koShare: number; oppKoShare: number;
   scenarios: FpxScenario[]; ud: FpxSummary; pp: FpxSummary; pQuickR1: number;
   /** Median of 4,000 simulated fights at the line paces, per posted FP book. */
-  sims: Array<{ platform: HistoricalScoringPlatform; line: number; median: number; p10: number; p90: number; pOver: number }>;
+  sims: Array<FpxSim>;
+};
+/** GLOW-UP 621 — one posted FP line across the simulated fights: the whole
+ *  spread, and the spread inside the wins, the losses and each ending, so a win
+ *  can still go under (a slow decision) and a loss can still go over (a busy
+ *  striker on PrizePicks). */
+export type FpxSim = {
+  platform: HistoricalScoringPlatform; line: number; median: number; p10: number; p90: number; pOver: number;
+  pOverWin: number; pOverLoss: number;
+  ends: Record<string, { pOver: number; p10: number; p90: number; n: number }>;
 };
 
 const clamp01 = (p: number): number => Math.min(0.97, Math.max(0.03, p));
@@ -67,7 +76,7 @@ export function linePace(d: LenDist, r: FighterRates, lines: FpxLines): FpxPace 
  *  win/loss output ratios; `fin`: each side's share of wins that end early
  *  (his, then his opponent's), which decides who the finishes belong to;
  *  `revPerMin`: his reversal pace. */
-export type FpxTune = { winPace?: { ss: number; td: number; ctrl: number }; fin?: [number, number] | null; revPerMin?: number };
+export type FpxTune = { winPace?: { ss: number; td: number; ctrl: number }; fin?: [number, number] | null; revPerMin?: number; cvMul?: number; finBoost?: number };
 
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -75,11 +84,13 @@ export type FpxTune = { winPace?: { ss: number; td: number; ctrl: number }; fin?
 export function scenarioStats(pace: FpxPace, t: number, won: boolean, method: 'KO/TKO' | 'SUB' | 'DEC', pWin: number, tune: FpxTune = {}): FpxStats {
   const wi = won ? 0 : 1, wp = tune.winPace ?? WIN_PACE;
   const fS = winLossPace(wp.ss, pWin)[wi], fT = winLossPace(wp.td, pWin)[wi], fC = winLossPace(wp.ctrl, pWin)[wi];
+  // 621: a finishing win comes off a burst, so its stats run above the line pace.
+  const fb = won && method !== 'DEC' ? (tune.finBoost ?? FPX_FIN_BOOST) : 1;
   return {
-    ss: pace.ss * t * fS,
-    nonSig: pace.nonSig * t * fS,
-    td: pace.td * t * fT,
-    ctrlSec: pace.ctrlSec * t * fC,
+    ss: pace.ss * t * fS * fb,
+    nonSig: pace.nonSig * t * fS * fb,
+    td: pace.td * t * fT * fb,
+    ctrlSec: pace.ctrlSec * t * fC * fb,
     kd: pace.kd * t + (won && method === 'KO/TKO' ? 0.5 : 0),
     sub: pace.sub * t + (won && method === 'SUB' ? 1 : 0),
     rev: (tune.revPerMin ?? 0) * t,
@@ -148,9 +159,14 @@ export function predictFantasy(opts: { d: LenDist; r: FighterRates; lines: FpxLi
   // The fair line: the middle of whole simulated fights. Each fight draws one
   // ending from the table (so who wins and how agree with it), a minute inside
   // that round, one pace factor shared by every stat, then counts.
-  const sims = opts.fpLines.length ? simulateEndings(scenarios, ptsOf, r.ss.cv, opts.fpLines, opts.seed, opts.n ?? 4000) : [];
+  const sims = opts.fpLines.length ? simulateEndings(scenarios, ptsOf, r.ss.cv * (tune.cvMul ?? FPX_CV_MUL), opts.fpLines, opts.seed, opts.n ?? 4000) : [];
   return { pace, expMin: expectedMinutes(d), rounds, pWin, koShare, oppKoShare, scenarios, ud: summary('ud'), pp: summary('pp'), pQuickR1, sims };
 }
+
+/** How much wider than his SS pace spread a fight's output runs (621 backtest). */
+export const FPX_CV_MUL = 1;
+/** Stat multiplier on finishing wins (621 backtest). */
+export const FPX_FIN_BOOST = 1.6;
 
 function mulberry(seed: number): () => number {
   let a = seed >>> 0;
@@ -167,10 +183,12 @@ function simulateEndings(sc: FpxScenario[], ptsOf: Array<Array<{ t: number; p: n
   const rnd = mulberry(seed);
   const tot = sc.reduce((a, s) => a + s.p, 0);
   const scores = lines.map(() => [] as number[]);
+  const endOf: number[] = [];
   for (let i = 0; i < n; i++) {
     let u = rnd() * tot, j = 0;
     while (j < sc.length - 1 && u > sc[j].p) { u -= sc[j].p; j++; }
     const s = sc[j];
+    endOf.push(j);
     // A minute inside the ending's round, by the length markets' shape.
     let t = s.t;
     const pts = s.method === 'DEC' ? null : ptsOf[s.round - 1];
@@ -187,9 +205,16 @@ function simulateEndings(sc: FpxScenario[], ptsOf: Array<Array<{ t: number; p: n
     lines.forEach((l, li) => scores[li].push(calcFPForPlatform(l.platform, ss, ss + nonSig, ctrl, t * 60, kd, td, rev, sub, s.won, s.method === 'DEC' ? 'U-DEC' : s.method, s.round)));
   }
   return lines.map((l, li) => {
-    const xs = scores[li].sort((a, b) => a - b);
-    const q = (f: number): number => xs[Math.min(xs.length - 1, Math.floor(f * xs.length))];
-    return { platform: l.platform, line: l.line, pOver: xs.filter(v => v > l.line).length / xs.length, median: q(0.5), p10: q(0.1), p90: q(0.9) };
+    const raw = scores[li];
+    const qOf = (ys: number[], f: number): number => ys[Math.min(ys.length - 1, Math.floor(f * ys.length))] ?? 0;
+    const over = (ys: number[]): number => (ys.length ? ys.filter(v => v > l.line).length / ys.length : 0);
+    const by = sc.map(() => [] as number[]);
+    raw.forEach((v, i) => by[endOf[i]].push(v));
+    const ends: FpxSim['ends'] = {};
+    by.forEach((ys, j) => { ys.sort((a, b) => a - b); ends[sc[j].key] = { pOver: over(ys), p10: qOf(ys, 0.1), p90: qOf(ys, 0.9), n: ys.length }; });
+    const w = raw.filter((_, i) => sc[endOf[i]].won), lo = raw.filter((_, i) => !sc[endOf[i]].won);
+    const xs = [...raw].sort((a, b) => a - b);
+    return { platform: l.platform, line: l.line, pOver: over(xs), median: qOf(xs, 0.5), p10: qOf(xs, 0.1), p90: qOf(xs, 0.9), pOverWin: over(w), pOverLoss: over(lo), ends };
   });
 }
 

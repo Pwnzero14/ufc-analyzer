@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '621', date: '2026-10-30', title: 'Fantasy predictor: wins that go under, losses that go over',
+    text: 'Every ending in the 🧮 FANTASY LINE PREDICTOR now has its own chance to clear the posted FP line, not just its average, so a slow decision win can show as mostly under and a busy decision loss as sometimes over. The last column reads, for example, 23% 83 SS · +3 TD: 23% of fights that end that way clear the line, and the average needs 83 SS or 3 more takedowns. IN A WIN and IN A LOSS now say how many of his wins go under and how many losses go over, and MOST LIKELY WIN / LOSS show their chance too. On 610 past FP lines wins went under 22% of the time (decision wins 39%) and losses over 3% (PrizePicks 11%), and the new spread matched those within a few points. Finishing wins also score at a burst pace now, which made the whole-line read better on both halves of the backtest, so lines from his props and FP TARGETS shift up a little for finishers. Display only.',
+    where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR',
+  },
+  {
     id: '620', date: '2026-10-30', title: 'Correlated pairs: favourite FP under + opponent TD/SS over',
     text: 'Best Picks has a new ⛓ CORRELATED PAIRS strip under FP TARGETS: the favourite\'s FP under (or the pick\'em fighter the book put the under on) paired with the opponent\'s TD or SS over, at the lowest over line a book takes. Each pair shows the favourite\'s record under his FP line in fights where the opponent cleared that line, the opponent\'s record on it, DK\'s price when DK posts the same line, and a chance for both legs. On 290 settled fights the favourite\'s FP under hit 75% when the underdog\'s TD over hit against 49% when it missed, so the pair lands more often than two separate legs, but both legs hit only about 21% (TD) to 26% (SS) overall, and a 2-pick at 2.7x needs about 37%. Career TD rates did not pick which TD overs hit, so trust a DK price over a record. Display only.',
     where: 'AI Best Picks › ⛓ CORRELATED PAIRS',
