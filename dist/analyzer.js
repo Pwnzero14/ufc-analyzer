@@ -1,4 +1,4 @@
-import { NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
+import { FANTASY_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
@@ -20,6 +20,7 @@ import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
+import { predictFantasy, scenarioStats, scenarioFp } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
@@ -8355,6 +8356,279 @@ function buildProbEngineHtml(f, opp) {
     <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Every line gets a side: over when the engine's chance clears that stat's cutoff from the Engine Backtest, which is set so the share of overs matches how often that stat's lines go over. The % beside each read is how often that stat's calls on that side hit on held-out settled lines; ✓ marks stats that beat their base rate overall.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
   </div>`;
 }
+// ── GLOW-UP 619 · FANTASY LINE PREDICTOR ────────────────────────────────────
+// His fantasy line in a win and in a loss, ending by ending, from his own SS /
+// TD / CTRL prop lines and the fight-length markets (analyzer/fantasy-predictor).
+// The WHAT IF row scores any ending and stat line you type. Display only.
+function fpxLines(f) {
+    const pick = (entries, market) => {
+        for (const [book, v] of entries) {
+            if (typeof v !== 'number' || !Number.isFinite(v) || !(v > 0))
+                continue;
+            let pOver = null;
+            if (book === 'DK' && market) {
+                const pr = dkPriceFor(f, market);
+                if (pr && pr.line === v)
+                    pOver = pr.over != null && pr.under != null ? amImp(pr.over) / (amImp(pr.over) + amImp(pr.under)) : pr.over != null ? Math.min(0.99, amImp(pr.over) / 1.045) : Math.max(0.01, 1 - amImp(pr.under) / 1.045);
+            }
+            return { line: v, book, pOver };
+        }
+        return null;
+    };
+    // DK first (the sharper opener), then the pick'em books.
+    return {
+        ss: pick([['DK', f.line_dk_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['P6', f.line_p6_ss], ['BT', f.line_betr_ss]], 'SS'),
+        td: pick([['DK', f.line_dk_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['P6', f.line_p6_td], ['BT', f.line_betr_td]], 'TD'),
+        ctrl: pick([['P6', f.line_p6_ctrl], ['UD', f.line_ud_ctrl], ['PP', f.line_pp_ctrl], ['BT', f.line_betr_ctrl], ['DK', f.line_dk_ctrl]], null),
+    };
+}
+function fpxKoShare(db) {
+    const wins = (db?.history || []).filter(h => /win/i.test(String(h.result || '')));
+    const ko = wins.filter(h => /KO|TKO/i.test(String(h.method || ''))).length, sub = wins.filter(h => /SUB/i.test(String(h.method || ''))).length;
+    return (ko + 1.4) / (ko + sub + 2);
+}
+// Each posted FP line, by book. Underdog, Pick6 and Betr share one scoring;
+// PrizePicks has its own (calcFPForPlatform), so every book is priced at its
+// own line under its own rules.
+const FPX_BOOKS = [
+    ['UD', 'underdog', f => f.line_ud, 'underdog'], ['P6', 'pick6', f => f.line_p6, 'pick6'], ['BT', 'betr', f => f.line_betr, 'betr'], ['PP', 'prizepicks', f => f.line_pp, 'prizepicks'],
+];
+// Rebuilt when his lines or the win price change, else every 10 minutes (the
+// whole card costs ~0.4s, so the board must not redo it on every draw).
+const _fpxMemo = new Map();
+function fpxModel(f, opp) {
+    const lines = fpxLines(f);
+    const posted0 = FPX_BOOKS.map(([book, platform, get, key]) => ({ book, platform, key, line: get(f) })).filter((x) => typeof x.line === 'number' && Number.isFinite(x.line) && x.line > 0);
+    const sig = JSON.stringify([lines, posted0.map(x => x.line), f.moneyline, opp?.moneyline, opp?.name, f.db?.history?.length]);
+    const hit = _fpxMemo.get(f.name);
+    if (hit && hit.sig === sig && Date.now() - hit.at < 10 * 60000)
+        return hit.v;
+    let v = null;
+    const m = engineModel(f, opp, false);
+    if (m) {
+        // Both scorings are always simulated, so a fair line shows before books post.
+        const fpLines = [...posted0.map(x => ({ platform: x.platform, line: x.line })), { platform: 'underdog', line: 0 }, { platform: 'prizepicks', line: 0 }];
+        const res = predictFantasy({ d: m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`) });
+        const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver }));
+        res.sims = res.sims.slice(posted0.length);
+        v = { m, lines, res, posted };
+    }
+    _fpxMemo.set(f.name, { sig, at: Date.now(), v });
+    return v;
+}
+function buildFantasyPredictorHtml(f, opp) {
+    const fm = fpxModel(f, opp);
+    if (!fm)
+        return '';
+    const { m, lines, res } = fm;
+    const udPost = fm.posted.filter(x => x.platform !== 'prizepicks'), ppPost = fm.posted.filter(x => x.platform === 'prizepicks');
+    const udLine = udPost[0]?.line ?? null, ppLine = ppPost[0]?.line ?? null;
+    const pct = (p) => (p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
+    const f1 = (v) => v.toFixed(1);
+    const vs = (v, line) => (line == null ? '' : v > line ? ' over' : ' under');
+    const card = (label, pl, post) => {
+        const s = res[pl];
+        const sim = res.sims.find(x => x.platform === (pl === 'ud' ? 'underdog' : 'prizepicks'));
+        const fair = sim?.median ?? s.all;
+        const books = post.map(x => { const gap = fair - x.line; return `<i class="fpx-gap${gap >= 0 ? ' over' : ' under'}" title="${x.book} posts ${x.line}. At his prop-line paces, ${pct(x.pOver)} of simulated fights score over it under ${pl === 'pp' ? 'PrizePicks' : 'Underdog / Pick6 / Betr'} scoring.">${x.book} ${x.line} · ${gap >= 0 ? '▲' : '▼'} ${Math.abs(gap).toFixed(1)} · ${pct(x.pOver)} over</i>`; }).join('');
+        return `<div class="fpx-card">
+      <div class="fpx-card-h"><b>${label}</b><span>${pl === 'pp' ? 'SS 0.5 · no CTRL · sub att 4 · win 50/40/30/20/10' : 'SS 0.4 · non-sig 0.2 · CTRL · win 90/70/45/40/30'}</span></div>
+      <div class="fpx-fair" title="The middle of 4,000 simulated fights at the paces his prop lines imply${sim ? ` (middle 80%: ${f1(sim.p10)}–${f1(sim.p90)})` : ''}"><em>LINE FROM HIS PROPS</em><strong>${f1(fair)}</strong>${books || '<i class="fpx-none">no FP line posted</i>'}</div>
+      <div class="fpx-split">
+        <span class="fpx-w" title="Average fantasy score over every way he wins, weighted by how likely each one is"><em>IN A WIN</em><b>${f1(s.win)}</b></span>
+        <span class="fpx-l" title="Average fantasy score over every way he loses"><em>IN A LOSS</em><b>${f1(s.loss)}</b></span>
+        <span title="His best ending: the earliest finish at his line pace${pl === 'ud' ? ', before the +25 for a finish inside 60 seconds' : ''}"><em>CEILING</em><b>${f1(s.ceiling)}</b></span>
+      </div>
+    </div>`;
+    };
+    const top = res.scenarios.reduce((a, s) => (s.p > a.p ? s : a), res.scenarios[0]);
+    const mLab = (s) => (s.method === 'DEC' ? 'Decision' : `${s.method === 'SUB' ? 'SUB' : 'KO/TKO'} R${s.round}`);
+    const row = (s) => `<div class="fpx-row ${s.won ? 'w' : 'l'}${s === top ? ' top' : ''}" data-fpx-load="${s.key}" title="Load this ending into WHAT IF. Ends around minute ${f1(s.t)}.">
+      <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p">${pct(s.p)}</span>
+      <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
+      <span class="fpx-fp${vs(s.fp.ud, udLine)}">${f1(s.fp.ud)}</span><span class="fpx-fp${vs(s.fp.pp, ppLine)}">${f1(s.fp.pp)}</span></div>`;
+    const tR = Array.from({ length: res.rounds }, (_, k) => res.scenarios.find(s => s.won && s.method === 'KO/TKO' && s.round === k + 1)?.t ?? k * 5 + 2.5);
+    const st = { pace: res.pace, pWin: res.pWin, rounds: res.rounds, maxMin: m.d.maxMin, tR, ud: udLine, pp: ppLine, ssL: lines.ss?.line ?? null, tdL: lines.td?.line ?? null, ctrlL: lines.ctrl?.line ?? null };
+    const lineHint = (l) => (l != null ? `<i>line ${l}</i>` : '');
+    const roundOpts = Array.from({ length: res.rounds }, (_, k) => `<option value="${k + 1}">R${k + 1}</option>`).join('');
+    return `<div class="pe-panel fpx-panel" data-fpx="${JSON.stringify(st).replace(/"/g, '&quot;')}">
+    <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}</span></div>
+    <div class="fpx-cards">${card('UNDERDOG · PICK6 · BETR', 'ud', udPost)}${card('PRIZEPICKS', 'pp', ppPost)}</div>
+    <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span></div>${res.scenarios.map(row).join('')}</div>
+    <div class="fpx-build">
+      <span class="fpx-bl">WHAT IF</span>
+      <select data-fpx-in="res"><option value="W">Win</option><option value="L">Loss</option></select>
+      <select data-fpx-in="method"><option value="KO/TKO">KO/TKO</option><option value="SUB">SUB</option><option value="DEC">Decision</option></select>
+      <select data-fpx-in="round">${roundOpts}</select>
+      <label>SS <input type="number" min="0" step="1" data-fpx-in="ss">${lineHint(st.ssL)}</label>
+      <label>TD <input type="number" min="0" step="1" data-fpx-in="td">${lineHint(st.tdL)}</label>
+      <label>CTRL m <input type="number" min="0" step="0.5" data-fpx-in="ctrl">${lineHint(st.ctrlL)}</label>
+      <label>KD <input type="number" min="0" step="1" data-fpx-in="kd"></label>
+      <label class="fpx-q" title="Underdog / Pick6 / Betr add 25 for a finish inside the first 60 seconds"><input type="checkbox" data-fpx-in="quick"> inside 60s</label>
+      <span class="fpx-out" data-fpx-out></span>
+    </div>
+    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Display only: nothing here moves a pick.</div>
+  </div>`;
+}
+function fpTargetsOnCard(fighters) {
+    const best = new Map();
+    for (const f of fighters) {
+        if (!f.db?.history?.length)
+            continue;
+        let fm = null;
+        try {
+            fm = fpxModel(f, opponentEntryOf(f) ?? null);
+        }
+        catch {
+            fm = null;
+        }
+        if (!fm)
+            continue;
+        for (const x of fm.posted) {
+            const side = x.pOver >= 0.5 ? 'over' : 'under';
+            const p = side === 'over' ? x.pOver : 1 - x.pOver;
+            if (p < 0.58 || !sideOfferedOnBook(f, 'fp', side, x.key))
+                continue;
+            const pp = x.platform === 'prizepicks';
+            const sum = pp ? fm.res.pp : fm.res.ud;
+            const fair = fm.res.sims.find(s => s.platform === (pp ? 'prizepicks' : 'underdog'))?.median ?? sum.all;
+            const t = { f, book: x.book, platform: x.platform, line: x.line, side, p, fair, win: sum.win, loss: sum.loss, pWin: fm.res.pWin };
+            const cur = best.get(f.name);
+            if (!cur || t.p > cur.p)
+                best.set(f.name, t);
+        }
+    }
+    const all = [...best.values()].sort((a, b) => b.p - a.p);
+    return { over: all.filter(t => t.side === 'over').slice(0, 3), under: all.filter(t => t.side === 'under').slice(0, 3) };
+}
+let _fptMemo = null;
+function fpTargetOf(f) {
+    const now = Date.now();
+    if (!_fptMemo || now - _fptMemo.at > 1000 || _fptMemo.n !== allFighters.length) {
+        const byName = new Map();
+        try {
+            const c = fpTargetsOnCard(applySourceVisibilityFilter(allFighters));
+            for (const l of [c.over, c.under])
+                l.forEach((t, i) => byName.set(t.f.name, { t, rank: i + 1 }));
+        }
+        catch { /* chip is optional */ }
+        _fptMemo = { at: now, n: allFighters.length, byName };
+    }
+    return _fptMemo.byName.get(f.name) ?? null;
+}
+function fpTargetBadgeHtml(f) {
+    const x = fpTargetOf(f);
+    if (!x)
+        return '';
+    const { t, rank } = x;
+    return `<span class="style-matchup-chip fpt-chip ${t.side}" title="FP target #${rank} ${t.side === 'over' ? 'over' : 'under'} on this card: ${t.book} ${t.line}. His prop lines point to about ${t.fair.toFixed(1)} under ${t.platform === 'prizepicks' ? 'PrizePicks' : 'Underdog / Pick6 / Betr'} scoring, ${Math.round(t.p * 100)}% ${t.side}. Not graded yet. Listed under Best Picks; open the fight for the 🧮 FANTASY LINE PREDICTOR.">◆ FP ${t.side === 'over' ? '▲' : '▼'} #${rank}</span>`;
+}
+function fpTargetsHtml(fighters) {
+    let c = { over: [], under: [] };
+    try {
+        c = fpTargetsOnCard(fighters);
+    }
+    catch { /* strip is optional */ }
+    if (!c.over.length && !c.under.length)
+        return '';
+    const last = (n) => prettyName(n).split(' ').slice(-1)[0];
+    const f1 = (v) => v.toFixed(1);
+    const leg = (t, i) => `<button class="ssk-leg fpt-leg ${t.side}" data-jump="${t.f.name.replace(/"/g, '&quot;')}" title="${prettyName(t.f.name)} FP ${t.side.toUpperCase()} ${t.line} on ${t.book}. His SS / TD / CTRL lines over the fight-length markets point to ${f1(t.fair)} under ${t.platform === 'prizepicks' ? 'PrizePicks' : 'Underdog / Pick6 / Betr'} scoring: ${f1(t.win)} in a win, ${f1(t.loss)} in a loss, ${Math.round(t.pWin * 100)}% to win. Click to open the card.">`
+        + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.f.name)} <span class="ssk-line">${t.line}</span><i>${t.book}</i><span class="fpt-fair">props ${f1(t.fair)}</span><span class="ssk-lean on">${Math.round(t.p * 100)}%</span><span class="ssk-fin">W ${Math.round(t.win)} · L ${Math.round(t.loss)}</span></button>`;
+    const col = (label, xs) => (xs.length ? `<div class="ssk-fight fpt-col"><div class="ssk-head"><span class="ssk-name">${label}</span></div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>` : '');
+    return `<div class="bp-ss-stacks bp-fp-targets">
+    <div class="ssk-label" title="Every posted FP line priced against the line his own SS, TD and CTRL props imply (🧮 FANTASY LINE PREDICTOR), each book under its own scoring: Underdog, Pick6 and Betr share one, PrizePicks has its own. The best three overs and unders, 58%+ only, on sides the book takes. Not graded yet: treat these as targets to check, not picks.">◆ FP TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">FP lines furthest from what his props imply · not graded yet</span></div>
+    <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
+  </div>`;
+}
+function fpxRead(panel) {
+    try {
+        return JSON.parse(panel.dataset.fpx || '');
+    }
+    catch {
+        return null;
+    }
+}
+// Sets the stat boxes to the chosen ending's expected numbers.
+function fpxDefaults(panel) {
+    const st = fpxRead(panel);
+    if (!st)
+        return;
+    const q = (k) => panel.querySelector(`[data-fpx-in="${k}"]`);
+    const won = q('res')?.value !== 'L', method = (q('method')?.value || 'KO/TKO');
+    const roundEl = q('round');
+    if (roundEl)
+        roundEl.disabled = method === 'DEC';
+    const round = method === 'DEC' ? st.rounds : Math.max(1, Number(roundEl?.value) || 1);
+    const t = method === 'DEC' ? st.maxMin : st.tR[round - 1] ?? round * 5 - 2.5;
+    const s = scenarioStats(st.pace, t, won, method, st.pWin);
+    const set = (k, v) => { const el = q(k); if (el)
+        el.value = v; };
+    set('ss', String(Math.round(s.ss)));
+    set('td', String(Math.round(s.td)));
+    set('ctrl', (Math.round(s.ctrlSec / 30) / 2).toString());
+    set('kd', String(Math.round(s.kd)));
+    fpxScore(panel);
+}
+function fpxScore(panel) {
+    const st = fpxRead(panel);
+    const out = panel.querySelector('[data-fpx-out]');
+    if (!st || !out)
+        return;
+    const q = (k) => panel.querySelector(`[data-fpx-in="${k}"]`);
+    const num = (k) => Math.max(0, Number(q(k)?.value) || 0);
+    const won = q('res')?.value !== 'L', method = q('method')?.value || 'KO/TKO';
+    const round = method === 'DEC' ? st.rounds : Math.max(1, Number(q('round')?.value) || 1);
+    const t = method === 'DEC' ? st.maxMin : st.tR[round - 1] ?? round * 5 - 2.5;
+    const quickEl = q('quick');
+    const quickOk = won && method !== 'DEC' && round === 1;
+    if (quickEl) {
+        quickEl.disabled = !quickOk;
+        if (!quickOk)
+            quickEl.checked = false;
+    }
+    const ssV = num('ss');
+    // Non-sig strikes and sub attempts ride along at the line pace's ratio.
+    const nonSig = st.pace.ss > 0 ? ssV * (st.pace.nonSig / st.pace.ss) : 0;
+    const sub = st.pace.sub * t + (won && method === 'SUB' ? 1 : 0);
+    const fp = scenarioFp({ ss: ssV, nonSig, td: num('td'), ctrlSec: num('ctrl') * 60, kd: num('kd'), sub }, won, method, round, t);
+    const ud = fp.ud + (quickEl?.checked ? FANTASY_SCORING.quickWinBonus : 0);
+    const cmp = (v, line, book) => (line == null ? '' : `<i class="fpx-gap ${v > line ? 'over' : 'under'}">${v > line ? '▲' : '▼'} ${Math.abs(v - line).toFixed(1)} vs ${book} ${line}</i>`);
+    out.innerHTML = `<span>UD·P6 <b>${ud.toFixed(1)}</b>${cmp(ud, st.ud, 'posted')}</span><span>PP <b>${fp.pp.toFixed(1)}</b>${cmp(fp.pp, st.pp, 'PP')}</span>`;
+}
+document.addEventListener('change', (e) => {
+    const el = e.target?.closest?.('[data-fpx-in]');
+    const panel = el?.closest('.fpx-panel');
+    if (!el || !panel)
+        return;
+    const k = el.getAttribute('data-fpx-in');
+    if (k === 'res' || k === 'method' || k === 'round')
+        fpxDefaults(panel);
+    else
+        fpxScore(panel);
+});
+document.addEventListener('input', (e) => {
+    const el = e.target?.closest?.('input[data-fpx-in]');
+    const panel = el?.closest('.fpx-panel');
+    if (el && panel)
+        fpxScore(panel);
+});
+document.addEventListener('click', (e) => {
+    const rowEl = e.target?.closest?.('[data-fpx-load]');
+    const panel = rowEl?.closest('.fpx-panel');
+    if (!rowEl || !panel)
+        return;
+    e.stopPropagation();
+    const [res, method, round] = (rowEl.getAttribute('data-fpx-load') || '').split('-');
+    const set = (k, v) => { const el = panel.querySelector(`[data-fpx-in="${k}"]`); if (el)
+        el.value = v; };
+    set('res', res);
+    set('method', method);
+    set('round', round);
+    fpxDefaults(panel);
+    panel.querySelectorAll('.fpx-row.on').forEach(x => x.classList.remove('on'));
+    rowEl.classList.add('on');
+});
 const amImp = (a) => (a < 0 ? -a / (-a + 100) : 100 / (a + 100));
 const amProfit = (a) => (a < 0 ? 100 / -a : a / 100);
 const isAmerican = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) >= 100;
@@ -14785,7 +15059,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 const verdict = onlyAll
                     ? verdictHtml.replace('<span class="bpv-sep"></span>', `<span class="bpv-only" title="Every pick on this board (${bpOnlyAbbrs.length}) is placeable only on ${onlyAll} — no second book to shop or fall back to on any leg. The per-row ⚑ ${onlyAll} ONLY chips are hidden while that holds.">⚑ all ${onlyAll} only</span><span class="bpv-sep"></span>`)
                     : verdictHtml;
-                return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
+                return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${fpTargetsHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
             })()
             : hasAnyPicks
                 ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
@@ -36938,7 +37212,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
           ${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
           ${lineWatchChipsHtml(f)}
@@ -37316,6 +37590,12 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     })()}</div>${buildFormVsLineHtml(f)}${leanPanelsHtml}</div>` : ''}
         ${(() => { try {
         return buildProbEngineHtml(f, oppEntry);
+    }
+    catch {
+        return '';
+    } })()}
+        ${(() => { try {
+        return buildFantasyPredictorHtml(f, oppEntry);
     }
     catch {
         return '';

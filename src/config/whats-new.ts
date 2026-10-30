@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '619', date: '2026-10-30', title: 'Fantasy line predictor',
+    text: 'Every fight now has a 🧮 FANTASY LINE PREDICTOR under the probability engine. It takes the fighter\'s own posted SS, TD and CTRL lines (DK first, with its price when DK shows both sides), spreads them over the fight-length markets, and scores every way the fight can end: win or loss, by KO/TKO, submission or decision, round by round, with more output in his wins than his losses. Underdog, Pick6 and Betr share one score and PrizePicks gets its own (sig strikes only at 0.5, sub attempts, its own win bonuses), so each gets its own line from his props, line in a win, line in a loss and ceiling, against the posted FP line. Tap any ending, or use WHAT IF to type your own (say over his SS line, 3 takedowns and a round 2 KO), and see what each book would score it. Best Picks also gets a ◆ FP TARGETS strip, like the SS stacks: the three overs and three unders on the card where the posted FP line sits furthest from what his props imply, with a ◆ FP chip on those fighters\' cards. Not graded yet, so treat them as targets to check. Display only: nothing here moves a pick.',
+    where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR (under 🎲 PROBABILITY ENGINE) · Best Picks › ◆ FP TARGETS',
+  },
+  {
     id: '561', date: '2026-10-29', title: 'Fan intel on every fighter',
     text: 'Fighter rows now carry the weekly study loop\'s read. A gold arc chip (↗ RISING, ▲ PEAK, → PLATEAU, ↘ FADING) gives Claude\'s read of where the fighter\'s career is heading, and blue tags come from the fighter encyclopedia (WRESTLER, KO POWER, SUB THREAT, CHIN?, GOES LONG, ENDS EARLY, 5R record, NEVER FINISHED, 3-SKID). A gold ⚑ CHECK chip means a playbook check disagrees with one of the fighter\'s leans. The leans don\'t change, and each check grades itself in the Archive\'s Challengers, including a new one for TD overs that run into a playbook check. Hover any chip to see why it\'s there. The study loop updates these every Thursday.',
     where: 'Open a fight › chips under the fighter\'s name',
