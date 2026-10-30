@@ -8725,6 +8725,13 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
   };
   const top = res.scenarios.reduce((a, s) => (s.p > a.p ? s : a), res.scenarios[0]);
   const mLab = (s: FpxScenario): string => (s.method === 'DEC' ? 'Decision' : `${s.method === 'SUB' ? 'SUB' : 'KO/TKO'} R${s.round}`);
+  // The single most likely way he wins and loses, named with each book's score.
+  const likely = (won: boolean): string => {
+    const xs = res.scenarios.filter(s => s.won === won);
+    const b = xs.reduce((a, s) => (s.p > a.p ? s : a), xs[0]);
+    const side = xs.reduce((a, s) => a + s.p, 0);
+    return `<button class="fpx-like ${won ? 'w' : 'l'}" type="button" data-fpx-load="${b.key}" title="The most likely of his ${won ? 'wins' : 'losses'}: ${pct(b.p)} of all fights, ${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}. Around ${Math.round(b.stats.ss)} SS, ${f1(b.stats.td)} TD, ${f1(b.stats.ctrlSec / 60)} min CTRL. Tap to load it into WHAT IF."><em>MOST LIKELY ${won ? 'WIN' : 'LOSS'}</em><b>${mLab(b)}</b><i>${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}</i><span>UD·P6 <strong class="fpx-fp${vs(b.fp.ud, udLine)}">${f1(b.fp.ud)}</strong></span><span>PP <strong class="fpx-fp${vs(b.fp.pp, ppLine)}">${f1(b.fp.pp)}</strong></span></button>`;
+  };
   const row = (s: FpxScenario): string => `<div class="fpx-row ${s.won ? 'w' : 'l'}${s === top ? ' top' : ''}" data-fpx-load="${s.key}" title="Load this ending into WHAT IF. Ends around minute ${f1(s.t)}.">
       <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p">${pct(s.p)}</span>
       <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
@@ -8736,6 +8743,7 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
   return `<div class="pe-panel fpx-panel" data-fpx="${JSON.stringify(st).replace(/"/g, '&quot;')}">
     <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}</span></div>
     <div class="fpx-cards">${card('UNDERDOG · PICK6 · BETR', 'ud', udPost)}${card('PRIZEPICKS', 'pp', ppPost)}</div>
+    <div class="fpx-likes">${likely(true)}${likely(false)}</div>
     <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span></div>${res.scenarios.map(row).join('')}</div>
     <div class="fpx-build">
       <span class="fpx-bl">WHAT IF</span>

@@ -52732,6 +52732,17 @@ html.is-phone-web .lw-what { font-size: 12px; }
   .fpx-row { grid-template-columns: minmax(96px, 1.4fr) 38px repeat(4, minmax(26px, .5fr)) repeat(2, minmax(38px, .7fr)); column-gap: 5px; padding: 4px 6px; font-size: 10px; }
   .fpx-out { margin-left: 0; }
 }
+.fpx-likes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 0 0 10px; }
+.fpx-like { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 7px 11px; border-radius: 8px; cursor: pointer; text-align: left; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text); background: rgba(255,255,255,.03); border: 1px solid rgba(86,195,255,.2); box-shadow: inset 0 1px 0 rgba(160,220,255,.12); }
+.fpx-like.w { border-left: 2px solid var(--gold); }
+.fpx-like.l { border-left: 2px solid var(--blue); }
+.fpx-like:hover { background: rgba(86,195,255,.07); }
+.fpx-like em { flex-basis: 100%; font-style: normal; font-size: 8.5px; letter-spacing: .14em; color: var(--text3); }
+.fpx-like.w b { color: var(--gold); font-size: 13px; }
+.fpx-like.l b { color: var(--blue); font-size: 13px; }
+.fpx-like i { font-style: normal; font-size: 9.5px; color: var(--text3); }
+.fpx-like span { color: var(--text3); }
+.fpx-like strong { font-size: 13px; margin-left: 3px; }
 /* GLOW-UP 619b — FP TARGETS strip (rides the SS stacks look) */
 .bp-fp-targets { margin-top: 8px; }
 .fpt-leg.under { border-color: color-mix(in srgb, var(--red) 28%, transparent); border-left-color: var(--red); }
