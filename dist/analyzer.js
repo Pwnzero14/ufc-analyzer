@@ -7,6 +7,7 @@ import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey
 import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './services/stat-targets.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor } from './services/breakdowns.js';
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup } from './services/tape-index.js';
+import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
@@ -37965,6 +37966,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           ${lineWatchChipsHtml(f)}
           ${breakdownChipHtml(f)}
           ${tapeChipHtml(f)}
+          ${sosChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
           ${oppProfileHtml}
@@ -41490,6 +41492,7 @@ async function processData(data) {
     void loadLineWatch().then(() => toastNewLineWatch()); // the toast waits for a loaded board
     void loadBreakdowns(); // 615
     void loadTape(); // 630
+    void loadSos(); // 631
     void refreshNameSplitPrompts();
     // Re-render AFTER snapshots so the first render the user sees reflects the
     // up-to-date baselines (including any grace-period re-anchors). Without this
@@ -41705,6 +41708,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
             void loadBreakdowns(); // 615
         if (msg.type === 'TAPE')
             void loadTape(); // 630
+        if (msg.type === 'SOS')
+            void loadSos(); // 631
         if (msg.type === 'ODDS_UPDATED') {
             console.log('[UFC Analyzer] Odds updated:', msg.count);
             requestDataReload();
@@ -46751,6 +46756,43 @@ function bindBreakdowns() {
             fresh(); });
     }
 }
+// ── GLOW-UP 631 · STRENGTH OF SCHEDULE (tapology.com) ───────────────────────
+// Tapology's 1-99 score for a fighter's last six UFC opponents, read by the
+// laptop once a day per card (services/tapology-sos.ts) and synced to the phone.
+// A fighter Tapology's pages didn't give a number for gets no chip. Display only.
+let _sos = null;
+let _sosAt = 0;
+async function loadSos() {
+    let raw;
+    try {
+        raw = (await storageGet([SOS_KEY]))[SOS_KEY];
+    }
+    catch {
+        return;
+    }
+    const store = isSosStore(raw) ? raw : null;
+    if ((store?.fetchedAt || 0) === _sosAt)
+        return;
+    _sos = store;
+    _sosAt = store?.fetchedAt || 0;
+    if (allFighters.length)
+        renderFighters();
+}
+function sosFor(f) {
+    return _sos?.fighters.find((x) => tpSame(x.name, f.name)) || null;
+}
+/** The fighter card's SOS chip: Tapology's number and its tier. Opens his Tapology page. */
+function sosChipHtml(f) {
+    const s = sosFor(f);
+    if (!s)
+        return '';
+    const t = sosTier(s.sos);
+    const opp = f.opponent ? _sos?.fighters.find((x) => tpSame(x.name, f.opponent || '')) : null;
+    const vs = opp ? ` ${prettyName(f.opponent || '')} is ${opp.sos} (${sosTier(opp.sos).label.toLowerCase()}).` : '';
+    const tip = `Strength of schedule ${s.sos} (Tapology, 1-99): how good his last six UFC opponents were. ${t.label}: ${t.text}.${vs} `
+        + 'Tiers: 75+ elite, 60-74 strong, 40-59 average, under 40 soft. Opens his Tapology page. Display only.';
+    return `<div class="bd-chips"><a class="sos-chip sos-${t.tier}" href="${tpEsc(s.url)}" target="_blank" rel="noopener" title="${tpEsc(tip)}"><small>SOS</small> <b>${s.sos}</b> ${t.label}</a></div>`;
+}
 // ── GLOW-UP 630 · TAPE (fightingstats.com tape index) ───────────────────────
 // The card's tape (services/tape-index.ts), fetched by the laptop's background a
 // few times a day and synced to the phone: every career bout of each fighter with
@@ -46908,6 +46950,8 @@ function bindTape() {
         chrome.storage.onChanged.addListener((changes, area) => {
             if (area === 'local' && TAPE_KEY in changes)
                 void loadTape();
+            if (area === 'local' && SOS_KEY in changes)
+                void loadSos(); // 631
         });
     }
     void loadTape();
