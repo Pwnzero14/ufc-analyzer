@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '631b', date: '2026-10-30', title: 'Strength of schedule chip gets the HUD look',
+        text: 'The SOS chip now glows in its tier\'s colour (gold elite, blue strong, silver average, steel soft) with a lit edge, corner brackets and a ten-cell meter that lights one cell per 10 points, so a tough or soft schedule stands out at a glance.',
+        where: 'Fighter cards › SOS chip',
+    },
+    {
         id: '632', date: '2026-10-30', title: '🎞 Tape index: the whole card\'s tape in one window',
         text: 'The FightingStats tape index now has its own window, with the same controls as the site: Striking or Grappling numbers, pick a fighter (or all of them, fight by fight), filter the bouts (UFC with stats, last 5 UFC, with film, finishes, decisions), W or L, "column > value" (say Stand SS/min over 5) and an opponent or event search. Tap a column header to sort each fighter\'s bouts by it. Every bout has its ▶ film link where there is one. Open it from ⋯ More › 🎞 Tape index, or 🔎 ALL TAPE in a fighter\'s TAPE window. Display only.',
         where: '⋯ More › 🎞 Tape index', open: '#tapeIndexBtn',

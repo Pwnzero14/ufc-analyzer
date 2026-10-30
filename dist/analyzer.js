@@ -46791,7 +46791,10 @@ function sosChipHtml(f) {
     const vs = opp ? ` ${prettyName(f.opponent || '')} is ${opp.sos} (${sosTier(opp.sos).label.toLowerCase()}).` : '';
     const tip = `Strength of schedule ${s.sos} (Tapology, 1-99): how good his last six UFC opponents were. ${t.label}: ${t.text}.${vs} `
         + 'Tiers: 75+ elite, 60-74 strong, 40-59 average, under 40 soft. Opens his Tapology page. Display only.';
-    return `<div class="bd-chips"><a class="sos-chip sos-${t.tier}" href="${tpEsc(s.url)}" target="_blank" rel="noopener" title="${tpEsc(tip)}"><small>SOS</small> <b>${s.sos}</b> ${t.label}</a></div>`;
+    // 631b: a ten-cell meter, one lit cell per 10 points.
+    const lit = Math.max(1, Math.min(10, Math.round(s.sos / 10)));
+    const cells = Array.from({ length: 10 }, (_, i) => `<i${i < lit ? ' class="on"' : ''}></i>`).join('');
+    return `<div class="bd-chips"><a class="sos-chip sos-${t.tier}" href="${tpEsc(s.url)}" target="_blank" rel="noopener" title="${tpEsc(tip)}"><span class="sos-k">SOS</span><b>${s.sos}</b><span class="sos-m" aria-hidden="true">${cells}</span><span class="sos-t">${t.label}</span></a></div>`;
 }
 // ── GLOW-UP 630 · TAPE (fightingstats.com tape index) ───────────────────────
 // The card's tape (services/tape-index.ts), fetched by the laptop's background a
