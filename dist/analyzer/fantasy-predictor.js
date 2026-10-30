@@ -11,7 +11,7 @@
 // Pure functions only. Display: nothing here moves a pick.
 import { calcFPForPlatform } from './fantasy-scoring.js';
 import { FANTASY_SCORING } from '../config/index.js';
-import { expectedMinutes, normCdf, poissonAtLeast, simulateFP, winLossPace, WIN_PACE } from './prob-engine.js';
+import { expectedMinutes, normCdf, poissonAtLeast, winLossPace, WIN_PACE } from './prob-engine.js';
 const clamp01 = (p) => Math.min(0.97, Math.max(0.03, p));
 function solve(f, target, lo, hi) {
     // f increasing in x.
@@ -54,9 +54,9 @@ export function linePace(d, r, lines) {
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
  *  same rules the engine's FP simulation plays. */
-export function scenarioStats(pace, t, won, method, pWin) {
-    const wi = won ? 0 : 1;
-    const fS = winLossPace(WIN_PACE.ss, pWin)[wi], fT = winLossPace(WIN_PACE.td, pWin)[wi], fC = winLossPace(WIN_PACE.ctrl, pWin)[wi];
+export function scenarioStats(pace, t, won, method, pWin, tune = {}) {
+    const wi = won ? 0 : 1, wp = tune.winPace ?? WIN_PACE;
+    const fS = winLossPace(wp.ss, pWin)[wi], fT = winLossPace(wp.td, pWin)[wi], fC = winLossPace(wp.ctrl, pWin)[wi];
     return {
         ss: pace.ss * t * fS,
         nonSig: pace.nonSig * t * fS,
@@ -64,21 +64,24 @@ export function scenarioStats(pace, t, won, method, pWin) {
         ctrlSec: pace.ctrlSec * t * fC,
         kd: pace.kd * t + (won && method === 'KO/TKO' ? 0.5 : 0),
         sub: pace.sub * t + (won && method === 'SUB' ? 1 : 0),
+        rev: (tune.revPerMin ?? 0) * t,
     };
 }
 /** Fantasy points for one ending, UD/Pick6/Betr scoring and PrizePicks'. The
  *  60-second R1 finish bonus is left out here (see pQuickR1). */
 export function scenarioFp(s, won, method, round, t) {
     const secs = Math.max(61, t * 60);
-    const one = (pl) => calcFPForPlatform(pl, s.ss, s.ss + s.nonSig, s.ctrlSec, secs, s.kd, s.td, 0, s.sub, won, method, round);
+    const one = (pl) => calcFPForPlatform(pl, s.ss, s.ss + s.nonSig, s.ctrlSec, secs, s.kd, s.td, s.rev ?? 0, s.sub, won, method, round);
     return { ud: one('underdog'), pp: one('prizepicks') };
 }
 export function predictFantasy(opts) {
     const { d, r, pWin, koShare, oppKoShare } = opts;
+    const tune = opts.tune ?? {};
     const rounds = Math.max(1, Math.round(d.maxMin / 5));
     const pace = linePace(d, r, opts.lines);
     // Finish mass and its mean minute, per round; the decision at full length.
     const mass = new Array(rounds).fill(0), tSum = new Array(rounds).fill(0);
+    const ptsOf = Array.from({ length: rounds }, () => []);
     let pDec = 0, quick = 0;
     for (const x of d.pts) {
         if (x.dec) {
@@ -88,24 +91,40 @@ export function predictFantasy(opts) {
         const k = Math.min(rounds, Math.max(1, Math.ceil(x.t / 5))) - 1;
         mass[k] += x.p;
         tSum[k] += x.p * x.t;
+        ptsOf[k].push({ t: x.t, p: x.p });
         if (x.t <= 1)
             quick += x.p;
     }
     const pQuickR1 = mass[0] > 0 ? Math.min(1, quick / mass[0]) : 0;
+    // Who the finishes belong to. Without `fin` a finish is his in proportion to
+    // his win chance; with it, a finisher owns more of the early endings and a
+    // decision fighter's wins go long more often.
+    const pFin = Math.max(0, 1 - pDec);
+    let finW = pWin * pFin, finL = (1 - pWin) * pFin;
+    if (tune.fin && pFin > 0) {
+        const [a, b] = tune.fin;
+        const c = pFin / Math.max(1e-6, pWin * a + (1 - pWin) * b);
+        finW = Math.min(pWin, pWin * a * c);
+        finL = Math.min(1 - pWin, (1 - pWin) * b * c);
+        const sc = pFin / Math.max(1e-6, finW + finL); // re-pin the total finish mass after the caps
+        finW = Math.min(pWin, finW * sc);
+        finL = Math.min(1 - pWin, finL * sc);
+    }
     const scenarios = [];
     const add = (won, method, round, t, p) => {
-        const stats = scenarioStats(pace, t, won, method, pWin);
+        const stats = scenarioStats(pace, t, won, method, pWin, tune);
         scenarios.push({ key: `${won ? 'W' : 'L'}-${method}-${round}`, won, method, round, t, p, stats, fp: scenarioFp(stats, won, method, round, t) });
     };
     for (const won of [true, false]) {
-        const pSide = won ? pWin : 1 - pWin;
+        const fin = won ? finW : finL, dec = (won ? pWin : 1 - pWin) - fin;
         const ko = won ? koShare : oppKoShare;
         for (let k = 0; k < rounds; k++) {
             const t = mass[k] > 0 ? tSum[k] / mass[k] : k * 5 + 2.5;
-            add(won, 'KO/TKO', k + 1, t, pSide * mass[k] * ko);
-            add(won, 'SUB', k + 1, t, pSide * mass[k] * (1 - ko));
+            const share = pFin > 0 ? mass[k] / pFin : 0;
+            add(won, 'KO/TKO', k + 1, t, fin * share * ko);
+            add(won, 'SUB', k + 1, t, fin * share * (1 - ko));
         }
-        add(won, 'DEC', rounds, d.maxMin, pSide * pDec);
+        add(won, 'DEC', rounds, d.maxMin, Math.max(0, dec));
     }
     const summary = (pl) => {
         const bonus = pl === 'ud' ? FANTASY_SCORING.quickWinBonus * pQuickR1 : 0;
@@ -114,10 +133,69 @@ export function predictFantasy(opts) {
         const wins = scenarios.filter(s => s.won), losses = scenarios.filter(s => !s.won);
         return { win: avg(wins), loss: avg(losses), all: avg(scenarios), ceiling: Math.max(...wins.map(s => s.fp[pl])), floorWin: Math.min(...wins.map(s => s.fp[pl])) };
     };
-    // The fair line: the middle of whole simulated fights at these paces (the
-    // scenario table is averages; a book's line sits at the middle outcome).
-    const rLine = { ...r, ss: { ...r.ss, perMin: pace.ss }, td: { ...r.td, perMin: pace.td }, ctrlSecPerMin: pace.ctrlSec, nonSigPerMin: pace.nonSig };
-    const sims = opts.fpLines.length ? simulateFP({ d, r: rLine, pWin, koShare, lines: opts.fpLines, seed: opts.seed, hw: pWin }) : [];
+    // The fair line: the middle of whole simulated fights. Each fight draws one
+    // ending from the table (so who wins and how agree with it), a minute inside
+    // that round, one pace factor shared by every stat, then counts.
+    const sims = opts.fpLines.length ? simulateEndings(scenarios, ptsOf, r.ss.cv, opts.fpLines, opts.seed, opts.n ?? 4000) : [];
     return { pace, expMin: expectedMinutes(d), rounds, pWin, koShare, oppKoShare, scenarios, ud: summary('ud'), pp: summary('pp'), pQuickR1, sims };
+}
+function mulberry(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function poisson(lam, rnd) {
+    if (!(lam > 0))
+        return 0;
+    if (lam > 30) {
+        const u = Math.max(1e-12, rnd()), v = rnd();
+        return Math.max(0, Math.round(lam + Math.sqrt(lam) * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)));
+    }
+    const L = Math.exp(-lam);
+    let k = 0, p = 1;
+    do {
+        k++;
+        p *= rnd();
+    } while (p > L);
+    return k - 1;
+}
+function simulateEndings(sc, ptsOf, cv, lines, seed, n) {
+    const rnd = mulberry(seed);
+    const tot = sc.reduce((a, s) => a + s.p, 0);
+    const scores = lines.map(() => []);
+    for (let i = 0; i < n; i++) {
+        let u = rnd() * tot, j = 0;
+        while (j < sc.length - 1 && u > sc[j].p) {
+            u -= sc[j].p;
+            j++;
+        }
+        const s = sc[j];
+        // A minute inside the ending's round, by the length markets' shape.
+        let t = s.t;
+        const pts = s.method === 'DEC' ? null : ptsOf[s.round - 1];
+        if (pts && pts.length) {
+            const m = pts.reduce((a, x) => a + x.p, 0);
+            let v = rnd() * m, k = 0;
+            while (k < pts.length - 1 && v > pts[k].p) {
+                v -= pts[k].p;
+                k++;
+            }
+            t = pts[k].t;
+        }
+        const k = s.t > 0 ? t / s.t : 1;
+        const z = Math.sqrt(-2 * Math.log(Math.max(1e-12, rnd()))) * Math.cos(2 * Math.PI * rnd());
+        const g = Math.exp(z * cv - (cv * cv) / 2) * k;
+        const st = s.stats;
+        const ss = poisson(st.ss * g, rnd), nonSig = poisson(st.nonSig * g, rnd), td = poisson(st.td * g, rnd), rev = poisson((st.rev ?? 0) * g, rnd);
+        const kdBase = s.won && s.method === 'KO/TKO' ? 0.5 : 0, subBase = s.won && s.method === 'SUB' ? 1 : 0;
+        const kd = poisson(Math.max(0, st.kd - kdBase) * g, rnd) + (kdBase && rnd() < 0.5 ? 1 : 0);
+        const sub = poisson(Math.max(0, st.sub - subBase) * g, rnd) + subBase;
+        const ctrl = st.ctrlSec * g;
+        lines.forEach((l, li) => scores[li].push(calcFPForPlatform(l.platform, ss, ss + nonSig, ctrl, t * 60, kd, td, rev, sub, s.won, s.method === 'DEC' ? 'U-DEC' : s.method, s.round)));
+    }
+    return lines.map((l, li) => {
+        const xs = scores[li].sort((a, b) => a - b);
+        const q = (f) => xs[Math.min(xs.length - 1, Math.floor(f * xs.length))];
+        return { platform: l.platform, line: l.line, pOver: xs.filter(v => v > l.line).length / xs.length, median: q(0.5), p10: q(0.1), p90: q(0.9) };
+    });
 }
 //# sourceMappingURL=fantasy-predictor.js.map

@@ -8393,6 +8393,18 @@ function fpxKoShare(db) {
 const FPX_BOOKS = [
     ['UD', 'underdog', f => f.line_ud, 'underdog'], ['P6', 'pick6', f => f.line_p6, 'pick6'], ['BT', 'betr', f => f.line_betr, 'betr'], ['PP', 'prizepicks', f => f.line_pp, 'prizepicks'],
 ];
+// His reversals per minute (5 each on Underdog / Pick6 / Betr).
+function fpxRevPace(db) {
+    const h = (db?.history || []).filter(x => Number(x.timeSecs) > 0);
+    const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+    return mins > 0 ? h.reduce((a, x) => a + (Number(x.rev) || 0), 0) / mins : 0;
+}
+// 619 backtest (10-30 snapshot, 749 settled FP lines since 2025-10, without the
+// DK length markets the live panel reads): the props line's side hit 53%
+// overall; calls at 58%+ went under 228/414 (55%) and over 11/21 (52%), at 65%+
+// under 133/237 (56%). The win and loss averages landed within ±3 FP of what
+// fighters scored. So the chance shown is the simulation's; the record is this.
+const FPX_RECORD = { under58: '228/414 (55%)', over58: '11/21 (52%)', baseUnder: '54%', winBias: '−3', lossBias: '+3' };
 // Rebuilt when his lines or the win price change, else every 10 minutes (the
 // whole card costs ~0.4s, so the board must not redo it on every draw).
 const _fpxMemo = new Map();
@@ -8408,7 +8420,7 @@ function fpxModel(f, opp) {
     if (m) {
         // Both scorings are always simulated, so a fair line shows before books post.
         const fpLines = [...posted0.map(x => ({ platform: x.platform, line: x.line })), { platform: 'underdog', line: 0 }, { platform: 'prizepicks', line: 0 }];
-        const res = predictFantasy({ d: m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`) });
+        const res = predictFantasy({ d: m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { revPerMin: fpxRevPace(f.db) } });
         const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver }));
         res.sims = res.sims.slice(posted0.length);
         v = { m, lines, res, posted };
@@ -8475,7 +8487,7 @@ function buildFantasyPredictorHtml(f, opp) {
       <label class="fpx-q" title="Underdog / Pick6 / Betr add 25 for a finish inside the first 60 seconds"><input type="checkbox" data-fpx-in="quick"> inside 60s</label>
       <span class="fpx-out" data-fpx-out></span>
     </div>
-    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Display only: nothing here moves a pick.</div>
+    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). Display only: nothing here moves a pick.</div>
   </div>`;
 }
 function fpTargetsOnCard(fighters) {
@@ -8529,7 +8541,7 @@ function fpTargetBadgeHtml(f) {
     if (!x)
         return '';
     const { t, rank } = x;
-    return `<span class="style-matchup-chip fpt-chip ${t.side}" title="FP target #${rank} ${t.side === 'over' ? 'over' : 'under'} on this card: ${t.book} ${t.line}. His prop lines point to about ${t.fair.toFixed(1)} under ${t.platform === 'prizepicks' ? 'PrizePicks' : 'Underdog / Pick6 / Betr'} scoring, ${Math.round(t.p * 100)}% ${t.side}. Not graded yet. Listed under Best Picks; open the fight for the 🧮 FANTASY LINE PREDICTOR.">◆ FP ${t.side === 'over' ? '▲' : '▼'} #${rank}</span>`;
+    return `<span class="style-matchup-chip fpt-chip ${t.side}" title="FP target #${rank} ${t.side === 'over' ? 'over' : 'under'} on this card: ${t.book} ${t.line}. His prop lines point to about ${t.fair.toFixed(1)} under ${t.platform === 'prizepicks' ? 'PrizePicks' : 'Underdog / Pick6 / Betr'} scoring, ${Math.round(t.p * 100)}% ${t.side}. On past cards ${t.side}s called at 58%+ hit ${t.side === 'over' ? FPX_RECORD.over58 : FPX_RECORD.under58} (any FP line went under ${FPX_RECORD.baseUnder}). Listed under Best Picks; open the fight for the 🧮 FANTASY LINE PREDICTOR.">◆ FP ${t.side === 'over' ? '▲' : '▼'} #${rank}</span>`;
 }
 function fpTargetsHtml(fighters) {
     let c = { over: [], under: [] };
@@ -8545,7 +8557,7 @@ function fpTargetsHtml(fighters) {
         + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.f.name)} <span class="ssk-line">${t.line}</span><i>${t.book}</i><span class="fpt-fair">props ${f1(t.fair)}</span><span class="ssk-lean on">${Math.round(t.p * 100)}%</span><span class="ssk-fin">W ${Math.round(t.win)} · L ${Math.round(t.loss)}</span></button>`;
     const col = (label, xs) => (xs.length ? `<div class="ssk-fight fpt-col"><div class="ssk-head"><span class="ssk-name">${label}</span></div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>` : '');
     return `<div class="bp-ss-stacks bp-fp-targets">
-    <div class="ssk-label" title="Every posted FP line priced against the line his own SS, TD and CTRL props imply (🧮 FANTASY LINE PREDICTOR), each book under its own scoring: Underdog, Pick6 and Betr share one, PrizePicks has its own. The best three overs and unders, 58%+ only, on sides the book takes. Not graded yet: treat these as targets to check, not picks.">◆ FP TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">FP lines furthest from what his props imply · not graded yet</span></div>
+    <div class="ssk-label" title="Every posted FP line priced against the line his own SS, TD and CTRL props imply (🧮 FANTASY LINE PREDICTOR), each book under its own scoring: Underdog, Pick6 and Betr share one, PrizePicks has its own. The best three overs and unders, 58%+ simulated, on sides the book takes. Graded on 749 past FP lines: unders called at 58%+ hit ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}, against ${FPX_RECORD.baseUnder} of all FP lines going under. That is close to the base rate, so treat these as targets to check, not picks.">◆ FP TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">FP lines furthest from what his props imply · past: unders ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}</span></div>
     <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
   </div>`;
 }

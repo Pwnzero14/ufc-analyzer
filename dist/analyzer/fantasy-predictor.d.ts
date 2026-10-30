@@ -33,6 +33,7 @@ export type FpxStats = {
     ctrlSec: number;
     kd: number;
     sub: number;
+    rev?: number;
 };
 export type FpxScenario = {
     key: string;
@@ -85,10 +86,23 @@ export declare function impliedTotal(kind: 'ss' | 'td' | 'ctrl', l: FpxLine): nu
  *  engine's own pace stands in for a stat with no line. Non-sig strikes follow
  *  the SS line's scale. */
 export declare function linePace(d: LenDist, r: FighterRates, lines: FpxLines): FpxPace;
+/** Tunables, kept as inputs so the backtest can try them (dev). `winPace`:
+ *  win/loss output ratios; `fin`: each side's share of wins that end early
+ *  (his, then his opponent's), which decides who the finishes belong to;
+ *  `revPerMin`: his reversal pace. */
+export type FpxTune = {
+    winPace?: {
+        ss: number;
+        td: number;
+        ctrl: number;
+    };
+    fin?: [number, number] | null;
+    revPerMin?: number;
+};
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
  *  same rules the engine's FP simulation plays. */
-export declare function scenarioStats(pace: FpxPace, t: number, won: boolean, method: 'KO/TKO' | 'SUB' | 'DEC', pWin: number): FpxStats;
+export declare function scenarioStats(pace: FpxPace, t: number, won: boolean, method: 'KO/TKO' | 'SUB' | 'DEC', pWin: number, tune?: FpxTune): FpxStats;
 /** Fantasy points for one ending, UD/Pick6/Betr scoring and PrizePicks'. The
  *  60-second R1 finish bonus is left out here (see pQuickR1). */
 export declare function scenarioFp(s: FpxStats, won: boolean, method: string, round: number, t: number): {
@@ -107,5 +121,7 @@ export declare function predictFantasy(opts: {
         line: number;
     }>;
     seed: number;
+    tune?: FpxTune;
+    n?: number;
 }): FpxResult;
 //# sourceMappingURL=fantasy-predictor.d.ts.map
