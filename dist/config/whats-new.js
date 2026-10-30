@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '627', date: '2026-10-30', title: 'Accuracy checks: line predictor vs the TD and SS lines, a fantasy-predictor FP challenger, thin overs',
+        text: 'Three new Challengers, graded live in the Archive before any of them can change a pick. When the line predictor\'s TD number sits 0.75+ takedowns above a posted line, the over went 34 of 56 on 10 past cards (TD overs usually hit about 30%), and the board only leaned over on 11 of them. When its SS number lands within 15% of a posted line, the under went 65%. Both show on the fighter\'s ⚑ CHECK chip when they disagree with the lean. The third calls the 🧮 fantasy line predictor\'s side at the board\'s FP line when it gives it 58%+. Separately, FP, SS and TD overs below 62 confidence (46% on the last 14 cards, against 59% at 62+) get a ◌ THIN OVER tag in Best Picks and stay out of suggested parlays. They keep their side.',
+        where: 'Archive › Challengers · Best Picks',
+        open: '[data-view="archive"]',
+    },
+    {
         id: '626b', date: '2026-10-30', title: 'Fantasy predictor: decision-win scores follow the record, numbers match their colours',
         text: 'Each ending\'s FP in the 🧮 FANTASY LINE PREDICTOR table is now the middle of its simulated fights at that book, so it sits over the line exactly when its % does (a red 31% no longer sits next to a number above the line). A decision win\'s number also moves toward what this fight\'s full-length decision wins scored at that book: his own decision wins and the winners in the opponent\'s decision losses, newer fights counting more. On 124 past decision wins the number shown missed by 16.6 FP a fight before and 14.0 now, better on both halves of the backtest. The 📜 DECISION HISTORY note shows the projection before and after, and what those fights averaged.',
         where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR',
