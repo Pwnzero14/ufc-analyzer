@@ -46972,11 +46972,11 @@ const tixClock = (v) => tpClock(v);
 const TIX_COLS = {
     str: [
         { key: 'sigL', label: 'Sig landed', tip: 'Significant strikes landed: his · the opponent’s', get: s => s.sigL },
-        { key: 'sigA', label: 'Sig att', tip: 'Significant strikes attempted', get: s => s.sigA },
-        { key: 'totA', label: 'Total att', tip: 'Total strikes attempted', get: s => s.totA },
-        { key: 'stand', label: 'Stand time', tip: 'Fight time minus both men’s control', get: s => [s.standSec, null], fmt: tixClock, one: true },
-        { key: 'sr', label: 'Stand SS/min', tip: 'Sig strikes per standing minute: his · the opponent’s', get: s => s.standRate, fmt: v => v.toFixed(2) },
-        { key: 'kd', label: 'KD', tip: 'Knockdowns', get: s => s.kd },
+        { key: 'sigA', label: 'Sig att.', tip: 'Significant strikes attempted', get: s => s.sigA },
+        { key: 'totA', label: 'Total att.', tip: 'Total strikes attempted', get: s => s.totA },
+        { key: 'stand', label: 'Stand time ≈', tip: 'Fight time minus both men’s control', get: s => [s.standSec, null], fmt: tixClock, one: true },
+        { key: 'sr', label: 'Stand SS/min ≈', tip: 'Sig strikes per standing minute: his · the opponent’s', get: s => s.standRate, fmt: v => v.toFixed(2) },
+        { key: 'kd', label: 'Knockdowns', tip: 'Knockdowns', get: s => s.kd },
         { key: 'r1', label: 'R1', tip: 'Round 1 sig-strike margin', get: s => [s.diff[0] ?? null, null], one: true },
         { key: 'r2', label: 'R2', tip: 'Round 2 sig-strike margin', get: s => [s.diff[1] ?? null, null], one: true },
         { key: 'r3', label: 'R3', tip: 'Round 3 sig-strike margin', get: s => [s.diff[2] ?? null, null], one: true },
@@ -46985,10 +46985,10 @@ const TIX_COLS = {
     ],
     grp: [
         { key: 'tdL', label: 'TD landed', tip: 'Takedowns landed: his · the opponent’s', get: s => s.tdL },
-        { key: 'tdA', label: 'TD att', tip: 'Takedowns attempted', get: s => s.tdA },
+        { key: 'tdA', label: 'TD att.', tip: 'Takedowns attempted', get: s => s.tdA },
         { key: 'ctrl', label: 'Control', tip: 'Control time', get: s => s.ctrl, fmt: tixClock },
         { key: 'sub', label: 'Sub att', tip: 'Submission attempts', get: s => s.sub },
-        { key: 'rev', label: 'Rev', tip: 'Reversals', get: s => s.rev },
+        { key: 'rev', label: 'Reversals', tip: 'Reversals', get: s => s.rev },
         { key: 'gndL', label: 'Ground sig', tip: 'Ground significant strikes landed', get: s => s.gndL },
         { key: 'sec', label: 'Fight time', tip: 'Fight time', get: s => [s.sec, null], fmt: tixClock, one: true },
     ],
@@ -47039,25 +47039,56 @@ function tixFighterHtml(t) {
                 return (va - vb) * _tix.dir;
             });
     }
+    const isRd = (c) => /^r\d$/.test(c.key);
     const fmt = (c, v) => v == null ? '—' : c.fmt ? c.fmt(v) : String(v);
-    const cell = (c, st) => {
-        if (!st)
-            return '<td class="n dim">—</td>';
-        const [a, b] = c.get(st);
-        if (c.one) {
-            const sign = /^r\d$/.test(c.key) && a != null ? (a > 0 ? ' pos' : a < 0 ? ' neg' : '') : '';
-            return `<td class="n${sign}">${/^r\d$/.test(c.key) && a != null && a > 0 ? '+' : ''}${fmt(c, a)}</td>`;
+    // 634: FightingStats' table: a group header over For / Opp sub-columns, a rule between groups.
+    const arrow = (k) => (_tix.sort === k ? (_tix.dir < 0 ? ' ▾' : ' ▴') : '');
+    const g1 = [], g2 = [];
+    for (let k = 0; k < cols.length; k++) {
+        const c = cols[k];
+        if (isRd(c)) {
+            const rd = cols.slice(k).filter(isRd);
+            g1.push(`<th class="tix-g" colspan="${rd.length}" title="Sig strikes landed minus the opponent's, by round">Round margin</th>`);
+            for (const r of rd)
+                g2.push(`<th class="tix-s tix-g0${r === rd[0] ? ' tix-gl' : ''}${_tix.sort === r.key ? ' tix-on' : ''}" data-tix-sort="${r.key}" title="${tpEsc(r.tip)} (click to sort)">${r.label}${arrow(r.key)}</th>`);
+            k += rd.length - 1;
+            continue;
         }
-        return `<td class="n">${fmt(c, a)}<span>·${fmt(c, b)}</span></td>`;
+        const on = _tix.sort === c.key ? ' tix-on' : '';
+        g1.push(`<th class="tix-g${on}" colspan="${c.one ? 1 : 2}" data-tix-sort="${c.key}" title="${tpEsc(c.tip)} (click to sort)">${tpEsc(c.label)}${arrow(c.key)}</th>`);
+        if (c.one)
+            g2.push(`<th class="tix-s tix-gl">${c.fmt === tixClock ? 'm:ss' : ''}</th>`);
+        else
+            g2.push('<th class="tix-s tix-gl">For</th><th class="tix-s">Opp</th>');
+    }
+    const cells = (st) => {
+        const out = [];
+        for (let k = 0; k < cols.length; k++) {
+            const c = cols[k];
+            const first = k === 0 || !isRd(c) || !isRd(cols[k - 1]);
+            if (!st) {
+                out.push(`<td class="tix-n tix-dash${first ? ' tix-gl' : ''}">—</td>`);
+                if (!c.one)
+                    out.push('<td class="tix-n tix-dash">—</td>');
+                continue;
+            }
+            const [a, b] = c.get(st);
+            if (isRd(c))
+                out.push(`<td class="tix-n${first ? ' tix-gl' : ''}${a == null ? ' tix-dash' : a > 0 ? ' tix-pos' : a < 0 ? ' tix-neg' : ''}">${a != null && a > 0 ? '+' : ''}${fmt(c, a)}</td>`);
+            else if (c.one)
+                out.push(`<td class="tix-n tix-gl">${fmt(c, a)}</td>`);
+            else
+                out.push(`<td class="tix-n tix-gl">${fmt(c, a)}</td><td class="tix-n tix-opp">${fmt(c, b)}</td>`);
+        }
+        return out.join('');
     };
-    const head = cols.map(c => `<th data-tix-sort="${c.key}" title="${tpEsc(c.tip)} (click to sort)" class="tix-th${_tix.sort === c.key ? ' tix-on' : ''}">${tpEsc(c.label)}${_tix.sort === c.key ? (_tix.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('');
     const body = rows.map(({ r }) => {
-        const res = `<b class="tape-res tape-${r.result === 'W' ? 'w' : r.result === 'L' ? 'l' : 'o'}">${tpEsc(r.result || '–')}</b>`;
-        const film = r.film ? `<a class="tape-play" href="${tpEsc(r.film)}" target="_blank" rel="noopener" title="${tpEsc(`Watch ${t.name} vs ${r.opp}`)}">▶</a>` : '';
-        return `<tr><td class="tape-opp"><b>${tpEsc(r.opp)}</b><small>${tpEsc(r.date)} · ${tpEsc(r.event)}</small></td><td class="tape-r">${res} <small>${tpEsc(r.method)}${r.round ? ` · R${r.round}` : ''}</small></td>${cols.map(c => cell(c, r.st)).join('')}<td class="tape-f">${film}</td></tr>`;
+        const rc = r.result === 'W' ? 'w' : r.result === 'L' ? 'l' : 'o';
+        const film = r.film ? `<a class="tix-play" href="${tpEsc(r.film)}" target="_blank" rel="noopener" title="${tpEsc(`Watch ${t.name} vs ${r.opp}`)}">▶</a>` : '';
+        return `<tr><td class="tix-opp"><b>${tpEsc(r.opp)}</b><small>${tpEsc(r.event)}${r.date ? ` · ${tpEsc(r.date)}` : ''}</small></td><td class="tix-res"><b class="tix-${rc}">${tpEsc(r.result || '–')}</b><small>${tpEsc(r.method)}${r.round ? ` · R${r.round}` : ''}</small></td>${cells(r.st)}<td class="tix-film tix-gl">${film}</td></tr>`;
     }).join('');
-    return `<section class="tape-list"><h4>${tpEsc(prettyName(t.name))} <small>${rows.length} of ${t.rows.length} bouts</small></h4>${rows.length
-        ? `<div class="tape-tbl tix-tbl"><table class="tape-bouts"><thead><tr><th>Opponent · Date</th><th>Result</th>${head}<th>Film</th></tr></thead><tbody>${body}</tbody></table></div>`
+    return `<section class="tix-fighter"><div class="tix-fh"><h4>${tpEsc(prettyName(t.name))}</h4><small>${rows.length} of ${t.rows.length} bouts</small></div>${rows.length
+        ? `<div class="tix-tbl"><table class="tix-table"><thead><tr><th class="tix-h0" rowspan="2">Opponent · Date</th><th class="tix-h0" rowspan="2">Result</th>${g1.join('')}<th class="tix-g tix-gl" rowspan="2">Film</th></tr><tr>${g2.join('')}</tr></thead><tbody>${body}</tbody></table></div>`
         : '<p class="tape-none">No bouts match.</p>'}</section>`;
 }
 function paintTapeIndex() {
