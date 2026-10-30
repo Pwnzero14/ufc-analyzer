@@ -6940,7 +6940,8 @@ async function refreshTapeIndex(why, force = false) {
         // A forced pass (new card, the TAPE window) still waits 20 minutes between requests.
         if (isTapeCard(cur) && Date.now() - cur.fetchedAt < (force ? 20 * 60000 : TAPE_REFRESH_MS))
             return false;
-        const r = await fetch(TAPE_URL, { credentials: 'omit', cache: 'no-store' });
+        console.log(`[Tape] fetching ${TAPE_URL} (${why})`);
+        const r = await fetch(TAPE_URL, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(60000) });
         if (!r.ok) {
             console.warn(`[Tape] ${TAPE_URL} answered ${r.status} (${why})`);
             return false;
@@ -6965,6 +6966,8 @@ async function refreshTapeIndex(why, force = false) {
 }
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === TAPE_ALARM)
     void refreshTapeIndex('timer'); });
+// Each time the worker starts, fetch if there's no tape yet (or it's stale).
+setTimeout(() => void refreshTapeIndex('startup'), 3000);
 chrome.alarms.get(TAPE_ALARM).then((a) => {
     if (!a || a.periodInMinutes !== 60)
         chrome.alarms.create(TAPE_ALARM, { delayInMinutes: 1, periodInMinutes: 60 });

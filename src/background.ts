@@ -6634,7 +6634,8 @@ async function refreshTapeIndex(why: string, force = false): Promise<boolean> {
     const cur = (await chrome.storage.local.get([TAPE_KEY]))[TAPE_KEY];
     // A forced pass (new card, the TAPE window) still waits 20 minutes between requests.
     if (isTapeCard(cur) && Date.now() - cur.fetchedAt < (force ? 20 * 60_000 : TAPE_REFRESH_MS)) return false;
-    const r = await fetch(TAPE_URL, { credentials: 'omit', cache: 'no-store' });
+    console.log(`[Tape] fetching ${TAPE_URL} (${why})`);
+    const r = await fetch(TAPE_URL, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(60_000) });
     if (!r.ok) { console.warn(`[Tape] ${TAPE_URL} answered ${r.status} (${why})`); return false; }
     const card = parseTapeIndex(await r.text(), Date.now());
     if (!card) { console.warn(`[Tape] no tape data on the page (${why})`); return false; }
@@ -6650,6 +6651,8 @@ async function refreshTapeIndex(why: string, force = false): Promise<boolean> {
   }
 }
 chrome.alarms.onAlarm.addListener((a: { name: string }) => { if (a.name === TAPE_ALARM) void refreshTapeIndex('timer'); });
+// Each time the worker starts, fetch if there's no tape yet (or it's stale).
+setTimeout(() => void refreshTapeIndex('startup'), 3000);
 chrome.alarms.get(TAPE_ALARM).then((a: { periodInMinutes?: number } | undefined) => {
   if (!a || a.periodInMinutes !== 60) chrome.alarms.create(TAPE_ALARM, { delayInMinutes: 1, periodInMinutes: 60 });
 }).catch(() => {});

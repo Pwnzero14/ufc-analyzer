@@ -46768,6 +46768,7 @@ function tpSame(a, b) {
     const x = fnNormName(a), y = fnNormName(b);
     return !!x && !!y && (x === y || lwSameFighter(x, y));
 }
+let _tapeAsked = false;
 async function loadTape() {
     let raw;
     try {
@@ -46777,6 +46778,11 @@ async function loadTape() {
         return;
     }
     const card = isTapeCard(raw) ? raw : null;
+    // No tape yet: the chip (and so the window) only shows with data, so ask for it here.
+    if (!card && !_tapeAsked && !fnIsPhone()) {
+        _tapeAsked = true;
+        void runtimeSendMessage({ type: 'TAPE_RUN' });
+    }
     if ((card?.fetchedAt || 0) === _tapeAt)
         return;
     _tape = card;
