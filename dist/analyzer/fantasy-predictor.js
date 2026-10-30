@@ -198,4 +198,18 @@ function simulateEndings(sc, ptsOf, cv, lines, seed, n) {
         return { platform: l.platform, line: l.line, pOver: xs.filter(v => v > l.line).length / xs.length, median: q(0.5), p10: q(0.1), p90: q(0.9) };
     });
 }
+/** GLOW-UP 619c — what one ending needs to clear a posted FP line: the SS total
+ *  at its other stats (non-sig strikes riding along at `nonSigRatio` on
+ *  Underdog / Pick6 / Betr), or the extra takedowns at its SS (5 each on both
+ *  scorings). `gap` > 0 means it already clears by that much. */
+export function fpNeeds(s, fpNow, line, scoring, nonSigRatio) {
+    const gap = fpNow - line;
+    const perSs = scoring === 'pp' ? 0.5 : 0.4 + 0.2 * Math.max(0, nonSigRatio);
+    const short = Math.max(0, -gap);
+    const ss = s.ss + short / perSs, extraTd = Math.ceil(short / 5);
+    // Out of reach: more than 2.5× the ending's own SS (and 15+ more) with no
+    // realistic takedown route (5+ more).
+    const reach = gap > 0 || ss <= Math.max(2.5 * s.ss, s.ss + 15) || extraTd <= 4;
+    return { gap, ss, extraTd, reach };
+}
 //# sourceMappingURL=fantasy-predictor.js.map

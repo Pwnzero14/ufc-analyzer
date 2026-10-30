@@ -124,4 +124,14 @@ export declare function predictFantasy(opts: {
     tune?: FpxTune;
     n?: number;
 }): FpxResult;
+/** GLOW-UP 619c — what one ending needs to clear a posted FP line: the SS total
+ *  at its other stats (non-sig strikes riding along at `nonSigRatio` on
+ *  Underdog / Pick6 / Betr), or the extra takedowns at its SS (5 each on both
+ *  scorings). `gap` > 0 means it already clears by that much. */
+export declare function fpNeeds(s: FpxStats, fpNow: number, line: number, scoring: 'ud' | 'pp', nonSigRatio: number): {
+    gap: number;
+    ss: number;
+    extraTd: number;
+    reach: boolean;
+};
 //# sourceMappingURL=fantasy-predictor.d.ts.map
