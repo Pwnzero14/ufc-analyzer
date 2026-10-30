@@ -34,6 +34,7 @@ export type FpxStats = {
     kd: number;
     sub: number;
     rev?: number;
+    ctrlMax?: number;
 };
 export type FpxScenario = {
     key: string;
@@ -68,7 +69,9 @@ export type FpxResult = {
     pQuickR1: number;
     /** True when who wins and how came from DK's Method of Victory. */
     mov: boolean;
-    /** Median of 4,000 simulated fights at the line paces, per posted FP book. */
+    /** 624 — true when every ending's chance came from DK's Round and Method betting. */
+    rmov: boolean;
+    /** Median of the simulated fights at the line paces, per posted FP book. */
     sims: Array<FpxSim>;
 };
 /** GLOW-UP 621 — one posted FP line across the simulated fights: the whole
@@ -122,11 +125,13 @@ export type FpxTune = {
     };
     ctrlMatch?: number;
     ctrlCapSec?: number | null;
+    ctrlCapShare?: number | null;
+    burstLast?: boolean;
 };
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
  *  same rules the engine's FP simulation plays. */
-export declare function scenarioStats(pace: FpxPace, t: number, won: boolean, method: 'KO/TKO' | 'SUB' | 'DEC', pWin: number, tune?: FpxTune): FpxStats;
+export declare function scenarioStats(pace: FpxPace, t: number, won: boolean, method: 'KO/TKO' | 'SUB' | 'DEC', pWin: number, tune?: FpxTune, round?: number): FpxStats;
 /** Fantasy points for one ending, UD/Pick6/Betr scoring and PrizePicks'. The
  *  60-second R1 finish bonus is left out here (see pQuickR1). */
 export declare function scenarioFp(s: FpxStats, won: boolean, method: string, round: number, t: number): {
@@ -141,6 +146,17 @@ export type FpxMov = {
     winDec: number;
     lossKo: number;
     lossSub: number;
+    lossDec: number;
+};
+/** 624 — DK's Round and Method betting, de-vigged with the decision: his KO and
+ *  SUB wins per round, his opponent's (= his losses), and the decision split
+ *  between them. Every ending's chance straight from the market. */
+export type FpxRoundMov = {
+    winKo: number[];
+    winSub: number[];
+    lossKo: number[];
+    lossSub: number[];
+    winDec: number;
     lossDec: number;
 };
 export declare function predictFantasy(opts: {
@@ -158,6 +174,7 @@ export declare function predictFantasy(opts: {
     tune?: FpxTune;
     n?: number;
     mov?: FpxMov | null;
+    rmov?: FpxRoundMov | null;
 }): FpxResult;
 /** How much wider than his SS pace spread a fight's output runs (621 backtest). */
 export declare const FPX_CV_MUL = 1;
@@ -178,6 +195,23 @@ export declare function ctrlCapSec(own: Array<{
     } | null;
 }> | null | undefined, mul?: number): number | null;
 export declare const FPX_CTRL_CAP_MUL = 1;
+/** 624 — the most control one fight can hold as a share of its minutes: the
+ *  largest share in his fights or given up by this opponent, over fights of 5+
+ *  minutes (3 such fights between them), else the league's 95th percentile. */
+export declare function ctrlCapShare(own: Array<{
+    ctrlSecs?: number | null;
+    timeSecs?: number | null;
+}> | null | undefined, oppHist: Array<{
+    timeSecs?: number | null;
+    oppStats?: {
+        ctrlSecs?: number | null;
+    } | null;
+}> | null | undefined, minSecs?: number): number;
+/** 95th percentile of control per minute fought across the cached roster (fights of 5+ min). */
+export declare const FPX_CTRL_SHARE_LEAGUE = 0.67;
+export declare const FPX_CTRL_SHARE_MIN_SECS = 300;
+/** 624: the finishing burst lands in the finishing round only. */
+export declare const FPX_BURST_LAST = true;
 /** Average control seconds per fight minute across the cached roster. */
 export declare const FPX_LEAGUE_CTRL = 12;
 /** 622 — his control pace against this opponent: his own control seconds per
@@ -194,6 +228,8 @@ export declare function ctrlMatchPace(ownPerMin: number, oppHist: Array<{
 };
 /** Stat multiplier on finishing wins (621 backtest). */
 export declare const FPX_FIN_BOOST = 1.6;
+/** 624: the fewest simulated fights any ending gets. */
+export declare const FPX_MIN_SIMS_PER_END = 200;
 /** GLOW-UP 619c — what one ending needs to clear a posted FP line: the SS total
  *  at its other stats (non-sig strikes riding along at `nonSigRatio` on
  *  Underdog / Pick6 / Betr), or the extra takedowns at its SS (5 each on both

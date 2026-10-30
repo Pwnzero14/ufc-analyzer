@@ -20,7 +20,7 @@ import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
-import { ctrlCapSec, ctrlMatchPace, predictFantasy, scenarioStats, scenarioFp, fpNeeds } from './analyzer/fantasy-predictor.js';
+import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, predictFantasy, scenarioStats, scenarioFp, fpNeeds } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
@@ -208,6 +208,8 @@ let dkTotalRoundsByName = {};
 let dkDistanceByName = {};
 // GLOW-UP 623 — DK Method of Victory, American odds per fighter.
 let dkMovByName = {};
+// 624 — DK Round and Method betting: { ko: [R1..], sub: [R1..], dist } per fighter (American odds).
+let dkRoundMovByName = {};
 // DK "Time of Finish" 1-minute finish buckets by normalized fighter name:
 // [{ start: minutes-into-fight, odds: American }]. The actual finish-time shape,
 // preferred over the round ladder's uniform-within-round assumption.
@@ -7742,6 +7744,35 @@ function resolveDkMov(a, b) {
     const [winKo, winSub, winDec, lossKo, lossSub, lossDec] = ps.map(p => p / sum);
     return { winKo, winSub, winDec, lossKo, lossSub, lossDec };
 }
+// 624 — DK's Round and Method prices for a fight seen from fighter `a`, de-vigged
+// with the "To Go the Distance" price. DK prices the decision for the fight, not
+// per fighter, so it is split by `decShareA` (his share of the decisions).
+function resolveDkRoundMov(a, b, rounds, decShareA) {
+    const get = (n) => {
+        const k = n ? normalizeName(n) : null;
+        if (!k)
+            return null;
+        if (dkRoundMovByName[k])
+            return dkRoundMovByName[k];
+        for (const [x, v] of Object.entries(dkRoundMovByName))
+            if (namesMatch(x, k))
+                return v;
+        return null;
+    };
+    const A = get(a), B = get(b);
+    if (!A || !B || A.ko.length !== rounds || A.sub.length !== rounds || B.ko.length !== rounds || B.sub.length !== rounds)
+        return null;
+    const imp = (xs) => { const ps = xs.map(o => americanToImplied(o)); return ps.every(p => p != null) ? ps : null; };
+    const aKo = imp(A.ko), aSub = imp(A.sub), bKo = imp(B.ko), bSub = imp(B.sub), dist = americanToImplied(A.dist ?? B.dist);
+    if (!aKo || !aSub || !bKo || !bSub || dist == null)
+        return null;
+    const sum = [...aKo, ...aSub, ...bKo, ...bSub].reduce((x, y) => x + y, 0) + dist;
+    if (!(sum > 0.9 && sum < 2))
+        return null;
+    const n = (xs) => xs.map(p => p / sum);
+    const share = Math.min(1, Math.max(0, decShareA));
+    return { winKo: n(aKo), winSub: n(aSub), lossKo: n(bKo), lossSub: n(bSub), winDec: (dist / sum) * share, lossDec: (dist / sum) * (1 - share) };
+}
 // De-vigged P(fight goes to DECISION) from DK's "Fight to Go the Distance" market.
 function resolveDistanceDecisionProb(name) {
     const normalized = normalizeName(name);
@@ -8434,6 +8465,38 @@ function fpxRevPace(db) {
 // fighters scored. So the chance shown is the simulation's; the record is this.
 const FPX_SPREAD_RECORD = { n: 610, winUnder: '22%', decWinUnder: '39%', lossOver: '3%', ppLossOver: '11% (2/18)' };
 const FPX_RECORD = { under58: '228/414 (55%)', over58: '11/21 (52%)', baseUnder: '54%', winBias: '−3', lossBias: '+3' };
+// 624 — ENDING REPORT CARD: on 384 past fights with prop lines (prop_archive_v1,
+// to 10-30), each fighter's numbers for the ending that actually happened against
+// what he did: [ending, fights, SS, TD, CTRL min, FP (UD scoring) predicted then
+// actual, then % of FP lines over predicted / actual (null = too few lines)].
+const FPX_ENDING_RECORD = {
+    fights: 384, fpMae: '11.3', fpMaeWas: '12.6', ssMae: '18.2', ssMaeWas: '19.6',
+    rows: [
+        ['WIN KO/TKO R1', 51, [20, 21], [0.6, 0.2], [0.9, 0.6], [110.2, 112.9], [89, 88]],
+        ['WIN KO/TKO R2+', 34, [59, 66], [1.5, 0.7], [2.5, 1.6], [107.6, 106.0], [79, 82]],
+        ['WIN SUB R1', 21, [19, 13], [1.0, 0.6], [1.3, 1.5], [107.2, 107.3], [95, 94]],
+        ['WIN SUB R2+', 21, [54, 41], [2.2, 2.4], [4.4, 4.5], [102.9, 96.2], [72, 53]],
+        ['WIN Decision', 72, [75, 69], [2.2, 2.1], [3.7, 3.6], [87.7, 84.1], [60, 62]],
+        ['LOSS KO/TKO R1', 41, [7, 10], [0.2, 0.1], [0.3, 0.2], [5.3, 4.9], [0, 0]],
+        ['LOSS KO/TKO R2+', 36, [28, 34], [0.7, 0.6], [1.0, 1.2], [21.2, 21.5], [2, 2]],
+        ['LOSS SUB R1', 18, [7, 4], [0.2, 0.3], [0.5, 0.3], [6.6, 4.0], [0, 0]],
+        ['LOSS SUB R2+', 18, [35, 37], [0.6, 0.3], [1.2, 0.8], [23.7, 22.1], null],
+        ['LOSS Decision', 72, [50, 50], [1.1, 0.9], [1.8, 2.0], [36.4, 33.6], [11, 8]],
+    ],
+};
+function fpxReportCardHtml() {
+    const R = FPX_ENDING_RECORD;
+    const pair = (x, d, tol, u = '') => {
+        const gap = x[0] - x[1];
+        const tag = gap > tol ? ' hi' : gap < -tol ? ' lo' : '';
+        return `<span class="fpx-rc-v${tag}" title="${tag === ' hi' ? 'runs high: ' : tag === ' lo' ? 'runs low: ' : ''}predicted ${x[0].toFixed(d)}${u}, landed ${x[1].toFixed(d)}${u}">${x[0].toFixed(d)}${u} <i>→</i> ${x[1].toFixed(d)}${u}</span>`;
+    };
+    const rows = R.rows.map(([lab, n, ss, td, ctrl, fp, ov]) => `<div class="fpx-rc-row ${lab.startsWith('WIN') ? 'w' : 'l'}"><span class="fpx-end"><i>${lab.split(' ')[0]}</i> ${lab.split(' ').slice(1).join(' ')}</span><span>${n}</span>${pair(ss, 0, 5)}${pair(td, 1, 0.4)}${pair(ctrl, 1, 0.7)}${pair(fp, 1, 5)}${ov ? pair(ov, 0, 8, '%') : '<span class="fpx-rc-v">—</span>'}</div>`).join('');
+    return `<details class="fpx-rc"><summary><b>📋 ENDING REPORT CARD</b><span>${R.fights} past fights · FP off by ${R.fpMae} a fight (${R.fpMaeWas} before 624) · SS off by ${R.ssMae} (${R.ssMaeWas})</span></summary>
+    <div class="fpx-rc-body"><div class="fpx-rc-row head"><span>ending that happened</span><span>fights</span><span>SS</span><span>TD</span><span>CTRL m</span><span>FP UD·P6</span><span>% lines over</span></div>${rows}</div>
+    <div class="fpx-rc-foot">Each row: what this panel's model said for the ending that actually happened (predicted → landed), on past fights with prop lines, using each fighter's posted SS / TD lines and matchup control. Gold = runs high, blue = runs low. Known leans: takedowns run high in knockout wins (cutting them lowered the FP too far and made the line read worse, so it stays), SS run about 6 high in decision wins, and later-round submission wins clear the line less often than shown. Before 624 a round 2-3 finish scored as if the whole fight ran at finishing pace (KO R2+ wins 121.6 vs 106.0 landed, SUB R2+ 123.0 vs 96.2).</div>
+  </details>`;
+}
 // Rebuilt when his lines or the win price change, else every 10 minutes (the
 // whole card costs ~0.4s, so the board must not redo it on every draw).
 const _fpxMemo = new Map();
@@ -8441,7 +8504,8 @@ function fpxModel(f, opp) {
     const lines = fpxLines(f);
     const posted0 = FPX_BOOKS.map(([book, platform, get, key]) => ({ book, platform, key, line: get(f) })).filter((x) => typeof x.line === 'number' && Number.isFinite(x.line) && x.line > 0);
     const mov = resolveDkMov(f.name, opp?.name);
-    const sig = JSON.stringify([lines, posted0.map(x => x.line), f.moneyline, opp?.moneyline, opp?.name, f.db?.history?.length, mov]);
+    const rmRaw = [f.name, opp?.name].map(n => (n ? dkRoundMovByName[normalizeName(n) || ''] ?? null : null));
+    const sig = JSON.stringify([lines, posted0.map(x => x.line), f.moneyline, opp?.moneyline, opp?.name, f.db?.history?.length, mov, rmRaw]);
     const hit = _fpxMemo.get(f.name);
     if (hit && hit.sig === sig && Date.now() - hit.at < 10 * 60000)
         return hit.v;
@@ -8450,10 +8514,14 @@ function fpxModel(f, opp) {
     if (m) {
         // Both scorings are always simulated, so a fair line shows before books post.
         const fpLines = [...posted0.map(x => ({ platform: x.platform, line: x.line })), { platform: 'underdog', line: 0 }, { platform: 'prizepicks', line: 0 }];
-        const res = predictFantasy({ d: m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: ctrlCapSec(f.db?.history, opp?.db?.history) }, mov });
+        // His share of the decisions: DK's method prices, else his win chance.
+        const decShare = mov && mov.winDec + mov.lossDec > 0 ? mov.winDec / (mov.winDec + mov.lossDec) : m.pWin;
+        const rmov = resolveDkRoundMov(f.name, opp?.name, Math.max(1, Math.round(m.d.maxMin / 5)), decShare);
+        const cap = { sec: ctrlCapSec(f.db?.history, opp?.db?.history), share: ctrlCapShare(f.db?.history, opp?.db?.history) };
+        const res = predictFantasy({ d: m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: cap.sec, ctrlCapShare: cap.share }, mov, rmov });
         const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver, sim: res.sims[i] }));
         res.sims = res.sims.slice(posted0.length);
-        v = { m, lines, res, posted };
+        v = { m, lines, res, posted, cap };
     }
     _fpxMemo.set(f.name, { sig, at: Date.now(), v });
     return v;
@@ -8502,7 +8570,7 @@ function buildFantasyPredictorHtml(f, opp) {
         }).filter(g => g.top);
         const b = groups.reduce((a, g) => (g.p > a.p ? g : a), groups[0]);
         const lab = b.mt === 'DEC' ? 'Decision' : `${b.mt}${groups.length && b.top.round ? ` · R${b.top.round} likeliest` : ''}`;
-        const src = res.mov ? "DK's method of victory prices" : 'his record and the moneyline';
+        const src = res.rmov ? "DK's round and method prices" : res.mov ? "DK's method of victory prices" : 'his record and the moneyline';
         const odds = b.ov != null ? `<i class="fpx-odd">${pct(b.ov)} over ${udPost[0]?.book ?? 'PP'} ${mainSim.line}</i>` : '';
         const mix = groups.map(g => `${g.mt === 'DEC' ? 'decision' : g.mt} ${pct(side > 0 ? g.p / side : 0)}`).join(', ');
         return `<button class="fpx-like ${won ? 'w' : 'l'}" type="button" data-fpx-load="${b.top.key}" title="How his ${won ? 'wins' : 'losses'} split, from ${src}: ${mix}. Averages over every round of this method: about ${Math.round(b.ss)} SS, ${f1(b.td)} TD, ${f1(b.ctrl)} min CTRL. Tap to load its likeliest round into WHAT IF."><em>MOST LIKELY ${won ? 'WIN' : 'LOSS'}</em><b>${lab}</b><i>${pct(side > 0 ? b.p / side : 0)} of his ${won ? 'wins' : 'losses'}</i><span>UD·P6 <strong class="fpx-fp${vs(b.ud, udLine)}">${f1(b.ud)}</strong></span><span>PP <strong class="fpx-fp${vs(b.pp, ppLine)}">${f1(b.pp)}</strong></span>${odds}</button>`;
@@ -8532,14 +8600,15 @@ function buildFantasyPredictorHtml(f, opp) {
       <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
       <span class="fpx-fp${vs(s.fp.ud, udLine)}">${f1(s.fp.ud)}</span><span class="fpx-fp${vs(s.fp.pp, ppLine)}">${f1(s.fp.pp)}</span>${needCell(s)}</div>`;
     const tR = Array.from({ length: res.rounds }, (_, k) => res.scenarios.find(s => s.won && s.method === 'KO/TKO' && s.round === k + 1)?.t ?? k * 5 + 2.5);
-    const st = { pace: res.pace, pWin: res.pWin, rounds: res.rounds, maxMin: m.d.maxMin, tR, ud: udLine, pp: ppLine, ssL: lines.ss?.line ?? null, tdL: lines.td?.line ?? null, ctrlL: lines.ctrl?.line ?? null };
+    const st = { cap: fm.cap, pace: res.pace, pWin: res.pWin, rounds: res.rounds, maxMin: m.d.maxMin, tR, ud: udLine, pp: ppLine, ssL: lines.ss?.line ?? null, tdL: lines.td?.line ?? null, ctrlL: lines.ctrl?.line ?? null };
     const lineHint = (l) => (l != null ? `<i>line ${l}</i>` : '');
     const roundOpts = Array.from({ length: res.rounds }, (_, k) => `<option value="${k + 1}">R${k + 1}</option>`).join('');
     return `<div class="pe-panel fpx-panel" data-fpx="${JSON.stringify(st).replace(/"/g, '&quot;')}">
-    <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}${res.mov ? ' · DK method' : ''}</span></div>
+    <div class="pe-head"><b>🧮 FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}${res.rmov ? ' · DK rounds' : res.mov ? ' · DK method' : ''}</span></div>
     <div class="fpx-cards">${card('UNDERDOG · PICK6 · BETR', 'ud', udPost)}${card('PRIZEPICKS', 'pp', ppPost)}</div>
     <div class="fpx-likes">${likely(true)}${likely(false)}</div>
     <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span><span title="Chance the ending clears the ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : 'posted'} FP line once the fight's swings are in, then what its average needs">% over · needs ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : ''}</span></div>${res.scenarios.map(row).join('')}</div>
+    ${fpxReportCardHtml()}
     <div class="fpx-build">
       <span class="fpx-bl">WHAT IF</span>
       <select data-fpx-in="res"><option value="W">Win</option><option value="L">Loss</option></select>
@@ -8552,7 +8621,7 @@ function buildFantasyPredictorHtml(f, opp) {
       <label class="fpx-q" title="Underdog / Pick6 / Betr add 25 for a finish inside the first 60 seconds"><input type="checkbox" data-fpx-in="quick"> inside 60s</label>
       <span class="fpx-out" data-fpx-out></span>
     </div>
-    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). 621: each ending is now a spread, not one number. The % in the last column is how often fights that end that way clear the line once pace, the minute inside the round and the counts swing, so a slow decision win can sit under the line and a busy decision loss over it (on PrizePicks most of all, where SS carry the score). On ${FPX_SPREAD_RECORD.n} past FP lines: wins went under ${FPX_SPREAD_RECORD.winUnder} (decision wins ${FPX_SPREAD_RECORD.decWinUnder}), losses went over ${FPX_SPREAD_RECORD.lossOver} (PrizePicks ${FPX_SPREAD_RECORD.ppLossOver}), and the spread matched those within a few points. Finishing wins now score at a burst pace above the line pace, which tightened the whole-line read on both halves of the backtest. 622/623: control comes from the matchup, not the CTRL line: his own control per minute in past fights, scaled by how much control this opponent has given up per minute against the league's 12 seconds. On the same 610 lines that beat the CTRL line on both halves of the backtest (pick'em CTRL lines run high), while blending his SS or TD history into those lines, or using his own win-vs-loss split, did not. Display only: nothing here moves a pick.</div>
+    <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). 621: each ending is now a spread, not one number. The % in the last column is how often fights that end that way clear the line once pace, the minute inside the round and the counts swing, so a slow decision win can sit under the line and a busy decision loss over it (on PrizePicks most of all, where SS carry the score). On ${FPX_SPREAD_RECORD.n} past FP lines: wins went under ${FPX_SPREAD_RECORD.winUnder} (decision wins ${FPX_SPREAD_RECORD.decWinUnder}), losses went over ${FPX_SPREAD_RECORD.lossOver} (PrizePicks ${FPX_SPREAD_RECORD.ppLossOver}), and the spread matched those within a few points. Finishing wins now score at a burst pace above the line pace, which tightened the whole-line read on both halves of the backtest. 622/623: control comes from the matchup, not the CTRL line: his own control per minute in past fights, scaled by how much control this opponent has given up per minute against the league's 12 seconds. On the same 610 lines that beat the CTRL line on both halves of the backtest (pick'em CTRL lines run high), while blending his SS or TD history into those lines, or using his own win-vs-loss split, did not. 624: a finishing win runs hot only in the round it ends, so a round 3 knockout no longer outscores a decision; control is capped by the most this matchup has shown, in total and as a share of the minutes fought; every ending gets at least 200 simulated fights, so rare endings' % over holds steady; and when DK posts Round and Method betting, every ending's chance comes straight from those prices (header shows DK rounds). The ENDING REPORT CARD above shows how each ending's numbers did on past fights. Display only: nothing here moves a pick.</div>
   </div>`;
 }
 function fpTargetsOnCard(fighters) {
@@ -8659,75 +8728,72 @@ function cfpPairsOnCard(fighters) {
             continue;
         seen.add(key);
         // Who carries the FP under: the side a book offers it on, favourite first.
+        // Every book that offers it, since both legs must sit on the same slip.
         const underOn = (f) => {
+            const xs = [];
             for (const [bk, field, lab] of CFP_FP_BOOKS) {
                 const l = num(f[field]);
                 if (l != null && sideOfferedOnBook(f, 'fp', 'under', bk) && !(bk === 'pick6' && f.fp_under_available == null))
-                    return { book: lab, line: l };
+                    xs.push({ book: lab, bk, line: l });
             }
-            return null;
+            return xs;
         };
         const favA = a.moneyline != null && b.moneyline != null ? a.moneyline <= b.moneyline : (num(a.line_p6) ?? 0) >= (num(b.line_p6) ?? 0);
         const order = favA ? [a, b] : [b, a];
-        const u = order.find(f => underOn(f)) ?? null;
+        const u = order.find(f => underOn(f).length) ?? null;
         if (!u)
             continue;
         const o = u === a ? b : a;
-        const fpu = underOn(u);
         const hist = (u.db?.history || []).filter(h => h.result === 'win' || h.result === 'loss');
         if (hist.length < 2)
             continue;
         const fpOf = (h) => calcFPForPlatform('pick6', h.sigStr, h.totStr, h.ctrlSecs, h.timeSecs, h.kd, h.td, h.rev, h.sub, h.result === 'win', h.method, h.round);
         const oHist = o.db?.history || [];
         let best = null;
-        for (const stat of ['td', 'ss']) {
-            // The lowest over line any book takes on the opponent.
-            let pick = null;
-            for (const [bk, pre, lab] of CFP_LEG_BOOKS) {
-                const l = num(o[`line_${pre}_${stat}`]);
-                if (l == null || !sideOfferedOnBook(o, stat, 'over', bk))
+        // 624: both legs on the SAME book, at a line that book posts (a Pick6 FP
+        // under can't be paired with a DK-only TD 0.5).
+        for (const fpu of underOn(u))
+            for (const stat of ['td', 'ss']) {
+                const pre = CFP_LEG_BOOKS.find(x => x[0] === fpu.bk)?.[1];
+                const line = pre ? num(o[`line_${pre}_${stat}`]) : null;
+                if (line == null || !sideOfferedOnBook(o, stat, 'over', fpu.bk))
                     continue;
-                if (!pick || l < pick.line)
-                    pick = { book: lab, line: l, bk };
+                const pick = { book: fpu.book, line };
+                const oppVal = (h) => Number((stat === 'td' ? h.oppStats?.td : h.oppStats?.sigStr) ?? 0);
+                const when = hist.filter(h => h.oppStats && oppVal(h) > line), other = hist.filter(h => h.oppStats && oppVal(h) <= line);
+                const under = (xs) => xs.filter(h => fpOf(h) < fpu.line).length;
+                const ownVal = (h) => Number((stat === 'td' ? h.td : h.sigStr) ?? 0);
+                const oOver = oHist.filter(h => ownVal(h) > line).length;
+                const baseOver = stat === 'td' ? CFP_RECORD.tdOver : CFP_RECORD.ssOver;
+                const baseUnder = stat === 'td' ? CFP_RECORD.tdUnderIfOver : CFP_RECORD.ssUnderIfOver;
+                // DK's no-vig price when DK posts the same line; otherwise his record pulled to the market rate.
+                const dkLine = num(o[`line_dk_${stat}`]);
+                // Underdog writes its multipliers (1.05) into the same fields, so only American prices count.
+                const am = (v) => (v != null && Math.abs(v) >= 100 ? v : null);
+                const ov = americanToImplied(am(stat === 'td' ? o.td_over_odds : o.ss_over_odds)), un = americanToImplied(am(stat === 'td' ? o.td_under_odds : o.ss_under_odds));
+                let pOver, src;
+                if (dkLine === line && ov != null && un != null) {
+                    pOver = ov / (ov + un);
+                    src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`;
+                }
+                else if (dkLine === line && ov != null) {
+                    pOver = ov * 0.95;
+                    src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`;
+                }
+                else {
+                    pOver = (oOver + baseOver * 10) / (oHist.length + 10);
+                    src = dkLine != null ? `DK line ${dkLine}` : 'his record';
+                }
+                // The prior is the market rate scaled by how often he goes under this line at all.
+                const ownRate = (under(hist) + 0.56 * 5) / (hist.length + 5);
+                const prior = Math.min(0.9, baseUnder * ownRate / 0.56);
+                const pUnder = (under(when) + prior * 5) / (when.length + 5);
+                const leg = { stat, book: pick.book, line, pOver, src, oppOver: [oOver, oHist.length], underWhen: [under(when), when.length], underElse: [under(other), other.length], pUnder, pBoth: pOver * pUnder };
+                if (!best || leg.pBoth > best.leg.pBoth)
+                    best = { leg, fpu };
             }
-            if (!pick)
-                continue;
-            const line = pick.line;
-            const oppVal = (h) => Number((stat === 'td' ? h.oppStats?.td : h.oppStats?.sigStr) ?? 0);
-            const when = hist.filter(h => h.oppStats && oppVal(h) > line), other = hist.filter(h => h.oppStats && oppVal(h) <= line);
-            const under = (xs) => xs.filter(h => fpOf(h) < fpu.line).length;
-            const ownVal = (h) => Number((stat === 'td' ? h.td : h.sigStr) ?? 0);
-            const oOver = oHist.filter(h => ownVal(h) > line).length;
-            const baseOver = stat === 'td' ? CFP_RECORD.tdOver : CFP_RECORD.ssOver;
-            const baseUnder = stat === 'td' ? CFP_RECORD.tdUnderIfOver : CFP_RECORD.ssUnderIfOver;
-            // DK's no-vig price when DK posts the same line; otherwise his record pulled to the market rate.
-            const dkLine = num(o[`line_dk_${stat}`]);
-            // Underdog writes its multipliers (1.05) into the same fields, so only American prices count.
-            const am = (v) => (v != null && Math.abs(v) >= 100 ? v : null);
-            const ov = americanToImplied(am(stat === 'td' ? o.td_over_odds : o.ss_over_odds)), un = americanToImplied(am(stat === 'td' ? o.td_under_odds : o.ss_under_odds));
-            let pOver, src;
-            if (dkLine === line && ov != null && un != null) {
-                pOver = ov / (ov + un);
-                src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`;
-            }
-            else if (dkLine === line && ov != null) {
-                pOver = ov * 0.95;
-                src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`;
-            }
-            else {
-                pOver = (oOver + baseOver * 10) / (oHist.length + 10);
-                src = dkLine != null ? `DK line ${dkLine}` : 'his record';
-            }
-            // The prior is the market rate scaled by how often he goes under this line at all.
-            const ownRate = (under(hist) + 0.56 * 5) / (hist.length + 5);
-            const prior = Math.min(0.9, baseUnder * ownRate / 0.56);
-            const pUnder = (under(when) + prior * 5) / (when.length + 5);
-            const leg = { stat, book: pick.book, line, pOver, src, oppOver: [oOver, oHist.length], underWhen: [under(when), when.length], underElse: [under(other), other.length], pUnder, pBoth: pOver * pUnder };
-            if (!best || leg.pBoth > best.pBoth)
-                best = leg;
-        }
         if (best)
-            out.push({ u, o, book: fpu.book, fpLine: fpu.line, leg: best });
+            out.push({ u, o, book: best.fpu.book, fpLine: best.fpu.line, leg: best.leg });
     }
     return out.sort((x, y) => y.leg.pBoth - x.leg.pBoth);
 }
@@ -8755,7 +8821,7 @@ function correlatedFpPairsHtml(fighters) {
             + `<span class="cfp-why">under ${kn(g.underWhen)} when opp ${st} over · ${nm(p.o.name)} over ${kn(g.oppOver)} · ${g.src}</span><span class="ssk-lean on">both ${pct(g.pBoth)}</span></button>`;
     };
     return `<div class="bp-ss-stacks bp-cfp">
-    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's TD or SS over. On ${CFP_RECORD.fights} settled fights the favourite's FP under hit ${pct(CFP_RECORD.tdUnderIfNot)} when the underdog's TD over missed and ${pct(CFP_RECORD.tdUnderIfOver)} when it hit (SS: ${pct(CFP_RECORD.ssUnderIfNot)} → ${pct(CFP_RECORD.ssUnderIfOver)}). Both legs hit ${CFP_RECORD.tdBoth} of the time with a TD over and ${CFP_RECORD.ssBoth} with an SS over, so pick pairs where the over is live on its own: a 2-pick at 3x needs 33%, at 2.7x about 37%. Career TD rates did not pick the TD overs that hit, so lean on DK's price. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">fav FP under + opponent TD/SS over · past: under ${pct(CFP_RECORD.tdUnderIfOver)} when the TD over hits vs ${pct(CFP_RECORD.tdUnderIfNot)}</span></div>
+    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's TD or SS over. On ${CFP_RECORD.fights} settled fights the favourite's FP under hit ${pct(CFP_RECORD.tdUnderIfNot)} when the underdog's TD over missed and ${pct(CFP_RECORD.tdUnderIfOver)} when it hit (SS: ${pct(CFP_RECORD.ssUnderIfNot)} → ${pct(CFP_RECORD.ssUnderIfOver)}). Both legs hit ${CFP_RECORD.tdBoth} of the time with a TD over and ${CFP_RECORD.ssBoth} with an SS over, so pick pairs where the over is live on its own: a 2-pick at 3x needs 33%, at 2.7x about 37%. Career TD rates did not pick the TD overs that hit, so lean on DK's price. Both legs sit on the same book at lines that book posts, so each pair can go on one slip. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">fav FP under + opponent TD/SS over · past: under ${pct(CFP_RECORD.tdUnderIfOver)} when the TD over hits vs ${pct(CFP_RECORD.tdUnderIfNot)}</span></div>
     <div class="ssk-legs cfp-legs">${pairs.map(row).join('')}</div>
   </div>`;
 }
@@ -8871,7 +8937,7 @@ function fpxDefaults(panel) {
         roundEl.disabled = method === 'DEC';
     const round = method === 'DEC' ? st.rounds : Math.max(1, Number(roundEl?.value) || 1);
     const t = method === 'DEC' ? st.maxMin : st.tR[round - 1] ?? round * 5 - 2.5;
-    const s = scenarioStats(st.pace, t, won, method, st.pWin);
+    const s = scenarioStats(st.pace, t, won, method, st.pWin, { ctrlCapSec: st.cap?.sec ?? null, ctrlCapShare: st.cap?.share ?? null }, round);
     const set = (k, v) => { const el = q(k); if (el)
         el.value = v; };
     set('ss', String(Math.round(s.ss)));
@@ -40568,7 +40634,7 @@ async function loadData() {
             await loadLineHistory();
             await loadLineArchive();
             await loadConfidenceMemoryEngine();
-            const result = await storageGet([...STORAGE_LINE_KEYS, STORAGE_ODDS_KEY, STORAGE_BETR_MANUAL_KEY, 'fighter_countries_dk_v1', 'fight_trueprob_dk_v1', 'fight_bethandle_dk_v1', 'fight_round_start_dk_v1', 'fight_distance_dk_v1', 'fight_mov_dk_v1', 'fight_time_of_finish_dk_v1', 'fight_total_rounds_dk_v1', 'fight_total_rounds_bol_v1']);
+            const result = await storageGet([...STORAGE_LINE_KEYS, STORAGE_ODDS_KEY, STORAGE_BETR_MANUAL_KEY, 'fighter_countries_dk_v1', 'fight_trueprob_dk_v1', 'fight_bethandle_dk_v1', 'fight_round_start_dk_v1', 'fight_distance_dk_v1', 'fight_mov_dk_v1', 'fight_round_mov_dk_v1', 'fight_time_of_finish_dk_v1', 'fight_total_rounds_dk_v1', 'fight_total_rounds_bol_v1']);
             // Signature from the RAW storage values (before the betr manual-override
             // mutation below), so the periodic heartbeat — which reads raw storage —
             // compares apples to apples.
@@ -40634,6 +40700,15 @@ async function loadData() {
                     const nn = normalizeName(name);
                     if (nn && m && typeof m === 'object')
                         dkMovByName[nn] = m;
+                }
+            }
+            dkRoundMovByName = {};
+            const rawRmov = result['fight_round_mov_dk_v1'];
+            if (rawRmov && typeof rawRmov === 'object') {
+                for (const [name, m] of Object.entries(rawRmov)) {
+                    const nn = normalizeName(name);
+                    if (nn && m && Array.isArray(m.ko) && Array.isArray(m.sub))
+                        dkRoundMovByName[nn] = m;
                 }
             }
             dkTimeOfFinishByName = {};
