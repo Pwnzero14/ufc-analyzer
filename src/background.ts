@@ -17,6 +17,7 @@ import type { FightNightState } from './services/fight-night.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
 import type { BdLink, BdStatus, BdStatuses, BdCard, BdMeta, BdNotes, BdLeanStore } from './services/breakdowns.js';
 import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans } from './services/breakdowns.js';
+import { TAPE_KEY, TAPE_URL, TAPE_REFRESH_MS, parseTapeIndex, isTapeCard } from './services/tape-index.js';
 import type { LwEvent } from './services/line-watch.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
@@ -260,6 +261,12 @@ async function initializeBetrLines() {
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log(`[UFC BG] Message received from ${sender.url?.substring(0, 80) || 'unknown'}: type=${request.type}`);
   
+  // 630 — the TAPE window asks for the card's tape now (at most every 20 minutes).
+  if (request.type === 'TAPE_RUN') {
+    void refreshTapeIndex('window', true);
+    sendResponse({ ok: true });
+    return;
+  }
   // 615 — the Breakdowns window: read the notes file and any waiting transcripts now
   // (RETRY first clears a failed link's tries).
   if (request.type === 'BD_RUN') {
@@ -6613,6 +6620,43 @@ chrome.alarms.onAlarm.addListener((a: { name: string }) => { if (a.name === BD_A
 chrome.alarms.get(BD_ALARM).then((a: { periodInMinutes?: number } | undefined) => {
   if (!a || a.periodInMinutes !== 2) chrome.alarms.create(BD_ALARM, { delayInMinutes: 1, periodInMinutes: 2 });
 }).catch(() => {});
+
+// ── GLOW-UP 630 · TAPE INDEX (fightingstats.com) ────────────────────────────
+// One request every few hours for the card's tape (services/tape-index.ts): every
+// career bout of every fighter on the card, with UFCStats numbers, standing rates
+// and film links. Kept under TAPE_KEY, which reaches the phone with the snapshot.
+const TAPE_ALARM = 'tape_index';
+let _tapeBusy = false;
+async function refreshTapeIndex(why: string, force = false): Promise<boolean> {
+  if (_tapeBusy) return false;
+  _tapeBusy = true;
+  try {
+    const cur = (await chrome.storage.local.get([TAPE_KEY]))[TAPE_KEY];
+    // A forced pass (new card, the TAPE window) still waits 20 minutes between requests.
+    if (isTapeCard(cur) && Date.now() - cur.fetchedAt < (force ? 20 * 60_000 : TAPE_REFRESH_MS)) return false;
+    const r = await fetch(TAPE_URL, { credentials: 'omit', cache: 'no-store' });
+    if (!r.ok) { console.warn(`[Tape] ${TAPE_URL} answered ${r.status} (${why})`); return false; }
+    const card = parseTapeIndex(await r.text(), Date.now());
+    if (!card) { console.warn(`[Tape] no tape data on the page (${why})`); return false; }
+    await chrome.storage.local.set({ [TAPE_KEY]: card });
+    console.log(`[Tape] ${card.title || 'card'}: ${card.fighters.length} fighters, ${card.fighters.reduce((n, f) => n + f.rows.length, 0)} bouts (${why})`);
+    notifyAnalyzerTabs({ type: 'TAPE' });
+    return true;
+  } catch (e) {
+    console.warn('[Tape] fetch failed:', e);
+    return false;
+  } finally {
+    _tapeBusy = false;
+  }
+}
+chrome.alarms.onAlarm.addListener((a: { name: string }) => { if (a.name === TAPE_ALARM) void refreshTapeIndex('timer'); });
+chrome.alarms.get(TAPE_ALARM).then((a: { periodInMinutes?: number } | undefined) => {
+  if (!a || a.periodInMinutes !== 60) chrome.alarms.create(TAPE_ALARM, { delayInMinutes: 1, periodInMinutes: 60 });
+}).catch(() => {});
+// A new card: its tape pack may already be up.
+chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => {
+  if (area === 'local' && changes['upcoming_ufc_card']) setTimeout(() => void refreshTapeIndex('new card', true), 5000);
+});
 
 // ── GLOW-UP 556c · ↻ UPDATE READY ───────────────────────────────────────────
 // `npm run update` writes update-stamp.json (gitignored) after it pulls. The

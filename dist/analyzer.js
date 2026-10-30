@@ -6,6 +6,7 @@ import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
 import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './services/stat-targets.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor } from './services/breakdowns.js';
+import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup } from './services/tape-index.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
@@ -37963,6 +37964,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           ${sharpBadgeHtml}
           ${lineWatchChipsHtml(f)}
           ${breakdownChipHtml(f)}
+          ${tapeChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
           ${oppProfileHtml}
@@ -41487,6 +41489,7 @@ async function processData(data) {
     // 611 — the background's Line Watch, and any stray card's "same fighter?" ask.
     void loadLineWatch().then(() => toastNewLineWatch()); // the toast waits for a loaded board
     void loadBreakdowns(); // 615
+    void loadTape(); // 630
     void refreshNameSplitPrompts();
     // Re-render AFTER snapshots so the first render the user sees reflects the
     // up-to-date baselines (including any grace-period re-anchors). Without this
@@ -41700,6 +41703,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
             void loadLineWatch(); // 611
         if (msg.type === 'BREAKDOWNS')
             void loadBreakdowns(); // 615
+        if (msg.type === 'TAPE')
+            void loadTape(); // 630
         if (msg.type === 'ODDS_UPDATED') {
             console.log('[UFC Analyzer] Odds updated:', msg.count);
             requestDataReload();
@@ -46746,6 +46751,167 @@ function bindBreakdowns() {
             fresh(); });
     }
 }
+// ── GLOW-UP 630 · TAPE (fightingstats.com tape index) ───────────────────────
+// The card's tape (services/tape-index.ts), fetched by the laptop's background a
+// few times a day and synced to the phone: every career bout of each fighter with
+// UFCStats numbers, FightingStats' standing numbers and a film link. A 🎞 chip on
+// the fighter card sums his last five UFC fights; it opens the 🎞 TAPE window with
+// both corners side by side and every bout, each with ▶ film where there is one.
+// Display only: nothing here moves a lean.
+let _tape = null;
+let _tapeAt = 0;
+let _tapeFocus = '';
+function tpEsc(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function tpSame(a, b) {
+    const x = fnNormName(a), y = fnNormName(b);
+    return !!x && !!y && (x === y || lwSameFighter(x, y));
+}
+async function loadTape() {
+    let raw;
+    try {
+        raw = (await storageGet([TAPE_KEY]))[TAPE_KEY];
+    }
+    catch {
+        return;
+    }
+    const card = isTapeCard(raw) ? raw : null;
+    if ((card?.fetchedAt || 0) === _tapeAt)
+        return;
+    _tape = card;
+    _tapeAt = card?.fetchedAt || 0;
+    if (allFighters.length)
+        renderFighters();
+    if (!document.getElementById('tapeModal')?.classList.contains('is-hidden'))
+        paintTape();
+}
+function tapeFor(f) {
+    return tapeFighterFor(_tape, f.name, f.opponent || null, tpSame);
+}
+const tpN = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+const tpClock = (secs) => `${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, '0')}`;
+const tpPct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
+/** The fighter card's 🎞 chip: his last five UFC fights on tape. */
+function tapeChipHtml(f) {
+    const t = tapeFor(f);
+    if (!t)
+        return '';
+    const s = tapeSummary(t, 5);
+    if (!s)
+        return '';
+    const film = s.films ? `<i class="tape-film">▶${s.films}</i>` : '';
+    if (!s.bouts) {
+        return `<div class="bd-chips"><button type="button" class="tape-chip" data-tape-open="${tpEsc(f.name)}" title="${tpEsc(`No UFC fights with full stats on the tape index yet (${s.rows} career bouts listed${s.films ? `, ${s.films} with film` : ''}). Open his tape.`)}">🎞 TAPE${film}</button></div>`;
+    }
+    const tip = `Last ${s.bouts} UFC fight${s.bouts === 1 ? '' : 's'} on the FightingStats tape index (${tpN(s.mins, 0)} min): `
+        + `he lands ${tpN(s.standRate[0])} sig strikes per standing minute and takes ${tpN(s.standRate[1])}; `
+        + `${tpPct(s.standShare)} of that time was standing; ${tpN(s.td15[0])} takedowns and ${tpN(s.ctrl15[0])} min of control per 15, ${tpN(s.td15[1])} and ${tpN(s.ctrl15[1])} against. `
+        + `${s.films ? `${s.films} of his ${s.rows} bouts have film. ` : ''}Open his tape and his opponent's. Display only.`;
+    return `<div class="bd-chips"><button type="button" class="tape-chip" data-tape-open="${tpEsc(f.name)}" title="${tpEsc(tip)}">🎞 <b>${tpN(s.standRate[0])}</b><span>/</span><em>${tpN(s.standRate[1])}</em> <small>STAND/MIN</small> · ${tpPct(s.standShare)} UP${film}</button></div>`;
+}
+function tapeSideHtml(name, s) {
+    if (!s || !s.bouts)
+        return `<div class="tape-side"><h4>${tpEsc(prettyName(name))}</h4><p class="tape-none">No UFC fights with full stats yet.</p></div>`;
+    const row = (k, a, b, tip) => `<div class="tape-sr" title="${tpEsc(tip)}"><span>${k}</span><b>${a}</b><i>${b}</i></div>`;
+    return `<div class="tape-side"><h4>${tpEsc(prettyName(name))} <small>last ${s.bouts} UFC · ${tpN(s.mins, 0)} min</small></h4>
+    <div class="tape-sum"><div class="tape-sr tape-sh"><span></span><b>HIS</b><i>AGAINST</i></div>
+    ${row('Stand SS/min', tpN(s.standRate[0]), tpN(s.standRate[1]), 'Sig strikes landed per standing minute (sig minus ground strikes, over fight time minus both men’s control).')}
+    ${row('Time standing', tpPct(s.standShare), '', 'Share of fight time neither man was in control.')}
+    ${row('TD / 15', tpN(s.td15[0]), tpN(s.td15[1]), 'Takedowns landed per 15 minutes.')}
+    ${row('Control / 15', `${tpN(s.ctrl15[0])}m`, `${tpN(s.ctrl15[1])}m`, 'Minutes of control per 15.')}
+    ${row('Sub att / 15', tpN(s.sub15[0]), tpN(s.sub15[1]), 'Submission attempts per 15 minutes.')}
+    ${row('Knockdowns', String(s.kd[0]), String(s.kd[1]), 'Knockdowns scored and absorbed, these fights.')}
+    ${row('R1 margin', s.r1Diff == null ? '—' : `${s.r1Diff > 0 ? '+' : ''}${tpN(s.r1Diff)}`, '', 'Average round-one sig-strike margin.')}
+    </div></div>`;
+}
+function tapeRowsHtml(t) {
+    const shown = t.rows.filter(r => r.st || r.film);
+    const hidden = t.rows.length - shown.length;
+    const pairTd = (p) => `<td class="n">${p[0]}<span>·${p[1]}</span></td>`;
+    const body = shown.map((r) => {
+        const st = r.st;
+        const res = `<b class="tape-res tape-${r.result === 'W' ? 'w' : r.result === 'L' ? 'l' : 'o'}">${tpEsc(r.result || '–')}</b>`;
+        const method = `${tpEsc(r.method.replace(/\s*\(.*\)$/, ''))}${r.round ? ` R${r.round}` : ''}`;
+        const film = r.film ? `<a class="tape-play" href="${tpEsc(r.film)}" target="_blank" rel="noopener" title="${tpEsc(`Watch ${t.name} vs ${r.opp}`)}">▶</a>` : '';
+        const stats = st
+            ? `${pairTd(st.sigL)}<td class="n">${tpN(st.standRate[0])}<span>·${tpN(st.standRate[1])}</span></td>${pairTd(st.tdL)}<td class="n">${tpClock(st.ctrl[0])}<span>·${tpClock(st.ctrl[1])}</span></td><td class="n">${st.kd[0]}<span>·${st.kd[1]}</span></td><td class="n ${st.diff[0] == null ? '' : st.diff[0] > 0 ? 'pos' : st.diff[0] < 0 ? 'neg' : ''}">${st.diff[0] == null ? '—' : `${st.diff[0] > 0 ? '+' : ''}${st.diff[0]}`}</td>`
+            : '<td class="n dim" colspan="6">no UFCStats numbers</td>';
+        return `<tr><td class="tape-opp"><b>${tpEsc(r.opp)}</b><small>${tpEsc(r.date)} · ${tpEsc(r.event)}</small></td><td class="tape-r">${res} <small>${method}</small></td>${stats}<td class="tape-f">${film}</td></tr>`;
+    }).join('');
+    return `<div class="tape-tbl"><table class="tape-bouts"><thead><tr><th>Opponent</th><th>Result</th><th title="Sig strikes landed: his · the opponent's">Sig</th><th title="Sig strikes per standing minute: his · the opponent's">Stand/min</th><th title="Takedowns landed: his · the opponent's">TD</th><th title="Control time: his · the opponent's">Ctrl</th><th title="Knockdowns: his · the opponent's">KD</th><th title="Round-one sig-strike margin">R1 ±</th><th>Film</th></tr></thead><tbody>${body}</tbody></table></div>${hidden ? `<p class="tape-note">${hidden} more bout${hidden === 1 ? ' (regional, Contender Series, Road to UFC or TUF) has' : 's (regional, Contender Series, Road to UFC or TUF) have'} no UFCStats numbers or film.</p>` : ''}`;
+}
+function paintTape() {
+    const body = document.getElementById('tapeBody');
+    const sub = document.getElementById('tapeSub');
+    if (!body || !sub)
+        return;
+    if (!_tape) {
+        sub.textContent = 'FightingStats tape index';
+        body.innerHTML = `<p class="tape-none">${fnIsPhone() ? 'No tape yet. The laptop fetches it a few times a day; it reaches the phone with the next sync.' : 'No tape yet. Fetching it now (it takes a few seconds).'}</p>`;
+        return;
+    }
+    const me = allFighters.find(x => x.name === _tapeFocus);
+    const opp = me?.opponent ? allFighters.find(x => tpSame(x.name, me.opponent || '')) : undefined;
+    const a = me ? tapeFor(me) : null;
+    const b = opp ? tapeFor(opp) : (me?.opponent ? tapeFighterFor(_tape, me.opponent, me.name, tpSame) : null);
+    const sa = tapeSummary(a, 5), sb = tapeSummary(b, 5);
+    sub.textContent = `${_tape.title || 'This card'} · fetched ${new Date(_tape.fetchedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+    if (!a) {
+        body.innerHTML = '<p class="tape-none">This fighter isn’t on the tape index for this card.</p>';
+        return;
+    }
+    const m = tapeMatchup(sa, sb);
+    const lineOf = (f, key) => {
+        const l = f?.[key];
+        return l && l.line != null ? `${key === 'lean_ss' ? 'SS' : 'R1 SS'} line ${l.line}${l.lean === 'over' || l.lean === 'under' ? ` (model ${l.lean.toUpperCase()})` : ''}` : '';
+    };
+    const rounds = getScheduledRoundsContext(a.name).rounds || 3;
+    const paceLine = (name, pace, f) => pace == null ? '' :
+        `<li><b>${tpEsc(prettyName(name))}</b> about <b>${tpN(pace)}</b> standing sig strikes a round, <b>${tpN(pace * rounds, 0)}</b> over ${rounds} rounds if it goes the distance${[lineOf(f, 'lean_ss_r1'), lineOf(f, 'lean_ss')].filter(Boolean).length ? ` <small>· ${tpEsc([lineOf(f, 'lean_ss_r1'), lineOf(f, 'lean_ss')].filter(Boolean).join(' · '))}</small>` : ''}</li>`;
+    const matchup = m ? `<section class="tape-match"><h4>On tape, this fight</h4><p>About <b>${tpPct(m.standShare)}</b> standing, from both men’s control for and against.</p><ul>${paceLine(a.name, m.perRound[0], me)}${b ? paceLine(b.name, m.perRound[1], opp) : ''}</ul><p class="tape-note">A rough read: the mean of each man’s standing rate and the rate the other concedes, times the standing share. It leaves out strikes on the ground. Display only; it doesn’t move a lean.</p></section>` : '';
+    body.innerHTML = `<div class="tape-sides">${tapeSideHtml(a.name, sa)}${b ? tapeSideHtml(b.name, sb) : ''}</div>${matchup}
+    <section class="tape-list"><h4>${tpEsc(prettyName(a.name))} <small>${a.rows.length} career bouts</small></h4>${tapeRowsHtml(a)}</section>
+    ${b ? `<section class="tape-list"><h4>${tpEsc(prettyName(b.name))} <small>${b.rows.length} career bouts</small></h4>${tapeRowsHtml(b)}</section>` : ''}
+    <p class="tape-note">Source: fightingstats.com tape index (UFCStats per-round numbers). Stand time = fight time minus both men’s control; it counts scrambles as standing. Film links open Fight Pass or YouTube.</p>`;
+}
+function openTape(name) {
+    const modal = document.getElementById('tapeModal');
+    if (!modal)
+        return;
+    _tapeFocus = name;
+    modal.classList.remove('is-hidden');
+    paintTape();
+    const box = modal.querySelector('.modal-box');
+    if (box)
+        box.scrollTop = 0;
+    if (!fnIsPhone())
+        void runtimeSendMessage({ type: 'TAPE_RUN' });
+}
+function bindTape() {
+    const modal = document.getElementById('tapeModal');
+    if (!modal)
+        return;
+    const close = () => { modal.classList.add('is-hidden'); _tapeFocus = ''; };
+    document.getElementById('tapeClose')?.addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal)
+        close(); });
+    document.addEventListener('click', (e) => {
+        const el = e.target?.closest('[data-tape-open]');
+        if (!el)
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        openTape(el.dataset['tapeOpen'] || '');
+    }, true);
+    if (typeof chrome !== 'undefined' && chrome.storage?.onChanged && !fnIsPhone()) {
+        chrome.storage.onChanged.addListener((changes, area) => {
+            if (area === 'local' && TAPE_KEY in changes)
+                void loadTape();
+        });
+    }
+    void loadTape();
+}
 // ── GLOW-UP 556g · What's new ───────────────────────────────────────────────
 // On the first open after an update, the window lists the entries in
 // config/whats-new.ts this device hasn't seen, each with where to find it and an
@@ -49300,6 +49466,7 @@ function initAnalyzerCore() {
     bindNameFixes();
     bindLineWatch(); // 611
     bindBreakdowns(); // 615
+    bindTape(); // 630
     bindSameFighterPrompts(); // 611
     initUpdateWatch();
     // GLOW-UP 574 — status strip over the board, What's due light in the top bar.
