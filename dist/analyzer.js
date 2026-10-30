@@ -14775,6 +14775,9 @@ function renderBestPicks(container, renderSeq = 0) {
                 // SS / R1 SS / TD under says when it is that line, or which book posts higher.
                 const bpHl = el.lean === 'under' && (el._source === 'ss' || el._source === 'ss_r1' || el._source === 'td') && line != null
                     ? highLineUnder(f, el._source) : null;
+                const thinOverChip = isThinOver(el, el._source)
+                    ? `<span class="bp-thinover" title="An ${EFFECTIVE_LEAN_STAT_LABEL[el._source || 'fp'] || 'FP'} over below ${THIN_OVER_CONF} confidence. On the last 14 cards these hit 22 of 48 (46%), against 17 of 29 at ${THIN_OVER_CONF}+ and about 70% for unders, so it stays off suggested parlays. The lean keeps its side; the Weak overs challenger grades the flip.">◌ THIN OVER</span>`
+                    : '';
                 const highLineChip = !bpHl ? ''
                     : line === bpHl.line
                         ? `<span class="bp-highline" title="Books disagree on this line (${bpHl.low} to ${bpHl.line}) and this is the highest. Unders on the highest line hit 64% since March (571 of 898), 70% when Pick6 was the high book.">▲ HIGH LINE</span>`
@@ -14996,7 +14999,7 @@ function renderBestPicks(container, renderSeq = 0) {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${thinOverChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -17240,6 +17243,15 @@ function eventCashBand(slips, legP, seed) {
     }
     return { expect, lo: q(0.10), hi: q(0.90), ev: priced ? ev : null, priced, unpriced };
 }
+// 627 · THIN OVER. FP, SS and TD overs below 62 confidence that no shipped rule
+// flipped hit 22 of 48 (46%) on the last 14 cards, against 17 of 29 at 62+ and 70%
+// for unders. They keep their side (both sides stay on the board) but are tagged
+// in Best Picks and left out of suggested parlays. The weak-over challenger
+// grades the flip to under.
+const THIN_OVER_CONF = 62;
+function isThinOver(lean, stat) {
+    return !!lean && lean.lean === 'over' && (stat === 'fp' || stat === 'ss' || stat === 'td') && (lean.conf || 0) < THIN_OVER_CONF && !lean.rule;
+}
 function suggestParlays(fighters, maxLegs = 3, count = 3, 
 // GLOW-UP 617: an optional leg filter (the 🎙 BACKED slip). Omitted, nothing changes.
 keep) {
@@ -17251,6 +17263,8 @@ keep) {
         const addLeg = (lean, stat) => {
             if ((lean?.conf || 0) < 55)
                 return; // skip low confidence
+            if (isThinOver(lean, stat))
+                return; // 627: thin overs stay off suggested slips
             const leg = buildRankedParlayLeg(f, lean, stat);
             if (leg && (!keep || keep(leg)))
                 available.push({ leg, fighter: f });
@@ -23148,6 +23162,53 @@ const SHADOW_CHALLENGERS = [
                 return [];
             return [{ stat: 'td', ...leg, side: 'under', live: 'over', conf: l.conf || 0 }];
         } },
+    // 627. The line predictor's stored number (Generate Predictions) against the posted
+    // line, on 10 cards of saved predictions. Found on those cards, so challengers.
+    { id: 'td-pred-over', tag: 'TD', title: 'Predictor well above the TD line → over',
+        what: 'A TD over when the line predictor\'s number sits 0.75+ takedowns above a posted line, whatever the model leans',
+        built: 61, builtNote: 'those lines went over 34 of 56 on 10 cards (52% and 68% in the two halves) vs about 30% for TD overs; the board leaned over on 11 of them',
+        calls: (f) => {
+            const pred = projectionForLeg(f.name, 'td', null);
+            if (pred == null)
+                return [];
+            const hits = getSourceLineEntries(f, 'td').filter(e => Number.isFinite(e.value) && pred - e.value >= 0.75 - 1e-9 && sideOfferedOnBook(f, 'td', 'over', e.platform));
+            if (!hits.length)
+                return [];
+            const hi = hits.reduce((a, e) => (e.value > a.value ? e : a));
+            const l = leanForStat(f, 'td');
+            return [{ stat: 'td', book: hi.platform, line: hi.value, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
+    { id: 'ss-pred-under', tag: 'SS', title: 'Predictor agrees with the SS line → under',
+        what: 'An SS under when the line predictor\'s number lands within 15% of a posted line, whatever the model leans',
+        built: 65, builtNote: 'those lines went over 163 of 472 (35%) on 10 cards (36% and 33% in the two halves) vs about 41% for any SS line',
+        calls: (f) => {
+            const pred = projectionForLeg(f.name, 'ss', null);
+            if (pred == null)
+                return [];
+            const leg = shadowLeanLeg(f, 'ss');
+            const near = getSourceLineEntries(f, 'ss').filter(e => Number.isFinite(e.value) && e.value > 0 && Math.abs(pred - e.value) / Math.max(1, e.value) < 0.15 && statUnderBookOffered(f, 'ss', e.platform));
+            if (!near.length)
+                return [];
+            const at = near.find(e => leg && e.value === leg.line) ?? near.reduce((a, e) => (e.value > a.value ? e : a));
+            const l = leanForStat(f, 'ss');
+            return [{ stat: 'ss', book: at.platform, line: at.value, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
+    // 627. The fantasy line predictor (619-626, DK method and round prices) as its own
+    // FP side, at the board's FP line, where it calls 58%+ either way.
+    { id: 'fpx-side', tag: 'FP', title: 'Fantasy predictor\'s FP side',
+        what: 'The 🧮 fantasy line predictor\'s side at the board\'s FP line when it gives that side 58%+',
+        built: 55, builtNote: 'past FP lines called at 58%+: unders 228 of 414 (55%), overs 11 of 21; the board\'s FP overs hit 11 of 25 on the last 14 cards',
+        calls: (f, opp) => {
+            const leg = shadowLeanLeg(f, 'fp');
+            if (!leg)
+                return [];
+            const fm = fpxModel(f, opp);
+            const x = fm?.posted.find(p => p.key === leg.book && p.line === leg.line);
+            if (!x || !(x.pOver >= 0.58 || x.pOver <= 0.42))
+                return [];
+            const l = leanForStat(f, 'fp');
+            return [{ stat: 'fp', ...leg, side: x.pOver >= 0.58 ? 'over' : 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
 ];
 /** 561 · Round thirteen's TD under checks that apply to a fighter at a line. */
 function tdUnderChecks(f, opp, line) {
@@ -23169,7 +23230,7 @@ function tdUnderChecks(f, opp, line) {
 // The challengers built from the study loop's playbook checks, shown on the fighter
 // when one disagrees with a live lean, so the disagreement is seen while researching.
 // Display only: the lean keeps its side; each challenger grades itself in the Archive.
-const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under']);
+const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under']);
 function playbookCheckChipHtml(f, opp) {
     const lines = [];
     for (const spec of SHADOW_CHALLENGERS) {
@@ -23186,12 +23247,12 @@ function playbookCheckChipHtml(f, opp) {
             if (!d.live || d.live === d.side)
                 continue;
             const why = spec.id === 'td-check-under' ? ` (${tdUnderChecks(f, opp, d.line).join('; ')})` : '';
-            lines.push(`${d.stat.toUpperCase()} ${d.line}: the lean says ${d.live.toUpperCase()}, the playbook says ${d.side.toUpperCase()}. ${spec.title}${why}. ${spec.builtNote}.`);
+            lines.push(`${d.stat.toUpperCase()} ${d.line}: the lean says ${d.live.toUpperCase()}, ${spec.id.includes('-pred-') ? 'the line predictor' : 'the playbook'} says ${d.side.toUpperCase()}. ${spec.title}${why}. ${spec.builtNote}.`);
         }
     }
     if (!lines.length)
         return '';
-    const tip = `Playbook checks that disagree with the model here. These are Challengers, not picks: the lean keeps its side, and each check is graded in the Archive as cards settle.\n\n${lines.join('\n\n')}`;
+    const tip = `Playbook and line-predictor checks that disagree with the model here. These are Challengers, not picks: the lean keeps its side, and each check is graded in the Archive as cards settle.\n\n${lines.join('\n\n')}`;
     return `<span class="style-matchup-chip fi-chip fi-check" title="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">⚑ ${lines.length > 1 ? `${lines.length} CHECKS` : 'CHECK'}</span>`;
 }
 async function persistShadowCalls(fighters) {
@@ -23202,6 +23263,9 @@ async function persistShadowCalls(fighters) {
             return;
         const ek = cardWeekKey(event);
         const now = Date.now();
+        // 627: the predictor challengers read the stored predictions.
+        if (!_cachedPredictions)
+            _cachedPredictions = await PropLinePredictorService.getPredictions().catch(() => []);
         const fresh = new Map();
         for (const f of fighters) {
             if (!isUpcomingCardFighter(f.name) || !f.db?.loaded)
