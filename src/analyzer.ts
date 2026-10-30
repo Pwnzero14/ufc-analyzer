@@ -13,7 +13,7 @@ import type { TargetStat, StatTarget, TargetRecord } from './services/stat-targe
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor } from './services/breakdowns.js';
 import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore, BdScout } from './services/breakdowns.js';
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup } from './services/tape-index.js';
-import type { TapeCard, TapeFighter, TapeRow, TapeSummary } from './services/tape-index.js';
+import type { TapeCard, TapeFighter, TapeRow, TapeSummary, TapeStats } from './services/tape-index.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
@@ -44917,6 +44917,7 @@ async function loadTape(): Promise<void> {
   _tapeAt = card?.fetchedAt || 0;
   if (allFighters.length) renderFighters();
   if (!document.getElementById('tapeModal')?.classList.contains('is-hidden')) paintTape();
+  if (!document.getElementById('tixModal')?.classList.contains('is-hidden')) { const sel = document.getElementById('tixFighter') as HTMLSelectElement | null; if (sel) sel.innerHTML = ''; paintTapeIndex(); }
 }
 function tapeFor(f: AnalyzerFighter): TapeFighter | null {
   return tapeFighterFor(_tape, f.name, f.opponent || null, tpSame);
@@ -45036,6 +45037,170 @@ function bindTape(): void {
     });
   }
   void loadTape();
+}
+
+// ── GLOW-UP 632 · 🎞 Tape index window ─────────────────────────────────────
+// The whole fightingstats.com tape index for the card in one window (⋯ More ›
+// 🎞 Tape index, or ALL TAPE in the TAPE window): every fight, both corners,
+// every bout, with the site's controls: Striking / Grappling, fighter, bout
+// filter, result, "column > value" and an opponent / event search. Column
+// headers sort each fighter's table. Display only.
+type TixPair = (st: TapeStats) => [number | null, number | null];
+interface TixCol { key: string; label: string; tip: string; get: TixPair; fmt?: (v: number) => string; one?: boolean }
+const tixClock = (v: number): string => tpClock(v);
+const TIX_COLS: Record<'str' | 'grp', TixCol[]> = {
+  str: [
+    { key: 'sigL', label: 'Sig landed', tip: 'Significant strikes landed: his · the opponent’s', get: s => s.sigL },
+    { key: 'sigA', label: 'Sig att', tip: 'Significant strikes attempted', get: s => s.sigA },
+    { key: 'totA', label: 'Total att', tip: 'Total strikes attempted', get: s => s.totA },
+    { key: 'stand', label: 'Stand time', tip: 'Fight time minus both men’s control', get: s => [s.standSec, null], fmt: tixClock, one: true },
+    { key: 'sr', label: 'Stand SS/min', tip: 'Sig strikes per standing minute: his · the opponent’s', get: s => s.standRate, fmt: v => v.toFixed(2) },
+    { key: 'kd', label: 'KD', tip: 'Knockdowns', get: s => s.kd },
+    { key: 'r1', label: 'R1', tip: 'Round 1 sig-strike margin', get: s => [s.diff[0] ?? null, null], one: true },
+    { key: 'r2', label: 'R2', tip: 'Round 2 sig-strike margin', get: s => [s.diff[1] ?? null, null], one: true },
+    { key: 'r3', label: 'R3', tip: 'Round 3 sig-strike margin', get: s => [s.diff[2] ?? null, null], one: true },
+    { key: 'r4', label: 'R4', tip: 'Round 4 sig-strike margin', get: s => [s.diff[3] ?? null, null], one: true },
+    { key: 'r5', label: 'R5', tip: 'Round 5 sig-strike margin', get: s => [s.diff[4] ?? null, null], one: true },
+  ],
+  grp: [
+    { key: 'tdL', label: 'TD landed', tip: 'Takedowns landed: his · the opponent’s', get: s => s.tdL },
+    { key: 'tdA', label: 'TD att', tip: 'Takedowns attempted', get: s => s.tdA },
+    { key: 'ctrl', label: 'Control', tip: 'Control time', get: s => s.ctrl, fmt: tixClock },
+    { key: 'sub', label: 'Sub att', tip: 'Submission attempts', get: s => s.sub },
+    { key: 'rev', label: 'Rev', tip: 'Reversals', get: s => s.rev },
+    { key: 'gndL', label: 'Ground sig', tip: 'Ground significant strikes landed', get: s => s.gndL },
+    { key: 'sec', label: 'Fight time', tip: 'Fight time', get: s => [s.sec, null], fmt: tixClock, one: true },
+  ],
+};
+const _tix = { mode: 'str' as 'str' | 'grp', fighter: '', filter: 'all', result: 'all', col: '', min: 0, q: '', sort: '', dir: -1 };
+
+function tixRowPasses(r: TapeRow, idx: number, ufcIdx: number): boolean {
+  if (_tix.result !== 'all' && r.result !== _tix.result) return false;
+  if (_tix.filter === 'stats' && !r.st) return false;
+  if (_tix.filter === 'film' && !r.film) return false;
+  if (_tix.filter === 'last5' && !(r.st && ufcIdx < 5)) return false;
+  if (_tix.filter === 'fin' && !/KO|TKO|Sub/i.test(r.method)) return false;
+  if (_tix.filter === 'dec' && !/Decision/i.test(r.method)) return false;
+  if (_tix.q) {
+    const hay = `${r.opp} ${r.event} ${r.date} ${r.method}`.toLowerCase();
+    if (!_tix.q.split(/\s+/).every(w => hay.includes(w))) return false;
+  }
+  if (_tix.col) {
+    const c = [...TIX_COLS.str, ...TIX_COLS.grp].find(x => x.key === _tix.col);
+    const v = c && r.st ? c.get(r.st)[0] : null;
+    if (v == null || !(v > _tix.min)) return false;
+  }
+  void idx;
+  return true;
+}
+
+function tixFighterHtml(t: TapeFighter): string {
+  const cols = TIX_COLS[_tix.mode];
+  let ufc = 0;
+  let rows = t.rows.map((r, i) => ({ r, i, u: r.st ? ufc++ : 99 })).filter(x => tixRowPasses(x.r, x.i, x.u));
+  if (_tix.sort) {
+    const c = [...TIX_COLS.str, ...TIX_COLS.grp].find(x => x.key === _tix.sort);
+    if (c) rows = rows.slice().sort((a, b) => {
+      const va = a.r.st ? c.get(a.r.st)[0] : null, vb = b.r.st ? c.get(b.r.st)[0] : null;
+      if (va == null && vb == null) return a.i - b.i;
+      if (va == null) return 1; if (vb == null) return -1;
+      return (va - vb) * _tix.dir;
+    });
+  }
+  const fmt = (c: TixCol, v: number | null): string => v == null ? '—' : c.fmt ? c.fmt(v) : String(v);
+  const cell = (c: TixCol, st: TapeStats | null): string => {
+    if (!st) return '<td class="n dim">—</td>';
+    const [a, b] = c.get(st);
+    if (c.one) {
+      const sign = /^r\d$/.test(c.key) && a != null ? (a > 0 ? ' pos' : a < 0 ? ' neg' : '') : '';
+      return `<td class="n${sign}">${/^r\d$/.test(c.key) && a != null && a > 0 ? '+' : ''}${fmt(c, a)}</td>`;
+    }
+    return `<td class="n">${fmt(c, a)}<span>·${fmt(c, b)}</span></td>`;
+  };
+  const head = cols.map(c => `<th data-tix-sort="${c.key}" title="${tpEsc(c.tip)} (click to sort)" class="tix-th${_tix.sort === c.key ? ' tix-on' : ''}">${tpEsc(c.label)}${_tix.sort === c.key ? (_tix.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('');
+  const body = rows.map(({ r }) => {
+    const res = `<b class="tape-res tape-${r.result === 'W' ? 'w' : r.result === 'L' ? 'l' : 'o'}">${tpEsc(r.result || '–')}</b>`;
+    const film = r.film ? `<a class="tape-play" href="${tpEsc(r.film)}" target="_blank" rel="noopener" title="${tpEsc(`Watch ${t.name} vs ${r.opp}`)}">▶</a>` : '';
+    return `<tr><td class="tape-opp"><b>${tpEsc(r.opp)}</b><small>${tpEsc(r.date)} · ${tpEsc(r.event)}</small></td><td class="tape-r">${res} <small>${tpEsc(r.method)}${r.round ? ` · R${r.round}` : ''}</small></td>${cols.map(c => cell(c, r.st)).join('')}<td class="tape-f">${film}</td></tr>`;
+  }).join('');
+  return `<section class="tape-list"><h4>${tpEsc(prettyName(t.name))} <small>${rows.length} of ${t.rows.length} bouts</small></h4>${rows.length
+    ? `<div class="tape-tbl tix-tbl"><table class="tape-bouts"><thead><tr><th>Opponent · Date</th><th>Result</th>${head}<th>Film</th></tr></thead><tbody>${body}</tbody></table></div>`
+    : '<p class="tape-none">No bouts match.</p>'}</section>`;
+}
+
+function paintTapeIndex(): void {
+  const body = document.getElementById('tixBody');
+  const sub = document.getElementById('tixSub');
+  const sel = document.getElementById('tixFighter') as HTMLSelectElement | null;
+  if (!body || !sub || !sel) return;
+  if (!_tape) {
+    sub.textContent = 'FightingStats tape index';
+    body.innerHTML = `<p class="tape-none">${fnIsPhone() ? 'No tape yet. The laptop fetches it a few times a day; it reaches the phone with the next sync.' : 'No tape yet. Fetching it now (it takes a few seconds).'}</p>`;
+    return;
+  }
+  sub.textContent = `${_tape.title || 'This card'} · ${_tape.fighters.length} fighters · fetched ${new Date(_tape.fetchedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+  const byName = new Map(_tape.fighters.map(f => [f.name, f]));
+  if (sel.options.length <= 1) {
+    sel.innerHTML = '<option value="">All fighters</option>' + _tape.bouts.map(b => `<optgroup label="${tpEsc(`${b.f1} vs ${b.f2}`)}"><option value="${tpEsc(b.f1)}">${tpEsc(b.f1)}</option><option value="${tpEsc(b.f2)}">${tpEsc(b.f2)}</option></optgroup>`).join('');
+    sel.value = _tix.fighter;
+  }
+  const colSel = document.getElementById('tixCol') as HTMLSelectElement | null;
+  if (colSel) {
+    const want = `<option value="">Any column</option>${TIX_COLS[_tix.mode].filter(c => !c.fmt || c.key === 'sr').map(c => `<option value="${c.key}">${tpEsc(c.label)}</option>`).join('')}`;
+    if (colSel.dataset['mode'] !== _tix.mode) { colSel.innerHTML = want; colSel.dataset['mode'] = _tix.mode; if (!TIX_COLS[_tix.mode].some(c => c.key === _tix.col)) _tix.col = ''; }
+    colSel.value = _tix.col;
+  }
+  document.querySelectorAll<HTMLElement>('[data-tix-mode]').forEach(b => b.classList.toggle('tix-on', b.dataset['tixMode'] === _tix.mode));
+  const html = _tape.bouts.map(b => {
+    const fs = [b.f1, b.f2].filter(n => !_tix.fighter || n === _tix.fighter).map(n => byName.get(n)).filter((f): f is TapeFighter => !!f);
+    if (!fs.length) return '';
+    return `<div class="tix-bout"><div class="tix-bh"><small>${tpEsc(b.weightClass || '')}</small><h3>${tpEsc(b.f1)} <i>vs</i> ${tpEsc(b.f2)}</h3></div>${fs.map(tixFighterHtml).join('')}</div>`;
+  }).join('');
+  body.innerHTML = html || '<p class="tape-none">Nothing matches.</p>';
+}
+
+function openTapeIndex(fighter = ''): void {
+  const modal = document.getElementById('tixModal');
+  if (!modal) return;
+  if (fighter && _tape) {
+    const hit = _tape.fighters.find(f => tpSame(f.name, fighter));
+    _tix.fighter = hit?.name || '';
+    const sel = document.getElementById('tixFighter') as HTMLSelectElement | null;
+    if (sel && sel.options.length > 1) sel.value = _tix.fighter;
+  }
+  modal.classList.remove('is-hidden');
+  paintTapeIndex();
+  if (!fnIsPhone()) void runtimeSendMessage({ type: 'TAPE_RUN' });
+}
+
+function bindTapeIndex(): void {
+  const modal = document.getElementById('tixModal');
+  if (!modal) return;
+  const close = (): void => { modal.classList.add('is-hidden'); };
+  document.getElementById('tixClose')?.addEventListener('click', close);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) { close(); return; }
+    const m = (e.target as HTMLElement).closest<HTMLElement>('[data-tix-mode]');
+    if (m) { _tix.mode = m.dataset['tixMode'] === 'grp' ? 'grp' : 'str'; _tix.sort = ''; paintTapeIndex(); return; }
+    const th = (e.target as HTMLElement).closest<HTMLElement>('[data-tix-sort]');
+    if (th) {
+      const k = th.dataset['tixSort'] || '';
+      if (_tix.sort === k) { if (_tix.dir < 0) _tix.dir = 1; else { _tix.sort = ''; _tix.dir = -1; } } else { _tix.sort = k; _tix.dir = -1; }
+      paintTapeIndex();
+    }
+  });
+  const on = (id: string, ev: string, fn: (el: HTMLInputElement) => void): void => {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    el?.addEventListener(ev, () => { fn(el); paintTapeIndex(); });
+  };
+  on('tixFighter', 'change', el => { _tix.fighter = el.value; });
+  on('tixFilter', 'change', el => { _tix.filter = el.value; });
+  on('tixResult', 'change', el => { _tix.result = el.value; });
+  on('tixCol', 'change', el => { _tix.col = el.value; });
+  on('tixMin', 'input', el => { _tix.min = Number(el.value) || 0; });
+  on('tixQ', 'input', el => { _tix.q = el.value.trim().toLowerCase(); });
+  document.getElementById('tapeIndexBtn')?.addEventListener('click', () => openTapeIndex());
+  document.getElementById('tapeAllBtn')?.addEventListener('click', () => { const f = _tapeFocus; document.getElementById('tapeModal')?.classList.add('is-hidden'); _tapeFocus = ''; openTapeIndex(f); });
 }
 
 // ── GLOW-UP 556g · What's new ───────────────────────────────────────────────
@@ -47272,6 +47437,7 @@ function initAnalyzerCore(): void {
   bindLineWatch(); // 611
   bindBreakdowns(); // 615
   bindTape(); // 630
+  bindTapeIndex(); // 632
   bindSameFighterPrompts(); // 611
   initUpdateWatch();
   // GLOW-UP 574 — status strip over the board, What's due light in the top bar.
