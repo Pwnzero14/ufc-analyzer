@@ -52768,6 +52768,28 @@ html.is-phone-web .lw-what { font-size: 12px; }
 .fpx-like .fpx-odd { flex-basis: 100%; margin-top: 0; }
 .fpx-podd { font-weight: 700; color: var(--red); }
 .fpx-podd.ok { color: var(--green); }
+/* GLOW-UP 624 — ENDING REPORT CARD (faint grid, lit-line label, glass rows) */
+.fpx-rc { margin: 10px 0 4px; border-radius: 8px; background: linear-gradient(rgba(86,195,255,.035) 1px, transparent 1px) 0 0 / 100% 18px, rgba(255,255,255,.02); box-shadow: inset 0 0 0 1px rgba(86,195,255,.14), inset 0 1px 0 rgba(160,220,255,.14); font-family: 'JetBrains Mono', monospace; }
+.fpx-rc > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 7px 10px; cursor: pointer; list-style: none; }
+.fpx-rc > summary::-webkit-details-marker { display: none; }
+.fpx-rc > summary b { font-size: 9.5px; letter-spacing: .14em; color: var(--gold); text-shadow: 0 0 8px rgba(248,198,74,.35); }
+.fpx-rc > summary span { font-size: 9.5px; color: var(--text3); }
+.fpx-rc[open] > summary { border-bottom: 1px solid rgba(248,198,74,.22); }
+.fpx-rc-row { display: grid; grid-template-columns: minmax(118px, 1.4fr) 44px repeat(5, minmax(64px, 1fr)); align-items: center; column-gap: 8px; padding: 3px 10px; font-size: 10px; font-variant-numeric: tabular-nums; border-bottom: 1px solid rgba(255,255,255,.04); }
+.fpx-rc-row > span:not(.fpx-end) { text-align: right; }
+.fpx-rc-row.head { font-size: 8.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); }
+.fpx-rc-row.w .fpx-end i { color: var(--gold); }
+.fpx-rc-row.l .fpx-end i { color: var(--blue); }
+.fpx-rc-row.l.w, .fpx-rc-row.w + .fpx-rc-row.l { border-top: 1px solid rgba(248,198,74,.25); }
+.fpx-rc-v { color: var(--text2, #b9c4d8); white-space: nowrap; cursor: help; }
+.fpx-rc-v i { font-style: normal; color: var(--text3); opacity: .7; }
+.fpx-rc-v.hi { color: var(--gold); }
+.fpx-rc-v.lo { color: var(--blue); }
+.fpx-rc-foot { padding: 6px 10px 8px; font-size: 9px; line-height: 1.5; color: var(--text3); }
+.fpx-rc-body { overflow-x: auto; }
+@media (max-width: 640px) {
+  .fpx-rc-row { min-width: 560px; grid-template-columns: minmax(104px, 1.3fr) 34px repeat(5, minmax(64px, 1fr)); column-gap: 6px; padding: 3px 6px; font-size: 9.5px; }
+}
 .fpx-none { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--text3); }
 </style>
 </head>
