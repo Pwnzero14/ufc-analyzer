@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '625', date: '2026-10-30', title: 'Fantasy predictor: decision wins follow the fighters\' history',
+    text: 'The 🧮 FANTASY LINE PREDICTOR\'s decision-win row is now pulled toward how this fight\'s decision wins have actually gone: his own decision wins plus what this opponent gave up in his decision losses, with newer fights counting more (half weight every 2 years). A new 📜 DECISION HISTORY strip under the endings table lists those fights, newest first, with each one\'s SS and fantasy score coloured over or under the posted line, and how many cleared each book\'s line. The decision-loss side is shown there too but does not move the loss row (that read worse on past lines). On 384 past fights, decision-win SS were off by 24.2 a fight (26.5 before) and FP by 14.6 (16.4).',
+    where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR › 📜 DECISION HISTORY',
+  },
+  {
     id: '624', date: '2026-10-30', title: 'Fantasy predictor: realistic later-round finishes, DK round betting, an ending report card',
     text: 'Five fixes to the 🧮 FANTASY LINE PREDICTOR. A finishing win now runs hot only in the round it ends, so a round 3 knockout no longer shows more strikes than a full decision (on 384 past fights, round 2-3 finishing wins were 15-27 FP too high; now 2-8). Control is capped by the most this matchup has shown as a share of the minutes fought too, so a round 2 finish can\'t carry 7 minutes of control. Every ending gets at least 200 simulated fights, so a 1% ending\'s % over no longer jumps around. The laptop now pulls DraftKings\' Round and Method betting (who wins, how, in which round), and when DK has the fight every ending\'s chance comes straight from it; the top line says · DK rounds. And under the endings table, 📋 ENDING REPORT CARD shows how each ending\'s numbers did on past fights, predicted against what landed. Separately, ⛓ CORRELATED PAIRS now keeps both legs on the same book at lines that book posts, so every pair can go on one slip. Display only.',
     where: 'Open a fight › 🧮 FANTASY LINE PREDICTOR',

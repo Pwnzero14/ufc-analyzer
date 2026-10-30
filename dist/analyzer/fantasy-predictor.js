@@ -72,11 +72,19 @@ export function scenarioStats(pace, t, won, method, pWin, tune = {}, round) {
     // 623b/624: control can't pass the most this matchup has shown, in total or
     // as a share of the minutes fought.
     const cap = Math.min(tune.ctrlCapSec ?? Infinity, tune.ctrlCapShare != null ? tune.ctrlCapShare * t * 60 : Infinity);
+    // 625: a decision win is pulled toward how his own decision wins went and what
+    // this opponent gave up in his decision losses (recent fights count more),
+    // shrunk by how many there are. The loss side is off: it read worse in testing.
+    const h = method === 'DEC' && tune.decHist ? (won ? tune.decHist.win : (tune.decHistLoss ?? FPX_DEC_HIST_LOSS) ? tune.decHist.loss : null) : null;
+    const K = tune.decHistK ?? FPX_DEC_HIST_K;
+    const pull = (model, rate) => (h && h.n > 0 ? (model * K + rate * t * h.n) / (K + h.n) : model);
+    const ss = pull(pace.ss * t * fS * fb, h?.ss ?? 0);
+    const ssK = pace.ss * t * fS * fb > 0 ? ss / (pace.ss * t * fS * fb) : 1;
     return {
-        ss: pace.ss * t * fS * fb,
-        nonSig: pace.nonSig * t * fS * fb,
-        td: pace.td * t * fT * fb,
-        ctrlSec: Math.min(pace.ctrlSec * t * fC * fb, cap),
+        ss,
+        nonSig: pace.nonSig * t * fS * fb * ssK,
+        td: (tune.decHistTd ?? FPX_DEC_HIST_TD) ? pull(pace.td * t * fT * fb, h?.td ?? 0) : pace.td * t * fT * fb,
+        ctrlSec: Math.min((tune.decHistCtrl ?? FPX_DEC_HIST_CTRL) ? pull(pace.ctrlSec * t * fC * fb, (h?.ctrl ?? 0)) : pace.ctrlSec * t * fC * fb, cap),
         kd: pace.kd * t + (won && method === 'KO/TKO' ? 0.5 : 0),
         sub: pace.sub * t + (won && method === 'SUB' ? 1 : 0),
         rev: (tune.revPerMin ?? 0) * t,
@@ -199,6 +207,30 @@ export function ctrlCapShare(own, oppHist, minSecs = FPX_CTRL_SHARE_MIN_SECS) {
 /** 95th percentile of control per minute fought across the cached roster (fights of 5+ min). */
 export const FPX_CTRL_SHARE_LEAGUE = 0.67;
 export const FPX_CTRL_SHARE_MIN_SECS = 300;
+export function decisionHistory(own, oppHist, now = Date.now(), halfLifeYrs = FPX_DEC_HIST_HALF_LIFE) {
+    const age = (f) => { const t = Date.parse(String(f.date || '').replace(/\./g, '')); return Number.isFinite(t) ? Math.max(0, (now - t) / 31557600000) : 5; };
+    const dec = (f, r) => f.result === r && /DEC/i.test(String(f.method || '')) && Number(f.timeSecs) > 0;
+    const side = (mine, theirs) => {
+        let w = 0, ss = 0, td = 0, ct = 0;
+        const add = (f, s, d, c) => { const k = Math.pow(0.5, age(f) / halfLifeYrs), m = Number(f.timeSecs) / 60; w += k; ss += k * (s / m); td += k * (d / m); ct += k * (c / m); };
+        for (const f of mine)
+            add(f, Number(f.sigStr) || 0, Number(f.td) || 0, Number(f.ctrlSecs) || 0);
+        for (const f of theirs)
+            add(f, Number(f.oppStats?.sigStr) || 0, Number(f.oppStats?.td) || 0, Number(f.oppStats?.ctrlSecs) || 0);
+        return w > 0 ? { ss: ss / w, td: td / w, ctrl: ct / w, n: w, fights: mine.length + theirs.length } : null;
+    };
+    const o = own || [], p = (oppHist || []).filter(f => f.oppStats);
+    return { win: side(o.filter(f => dec(f, 'win')), p.filter(f => dec(f, 'loss'))), loss: side(o.filter(f => dec(f, 'loss')), p.filter(f => dec(f, 'win'))) };
+}
+export const FPX_DEC_HIST_HALF_LIFE = 2;
+/** 625: fights of weight the line-based decision numbers carry against that history. */
+export const FPX_DEC_HIST_K = 2;
+/** 625: takedowns are pulled too (both halves of the backtest read better with them). */
+export const FPX_DEC_HIST_TD = true;
+/** 625: decision losses keep the line pace (pulling them raised the whole-line Brier). */
+export const FPX_DEC_HIST_LOSS = false;
+/** 625: control stays off: it cut decision-win CTRL misses (2.38 -> 2.20 min) but read worse on the early half. */
+export const FPX_DEC_HIST_CTRL = false;
 /** 624: the finishing burst lands in the finishing round only. */
 export const FPX_BURST_LAST = true;
 /** Average control seconds per fight minute across the cached roster. */
