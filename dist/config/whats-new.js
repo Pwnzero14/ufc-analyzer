@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '638', date: '2026-10-31', title: 'Scout record: did the scouting help?',
+        text: 'The 🔎 scout reads now keep a record. Like the 🎙 breakdown leans, they lock at the line each is graded at when the line refresh stops before the first fight, with the model\'s read of the same prop, and grade from the results after the card. The 🎙 Breakdowns window has a 🔎 SCOUT READS list: each read, its line and book, what it did to the model (backed its side, +4, or went against it, −5, with the model\'s confidence without and with it) and the result. Above it, the record across cards split those same ways: when a read backed the model, how that shared side did; when it went against the model, how the read\'s side did (over 50% means taking confidence off was right); and reads that met no model lean. The 🔎 marks on Best Picks and the fighter cards now say the record too.',
+        where: '🎙 Breakdowns › 🔎 SCOUT READS · 🔎 marks',
+    },
+    {
         id: '637', date: '2026-10-31', title: 'Bet Check: every open leg, and what each source says about it now',
         text: 'My Bets now opens with Bet Check. Every leg you still hold on the card (straight bets and slip legs, one row each, with how many slips hold it) shows what each source says about it now: the model\'s read on that stat beside what it was when you placed it (or, for bets placed before today, the Best Picks board that day), the 🔎 scout read, the 🎙 breakdowns (two or more analysts to count), the ⚑ checks (playbook, line predictor, tape, SOS), the move in your book\'s line since you took it, and a missed weight or injury news. A leg with two or more sources now pointing the other way is red (LOOK AGAIN) and sorts first; one against or a warning is amber; backed with nothing against is green. Hover any chip for the detail. New bets now record the model\'s read when you place them. Display only: it changes no bet and no lean.',
         where: 'My Bets › Bet Check',

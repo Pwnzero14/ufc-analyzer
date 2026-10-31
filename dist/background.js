@@ -4,7 +4,7 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns } from './services/cloud-sync.js';
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
-import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans } from './services/breakdowns.js';
+import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans, SC_LEANS_KEY, scoutLeansWithLines } from './services/breakdowns.js';
 import { TAPE_KEY, TAPE_URL, TAPE_REFRESH_MS, parseTapeIndex, isTapeCard } from './services/tape-index.js';
 import { SOS_KEY, SOS_LIST_URL, SOS_RANKINGS_URL, SOS_MAX_RANKINGS, SOS_REFRESH_MS, SOS_MAX_PROFILES, isSosStore, sosCardKey, sosSameName, sosPickEvent, readTapologySos } from './services/tapology-sos.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
@@ -6846,13 +6846,16 @@ async function runBreakdowns(why) {
 // archive grades them; breakdown_leans_v1 keeps 30 cards for the record.
 let _bdGradedAt = 0;
 async function bdLeansPass() {
-    const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
+    const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_LEANS_KEY, SC_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
     const card = bdCardOf(raw.upcoming_ufc_card);
     const doc = card ? (raw[BD_NOTES_KEY] || {})[card.key] : undefined;
     const stored = raw.upcoming_ufc_card;
     const eventTs = stored?.date ? parseEventDateMs(stored.date) : NaN;
     let store = raw[BD_LEANS_KEY];
     let wrote = false;
+    // 638: the scout reads lock and grade the same way, in their own store.
+    let sstore = raw[SC_LEANS_KEY];
+    let swrote = false;
     if (doc && stored && Number.isFinite(eventTs) && Date.now() >= await lineRefreshStopTs(stored, eventTs)) {
         const leans = bdLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
         const next = bdLockLeans(store, doc, leans, Date.now());
@@ -6861,20 +6864,33 @@ async function bdLeansPass() {
             wrote = true;
             console.log(`[Breakdowns] locked ${leans.length} breakdown lean(s) for ${doc.card.event}`);
         }
+        const sl = scoutLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
+        const snext = sl.length ? bdLockLeans(sstore, doc, sl, Date.now()) : null;
+        if (snext) {
+            sstore = snext;
+            swrote = true;
+            console.log(`[Scout] locked ${sl.length} scout read(s) for ${doc.card.event}`);
+        }
     }
     // The archive is big: read it only while a locked card still has leans to grade,
     // and at most every 15 minutes (the settle that fills it runs every 5 on fight night).
-    if (store && Date.now() - _bdGradedAt > 15 * 60000 && Object.values(store).some(c => c.lockedAt && c.leans.some(l => !l.result))) {
+    const openIn = (st) => !!st && Object.values(st).some(c => c.lockedAt && c.leans.some(l => !l.result));
+    if ((openIn(store) || openIn(sstore)) && Date.now() - _bdGradedAt > 15 * 60000) {
         _bdGradedAt = Date.now();
         const arc = (await chrome.storage.local.get(['prop_archive_v1'])).prop_archive_v1;
-        const graded = bdGradeLeans(store, arc, cardWeekKey);
+        const graded = store ? bdGradeLeans(store, arc, cardWeekKey) : null;
         if (graded) {
             store = graded;
             wrote = true;
         }
+        const sgraded = sstore ? bdGradeLeans(sstore, arc, cardWeekKey) : null;
+        if (sgraded) {
+            sstore = sgraded;
+            swrote = true;
+        }
     }
-    if (wrote && store) {
-        await chrome.storage.local.set({ [BD_LEANS_KEY]: store });
+    if ((wrote && store) || (swrote && sstore)) {
+        await chrome.storage.local.set({ ...(wrote && store ? { [BD_LEANS_KEY]: store } : {}), ...(swrote && sstore ? { [SC_LEANS_KEY]: sstore } : {}) });
         notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
         bdPhoneSoon();
     }
@@ -6888,8 +6904,8 @@ function bdPhoneSoon() {
     _bdPhoneTimer = setTimeout(() => {
         _bdPhoneTimer = null;
         void (async () => {
-            const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_STATUS_KEY, BD_LEANS_KEY]);
-            const body = { notes: raw[BD_NOTES_KEY] || {}, status: raw[BD_STATUS_KEY] || {}, leans: raw[BD_LEANS_KEY] || {} };
+            const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_STATUS_KEY, BD_LEANS_KEY, SC_LEANS_KEY]);
+            const body = { notes: raw[BD_NOTES_KEY] || {}, status: raw[BD_STATUS_KEY] || {}, leans: raw[BD_LEANS_KEY] || {}, scout: raw[SC_LEANS_KEY] || {} };
             // Only what changed since the last send this browser session (session storage,
             // so the mark itself never syncs and a restart sends once).
             const text = JSON.stringify(body);
