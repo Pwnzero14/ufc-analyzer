@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '653', date: '2026-10-31', title: 'Nudges sized by their record (model v78)',
+    text: 'The scout reads and anything you promote used to push a lean by fixed amounts (+4/−5 and +3/−4), whether the source was hitting 68% or just 58%. Once a source has 40 graded calls, its push now follows its record: about the same at the 58% bar, up to half again as hard at 65% and better, and fading to nothing as it slides toward 50%, so a source that stops working quiets itself before you take it out. The Promotion Board shows each source\'s push now. Under 40 calls, nothing changes.',
+    where: 'Archive › Promotion Board · lean reasons',
+    open: '[data-view="archive"]',
+  },
+  {
     id: '652', date: '2026-10-31', title: 'The four FP brains earn their say (model v77)',
     text: 'Every FP lean is checked by four brains, pace, market, historical and style, whose votes trim or bump its confidence. They used to count the same however they had done. From tonight each lean snapshot keeps their calls, and once a brain has 30 graded calls its vote counts by its record: a brain hitting 55% counts 1.4 times, one at 45% only 0.6 times, and a brain under 0.85 can no longer trim a lean on its own as a strong dissenter. Each brain\'s record and weight show in the fighter card\'s model rivalry panel. Until they have records, nothing changes.',
     where: 'Fighter card › model rivalry panel',

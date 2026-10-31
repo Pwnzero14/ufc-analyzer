@@ -58,6 +58,8 @@ import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './servi
 import type { MinedRule, MineResult } from './services/rule-miner.js';
 import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } from './services/brain-weights.js';
 import type { FpBrainWeights } from './services/brain-weights.js';
+import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
+import type { NudgeRec } from './services/nudge-size.js';
 import { ruleMatches } from './services/rule-test.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
@@ -11099,7 +11101,9 @@ function applyScoutToFighter(fighter: AnalyzerFighter, doc: BdNotes | null): voi
     const read = doc ? bdScoutFor(doc, fighter.name, source) : null;
     if (!read) continue;
     const agree = read.dir === lean.lean;
-    const delta = agree ? SCOUT_AGREE_CONF : -SCOUT_AGAINST_CONF;
+    // 653: sized by the scout reads' record once it has NUDGE_MIN_N graded reads.
+    const delta = agree ? sizedNudge(SCOUT_AGREE_CONF, nudgeOf('scout')) : -sizedNudge(SCOUT_AGAINST_CONF, nudgeOf('scout'));
+    if (!delta) continue;
     const before = lean.conf;
     const len = lean.reasons?.length ?? 0;
     lean.conf = Math.max(0, Math.min(95, lean.conf + delta));
@@ -11117,6 +11121,10 @@ function applyScoutToFighter(fighter: AnalyzerFighter, doc: BdNotes | null): voi
 // confidence the way the scout reads do: +PROMO_AGREE_CONF on the same side,
 // -PROMO_AGAINST_CONF against it, a reason each, restored and re-applied every prime.
 const PROMO_KEY = 'model_promotions_v1';
+// GLOW-UP 653 (MODEL v78) — each source's record and the scale of its push
+// (services/nudge-size.ts): 1 until it has NUDGE_MIN_N graded calls.
+let _nudgeRec: Record<string, NudgeRec> = {};
+const nudgeOf = (id: string): number => nudgeScale(_nudgeRec[id]);
 type PromoEntry = { on: boolean; at: number; rec?: string };
 let _promos: Record<string, PromoEntry> = {};
 /** The scout reads are in the model unless switched off; everything else only when promoted. */
@@ -11140,8 +11148,8 @@ async function setPromotion(id: string, on: boolean, rec: string): Promise<void>
   if (allFighters.length) renderFighters();
 }
 function applyPromotionsToFighter(fighter: AnalyzerFighter, doc: BdNotes | null): void {
-  const calls = new Map<string, Array<{ side: 'over' | 'under'; label: string }>>();
-  const add = (stat: string, side: 'over' | 'under', label: string): void => { const l = calls.get(stat) || []; l.push({ side, label }); calls.set(stat, l); };
+  const calls = new Map<string, Array<{ side: 'over' | 'under'; label: string; id: string }>>();
+  const add = (stat: string, side: 'over' | 'under', label: string, id: string): void => { const l = calls.get(stat) || []; l.push({ side, label, id }); calls.set(stat, l); };
   const ids = promotedIds();
   if (ids.length) {
     const opp = fighter.opponent ? (_fighterByNorm?.get((normalizeName(fighter.opponent) || fighter.opponent).toLowerCase()) ?? null) : null;
@@ -11149,13 +11157,13 @@ function applyPromotionsToFighter(fighter: AnalyzerFighter, doc: BdNotes | null)
       if (!ids.includes(spec.id)) continue;
       let drafts: ShadowDraft[] = [];
       try { drafts = spec.calls(fighter, opp); } catch { drafts = []; }
-      for (const d of drafts) add(d.stat, d.side, `⚑ ${spec.title}`);
+      for (const d of drafts) add(d.stat, d.side, `⚑ ${spec.title}`, spec.id);
     }
     if (ids.includes('bd-consensus') && doc) {
       for (const sg of bdSignalsFor(doc, fighter.name)) {
         if (sg.dir !== 'over' && sg.dir !== 'under') continue;
         if (sg.n < 2) continue;
-        add(sg.stat, sg.dir, `🎙 ${sg.n} of ${sg.of} breakdowns`);
+        add(sg.stat, sg.dir, `🎙 ${sg.n} of ${sg.of} breakdowns`, 'bd-consensus');
       }
     }
   }
@@ -11178,7 +11186,8 @@ function applyPromotionsToFighter(fighter: AnalyzerFighter, doc: BdNotes | null)
     if (!lean.reasons) lean.reasons = [];
     for (const c of list) {
       const agree = c.side === lean.lean;
-      const delta = agree ? PROMO_AGREE_CONF : -PROMO_AGAINST_CONF;
+      const delta = agree ? sizedNudge(PROMO_AGREE_CONF, nudgeOf(c.id)) : -sizedNudge(PROMO_AGAINST_CONF, nudgeOf(c.id)); // 653
+      if (!delta) continue;
       lean.conf = Math.max(0, Math.min(95, lean.conf + delta));
       lean.reasons.push({ icon: agree ? 'pos' : 'neg', text: `${c.label} (promoted) ${agree ? `calls ${c.side.toUpperCase()} too` : `calls ${c.side.toUpperCase()}, against this`} (${delta > 0 ? '+' : '−'}${Math.abs(delta)} conf)` });
     }
@@ -26191,6 +26200,12 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     cands.push({ id: 'scout', icon: '🔎', title: 'Scout reads (FightingStats)', what: 'One read per prop from the matchup reports, in the model since v74.', hit: sc.hits, n: sc.hits + sc.misses, extra: `against the model ${sc.against[0]}/${sc.against[0] + sc.against[1]}`, inModel: promoOn('scout'), kind: 'scout' });
     const pct = (h: number, n: number): string => (n ? `${Math.round((h / n) * 100)}%` : '—');
     const ready = (c: Cand): boolean => c.n >= PROMO_MIN_N && c.hit / c.n >= PROMO_MIN_RATE;
+    // 653: the push each source makes now (sized by its record once it has NUDGE_MIN_N calls).
+    for (const c of cands) {
+      const sc = nudgeScale({ hit: c.hit, miss: c.n - c.hit });
+      const [up, dn] = c.kind === 'scout' ? [SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF] : [PROMO_AGREE_CONF, PROMO_AGAINST_CONF];
+      c.extra += c.n >= NUDGE_MIN_N ? ` · pushes +${sizedNudge(up, sc)} / −${sizedNudge(dn, sc)} (×${sc})` : ` · pushes +${up} / −${dn} until ${NUDGE_MIN_N} calls`;
+    }
     const phone = fnIsPhone();
     const quiet = cands.filter(c => !c.inModel && !c.n);
     const rows = cands
@@ -26211,7 +26226,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         return `<div class="promo-row ${cls}"><span class="promo-i">${c.icon}</span><span class="promo-t" title="${tpEsc(c.what)}">${tpEsc(c.title)}<em>${tpEsc(c.extra)}</em></span><span class="promo-r" title="${recTxt} ${basis}"><b>${pct(c.hit, c.n)}</b><i>${recTxt}</i></span><span class="promo-s ${cls}">${status}</span><span class="promo-a">${btn}</span></div>`;
       }).join('') + (quiet.length ? `<div class="promo-row wait"><span class="promo-i">⚑</span><span class="promo-t" title="${tpEsc(quiet.map(c => c.title).join(' · '))}">${quiet.length} more with no graded calls yet<em>${tpEsc(quiet.slice(0, 4).map(c => c.title).join(' · '))}${quiet.length > 4 ? ' …' : ''}</em></span><span class="promo-r"><b>—</b></span><span class="promo-s wait">WAITING</span><span class="promo-a"></span></div>` : '');
     const nIn = cands.filter(c => c.inModel).length, nReady = cands.filter(c => !c.inModel && ready(c)).length;
-    const head = `<div class="promo-note">A source can move the leans once it has <b>${PROMO_MIN_N}</b> graded calls at <b>${Math.round(PROMO_MIN_RATE * 100)}%</b> or better (a Challenger counted where it differs from the live lean). Promoted, it adds <b>+${PROMO_AGREE_CONF}</b> confidence when it calls the lean’s side and takes <b>−${PROMO_AGAINST_CONF}</b> when it calls the other; it never flips a lean. Each lean snapshot records what was promoted, so the Archive can compare.${phone ? ' Promote from the laptop.' : ''}</div>`;
+    const head = `<div class="promo-note">A source can move the leans once it has <b>${PROMO_MIN_N}</b> graded calls at <b>${Math.round(PROMO_MIN_RATE * 100)}%</b> or better (a Challenger counted where it differs from the live lean). Promoted, it adds <b>+${PROMO_AGREE_CONF}</b> confidence when it calls the lean’s side and takes <b>−${PROMO_AGAINST_CONF}</b> when it calls the other, and from ${NUDGE_MIN_N} graded calls that push grows or shrinks with its record (about the same at 58%, half again at 65%+, nothing near 50%); it never flips a lean. Each lean snapshot records what was promoted, so the Archive can compare.${phone ? ' Promote from the laptop.' : ''}</div>`;
     return { summary: `${nIn} in the model · ${nReady} ready`, html: `${head}<div class="promo-list"><div class="promo-row head"><span></span><span>source</span><span>record</span><span>status</span><span></span></div>${rows}</div>` };
   })();
 
@@ -45798,6 +45813,33 @@ async function loadFighterRecords(): Promise<void> {
   let raw: Record<string, unknown>;
   try { raw = await storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY, STORAGE_PROP_ARCHIVE_KEY]); } catch { return; }
   const map = buildFighterRecords(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
+  // 653: each source's record, for the size of its push.
+  try {
+    const more = await storageGet<Record<string, unknown>>([SC_LEANS_KEY, BD_LEANS_KEY, SHADOW_LOG_KEY]);
+    const rec: Record<string, NudgeRec> = {};
+    const sc = scoutRecord(more[SC_LEANS_KEY]);
+    rec['scout'] = { hit: sc.hits, miss: sc.misses };
+    const bd = bdLeanRecord(more[BD_LEANS_KEY]);
+    const win = bd.byStat['WIN'] || [0, 0];
+    rec['bd-consensus'] = { hit: bd.hits - win[0], miss: bd.misses - win[1] };
+    const log = Array.isArray(more[SHADOW_LOG_KEY]) ? more[SHADOW_LOG_KEY] as ShadowCall[] : [];
+    if (log.length) {
+      const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []) as PropArchiveRecord[];
+      const { resultFor, gradeLeg } = makeLegGrader(makeRowsByEvent(rows, frDedupeKey));
+      for (const c of log) {
+        if (!c?.id || c.live === c.side) continue;
+        const ek = frDedupeKey(String(c.event || '')) || c.ek;
+        if (resultFor(ek, c.fighter, c.stat, c.book) == null) continue;
+        const hit = gradeLeg(ek, c.fighter, c.stat, c.book, c.side, Number(c.line));
+        if (hit == null) continue;
+        const r = (rec[c.id] ||= { hit: 0, miss: 0 });
+        if (hit) r.hit++; else r.miss++;
+      }
+    }
+    const changed = JSON.stringify(rec) !== JSON.stringify(_nudgeRec);
+    _nudgeRec = rec;
+    if (changed && allFighters.length) renderFighters();
+  } catch { /* fixed sizes */ }
   // 652: grade the FP brains' logged calls and save their earned weights for the next lean build.
   try {
     const records = gradeBrains(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
