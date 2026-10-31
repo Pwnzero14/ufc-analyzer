@@ -254,6 +254,11 @@ export declare function bdLeansWithLines(doc: BdNotes | null | undefined, raw: R
     keyOf?: (event: string) => string;
     withModel?: boolean;
 }): BdLean[];
+/** Attaches to each lean the line it would be graded at now (and, when locking, the model's read and the price). */
+export declare function bdAttachLines(doc: BdNotes | null | undefined, leans: BdLean[], raw: Record<string, unknown>, opts?: {
+    keyOf?: (event: string) => string;
+    withModel?: boolean;
+}): BdLean[];
 /** Locks a card's leans (once). Returns the next store, or null when nothing changed. */
 export declare function bdLockLeans(store: unknown, doc: BdNotes, leans: BdLean[], now: number): BdLeanStore | null;
 /** Grades the locked leans from the archive (settled rows of the card). Null when nothing changed. */
@@ -269,4 +274,36 @@ export interface BdRecord {
 }
 /** The graded leans' record across cards. */
 export declare function bdLeanRecord(store: unknown): BdRecord;
+export declare const SC_LEANS_KEY = "scout_leans_v1";
+/** Points a scout read moves the model (config SCOUT_AGREE_CONF / SCOUT_AGAINST_CONF). */
+export declare const SC_DELTA: {
+    readonly agree: 4;
+    readonly against: 5;
+};
+/** The card's scout reads as leans (one source each), without lines yet. */
+export declare function scoutLeansOf(doc: BdNotes | null | undefined): BdLean[];
+export declare function scoutLeansWithLines(doc: BdNotes | null | undefined, raw: Record<string, unknown>, opts?: {
+    keyOf?: (event: string) => string;
+    withModel?: boolean;
+}): BdLean[];
+/** What a read did to the model's lean on that prop: backed it (+4), went against it (−5), or met no lean. */
+export declare function scoutEffect(l: BdLean): 'agree' | 'against' | 'none';
+/** The model's confidence on that prop with the read and (by taking the nudge back out) without it. */
+export declare function scoutConfPair(l: BdLean): {
+    with: number;
+    without: number;
+} | null;
+export interface ScRecord {
+    hits: number;
+    misses: number;
+    cards: number;
+    byStat: Record<string, [number, number]>;
+    /** The read backed the model's side (+4): the shared side's record. */
+    agree: [number, number];
+    /** The read went against the model (−5): the read's side's record (the model's side is the mirror). */
+    against: [number, number];
+    /** No model lean on that prop: the read's own record. */
+    none: [number, number];
+}
+export declare function scoutRecord(store: unknown): ScRecord;
 //# sourceMappingURL=breakdowns.d.ts.map

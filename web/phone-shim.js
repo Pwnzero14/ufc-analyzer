@@ -225,7 +225,7 @@
     if (!bd || bd.v !== 1 || !manifest) return false;
     if (Number(bd.at) < Date.parse(manifest.exportedAt || 0)) return false; // the snapshot is newer
     let changed = false;
-    for (const [k, f] of [['breakdown_notes_v1', 'notes'], ['breakdown_status_v1', 'status'], ['breakdown_leans_v1', 'leans']]) {
+    for (const [k, f] of [['breakdown_notes_v1', 'notes'], ['breakdown_status_v1', 'status'], ['breakdown_leans_v1', 'leans'], ['scout_leans_v1', 'scout']]) { // 638: scout reads' record
       if (bd[f] == null) continue;
       if (JSON.stringify(store[k] ?? null) !== JSON.stringify(bd[f])) { store[k] = bd[f]; changed = true; }
     }
