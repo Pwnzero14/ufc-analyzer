@@ -50,6 +50,8 @@ import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './se
 import type { FrEntry } from './services/fighter-record.js';
 import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js';
 import type { LtRow, LtCell, LtVerdict } from './services/line-timing.js';
+import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N } from './services/pair-corr.js';
+import type { CorrStat } from './services/pair-corr.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import {
@@ -16658,6 +16660,23 @@ function correlatedHitCounts(probs: number[], rho: number[][], iters = 8000, ran
   return counts.map(c => c / iters);
 }
 
+// ── GLOW-UP 647 · MODEL v75 — measured correlations (services/pair-corr.ts) ──
+// The ρ a pair of legs is priced at: the hand-set rule below (impact × 4), blended
+// with the archive's measurement of that pair type once it has CORR_MIN_N fights
+// (n·measured + CORR_PRIOR_N·rule over n + CORR_PRIOR_N). Built with the
+// per-fighter records after load and each settle; null until then (rules only).
+let _pairCorr: Map<string, CorrStat> | null = null;
+function pairRho(l1: ParlayLeg, f1: AnalyzerFighter, l2: ParlayLeg, f2: AnalyzerFighter): { rho: number; rule: number; alert: CorrelationAlert | null; m: CorrStat | null } | null {
+  const alert = calcPairCorrelation(l1, f1, l2, f2);
+  const rule = alert ? Math.max(-0.85, Math.min(0.85, alert.impact * 4)) : 0;
+  const self = areSameFighter(l1.fighter, l2.fighter);
+  const rel = self ? 'self' : areSameFight(f1, f2) ? 'opp' : null;
+  const m = rel && !(self && l1.stat === l2.stat) ? _pairCorr?.get(corrKey(rel, l1.stat, l1.direction, l2.stat, l2.direction)) : undefined;
+  const bl = corrBlend(rule, m);
+  if (!alert && !bl.measured) return null;
+  return { rho: bl.rho, rule, alert, m: bl.measured && m ? m : null };
+}
+
 function calcPairCorrelation(
   leg1: ParlayLeg, f1: AnalyzerFighter,
   leg2: ParlayLeg, f2: AnalyzerFighter,
@@ -17348,9 +17367,9 @@ function slipCashOdds(legs: PlacedParlayLeg[]): SlipOdds | null {
   const probs = rs.map((r) => r.p);
   const rr: number[][] = Array.from({ length: nn }, () => new Array<number>(nn).fill(0));
   for (let i = 0; i < nn; i++) for (let j = i + 1; j < nn; j++) {
-    const alert = calcPairCorrelation(rs[i].leg, rs[i].f, rs[j].leg, rs[j].f);
-    if (!alert) continue;
-    const r = Math.max(-0.85, Math.min(0.85, alert.impact * 4));
+    const pr = pairRho(rs[i].leg, rs[i].f, rs[j].leg, rs[j].f); // 647
+    if (!pr) continue;
+    const r = pr.rho;
     rr[i][j] = rr[j][i] = r;
   }
   const corr = rr.some((row) => row.some((v) => Math.abs(v) > 0.01));
@@ -17793,14 +17812,19 @@ function renderParlayLab(container: HTMLElement): void {
     const anyRecal = legs.some((l) => getRecalibratedConfidence(l.confidence, l.stat) != null);
     const rr: number[][] = Array.from({ length: nn }, () => new Array<number>(nn).fill(0));
     let maxPos = 0;
+    // 647: the pairs priced from the archive's measurement, for the 📏 chip.
+    const measured: Array<{ a: ParlayLeg; b: ParlayLeg; rule: number; rho: number; m: CorrStat }> = [];
+    let pairs = 0;
     for (let i = 0; i < nn; i++) for (let j = i + 1; j < nn; j++) {
       const c1 = fighterForLeg(legs[i]); const c2 = fighterForLeg(legs[j]);
       if (!c1 || !c2) continue;
-      const alert = calcPairCorrelation(legs[i], c1, legs[j], c2);
-      if (!alert) continue;
-      const r = Math.max(-0.85, Math.min(0.85, alert.impact * 4));
+      const pr = pairRho(legs[i], c1, legs[j], c2);
+      if (!pr) continue;
+      const r = pr.rho;
       rr[i][j] = rr[j][i] = r;
       if (r > maxPos) maxPos = r;
+      if (pr.m) measured.push({ a: legs[i], b: legs[j], rule: pr.rule, rho: r, m: pr.m });
+      pairs++;
     }
     const anyCorr = rr.some((row) => row.some((v) => Math.abs(v) > 0.01));
     const byHits = anyCorr ? correlatedHitCounts(probs, rr) : independentHitCounts(probs);
@@ -17874,7 +17898,7 @@ function renderParlayLab(container: HTMLElement): void {
     // 1, which makes P(profit) identical to the combined all-hit number — so the
     // tile is gated on this rather than duplicating the tile beside it.
     const payingTiers = ladder ? ladder.filter(r => r.mult > 1).length : 0;
-    return { n: nn, combined, evRows, best: evRows[0] || null, anyCorr, maxPosCorr: maxPos, anyRecal,
+    return { n: nn, combined, evRows, best: evRows[0] || null, anyCorr, maxPosCorr: maxPos, anyRecal, measured, pairs,
       byHits, ladder, payingTiers, ladderLabel, ladderEv,
       pProfit: pProfit == null ? null : Math.round(pProfit * 100), breakEvenHits };
   };
@@ -18685,7 +18709,7 @@ function renderParlayLab(container: HTMLElement): void {
     // GLOW-UP 191 (L4): shared analysis — the suggestion cards run the exact
     // same function, so a suggestion's EV can't disagree with the slip's.
     const A = analyzeSlipLegs(selectedLegs)!;
-    const { n, combined, evRows, best, anyCorr, maxPosCorr, anyRecal, ladder, pProfit, breakEvenHits, payingTiers, ladderLabel, ladderEv } = A;
+    const { n, combined, evRows, best, anyCorr, maxPosCorr, anyRecal, measured, pairs, ladder, pProfit, breakEvenHits, payingTiers, ladderLabel, ladderEv } = A;
     const weakest = selectedLegs.reduce((w, l) => (l.confidence < w.confidence ? l : w), selectedLegs[0]);
     const weakestKey = parlayLegKeyOf(weakest);
     const slipContradiction = selectedLegs.map((l) => conflictsWithSlip(l)).find((m): m is string => !!m) || null;
@@ -18811,6 +18835,12 @@ function renderParlayLab(container: HTMLElement): void {
         ${dragHtml}
         ${maxPosCorr >= 0.5 ? `<span class="pss-corr" title="Same-fight legs here are strongly positively correlated — they mostly hit or miss together, so this slip is closer to ONE bet than ${selectedLegs.length}. The combined % and EV account for it, but you are not diversifying.">🔗 ~1 BET (correlated)</span>` : anyCorr ? `<span class="pss-corr" title="Same-fight legs are correlated — the combined % and EV are the joint probability, not the independent product.">🔗 corr-adjusted</span>` : ''}
         ${payoutHtml}
+        ${measured.length ? (() => {
+          const lab = (l: ParlayLeg): string => `${prettyName(l.fighter)} ${l.stat === 'ss_r1' ? 'R1 SS' : l.stat.toUpperCase()} ${l.direction === 'over' ? '▲' : '▼'}`;
+          const sg = (v: number): string => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
+          const lines = measured.map(x => `${lab(x.a)} + ${lab(x.b)}: measured ${sg(x.m.rho)} over ${x.m.n} past fights (both hit ${x.m.a}, neither ${x.m.d}, one only ${x.m.b + x.m.c}); the rule said ${sg(x.rule)}; priced at ${sg(x.rho)}.`).join('\u000A');
+          return `<span class="pss-meas" title="${`How much these legs move together, measured from your archive instead of only the hand-set rule. A pair type is used once it has ${CORR_MIN_N}+ settled fights, blended with the rule (the rule keeps ${CORR_PRIOR_N} fights' weight). The combined % and EV use it.\u000A${lines}`.replace(/"/g, '&quot;')}">📏 MEASURED ${measured.length}/${pairs}</span>`;
+        })() : ''}
         ${slipContradiction ? `<span class="pss-conflict" title="${slipContradiction.replace(/"/g, '&quot;')}">⛔ CONTRADICTORY LEGS</span>` : ''}
       </div>
     </div>`;
@@ -45562,6 +45592,8 @@ async function loadFighterRecords(): Promise<void> {
   let raw: Record<string, unknown>;
   try { raw = await storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY, STORAGE_PROP_ARCHIVE_KEY]); } catch { return; }
   const map = buildFighterRecords(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
+  // 647: the same archive measures how pairs of legs move together, for Parlay Lab.
+  try { _pairCorr = measurePairCorrelations(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm); } catch { _pairCorr = null; }
   const sig = [...map.entries()].map(([k, e]) => `${k}:${Object.entries(e.stats).map(([s, c]) => `${s}${c.hit}-${c.miss}`).join(',')}`).sort().join('|');
   _fighterRecords = map;
   if (sig === _fighterRecordsSig) return;
