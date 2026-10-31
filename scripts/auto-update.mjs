@@ -28,6 +28,8 @@
 //      (578, checking every 30s since 607).
 //   5. a commit whose update fails is retried twice more, then left until the next
 //      merge or a manual `npm run update`.
+//   +. every 15 minutes (641): fast-forward the shared brain (ufc-brain/, its own private
+//      repo) so the analyzer's 📓 chips read the brain as it is on GitHub.
 // Output goes to auto-update.log (last 400 lines), state to auto-update-state.json.
 // The task runs this through a hidden wscript launcher, so no window opens.
 import { spawn, spawnSync } from 'node:child_process';
@@ -187,11 +189,47 @@ export function check() {
       if (action === 'current' || action === 'ahead') state.problem = null;
     }
     ensureChrome(state);
+    syncBrain(state);
     writeState(state);
     return action;
   } finally {
     dropLock();
   }
+}
+
+// ── 641 · the shared brain ─────────────────────────────────────────────────────
+// ufc-brain/ (the private Obsidian vault the Claude sessions write to) sits inside this
+// folder, outside this repo's git. The analyzer reads its app.json for the 📓 chips on
+// fighter cards, so it has to be current: every 15 minutes, pull it fast-forward only
+// (a note you changed here and that GitHub also changed makes git refuse, and nothing
+// is lost). No prompts: a sign-in problem is logged once and retried next time.
+const BRAIN_DIR = path.join(ROOT, 'ufc-brain');
+const BRAIN_EVERY_MS = 15 * 60_000;
+/** Whether this check should pull the brain. Pure. */
+export function brainAction({ hasRepo, lastAt, now }) {
+  if (!hasRepo) return 'none';
+  return lastAt && now - lastAt < BRAIN_EVERY_MS ? 'wait' : 'pull';
+}
+function syncBrain(state) {
+  try {
+    const last = state.brain && state.brain.at ? Date.parse(state.brain.at) : 0;
+    if (brainAction({ hasRepo: fs.existsSync(path.join(BRAIN_DIR, '.git')), lastAt: last, now: Date.now() }) !== 'pull') return;
+    const bg = (args) => {
+      const r = spawnSync('git', ['-C', BRAIN_DIR, ...args], { encoding: 'utf8', env: ENV, windowsHide: true, timeout: 60_000 });
+      return { ok: r.status === 0, out: String(r.stdout || '').trim(), err: String(r.stderr || '').trim() };
+    };
+    const before = bg(['rev-parse', 'HEAD']).out;
+    const r = bg(['pull', '--ff-only', '--quiet', 'origin', 'main']);
+    const after = bg(['rev-parse', 'HEAD']).out;
+    state.brain = { at: new Date().toISOString(), head: after.slice(0, 7), ok: r.ok };
+    if (r.ok) {
+      state.brainProblem = null;
+      if (before && after && before !== after) log(`Brain pulled: ${before.slice(0, 7)} -> ${after.slice(0, 7)}.`);
+    } else {
+      const why = (r.err.split(/\r?\n/).find(Boolean) || 'git pull failed').slice(0, 200);
+      if (state.brainProblem !== why) { log(`Brain pull skipped: ${why}`); state.brainProblem = why; }
+    }
+  } catch { /* the brain never stops an update check */ }
 }
 
 // ── 609 · Chrome after a restart ───────────────────────────────────────────────
