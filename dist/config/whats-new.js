@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '656', date: '2026-10-31', title: 'Why this lean: the confidence, step by step',
+        text: 'Open a fighter\'s details and the Lean Analysis panel now ends with a CONFIDENCE BUILD: one bar per step, from the core read through the confidence memory, the four FP brains, the moneyline check, a missed weight, the scout reads and anything promoted, to the model\'s confidence, then the line-movement boost and the calibration to the number the board shows. Green steps raised it, red ones cut it, and steps that did nothing are left out, so you can see at a glance when one source is carrying a pick. Hover a step for what it is.',
+        where: 'Fighter card › DETAILS › Lean Analysis',
+    },
+    {
         id: '655', date: '2026-10-31', title: 'Lean stability: leans that kept changing sides',
         text: 'The model saves its leans every day of fight week, and some flip: over on Tuesday, under on Thursday, over again on Saturday. A fighter whose lean changed sides this week now shows ↻ FLIPPED with the stat and how many times (hover for the day-by-day sides). A new Archive section grades every past card\'s final leans by how many times they flipped (steady, once, twice or more) and says whether flip-floppers hit worse, once there are enough of them. Display only.',
         where: 'Fighter cards › ↻ FLIPPED · Archive › Lean Stability',
