@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '645', date: '2026-10-31', title: 'The model\'s record on each fighter',
+        text: 'Fighter cards have a new 🎯 chip: how the model\'s leans on him have done in past cards, graded at the line it used. Red means a blind spot (a stat it has hit 35% or less of the time over 4 or more leans, like 🎯 MODEL 1–4 SS), so weigh that lean lightly. Green means a stat it reads well (75% or better, like 🎯 MODEL 4–0 FT). Otherwise it shows his overall record. Hover for every stat, how many cards, and whether his 📓 brain note has lines on him. It doesn\'t change any lean.',
+        where: 'Fighter cards › 🎯 chip under 📓',
+    },
+    {
         id: '644', date: '2026-10-31', title: 'You vs the Model',
         text: 'A new section under My Bets puts every placed leg you\'ve settled next to the model\'s own lean on the same fighter and stat, not only the board\'s shortlist. Each leg is WITH the model, AGAINST it (your override) or where it had NO LEAN. On an AGAINST leg only one side can cash, so your hit rate there is the head-to-head: by stat and over/under, it says TRUST YOURSELF or LEAN ON THE MODEL once your record clears 1.5 standard errors from 50%, and NOT CLEAR YET until then. The model\'s record on the same cards sits beside it as a baseline, and the books are split at the bottom.',
         where: 'My Bets › You vs the Model',
