@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '637', date: '2026-10-31', title: 'Bet Check: every open leg, and what each source says about it now',
+    text: 'My Bets now opens with Bet Check. Every leg you still hold on the card (straight bets and slip legs, one row each, with how many slips hold it) shows what each source says about it now: the model\'s read on that stat beside what it was when you placed it (or, for bets placed before today, the Best Picks board that day), the 🔎 scout read, the 🎙 breakdowns (two or more analysts to count), the ⚑ checks (playbook, line predictor, tape, SOS), the move in your book\'s line since you took it, and a missed weight or injury news. A leg with two or more sources now pointing the other way is red (LOOK AGAIN) and sorts first; one against or a warning is amber; backed with nothing against is green. Hover any chip for the detail. New bets now record the model\'s read when you place them. Display only: it changes no bet and no lean.',
+    where: 'My Bets › Bet Check',
+    open: '[data-view="mybets"]',
+  },
+  {
     id: '636', date: '2026-10-31', title: 'Even fight cards',
     text: 'On the laptop board the two cards in each matchup now line up: both cards are the same height, the book line tiles sit on the same bottom row, the PROJ FP and SS boxes and the lean sit at the same height beside the name, and the avatar sits next to the name. Long chips (like the tape STAND/MIN chip) wrap inside the name column instead of running into PROJ FP. Nothing was hidden, moved out of order or recoloured.',
     where: 'Fight board (laptop)',

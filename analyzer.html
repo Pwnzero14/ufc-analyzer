@@ -51463,6 +51463,32 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .bd-pick.bd-agree { color: var(--green); } .bd-pick.bd-against { color: var(--red); } .bd-pick.bd-split { color: var(--purple); }
 /* 617: a pick two or more breakdowns back (model + breakdowns agree): the lean badge's gold. */
 .bd-pick.bd-backed { color: #1a1306; background: linear-gradient(180deg, #ffd978, var(--gold)); border-color: var(--gold2); }
+/* 637: Bet Check, every open leg with what each source says now. */
+.bc-wrap { display: grid; gap: 6px; }
+.bc-head { font: 500 11px 'JetBrains Mono', monospace; color: var(--text2); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 4px; }
+.bc-head b { color: var(--text); }
+.bc-k { padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border2); }
+.bc-k.bc-red { color: var(--red); border-color: rgba(255,90,90,.5); } .bc-k.bc-amber { color: var(--gold); border-color: rgba(240,192,79,.5); } .bc-k.bc-green { color: var(--green); border-color: rgba(32,223,143,.45); }
+.bc-row { display: grid; grid-template-columns: minmax(0, 290px) minmax(0, 1fr); gap: 6px 12px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); border-left: 3px solid var(--border2); background: var(--bg3); }
+.bc-row.bc-red { border-left-color: var(--red); background: rgba(255,90,90,.06); }
+.bc-row.bc-amber { border-left-color: var(--gold); }
+.bc-row.bc-green { border-left-color: var(--green); }
+@media (max-width: 720px) { .bc-row { grid-template-columns: minmax(0, 1fr); } }
+.bc-leg { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: baseline; min-width: 0; }
+.bc-leg b { color: var(--text); font-weight: 700; }
+.bc-bet { font: 700 12px 'JetBrains Mono', monospace; color: var(--text); }
+.bc-leg small { font: 500 10px 'JetBrains Mono', monospace; color: var(--text3); }
+.bc-leg em { font: 700 10px 'JetBrains Mono', monospace; font-style: normal; color: var(--text3); margin-left: auto; }
+.bc-lv { flex-basis: 100%; font: 800 9px 'JetBrains Mono', monospace; letter-spacing: .12em; color: var(--text3); }
+.bc-red .bc-lv { color: var(--red); } .bc-amber .bc-lv { color: var(--gold); } .bc-green .bc-lv { color: var(--green); }
+.bc-sigs { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.bc-s { font: 700 10px 'JetBrains Mono', monospace; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border2); color: var(--text2); white-space: nowrap; }
+.bc-s i { font-style: normal; font-weight: 500; opacity: .75; }
+.bc-s.bc-for { color: var(--green); border-color: rgba(32,223,143,.45); }
+.bc-s.bc-against { color: var(--red); border-color: rgba(255,90,90,.55); background: rgba(255,90,90,.08); }
+.bc-s.bc-warn { color: var(--gold); border-color: rgba(240,192,79,.55); }
+.bc-s.bc-info { color: var(--text3); }
+.bc-note { margin: 4px 0 0; font-size: 10.5px; line-height: 1.5; color: var(--text3); }
 /* 630: the fighter card's 🎞 tape chip and the TAPE window. */
 .tape-chip { font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .03em; padding: 3px 7px; border-radius: 5px; cursor: pointer; background: rgba(240,192,79,.08); border: 1px solid rgba(240,192,79,.4); color: var(--text2); white-space: nowrap; }
 .tape-chip b { color: var(--green); } .tape-chip em { color: var(--red); font-style: normal; } .tape-chip span { opacity: .5; margin: 0 1px; }

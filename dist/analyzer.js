@@ -8,6 +8,7 @@ import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './se
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor } from './services/breakdowns.js';
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup, tapeLeanRead, tapeStandRatio } from './services/tape-index.js';
 import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
+import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
@@ -468,6 +469,18 @@ function aggregatePlacedPersonalRecord(placedRaw) {
 // actually entered, persisted per event — the multi-leg analog of
 // best_picks_placed_v1. Resolved in the Data view's Parlay Ledger.
 const STORAGE_PARLAY_PLACED_KEY = 'parlay_placed_v1';
+/** GLOW-UP 637: the model's read on a fighter's stat right now, stamped on a bet as it's placed. */
+function betReadNow(name, stat) {
+    try {
+        const f = allFighters.find(x => areSameFighter(x.name, name));
+        const l = f ? leanForStat(f, stat) : null;
+        return l && (l.lean === 'over' || l.lean === 'under') ? { lean: l.lean, conf: Math.round(l.conf || 0) } : undefined;
+    }
+    catch {
+        return undefined;
+    }
+}
+const stampLeg = (l) => (l.atPlace ? l : { ...l, ...(betReadNow(l.fighter, l.stat) ? { atPlace: betReadNow(l.fighter, l.stat) } : {}) });
 /**
  * Set (or clear) a single placed LEG's stake and payout — for straight bets.
  *
@@ -661,7 +674,7 @@ async function persistPlacedParlay(legs, stake, payout, sameFight, allowRepeat =
         const sig = sigOf(legs);
         if (!allowRepeat && list.some(p => sigOf(p.legs || []) === sig))
             return 'dup';
-        const rec = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, placedAt: Date.now(), legs, modelVersion: MODEL_VERSION };
+        const rec = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, placedAt: Date.now(), legs: legs.map(stampLeg), modelVersion: MODEL_VERSION };
         if (Number.isFinite(Number(stake)) && Number(stake) > 0)
             rec.stake = Number(stake);
         if (Number.isFinite(Number(payout)) && Number(payout) > 0)
@@ -16053,7 +16066,8 @@ function renderBestPicks(container, renderSeq = 0) {
                     const d = bestPicksSlate.get(key) || slateRowData.get(key);
                     if (!d)
                         return;
-                    bestPicksPlaced.set(key, { ...d, placedAt: Date.now() });
+                    const atPlace = betReadNow(d.name, d.source); // 637
+                    bestPicksPlaced.set(key, { ...d, placedAt: Date.now(), ...(atPlace ? { atPlace } : {}) });
                 }
                 void persistBestPicksPlaced().then(() => bpRerender());
             });
@@ -19858,7 +19872,7 @@ const DATA_SECTION_GROUPS = {
     events: 'Results', 'ai-accuracy': 'Results', grading: 'Results',
     'placed-ledger': 'My Bets', 'parlay-ledger': 'My Bets', 'entry-clv': 'My Bets',
     // GLOW-UP 570 — these four read your own bets; they sat in an 'Other' group.
-    'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'same-fight-score': 'My Bets',
+    'bet-check': 'My Bets', 'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'same-fight-score': 'My Bets',
     'fp-hitrate': 'Hit Rates', 'ss-hitrate': 'Hit Rates', 'td-hitrate': 'Hit Rates',
     calibration: 'Model', backtest: 'Model', bias: 'Model',
     // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
@@ -19876,7 +19890,7 @@ const DATA_SECTION_LABELS = {
     bankroll: 'Bankroll',
     events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
     'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV',
-    'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'same-fight-score': 'Same-Fight',
+    'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'same-fight-score': 'Same-Fight',
     'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
     calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias',
     'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
@@ -19888,10 +19902,10 @@ const DATA_SECTION_LABELS = {
 // Archive panel (so every ledger tool, search and settle keeps working) and
 // keeps only your bets' sections, in the order a card week reads them. Archive
 // itself is unchanged.
-const MY_BETS_SECTIONS = ['card-exposure', 'placed-ledger', 'parlay-ledger', 'bankroll', 'season-buckets', 'vs-board', 'same-fight-score'];
+const MY_BETS_SECTIONS = ['bet-check', 'card-exposure', 'placed-ledger', 'parlay-ledger', 'bankroll', 'season-buckets', 'vs-board', 'same-fight-score'];
 /** Every Archive / Calibration section the quick search can open: id, title, screen. */
 const PALETTE_SECTIONS = [
-    ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
+    ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
     ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'],
     ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
     ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
@@ -23526,6 +23540,170 @@ function tdUnderChecks(f, opp, line) {
     if (c && c.days >= 365)
         out.push(`back from ${Math.round(c.days / 30.4)} months out`);
     return out;
+}
+// ── GLOW-UP 637 · BET CHECK ─────────────────────────────────────────────────
+// Every leg still open on the card (straight bets and slip legs, one row each),
+// with what each source says about it now: the model's read on that stat (and
+// what it was when he placed it), the 🔎 scout read, the 🎙 breakdowns, the ⚑
+// checks (playbook, line predictor, tape, SOS), the move in his book's line since
+// he took it, and a missed weight or injury news. Two or more sources against: red.
+// Display only (services/bet-check.ts).
+const BC_LINE_STATS = new Set(['fp', 'ss', 'ss_r1', 'td', 'ft']);
+function betCheckSignals(leg) {
+    const out = [];
+    const f = allFighters.find(x => areSameFighter(x.name, leg.name));
+    if (!f)
+        return [{ src: 'model', tone: 'info', label: 'NOT ON THE BOARD', tip: 'This fighter isn’t on the board right now (the fight may be off, or the name differs).' }];
+    const opp = f.opponent ? allFighters.find(x => areSameFighter(x.name, String(f.opponent))) || null : null;
+    const D = leg.dir.toUpperCase();
+    // The model now, and then.
+    if (leg.stat === 'ml') {
+        const fight = bdFightFor(scoutDoc(), f.name);
+        if (fight?.consensus) {
+            const mine = areSameFighter(fight.consensus, f.name);
+            const backs = leg.dir === 'over' ? mine : !mine;
+            out.push({ src: 'bd', tone: (fight.agree ?? 0) >= 2 ? (backs ? 'for' : 'against') : 'info', label: `🎙 ${backs ? '✓' : '✗'} ${fight.agree ?? '?'}/${fight.of ?? fight.picks.length} ${prettyName(fight.consensus).split(' ').slice(-1)[0].toUpperCase()}`, tip: `The breakdowns pick ${prettyName(fight.consensus)} (${fight.agree ?? '?'} of ${fight.of ?? fight.picks.length}).` });
+        }
+    }
+    else {
+        const l = leanForStat(f, leg.stat);
+        const now = l && (l.lean === 'over' || l.lean === 'under') ? l : null;
+        const then = leg.then;
+        const thenTxt = then ? ` (${then.from === 'placed' ? 'when placed' : 'board that day'}: ${then.lean.toUpperCase()} ${Math.round(then.conf)}%)` : '';
+        if (now) {
+            const agree = now.lean === leg.dir;
+            const flipped = !!then && then.lean !== now.lean;
+            const was = then ? (then.lean === now.lean ? ` <i>was ${Math.round(then.conf)}</i>` : ` <i>was ${then.lean.toUpperCase()}</i>`) : '';
+            out.push({ src: 'model', tone: agree ? 'for' : 'against', label: `MODEL ${agree ? '✓' : '✗'} ${now.lean.toUpperCase()} ${Math.round(now.conf)}%${was}${flipped ? ' · FLIPPED' : ''}`, tip: `The model's ${leg.statLabel} read now: ${now.lean.toUpperCase()} at ${Math.round(now.conf)}% (raw confidence)${thenTxt}. You hold the ${D}.` });
+        }
+        else {
+            out.push({ src: 'model', tone: 'info', label: `MODEL — no lean${then ? ` <i>was ${then.lean.toUpperCase()}</i>` : ''}`, tip: `The model has no ${leg.statLabel} lean on him now${thenTxt}.` });
+        }
+        // 🔎 scout read
+        const sc = bdScoutFor(scoutDoc(), f.name, leg.stat);
+        if (sc)
+            out.push({ src: 'scout', tone: sc.dir === leg.dir ? 'for' : 'against', label: `🔎 ${sc.dir === leg.dir ? '✓' : '✗'} ${sc.dir.toUpperCase()}`, tip: `${scoutSourceName(scoutDoc())}: ${leg.statLabel} ${sc.dir.toUpperCase()}${sc.why ? `, ${sc.why}` : ''}.` });
+        // 🎙 breakdowns (two or more analysts count; one is noted)
+        if (leg.stat !== 'ml') {
+            const v = bdPickVerdict(scoutDoc(), f.name, leg.stat, leg.dir);
+            if (v) {
+                const tone = v.tone === 'agree' ? 'for' : v.tone === 'against' ? (v.n >= 2 ? 'against' : 'info') : 'info';
+                out.push({ src: 'bd', tone, label: `🎙 ${v.tone === 'agree' ? '✓' : v.tone === 'against' ? '✗' : '⇅'} ${v.n}/${v.of}`, tip: `${v.tone === 'split' ? 'The breakdowns split on this' : v.tone === 'agree' ? `${v.n} of ${v.of} breakdowns lean ${D} too` : `${v.n} of ${v.of} breakdowns lean ${v.signal.dir.toUpperCase()}`}${v.why ? `: ${v.why}` : ''}.${tone === 'info' && v.tone === 'against' ? ' One analyst only, so it isn’t counted against.' : ''}` });
+            }
+        }
+        // ⚑ checks on this stat
+        for (const spec of SHADOW_CHALLENGERS) {
+            if (!PLAYBOOK_CHECK_IDS.has(spec.id))
+                continue;
+            let drafts = [];
+            try {
+                drafts = spec.calls(f, opp);
+            }
+            catch {
+                drafts = [];
+            }
+            const d = drafts.find(x => x.stat === leg.stat);
+            if (!d)
+                continue;
+            const agree = d.side === leg.dir;
+            out.push({ src: 'check', tone: agree ? 'for' : 'against', label: `⚑ ${agree ? '✓' : '✗'} ${spec.tag} ${d.side.toUpperCase()}`, tip: `${CHECK_SOURCE[spec.id] || 'The playbook'}: ${spec.title} (${d.stat.toUpperCase()} ${d.side.toUpperCase()} at ${d.line}). ${spec.builtNote}. A Challenger, graded in the Archive.` });
+        }
+        // His book's line now.
+        if (BC_LINE_STATS.has(leg.stat) && leg.book && leg.line != null) {
+            const e = getSourceLineEntries(f, leg.stat).find(x => x.platform === leg.book);
+            if (!e)
+                out.push({ src: 'line', tone: 'info', label: `LINE ${leg.line} → gone`, tip: `${leg.bookLabel} doesn't show this line any more (pulled, or not scraped yet).` });
+            else {
+                const mv = bcLineMove(leg.dir, leg.line, e.value, leg.stat);
+                if (mv && mv.delta !== 0)
+                    out.push({ src: 'line', tone: mv.tone, label: `LINE ${leg.line} → ${e.value}`, tip: `${leg.bookLabel} has moved from ${leg.line} to ${e.value} since you took it: ${mv.tone === 'for' ? `better for your ${D}` : mv.tone === 'against' ? `the book now expects ${mv.delta < 0 ? 'less' : 'more'}, against your ${D}` : 'a small move'}.` });
+            }
+        }
+    }
+    // Missed weight, injury news.
+    const key = f.name.toLowerCase();
+    if (_weightMissSignals.get(key))
+        out.push({ src: 'weight', tone: 'warn', label: '⚖ MISSED WEIGHT', tip: 'He missed weight. The model already adjusts his leans for it; check the size of the miss.' });
+    if (_newsAlertFighters.has(key))
+        out.push({ src: 'news', tone: 'warn', label: '⚠ NEWS', tip: 'Recent injury or withdrawal news on him. Check the headlines.' });
+    return out;
+}
+function betCheckSection(result, resolve, eventDedupeKey) {
+    const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
+    const placedAll = placedRaw && typeof placedRaw === 'object' && !Array.isArray(placedRaw) ? placedRaw : {};
+    const slipRaw = result[STORAGE_PARLAY_PLACED_KEY];
+    const slipAll = slipRaw && typeof slipRaw === 'object' && !Array.isArray(slipRaw) ? slipRaw : {};
+    const dirOf = (d) => (String(d).toUpperCase() === 'UNDER' ? 'under' : 'over');
+    const byEvent = new Map();
+    for (const evKey of new Set([...Object.keys(placedAll), ...Object.keys(slipAll)])) {
+        const evDk = eventDedupeKey(evKey);
+        const acc = { legs: new Map(), at: 0 };
+        const add = (name, opponent, stat, statLabel, dir, line, book, bookLabel, placedAt, straight, atPlace) => {
+            const k = `${String(name).toLowerCase()}|${stat}|${dir}|${line ?? ''}|${book ?? ''}`;
+            const cur = acc.legs.get(k);
+            if (cur) {
+                if (straight)
+                    cur.straight = true;
+                else
+                    cur.slips++;
+                if (!cur.then && atPlace)
+                    cur.then = { ...atPlace, from: 'placed' };
+                cur.placedAt = Math.min(cur.placedAt, placedAt);
+                return;
+            }
+            acc.legs.set(k, { key: k, name, opponent, stat, statLabel, dir, line, book, bookLabel, placedAt, straight, slips: straight ? 0 : 1, then: atPlace ? { ...atPlace, from: 'placed' } : null });
+            acc.at = Math.max(acc.at, placedAt);
+        };
+        for (const p of Array.isArray(slipAll[evKey]) ? slipAll[evKey] : []) {
+            if (!p || p.voidedAt || p.returned != null || !(p.legs || []).length)
+                continue;
+            const oc = p.legs.map(l => l.stat === 'td_most' ? 'pending' : resolve(evDk, l.fighter, l.stat, l.book, l.line, dirOf(l.dir), l.pick, l.result).outcome);
+            if (oc.includes('miss') || oc.every(o => o === 'hit'))
+                continue;
+            p.legs.forEach((l, i) => { if (oc[i] === 'pending')
+                add(l.fighter, l.opponent, l.stat, l.statLabel, dirOf(l.dir), l.line, l.book, l.bookLabel, p.placedAt || 0, false, l.atPlace); });
+        }
+        for (const rec of Object.values(placedAll[evKey] || {})) {
+            if (!rec || rec.outcome)
+                continue;
+            if (resolve(evDk, rec.name, rec.source, rec.book, rec.line, dirOf(rec.dir), rec.pick).outcome !== 'pending')
+                continue;
+            add(rec.name, rec.opponent, rec.source, rec.statLabel, dirOf(rec.dir), rec.line, rec.book, rec.bookLabel, rec.placedAt || 0, true, rec.atPlace);
+        }
+        if (acc.legs.size)
+            byEvent.set(evKey, acc);
+    }
+    const pick = [...byEvent.entries()].sort((a, b) => b[1].at - a[1].at)[0];
+    if (!pick)
+        return { html: '<div class="inline-empty-msg" style="font-size:10px">No open legs right now. Once you place bets for a card, this lists each leg with what the model, the scout reads, the breakdowns, the checks and the lines say about it now.</div>', summary: 'no open legs' };
+    const [evKey, acc] = pick;
+    const wk = cardWeekKey(evKey);
+    const snaps = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+    const rows = bcSort([...acc.legs.values()].map((leg) => {
+        if (!leg.then) {
+            const b = bcBoardThen(snaps, e => cardWeekKey(e) === wk, leg.name, leg.stat, leg.placedAt, areSameFighter);
+            if (b)
+                leg.then = { ...b, from: 'board' };
+        }
+        const signals = betCheckSignals(leg);
+        return { leg, signals, level: bcLevel(signals) };
+    }));
+    const n = (lv) => rows.filter(r => r.level === lv).length;
+    const q = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const LV = { red: 'LOOK AGAIN', amber: 'ONE AGAINST', green: 'BACKED', grey: 'NO READS' };
+    const body = rows.map(({ leg, signals, level }) => {
+        const c = bcCounts(signals);
+        const held = [leg.straight ? 'straight' : '', leg.slips ? `${leg.slips} slip${leg.slips === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ');
+        const chips = signals.map(sg => `<span class="bc-s bc-${sg.tone}" title="${q(sg.tip)}">${sg.label}</span>`).join('');
+        return `<div class="bc-row bc-${level}">
+      <div class="bc-leg"><span class="bc-lv">${LV[level]}</span><b>${q(prettyName(leg.name))}</b> <span class="bc-bet">${q(leg.statLabel)} ${leg.dir === 'over' ? '▲' : '▼'}${leg.line != null ? ` ${leg.line}` : ''}</span><small>${q(leg.bookLabel || '—')} · ${q(held)}</small><em>${c.for}✓ ${c.against}✗</em></div>
+      <div class="bc-sigs">${chips || '<span class="bc-s bc-info">no reads on this leg</span>'}</div>
+    </div>`;
+    }).join('');
+    const red = n('red'), amber = n('amber');
+    const head = `<div class="bc-head"><b>${rows.length}</b> open leg${rows.length === 1 ? '' : 's'} on ${q(cardWeekKey(upcomingEventName || '') === wk ? upcomingEventName : evKey.replace(/\b\w/g, ch => ch.toUpperCase()).replace(/\bUfc\b/g, 'UFC').replace(/\bVs\b/g, 'vs'))} · <span class="bc-k bc-red">${red} to look at again</span> <span class="bc-k bc-amber">${amber} with one against or a warning</span> <span class="bc-k bc-green">${n('green')} backed</span>${n('grey') ? ` <span class="bc-k">${n('grey')} with no reads</span>` : ''}</div>`;
+    const foot = '<p class="bc-note">Red: two or more sources now point the other way. MODEL is the raw read on that stat, beside what it was when you placed the leg (or the Best Picks board that day for bets placed before this check existed). Breakdowns count against only when two or more analysts agree. A line counts once it has moved a full step (half a takedown, a minute of fight time, 1.5 strikes or 5%). Display only: nothing here changes a bet or a lean.</p>';
+    return { html: `<div class="bc-wrap">${head}${body}${foot}</div>`, summary: `${red ? `<span style="color:var(--red)">${red} red</span> · ` : ''}${amber} amber · ${rows.length} legs` };
 }
 // ── 561 · PLAYBOOK CHECK CHIP ───────────────────────────────────────────────
 // The challengers built from the study loop's playbook checks, shown on the fighter
@@ -28746,6 +28924,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${(() => { const sc = sameFightScorecardHtml(parlayLedgerData.sfGrades); return cSec('same-fight-score', '', '', 'Same-Fight Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${sc.n} settled same-fight groups · deck rule vs 🎲 engine</span>`, sc.html, 'margin-bottom:12px'); })()}
     ${cSec('engine-backtest', '', '', 'Engine Backtest', `<span style="font-size:10px;color:var(--text-muted)">the 🎲 Probability Engine replayed on settled lines</span>`, `<div class="bt-host">${engineBacktestHtml(_btReport)}</div>`, 'margin-bottom:12px')}
     ${cSec('miss-autopsy', '', '', 'Miss Autopsy', `<span style="font-size:10px;color:var(--text-muted)">${autopsyHtml.n} misses · why each one missed</span>`, autopsyHtml.html, 'margin-bottom:12px')}
+    ${(() => { const bc = betCheckSection(result, resolveLeg, eventDedupeKey); return cSec('bet-check', '', '', 'Bet Check', bc.summary, bc.html, 'margin-bottom:12px'); })()}
     ${cSec('card-exposure', '', '', 'Card Exposure', cardExposure.summary, cardExposure.html, 'margin-bottom:12px')}
     ${cSec('placed-ledger', '', '', 'My Placed Ledger', placedLedgerSummary, placedLedgerData.html, 'margin-bottom:12px')}
     ${cSec('parlay-ledger', '', '', 'My Parlay Ledger', parlayLedgerSummary, parlayLedgerData.html, 'margin-bottom:12px')}
@@ -48319,6 +48498,7 @@ async function saveAddBet() {
                 clip: l.pick != null ? `${prettyName(l.fighter)} ${l.dir === 'OVER' ? 'YES' : 'NO'} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line} ${l.statLabel}`,
                 opponent: l.opponent, opponentRaw: l.opponent, key, placedAt: now,
                 stake, payout, ...(l.pick != null ? { pick: l.pick } : {}),
+                ...(betReadNow(l.fighter, l.stat) ? { atPlace: betReadNow(l.fighter, l.stat) } : {}),
             };
             placed[evKey] = evLegs;
             await storageSet({ [STORAGE_BEST_PICKS_PLACED_KEY]: placed });
@@ -48334,7 +48514,7 @@ async function saveAddBet() {
                 paintAddBet();
                 return;
             }
-            list.unshift({ id: `${now}_${Math.random().toString(36).slice(2, 7)}`, placedAt: now, legs, stake, payout, modelVersion: MODEL_VERSION });
+            list.unshift({ id: `${now}_${Math.random().toString(36).slice(2, 7)}`, placedAt: now, legs: legs.map(stampLeg), stake, payout, modelVersion: MODEL_VERSION });
             parlays[evKey] = list;
             await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: parlays });
             refresh = refreshPlacedParlaysForEvent;
