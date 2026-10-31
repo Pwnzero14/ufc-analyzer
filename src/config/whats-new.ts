@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '646', date: '2026-10-31', title: 'Bet early or late?',
+    text: 'A new Archive section compares each line\'s opening number with its closing number on every prop the model leaned on, by book and stat. EARLY means the line kept moving toward the model\'s side after it posted, so taking it when it goes up got the better number. LATE means it moved away, so waiting paid. NO EDGE means moves went both ways. A call needs 8 lines that moved and a gap of 1.5 standard errors. Each cell also shows the average move, and on hover how many legs the timing actually decided (cashed at the open but not the close, and the reverse). It reads the opening lines your archive already keeps, so it has numbers from every past card.',
+    where: 'Archive › Bet Early or Late (next to Board CLV)',
+    open: '[data-view="archive"]',
+  },
+  {
     id: '645', date: '2026-10-31', title: 'The model\'s record on each fighter',
     text: 'Fighter cards have a new 🎯 chip: how the model\'s leans on him have done in past cards, graded at the line it used. Red means a blind spot (a stat it has hit 35% or less of the time over 4 or more leans, like 🎯 MODEL 1–4 SS), so weigh that lean lightly. Green means a stat it reads well (75% or better, like 🎯 MODEL 4–0 FT). Otherwise it shows his overall record. Hover for every stat, how many cards, and whether his 📓 brain note has lines on him. It doesn\'t change any lean.',
     where: 'Fighter cards › 🎯 chip under 📓',
