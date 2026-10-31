@@ -234,3 +234,62 @@ export function tapeMatchup(a: TapeSummary | null, b: TapeSummary | null): TapeM
     mine == null || theirsAgainst == null ? null : ((mine + theirsAgainst) / 2) * 5 * standShare;
   return { standShare, perRound: [pace(a.standRate[0], b.standRate[1]), pace(b.standRate[0], a.standRate[1])] };
 }
+
+// ── 635 · TAPE CHALLENGERS ──────────────────────────────────────────────────
+// The rates two challengers read from a fighter's last ten UFC bouts on tape.
+// Backtested on UFCStats fights as of each card (SS 429 lines, TD 306, since 2021).
+export interface TapeLeanRead {
+  bouts: number;
+  /** Sig strikes per fight minute, his and against him. */
+  ss: [number, number];
+  /** Sig strikes per standing minute (sig minus ground), his and against him. */
+  stand: [number, number];
+  /** Share of fight time each man was in control: his, against him. */
+  ctrl: [number, number];
+  /** His ground sig strikes per minute of his own control (0.5 with under 2 min of control, at most 4). */
+  gndPerCtrl: number;
+  /** Takedowns per fight minute, his and against him. */
+  td: [number, number];
+  /** Opponents in those bouts, newest first. */
+  opps: string[];
+}
+export function tapeLeanRead(f: TapeFighter | null | undefined, n = 10): TapeLeanRead | null {
+  const used = (f?.rows || []).filter(r => r.st && r.st.sec > 0).slice(0, n);
+  let sec = 0, stand = 0, ssF = 0, ssA = 0, stF = 0, stA = 0, cF = 0, cA = 0, gF = 0, tdF = 0, tdA = 0;
+  for (const r of used) {
+    const s = r.st!;
+    sec += s.sec;
+    stand += Math.max(0, s.sec - s.ctrl[0] - s.ctrl[1]);
+    ssF += s.sigL[0]; ssA += s.sigL[1];
+    stF += Math.max(0, s.sigL[0] - s.gndL[0]); stA += Math.max(0, s.sigL[1] - s.gndL[1]);
+    cF += s.ctrl[0]; cA += s.ctrl[1]; gF += s.gndL[0];
+    tdF += s.tdL[0]; tdA += s.tdL[1];
+  }
+  if (used.length < 2 || sec < 600 || stand <= 0) return null;
+  const pm = (v: number): number => v / sec * 60;
+  return {
+    bouts: used.length,
+    ss: [pm(ssF), pm(ssA)],
+    stand: [stF / stand * 60, stA / stand * 60],
+    ctrl: [cF / sec, cA / sec],
+    gndPerCtrl: cF >= 120 ? Math.min(4, gF / (cF / 60)) : 0.5,
+    td: [pm(tdF), pm(tdA)],
+    opps: used.map(r => r.opp),
+  };
+}
+/**
+ * His SS from the tape's standing model over his plain pace, the same fight length
+ * on both sides so it cancels. Plain: 65% his SS per minute, 35% what the other man
+ * takes. Standing: the expected standing share (one minus each man's expected
+ * control, the mean of his control and the other's conceded) times the same blend
+ * of standing rates, plus his ground strikes in the control he is expected to get.
+ */
+export function tapeStandRatio(a: TapeLeanRead | null, b: TapeLeanRead | null): number | null {
+  if (!a || !b) return null;
+  const aTop = (a.ctrl[0] + b.ctrl[1]) / 2;
+  const bTop = (b.ctrl[0] + a.ctrl[1]) / 2;
+  const share = Math.max(0.05, 1 - aTop - bTop);
+  const plain = 0.65 * a.ss[0] + 0.35 * b.ss[1];
+  if (!(plain > 0)) return null;
+  return (share * (0.65 * a.stand[0] + 0.35 * b.stand[1]) + aTop * a.gndPerCtrl) / plain;
+}

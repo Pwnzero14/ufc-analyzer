@@ -12,7 +12,8 @@ import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './se
 import type { TargetStat, StatTarget, TargetRecord } from './services/stat-targets.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor } from './services/breakdowns.js';
 import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore, BdScout } from './services/breakdowns.js';
-import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup } from './services/tape-index.js';
+import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup, tapeLeanRead, tapeStandRatio } from './services/tape-index.js';
+import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
 import type { TapeCard, TapeFighter, TapeRow, TapeSummary, TapeStats } from './services/tape-index.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
@@ -23202,7 +23203,77 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'fp');
       return [{ stat: 'fp', ...leg, side: x.pOver >= 0.58 ? 'over' : 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
+  // 635. The fightingstats.com tape index (630) and Tapology SOS (631) as checks, on
+  // UFCStats fights as of each card (2021-26): SS 429 lines, TD 306. Challengers.
+  { id: 'tape-stand-under', tag: 'SS', title: 'Tape standing model below his pace → under',
+    what: 'An SS under when the tape\'s standing model (time on the feet from both men\'s control, standing pace, ground strikes from his own control) comes out 7%+ below his plain per-minute pace, whatever the model leans',
+    built: 61, builtNote: 'those lines went over 35 of 89 (39%, 40% and 39% in the two halves) vs 43% for any SS line; the model\'s pace above it found nothing either way',
+    calls: (f, opp) => {
+      const r = tapeStandRatio(tapeLeanRead(tapeFor(f)), tapeLeanRead(opp ? tapeFor(opp) : null));
+      if (r == null || !(r < 0.93)) return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      if (!leg || !statUnderBookOffered(f, 'ss', leg.book)) return [];
+      const l = leanForStat(f, 'ss');
+      return [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
+  { id: 'td-oppadj-under', tag: 'TD', title: 'Takedowns came against weak wrestling → under',
+    what: 'A TD under when his plain takedown pace clears the line but, scaled by how many takedowns his past opponents usually give up against what this opponent gives up, it doesn\'t, whatever the model leans',
+    built: 81, builtNote: 'those lines went under 25 of 31 (halves 12 of 15 and 14 of 16) vs 64% under when the plain pace clears the line',
+    calls: (f, opp) => {
+      const leg = shadowLeanLeg(f, 'td');
+      const tdx = tdOppAdjusted(f, opp);
+      if (!leg || !tdx || !(tdx.plain > leg.line) || tdx.adjusted > leg.line) return [];
+      if (!statUnderBookOffered(f, 'td', leg.book)) return [];
+      const l = leanForStat(f, 'td');
+      return [{ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
+  { id: 'sos-soft-under', tag: 'SS/TD', title: 'Soft schedule vs a strong one → under',
+    what: 'SS and TD unders on a fighter Tapology rates soft (SOS under 40) against an opponent rated strong or elite (60+)',
+    built: 56, builtNote: 'untested: SOS is today\'s number, not the one at past fights; a stand-in from past opponents\' records showed nothing (SS over 44% in every third), so this one grades live from the first card',
+    calls: (f, opp) => {
+      const a = sosFor(f)?.sos, b = opp ? sosFor(opp)?.sos : undefined;
+      if (a == null || b == null || !(a < 40 && b >= 60)) return [];
+      return (['ss', 'td'] as const).flatMap((stat): ShadowDraft[] => {
+        const leg = shadowLeanLeg(f, stat);
+        if (!leg || !statUnderBookOffered(f, stat, leg.book)) return [];
+        const l = leanForStat(f, stat);
+        return [{ stat, ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+      });
+    } },
+  { id: 'fight-coherence', tag: 'SS', title: 'Both SS overs but fight time under → under',
+    what: 'When both fighters\' SS leans are over but the fight-time lean is under (an early finish), each SS over is called under',
+    built: 56, builtNote: 'untested: the mix never came up on the last 14 cards of saved leans; SS overs and FT overs usually land together (about twice chance), so a short fight should cut both',
+    calls: (f, opp) => {
+      if (!opp) return [];
+      const l = leanForStat(f, 'ss');
+      if (shadowSide(l) !== 'over' || shadowSide(leanForStat(opp, 'ss')) !== 'over') return [];
+      if (shadowSide(leanForStat(f, 'ft')) !== 'under' && shadowSide(leanForStat(opp, 'ft')) !== 'under') return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'under', live: 'over', conf: l?.conf || 0 }] : [];
+    } },
 ];
+
+/**
+ * 635 · His takedowns over the expected fight length (the fight-time line, else 12.5
+ * or 19 minutes), plain and opponent-adjusted. Plain: 65% his tape TD per minute,
+ * 35% what this opponent gives up. Adjusted: his share is scaled by the square root
+ * of this opponent's takedowns given up per minute over his past opponents' average
+ * (src/data/td-conceded.ts, UFCStats). Needs 2+ past opponents in that table.
+ */
+function tdOppAdjusted(f: AnalyzerFighter, opp: AnalyzerFighter | null): { plain: number; adjusted: number } | null {
+  const a = tapeLeanRead(tapeFor(f));
+  const b = opp ? tapeLeanRead(tapeFor(opp)) : null;
+  if (!a || !b) return null;
+  const past = a.opps.map(n => TD_CONCEDED[tdConcededKey(n)]).filter((v): v is number => Number.isFinite(v));
+  if (past.length < 2) return null;
+  const avg = past.reduce((x, y) => x + y, 0) / past.length;
+  const rounds = getScheduledRoundsContext(f.name).rounds === 5 ? 5 : 3;
+  const ft = [f.line_ud_ft, f.line_pp_ft, f.line_p6_ft, f.line_betr_ft, f.line_dk_ft].filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0).sort((x, y) => x - y);
+  const mins = ft.length ? Math.min(ft[Math.floor(ft.length / 2)], rounds * 5) : (rounds === 5 ? 19 : 12.5);
+  const plain = mins * (0.65 * a.td[0] + 0.35 * b.td[1]);
+  const adjusted = mins * (0.65 * a.td[0] * Math.sqrt(Math.max(0.01, b.td[1]) / Math.max(0.02, avg)) + 0.35 * b.td[1]);
+  return { plain, adjusted };
+}
 
 /** 561 · Round thirteen's TD under checks that apply to a fighter at a line. */
 function tdUnderChecks(f: AnalyzerFighter, opp: AnalyzerFighter | null, line: number): string[] {
@@ -23221,7 +23292,8 @@ function tdUnderChecks(f: AnalyzerFighter, opp: AnalyzerFighter | null, line: nu
 // The challengers built from the study loop's playbook checks, shown on the fighter
 // when one disagrees with a live lean, so the disagreement is seen while researching.
 // Display only: the lean keeps its side; each challenger grades itself in the Archive.
-const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under']);
+const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence']);
+const CHECK_SOURCE: Record<string, string> = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans' };
 function playbookCheckChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
   const lines: string[] = [];
   for (const spec of SHADOW_CHALLENGERS) {
@@ -23231,11 +23303,11 @@ function playbookCheckChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
     for (const d of drafts) {
       if (!d.live || d.live === d.side) continue;
       const why = spec.id === 'td-check-under' ? ` (${tdUnderChecks(f, opp, d.line).join('; ')})` : '';
-      lines.push(`${d.stat.toUpperCase()} ${d.line}: the lean says ${d.live.toUpperCase()}, ${spec.id.includes('-pred-') ? 'the line predictor' : 'the playbook'} says ${d.side.toUpperCase()}. ${spec.title}${why}. ${spec.builtNote}.`);
+      lines.push(`${d.stat.toUpperCase()} ${d.line}: the lean says ${d.live.toUpperCase()}, ${CHECK_SOURCE[spec.id] || 'the playbook'} says ${d.side.toUpperCase()}. ${spec.title}${why}. ${spec.builtNote}.`);
     }
   }
   if (!lines.length) return '';
-  const tip = `Playbook and line-predictor checks that disagree with the model here. These are Challengers, not picks: the lean keeps its side, and each check is graded in the Archive as cards settle.\n\n${lines.join('\n\n')}`;
+  const tip = `Playbook, line-predictor, tape and SOS checks that disagree with the model here. These are Challengers, not picks: the lean keeps its side, and each check is graded in the Archive as cards settle.\n\n${lines.join('\n\n')}`;
   return `<span class="style-matchup-chip fi-chip fi-check" title="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">⚑ ${lines.length > 1 ? `${lines.length} CHECKS` : 'CHECK'}</span>`;
 }
 
