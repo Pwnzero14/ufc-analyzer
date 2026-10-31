@@ -185,6 +185,30 @@ export function runRule(obs, r) {
     plays.sort((a, b) => b.o.date.localeCompare(a.o.date));
     return { hit, miss, push: plays.length - hit - miss, cards: cards.size, verdict: rtVerdict(hit, miss), ...rtSideVerdict(hit, miss, base), base, plays, byCard: [...cards.values()].sort((a, b) => b.date.localeCompare(a.date)) };
 }
+export function ruleFunnel(obs, r) {
+    const mine = obs.filter(o => o.stat === r.stat);
+    const tally = (rule) => {
+        let hit = 0, miss = 0;
+        for (const o of mine) {
+            if (!ruleMatches(o, rule))
+                continue;
+            const g = grade(o, rule.side);
+            if (g === 'hit')
+                hit++;
+            else if (g === 'miss')
+                miss++;
+        }
+        return { hit, miss };
+    };
+    const base = { stat: r.stat, side: r.side, conds: [], model: 'any', minConf: null };
+    const steps = [{ key: 'side', ...tally(base) }];
+    r.conds.forEach((_, i) => steps.push({ key: `cond${i}`, ...tally({ ...base, conds: r.conds.slice(0, i + 1) }) }));
+    if (r.model !== 'any')
+        steps.push({ key: 'model', ...tally({ ...base, conds: r.conds, model: r.model }) });
+    if (r.minConf != null)
+        steps.push({ key: 'conf', ...tally({ ...base, conds: r.conds, model: r.model, minConf: r.minConf }) });
+    return steps;
+}
 export const RT_FIELDS = [
     ['line', 'this prop’s line'], ['move', 'its line move (close − open)'], ['ftline', 'the fight’s FT line'],
     ...['fp', 'ss', 'ss_r1', 'td', 'ctrl'].map((s) => [`own:${s}`, `his ${RT_LABEL[s]} line`]),

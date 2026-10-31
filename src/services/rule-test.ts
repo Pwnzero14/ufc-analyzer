@@ -166,6 +166,25 @@ export function runRule(obs: RtObs[], r: RtRule): RtResult {
   return { hit, miss, push: plays.length - hit - miss, cards: cards.size, verdict: rtVerdict(hit, miss), ...rtSideVerdict(hit, miss, base), base, plays, byCard: [...cards.values()].sort((a, b) => b.date.localeCompare(a.date)) };
 }
 
+/** 654b: the funnel — how many plays survive each step of the rule (the side alone,
+ *  then each condition in turn, then the model and its confidence) and how often
+ *  the survivors hit, so you see which condition is doing the work. */
+export interface RtStep { key: string; hit: number; miss: number }
+export function ruleFunnel(obs: RtObs[], r: RtRule): RtStep[] {
+  const mine = obs.filter(o => o.stat === r.stat);
+  const tally = (rule: RtRule): { hit: number; miss: number } => {
+    let hit = 0, miss = 0;
+    for (const o of mine) { if (!ruleMatches(o, rule)) continue; const g = grade(o, rule.side); if (g === 'hit') hit++; else if (g === 'miss') miss++; }
+    return { hit, miss };
+  };
+  const base: RtRule = { stat: r.stat, side: r.side, conds: [], model: 'any', minConf: null };
+  const steps: RtStep[] = [{ key: 'side', ...tally(base) }];
+  r.conds.forEach((_, i) => steps.push({ key: `cond${i}`, ...tally({ ...base, conds: r.conds.slice(0, i + 1) }) }));
+  if (r.model !== 'any') steps.push({ key: 'model', ...tally({ ...base, conds: r.conds, model: r.model }) });
+  if (r.minConf != null) steps.push({ key: 'conf', ...tally({ ...base, conds: r.conds, model: r.model, minConf: r.minConf }) });
+  return steps;
+}
+
 export const RT_FIELDS: Array<[string, string]> = [
   ['line', 'this prop’s line'], ['move', 'its line move (close − open)'], ['ftline', 'the fight’s FT line'],
   ...(['fp', 'ss', 'ss_r1', 'td', 'ctrl'] as const).map((s): [string, string] => [`own:${s}`, `his ${RT_LABEL[s]} line`]),

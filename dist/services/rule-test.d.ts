@@ -76,6 +76,15 @@ export declare function rtSideVerdict(hit: number, miss: number, base: {
     gap: number;
 };
 export declare function runRule(obs: RtObs[], r: RtRule): RtResult;
+/** 654b: the funnel — how many plays survive each step of the rule (the side alone,
+ *  then each condition in turn, then the model and its confidence) and how often
+ *  the survivors hit, so you see which condition is doing the work. */
+export interface RtStep {
+    key: string;
+    hit: number;
+    miss: number;
+}
+export declare function ruleFunnel(obs: RtObs[], r: RtRule): RtStep[];
 export declare const RT_FIELDS: Array<[string, string]>;
 /** The rule in words, for the result line and the brain. */
 export declare function ruleText(r: RtRule): string;

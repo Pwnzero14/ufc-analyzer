@@ -7,7 +7,7 @@
 export const WHATS_NEW = [
     {
         id: '654', date: '2026-10-31', title: '🧪 Rule tester, rebuilt as a console',
-        text: 'The Rule tester has the analyzer\'s HUD look now. You pick the bet with switches (FP, SS, R1 SS, TD, FT, CTRL · ▲ OVER / ▼ UNDER · the model ANY / WITH IT / AGAINST / NO LEAN), and conditions sit in numbered slots with ≥ / ≤ toggles; any change re-runs the test. The result is a readout: a ring with the rule\'s hit rate against the side alone, the EDGE in points, and a verdict against the side, not just against 50%, so a rule that hits 59% when the side alone already hits 59% now says NO EXTRA EDGE instead of BEATS 50%. Below it, a bar per card and the plays with how far each landed from its line.',
+        text: 'The Rule tester has the analyzer\'s HUD look now. You pick the bet with switches (FP, SS, R1 SS, TD, FT, CTRL · ▲ OVER / ▼ UNDER · the model ANY / WITH IT / AGAINST / NO LEAN), and conditions sit in numbered slots with ≥ / ≤ toggles; any change re-runs the test. The result is a readout: a ring with the rule\'s hit rate against the side alone, the EDGE in points, and a verdict against the side, not just against 50%, so a rule that hits 59% when the side alone already hits 59% now says NO EXTRA EDGE instead of BEATS 50%. Each condition shows how many plays it leaves, HOW IT NARROWS lays the steps out with the hit rate after each, the RUNNING RECORD charts the rule card by card against the side, and the plays filter to HITS or MISSES. ★ SAVE keeps a rule on this device for one-tap reloads.',
         where: '⋯ More › 🧪 Rule tester',
         open: '#ruleTestBtn',
     },

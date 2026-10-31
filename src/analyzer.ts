@@ -52,8 +52,8 @@ import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js
 import type { LtRow, LtCell, LtVerdict } from './services/line-timing.js';
 import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N } from './services/pair-corr.js';
 import type { CorrStat } from './services/pair-corr.js';
-import { buildRuleObs, runRule, ruleText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN } from './services/rule-test.js';
-import type { RtObs, RtRule, RtResult, RtVerdict, RtCond } from './services/rule-test.js';
+import { buildRuleObs, runRule, ruleText, ruleFunnel, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN } from './services/rule-test.js';
+import type { RtObs, RtRule, RtResult, RtVerdict, RtCond, RtStep } from './services/rule-test.js';
 import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './services/rule-miner.js';
 import type { MinedRule, MineResult } from './services/rule-miner.js';
 import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } from './services/brain-weights.js';
@@ -45984,20 +45984,33 @@ async function rtObs(): Promise<RtObs[]> {
 // the side alone, the edge in points, a verdict against the side (not only 50%),
 // a per-card strip and the plays with how far each landed from its line.
 const RT_SEG_STATS: Array<[string, string]> = RT_STATS.map(st => [st, RT_LABEL[st]]);
+// 654b: rules he saves, per device (localStorage: a convenience, not a record).
+const RT_SAVED_LS = 'rt_saved_v1';
+type RtSaved = { rule: RtRule; text: string; rec: string; pct: number | null; at: number };
+function rtSavedList(): RtSaved[] {
+  try { const v = JSON.parse(localStorage.getItem(RT_SAVED_LS) || '[]'); return Array.isArray(v) ? v.filter(x => x && x.rule && x.text).slice(0, 12) : []; } catch { return []; }
+}
+function rtSavedWrite(list: RtSaved[]): void { try { localStorage.setItem(RT_SAVED_LS, JSON.stringify(list.slice(0, 12))); } catch { /* not kept on this device */ } }
+function rtSavedHtml(): string {
+  const list = rtSavedList();
+  if (!list.length) return '';
+  return `<div class="rt-presets rt-saved"><span class="rt-cap">SAVED</span>${list.map((x, i) => `<span class="rt-save-chip" data-rt-saved="${i}" title="${tpEsc(`${x.text} · ${x.rec} when saved`)}"><b>★</b>${tpEsc(x.text.length > 44 ? `${x.text.slice(0, 42)}…` : x.text)}${x.pct != null ? `<i>${x.pct}%</i>` : ''}<button type="button" class="rt-save-x" data-rt-unsave="${i}" aria-label="Remove">×</button></span>`).join('')}</div>`;
+}
 function rtFormHtml(r: RtRule): string {
   const opt = (v: string, label: string, cur: string): string => `<option value="${v}"${v === cur ? ' selected' : ''}>${tpEsc(label)}</option>`;
   const seg = (name: string, items: Array<[string, string]>, cur: string, cls = ''): string =>
     `<div class="rt-seg ${cls}" data-rt-seg="${name}" role="radiogroup">${items.map(([v, l]) => `<button type="button" class="rt-opt${v === cur ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === cur}">${l}</button>`).join('')}</div>`;
   const cond = (i: number): string => {
     const c = r.conds[i];
-    return `<div class="rt-slot${c ? ' set' : ''}" data-rt-cond="${i}"><span class="rt-idx">${String(i + 1).padStart(2, '0')}</span><select data-rt="field" aria-label="Condition ${i + 1}">${opt('', '+ add a condition', c?.field || '')}${RT_FIELDS.map(([v, l]) => opt(v, l, c?.field || '')).join('')}</select>${seg(`op${i}`, [['>=', '≥'], ['<=', '≤']], c?.op || '>=', 'rt-seg-op')}<input data-rt="value" type="number" inputmode="decimal" step="0.5" value="${c ? c.value : ''}" placeholder="value" aria-label="Value ${i + 1}"></div>`;
+    return `<div class="rt-slot${c ? ' set' : ''}" data-rt-cond="${i}"><span class="rt-idx">${String(i + 1).padStart(2, '0')}</span><select data-rt="field" aria-label="Condition ${i + 1}">${opt('', '+ add a condition', c?.field || '')}${RT_FIELDS.map(([v, l]) => opt(v, l, c?.field || '')).join('')}</select>${seg(`op${i}`, [['>=', '≥'], ['<=', '≤']], c?.op || '>=', 'rt-seg-op')}<input data-rt="value" type="number" inputmode="decimal" step="0.5" value="${c ? c.value : ''}" placeholder="value" aria-label="Value ${i + 1}"><span class="rt-slot-n" data-rt-slot-n></span></div>`;
   };
   return `<div class="rt-presets"><span class="rt-cap">QUICK LOAD</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">⚡ ${tpEsc(l)}</button>`).join('')}</div>
+    <div id="rtSavedRow">${rtSavedHtml()}</div>
     <div class="rt-console">
       <div class="rt-block"><span class="rt-cap">BET</span>${seg('stat', RT_SEG_STATS, r.stat, 'rt-seg-stat')}${seg('side', [['over', '▲ OVER'], ['under', '▼ UNDER']], r.side, 'rt-seg-side')}</div>
       <div class="rt-block rt-block-conds"><span class="rt-cap">WHEN</span><div class="rt-slots">${[0, 1, 2].map(cond).join('')}</div></div>
       <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>CONF ≥</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
-      <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>▶ RUN TEST</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>
+      <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>▶ RUN TEST</button><button type="button" class="rt-copy" data-rt-save${_rtLast ? '' : ' disabled'}>★ SAVE</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>
     </div>`;
 }
 function rtReadForm(form: HTMLElement): RtRule {
@@ -46029,9 +46042,10 @@ function rtRing(rule: number, side: number): string {
   // Two arcs from 12 o'clock: the rule (outer, bright) and the side alone (inner, gold); the tick at 6 o'clock is 50%.
   const C1 = 2 * Math.PI * 46, C2 = 2 * Math.PI * 38;
   const a = (p: number, c: number): string => `${(Math.max(0, Math.min(1, p)) * c).toFixed(1)} ${c.toFixed(1)}`;
-  return `<svg class="rt-ring" viewBox="0 0 110 110" aria-hidden="true"><circle class="rt-ring-bg" cx="55" cy="55" r="46"/><circle class="rt-ring-bg in" cx="55" cy="55" r="38"/><circle class="rt-ring-side" cx="55" cy="55" r="38" transform="rotate(-90 55 55)" stroke-dasharray="${a(side, C2)}"/><circle class="rt-ring-rule" cx="55" cy="55" r="46" transform="rotate(-90 55 55)" stroke-dasharray="${a(rule, C1)}"/><line class="rt-ring-tick" x1="55" y1="101" x2="55" y2="109"/></svg>`;
+  return `<svg class="rt-ring" viewBox="0 0 110 110" aria-hidden="true"><circle class="rt-ring-bg" cx="55" cy="55" r="46"/><circle class="rt-ring-bg in" cx="55" cy="55" r="38"/><circle class="rt-ring-side" cx="55" cy="55" r="38" transform="rotate(-90 55 55)" stroke-dasharray="0 ${C2.toFixed(1)}" data-dash="${a(side, C2)}"/><circle class="rt-ring-rule" cx="55" cy="55" r="46" transform="rotate(-90 55 55)" stroke-dasharray="0 ${C1.toFixed(1)}" data-dash="${a(rule, C1)}"/><line class="rt-ring-tick" x1="55" y1="101" x2="55" y2="109"/></svg>`;
 }
-function rtResultHtml(r: RtRule, x: RtResult): string {
+const pb0 = (x: RtResult): number => { const k = x.base.hit + x.base.miss; return k ? x.base.hit / k : 0.5; };
+function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = []): string {
   const n = x.hit + x.miss, bn = x.base.hit + x.base.miss;
   const pr = n ? x.hit / n : 0, pb = bn ? x.base.hit / bn : 0;
   const pctS = (p: number, k: number): string => (k ? `${Math.round(p * 100)}` : '—');
@@ -46046,7 +46060,7 @@ function rtResultHtml(r: RtRule, x: RtResult): string {
   const gapTxt = n && bn ? `${x.gap > 0 ? '+' : x.gap < 0 ? '−' : '±'}${Math.abs(x.gap).toFixed(1)}` : '—';
   const head = `<div class="rt-rule">${sideTok}${tokens.length ? `<i class="rt-join">when</i>${tokens.join('<i class="rt-join">and</i>')}` : '<i class="rt-join">every prop</i>'}</div>
     <div class="rt-readout">
-      <div class="rt-gauge">${rtRing(pr, pb)}<div class="rt-gauge-c"><b>${pctS(pr, n)}<small>%</small></b><span>THE RULE</span></div></div>
+      <div class="rt-gauge">${rtRing(pr, pb)}<div class="rt-gauge-c"><b><span data-count="${n ? Math.round(pr * 100) : ''}">${pctS(pr, n)}</span><small>%</small></b><span>THE RULE</span></div></div>
       <div class="rt-stats">
         <div class="rt-stat rule" title="Settled ${RT_LABEL[r.stat]} props that met every condition, graded on the ${r.side.toUpperCase()} at their line."><span>RULE</span><b>${x.hit}<i>–</i>${x.miss}</b><em>${x.push ? `${x.push} push${x.push === 1 ? '' : 'es'} · ` : ''}${x.cards} card${x.cards === 1 ? '' : 's'}</em></div>
         <div class="rt-stat side" title="Every settled ${RT_LABEL[r.stat]} prop on the ${r.side.toUpperCase()}, no conditions: what the rule has to beat."><span>SIDE ALONE</span><b>${pctS(pb, bn)}<small>%</small></b><em>${x.base.hit}–${x.base.miss}</em></div>
@@ -46054,20 +46068,52 @@ function rtResultHtml(r: RtRule, x: RtResult): string {
       </div>
       <div class="rt-verdicts"><span class="rt-v rt-vm ${sv[1]}" title="${tpEsc(sv[2])}">${sv[0]}</span><span class="rt-v rt-vs ${x.verdict}" title="${tpEsc(RT_VERDICT[x.verdict][1])}">${RT_VERDICT[x.verdict][0]}</span></div>
     </div>`;
-  if (!x.plays.length) return `${head}<p class="rt-empty">No settled prop matched every condition.</p>`;
+  // 654b: how the rule narrows the side, step by step.
+  const stepLabel = (k: string): string => {
+    if (k === 'side') return `${r.side === 'over' ? '▲' : '▼'} every ${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side}`;
+    if (k.startsWith('cond')) { const c = r.conds[Number(k.slice(4))]; return c ? `${fields.get(c.field) || c.field} ${c.op === '>=' ? '≥' : '≤'} ${c.value}` : k; }
+    if (k === 'model') return `model ${r.model === 'same' ? 'with it' : r.model === 'against' ? 'against it' : 'no lean'}`;
+    return `conf ≥ ${r.minConf}`;
+  };
+  const sideN = steps[0] ? steps[0].hit + steps[0].miss : 0, sideP = sideN ? steps[0].hit / sideN : 0;
+  const funnel = steps.length > 1 ? `<div class="rt-funnel"><div class="rt-cap">HOW IT NARROWS <i>plays left after each step, and how often they hit</i></div>${steps.map((st, i) => {
+    const k = st.hit + st.miss, p = k ? st.hit / k : 0, d = Math.round((p - sideP) * 100);
+    const tone = i === 0 ? 'base' : !k ? 'none' : d >= 3 ? 'up' : d <= -3 ? 'down' : 'flat';
+    return `<div class="rt-step ${tone}"><span class="rt-step-i">${i === 0 ? '◆' : String(i).padStart(2, '0')}</span><span class="rt-step-l">${tpEsc(stepLabel(st.key))}</span><span class="rt-step-bar"><i style="--f:${sideN ? (k / sideN).toFixed(3) : 0}"></i></span><span class="rt-step-n">${k}</span><span class="rt-step-p">${k ? Math.round(p * 100) : '—'}%${i ? `<em>${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}</em>` : ''}</span></div>`;
+  }).join('')}</div>` : '';
+  if (!x.plays.length) return `${head}${funnel}<p class="rt-empty">No settled prop matched every condition.</p>`;
+  // 654b: the running record, card by card, against the side alone and 50%.
+  const asc = x.byCard.slice().reverse();
+  let ch = 0, cm = 0;
+  const pts = asc.map(c => { ch += c.hit; cm += c.miss; return ch + cm ? ch / (ch + cm) : 0.5; });
+  const W = 600, H = 120, pl = 6, pr2 = 46, pt = 10, pbt = 12;
+  const xs = (i: number): number => pts.length === 1 ? pl + (W - pl - pr2) / 2 : pl + (i / (pts.length - 1)) * (W - pl - pr2);
+  const lo = Math.max(0, Math.min(0.3, ...pts, pb0(x)) - 0.05), hi = Math.min(1, Math.max(0.7, ...pts, pb0(x)) + 0.05);
+  const ys = (v: number): number => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pbt);
+  const path = pts.map((v, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
+  const area = `${path} L${xs(pts.length - 1).toFixed(1)},${(H - pbt).toFixed(1)} L${xs(0).toFixed(1)},${(H - pbt).toFixed(1)} Z`;
+  const last = pts[pts.length - 1];
+  const trend = pts.length >= 2 ? `<div class="rt-trend"><div class="rt-cap">RUNNING RECORD <i>the rule's hit rate as each card was added</i></div><svg viewBox="0 0 ${W} ${H}" class="rt-trend-svg" role="img" aria-label="Running hit rate by card"><defs><linearGradient id="rtTrendFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2cd4d0" stop-opacity=".35"/><stop offset="1" stop-color="#2cd4d0" stop-opacity="0"/></linearGradient></defs>
+      <line class="rt-tr-50" x1="${pl}" x2="${W - pr2}" y1="${ys(0.5).toFixed(1)}" y2="${ys(0.5).toFixed(1)}"/><text class="rt-tr-lab" x="${W - pr2 + 4}" y="${(ys(0.5) + 3).toFixed(1)}">50%</text>
+      <line class="rt-tr-side" x1="${pl}" x2="${W - pr2}" y1="${ys(pb0(x)).toFixed(1)}" y2="${ys(pb0(x)).toFixed(1)}"/><text class="rt-tr-lab side" x="${W - pr2 + 4}" y="${(ys(pb0(x)) + (Math.abs(ys(pb0(x)) - ys(0.5)) < 10 ? 12 : 3)).toFixed(1)}">side</text>
+      <path class="rt-tr-area" d="${area}" fill="url(#rtTrendFill)"/><path class="rt-tr-line" d="${path}"/>
+      ${pts.map((v, i) => `<circle class="rt-tr-dot" cx="${xs(i).toFixed(1)}" cy="${ys(v).toFixed(1)}" r="${i === pts.length - 1 ? 4 : 2.2}"><title>${tpEsc(asc[i].event)} (${asc[i].date}): ${Math.round(v * 100)}% so far</title></circle>`).join('')}
+      <text class="rt-tr-end" text-anchor="end" x="${(xs(pts.length - 1) - 8).toFixed(1)}" y="${(ys(last) + (ys(last) - pt < 16 ? 16 : -9)).toFixed(1)}">${Math.round(last * 100)}%</text></svg></div>` : '';
   const cards = x.byCard.slice(0, 24).reverse();
   const strip = `<div class="rt-strip-wrap"><div class="rt-cap">CARD BY CARD <i>oldest → newest</i></div><div class="rt-strip">${cards.map(c => {
     const k = c.hit + c.miss, p = k ? c.hit / k : 0;
     const tone = k < 2 ? 'thin' : p >= 0.55 ? 'up' : p <= 0.45 ? 'down' : 'mid';
     return `<span class="rt-bar ${tone}" style="--h:${Math.max(8, Math.round(p * 100))}%" title="${tpEsc(c.event)} (${c.date}): ${c.hit}–${c.miss}"><i></i><em>${c.hit}–${c.miss}</em></span>`;
   }).join('')}</div>${x.byCard.length > 24 ? `<div class="rt-foot">Newest 24 of ${x.byCard.length} cards.</div>` : ''}</div>`;
-  const rows = x.plays.slice(0, 30).map(p => {
+  const rows = x.plays.slice(0, 60).map(p => {
     const m = p.o.result - p.o.line, signed = r.side === 'over' ? m : -m;
     const rel = Math.max(-1, Math.min(1, signed / Math.max(1, Math.abs(p.o.line) * 0.5)));
     const res = p.res === 'hit' ? 'HIT' : p.res === 'miss' ? 'MISS' : 'PUSH';
     return `<div class="rt-play ${p.res}"><span class="rt-d">${tpEsc(p.o.date.slice(5))}</span><span class="rt-who">${tpEsc(prettyName(p.o.fighter))}<i>vs ${tpEsc(prettyName(p.o.opp).split(' ').slice(-1)[0] || '')}</i></span><span class="rt-ln">${p.o.line}<i>→</i>${Math.round(p.o.result * 10) / 10}</span><span class="rt-mg" title="How far it landed from the line, toward the ${r.side.toUpperCase()}"><i style="--f:${Math.abs(rel * 0.5).toFixed(3)}" class="${signed >= 0 ? 'pos' : 'neg'}"></i><b>${signed >= 0 ? '+' : '−'}${Math.abs(Math.round(signed * 10) / 10)}</b></span><span class="rt-res">${res}</span></div>`;
   }).join('');
-  return `${head}${strip}<div class="rt-cap rt-plays-cap">PLAYS <i>newest first</i></div><div class="rt-plays">${rows}</div>${x.plays.length > 30 ? `<div class="rt-foot">Newest 30 of ${x.plays.length} plays.</div>` : ''}`;
+  const hits = x.plays.filter(p => p.res === 'hit').length, misses = x.plays.filter(p => p.res === 'miss').length;
+  const filt = `<div class="rt-plays-head"><span class="rt-cap">PLAYS <i>newest first</i></span><div class="rt-seg rt-seg-f" data-rt-filter role="radiogroup"><button type="button" class="rt-opt on" data-f="all">ALL ${x.plays.length}</button><button type="button" class="rt-opt" data-f="hit">HITS ${hits}</button><button type="button" class="rt-opt" data-f="miss">MISSES ${misses}</button></div></div>`;
+  return `${head}${funnel}${trend}${strip}${filt}<div class="rt-plays" data-f="all">${rows}</div>${x.plays.length > 60 ? `<div class="rt-foot">Newest 60 of ${x.plays.length} plays.</div>` : ''}`;
 }
 async function rtRun(): Promise<void> {
   const form = document.getElementById('ruleTestForm');
@@ -46078,10 +46124,36 @@ async function rtRun(): Promise<void> {
   let obs: RtObs[];
   try { obs = await rtObs(); } catch { body.classList.remove('rt-scanning'); body.innerHTML = '<p class="rt-empty">The archive didn’t load.</p>'; return; }
   const res = runRule(obs, rule);
+  const steps = ruleFunnel(obs, rule);
   _rtLast = { rule, res };
-  body.innerHTML = rtResultHtml(rule, res);
-  requestAnimationFrame(() => body.classList.remove('rt-scanning'));
+  body.innerHTML = rtResultHtml(rule, res, steps);
+  // 654b: each set slot shows what's left after it.
+  let k = 0;
+  form.querySelectorAll<HTMLElement>('[data-rt-cond]').forEach(row => {
+    const badge = row.querySelector<HTMLElement>('[data-rt-slot-n]');
+    const field = row.querySelector<HTMLSelectElement>('[data-rt="field"]')?.value || '';
+    const raw = (row.querySelector<HTMLInputElement>('[data-rt="value"]')?.value || '').trim();
+    if (!badge) return;
+    if (!field || raw === '' || !Number.isFinite(Number(raw))) { badge.textContent = ''; return; }
+    const st = steps[1 + k++];
+    const n = st ? st.hit + st.miss : 0;
+    badge.innerHTML = st ? `<b>${n}</b> left${n ? ` · ${Math.round((st.hit / n) * 100)}%` : ''}` : '';
+  });
+  // 654b: the ring draws in and the big number counts up (skipped when motion is reduced).
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  requestAnimationFrame(() => {
+    body.classList.remove('rt-scanning');
+    body.querySelectorAll<SVGCircleElement>('circle[data-dash]').forEach(c => c.setAttribute('stroke-dasharray', c.getAttribute('data-dash') || ''));
+    const num = body.querySelector<HTMLElement>('[data-count]');
+    const to = Number(num?.dataset['count']);
+    if (num && Number.isFinite(to) && num.dataset['count'] !== '' && !still) {
+      const t0 = performance.now();
+      const tick = (t: number): void => { const f = Math.min(1, (t - t0) / 600); num.textContent = String(Math.round(to * (1 - Math.pow(1 - f, 3)))); if (f < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }
+  });
   form.querySelector<HTMLButtonElement>('[data-rt-copy]')?.removeAttribute('disabled');
+  form.querySelector<HTMLButtonElement>('[data-rt-save]')?.removeAttribute('disabled');
   const sub = document.getElementById('ruleTestSub');
   if (sub) sub.innerHTML = `<span class="rt-pill"><b>${new Set(obs.map(o => o.card)).size}</b> settled cards</span><span class="rt-pill"><b>${obs.length.toLocaleString()}</b> props</span>`;
 }
@@ -46114,6 +46186,23 @@ function bindRuleTester(): void {
       return;
     }
     if (t.closest('[data-rt-run]')) { void rtRun(); return; }
+    // 654b: saved rules.
+    const un = t.closest<HTMLElement>('[data-rt-unsave]');
+    if (un) { const list = rtSavedList(); list.splice(Number(un.dataset['rtUnsave']), 1); rtSavedWrite(list); const row = document.getElementById('rtSavedRow'); if (row) row.innerHTML = rtSavedHtml(); return; }
+    const sv = t.closest<HTMLElement>('[data-rt-saved]');
+    if (sv) { const x = rtSavedList()[Number(sv.dataset['rtSaved'])]; if (x) { form.innerHTML = rtFormHtml(x.rule); void rtRun(); } return; }
+    const save = t.closest<HTMLButtonElement>('[data-rt-save]');
+    if (save && _rtLast) {
+      const { rule, res } = _rtLast;
+      const text = ruleText(rule);
+      const n = res.hit + res.miss;
+      const list = rtSavedList().filter(x => x.text !== text);
+      list.unshift({ rule, text, rec: `${res.hit}–${res.miss}`, pct: n ? Math.round((res.hit / n) * 100) : null, at: Date.now() });
+      rtSavedWrite(list);
+      const row = document.getElementById('rtSavedRow'); if (row) row.innerHTML = rtSavedHtml();
+      save.textContent = '★ SAVED'; setTimeout(() => { save.textContent = '★ SAVE'; }, 1400);
+      return;
+    }
     const cp = t.closest<HTMLButtonElement>('[data-rt-copy]');
     if (cp && _rtLast) {
       const { rule, res } = _rtLast;
@@ -46128,6 +46217,14 @@ function bindRuleTester(): void {
     runSoon();
   });
   form?.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void rtRun(); } });
+  // 654b: ALL / HITS / MISSES on the plays.
+  document.getElementById('ruleTestBody')?.addEventListener('click', (e) => {
+    const o = (e.target as HTMLElement).closest<HTMLElement>('[data-rt-filter] .rt-opt');
+    if (!o) return;
+    o.parentElement?.querySelectorAll('.rt-opt').forEach(b => b.classList.toggle('on', b === o));
+    const list = document.querySelector<HTMLElement>('#ruleTestBody .rt-plays');
+    if (list) list.dataset['f'] = o.dataset['f'] || 'all';
+  });
 }
 
 async function loadBrain(): Promise<void> {
