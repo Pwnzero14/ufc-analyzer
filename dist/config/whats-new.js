@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '649', date: '2026-10-31', title: 'Promotion Board (model v76)',
+        text: 'A new Archive section lists every source that could move the leans, with the record that decides it: each ⚑ Challenger (counted where it differs from the live lean), the 🎙 breakdown leans two or more analysts agree on, and the 🔎 scout reads already in the model. Once a source has 40 graded calls at 58% or better it shows READY and a PROMOTE button. Promoted, it adds 3 confidence when it calls the lean\'s side and takes 4 when it calls the other, with a reason on the lean, and never flips a lean. TAKE OUT undoes it, and the scout reads can be switched off the same way. Nothing moves until you promote it, and each lean snapshot records what was promoted so the Archive can compare.',
+        where: 'Archive › Promotion Board (next to Challengers)',
+        open: '[data-view="archive"]',
+    },
+    {
         id: '648', date: '2026-10-31', title: '🧪 Rule tester',
         text: 'Test a rule before it goes in the playbook, on every settled card in your archive, straight away. Pick a stat and a side, then add up to three conditions on what was known before the fight (this prop\'s line, how it moved from open to close, his other lines, his opponent\'s lines, the fight\'s FT line), and optionally what the model leaned and how sure it was. You get the rule\'s record, the side\'s record with no conditions (what it has to beat), a verdict once there are 15 plays, the record card by card, and the newest plays. 📋 COPY FOR THE BRAIN puts a one-line result with the numbers on your clipboard, ready for Rules/. Four example rules are one tap away.',
         where: '⋯ More › 🧪 Rule tester',
