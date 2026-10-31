@@ -501,7 +501,7 @@
   const dataOpen = new Set();
   // 570: My Bets opens on the card's exposure and the placed ledger; a section
   // closed there stays closed until the site reloads, like the rest.
-  const BETS_OPEN = new Set(['card-exposure', 'placed-ledger']);
+  const BETS_OPEN = new Set(['bet-check', 'card-exposure', 'placed-ledger']); // 637: Bet Check opens too
   const betsShut = new Set();
   const onBets = () => document.documentElement.dataset.phoneScreen === 'mybets';
   const remember = (id, open) => {
