@@ -65,6 +65,9 @@ export interface FnSlip {
   chance?: number; liveLegs?: number;
   /** 580g: the one leg left, for the hedge helper. */
   last?: { fighter: string; label: string; dir: 'OVER' | 'UNDER'; line: number | null; stat: string };
+  /** 658: the fight number of its next open leg and of its last one (an alive / open
+   *  slip), or of the fight that decided it (a cashed or busted one). */
+  nextNo?: number; lastNo?: number; decidedNo?: number;
 }
 /** 580f: one leg that missed by a hair. */
 export interface FnNear { fighter: string; label: string; dir: 'OVER' | 'UNDER'; line: number; actual: number; by: number; unit: string }
@@ -89,6 +92,24 @@ export interface FightNightState {
   timeline: Array<{ no: number; net: number }>;
   /** 580f: once every fight has a result. */
   recap?: FnRecap;
+}
+
+/** 658: how long ago, in words: "just now", "4m", "3h 50m". */
+export function fnAgo(ms: number): string {
+  const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return h >= 48 ? `${Math.round(h / 24)}d` : r ? `${h}h ${r}m` : `${h}h`;
+}
+
+/** 658: where the night is. 'pre' is card day before the first fight has a result
+ *  or a posted round; 'on' from then until every fight has one; 'over' after. */
+export type FnPhase = 'later' | 'pre' | 'on' | 'over';
+export function fnPhase(st: Pick<FightNightState, 'live' | 'done' | 'fights' | 'bouts' | 'recap'>): FnPhase {
+  if (st.recap || (st.fights > 0 && st.done >= st.fights)) return 'over';
+  if (!st.live) return 'later';
+  return st.done > 0 || st.bouts.some(b => b.onNow) ? 'on' : 'pre';
 }
 
 type PlacedRec = { name?: string; pretty?: string; dir?: string; source?: string; pick?: string; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string; opponent?: string | null; stake?: number; payout?: number; returned?: number; outcome?: 'hit' | 'miss'; actual?: number | null };
@@ -375,9 +396,10 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
   const book = (b: string | null, label: string): string => (b === 'draftkings_sportsbook' ? 'DK' : (label || b || '').split(' ')[0]);
   for (const [slip, ls] of slipLegs) {
     if (slip.state !== 'cashed' && slip.state !== 'dead') continue;
+    const i = slip.state === 'cashed' ? Math.max(...ls.map(at)) : Math.min(...ls.filter(l => l.outcome === 'miss').map(at));
+    if (i < bouts.length) slip.decidedNo = bouts[i].no;
     const net = back(slip.stake, slip.payout, slip.returned, slip.state === 'cashed');
     if (net == null) continue;
-    const i = slip.state === 'cashed' ? Math.max(...ls.map(at)) : Math.min(...ls.filter(l => l.outcome === 'miss').map(at));
     items.push({ i, net, what: `${slip.n}-leg ${book(slip.book, slip.bookLabel)} slip`.trim() });
   }
   const sur = (n: string): string => n.split(' ').slice(-1)[0];
@@ -449,9 +471,16 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     });
   }
 
-  // Live slips first, then cashed, busted, void; bigger stakes first within each.
+  // 658: each live slip's next open leg's fight and its last one.
+  for (const [slip, ls] of slipLegs) {
+    if (slip.state !== 'alive' && slip.state !== 'open') continue;
+    const nos = ls.filter(l => l.outcome === 'pending' && !l.void).map(l => legBout.get(l)).filter((i): i is number => i != null).map(i => bouts[i].no);
+    if (nos.length) { slip.nextNo = Math.min(...nos); slip.lastNo = Math.max(...nos); }
+  }
+  // Live slips first, then cashed, busted, void. 658: live ones by the fight that
+  // decides their next leg (soonest first), then bigger stakes first.
   const ORDER: Record<FnSlip['state'], number> = { alive: 0, open: 1, cashed: 2, dead: 3, void: 4 };
-  slips.sort((a, b) => ORDER[a.state] - ORDER[b.state] || (b.stake ?? 0) - (a.stake ?? 0));
+  slips.sort((a, b) => ORDER[a.state] - ORDER[b.state] || (a.nextNo ?? 99) - (b.nextNo ?? 99) || (b.stake ?? 0) - (a.stake ?? 0));
 
   return {
     v: 1, at: now, event: card.event, key: card.key, date: card.date, ts: card.ts,

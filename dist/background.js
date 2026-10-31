@@ -470,6 +470,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             .catch(e => sendResponse({ ok: false, error: String(e) }));
         return true;
     }
+    else if (request.type === 'GRADE_LIVE') {
+        // 658: ⚡ GRADE NOW in the Fight night window: UFCStats now, not at the next tick.
+        void (async () => {
+            const restored = await ensureLiveWatch('grade now');
+            await liveReadThenGrade(true);
+            const a = await chrome.alarms.get(LIVE_SETTLE_ALARM);
+            sendResponse({ ok: true, restored, next: a?.scheduledTime ?? null });
+        })().catch(e => sendResponse({ ok: false, error: String(e) }));
+        return true;
+    }
     else if (request.type === 'SCORECARDS_NOW') {
         // 557e: read ufc.com's scorecards for waiting round spread legs right away.
         roundSpreadScorecards(true)
@@ -6233,7 +6243,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
                 chrome.alarms.clear(LIVE_PACE_ALARM);
                 return;
             }
-            void readLiveRounds().finally(() => { void pushFightNight(); });
+            void liveReadThenGrade(); // 658: a fight that just ended grades now
         });
         return;
     }
@@ -6254,7 +6264,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
             }
         });
         void raw; // suppress unused var
-        runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => { void readLiveRounds().finally(() => { void pushFightNight(); }); void roundSpreadScorecards().catch(() => { }); });
+        runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => { void liveReadThenGrade(); void roundSpreadScorecards().catch(() => { }); });
         return;
     }
     if (alarm.name === POST_EVENT_SETTLE_ALARM) {
@@ -6273,11 +6283,16 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // live_rounds_v1 (services/live-pace.ts) for the fight night tracker. Written
 // only when a round changed, so a quiet tick doesn't trigger a phone sync.
 let _liveReadBusy = false;
+const _liveGradeTries = new Map();
+/** 658: true when a fight you hold a leg on just got its result on UFCStats (its
+ *  page went final, or the event page lists it while its legs are ungraded), so
+ *  the caller grades now rather than at the next 5-minute settle. */
 async function readLiveRounds() {
     // 580a: the 2-minute tick and the live settle can land together; one read at a time.
     if (_liveReadBusy)
-        return;
+        return false;
     _liveReadBusy = true;
+    let fresh = false;
     try {
         const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY]);
         try {
@@ -6287,17 +6302,34 @@ async function readLiveRounds() {
         const st = buildFightNight(raw);
         const card = raw.upcoming_ufc_card;
         if (!st?.live || !card?.url || !/ufcstats\.com\/event-details\//i.test(card.url))
-            return;
+            return false;
         const held = st.bouts.filter(b => !b.done && b.legs.some(l => l.outcome === 'pending')).map(b => [fnNormName(b.f1), fnNormName(b.f2)]);
         if (!held.length)
-            return;
+            return false;
         const evHtml = await ufcstatsFetchText(card.url, { signal: AbortSignal.timeout(12000) });
         if (!evHtml)
-            return;
+            return false;
         const prev = raw[LIVE_ROUNDS_KEY];
-        const bouts = prev?.v === 1 && prev.key === st.key ? { ...prev.bouts } : {};
-        let changed = !(prev?.v === 1 && prev.key === st.key);
-        for (const l of eventBoutLinks(evHtml).filter(x => !x.done).slice(-2)) {
+        const same = prev?.v === 1 && prev.key === st.key;
+        const bouts = same ? { ...prev.bouts } : {};
+        let changed = !same;
+        // 658: a bout you hold a leg on that the event page lists with a result while
+        // its legs are still ungraded: grade now. Twice per bout at most, so a leg that
+        // can't grade (no archive row for it) doesn't turn every tick into a settle.
+        const links = eventBoutLinks(evHtml);
+        for (const x of links) {
+            if (!x.done)
+                continue;
+            const [p, q] = x.names.map(fnNormName);
+            if (!held.some(([a, b]) => (a === p && b === q) || (a === q && b === p)))
+                continue;
+            const n = _liveGradeTries.get(x.url) || 0;
+            if (n < 2) {
+                _liveGradeTries.set(x.url, n + 1);
+                fresh = true;
+            }
+        }
+        for (const l of links.filter(x => !x.done).slice(-2)) {
             const [a, b] = l.names.map(fnNormName);
             if (!held.some(([x, y]) => (x === a && y === b) || (x === b && y === a)))
                 continue;
@@ -6310,6 +6342,8 @@ async function readLiveRounds() {
                 bouts[l.url] = lb;
                 changed = true;
             }
+            if (lb.final && !was?.final)
+                fresh = true;
             console.log(`[Live pace] ${l.names.join(' vs ')}: ${lb.rounds[0].length} round(s) posted${lb.final ? ', final' : ''}`);
         }
         if (changed)
@@ -6321,12 +6355,66 @@ async function readLiveRounds() {
     finally {
         _liveReadBusy = false;
     }
+    return fresh;
+}
+// ── GLOW-UP 658 · grade a fight as soon as its result posts ─────────────
+// The live settle grades every 5 minutes; the 2-minute pace tick only read the
+// rounds. Now, when that read sees a new result on UFCStats (a fight just ended),
+// it grades right then, so a fight's legs and slips settle about 2 minutes after
+// the result posts instead of up to 5, and the phone hears it on the same push.
+let _liveGradeAt = 0;
+async function liveReadThenGrade(force = false) {
+    const fresh = await readLiveRounds().catch(() => false);
+    // One extra settle per new result; a burst of ticks (or GRADE NOW taps) can't stack them.
+    if ((fresh || force) && Date.now() - _liveGradeAt > 45000) {
+        _liveGradeAt = Date.now();
+        if (fresh)
+            console.log('[Live pace] a fight has its result on UFCStats; grading now');
+        await runSettle().catch(e => console.error('[UFC Settle] Live grade error:', e));
+        if (force)
+            await readLiveRounds().catch(() => false);
+    }
+    await pushFightNight(force);
+}
+// ── GLOW-UP 658 · the live check comes back after an update ─────────────
+// Every merge reloads the extension (578 / 607), and a reload drops Chrome's
+// alarms. The phone sync's alarm is put back when the service worker starts; the
+// live settle's was only put back by the startup catch-up, which needs archive
+// rows with no result, and a row's stored NaN reads back as null, which it counts
+// as a result. So an update on card day could stop the grading until the next
+// card fetch. This puts the live settle, the 2-minute tick and the post-card pass
+// back whenever the service worker starts and with the 30-second update watch,
+// while the card is in its live window.
+async function ensureLiveWatch(why) {
+    try {
+        const card = (await chrome.storage.local.get(['upcoming_ufc_card'])).upcoming_ufc_card;
+        const eventTs = card?.date ? parseEventDateMs(card.date) : NaN;
+        const now = Date.now();
+        if (!card || !Number.isFinite(eventTs) || now < eventTs || now >= eventTs + LIVE_SETTLE_HOURS * 3600000)
+            return false;
+        let back = false;
+        if (!(await chrome.alarms.get(LIVE_SETTLE_ALARM))) {
+            chrome.alarms.create(LIVE_SETTLE_ALARM, { delayInMinutes: 1, periodInMinutes: 5 });
+            back = true;
+        }
+        if (!(await chrome.alarms.get(LIVE_PACE_ALARM)))
+            chrome.alarms.create(LIVE_PACE_ALARM, { delayInMinutes: 2, periodInMinutes: 2 });
+        const post = eventTs + 28 * 3600000;
+        if (post > now && !(await chrome.alarms.get(POST_EVENT_SETTLE_ALARM)))
+            chrome.alarms.create(POST_EVENT_SETTLE_ALARM, { when: post });
+        if (back)
+            console.log(`[UFC Settle] live grading was off (${why}); back on for "${card.event}"`);
+        return back;
+    }
+    catch {
+        return false;
+    }
 }
 // ── GLOW-UP 556h · fight night tracker summary for the phone ─────────────
 // After each live settle, the same summary the analyzer's 📺 Fight night window
 // shows goes to the phone site (cloud-sync pushLive: only when it changed, or
 // every 10 minutes), so the phone's tracker keeps up without a full download.
-async function pushFightNight() {
+async function pushFightNight(force = false) {
     try {
         const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY, CARD_STARTED_KEY]);
         try {
@@ -6343,7 +6431,7 @@ async function pushFightNight() {
             console.log(`[UFC Lines] "${up.event}" has a graded fight — line refresh stopped`);
         }
         if (state?.live)
-            await pushLive(state);
+            await pushLive(state, force);
         // 612 / 614: the phone hears what changed: slips settled, the fight up next, legs called live.
         if (state)
             await alertPhoneForFightNight(state);
@@ -6515,6 +6603,12 @@ onPhoneMessage(async (msg) => {
     // 556f: ▶ RUN ON LAPTOP tapped in the phone's Card week window.
     if (msg.type === 'RUN_CARD_WEEK') {
         await cardWeekAutoCheck('phone');
+        return;
+    }
+    // 658: ⚡ GRADE NOW in the phone's Fight night window.
+    if (msg.type === 'GRADE_LIVE') {
+        await ensureLiveWatch('phone');
+        await liveReadThenGrade(true);
         return;
     }
     // 584: 📱 Sync now on the phone also reads waiting round spreads' scorecards
@@ -7434,11 +7528,15 @@ async function updateWatch() {
     await reloadExtension('update');
 }
 chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === UPDATE_WATCH_ALARM)
+    if (alarm.name === UPDATE_WATCH_ALARM) {
         void updateWatch().catch(e => console.warn('[Update] watch failed:', e));
+        void ensureLiveWatch('watch');
+    }
     else if (alarm.name === UPDATE_RELOAD_ALARM)
         void reloadExtension('phone');
 });
+// 658: a reload (an update) drops the live grading's alarms; put them back now.
+void ensureLiveWatch('start');
 chrome.alarms.get(UPDATE_WATCH_ALARM).then((a) => {
     // 607: also replaces the 2-minute alarm an older version left behind.
     if (!a || a.periodInMinutes !== UPDATE_WATCH_MIN)

@@ -41,7 +41,8 @@ const PULL_EVERY_MIN = 2;
 const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1', 'breakdown_links_v1']);
 // 614: phone_alert_prefs_v1, the phone alerts sheet's Fight night live switch.
 const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1', 'phone_alert_prefs_v1']);
-const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD']);
+// 658: GRADE_LIVE, the Fight night window's ⚡ GRADE NOW.
+const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD', 'GRADE_LIVE']);
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
@@ -270,7 +271,7 @@ async function pushOnce() {
     }
 }
 /** 556h: the fight night tracker's summary for the phone (one small KV value). */
-export async function pushLive(state) {
+export async function pushLive(state, force = false) {
     const cfg = await loadConfig();
     if (!cfg)
         return;
@@ -280,7 +281,8 @@ export async function pushLive(state) {
         h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
     const sig = `${text.length}:${h}`;
     const { liveSig, liveTs = 0 } = await getState();
-    if (sig === liveSig && Date.now() - liveTs < LIVE_BEAT_MIN * 60000)
+    // 658: GRADE NOW sends even when nothing changed, so the phone sees the fresh check.
+    if (!force && sig === liveSig && Date.now() - liveTs < LIVE_BEAT_MIN * 60000)
         return;
     try {
         const r = await fetch(`${cfg.url}/api/live`, {
