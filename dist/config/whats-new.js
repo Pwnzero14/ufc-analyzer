@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '651', date: '2026-10-31', title: 'Rule Miner: rules found for you, tested on cards they never saw',
+        text: 'The 🧪 Rule tester tests the rules you think of; the Rule Miner looks for them. Once a day your laptop searches every settled card for FP, SS and TD rules with one or two conditions (the tester\'s fields, or the model leaning the other way). A rule has to win on the older cards (40+ plays, 55%+, 6 points over just betting the side) and then win again on the newest quarter of the cards, which the search never saw. The best that hold up become Challengers (up to 6): they log live calls from the next card and have to earn a PROMOTE on the Promotion Board like any other. DROP stops one for good, and RUN NOW mines again.',
+        where: 'Archive › Rule Miner (next to the Promotion Board)',
+        open: '[data-view="archive"]',
+    },
+    {
         id: '650', date: '2026-10-31', title: 'New Challenger: blind spots → the other side',
         text: 'The 🎯 chip shows where the model keeps missing on a fighter, like 🎯 MODEL 0–4 FT. A new Challenger turns that into calls: when the model leans on an FP, SS or TD where it has hit 35% or less on that fighter over 4 or more leans, it calls the other side. Like every Challenger it only logs and grades its calls (Archive › Challengers); it moves nothing unless it earns a PROMOTE on the Promotion Board.',
         where: 'Archive › Challengers · Promotion Board',
