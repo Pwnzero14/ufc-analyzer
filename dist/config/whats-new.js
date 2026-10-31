@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '660', date: '2026-10-31', title: 'Reason Scorecard: which reasons actually work',
+        text: 'Every lean comes with reasons ("Hit rate: 5/6 fights cleared this line", "Opponent line defense", "KO/TKO stoppage vulnerability"), but nothing tracked whether they call anything. From now on the laptop keeps each lean\'s reasons for every card (frozen at the first bell) and grades them once the card settles: a reason that pushed toward the over is right when the result went over its line, and it has to beat simply betting that side on the same props. A new Archive section lists the reasons that add an edge, the ones that point the wrong way, and the ones that add nothing; the same reason with different numbers counts as one. Once a reason has a verdict, its record shows as a small badge on that reason line in a fighter\'s details (✓ 62% · 48). It starts collecting now, so the first verdicts come after two or three settled cards. Display only for now: a reason that keeps losing is a candidate to turn down in the model later.',
+        where: 'Archive › Reason Scorecard · fighter DETAILS reason lines',
+        open: '[data-view="archive"]',
+    },
+    {
         id: '659', date: '2026-10-31', title: '🧪 Rule tester and Miner: fighter facts',
         text: 'Rules could only look at lines before. Now a condition can also be a fact about the fighter or his opponent coming into the fight: days since his last fight, his UFC fights, his streak, whether he won or was KO\'d last time, whether his last fight ended early, his average fight length, how often his fights end early, strikes landed and absorbed per minute, takedowns per 15 minutes, plus the matchup (UFC experience gap, opposite stances). Each one is worked out from his fights before that card only, so a test on a past card never sees what came next. Yes/no facts pick YES or NO instead of a number. The Rule Miner searches them too, so it can turn up rules like "SS under after a KO loss"; anything it finds still has to hold up on the newest cards and earn its place as a Challenger.',
         where: '⋯ More › 🧪 Rule tester (WHEN: Him / His opponent / Matchup) · Archive › Rule Miner',
