@@ -9,6 +9,7 @@ import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL,
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup, tapeLeanRead, tapeStandRatio } from './services/tape-index.js';
 import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
+import { RECAP_KEY } from './services/card-recap.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
@@ -23628,6 +23629,15 @@ function betCheckSignals(leg) {
         out.push({ src: 'news', tone: 'warn', label: '⚠ NEWS', tip: 'Recent injury or withdrawal news on him. Check the headlines.' });
     return out;
 }
+function recapNoteHtml(meta) {
+    const m = meta;
+    if (!m || !m.file || !m.at || Date.now() - m.at > 4 * 86400000)
+        return '';
+    const wl = (x) => (x && x[0] + x[1] ? `${x[0]}–${x[1]}` : '');
+    const bits = [['board', m.board], ['model', m.model], ['scout', m.scout], ['breakdowns', m.bd], ['your legs', m.bets]].map(([k, v]) => (wl(v) ? `${k} ${wl(v)}` : '')).filter(Boolean).join(' · ');
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    return `<p class="recap-note">📝 <b>${esc(m.event || 'Last card')}</b> recap is in <code>${esc(m.file)}</code>${bits ? ` (${esc(bits)})` : ''}${m.settled != null && m.fighters ? `, ${m.settled} of ${m.fighters} fighters settled` : ''}. Tell Claude <b>grade the card</b> to turn it into the brain's card note and lessons.${fnIsPhone() ? '' : ' <button type="button" class="recap-run" data-recap-run>↻ write it again</button>'}</p>`;
+}
 function betCheckSection(result, resolve, eventDedupeKey) {
     const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
     const placedAll = placedRaw && typeof placedRaw === 'object' && !Array.isArray(placedRaw) ? placedRaw : {};
@@ -23675,7 +23685,7 @@ function betCheckSection(result, resolve, eventDedupeKey) {
     }
     const pick = [...byEvent.entries()].sort((a, b) => b[1].at - a[1].at)[0];
     if (!pick)
-        return { html: '<div class="inline-empty-msg" style="font-size:10px">No open legs right now. Once you place bets for a card, this lists each leg with what the model, the scout reads, the breakdowns, the checks and the lines say about it now.</div>', summary: 'no open legs' };
+        return { html: `${recapNoteHtml(result[RECAP_KEY])}<div class="inline-empty-msg" style="font-size:10px">No open legs right now. Once you place bets for a card, this lists each leg with what the model, the scout reads, the breakdowns, the checks and the lines say about it now.</div>`, summary: 'no open legs' };
     const [evKey, acc] = pick;
     const wk = cardWeekKey(evKey);
     const snaps = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
@@ -23988,7 +23998,7 @@ async function renderArchivePanel(container) {
     const memoRows = _archiveMemoOn ? _archiveRowsMemo : null;
     const memoGen = _archiveRowsGen;
     const [result, linesPayload, predsEarly] = await Promise.all([
-        storageGet([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY]),
+        storageGet([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY]),
         storageGet(STORAGE_LINE_KEYS),
         PropLinePredictorService.getPredictions().catch(() => []),
     ]);
@@ -46669,13 +46679,15 @@ let _bdLeansLocked = null;
 let _scStore = {};
 let _scLeans = [];
 let _scLocked = null;
+// 639 — the last card's recap file (written by the background).
+let _recapMeta = null;
 const bdEsc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const bdSurname = (n) => prettyName(String(n || '')).trim().split(/\s+/).slice(-1)[0] || '';
 const bdDoc = () => (_bdCard ? _bdNotes[_bdCard.key] || null : null);
 async function loadBreakdowns() {
     let raw = {};
     try {
-        raw = await storageGet([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, BD_LEANS_KEY, SC_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
+        raw = await storageGet([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, BD_LEANS_KEY, SC_LEANS_KEY, RECAP_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
     }
     catch {
         return false;
@@ -46691,7 +46703,8 @@ async function loadBreakdowns() {
     const scStore = (raw[SC_LEANS_KEY] && typeof raw[SC_LEANS_KEY] === 'object' ? raw[SC_LEANS_KEY] : {});
     const scLocked = card ? scStore[card.key] : undefined;
     const scLeans = scLocked?.lockedAt ? scLocked.leans : scoutLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
-    const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], leans, Object.keys(leanStore).length, scLeans, Object.keys(scStore).length]);
+    const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], leans, Object.keys(leanStore).length, scLeans, Object.keys(scStore).length, raw[RECAP_KEY]?.at]);
+    _recapMeta = raw[RECAP_KEY] ?? null; // 639
     if (sig === _bdSig)
         return false;
     const notesChanged = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), leans]) !== JSON.stringify([_bdCard?.key, Object.values(_bdNotes).map(n => n.at), _bdLeans]);
@@ -46950,7 +46963,7 @@ function paintBreakdowns() {
     const srcNames = Object.fromEntries((doc?.sources || []).map(s => [s.id, s.name]));
     const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames, scoutSourceName(doc))).join('') : '';
     const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.${doc.fights.some(f => Array.isArray(f.scout) && f.scout.length) ? ` The 🔎 reads are from ${bdEsc(scoutSourceName(doc))}${doc.scoutSource?.asOf ? ` (as of ${bdEsc(doc.scoutSource.asOf)})` : ''}, and those do move the model: +${SCOUT_AGREE_CONF} confidence on a lean that agrees, −${SCOUT_AGAINST_CONF} on one that doesn't.` : ''}</p>` : '';
-    body.innerHTML = `${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${_scLeans.length || Object.keys(_scStore).length ? scoutLeansHtml() : ''}${made}${fights}`;
+    body.innerHTML = `${recapNoteHtml(_recapMeta)}${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${_scLeans.length || Object.keys(_scStore).length ? scoutLeansHtml() : ''}${made}${fights}`;
     // The fight a chip opened stays marked while the window is open; it scrolls into view once.
     if (_bdFocus) {
         const key = fnNormName(_bdFocus);
@@ -47059,6 +47072,16 @@ function bindBreakdowns() {
                 msg.textContent = text;
         }
     });
+    // 639: ↻ write the last card's recap again (laptop).
+    document.addEventListener('click', (e) => {
+        const b = e.target?.closest('[data-recap-run]');
+        if (!b)
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        b.textContent = 'Writing…';
+        void runtimeSendMessage({ type: 'RECAP_RUN' });
+    }, true);
     // A 🎙 chip on a fighter card or a Best Picks row opens his fight's notes.
     document.addEventListener('click', (e) => {
         const el = e.target?.closest('[data-bd-open]');

@@ -34,6 +34,7 @@ import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog,
 import type { StartSeen, StartSource, CardStart, CardStarted } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
 import type { CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
+import { RECAP_KEY, RECAP_DIR, buildRecap, recapSig, recapMarkdown, recapFileBase } from './services/card-recap.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, lwCardFrom, buildObservations, stepLineWatch, describeLineWatchEvent } from './services/line-watch.js';
 
@@ -263,6 +264,12 @@ async function initializeBetrLines() {
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log(`[UFC BG] Message received from ${sender.url?.substring(0, 80) || 'unknown'}: type=${request.type}`);
   
+  // 639 — write the last card's recap now (the Breakdowns window's ↻ link).
+  if (request.type === 'RECAP_RUN') {
+    void recapPass(true);
+    sendResponse({ ok: true });
+    return;
+  }
   // 630 — the TAPE window asks for the card's tape now (at most every 20 minutes).
   if (request.type === 'TAPE_RUN') {
     void refreshTapeIndex('window', true);
@@ -6541,6 +6548,7 @@ async function runBreakdowns(why: string): Promise<void> {
     // One at a time, a few per pass: each holds a tab open for up to a few minutes.
     for (const d of due.slice(0, 4)) await bdCapture(d.card, d.link, card);
     await bdLeansPass(); // 616
+    await recapPass(); // 639
     bdPhoneSoon(); // 616: a no-op unless something changed since the last send
   } catch (e) {
     console.warn('[Breakdowns] pass failed:', e);
@@ -6588,6 +6596,50 @@ async function bdLeansPass(): Promise<void> {
     await chrome.storage.local.set({ ...(wrote && store ? { [BD_LEANS_KEY]: store } : {}), ...(swrote && sstore ? { [SC_LEANS_KEY]: sstore } : {}) });
     notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
     bdPhoneSoon();
+  }
+}
+
+// ── GLOW-UP 639 · Card recap ────────────────────────────────────────────────
+// Once the card is over (the morning after, when card-week calls it finished) and
+// results have settled, write breakdowns/recap/<date>-<card>.md and .json beside
+// the project: every lean graded by source and the biggest misses with what was
+// said about them (services/card-recap.ts). Rewritten only when a result lands;
+// checked every 30 minutes for three days. "Grade the card" (the grade-card skill)
+// turns it into the brain's card note and lessons.
+let _recapAt = 0;
+async function recapPass(force = false): Promise<void> {
+  if (!force && Date.now() - _recapAt < 30 * 60_000) return;
+  _recapAt = Date.now();
+  try {
+    const raw = await chrome.storage.local.get(['upcoming_ufc_card', 'last_completed_ufc_card', RECAP_KEY]);
+    const { finished } = pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
+    if (!finished || Date.now() - finished.ts > 3 * 86_400_000) return;
+    const prev = raw[RECAP_KEY] as { key?: string; sig?: string } | undefined;
+    const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', 'best_picks_placed_v1', 'parlay_placed_v1']);
+    const date = new Date(finished.ts).toISOString().slice(0, 10);
+    const recap = buildRecap({
+      card: { event: finished.event, key: finished.key, date, ts: finished.ts, roster: finished.roster },
+      archive: big['prop_archive_v1'], keyOf: cardWeekKey,
+      boardSnaps: big['best_picks_snapshots_v1'], leanSnaps: big['ai_lean_snapshots_v1'],
+      scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'],
+      placed: big['best_picks_placed_v1'], slips: big['parlay_placed_v1'],
+    });
+    if (!recap) return;
+    const sig = recapSig(recap);
+    if (!force && prev?.key === finished.key && prev.sig === sig) return;
+    const base = `${date}-${recapFileBase(finished.key)}`;
+    await bdSaveFile(`${RECAP_DIR}/${base}.md`, recapMarkdown(recap), 'text/markdown');
+    await bdSaveFile(`${RECAP_DIR}/${base}.json`, JSON.stringify(recap, null, 1), 'application/json');
+    await chrome.storage.local.set({ [RECAP_KEY]: {
+      key: finished.key, event: finished.event, date, sig, at: Date.now(), file: `breakdowns/recap/${base}.md`,
+      settled: recap.settled, fighters: recap.fighters,
+      board: [recap.board.hit, recap.board.miss], model: [recap.model.hit, recap.model.miss],
+      scout: [recap.scout.hit, recap.scout.miss], bd: [recap.bd.hit, recap.bd.miss], bets: [recap.bets.hit, recap.bets.miss],
+    } });
+    console.log(`[Recap] ${finished.event}: wrote breakdowns/recap/${base}.md (${recap.settled}/${recap.fighters} settled)`);
+    notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+  } catch (e) {
+    console.warn('[Recap] failed:', e);
   }
 }
 

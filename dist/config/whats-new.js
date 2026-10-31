@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '639', date: '2026-10-31', title: 'Card recap for the brain',
+        text: 'The morning after a card, once results have settled, the laptop writes one recap beside the project: breakdowns/recap/<date>-<card>.md (and a .json copy). It grades every lean by where it came from: the Best Picks board as last saved, every stat lean the model had, the 🔎 scout reads (split by whether each backed or went against the model), the 🎙 breakdown leans, each ⚑ Challenger on the card (and how it did where the live lean disagreed), and your own legs with what you staked and got back. Then the biggest board misses, surest first, each with the model\'s note and what the scout reads, breakdowns and checks said about it. It\'s rewritten as more results land, for three days. Tell Claude "grade the card" and it turns the recap into the brain\'s card note and dated lessons. The 🎙 Breakdowns window and an empty Bet Check say where the file is, with ↻ to write it again.',
+        where: 'Project folder › breakdowns/recap · 🎙 Breakdowns · My Bets',
+    },
+    {
         id: '638', date: '2026-10-31', title: 'Scout record: did the scouting help?',
         text: 'The 🔎 scout reads now keep a record. Like the 🎙 breakdown leans, they lock at the line each is graded at when the line refresh stops before the first fight, with the model\'s read of the same prop, and grade from the results after the card. The 🎙 Breakdowns window has a 🔎 SCOUT READS list: each read, its line and book, what it did to the model (backed its side, +4, or went against it, −5, with the model\'s confidence without and with it) and the result. Above it, the record across cards split those same ways: when a read backed the model, how that shared side did; when it went against the model, how the read\'s side did (over 50% means taking confidence off was right); and reads that met no model lean. The 🔎 marks on Best Picks and the fighter cards now say the record too.',
         where: '🎙 Breakdowns › 🔎 SCOUT READS · 🔎 marks',
