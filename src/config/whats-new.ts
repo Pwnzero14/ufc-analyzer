@@ -27,7 +27,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     open: '[data-view="archive"]',
   },
   {
-    id: '635', date: '2026-10-31', title: '🎞 Tape index matches FightingStats',
+    id: '635b', date: '2026-10-31', title: '🎞 Tape index matches FightingStats',
     text: 'The Tape index now matches fightingstats.com: the event title with its date and venue up top and the EVENT box on the right; the controls on two rows; the site\'s FILTER list (UFC stats only, Taken down, Landed a takedown, Knocked down, Scored a knockdown, Controlled 2:00+ by opp); its full COLUMN > VALUE list (each stat for the fighter or against him, standing time, standing strikes a minute, each round\'s sig-strike differential, takedowns); SIG DIFF R1-R5 and a PLAY column; and the opponent column stays put while you scroll sideways.',
     where: 'View tabs › 🎞 Tape', open: '#tapeTabBtn',
   },
