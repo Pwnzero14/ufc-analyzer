@@ -25,6 +25,7 @@ import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWat
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from './services/weigh-ins.js';
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
+import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './services/fighter-record.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
@@ -38490,6 +38491,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           ${breakdownChipHtml(f)}
           ${tapeChipHtml(f)}
           ${brainChipHtml(f)}
+          ${fighterRecordChipHtml(f)}
           ${sosChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
@@ -42018,6 +42020,7 @@ async function processData(data) {
     void loadBreakdowns(); // 615
     void loadTape(); // 630
     void loadBrain(); // 641
+    void loadFighterRecords(); // 645
     void loadWeighIns(); // 643
     void loadSos(); // 631
     void refreshNameSplitPrompts();
@@ -42251,6 +42254,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
         }
         if (msg.type === 'ARCHIVE_SETTLED') {
             _confidenceMemoryCache = null;
+            void loadFighterRecords(); // 645
             const settled = msg.settled ?? 0;
             showToast(`✓ Archive settled: ${settled} result${settled !== 1 ? 's' : ''} updated`);
             // 552f — the open Archive re-checks the rule switch as it renders; anywhere else, check here.
@@ -47470,6 +47474,52 @@ const tpPct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
 // (coloured by the arc) opens the 📓 BRAIN window with all of it. Display only.
 let _brain = null;
 let _brainSig = '';
+// ── GLOW-UP 645 · the model's record on each fighter (services/fighter-record.ts) ──
+// Every lean the model held on him in past cards, graded at its own line. Built
+// once from storage, again after a settle; the chip sits under his brain chip.
+let _fighterRecords = null;
+let _fighterRecordsSig = '';
+function frDedupeKey(name) {
+    const m = name.match(/:\s*(.+?)\s+vs\.?\s+(.+)/i);
+    if (!m)
+        return name.toLowerCase().trim();
+    const a = m[1].trim().split(/\s+/).pop().toLowerCase();
+    const b = m[2].trim().split(/\s+/).pop().toLowerCase();
+    return [a, b].sort().join('|');
+}
+const frNorm = (n) => normalizeName(n)?.toLowerCase() || n.toLowerCase().trim();
+async function loadFighterRecords() {
+    let raw;
+    try {
+        raw = await storageGet([STORAGE_AI_LEAN_SNAPSHOT_KEY, STORAGE_PROP_ARCHIVE_KEY]);
+    }
+    catch {
+        return;
+    }
+    const map = buildFighterRecords(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
+    const sig = [...map.entries()].map(([k, e]) => `${k}:${Object.entries(e.stats).map(([s, c]) => `${s}${c.hit}-${c.miss}`).join(',')}`).sort().join('|');
+    _fighterRecords = map;
+    if (sig === _fighterRecordsSig)
+        return;
+    _fighterRecordsSig = sig;
+    if (allFighters.length)
+        renderFighters();
+}
+function fighterRecordChipHtml(f) {
+    const e = _fighterRecords?.get(frNorm(f.name));
+    const s = frSummary(e);
+    if (!s || !e)
+        return '';
+    const who = prettyName(f.name);
+    const lead = s.tone === 'blind'
+        ? `A blind spot: the model has gone ${s.hit}–${s.miss} on ${who}'s ${FR_STAT_LABEL[s.stat || ''] || ''}. Weigh its ${FR_STAT_LABEL[s.stat || ''] || ''} lean here lightly.`
+        : s.tone === 'strong'
+            ? `The model reads ${who}'s ${FR_STAT_LABEL[s.stat || ''] || ''} well: ${s.hit}–${s.miss}.`
+            : `The model has gone ${s.hit}–${s.miss} on ${who}'s props.`;
+    const brain = brainFor(_brain, f.name, tpSame);
+    const tip = `${lead} Every lean it held on ${who} over ${e.cards} past card${e.cards === 1 ? '' : 's'}${e.last ? ` (latest ${e.last})` : ''}, graded at its own line: ${s.parts}. A stat needs ${FR_MIN_STAT}+ graded leans to be called a blind spot or a strength.${brain?.e.notes?.length ? ` The 📓 brain has ${brain.e.notes.length} note${brain.e.notes.length === 1 ? '' : 's'} naming ${who}.` : ''} Display only: it doesn't change the lean.`;
+    return `<div class="bd-chips"><span class="fr-chip fr-${s.tone}" title="${tpEsc(tip)}">🎯 ${tpEsc(s.label)}</span></div>`;
+}
 async function loadBrain() {
     let raw;
     try {
@@ -50475,6 +50525,7 @@ function initAnalyzerCore() {
     bindTape(); // 630
     bindBrain(); // 641
     void loadWeighIns(); // 643
+    void loadFighterRecords(); // 645
     bindTapeIndex(); // 632
     bindSameFighterPrompts(); // 611
     initUpdateWatch();
