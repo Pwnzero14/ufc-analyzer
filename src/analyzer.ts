@@ -10,7 +10,7 @@ import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
 import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './services/stat-targets.js';
 import type { TargetStat, StatTarget, TargetRecord } from './services/stat-targets.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor, SC_LEANS_KEY, scoutLeansWithLines, scoutRecord, scoutEffect, scoutConfPair } from './services/breakdowns.js';
 import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore, BdScout } from './services/breakdowns.js';
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup, tapeLeanRead, tapeStandRatio } from './services/tape-index.js';
 import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
@@ -44765,13 +44765,17 @@ let _bdFocusShown = false;
 let _bdLeanStore: BdLeanStore = {};
 let _bdLeans: BdLean[] = [];
 let _bdLeansLocked: number | null = null;
+// 638 — the card's scout reads (locked or live) and their record across cards.
+let _scStore: BdLeanStore = {};
+let _scLeans: BdLean[] = [];
+let _scLocked: number | null = null;
 const bdEsc = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const bdSurname = (n: string | null | undefined): string => prettyName(String(n || '')).trim().split(/\s+/).slice(-1)[0] || '';
 const bdDoc = (): BdNotes | null => (_bdCard ? _bdNotes[_bdCard.key] || null : null);
 
 async function loadBreakdowns(): Promise<boolean> {
   let raw: Record<string, unknown> = {};
-  try { raw = await storageGet<Record<string, unknown>>([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, BD_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']); } catch { return false; }
+  try { raw = await storageGet<Record<string, unknown>>([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, BD_LEANS_KEY, SC_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']); } catch { return false; }
   const card = bdCardOf(raw['upcoming_ufc_card']);
   const notes = (raw[BD_NOTES_KEY] && typeof raw[BD_NOTES_KEY] === 'object' ? raw[BD_NOTES_KEY] : {}) as BdNotesStore;
   // 616: the leans, locked or at the lines posted now.
@@ -44779,11 +44783,18 @@ async function loadBreakdowns(): Promise<boolean> {
   const locked = card ? leanStore[card.key] : undefined;
   const doc = card ? notes[card.key] : undefined;
   const leans = locked?.lockedAt ? locked.leans : bdLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
-  const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], leans, Object.keys(leanStore).length]);
+  // 638: the scout reads, locked or at the lines posted now.
+  const scStore = (raw[SC_LEANS_KEY] && typeof raw[SC_LEANS_KEY] === 'object' ? raw[SC_LEANS_KEY] : {}) as BdLeanStore;
+  const scLocked = card ? scStore[card.key] : undefined;
+  const scLeans = scLocked?.lockedAt ? scLocked.leans : scoutLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
+  const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], leans, Object.keys(leanStore).length, scLeans, Object.keys(scStore).length]);
   if (sig === _bdSig) return false;
   const notesChanged = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), leans]) !== JSON.stringify([_bdCard?.key, Object.values(_bdNotes).map(n => n.at), _bdLeans]);
   _bdLeanStore = leanStore;
   _bdLeans = leans;
+  _scStore = scStore;
+  _scLeans = scLeans;
+  _scLocked = scLocked?.lockedAt ?? null;
   _bdLeansLocked = locked?.lockedAt ?? null;
   _bdSig = sig;
   _bdCard = card;
@@ -44833,7 +44844,7 @@ function scoutChipsHtml(f: AnalyzerFighter, fight: BdFight, doc: BdNotes | null)
     const effect = !dir ? 'The model has no lean on this, so it moves nothing.'
       : dir === r.dir ? `The model leans ${dir.toUpperCase()} too, so its confidence goes up ${SCOUT_AGREE_CONF}.`
       : `The model leans ${dir.toUpperCase()}, so its confidence goes down ${SCOUT_AGAINST_CONF}.`;
-    const tip = `${who}${doc?.scoutSource?.asOf ? ` (as of ${doc.scoutSource.asOf})` : ''}: ${r.stat === 'ft' ? 'fight time' : BD_STAT_LABEL[r.stat]} ${r.dir.toUpperCase()}${r.why ? `, ${r.why}` : ''}. ${effect}`;
+    const tip = `${who}${doc?.scoutSource?.asOf ? ` (as of ${doc.scoutSource.asOf})` : ''}: ${r.stat === 'ft' ? 'fight time' : BD_STAT_LABEL[r.stat]} ${r.dir.toUpperCase()}${r.why ? `, ${r.why}` : ''}. ${effect} ${scoutRecordText()}`;
     return `<i class="sc-chip sc-${r.dir}${dir ? (dir === r.dir ? ' sc-agree' : ' sc-against') : ''}" title="${bdEsc(tip)}">🔎 ${BD_STAT_LABEL[r.stat]} ${r.dir === 'over' ? '▲' : '▼'}</i>`;
   }).join('');
 }
@@ -44844,8 +44855,8 @@ function scoutPickChipHtml(f: AnalyzerFighter, src: string, dir: string): string
   if (!v) return '';
   const who = scoutSourceName(scoutDoc());
   const tip = v.agree
-    ? `${who} reads ${dir.toUpperCase()} too${v.read.why ? `: ${v.read.why}` : ''}. That added ${SCOUT_AGREE_CONF} to this pick's confidence (model v74).`
-    : `${who} reads ${v.read.dir.toUpperCase()}, against this pick${v.read.why ? `: ${v.read.why}` : ''}. That took ${SCOUT_AGAINST_CONF} off this pick's confidence (model v74).`;
+    ? `${who} reads ${dir.toUpperCase()} too${v.read.why ? `: ${v.read.why}` : ''}. That added ${SCOUT_AGREE_CONF} to this pick's confidence (model v74). ${scoutRecordText()}`
+    : `${who} reads ${v.read.dir.toUpperCase()}, against this pick${v.read.why ? `: ${v.read.why}` : ''}. That took ${SCOUT_AGAINST_CONF} off this pick's confidence (model v74). ${scoutRecordText()}`;
   return `<span class="sc-pick ${v.agree ? 'sc-agree' : 'sc-against'}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🔎 ${v.agree ? '✓' : '✗'}</span>`;
 }
 
@@ -44891,6 +44902,60 @@ function bdLeansHtml(): string {
     : '<p class="bd-rec">No graded leans yet. The record starts after this card.</p>';
   // The record sits under the heading: it's the point of the list, and a card can carry 25+ leans.
   return `<section class="bd-leans"><div class="bd-lh"><span>🎙 BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}</section>`;
+}
+
+// ── GLOW-UP 638 · SCOUT RECORD ──────────────────────────────────────────────
+// The card's 🔎 scout reads, each at the line it's graded at, with what it did to
+// the model (backed its side +4, went against it −5, or met no lean) and the
+// model's confidence with and without it; then the record across cards, split the
+// same three ways. Locked and graded by the background like breakdown leans.
+const scPct = (h: number, m: number): string => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
+const scWl = (x: [number, number]): string => `${x[0]}–${x[1]}${scPct(x[0], x[1])}`;
+/** One line for the 🔎 tooltips: how scout reads have done so far. */
+function scoutRecordText(): string {
+  const r = scoutRecord(_scStore);
+  const n = r.hits + r.misses;
+  if (!n) return 'Their record starts after this card (🎙 Breakdowns › 🔎 SCOUT READS).';
+  const parts = [`Scout reads so far: ${r.hits}–${r.misses}${scPct(r.hits, r.misses)} over ${r.cards} card${r.cards === 1 ? '' : 's'}`];
+  if (r.agree[0] + r.agree[1]) parts.push(`backing the model ${scWl(r.agree)}`);
+  if (r.against[0] + r.against[1]) parts.push(`against the model ${scWl(r.against)}`);
+  return `${parts.join('; ')}.`;
+}
+function scoutLeansHtml(): string {
+  // Before the lock, the model's read is the live board's (the background takes it
+  // from the newest lean snapshot when it locks).
+  const live = (l: BdLean): BdLean => {
+    if (_scLocked || l.stat === 'ml') return l;
+    const f = allFighters.find(x => l.fighter ? areSameFighter(x.name, l.fighter) : (areSameFighter(x.name, l.f1) || areSameFighter(x.name, l.f2)));
+    const r = f ? leanForStat(f, l.stat) : null;
+    return r && (r.lean === 'over' || r.lean === 'under') ? { ...l, model: { lean: r.lean, conf: Math.round(r.conf || 0) } } : l;
+  };
+  const leans = _scLeans.map(live);
+  const rec = scoutRecord(_scStore);
+  const graded = leans.filter(l => l.result === 'hit' || l.result === 'miss');
+  const hits = graded.filter(l => l.result === 'hit').length;
+  const state = !leans.length ? '' : graded.length ? `This card: ${hits}–${graded.length - hits}` : _scLocked
+    ? `Locked ${new Date(_scLocked).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })} at these lines`
+    : 'At the lines posted now. They lock with the breakdown leans before the first fight.';
+  const eff = (l: BdLean): string => {
+    const e = scoutEffect(l);
+    const cp = scoutConfPair(l);
+    if (e === 'none' || !cp) return '<span class="bd-lm sc-eff">no model lean</span>';
+    return `<span class="bd-lm sc-eff ${e === 'agree' ? 'agree' : 'against'}" title="${bdEsc(e === 'agree' ? `Backed the model's ${l.dir.toUpperCase()}: confidence ${cp.without}% → ${cp.with}%.` : `Went against the model's ${l.model!.lean.toUpperCase()}: confidence ${cp.without}% → ${cp.with}%.`)}">${cp.with - cp.without > 0 ? '+' : '−'}${Math.abs(cp.with - cp.without)} · model ${l.model!.lean.toUpperCase()} ${cp.without}→${cp.with}%</span>`;
+  };
+  const rows = leans.map(l => {
+    const who = l.fighter ? prettyName(l.fighter) : `${bdSurname(l.f1)} vs ${bdSurname(l.f2)}`;
+    const res = l.result === 'hit' || l.result === 'miss' ? `<span class="bd-lr ${l.result}">${bdLeanResult(l)}${l.actual != null ? ` ${Math.round(l.actual * 10) / 10}` : ''}</span>`
+      : l.result === 'void' ? '<span class="bd-lr void">no result</span>' : '';
+    return `<li class="bd-lrow sc-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}" title="${bdEsc(l.why || '')}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span>${eff(l)}${res}</li>`;
+  }).join('');
+  const total = rec.hits + rec.misses;
+  const by = Object.entries(rec.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
+  const record = total
+    ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${scPct(rec.hits, rec.misses)}</b> · backed the model (+${SCOUT_AGREE_CONF}) ${scWl(rec.agree)} · went against it (−${SCOUT_AGAINST_CONF}) ${scWl(rec.against)} · no model lean ${scWl(rec.none)}${by ? ` · ${by}` : ''}</p>
+       <p class="bd-rec sc-read">${rec.against[0] + rec.against[1] ? `When a read went against the model, the read's side won ${scWl(rec.against)}${rec.against[0] > rec.against[1] ? ', so taking confidence off was right more often than not' : rec.against[0] < rec.against[1] ? ', so the model’s side won more often: those −' + SCOUT_AGAINST_CONF + 's cost it' : ''}. ` : ''}${rec.agree[0] + rec.agree[1] ? `When it backed the model, that shared side won ${scWl(rec.agree)}.` : ''}</p>`
+    : '<p class="bd-rec">No graded scout reads yet. The record starts after this card.</p>';
+  return `<section class="bd-leans sc-leans"><div class="bd-lh"><span>🔎 SCOUT READS · ${bdEsc(scoutSourceName(bdDoc()))}</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : ''}</section>`;
 }
 
 /** A Best Picks row's mark: the breakdowns lean the same way (or the other way) on this pick. */
@@ -44974,7 +45039,7 @@ function paintBreakdowns(): void {
   const srcNames = Object.fromEntries((doc?.sources || []).map(s => [s.id, s.name]));
   const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames, scoutSourceName(doc))).join('') : '';
   const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.${doc.fights.some(f => Array.isArray(f.scout) && f.scout.length) ? ` The 🔎 reads are from ${bdEsc(scoutSourceName(doc))}${doc.scoutSource?.asOf ? ` (as of ${bdEsc(doc.scoutSource.asOf)})` : ''}, and those do move the model: +${SCOUT_AGREE_CONF} confidence on a lean that agrees, −${SCOUT_AGAINST_CONF} on one that doesn't.` : ''}</p>` : '';
-  body.innerHTML = `${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${made}${fights}`;
+  body.innerHTML = `${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${_scLeans.length || Object.keys(_scStore).length ? scoutLeansHtml() : ''}${made}${fights}`;
   // The fight a chip opened stays marked while the window is open; it scrolls into view once.
   if (_bdFocus) {
     const key = fnNormName(_bdFocus);

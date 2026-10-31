@@ -24,6 +24,7 @@
 // matchup reports: those nudge the matching lean's confidence (analyzer.ts,
 // applyScoutToFighter).
 import { fnNormName, propTypesFor, archiveResult } from './fight-night.js';
+import { SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF } from '../config/index.js';
 import { lwSameFighter, lwCardFrom, buildObservations } from './line-watch.js';
 import { cardWeekKey, cardEventName } from './card-week.js';
 export const BD_LINKS_KEY = 'breakdown_links_v1';
@@ -404,7 +405,10 @@ export function bdModelRead(aiSnapshots, cardKey, keyOf, fighter, stat) {
 }
 /** The card's leans with the line each would be graded at now (and, when locking, the model's read and the price). */
 export function bdLeansWithLines(doc, raw, opts = {}) {
-    const leans = bdConsensusLeans(doc);
+    return bdAttachLines(doc, bdConsensusLeans(doc), raw, opts);
+}
+/** Attaches to each lean the line it would be graded at now (and, when locking, the model's read and the price). */
+export function bdAttachLines(doc, leans, raw, opts = {}) {
     if (!leans.length)
         return leans;
     const lwCard = lwCardFrom(raw['upcoming_ufc_card']);
@@ -553,6 +557,70 @@ export function bdLeanRecord(store) {
                 (l.model.lean === l.dir ? rec.modelAgree : rec.modelAgainst)[h]++;
             if (l.n === l.of)
                 rec.unanimous[h]++;
+        }
+    }
+    return rec;
+}
+// ── GLOW-UP 638 · Scout record ──────────────────────────────────────────────
+// Every 🔎 scout read (GLOW-UP 629) is locked and graded the way breakdown leans
+// are (616): the line it would be graded at when the line refresh stops, the
+// model's read of the same prop then, and the result from the archive. Kept apart
+// from the breakdown leans (SC_LEANS_KEY) so the two records never mix. Since
+// MODEL v74 a scout read moves the model's confidence (+4 with it, −5 against),
+// so the record splits by what the read did to the model: backed its side, went
+// against it, or met no lean.
+export const SC_LEANS_KEY = 'scout_leans_v1';
+/** Points a scout read moves the model (config SCOUT_AGREE_CONF / SCOUT_AGAINST_CONF). */
+export const SC_DELTA = { agree: SCOUT_AGREE_CONF, against: SCOUT_AGAINST_CONF };
+/** The card's scout reads as leans (one source each), without lines yet. */
+export function scoutLeansOf(doc) {
+    if (!doc)
+        return [];
+    const out = [];
+    for (const f of doc.fights) {
+        if (f.status === 'off' || !Array.isArray(f.scout))
+            continue;
+        for (const r of f.scout) {
+            if (!r || !BD_STATS.includes(r.stat) || (r.dir !== 'over' && r.dir !== 'under'))
+                continue;
+            const fighter = r.stat === 'ft' ? null : r.fighter;
+            if (r.stat !== 'ft' && !fighter)
+                continue;
+            out.push({ id: bdLeanId(f, fighter, r.stat), f1: f.f1, f2: f.f2, fighter, stat: r.stat, dir: r.dir, n: 1, of: 1, why: r.why, line: null, book: null });
+        }
+    }
+    return out;
+}
+export function scoutLeansWithLines(doc, raw, opts = {}) {
+    return bdAttachLines(doc, scoutLeansOf(doc), raw, opts);
+}
+/** What a read did to the model's lean on that prop: backed it (+4), went against it (−5), or met no lean. */
+export function scoutEffect(l) {
+    return !l.model ? 'none' : l.model.lean === l.dir ? 'agree' : 'against';
+}
+/** The model's confidence on that prop with the read and (by taking the nudge back out) without it. */
+export function scoutConfPair(l) {
+    if (!l.model)
+        return null;
+    const e = scoutEffect(l);
+    return { with: l.model.conf, without: e === 'agree' ? l.model.conf - SC_DELTA.agree : l.model.conf + SC_DELTA.against };
+}
+export function scoutRecord(store) {
+    var _a, _b;
+    const rec = { hits: 0, misses: 0, cards: 0, byStat: {}, agree: [0, 0], against: [0, 0], none: [0, 0] };
+    for (const c of Object.values((store && typeof store === 'object' ? store : {}))) {
+        const graded = c.leans.filter(l => l.result === 'hit' || l.result === 'miss');
+        if (!graded.length)
+            continue;
+        rec.cards++;
+        for (const l of graded) {
+            const h = l.result === 'hit' ? 0 : 1;
+            if (h === 0)
+                rec.hits++;
+            else
+                rec.misses++;
+            ((_a = rec.byStat)[_b = l.stat === 'ml' ? 'WIN' : BD_STAT_LABEL[l.stat]] || (_a[_b] = [0, 0]))[h]++;
+            rec[scoutEffect(l)][h]++;
         }
     }
     return rec;
