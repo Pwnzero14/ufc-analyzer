@@ -30,6 +30,8 @@
 //      merge or a manual `npm run update`.
 //   +. every 15 minutes (641): fast-forward the shared brain (ufc-brain/, its own private
 //      repo) so the analyzer's 📓 chips read the brain as it is on GitHub.
+//   +. every check (642): list the FightingStats report PDFs in FIghtingStats/ into
+//      breakdowns/scouting-inbox.json, so the analyzer can say how many are new.
 // Output goes to auto-update.log (last 400 lines), state to auto-update-state.json.
 // The task runs this through a hidden wscript launcher, so no window opens.
 import { spawn, spawnSync } from 'node:child_process';
@@ -190,6 +192,7 @@ export function check() {
     }
     ensureChrome(state);
     syncBrain(state);
+    scanScouting();
     writeState(state);
     return action;
   } finally {
@@ -230,6 +233,37 @@ function syncBrain(state) {
       if (state.brainProblem !== why) { log(`Brain pull skipped: ${why}`); state.brainProblem = why; }
     }
   } catch { /* the brain never stops an update check */ }
+}
+
+// ── 642 · the scouting inbox ───────────────────────────────────────────────────
+// FightingStats matchup reports (PDFs) are dropped into FIghtingStats/ in this folder.
+// The extension can't list a folder, so each check writes what's there to
+// breakdowns/scouting-inbox.json (only when it changed). The add-scouting skill marks
+// the ones it has read in breakdowns/scouting-done.json; the analyzer shows the rest.
+const SCOUT_DIRS = ['FIghtingStats', 'FightingStats', 'fightingstats'];
+const INBOX = path.join(ROOT, 'breakdowns', 'scouting-inbox.json');
+/** The PDFs in a listing, newest first, as the inbox file lists them. Pure. */
+export function inboxFiles(entries) {
+  return entries
+    .filter((e) => e && /\.pdf$/i.test(e.name) && e.size > 0)
+    .map((e) => ({ name: e.name, size: e.size, mtime: Math.round(e.mtime) }))
+    .sort((a, b) => b.mtime - a.mtime || a.name.localeCompare(b.name));
+}
+function scanScouting() {
+  try {
+    const dirName = SCOUT_DIRS.find((d) => fs.existsSync(path.join(ROOT, d)));
+    if (!dirName) return;
+    const dir = path.join(ROOT, dirName);
+    const files = inboxFiles(fs.readdirSync(dir).map((name) => {
+      try { const st = fs.statSync(path.join(dir, name)); return st.isFile() ? { name, size: st.size, mtime: st.mtimeMs } : null; } catch { return null; }
+    }));
+    const body = { v: 1, dir: dirName, files };
+    let prev = null;
+    try { prev = JSON.parse(fs.readFileSync(INBOX, 'utf8')); } catch { /* first run */ }
+    if (prev && prev.dir === body.dir && JSON.stringify(prev.files) === JSON.stringify(files)) return;
+    fs.mkdirSync(path.dirname(INBOX), { recursive: true });
+    fs.writeFileSync(INBOX, JSON.stringify({ ...body, at: new Date().toISOString() }, null, 1) + '\n');
+  } catch { /* the inbox never stops an update check */ }
 }
 
 // ── 609 · Chrome after a restart ───────────────────────────────────────────────

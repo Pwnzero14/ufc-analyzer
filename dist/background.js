@@ -18,6 +18,7 @@ import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog,
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
 import { RECAP_KEY, RECAP_DIR, buildRecap, recapSig, recapMarkdown, recapFileBase } from './services/card-recap.js';
 import { BRAIN_KEY, BRAIN_FILE, isBrainFeed } from './services/brain-feed.js';
+import { SCOUT_INBOX_KEY, SCOUT_INBOX_FILE, SCOUT_DONE_FILE, buildInbox, inboxSig } from './services/scouting-inbox.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, lwCardFrom, buildObservations, stepLineWatch, describeLineWatchEvent } from './services/line-watch.js';
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
@@ -6840,6 +6841,7 @@ async function runBreakdowns(why) {
         await bdLeansPass(); // 616
         await recapPass(); // 639
         await brainPass(); // 641
+        await scoutInboxPass(); // 642
         bdPhoneSoon(); // 616: a no-op unless something changed since the last send
     }
     catch (e) {
@@ -6932,6 +6934,30 @@ async function brainPass() {
     await chrome.storage.local.set({ [BRAIN_KEY]: { ...feed, at: Date.now() } });
     console.log(`[Brain] app feed ${feed.sig}: ${Object.keys(feed.fighters).length} fighters`);
     notifyAnalyzerTabs({ type: 'BRAIN' });
+}
+// ── GLOW-UP 642 · the scouting inbox ────────────────────────────────────────
+// breakdowns/scouting-inbox.json (the auto-update lists FIghtingStats/ into it) and
+// breakdowns/scouting-done.json (the add-scouting skill writes it) into SCOUT_INBOX_KEY.
+async function scoutInboxPass() {
+    const read = async (f) => {
+        try {
+            const r = await fetch(chrome.runtime.getURL(f), { cache: 'no-store' });
+            return r.ok ? await r.json() : null;
+        }
+        catch {
+            return null;
+        }
+    };
+    const next = buildInbox(await read(SCOUT_INBOX_FILE), await read(SCOUT_DONE_FILE));
+    if (!next)
+        return;
+    const cur = (await chrome.storage.local.get([SCOUT_INBOX_KEY]))[SCOUT_INBOX_KEY];
+    if (inboxSig(cur ?? null) === inboxSig(next))
+        return;
+    await chrome.storage.local.set({ [SCOUT_INBOX_KEY]: next });
+    if (next.fresh.length)
+        console.log(`[Scouting] ${next.fresh.length} new FightingStats report(s) in ${next.dir}/`);
+    notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
 }
 // ── GLOW-UP 639 · Card recap ────────────────────────────────────────────────
 // Once the card is over (the morning after, when card-week calls it finished) and
