@@ -56,6 +56,8 @@ import { buildRuleObs, runRule, ruleText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN 
 import type { RtObs, RtRule, RtResult, RtVerdict, RtCond } from './services/rule-test.js';
 import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './services/rule-miner.js';
 import type { MinedRule, MineResult } from './services/rule-miner.js';
+import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } from './services/brain-weights.js';
+import type { FpBrainWeights } from './services/brain-weights.js';
 import { ruleMatches } from './services/rule-test.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
@@ -4872,6 +4874,25 @@ function getCurrentFantasyBrainPlatform(): DFSPlatform {
   return 'draftkings';
 }
 
+// GLOW-UP 652 (MODEL v77) — each brain's vote weight, earned from its record
+// (services/brain-weights.ts). 1 for every brain until it has BRAIN_MIN_N graded
+// calls. Read once before the first lean is built; refreshed for the next build.
+let _fpBrainW: Record<string, number> = {};
+let _fpBrainRec: FpBrainWeights | null = null;
+let _fpBrainLoad: Promise<void> | null = null;
+function loadFpBrainWeightsOnce(): Promise<void> {
+  if (!_fpBrainLoad) {
+    _fpBrainLoad = (async () => {
+      try {
+        const v = (await storageGet<Record<string, unknown>>([FPB_KEY]))[FPB_KEY] as FpBrainWeights | undefined;
+        if (v?.v === 1 && v.weights) { _fpBrainW = v.weights; _fpBrainRec = v; }
+      } catch { /* equal weights */ }
+    })();
+  }
+  return _fpBrainLoad;
+}
+const fpBrainW = (m: string): number => _fpBrainW[m] ?? 1;
+
 function buildModelRivalry(
   fighterName: string,
   lean: 'over'|'under'|'push',
@@ -5018,8 +5039,9 @@ function buildModelRivalry(
   ];
 
   const directional = models.filter((model) => model.lean !== 'push');
-  const weightedVote = directional.reduce((sum, model) => sum + (model.lean === 'over' ? model.confidence : -model.confidence), 0);
-  const directionalWeight = directional.reduce((sum, model) => sum + model.confidence, 0);
+  // 652: each vote counts by the brain's earned weight (1 until it has a record).
+  const weightedVote = directional.reduce((sum, model) => sum + fpBrainW(model.model) * (model.lean === 'over' ? model.confidence : -model.confidence), 0);
+  const directionalWeight = directional.reduce((sum, model) => sum + fpBrainW(model.model) * model.confidence, 0);
   const normalizedVote = directionalWeight ? weightedVote / directionalWeight : 0;
   const consensusLean: 'over'|'under'|'push' =
     normalizedVote >= 0.14 ? 'over' :
@@ -5031,7 +5053,7 @@ function buildModelRivalry(
   const strongDissent = consensusLean === 'push'
     ? null
     : models
-        .filter((model) => model.lean !== 'push' && model.lean !== consensusLean && model.confidence >= 62)
+        .filter((model) => model.lean !== 'push' && model.lean !== consensusLean && model.confidence >= 62 && fpBrainW(model.model) >= BRAIN_DISSENT_MIN_W)
         .sort((a, b) => b.confidence - a.confidence || Math.abs(b.edge) - Math.abs(a.edge))[0] || null;
 
   let confidenceDelta = 0;
@@ -16399,6 +16421,8 @@ async function persistAiLeanSnapshot(fighters: AnalyzerFighter[]): Promise<void>
           activeLine,
           memoryVersion: CONFIDENCE_MEMORY_VERSION,
           memoryTags,
+          // 652: the four FP brains' calls on this lean, graded later to earn their weights.
+          ...((f.lean as LeanResult | null | undefined)?.rivalryModels?.length ? { brains: (f.lean as LeanResult).rivalryModels!.map(b => ({ m: b.model, lean: b.lean, conf: b.confidence })) } : {}),
           lines: {
             pick6: { fp: f.line_p6 ?? null, ss: f.line_p6_ss ?? null, td: f.line_p6_td ?? null, ft: f.line_p6_ft ?? null },
             underdog: { fp: f.line_ud ?? null, ss: f.line_ud_ss ?? null, td: f.line_ud_td ?? null, ft: f.line_ud_ft ?? null },
@@ -34312,7 +34336,7 @@ function buildModelRivalryPanel(lean: LeanResult): string {
     return `<div class="mr-card is-${model.lean === 'over' ? 'over' : model.lean === 'under' ? 'under' : 'push'}" style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid ${border};background:${bg}">
       <div style="min-width:0">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${tone}">${model.label}</span>
+          <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${tone}">${model.label}</span>${(() => { const r = _fpBrainRec?.records?.[model.model]; const n = r ? r.hit + r.miss : 0; const w = fpBrainW(model.model); return `<span style="font-size:9px;color:var(--text3);letter-spacing:0.04em" title="${n ? `This brain's FP calls on past cards: ${r!.hit}–${r!.miss}. ` : 'No graded calls yet. '}${n >= BRAIN_MIN_N ? `Its vote counts ×${w}.` : `Its vote counts the same as the others until it has ${BRAIN_MIN_N} graded calls.`}">${n ? `${r!.hit}–${r!.miss}` : 'no record'} · ×${w}</span>`; })()}
           ${model.model === lean.rivalryStrongDissent ? `<span style="font-size:9px;padding:2px 6px;border-radius:999px;background:rgba(255,184,77,0.12);border:1px solid rgba(255,184,77,0.35);color:#ffbe6b;letter-spacing:0.08em;text-transform:uppercase">Dissent</span>` : ''}
         </div>
         <div style="font-size:10px;color:var(--text2);margin-top:4px">${model.note}</div>
@@ -39256,6 +39280,7 @@ const _staleLineDrops = new Map<string, { books: string[]; opponent: string }>()
 
 async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineFighter[], betrFighters: RawLineFighter[], ppFighters: RawLineFighter[] = [], dkFighters: RawLineFighter[] = []): Promise<void> {
   await loadRuleSwitchOnce(); // 552f — a switched-off rule must not flip the first leans built
+  await loadFpBrainWeightsOnce(); // 652 — the brains' earned weights, before the first FP lean
   debugLog(`P6 fighters (${(p6Fighters||[]).length}): ${(p6Fighters||[]).map((f) => f.name).join(', ')}`);
   debugLog(`UD fighters (${(udFighters||[]).length}): ${(udFighters||[]).map((f) => f.name).join(', ')}`);
   const map: Record<string, MergedLineEntry> = {};
@@ -45773,6 +45798,15 @@ async function loadFighterRecords(): Promise<void> {
   let raw: Record<string, unknown>;
   try { raw = await storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY, STORAGE_PROP_ARCHIVE_KEY]); } catch { return; }
   const map = buildFighterRecords(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
+  // 652: grade the FP brains' logged calls and save their earned weights for the next lean build.
+  try {
+    const records = gradeBrains(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
+    const weights = brainWeights(records);
+    if (JSON.stringify(records) !== JSON.stringify(_fpBrainRec?.records || null)) {
+      _fpBrainRec = { v: 1, at: Date.now(), records, weights };
+      if (!fnIsPhone()) await storageSet({ [FPB_KEY]: _fpBrainRec });
+    }
+  } catch { /* weights stay as they are */ }
   // 647: the same archive measures how pairs of legs move together, for Parlay Lab.
   try { _pairCorr = measurePairCorrelations(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm); } catch { _pairCorr = null; }
   const sig = [...map.entries()].map(([k, e]) => `${k}:${Object.entries(e.stats).map(([s, c]) => `${s}${c.hit}-${c.miss}`).join(',')}`).sort().join('|');

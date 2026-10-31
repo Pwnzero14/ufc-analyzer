@@ -923,7 +923,14 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      projection. The 🔎 scout reads (v74) can be switched off there too. Which sources
 //      are promoted is stamped on each lean snapshot (`promoted`), so the Archive can split
 //      cards by it; with nothing promoted the model is v75's.
-export const MODEL_VERSION = 76;
+//  v77 (2026-10-31) Earned weights for the four FP brains (GLOW-UP 652). The pace,
+//      market, historical and style brains' votes on an FP lean were weighted only by
+//      their own confidence. Each lean snapshot now keeps their calls; graded at the FP
+//      lean's line, each brain's vote is weighted by its shrunk record, (hits+15)/(n+30)
+//      -> 1 + 8(p - 0.5), clamped 0.4-1.6, once it has 30 graded calls (1 before). A brain
+//      under 0.85 can't cast the strong dissent that trims a lean alone. Until the brains
+//      have records the leans are v76's.
+export const MODEL_VERSION = 77;
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
 export const PROMO_AGAINST_CONF = 4;

@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '652', date: '2026-10-31', title: 'The four FP brains earn their say (model v77)',
+        text: 'Every FP lean is checked by four brains, pace, market, historical and style, whose votes trim or bump its confidence. They used to count the same however they had done. From tonight each lean snapshot keeps their calls, and once a brain has 30 graded calls its vote counts by its record: a brain hitting 55% counts 1.4 times, one at 45% only 0.6 times, and a brain under 0.85 can no longer trim a lean on its own as a strong dissenter. Each brain\'s record and weight show in the fighter card\'s model rivalry panel. Until they have records, nothing changes.',
+        where: 'Fighter card › model rivalry panel',
+    },
+    {
         id: '651', date: '2026-10-31', title: 'Rule Miner: rules found for you, tested on cards they never saw',
         text: 'The 🧪 Rule tester tests the rules you think of; the Rule Miner looks for them. Once a day your laptop searches every settled card for FP, SS and TD rules with one or two conditions (the tester\'s fields, or the model leaning the other way). A rule has to win on the older cards (40+ plays, 55%+, 6 points over just betting the side) and then win again on the newest quarter of the cards, which the search never saw. The best that hold up become Challengers (up to 6): they log live calls from the next card and have to earn a PROMOTE on the Promotion Board like any other. DROP stops one for good, and RUN NOW mines again.',
         where: 'Archive › Rule Miner (next to the Promotion Board)',
