@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '640', date: '2026-10-31', title: '+ My Slate on targets and correlated pairs',
+    text: 'Every row in ◆ FP TARGETS, ◇ R1 SS TARGETS and ◈ TD TARGETS, and every ⛓ CORRELATED PAIR, now has a + on its right, like the Best Picks rows. It adds that leg to My Slate at the book and line the strip shows (a pair adds both legs, on the same book), and you mark it ○ PLACE in the tray as usual. The + turns to ✓ while the leg is in My Slate (click it again to take it back out) and to ● once it is placed. A leg you already added from a Best Picks row or a fighter card at the same book stays one entry. Clicking the rest of the row still opens the fighter card.',
+    where: 'AI Best Picks › ◆ FP / ◇ R1 SS / ◈ TD TARGETS and ⛓ CORRELATED PAIRS',
+    open: '[data-view="bestpicks"]',
+  },
+  {
     id: '639', date: '2026-10-31', title: 'Card recap for the brain',
     text: 'The morning after a card, once results have settled, the laptop writes one recap beside the project: breakdowns/recap/<date>-<card>.md (and a .json copy). It grades every lean by where it came from: the Best Picks board as last saved, every stat lean the model had, the 🔎 scout reads (split by whether each backed or went against the model), the 🎙 breakdown leans, each ⚑ Challenger on the card (and how it did where the live lean disagreed), and your own legs with what you staked and got back. Then the biggest board misses, surest first, each with the model\'s note and what the scout reads, breakdowns and checks said about it. It\'s rewritten as more results land, for three days. Tell Claude "grade the card" and it turns the recap into the brain\'s card note and dated lessons. The 🎙 Breakdowns window and an empty Bet Check say where the file is, with ↻ to write it again.',
     where: 'Project folder › breakdowns/recap · 🎙 Breakdowns · My Bets',
