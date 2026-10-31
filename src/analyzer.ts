@@ -17,6 +17,8 @@ import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
 import type { TapeCard, TapeFighter, TapeRow, TapeSummary, TapeStats } from './services/tape-index.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
+import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone } from './services/brain-feed.js';
+import type { BrainFeed } from './services/brain-feed.js';
 import type { BcLeg, BcSignal, BcLevel, BcRead } from './services/bet-check.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
@@ -36867,6 +36869,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           ${lineWatchChipsHtml(f)}
           ${breakdownChipHtml(f)}
           ${tapeChipHtml(f)}
+          ${brainChipHtml(f)}
           ${sosChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
@@ -40165,6 +40168,7 @@ async function processData(data: AnalyzerDataPayload): Promise<void> {
   void loadLineWatch().then(() => toastNewLineWatch()); // the toast waits for a loaded board
   void loadBreakdowns(); // 615
   void loadTape(); // 630
+  void loadBrain(); // 641
   void loadSos(); // 631
   void refreshNameSplitPrompts();
   // Re-render AFTER snapshots so the first render the user sees reflects the
@@ -40390,6 +40394,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
     if (msg.type === 'LINE_WATCH') void loadLineWatch(); // 611
     if ((msg.type as string) === 'BREAKDOWNS') void loadBreakdowns(); // 615
     if ((msg.type as string) === 'TAPE') void loadTape(); // 630
+    if ((msg.type as string) === 'BRAIN') void loadBrain(); // 641
     if ((msg.type as string) === 'SOS') void loadSos(); // 631
     if (msg.type === 'ODDS_UPDATED') {
       console.log('[UFC Analyzer] Odds updated:', msg.count);
@@ -45296,6 +45301,76 @@ const tpClock = (secs: number): string => `${Math.floor(secs / 60)}:${String(Mat
 const tpPct = (v: number | null | undefined): string => (v == null ? '—' : `${Math.round(v * 100)}%`);
 
 /** The fighter card's 🎞 chip: his last five UFC fights on tape. */
+// ── GLOW-UP 641 · 📓 THE BRAIN ON THE FIGHTER CARD ──────────────────────────
+// The shared brain's app feed (services/brain-feed.ts): his arc, his scouting and the
+// lines in the brain's lessons and card notes that name him. A 📓 chip on the card
+// (coloured by the arc) opens the 📓 BRAIN window with all of it. Display only.
+let _brain: BrainFeed | null = null;
+let _brainSig = '';
+async function loadBrain(): Promise<void> {
+  let raw: unknown;
+  try { raw = (await storageGet<Record<string, unknown>>([BRAIN_KEY]))[BRAIN_KEY]; } catch { return; }
+  const feed = isBrainFeed(raw) ? raw : null;
+  if ((feed?.sig || '') === _brainSig) return;
+  _brain = feed;
+  _brainSig = feed?.sig || '';
+  if (allFighters.length) renderFighters();
+}
+function brainChipHtml(f: AnalyzerFighter): string {
+  const hit = brainFor(_brain, f.name, tpSame);
+  if (!hit) return '';
+  const e = hit.e;
+  const tone = brainArcTone(e.arc);
+  const label = e.arc ? e.arc.toUpperCase() : e.scouting ? 'SCOUTED' : 'NOTES';
+  const sc = brainBullets(e.scouting);
+  const keys = sc.items.find(([k]) => /^keys/i.test(k));
+  const bits = [
+    e.arc ? `Arc: ${e.arc}${e.arcDate ? ` (${e.arcDate})` : ''}${e.arcNote ? `: ${e.arcNote}` : ''}` : '',
+    keys ? `Keys: ${keys[1]}` : '',
+    e.notes?.length ? `${e.notes.length} brain note${e.notes.length === 1 ? '' : 's'} name him.` : '',
+  ].filter(Boolean);
+  return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">📓 ${tpEsc(label)}${e.scouting ? '<i>🔎</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
+}
+function paintBrain(name: string): void {
+  const body = document.getElementById('brainBody');
+  const title = document.getElementById('brainSub');
+  if (!body || !title) return;
+  const hit = brainFor(_brain, name, tpSame);
+  title.textContent = prettyName(name);
+  if (!hit) { body.innerHTML = '<p class="tape-none">The brain has nothing on him yet.</p>'; return; }
+  const e = hit.e;
+  const md = (t: string): string => tpEsc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const arc = e.arc ? `<section class="brain-sec"><h4>Arc</h4><p><span class="brain-arc brain-${brainArcTone(e.arc)}">${tpEsc(e.arc.toUpperCase())}</span>${e.arcDate ? ` <small>${tpEsc(e.arcDate)}</small>` : ''} ${tpEsc(e.arcNote || '')}</p></section>` : '';
+  const sc = brainBullets(e.scouting);
+  const scout = e.scouting ? `<section class="brain-sec"><h4>Scouting</h4>${sc.head ? `<p class="brain-head">${md(sc.head)}</p>` : ''}<dl class="brain-dl">${sc.items.map(([k, v]) => `${k ? `<dt>${tpEsc(k)}</dt>` : '<dt></dt>'}<dd>${md(v)}</dd>`).join('')}</dl></section>` : '';
+  const notes = e.notes?.length ? `<section class="brain-sec"><h4>In the brain's notes</h4><ul class="brain-notes">${e.notes.map(n => `<li><span>${tpEsc(n.src.replace(/^Cards\//, '').replace(/^Lessons\//, 'Lessons · '))}</span>${md(n.text)}</li>`).join('')}</ul></section>` : '';
+  const tags = e.tags?.length ? `<p class="brain-tags">${e.tags.map(t => `<span>${tpEsc(t)}</span>`).join('')}</p>` : '';
+  body.innerHTML = `${tags}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit.name}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
+}
+function bindBrain(): void {
+  const modal = document.getElementById('brainModal');
+  if (!modal) return;
+  const close = (): void => { modal.classList.add('is-hidden'); };
+  document.getElementById('brainClose')?.addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-brain-open]');
+    if (!el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    paintBrain(el.dataset['brainOpen'] || '');
+    modal.classList.remove('is-hidden');
+    const box = modal.querySelector('.modal-box');
+    if (box) box.scrollTop = 0;
+  }, true);
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged && !fnIsPhone()) {
+    chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => {
+      if (area === 'local' && BRAIN_KEY in changes) void loadBrain();
+    });
+  }
+  void loadBrain();
+}
+
 function tapeChipHtml(f: AnalyzerFighter): string {
   const t = tapeFor(f);
   if (!t) return '';
@@ -47854,6 +47929,7 @@ function initAnalyzerCore(): void {
   bindLineWatch(); // 611
   bindBreakdowns(); // 615
   bindTape(); // 630
+  bindBrain(); // 641
   bindTapeIndex(); // 632
   bindSameFighterPrompts(); // 611
   initUpdateWatch();

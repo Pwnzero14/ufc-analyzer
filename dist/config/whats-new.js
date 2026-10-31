@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '641', date: '2026-10-31', title: 'The brain on every fighter card',
+        text: 'Fighter cards now show what the shared brain knows about him: a 📓 chip with his arc (IMPROVING in green, DECLINING in red, PLATEAUING in gold, or SCOUTED when he only has a scouting report), a 🔎 when there\'s a FightingStats report and how many brain notes name him. Tap it for the 📓 BRAIN window: his arc and why, his scouting (profile, form, UFC numbers, how he wins, risks, keys for this fight) and every line in the brain\'s lessons and card notes that mentions him. The laptop now pulls the brain every 15 minutes with its auto-update, so the cards follow what the Claude sessions write. Display only: the 🔎 scout reads are still what reaches the model.',
+        where: 'Fighter cards › 📓 chip',
+    },
+    {
         id: '640', date: '2026-10-31', title: '+ My Slate on targets and correlated pairs',
         text: 'Every row in ◆ FP TARGETS, ◇ R1 SS TARGETS and ◈ TD TARGETS, and every ⛓ CORRELATED PAIR, now has a + on its right, like the Best Picks rows. It adds that leg to My Slate at the book and line the strip shows (a pair adds both legs, on the same book), and you mark it ○ PLACE in the tray as usual. The + turns to ✓ while the leg is in My Slate (click it again to take it back out) and to ● once it is placed. A leg you already added from a Best Picks row or a fighter card at the same book stays one entry. Clicking the rest of the row still opens the fighter card.',
         where: 'AI Best Picks › ◆ FP / ◇ R1 SS / ◈ TD TARGETS and ⛓ CORRELATED PAIRS',

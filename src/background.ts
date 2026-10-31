@@ -35,6 +35,7 @@ import type { StartSeen, StartSource, CardStart, CardStarted } from './services/
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
 import type { CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { RECAP_KEY, RECAP_DIR, buildRecap, recapSig, recapMarkdown, recapFileBase } from './services/card-recap.js';
+import { BRAIN_KEY, BRAIN_FILE, isBrainFeed } from './services/brain-feed.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, lwCardFrom, buildObservations, stepLineWatch, describeLineWatchEvent } from './services/line-watch.js';
 
@@ -6549,6 +6550,7 @@ async function runBreakdowns(why: string): Promise<void> {
     for (const d of due.slice(0, 4)) await bdCapture(d.card, d.link, card);
     await bdLeansPass(); // 616
     await recapPass(); // 639
+    await brainPass(); // 641
     bdPhoneSoon(); // 616: a no-op unless something changed since the last send
   } catch (e) {
     console.warn('[Breakdowns] pass failed:', e);
@@ -6597,6 +6599,28 @@ async function bdLeansPass(): Promise<void> {
     notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
     bdPhoneSoon();
   }
+}
+
+// ── GLOW-UP 641 · the brain's app feed ──────────────────────────────────────
+// ufc-brain/app.json (the brain's build writes it; the laptop's auto-update pulls the
+// brain every 15 minutes) into BRAIN_KEY when its signature changes. A local file
+// read, at most every 5 minutes.
+let _brainAt = 0;
+async function brainPass(): Promise<void> {
+  if (Date.now() - _brainAt < 5 * 60_000) return;
+  _brainAt = Date.now();
+  let feed: unknown;
+  try {
+    const r = await fetch(chrome.runtime.getURL(BRAIN_FILE), { cache: 'no-store' });
+    if (!r.ok) return;
+    feed = await r.json();
+  } catch { return; } // no brain on this laptop, or no app.json yet
+  if (!isBrainFeed(feed)) return;
+  const cur = (await chrome.storage.local.get([BRAIN_KEY]))[BRAIN_KEY] as { sig?: string } | undefined;
+  if (cur?.sig === feed.sig) return;
+  await chrome.storage.local.set({ [BRAIN_KEY]: { ...feed, at: Date.now() } });
+  console.log(`[Brain] app feed ${feed.sig}: ${Object.keys(feed.fighters).length} fighters`);
+  notifyAnalyzerTabs({ type: 'BRAIN' });
 }
 
 // ── GLOW-UP 639 · Card recap ────────────────────────────────────────────────
