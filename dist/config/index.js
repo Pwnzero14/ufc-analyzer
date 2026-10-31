@@ -930,7 +930,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      -> 1 + 8(p - 0.5), clamped 0.4-1.6, once it has 30 graded calls (1 before). A brain
 //      under 0.85 can't cast the strong dissent that trims a lean alone. Until the brains
 //      have records the leans are v76's.
-export const MODEL_VERSION = 77;
+//  v78 (2026-10-31) Earned nudge sizes (GLOW-UP 653). The scout reads (+4/-5) and the
+//      promoted sources (+3/-4) pushed a lean by fixed amounts. Once a source has 40
+//      graded calls its push is scaled by its record: p = (hits+5)/(n+10), scale =
+//      (p - 0.5)/0.08 clamped 0-1.5, rounded to whole points (a 0 push is left off).
+//      Challengers are counted where they differ from the live lean, as on the board.
+//      Below 40 calls the sizes are v77's.
+export const MODEL_VERSION = 78;
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
 export const PROMO_AGAINST_CONF = 4;
