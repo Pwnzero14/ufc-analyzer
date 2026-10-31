@@ -1,0 +1,48 @@
+---
+name: grade-card
+description: Grade a finished UFC card into the shared brain (GLOW-UP 639). Use when the user says "grade the card", "do the card review", "write up last night's card", or asks how the model, scout reads, breakdowns, Challengers or his bets did on the last card.
+---
+
+# Grade the card
+
+The morning after a card, once results settle, the laptop writes a recap beside the
+project: `breakdowns/recap/<date>-<card>.md` and a `.json` copy with the same data
+(services/card-recap.ts). It grades every lean by source:
+- the Best Picks board
+- every stat lean the model had
+- the 🔎 scout reads, split by whether each one backed the model or went against it
+- the 🎙 breakdown leans
+- each ⚑ Challenger
+- his own legs
+
+It also lists the biggest board misses, each with what every source said about it.
+This skill turns that recap into the brain's card note and lessons.
+
+## Where things are
+
+- The recap lives in the project folder on his laptop (Downloads/ufc_project_v2/breakdowns/recap/). From a cloud session linked to the laptop, that is `$HOME/mnt/ufc_project_v2/breakdowns/recap` in device_bash.
+  - Read the newest `.md`.
+  - Open the `.json` when you need a row the Markdown leaves out.
+  - If the file is missing, the analyzer's 🎙 Breakdowns window has a ↻ button that writes it again.
+- The brain is the private repo `Pwnzero14/ufc-brain`. Follow its `CLAUDE.md`: pull first, commit small, push right away.
+
+## Steps
+
+1. Pull the brain. Read `Home.md`, `CLAUDE.md`, `Rules/`, `Playbook/How we read fights.md`, and the card's note in `Cards/`. Create the note if it's missing; `Cards/UFC 333.md` shows the shape.
+2. Read the recap. Check that it's complete: if fewer than all fighters have settled, say which ones are missing and grade what's there.
+3. Write the card note:
+   - In the frontmatter, set `graded:` to today's date.
+   - Add one line with the model's record ("Model leans X/Y (Z%)"), and the board's record if it's different.
+   - Add the **scout reads**: grade each one listed in the card note against the recap, and give the record split by effect. Say plainly whether the +4/−5 helped on this card. Since MODEL v74 these reads move leans, so this record decides whether they keep doing it.
+   - Add the **breakdown leans** and **Challengers** records, with one line each. A Challenger that has lost is worth flagging.
+   - Under **Lessons**, write two to five lessons, each tied to a miss or a pattern in the recap, with its numbers. Write facts in your own words. A lesson isn't a rule.
+4. Add one dated line to `Lessons/Lessons.md` that links the card, in the same style as the lines above it.
+5. Arcs: when the card changed a fighter's story (a first KO loss, a big win, a layoff), update `source/arcs.json` or `source/fighters.json` and rebuild (`python3 tools/build.py source .`). Don't hand-edit `Fighters/`.
+6. Only propose a new rule in `Rules/` or the playbook when the numbers across cards back it, not one card. Otherwise, park it as a trend to watch in the card note.
+7. Commit and push the brain. Tell him the headline (model, board, scout, his legs) and the one or two lessons that matter. Ask before changing any model code.
+
+## House rules
+
+- The analyzer repo is public. Never copy recap numbers, bets or ledger figures into it. They go in the brain only.
+- His money lines in the recap ("staked $X, back $Y") only count returns he recorded. Say so if you quote them.
+- Grade from the recap and the archive, not from memory of what the leans were.
