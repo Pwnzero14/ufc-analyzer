@@ -16,9 +16,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '635', date: '2026-10-31', title: 'Even fight cards',
+    id: '636', date: '2026-10-31', title: 'Even fight cards',
     text: 'On the laptop board the two cards in each matchup now line up: both cards are the same height, the book line tiles sit on the same bottom row, the PROJ FP and SS boxes and the lean sit at the same height beside the name, and the avatar sits next to the name. Long chips (like the tape STAND/MIN chip) wrap inside the name column instead of running into PROJ FP. Nothing was hidden, moved out of order or recoloured.',
     where: 'Fight board (laptop)',
+  },
+  {
+    id: '635', date: '2026-10-31', title: 'Tape and SOS checks: four new Challengers',
+    text: 'The 🎞 tape index and Tapology SOS now feed four Challengers, graded live in the Archive before any of them can change a pick. TAPE STAND: when the tape\'s standing model (time on the feet from both men\'s control, standing pace, ground strikes from his own control) comes out 7%+ below his plain pace, SS under (39% of those lines went over on past fights, against 43%). TD OPP-ADJUSTED: when his plain takedown pace clears the TD line but, scaled for how easy his past opponents were to take down, it doesn\'t, TD under (25 of 31 went under, against 64% for plain-pace overs). Two more start untested: SS and TD unders for a soft-schedule fighter (SOS under 40) against a strong one (60+), and SS unders when both fighters lean SS over but the fight time leans under. Each shows on the fighter\'s ⚑ CHECK chip when it disagrees with the lean.',
+    where: 'Archive › Challengers · ⚑ CHECK chip',
+    open: '[data-view="archive"]',
   },
   {
     id: '634', date: '2026-10-30', title: '🎞 Tape index in the FightingStats look',
