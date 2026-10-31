@@ -103,4 +103,28 @@ export interface TapeMatchup {
  * rate the other concedes. Display only.
  */
 export declare function tapeMatchup(a: TapeSummary | null, b: TapeSummary | null): TapeMatchup | null;
+export interface TapeLeanRead {
+    bouts: number;
+    /** Sig strikes per fight minute, his and against him. */
+    ss: [number, number];
+    /** Sig strikes per standing minute (sig minus ground), his and against him. */
+    stand: [number, number];
+    /** Share of fight time each man was in control: his, against him. */
+    ctrl: [number, number];
+    /** His ground sig strikes per minute of his own control (0.5 with under 2 min of control, at most 4). */
+    gndPerCtrl: number;
+    /** Takedowns per fight minute, his and against him. */
+    td: [number, number];
+    /** Opponents in those bouts, newest first. */
+    opps: string[];
+}
+export declare function tapeLeanRead(f: TapeFighter | null | undefined, n?: number): TapeLeanRead | null;
+/**
+ * His SS from the tape's standing model over his plain pace, the same fight length
+ * on both sides so it cancels. Plain: 65% his SS per minute, 35% what the other man
+ * takes. Standing: the expected standing share (one minus each man's expected
+ * control, the mean of his control and the other's conceded) times the same blend
+ * of standing rates, plus his ground strikes in the control he is expected to get.
+ */
+export declare function tapeStandRatio(a: TapeLeanRead | null, b: TapeLeanRead | null): number | null;
 //# sourceMappingURL=tape-index.d.ts.map

@@ -52958,6 +52958,26 @@ html.is-phone-web .lw-what { font-size: 12px; }
 .fpx-dh-note { padding-top: 3px; font-size: 9px; line-height: 1.5; color: var(--text3); }
 .fpx-dh-note b { color: var(--gold); }
 @media (max-width: 640px) { .fpx-dh-row { grid-template-columns: 1fr; row-gap: 3px; padding: 6px; } }
+/* 636 — EVEN FIGHT CARDS. Laptop board only (the 1101px+ layout where the two
+   fighters sit side by side). Each matchup's two cards share one height, the
+   line tiles sit on the same bottom row, the FP/SS boxes and lean sit at the
+   same height from the top, and the avatar sits beside the name. Long chips
+   wrap inside the name column instead of running into PROJ FP. Nothing is
+   hidden, reordered or recoloured. While a fighter is open the pair keeps
+   its old start alignment (partners open together anyway). */
+@media (min-width: 1101px) {
+  .fight-pair:not(:has(> .fighter-row.expanded)) { align-items: stretch; }
+  .fight-pair > .fighter-row { display: flex; flex-direction: column; }
+  .fight-pair > .fighter-row > .fighter-main { flex: 1 0 auto; grid-template-rows: minmax(0, 1fr) auto; }
+  .fight-pair .fighter-main > .stats-mini,
+  .fight-pair .fighter-main > .lean-cell,
+  .fight-pair .fighter-main > .row-expand-slot { align-self: start; margin-top: 22px; }
+  .fight-pair .fighter-main > .platform-lines { align-self: end; min-height: 65px; }
+  .fight-pair .fighter-main > .fighter-info { align-self: start; align-items: flex-start; min-width: 0; }
+  .fight-pair .fighter-info > .fighter-avatar-wrap { margin-top: 2px; }
+  .fight-pair .fighter-info .bd-chips { max-width: 100%; }
+  .fight-pair .fighter-info .tape-chip { white-space: normal; text-align: left; max-width: 100%; }
+}
 </style>
 </head>
 <body>
