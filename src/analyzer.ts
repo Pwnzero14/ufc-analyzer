@@ -63,6 +63,8 @@ import type { FpBrainWeights } from './services/brain-weights.js';
 import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
 import type { NudgeRec } from './services/nudge-size.js';
 import { leanHistories, stabilityRecord, flipCount, stabBucket } from './services/lean-stability.js';
+import { REASON_CALLS_KEY, REASON_STATS, REASON_MIN, reasonEntry, withCard, scoreReasons, reasonLookup } from './services/reason-score.js';
+import type { ReasonCall, ReasonCalls, ReasonScore, ReasonRow } from './services/reason-score.js';
 import type { StabDay, StabRecord, StabRec } from './services/lean-stability.js';
 import { ruleMatches } from './services/rule-test.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
@@ -12970,14 +12972,14 @@ function pickDistinctFactors(reasons: LeanReason[] | undefined, max: number): Le
 /** ✓/✗ factor chips + the full prose rationale folded behind a native <details>.
  *  <details> deliberately over a JS accordion: renderFighters() rebuilds these
  *  rows constantly and there are no handlers to re-bind after each render. */
-function buildLeanFactorBlock(reasons: LeanReason[] | undefined, leanDir: string | null | undefined, chipClass = 'lean-factor'): string {
+function buildLeanFactorBlock(reasons: LeanReason[] | undefined, leanDir: string | null | undefined, chipClass = 'lean-factor', rs?: { stat: string; names: string[] }): string {
   const all = reasons || [];
   if (!all.length) return '';
   const factors = pickDistinctFactors(all, 5);
   // Prose keeps the DIRECTIONAL arrows (↑ up / ↓ down) — that's what the raw
   // reason text describes. Only the chips speak in for/against terms.
   const proseRows = all.map(r =>
-    `<div class="lean-point"><span class="lean-point-icon ${r.icon === 'pos' ? 'pos' : r.icon === 'neg' ? 'neg' : ''}">${r.icon === 'pos' ? '↑' : r.icon === 'neg' ? '↓' : '→'}</span><span>${r.text}</span></div>`
+    `<div class="lean-point"><span class="lean-point-icon ${r.icon === 'pos' ? 'pos' : r.icon === 'neg' ? 'neg' : ''}">${r.icon === 'pos' ? '↑' : r.icon === 'neg' ? '↓' : '→'}</span><span>${r.text}${rs ? reasonBadge(rs.stat, r, rs.names) : ''}</span></div>`
   ).join('');
   // One factor is not a summary — show the prose plainly instead of hiding a
   // single line behind a disclosure that costs a click to read.
@@ -16353,6 +16355,8 @@ async function persistAiLeanSnapshot(fighters: AnalyzerFighter[]): Promise<void>
     const eventName = (upcomingEventName || '').trim();
     const eventDate = (document.getElementById('eventDate')?.textContent || '').trim();
     if (!eventName) return;
+    // 660: each lean's reasons, kept per card for the Reason Scorecard.
+    if (!fnIsPhone()) void saveReasonCalls(fighters, eventName, eventDate).catch(() => {});
 
     // The caller fires this and initRecalibrationMap as two un-awaited voids, so on a cold
     // load the map is still null here and every displayedConfidence would quietly fall back
@@ -19870,7 +19874,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
-  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
+  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
   'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -19884,7 +19888,7 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
   'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability',
+  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
   'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -19900,7 +19904,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
+  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -28709,6 +28713,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}
     ${cSec('rule-miner', '', '', 'Rule Miner', `<span style="font-size:10px;color:var(--text-muted)">${_mined ? `${_mined.adopted.length} adopted · ${_mined.run.kept.length} held up` : 'not run yet'} · rules found on old cards, kept if they win on new ones</span>`, minerSectionHtml(), 'margin-bottom:12px')}
+    ${(() => { const rs = reasonSectionHtml(); return cSec('reason-score', '', '', 'Reason Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${rs.summary} · which of the model's reasons actually call the side</span>`, rs.html, 'margin-bottom:12px'); })()}
     ${(() => { const st = stabilitySectionHtml(); return st.n ? cSec('lean-stability', '', '', 'Lean Stability', `<span style="font-size:10px;color:var(--text-muted)">${st.summary} · do leans that change sides hit worse?</span>`, st.html, 'margin-bottom:12px') : ''; })()}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
     ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
@@ -36601,9 +36606,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       ${topDrivers.map((r, i) => `<div class="top-driver"><span class="top-driver-rank">${i + 1}</span><span class="top-driver-text">${r.text}</span></div>`).join('')}
     </div>` : '';
 
+  // 660: each reason's record from the Reason Scorecard, once it has one.
+  const rsStat = (lean as EffectiveLean)._source || 'fp';
   const reasonRow = (r: LeanReason) => `<div class="lean-point">
     <span class="lean-point-icon ${r.icon==='pos'?'pos':r.icon==='neg'?'neg':''}">${r.icon==='pos'?'↑':r.icon==='neg'?'↓':'→'}</span>
-    <span>${r.text}</span>
+    <span>${r.text}${reasonBadge(rsStat, r, [f.name, f.opponent || ''])}</span>
   </div>`;
 
   const leanDirWord = lean.lean === 'over' ? 'OVER' : lean.lean === 'under' ? 'UNDER' : '';
@@ -37655,7 +37662,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         </div>` : '',
     (f.lean_ss || ssHasLine) ? `<div class="${lpPanel(ssDir ?? 'none', 'ss')}"${lpConf(!!ssDir, f.lean_ss?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">SS ${f.lean_ss ? 'Lean' : 'Lines'}</span>${lpDir(ssDir, f.lean_ss?.conf, !!f.lean_ss)}${lpBooks([['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]])}${buildBookPlacementControl(f, 'ss', ssDir)}</div>
-          ${f.lean_ss ? buildLeanFactorBlock(f.lean_ss.reasons, f.lean_ss.lean) : ''}
+          ${f.lean_ss ? buildLeanFactorBlock(f.lean_ss.reasons, f.lean_ss.lean, 'lean-factor', { stat: 'ss', names: [f.name, f.opponent || ''] }) : ''}
           ${historyReadHtml(f, 'ss', f.lean_ss)}
           ${f.lean_ss
             ? lpVerdict(f.lean_ss.lean, f.lean_ss.verdict)
@@ -37672,14 +37679,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // FP gates on lines and KD gates on `lean || line` — R1 SS now matches.
     (f.lean_ss_r1 || r1HasLine) ? `<div class="${lpPanel(r1Dir ?? 'none', 'ss')}"${lpConf(!!r1Dir, f.lean_ss_r1?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">R1 SS ${f.lean_ss_r1 ? 'Lean' : 'Lines'}</span>${lpDir(r1Dir, f.lean_ss_r1?.conf, !!f.lean_ss_r1)}${lpBooks([['PP', f.line_pp_ss_r1], ['UD', f.line_ud_ss_r1], ['DK', f.line_dk_ss_r1]])}${buildBookPlacementControl(f, 'ss_r1', r1Dir)}</div>
-          ${f.lean_ss_r1 ? buildLeanFactorBlock(f.lean_ss_r1.reasons, f.lean_ss_r1.lean) : ''}
+          ${f.lean_ss_r1 ? buildLeanFactorBlock(f.lean_ss_r1.reasons, f.lean_ss_r1.lean, 'lean-factor', { stat: 'ss_r1', names: [f.name, f.opponent || ''] }) : ''}
           ${f.lean_ss_r1
             ? lpVerdict(f.lean_ss_r1.lean, f.lean_ss_r1.verdict)
             : '<div class="ctrl-noplay">No round-one read — the model needs round-one history this fighter does not have, so it takes no side. The line is live and either side can still be queued.</div>'}
         </div>` : '',
     (f.lean_td || tdHasLine) ? `<div class="${lpPanel(tdDir ?? 'none', 'td')}"${lpConf(!!tdDir, f.lean_td?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">TD ${f.lean_td ? 'Lean' : 'Lines'}</span>${lpDir(tdDir, f.lean_td?.conf, !!f.lean_td)}${lpBooks([['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]])}${buildBookPlacementControl(f, 'td', tdDir)}</div>
-          ${f.lean_td ? buildLeanFactorBlock(f.lean_td.reasons, f.lean_td.lean) : ''}
+          ${f.lean_td ? buildLeanFactorBlock(f.lean_td.reasons, f.lean_td.lean, 'lean-factor', { stat: 'td', names: [f.name, f.opponent || ''] }) : ''}
           ${historyReadHtml(f, 'td', f.lean_td)}
           ${f.lean_td
             ? lpVerdict(f.lean_td.lean, f.lean_td.verdict)
@@ -37687,7 +37694,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         </div>` : '',
     (f.lean_ft || ftHasLine) ? `<div class="${lpPanel(ftDir ?? 'none', 'ft')}"${lpConf(!!ftDir, f.lean_ft?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">FT ${f.lean_ft ? 'Lean' : 'Lines'}</span>${lpDir(ftDir, f.lean_ft?.conf, !!f.lean_ft)}${lpBooks([['P6', f.line_p6_ft], ['UD', f.line_ud_ft], ['PP', f.line_pp_ft], ['BT', f.line_betr_ft], ['DK', f.line_dk_ft]])}${buildBookPlacementControl(f, 'ft', ftDir)}</div>
-          ${f.lean_ft ? buildLeanFactorBlock(f.lean_ft.reasons, f.lean_ft.lean) : ''}
+          ${f.lean_ft ? buildLeanFactorBlock(f.lean_ft.reasons, f.lean_ft.lean, 'lean-factor', { stat: 'ft', names: [f.name, f.opponent || ''] }) : ''}
           ${historyReadHtml(f, 'ft', f.lean_ft)}
           ${f.lean_ft
             ? lpVerdict(f.lean_ft.lean, f.lean_ft.verdict)
@@ -37700,7 +37707,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     (f.lean_ctrl || ctrlHasLine) ? `<div class="${lpPanel(ctrlDir === 'over' ? 'over' : 'none', 'ctrl')}"${lpConf(ctrlDir === 'over', f.lean_ctrl?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">CTRL ${f.lean_ctrl ? 'Lean' : 'Lines'}</span>${ctrlDir === 'under' ? `<span class="lp-dir none" title="The model leans UNDER, but the under side is not offered, so there is no play">▼ UNDER · NO PLAY</span>` : lpDir(ctrlDir === 'over' ? 'over' : null, f.lean_ctrl?.conf, !!f.lean_ctrl)}${lpBooks([['P6', f.line_p6_ctrl], ['UD', f.line_ud_ctrl], ['PP', f.line_pp_ctrl], ['BT', f.line_betr_ctrl], ['DK', f.line_dk_ctrl]])}${buildBookPlacementControl(f, 'ctrl', ctrlDir)}</div>
           <div class="ctrl-overonly-note" title="Control-time props are More-only in practice — Pick6 is the primary CTRL book and posts no Less button, and no other book reliably offers the under. So CTRL contributes OVER picks to the board and nothing else; an under lean is information, not a play.">⚠ OVER-ONLY market — the under side isn't offered, so only an OVER can become a pick.</div>
-          ${f.lean_ctrl ? buildLeanFactorBlock(f.lean_ctrl.reasons, f.lean_ctrl.lean) : ''}
+          ${f.lean_ctrl ? buildLeanFactorBlock(f.lean_ctrl.reasons, f.lean_ctrl.lean, 'lean-factor', { stat: 'ctrl', names: [f.name, f.opponent || ''] }) : ''}
           ${f.lean_ctrl ? lpVerdict(f.lean_ctrl.lean, f.lean_ctrl.verdict) : ''}
           ${!f.lean_ctrl
             ? noReadNote('control-time')
@@ -45856,6 +45863,12 @@ async function loadFighterRecords(): Promise<void> {
       if (!fnIsPhone()) await storageSet({ [FPB_KEY]: _fpBrainRec });
     }
   } catch { /* weights stay as they are */ }
+  // 660: every stored reason, graded against the archive.
+  try {
+    const rc = (await storageGet<Record<string, unknown>>([REASON_CALLS_KEY]))[REASON_CALLS_KEY];
+    _reasonScore = scoreReasons(rc, raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
+    _reasonFirst = rc && typeof rc === 'object' ? Object.values((rc as ReasonCalls).cards || {}).map(c => c.date).sort()[0] || '' : '';
+  } catch { _reasonScore = null; }
   // 655: day-by-day leans and how flipped leans have done.
   try { _leanHist = leanHistories(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, frNorm); _stabRec = stabilityRecord(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm); } catch { _leanHist = null; _stabRec = null; }
   // 647: the same archive measures how pairs of legs move together, for Parlay Lab.
@@ -45952,6 +45965,77 @@ function stabilityChipHtml(f: AnalyzerFighter): string {
   const tip = `The model's lean on ${prettyName(f.name)} changed sides during fight week. ${rows.map(r => `${STAB_LABEL[r.stat]}: ${seqTxt(r.seq)} (${r.flips} flip${r.flips === 1 ? '' : 's'})`).join('. ')}.${recTxt} Display only.`;
   const label = rows.slice(0, 2).map(r => `${STAB_LABEL[r.stat]} ${r.flips}×`).join(' · ');
   return `<div class="bd-chips"><span class="stab-chip ${top >= 2 ? 'stab-more' : 'stab-once'}" title="${tpEsc(tip)}">↻ FLIPPED ${tpEsc(label)}</span></div>`;
+}
+// ── GLOW-UP 660 · reason scorecard (services/reason-score.ts) ─────────────────
+let _reasonScore: ReasonScore | null = null;
+let _reasonFirst = '';
+let _reasonSig = '';
+/** Store this card's reasons (each fighter's leans on the six line stats), frozen
+ *  once the card's first bell is ten minutes away so post-fight leans never replace them. */
+async function saveReasonCalls(fighters: AnalyzerFighter[], eventName: string, eventDate: string): Promise<void> {
+  const calls: Record<string, ReasonCall> = {};
+  for (const f of fighters) {
+    const names = [f.name, f.opponent || ''].filter(Boolean);
+    for (const st of REASON_STATS) {
+      const l = leanForStat(f, st as LeanSource);
+      const line = getSourceActiveLine(f, st as LeanSource);
+      if (!l?.reasons?.length || line == null || !Number.isFinite(Number(line))) continue;
+      const rs = [...new Set(l.reasons.map(r => reasonEntry(r.icon, r.text, names)).filter((x): x is string => !!x))];
+      if (rs.length) calls[`${f.name}|${st}`] = { line: Number(line), platform: getSourceActivePlatformKey(f, st as LeanSource) || null, rs };
+    }
+  }
+  if (!Object.keys(calls).length) return;
+  const sig = JSON.stringify(calls);
+  if (sig === _reasonSig) return;
+  _reasonSig = sig;
+  const ck = frDedupeKey(eventName);
+  const got = await storageGet<Record<string, unknown>>([REASON_CALLS_KEY, 'card_start_v1']);
+  const cs = got['card_start_v1'] as { event?: string; at?: number } | undefined;
+  if (cs?.event && frDedupeKey(cs.event) === ck && Number(cs.at) > 0 && Date.now() >= Number(cs.at) - 10 * 60_000) return;
+  const prev = (got[REASON_CALLS_KEY] as ReasonCalls | undefined)?.cards?.[ck];
+  if (prev && JSON.stringify(prev.calls) === sig) return;
+  await storageSet({ [REASON_CALLS_KEY]: withCard(got[REASON_CALLS_KEY], ck, { event: eventName, date: eventDate || new Date().toISOString().slice(0, 10), at: Date.now(), calls }) });
+}
+const RS_STAT: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
+const RS_VERDICT: Record<ReasonRow['verdict'], [string, string]> = {
+  adds: ['ADDS AN EDGE', 'Props this reason pointed at landed its way more often than the side alone, by more than 1.5 standard errors.'],
+  trails: ['WORSE THAN THE SIDE', 'Props this reason pointed at landed its way less often than simply betting that side, by more than 1.5 standard errors: it is pointing the wrong way.'],
+  same: ['NO EXTRA EDGE', 'Within 1.5 standard errors of simply betting that side: so far it adds nothing.'],
+  few: ['COLLECTING', `Fewer than ${REASON_MIN} graded calls.`],
+};
+/** A small record badge on a reason line, once that reason has a verdict. */
+function reasonBadge(stat: string, r: LeanReason, names: string[]): string {
+  const k = reasonLookup(stat, reasonEntry(r.icon, r.text, names));
+  const row = k ? _reasonScore?.byKey.get(k) : undefined;
+  if (!row || row.verdict === 'few') return '';
+  const n = row.right + row.wrong;
+  const glyph = row.verdict === 'adds' ? '✓' : row.verdict === 'trails' ? '✗' : '≈';
+  const tip = `Reason Scorecard: when this reason pointed ${row.dir === 'up' ? 'over' : 'under'} on ${RS_STAT[stat] || stat}, the result went its way ${row.right} of ${n} times (${Math.round(row.rate * 100)}%), against ${Math.round(row.base * 100)}% for every ${RS_STAT[stat] || stat} ${row.dir === 'up' ? 'over' : 'under'}. ${RS_VERDICT[row.verdict][1]}`;
+  return ` <u class="rs-badge rs-${row.verdict}" title="${tpEsc(tip)}">${glyph} ${Math.round(row.rate * 100)}% · ${n}</u>`;
+}
+function reasonSectionHtml(): { html: string; summary: string } {
+  const r = _reasonScore;
+  const phone = fnIsPhone();
+  const intro = `<div class="promo-note">Every lean comes with reasons. Since this update the laptop keeps each lean's reasons on the six line stats (FP, SS, R1 SS, TD, FT, CTRL) for every card, frozen at the first bell, and grades them once the card settles. A reason points one way: <b>▲</b> it pushed toward the over, <b>▼</b> toward the under. It is right when the result lands on its side of the line, and it has to beat simply betting that side on the same props (unders hit more often than overs on these books), by 1.5 standard errors, with ${REASON_MIN}+ graded calls. The same reason with different numbers or names in it ("5/6", "3/3") counts as one. Display only: a reason that keeps losing is a candidate to turn down in the model, not turned down by itself.</div>`;
+  if (!r || !r.graded) {
+    const pending = r?.calls ? `${r.calls} reason${r.calls === 1 ? '' : 's'} stored${_reasonFirst ? ` since ${_reasonFirst}` : ''}, none graded yet.` : phone ? 'The laptop keeps the reasons; they reach the phone with the next sync.' : 'Nothing stored yet: reasons are kept from the next time the board builds leans for a card.';
+    return { summary: r?.calls ? 'collecting' : 'not started', html: `${intro}<p class="tape-none">${pending} The first verdicts need ${REASON_MIN} graded calls per reason, about two or three settled cards.</p>` };
+  }
+  const ready = r.rows.filter(x => x.verdict !== 'few');
+  const adds = ready.filter(x => x.verdict === 'adds').sort((a, b) => b.gap - a.gap);
+  const trails = ready.filter(x => x.verdict === 'trails').sort((a, b) => a.gap - b.gap);
+  const same = ready.filter(x => x.verdict === 'same').sort((a, b) => (b.right + b.wrong) - (a.right + a.wrong));
+  const few = r.rows.filter(x => x.verdict === 'few');
+  const pct = (v: number): string => `${Math.round(v * 100)}%`;
+  const row = (x: ReasonRow): string => `<div class="rs-row" title="${tpEsc(RS_VERDICT[x.verdict][1])}"><span class="rs-k">${tpEsc(x.key)}</span><span class="rs-st">${RS_STAT[x.stat] || x.stat}</span><span class="rs-dir ${x.dir}">${x.dir === 'up' ? '▲ OVER' : '▼ UNDER'}</span><span><b>${x.right}–${x.wrong}</b></span><span class="rs-rate">${pct(x.rate)}</span><span class="rs-base">${pct(x.base)}</span><span class="rs-gap ${x.gap > 0 ? 'pos' : x.gap < 0 ? 'neg' : ''}">${x.gap > 0 ? '+' : ''}${x.gap.toFixed(1)}</span><span><u class="rs-v rs-${x.verdict}">${RS_VERDICT[x.verdict][0]}</u></span></div>`;
+  const head = '<div class="rs-row head"><span>reason</span><span>stat</span><span>points</span><span>record</span><span>its way</span><span>side alone</span><span>pts</span><span></span></div>';
+  const block = (title: string, list: ReasonRow[]): string => list.length ? `<div class="mine-h">${title}</div><div class="vsm-scroll"><div class="rs-table">${head}${list.map(row).join('')}</div></div>` : '';
+  const tiles = `<div class="vsb-tiles"><div class="vsb-tile"><span>CARDS</span><b>${r.cards}</b><em>graded${_reasonFirst ? ` · since ${tpEsc(_reasonFirst)}` : ''}</em></div><div class="vsb-tile"><span>CALLS</span><b>${r.graded}</b><em>reasons graded</em></div><div class="vsb-tile rs-t-adds"><span>ADD AN EDGE</span><b>${adds.length}</b><em>of ${ready.length} with ${REASON_MIN}+</em></div><div class="vsb-tile rs-t-trails"><span>POINT THE WRONG WAY</span><b>${trails.length}</b><em>worse than the side</em></div></div>`;
+  const fewHtml = few.length ? `<details class="rs-few"><summary>COLLECTING · ${few.length} reason${few.length === 1 ? '' : 's'} under ${REASON_MIN} graded calls</summary><div class="vsm-scroll"><div class="rs-table">${head}${few.slice(0, 60).map(row).join('')}</div></div></details>` : '';
+  return {
+    summary: `${r.cards} card${r.cards === 1 ? '' : 's'} · ${adds.length} add an edge · ${trails.length} point the wrong way`,
+    html: `${intro}${tiles}${block('ADD AN EDGE', adds)}${block('POINT THE WRONG WAY', trails)}${same.length ? `<details class="rs-few"><summary>NO EXTRA EDGE · ${same.length} reason${same.length === 1 ? '' : 's'} about as good as the side alone</summary><div class="vsm-scroll"><div class="rs-table">${head}${same.map(row).join('')}</div></div></details>` : ''}${fewHtml}`,
+  };
 }
 function stabilitySectionHtml(): { html: string; summary: string; n: number } {
   const r = _stabRec;
