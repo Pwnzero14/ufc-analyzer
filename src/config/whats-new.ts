@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '662', date: '2026-10-31', title: 'UI pass 2',
+    text: 'A second polish pass. The chips under each fighter\'s name on the board now share one look (the same font, height and corners, lined up on the left, a little space between them) and sit side by side when they fit, so the column is shorter. Checkboxes, dropdown menus and scrollbars draw dark with a gold tick instead of the white system style (Add bet\'s "Bonus bet" was a white square). The × CLOSE buttons in Add bet and Name fixes stay on one line. Engine Backtest\'s intro reads as one paragraph beside its RUN button. In Calibration the top card lines up with the sections under it and uses the same navy glass. Empty sections (Same-Fight Scorecard, Bankroll before a card settles) show a proper empty panel instead of plain text.',
+    where: 'The board\'s fighter cards · Add bet · Calibration · Archive',
+  },
+  {
     id: '661', date: '2026-10-31', title: 'UI fine-tuning pass',
     text: 'A pass over every view, window and Archive section at laptop and phone width. Fixed: the active ⚡ AI BEST PICKS tab (its label was gold on gold), buttons that drew in a plain system font (⚖ MISS, Best Picks + and ⧉, the parlay ledger\'s money / void / remove), fonts that never loaded (Parlay Lab names, similar-opponent names, Card Exposure names), the Archive page scrolling sideways on the laptop, Best Picks chips running under the line box and off the window, main-event names cut off on the board, the PROJ FP card\'s L3 chip cut in half, text under 7px, two faint text spots, the Predictions section\'s muddy olive fill, the 🧪 Rule tester\'s conditions running off the phone screen, and the fight-time labels in FORM VS LINE running into each other on the phone (they read in minutes there now).',
     where: 'Everywhere: Best Picks, the board, My Bets, Parlay Lab, Archive, 🧪 Rule tester',

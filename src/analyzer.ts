@@ -10110,7 +10110,7 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
   return { rows: considered, tested, skipped, fighters: fightersUsed.size, stats: [...stats.values()].sort((a, b) => order.indexOf(a.stat) - order.indexOf(b.stat)), ran, liveLogged: liveRaw.length, liveUsed: liveUsed.size };
 }
 function engineBacktestHtml(rep: BtReport | null): string {
-  if (!rep) return `<div class="bt-intro">Replays the 🎲 Probability Engine on every settled SS, R1 SS, TD, KD and FP line in the archive, using only fights dated <b>before</b> each card, and grades its P(over) against the result. Takes a few seconds.<button class="bt-run" data-engine-bt="1">▶ RUN BACKTEST</button></div>`;
+  if (!rep) return `<div class="bt-intro"><span class="bt-intro-t">Replays the 🎲 Probability Engine on every settled SS, R1 SS, TD, KD and FP line in the archive, using only fights dated <b>before</b> each card, and grades its P(over) against the result. Takes a few seconds.</span><button class="bt-run" data-engine-bt="1">▶ RUN BACKTEST</button></div>`;
   const pct = (v: number): string => `${Math.round(v * 100)}%`;
   const rows = rep.stats.map(st => {
     const brier = st.brier / st.n;
@@ -31028,7 +31028,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   }).filter(Boolean).join('');
 
   const curveHtml = activeBuckets.length >= 2
-    ? `<div style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ ${pickemGoalpost(_pickemProfile).pct}% breakeven</span></div>
+    ? `<div class="calib-legend" style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ ${pickemGoalpost(_pickemProfile).pct}% breakeven</span></div>
        <div class="bp-flex-end" style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveBarHtml}</div>`
     : `<div class="archive-empty-state"><div class="archive-empty-icon">📊</div><div class="archive-empty-text">Need picks across at least 2 confidence ranges for a meaningful curve.</div></div>`;
 
