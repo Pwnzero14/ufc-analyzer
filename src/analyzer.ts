@@ -45126,7 +45126,7 @@ const TIX_COLS: Record<'str' | 'grp', TixCol[]> = {
     { key: 'sigA', label: 'Sig att.', tip: 'Significant strikes attempted', get: s => s.sigA },
     { key: 'totA', label: 'Total att.', tip: 'Total strikes attempted', get: s => s.totA },
     { key: 'stand', label: 'Stand time ≈', tip: 'Fight time minus both men’s control', get: s => [s.standSec, null], fmt: tixClock, one: true },
-    { key: 'sr', label: 'Stand SS/min ≈', tip: 'Sig strikes per standing minute: his · the opponent’s', get: s => s.standRate, fmt: v => v.toFixed(2) },
+    { key: 'sr', label: 'Stand SS/min ≈', tip: 'Sig strikes per standing minute: his · the opponent’s', get: s => s.standRate, fmt: v => String(Math.round(v * 100) / 100) },
     { key: 'kd', label: 'Knockdowns', tip: 'Knockdowns', get: s => s.kd },
     { key: 'r1', label: 'R1', tip: 'Round 1 sig-strike margin', get: s => [s.diff[0] ?? null, null], one: true },
     { key: 'r2', label: 'R2', tip: 'Round 2 sig-strike margin', get: s => [s.diff[1] ?? null, null], one: true },
@@ -45146,20 +45146,43 @@ const TIX_COLS: Record<'str' | 'grp', TixCol[]> = {
 };
 const _tix = { mode: 'str' as 'str' | 'grp', fighter: '', filter: 'all', result: 'all', col: '', min: 0, q: '', sort: '', dir: -1 };
 
+// 635: the site's COLUMN > VALUE list, word for word; values are "column:side" (0 his, 1 the opponent's).
+const TIX_COL_OPTS: Array<[string, string]> = [
+  ['sigL:0', 'Significant strikes landed — fighter'], ['sigL:1', 'Significant strikes landed — opponent against him'],
+  ['sigA:0', 'Significant strikes attempted — fighter'], ['sigA:1', 'Significant strikes attempted — opponent against him'],
+  ['totA:0', 'Total strikes thrown (attempted) — fighter'], ['totA:1', 'Total strikes thrown (attempted) — opponent against him'],
+  ['stand:0', 'Approximate standing time = fight time − both fighters’ control time'],
+  ['sr:0', 'Approx. standing sig strikes per minute — fighter'], ['sr:1', 'Approx. standing sig strikes per minute — opponent'],
+  ['kd:0', 'Knockdowns — fighter'], ['kd:1', 'Knockdowns — opponent against him'],
+  ...[1, 2, 3, 4, 5].map((n): [string, string] => [`r${n}:0`, `Round ${n} significant-strike differential (fighter − opponent)`]),
+  ['tdA:0', 'Takedowns attempted — fighter'], ['tdA:1', 'Takedowns attempted — opponent against him'],
+  ['tdL:0', 'Takedowns landed — fighter'], ['tdL:1', 'Takedowns landed — opponent against him'],
+  ['ctrl:0', 'Control time (seconds) — fighter'], ['ctrl:1', 'Control time (seconds) — opponent against him'],
+  ['sub:0', 'Submission attempts — fighter'], ['sub:1', 'Submission attempts — opponent against him'],
+  ['rev:0', 'Reversals — fighter'], ['rev:1', 'Reversals — opponent against him'],
+  ['gndL:0', 'Ground significant strikes landed — fighter'], ['gndL:1', 'Ground significant strikes landed — opponent against him'],
+];
+function _upcomingCardDate(): string {
+  return upcomingEventTs ? new Date(upcomingEventTs).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
+}
+
 function tixRowPasses(r: TapeRow, idx: number, ufcIdx: number): boolean {
   if (_tix.result !== 'all' && r.result !== _tix.result) return false;
-  if (_tix.filter === 'stats' && !r.st) return false;
-  if (_tix.filter === 'film' && !r.film) return false;
-  if (_tix.filter === 'last5' && !(r.st && ufcIdx < 5)) return false;
-  if (_tix.filter === 'fin' && !/KO|TKO|Sub/i.test(r.method)) return false;
-  if (_tix.filter === 'dec' && !/Decision/i.test(r.method)) return false;
+  // 635: the site's bout filters.
+  const st = r.st;
+  if (_tix.filter !== 'all' && !st) return false;
+  if (st && ((_tix.filter === 'tdd' && !(st.tdL[1] > 0)) || (_tix.filter === 'tdl' && !(st.tdL[0] > 0))
+    || (_tix.filter === 'kdd' && !(st.kd[1] > 0)) || (_tix.filter === 'kdl' && !(st.kd[0] > 0))
+    || (_tix.filter === 'ctl' && !(st.ctrl[1] >= 120)))) return false;
+  void ufcIdx;
   if (_tix.q) {
     const hay = `${r.opp} ${r.event} ${r.date} ${r.method}`.toLowerCase();
     if (!_tix.q.split(/\s+/).every(w => hay.includes(w))) return false;
   }
   if (_tix.col) {
-    const c = [...TIX_COLS.str, ...TIX_COLS.grp].find(x => x.key === _tix.col);
-    const v = c && r.st ? c.get(r.st)[0] : null;
+    const [key, side] = _tix.col.split(':');
+    const c = [...TIX_COLS.str, ...TIX_COLS.grp].find(x => x.key === key);
+    const v = c && r.st ? c.get(r.st)[side === '1' ? 1 : 0] : null;
     if (v == null || !(v > _tix.min)) return false;
   }
   void idx;
@@ -45188,7 +45211,7 @@ function tixFighterHtml(t: TapeFighter): string {
     const c = cols[k];
     if (isRd(c)) {
       const rd = cols.slice(k).filter(isRd);
-      g1.push(`<th class="tix-g" colspan="${rd.length}" title="Sig strikes landed minus the opponent's, by round">Round margin</th>`);
+      g1.push(`<th class="tix-g" colspan="${rd.length}" title="Sig strikes landed minus the opponent's, by round">Sig diff</th>`);
       for (const r of rd) g2.push(`<th class="tix-s tix-g0${r === rd[0] ? ' tix-gl' : ''}${_tix.sort === r.key ? ' tix-on' : ''}" data-tix-sort="${r.key}" title="${tpEsc(r.tip)} (click to sort)">${r.label}${arrow(r.key)}</th>`);
       k += rd.length - 1;
       continue;
@@ -45205,7 +45228,7 @@ function tixFighterHtml(t: TapeFighter): string {
       const first = k === 0 || !isRd(c) || !isRd(cols[k - 1]);
       if (!st) { out.push(`<td class="tix-n tix-dash${first ? ' tix-gl' : ''}">—</td>`); if (!c.one) out.push('<td class="tix-n tix-dash">—</td>'); continue; }
       const [a, b] = c.get(st);
-      if (isRd(c)) out.push(`<td class="tix-n${first ? ' tix-gl' : ''}${a == null ? ' tix-dash' : a > 0 ? ' tix-pos' : a < 0 ? ' tix-neg' : ''}">${a != null && a > 0 ? '+' : ''}${fmt(c, a)}</td>`);
+      if (isRd(c)) out.push(`<td class="tix-n${first ? ' tix-gl' : ''}${a == null ? ' tix-dash' : a > 0 ? ' tix-pos' : ''}">${a != null && a > 0 ? '+' : ''}${fmt(c, a)}</td>`);
       else if (c.one) out.push(`<td class="tix-n tix-gl">${fmt(c, a)}</td>`);
       else out.push(`<td class="tix-n tix-gl">${fmt(c, a)}</td><td class="tix-n tix-opp">${fmt(c, b)}</td>`);
     }
@@ -45217,7 +45240,7 @@ function tixFighterHtml(t: TapeFighter): string {
     return `<tr><td class="tix-opp"><b>${tpEsc(r.opp)}</b><small>${tpEsc(r.event)}${r.date ? ` · ${tpEsc(r.date)}` : ''}</small></td><td class="tix-res"><b class="tix-${rc}">${tpEsc(r.result || '–')}</b><small>${tpEsc(r.method)}${r.round ? ` · R${r.round}` : ''}</small></td>${cells(r.st)}<td class="tix-film tix-gl">${film}</td></tr>`;
   }).join('');
   return `<section class="tix-fighter"><div class="tix-fh"><h4>${tpEsc(prettyName(t.name))}</h4><small>${rows.length} of ${t.rows.length} bouts</small></div>${rows.length
-    ? `<div class="tix-tbl"><table class="tix-table"><thead><tr><th class="tix-h0" rowspan="2">Opponent · Date</th><th class="tix-h0" rowspan="2">Result</th>${g1.join('')}<th class="tix-g tix-gl" rowspan="2">Film</th></tr><tr>${g2.join('')}</tr></thead><tbody>${body}</tbody></table></div>`
+    ? `<div class="tix-tbl"><table class="tix-table"><thead><tr><th class="tix-h0" rowspan="2">Opponent · Date</th><th class="tix-h0" rowspan="2">Result</th>${g1.join('')}<th class="tix-g tix-gl tix-g-empty"></th></tr><tr>${g2.join('')}<th class="tix-s tix-gl tix-play-h">Play</th></tr></thead><tbody>${body}</tbody></table></div>`
     : '<p class="tape-none">No bouts match.</p>'}</section>`;
 }
 
@@ -45231,18 +45254,20 @@ function paintTapeIndex(): void {
     body.innerHTML = `<p class="tape-none">${fnIsPhone() ? 'No tape yet. The laptop fetches it a few times a day; it reaches the phone with the next sync.' : 'No tape yet. Fetching it now (it takes a few seconds).'}</p>`;
     return;
   }
-  sub.textContent = `${_tape.title || 'This card'} · ${_tape.fighters.length} fighters · fetched ${new Date(_tape.fetchedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+  const title = document.getElementById('tixTitle');
+  if (title) title.textContent = _tape.title || 'Tape index';
+  sub.textContent = _tape.sub || _upcomingCardDate() || '';
+  sub.title = `${_tape.fighters.length} fighters · fetched from fightingstats.com ${new Date(_tape.fetchedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
   const byName = new Map(_tape.fighters.map(f => [f.name, f]));
   if (sel.options.length <= 1) {
     sel.innerHTML = '<option value="">All fighters</option>' + _tape.bouts.map(b => `<optgroup label="${tpEsc(`${b.f1} vs ${b.f2}`)}"><option value="${tpEsc(b.f1)}">${tpEsc(b.f1)}</option><option value="${tpEsc(b.f2)}">${tpEsc(b.f2)}</option></optgroup>`).join('');
     sel.value = _tix.fighter;
   }
   const colSel = document.getElementById('tixCol') as HTMLSelectElement | null;
-  if (colSel) {
-    const want = `<option value="">Any column</option>${TIX_COLS[_tix.mode].filter(c => !c.fmt || c.key === 'sr').map(c => `<option value="${c.key}">${tpEsc(c.label)}</option>`).join('')}`;
-    if (colSel.dataset['mode'] !== _tix.mode) { colSel.innerHTML = want; colSel.dataset['mode'] = _tix.mode; if (!TIX_COLS[_tix.mode].some(c => c.key === _tix.col)) _tix.col = ''; }
-    colSel.value = _tix.col;
-  }
+  if (colSel && colSel.options.length <= 1) colSel.innerHTML = `<option value="">Any column</option>${TIX_COL_OPTS.map(([v, l]) => `<option value="${v}">${tpEsc(l)}</option>`).join('')}`;
+  if (colSel) colSel.value = _tix.col;
+  const ev = document.getElementById('tixEvent') as HTMLSelectElement | null;
+  if (ev) ev.innerHTML = `<option value="">${tpEsc(_tape.title || 'This card')}</option>`;
   document.querySelectorAll<HTMLElement>('[data-tix-mode]').forEach(b => b.classList.toggle('tix-on', b.dataset['tixMode'] === _tix.mode));
   const html = _tape.bouts.map(b => {
     const fs = [b.f1, b.f2].filter(n => !_tix.fighter || n === _tix.fighter).map(n => byName.get(n)).filter((f): f is TapeFighter => !!f);

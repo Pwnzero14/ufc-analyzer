@@ -51,7 +51,8 @@ export interface TapeCard {
     v: 1;
     source: string;
     fetchedAt: number;
-    title?: string;
+    title?: string; /** The page's date · venue line under the title. */
+    sub?: string;
     bouts: TapeBout[];
     fighters: TapeFighter[];
 }
