@@ -8998,7 +8998,7 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
 // like the SS stacks strip: the best three overs and best three unders, each at
 // the book (and that book's scoring) where the gap is widest, only on sides the
 // book takes. Graded in FPX_RECORD; shown beside the picks, it moves none of them.
-type FpTarget = { f: AnalyzerFighter; book: string; platform: HistoricalScoringPlatform; line: number; side: 'over' | 'under'; p: number; fair: number; win: number; loss: number; pWin: number };
+type FpTarget = { f: AnalyzerFighter; book: string; bk: SourcePlatformKey; platform: HistoricalScoringPlatform; line: number; side: 'over' | 'under'; p: number; fair: number; win: number; loss: number; pWin: number };
 function fpTargetsOnCard(fighters: AnalyzerFighter[]): { over: FpTarget[]; under: FpTarget[] } {
   const best = new Map<string, FpTarget>();
   for (const f of fighters) {
@@ -9013,7 +9013,7 @@ function fpTargetsOnCard(fighters: AnalyzerFighter[]): { over: FpTarget[]; under
       const pp = x.platform === 'prizepicks';
       const sum = pp ? fm.res.pp : fm.res.ud;
       const fair = fm.res.sims.find(s => s.platform === (pp ? 'prizepicks' : 'underdog'))?.median ?? sum.all;
-      const t: FpTarget = { f, book: x.book, platform: x.platform, line: x.line, side, p, fair, win: sum.win, loss: sum.loss, pWin: fm.res.pWin };
+      const t: FpTarget = { f, book: x.book, bk: x.key, platform: x.platform, line: x.line, side, p, fair, win: sum.win, loss: sum.loss, pWin: fm.res.pWin };
       const cur = best.get(f.name);
       if (!cur || t.p > cur.p) best.set(f.name, t);
     }
@@ -9037,6 +9037,34 @@ function fpTargetBadgeHtml(f: AnalyzerFighter): string {
   const { t, rank } = x;
   return `<span class="style-matchup-chip fpt-chip ${t.side}" title="FP target #${rank} ${t.side === 'over' ? 'over' : 'under'} on this card: ${t.book} ${t.line}. His prop lines point to about ${t.fair.toFixed(1)} under ${t.platform === 'prizepicks' ? 'PrizePicks' : 'Underdog / Pick6 / Betr'} scoring, ${Math.round(t.p * 100)}% ${t.side}. On past cards ${t.side}s called at 58%+ hit ${t.side === 'over' ? FPX_RECORD.over58 : FPX_RECORD.under58} (any FP line went under ${FPX_RECORD.baseUnder}). Listed under Best Picks; open the fight for the 🧮 FANTASY LINE PREDICTOR.">◆ FP ${t.side === 'over' ? '▲' : '▼'} #${rank}</span>`;
 }
+// ── GLOW-UP 640 · + MY SLATE on the target strips and correlated pairs ──────
+// Each ◆ FP, ◇ R1 SS and ◈ TD target and each ⛓ correlated pair gets the + the
+// Best Picks rows have: it drops the leg (both legs for a pair) into My Slate at
+// the book the strip shows, and the tray's ○ PLACE marks it placed as usual.
+// When that book is also the one the board picks for the side, the key is the
+// plain name|side|stat one, so the same leg added from a Best Picks row or a
+// fighter card stays one slate entry. Display and slate only: it moves no pick.
+const _targetSlateData = new Map<string, BestPicksSlatePick[]>();
+function targetSlatePick(f: AnalyzerFighter, source: string, dir: 'over' | 'under', book: string, line: number): BestPicksSlatePick {
+  const sameAsBoard = leanBestBook(f, source, dir).book === book;
+  return buildSlatePickFor(f, source, dir, line, sameAsBoard ? null : book).pick;
+}
+/** The strip's leg button with a + beside it; `picks` are the legs the + queues together. */
+function targetRowHtml(legHtml: string, picks: BestPicksSlatePick[]): string {
+  if (!picks.length) return legHtml;
+  const keyOf = (p: BestPicksSlatePick): string => p.key || `${p.name}|${p.dir.toLowerCase()}|${p.source}`;
+  const id = picks.map(keyOf).join('||');
+  _targetSlateData.set(id, picks);
+  const placed = picks.every(p => bestPicksPlaced.has(keyOf(p)));
+  const queued = !placed && picks.every(p => bestPicksPlaced.has(keyOf(p)) || bestPicksSlate.has(keyOf(p)));
+  const what = picks.map(p => `${p.pretty} ${p.dir} ${p.line ?? '—'} ${p.statLabel} @ ${p.bookLabel}`).join(' + ');
+  const both = picks.length > 1 ? 'both legs ' : '';
+  const tip = placed ? `Placed: ${what}. Un-place it in My Slate.`
+    : queued ? `In My Slate: ${what}. Click to take ${both}back out (placed legs stay).`
+    : `Add ${both}to My Slate: ${what}. Then ○ PLACE it in the tray once it is on your slip.`;
+  return `<div class="tgt-row${placed ? ' is-placed' : queued ? ' in-slate' : ''}">${legHtml}`
+    + `<button class="tgt-add${placed ? ' placed' : queued ? ' on' : ''}" data-tgt-add="${id.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}">${placed ? '●' : queued ? '✓' : '+'}</button></div>`;
+}
 function fpTargetsHtml(fighters: AnalyzerFighter[]): string {
   let c: { over: FpTarget[]; under: FpTarget[] } = { over: [], under: [] };
   try { c = fpTargetsOnCard(fighters); } catch { /* strip is optional */ }
@@ -9044,8 +9072,8 @@ function fpTargetsHtml(fighters: AnalyzerFighter[]): string {
   if (!c.over.length && !c.under.length) return '';
   const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
   const f1 = (v: number): string => v.toFixed(1);
-  const leg = (t: FpTarget, i: number): string => `<button class="ssk-leg fpt-leg ${t.side}" data-jump="${t.f.name.replace(/"/g, '&quot;')}" title="${prettyName(t.f.name)} FP ${t.side.toUpperCase()} ${t.line} on ${t.book}. His SS / TD / CTRL lines over the fight-length markets point to ${f1(t.fair)} under ${t.platform === 'prizepicks' ? 'PrizePicks' : 'Underdog / Pick6 / Betr'} scoring: ${f1(t.win)} in a win, ${f1(t.loss)} in a loss, ${Math.round(t.pWin * 100)}% to win. Click to open the card.">`
-    + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.f.name)} <span class="ssk-line">${t.line}</span><i>${t.book}</i><span class="fpt-fair">props ${f1(t.fair)}</span><span class="ssk-lean on">${Math.round(t.p * 100)}%</span><span class="ssk-fin">W ${Math.round(t.win)} · L ${Math.round(t.loss)}</span></button>`;
+  const leg = (t: FpTarget, i: number): string => targetRowHtml(`<button class="ssk-leg fpt-leg ${t.side}" data-jump="${t.f.name.replace(/"/g, '&quot;')}" title="${prettyName(t.f.name)} FP ${t.side.toUpperCase()} ${t.line} on ${t.book}. His SS / TD / CTRL lines over the fight-length markets point to ${f1(t.fair)} under ${t.platform === 'prizepicks' ? 'PrizePicks' : 'Underdog / Pick6 / Betr'} scoring: ${f1(t.win)} in a win, ${f1(t.loss)} in a loss, ${Math.round(t.pWin * 100)}% to win. Click to open the card.">`
+    + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.f.name)} <span class="ssk-line">${t.line}</span><i>${t.book}</i><span class="fpt-fair">props ${f1(t.fair)}</span><span class="ssk-lean on">${Math.round(t.p * 100)}%</span><span class="ssk-fin">W ${Math.round(t.win)} · L ${Math.round(t.loss)}</span></button>`, [targetSlatePick(t.f, 'fp', t.side, t.bk, t.line)]);
   const col = (label: string, xs: FpTarget[]): string => (xs.length ? `<div class="ssk-fight fpt-col"><div class="ssk-head"><span class="ssk-name">${label}</span></div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>` : '');
   return `<div class="bp-ss-stacks bp-fp-targets">
     <div class="ssk-label" title="Every posted FP line priced against the line his own SS, TD and CTRL props imply (🧮 FANTASY LINE PREDICTOR), each book under its own scoring: Underdog, Pick6 and Betr share one, PrizePicks has its own. The best three overs and unders, 58%+ simulated, on sides the book takes. Graded on 749 past FP lines: unders called at 58%+ hit ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}, against ${FPX_RECORD.baseUnder} of all FP lines going under. That is close to the base rate, so treat these as targets to check, not picks.">◆ FP TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">FP lines furthest from what his props imply · past: unders ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}</span></div>
@@ -9153,8 +9181,9 @@ function statTargetsHtml(fighters: AnalyzerFighter[], stat: TargetStat): string 
     const model = lside ? `<span class="ssk-lean ${lside === t.side ? 'on' : 'against'}" title="The board's own ${r.label} lean on him: ${lside.toUpperCase()} at ${Math.round(l?.conf || 0)}%.">model ${lside === 'over' ? '▲' : '▼'}${Math.round(l?.conf || 0)}</span>` : '';
     const checks = stat === 'td' && t.side === 'over' && f ? tdUnderChecks(f, opponentEntryOf(f), t.line) : [];
     const flag = checks.length ? `<span class="stt-flag" title="TD under checks that apply here: ${checks.join('; ').replace(/"/g, '&quot;')}.">⚑${checks.length}</span>` : '';
-    return `<button class="ssk-leg fpt-leg stt-leg ${t.side}" data-jump="${t.name.replace(/"/g, '&quot;')}" title="${`${stWhy(t)}${lside ? ` The board leans ${lside.toUpperCase()}${lside === t.side ? ' too' : ''}.` : ''} Click to open the card.`.replace(/"/g, '&quot;')}">`
+    const html = `<button class="ssk-leg fpt-leg stt-leg ${t.side}" data-jump="${t.name.replace(/"/g, '&quot;')}" title="${`${stWhy(t)}${lside ? ` The board leans ${lside.toUpperCase()}${lside === t.side ? ' too' : ''}.` : ''} Click to open the card.`.replace(/"/g, '&quot;')}">`
       + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.name)} <span class="ssk-line">${t.line}</span><i>${ST_BOOK[t.book] || t.book}</i><span class="fpt-fair">pred ${t.pred}</span><span class="stt-gap">${stGapText(t)}</span>${flag}${model}</button>`;
+    return targetRowHtml(html, f ? [targetSlatePick(f, stat, t.side, t.book, t.line)] : []);
   };
   const col = (label: string, xs: StatTarget[]): string => (xs.length ? `<div class="ssk-fight fpt-col"><div class="ssk-head"><span class="ssk-name">${label}</span></div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>` : '');
   const base = rec && rec.base.n ? `${Math.round((rec.base.over / rec.base.n) * 100)}%` : '';
@@ -9183,7 +9212,7 @@ function statTargetsHtml(fighters: AnalyzerFighter[], stat: TargetStat): string 
 // one a pick'em book chose). Display only: it moves no pick.
 const CFP_RECORD = { fights: 290, tdUnderIfOver: 0.75, tdUnderIfNot: 0.49, ssUnderIfOver: 0.65, ssUnderIfNot: 0.50, tdOver: 0.28, ssOver: 0.40, tdBoth: '21%', ssBoth: '26%' };
 type CfpLeg = { stat: 'td' | 'ss'; book: string; line: number; pOver: number; src: string; oppOver: [number, number]; underWhen: [number, number]; underElse: [number, number]; pUnder: number; pBoth: number };
-type CfpPair = { u: AnalyzerFighter; o: AnalyzerFighter; book: string; fpLine: number; leg: CfpLeg };
+type CfpPair = { u: AnalyzerFighter; o: AnalyzerFighter; book: string; bk: SourcePlatformKey; fpLine: number; leg: CfpLeg };
 const CFP_FP_BOOKS: Array<[SourcePlatformKey, keyof AnalyzerFighter, string]> = [['pick6', 'line_p6', 'P6'], ['underdog', 'line_ud', 'UD'], ['betr', 'line_betr', 'BETR']];
 const CFP_LEG_BOOKS: Array<[SourcePlatformKey, string, string]> = [['pick6', 'p6', 'P6'], ['underdog', 'ud', 'UD'], ['betr', 'betr', 'BETR'], ['prizepicks', 'pp', 'PP'], ['draftkings_sportsbook', 'dk', 'DK']];
 function cfpPairsOnCard(fighters: AnalyzerFighter[]): CfpPair[] {
@@ -9218,7 +9247,7 @@ function cfpPairsOnCard(fighters: AnalyzerFighter[]): CfpPair[] {
     if (hist.length < 2) continue;
     const fpOf = (h: FightResult): number => calcFPForPlatform('pick6', h.sigStr, h.totStr, h.ctrlSecs, h.timeSecs, h.kd, h.td, h.rev, h.sub, h.result === 'win', h.method, h.round);
     const oHist = o.db?.history || [];
-    let best: { leg: CfpLeg; fpu: { book: string; line: number } } | null = null;
+    let best: { leg: CfpLeg; fpu: { book: string; bk: SourcePlatformKey; line: number } } | null = null;
     // 624: both legs on the SAME book, at a line that book posts (a Pick6 FP
     // under can't be paired with a DK-only TD 0.5).
     for (const fpu of underOn(u)) for (const stat of ['td', 'ss'] as const) {
@@ -9249,7 +9278,7 @@ function cfpPairsOnCard(fighters: AnalyzerFighter[]): CfpPair[] {
       const leg: CfpLeg = { stat, book: pick.book, line, pOver, src, oppOver: [oOver, oHist.length], underWhen: [under(when), when.length], underElse: [under(other), other.length], pUnder, pBoth: pOver * pUnder };
       if (!best || leg.pBoth > best.leg.pBoth) best = { leg, fpu };
     }
-    if (best) out.push({ u, o, book: best.fpu.book, fpLine: best.fpu.line, leg: best.leg });
+    if (best) out.push({ u, o, book: best.fpu.book, bk: best.fpu.bk, fpLine: best.fpu.line, leg: best.leg });
   }
   return out.sort((x, y) => y.leg.pBoth - x.leg.pBoth);
 }
@@ -9268,9 +9297,10 @@ function correlatedFpPairsHtml(fighters: AnalyzerFighter[]): string {
     const same = last(p.u.name) === last(p.o.name);
     const nm = (n: string): string => (same ? prettyName(n) : last(n));
     const tip = `${prettyName(p.u.name)} FP UNDER ${p.fpLine} (${p.book}) + ${prettyName(p.o.name)} ${st} OVER ${g.line} (${g.book}). In ${prettyName(p.u.name)}'s fights where the opponent went over ${g.line} ${st}, he scored under ${p.fpLine} in ${kn(g.underWhen)} (other fights ${kn(g.underElse)}). ${prettyName(p.o.name)} has gone over ${g.line} ${st} in ${kn(g.oppOver)}. Over chance from ${g.src}. Both legs about ${pct(g.pBoth)}: the over chance times the under chance once the over hits, pulled toward the market rates (FP under ${pct(g.stat === 'td' ? CFP_RECORD.tdUnderIfOver : CFP_RECORD.ssUnderIfOver)} when the opponent's ${st} over hits). Click to open the card.`;
-    return `<button class="ssk-leg cfp-leg" data-jump="${p.u.name.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}">`
+    const html = `<button class="ssk-leg cfp-leg" data-jump="${p.u.name.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}">`
       + `<span class="fpt-rank">#${i + 1}</span><b class="cfp-u">▼</b> ${nm(p.u.name)} FP <span class="cfp-ul">${p.fpLine}</span><i>${p.book}</i><span class="cfp-plus">+</span><b class="cfp-o">▲</b> ${nm(p.o.name)} ${st} <span class="cfp-ol">${g.line}</span><i>${g.book}</i>`
       + `<span class="cfp-why">under ${kn(g.underWhen)} when opp ${st} over · ${nm(p.o.name)} over ${kn(g.oppOver)} · ${g.src}</span><span class="ssk-lean on">both ${pct(g.pBoth)}</span></button>`;
+    return targetRowHtml(html, [targetSlatePick(p.u, 'fp', 'under', p.bk, p.fpLine), targetSlatePick(p.o, g.stat, 'over', p.bk, g.line)]);
   };
   return `<div class="bp-ss-stacks bp-cfp">
     <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's TD or SS over. On ${CFP_RECORD.fights} settled fights the favourite's FP under hit ${pct(CFP_RECORD.tdUnderIfNot)} when the underdog's TD over missed and ${pct(CFP_RECORD.tdUnderIfOver)} when it hit (SS: ${pct(CFP_RECORD.ssUnderIfNot)} → ${pct(CFP_RECORD.ssUnderIfOver)}). Both legs hit ${CFP_RECORD.tdBoth} of the time with a TD over and ${CFP_RECORD.ssBoth} with an SS over, so pick pairs where the over is live on its own: a 2-pick at 3x needs 33%, at 2.7x about 37%. Career TD rates did not pick the TD overs that hit, so lean on DK's price. Both legs sit on the same book at lines that book posts, so each pair can go on one slip. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">fav FP under + opponent TD/SS over · past: under ${pct(CFP_RECORD.tdUnderIfOver)} when the TD over hits vs ${pct(CFP_RECORD.tdUnderIfNot)}</span></div>
@@ -15838,6 +15868,27 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         if (!d) return;
         if (!bestPicksSlate.size) bestPicksSlateOpen = true;
         bestPicksSlate.set(key, d);
+      }
+      bpRerender();
+    });
+  });
+  // GLOW-UP 640 — + on the target strips and correlated pairs: queue every leg
+  // not placed yet, or take them back out when they are all queued already.
+  // Every leg already placed: open the tray, where it can be un-placed.
+  container.querySelectorAll<HTMLElement>('.tgt-add[data-tgt-add]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const picks = _targetSlateData.get(btn.dataset['tgtAdd'] || '') || [];
+      if (!picks.length) return;
+      const keyOf = (p: BestPicksSlatePick): string => p.key || `${p.name}|${p.dir.toLowerCase()}|${p.source}`;
+      const open = picks.filter(p => !bestPicksPlaced.has(keyOf(p)));
+      if (!open.length) {
+        bestPicksSlateOpen = true;
+      } else if (open.every(p => bestPicksSlate.has(keyOf(p)))) {
+        for (const p of open) bestPicksSlate.delete(keyOf(p));
+      } else {
+        if (!bestPicksSlate.size) bestPicksSlateOpen = true;
+        for (const p of open) if (!bestPicksSlate.has(keyOf(p))) bestPicksSlate.set(keyOf(p), p);
       }
       bpRerender();
     });
