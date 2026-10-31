@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '661', date: '2026-10-31', title: 'UI fine-tuning pass',
+    text: 'A pass over every view, window and Archive section at laptop and phone width. Fixed: the active ⚡ AI BEST PICKS tab (its label was gold on gold), buttons that drew in a plain system font (⚖ MISS, Best Picks + and ⧉, the parlay ledger\'s money / void / remove), fonts that never loaded (Parlay Lab names, similar-opponent names, Card Exposure names), the Archive page scrolling sideways on the laptop, Best Picks chips running under the line box and off the window, main-event names cut off on the board, the PROJ FP card\'s L3 chip cut in half, text under 7px, two faint text spots, the Predictions section\'s muddy olive fill, the 🧪 Rule tester\'s conditions running off the phone screen, and the fight-time labels in FORM VS LINE running into each other on the phone (they read in minutes there now).',
+    where: 'Everywhere: Best Picks, the board, My Bets, Parlay Lab, Archive, 🧪 Rule tester',
+  },
+  {
     id: '660', date: '2026-10-31', title: 'Reason Scorecard: which reasons actually work',
     text: 'Every lean comes with reasons ("Hit rate: 5/6 fights cleared this line", "Opponent line defense", "KO/TKO stoppage vulnerability"), but nothing tracked whether they call anything. From now on the laptop keeps each lean\'s reasons for every card (frozen at the first bell) and grades them once the card settles: a reason that pushed toward the over is right when the result went over its line, and it has to beat simply betting that side on the same props. A new Archive section lists the reasons that add an edge, the ones that point the wrong way, and the ones that add nothing; the same reason with different numbers counts as one. Once a reason has a verdict, its record shows as a small badge on that reason line in a fighter\'s details (✓ 62% · 48). It starts collecting now, so the first verdicts come after two or three settled cards. Display only for now: a reason that keeps losing is a candidate to turn down in the model later.',
     where: 'Archive › Reason Scorecard · fighter DETAILS reason lines',

@@ -1779,7 +1779,7 @@ body {
 .parlay-leg-row.selected { background: rgba(248,198,74,0.08); border-color: rgba(248,198,74,0.35); }
 .parlay-leg-row.selected .parlay-leg-check { color: var(--gold); }
 .parlay-leg-check { font-size: 12px; width: 16px; color: var(--text4); }
-.parlay-leg-name { font-family: 'Inter', sans-serif; font-size: 12px; color: var(--text); flex: 1; }
+.parlay-leg-name { font-family: 'Sora', sans-serif; font-size: 12px; color: var(--text); flex: 1; }
 .parlay-leg-dir { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 3px; }
 .parlay-leg-dir.over { color: #1bdc88; background: rgba(27,220,136,0.1); }
 .parlay-leg-dir.under { color: #ff6c88; background: rgba(255,108,136,0.1); }
@@ -2094,7 +2094,7 @@ body {
 .betr-input {
   background: var(--bg3);
   border: 1px solid var(--border);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
   padding: 4px 6px;
   border-radius: 4px;
@@ -2145,7 +2145,7 @@ body {
 }
 
 .betr-queue-name {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: 'JetBrains Mono', monospace;
   font-size: 9px;
   color: var(--text3);
   margin-top: 2px;
@@ -5686,7 +5686,7 @@ body.loading {
   min-width: 32px;
 }
 .sim-opp-name {
-  font-family: 'Inter', sans-serif; font-size: 11px; color: var(--text); flex: 1;
+  font-family: 'Sora', sans-serif; font-size: 11px; color: var(--text); flex: 1;
 }
 .sim-opp-method {
   font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text3);
@@ -52292,7 +52292,7 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
   background-image: linear-gradient(rgba(86,195,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(86,195,255,.035) 1px, transparent 1px);
   background-size: 22px 22px; }
 .cxp-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text2); }
-.cxp-card { font-family: 'Chakra Petch', 'Orbitron', sans-serif; font-weight: 700; letter-spacing: .12em; color: var(--gold); text-shadow: 0 0 10px rgba(248,198,74,.35); }
+.cxp-card { font-family: 'Space Grotesk', sans-serif; font-weight: 700; letter-spacing: .12em; color: var(--gold); text-shadow: 0 0 10px rgba(248,198,74,.35); }
 .cxp-stat b { color: var(--text); font-weight: 700; }
 .cxp-flags { display: flex; flex-wrap: wrap; gap: 6px; }
 .cxp-flag { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 4px;
@@ -52304,7 +52304,7 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .cxp-fight::before { content: ""; position: absolute; left: 10px; right: 10px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(86,195,255,.75), transparent); }
 .cxp-fight.self { box-shadow: inset 0 0 0 1px rgba(248,198,74,.4); }
 .cxp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.cxp-name { font-family: 'Chakra Petch', 'Orbitron', sans-serif; font-weight: 700; font-size: 12.5px; color: var(--text); letter-spacing: .02em; }
+.cxp-name { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 12.5px; color: var(--text); letter-spacing: .02em; }
 .cxp-name em { font-style: normal; color: var(--text3); font-weight: 500; padding: 0 2px; }
 .cxp-meta { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text2); white-space: nowrap; cursor: help; }
 .cxp-axis { display: grid; grid-template-columns: 52px minmax(0,1fr) 84px minmax(0,1fr); align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 10px; }
@@ -53498,6 +53498,89 @@ html.is-phone-web .lw-what { font-size: 12px; }
   .fight-pair .fighter-info > .fighter-avatar-wrap { margin-top: 2px; }
   .fight-pair .fighter-info .bd-chips { max-width: 100%; }
   .fight-pair .fighter-info .tape-chip { white-space: normal; text-align: left; max-width: 100%; }
+}
+
+/* ═══ GLOW-UP 661 · UI FINE-TUNING (2026-10-31) ═══════════════════════════════
+   From a full pass over every view, window and Archive section at desktop and
+   phone width (a DOM audit for unstyled controls, fonts that never load, text
+   under ~7px, faint text, sideways overflow; then screenshots). Appended last so
+   it wins the cascade; each rule says what it fixes. */
+
+/* Buttons, inputs and selects don't inherit the page font by default, so every
+   one without its own font-family drew in Arial: the ⚖ MISS badge, Best Picks'
+   + and ⧉, the parlay ledger's $10 → $30 / ⊘ / ✕. */
+button, input, select, textarea { font-family: inherit; }
+
+/* The active ⚡ AI BEST PICKS tab drew its light-gold label on the solid gold
+   pill (about 1.1:1). Dark ink like every other active tab. */
+.view-tabs .tab-btn.tab-btn-primary.active { color: #171000 !important; }
+.view-tabs .tab-btn.tab-btn-primary.active .tab-count { background: rgba(0,0,0,0.18) !important; color: rgba(0,0,0,0.72) !important; border-color: transparent !important; }
+
+/* Archive: the glow layers behind Predictions, Learning and Per-Event Results
+   hang 25% past their sections, which made the whole page scroll sideways on
+   the laptop (1665px wide in a 1400px window). Clip them to the section. */
+.best-picks-section[data-section-id="predictions"],
+.best-picks-section[data-section-id="learning"],
+.best-picks-section[data-section-id="events"] { overflow-x: clip !important; }
+
+/* Best Picks: the chip row under a pick (side, tier, book, Δ, placed, your
+   record) was held on one line, so on the two-column board it ran under the
+   line box and off the window ("YOU 4/14" landed past the right edge, and the
+   page was 10px wider than the window). It wraps now; the three fixed chips
+   keep their column on the first line. */
+.best-pick-meta { flex-wrap: wrap !important; row-gap: 4px; min-width: 0; }
+.best-picks-grid > .best-picks-section { min-width: 0; }
+
+/* Board: a main-event name like "Renato Moicano" was cut to "Renato Moican…" in a
+   column with room for two lines. Long names wrap to two lines instead. */
+.fighter-row .fighter-main .fighter-name {
+  white-space: normal !important; text-overflow: clip !important;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-height: 1.12; overflow: hidden; overflow-wrap: anywhere;
+}
+/* …and the PROJ FP card's L3 trend chip was squeezed to "↑ L3 +6." beside the
+   number. It drops under the number when there's no room. */
+.stat-card-fp .stat-card-big > .stat-card-meta { flex-shrink: 0; flex-wrap: wrap; row-gap: 3px; max-width: 100%; }
+
+/* Faint text: the PROJ FP card's range line (35% blue) and the recalibration
+   table's last column (30% sand) were under 2.3:1. */
+.stat-card-fp .stat-card-foot { color: rgba(86,195,255,0.62) !important; }
+.calib-recal-table td:nth-child(6) { color: rgba(210,200,180,0.58) !important; }
+
+/* Text under 7px: the miss digest's "avg +1.5" (6.25px) and Line Shop's book
+   tags (6.5px). The HUD's micro labels sit at 7–8px; these join them. */
+.dg-grp small.grp-avg { font-size: 7.5px !important; }
+.ls-plat-tag { font-size: 7.5px !important; }
+
+/* Predictions: three gold washes stacked (section, rows, cells) read as muddy
+   olive next to the navy glass of every other section. Navy glass now, with
+   the gold kept for the edge, the header glow and the numbers. */
+.best-picks-section[data-section-id="predictions"] {
+  background:
+    linear-gradient(180deg, rgba(248,198,74,0.07), transparent 90px),
+    linear-gradient(180deg, rgba(16,22,40,0.94), rgba(8,12,24,0.96)) !important;
+}
+.best-picks-section[data-section-id="predictions"] .pred-row {
+  background: linear-gradient(180deg, rgba(255,255,255,0.025), rgba(0,0,0,0.12)) !important;
+  border-color: rgba(120,145,195,0.12) !important;
+}
+.best-picks-section[data-section-id="predictions"] .pred-row:hover { background: rgba(248,198,74,0.05) !important; }
+
+/* Phone: the 🧪 Rule tester's condition slots ran off the right edge, because a
+   select is as wide as its longest option (the fighter fields' wording). */
+.rt-block > *, .rt-slots, .rt-slot { min-width: 0; }
+.rt-slot select[data-rt="field"] { min-width: 0; max-width: 100%; }
+
+/* Phone (and the side-by-side fight view): in FORM VS LINE the five fight-time
+   labels ("15:00") ran into each other once a bar was narrower than the label.
+   In a narrow strip they read in minutes instead ("15", "12.8"); the phone keeps
+   its 10px floor, so shrinking the text was not an option. */
+.fvl-strip { container-type: inline-size; }
+.fvl-bar > em > b { font-weight: inherit; }
+.fvl-bar > em > .fvl-s { display: none; }
+@container (max-width: 185px) {
+  .fvl-bar > em > .fvl-l { display: none; }
+  .fvl-bar > em > .fvl-s { display: inline; }
 }
 </style>
 </head>

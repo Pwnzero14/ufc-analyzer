@@ -32952,7 +32952,7 @@ function buildFormVsLineHtml(f: AnalyzerFighter): string {
         const hPct = Math.max(3, Math.min(100, (p.v / max) * 100));
         const res = (p.h.result || '').toLowerCase();
         const last = i === pts.length - 1 ? ' fvl-last' : '';
-        return `<span class="fvl-bar ${side}${last}" style="--h:${hPct.toFixed(1)}" title="${fvlFightTip(p, line, s.clock, s.label)}"><em>${fvlFmt(p.v, s.clock)}</em><i class="fvl-res ${res === 'win' ? 'w' : res === 'loss' ? 'l' : ''}"></i></span>`;
+        return `<span class="fvl-bar ${side}${last}" style="--h:${hPct.toFixed(1)}" title="${fvlFightTip(p, line, s.clock, s.label)}"><em>${s.clock ? `<b class="fvl-l">${fvlFmt(p.v, true)}</b><b class="fvl-s">${Math.round(p.v * 10) / 10}</b>` : fvlFmt(p.v, false)}</em><i class="fvl-res ${res === 'win' ? 'w' : res === 'loss' ? 'l' : ''}"></i></span>`;
       }),
     ].join('');
     const rate = overs / pts.length;
