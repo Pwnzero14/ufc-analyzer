@@ -1,0 +1,169 @@
+// ── GLOW-UP 648 · RULE TESTER ───────────────────────────────────────────────
+// The brain's rule is "a new rule only once the numbers back it". A Challenger
+// earns its numbers one card at a time; this gets them now, from every settled
+// card in the archive. A rule is a stat and a side plus up to a few conditions on
+// what was known before the fight:
+//   line        this prop's line          move     its close minus its open
+//   own:<stat>  his line on another stat  opp:<stat>  his opponent's line on it
+//   ftline      the fight's FT line       model    the model's lean on this prop
+//   conf        the model's confidence on this prop
+// Every settled prop on the rule's stat that meets all the conditions is graded
+// on the rule's side at its line (over: result above the line). The verdict uses
+// the ledger's 1.5-standard-error bar against 50%, and the side with no
+// conditions is shown beside it, so a rule has to beat simply betting the side.
+//
+// Pure: the analyzer hands in the archive, the snapshots and its keys.
+
+export const RT_STATS = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl'] as const;
+export const RT_PROP_TYPES: Record<string, string[]> = {
+  fp: ['Fantasy', 'Fantasy_PP'], ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'],
+};
+export const RT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
+const BOOK_PREF = ['underdog', 'prizepicks', 'pick6', 'betr', 'draftkings'];
+
+export type RtSide = 'over' | 'under';
+export interface RtObs { card: string; event: string; date: string; fighter: string; opp: string; stat: string; line: number; open: number | null; result: number; own: Record<string, number>; oppLines: Record<string, number>; ft: number | null; model: RtSide | null; conf: number | null }
+export type RtOp = '>=' | '<=';
+export interface RtCond { field: string; op: RtOp; value: number }
+export interface RtRule { stat: string; side: RtSide; conds: RtCond[]; model: 'any' | 'same' | 'against' | 'none'; minConf: number | null }
+export type RtVerdict = 'beats' | 'loses' | 'unclear' | 'few';
+export interface RtPlay { o: RtObs; res: 'hit' | 'miss' | 'push' }
+export interface RtResult { hit: number; miss: number; push: number; cards: number; verdict: RtVerdict; base: { hit: number; miss: number; push: number }; plays: RtPlay[]; byCard: Array<{ event: string; date: string; hit: number; miss: number }> }
+
+/** Settled plays a verdict needs. */
+export const RT_MIN = 15;
+
+type Row = { event?: unknown; date?: unknown; fighter?: unknown; opponent?: unknown; propType?: unknown; platform?: unknown; line?: unknown; openLine?: unknown; result?: unknown };
+type Snap = { event?: unknown; capturedAt?: unknown; picks?: unknown };
+
+/** One observation per card, fighter and stat with a line and a settled result. */
+export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string) => string, norm: (n: string) => string): RtObs[] {
+  const typeToStat = new Map<string, string>();
+  for (const [st, ts] of Object.entries(RT_PROP_TYPES)) for (const t of ts) if (!typeToStat.has(t)) typeToStat.set(t, st);
+  type P = { line: number; open: number | null; result: number | null; rank: number };
+  const cards = new Map<string, { event: string; date: string; f: Map<string, { name: string; opp: string; p: Map<string, P> }> }>();
+  for (const r of (Array.isArray(archive) ? archive : []) as Row[]) {
+    const stat = typeToStat.get(String(r?.propType || ''));
+    const line = Number(r?.line);
+    if (!stat || r?.line == null || !Number.isFinite(line)) continue;
+    const ck = keyOf(String(r.event || ''));
+    const fk = norm(String(r.fighter || ''));
+    if (!ck || !fk) continue;
+    let c = cards.get(ck);
+    if (!c) { c = { event: String(r.event || ''), date: String(r.date || '').slice(0, 10), f: new Map() }; cards.set(ck, c); }
+    let f = c.f.get(fk);
+    if (!f) { f = { name: String(r.fighter || ''), opp: String(r.opponent || ''), p: new Map() }; c.f.set(fk, f); }
+    if (!f.opp && r.opponent) f.opp = String(r.opponent);
+    const bi = BOOK_PREF.indexOf(String(r.platform || '').toLowerCase());
+    const rank = (bi < 0 ? 99 : bi) + (stat === 'fp' && String(r.propType) === 'Fantasy_PP' ? 50 : 0);
+    const res = Number(r.result);
+    const prev = f.p.get(stat);
+    const open = r.openLine != null && Number.isFinite(Number(r.openLine)) ? Number(r.openLine) : null;
+    if (!prev || rank < prev.rank) f.p.set(stat, { line, open, result: r.result != null && Number.isFinite(res) ? res : null, rank });
+  }
+  // The model's lean per card, fighter and stat (newest snapshot of each card).
+  const snapBy = new Map<string, Snap>();
+  for (const s of (Array.isArray(snaps) ? snaps : []) as Snap[]) {
+    const ck = keyOf(String(s?.event || ''));
+    if (!ck || !Array.isArray(s?.picks)) continue;
+    const prev = snapBy.get(ck);
+    if (!prev || String(s.capturedAt || '') > String(prev.capturedAt || '')) snapBy.set(ck, s);
+  }
+  const out: RtObs[] = [];
+  for (const [ck, c] of cards) {
+    const model = new Map<string, { lean: RtSide; conf: number | null }>();
+    for (const p of (snapBy.get(ck)?.picks || []) as Array<{ fighter?: unknown; lean?: unknown; source?: unknown; confidence?: unknown; leans?: Record<string, { lean?: unknown; conf?: unknown } | undefined> }>) {
+      const fk = norm(String(p?.fighter || ''));
+      if (!fk) continue;
+      const per: Array<[string, unknown, unknown]> = p.leans && typeof p.leans === 'object'
+        ? Object.entries(p.leans).map(([st, l]) => [st, l?.lean, l?.conf])
+        : [[String(p.source || 'fp'), p.lean, p.confidence]];
+      for (const [st, lean, conf] of per) if (lean === 'over' || lean === 'under') model.set(`${fk}|${st}`, { lean, conf: Number.isFinite(Number(conf)) ? Number(conf) : null });
+    }
+    for (const [fk, f] of c.f) {
+      const of = c.f.get(norm(f.opp));
+      const own: Record<string, number> = {};
+      for (const [st, p] of f.p) own[st] = p.line;
+      const oppLines: Record<string, number> = {};
+      if (of) for (const [st, p] of of.p) oppLines[st] = p.line;
+      const ft = f.p.get('ft')?.line ?? of?.p.get('ft')?.line ?? null;
+      for (const [st, p] of f.p) {
+        if (p.result == null) continue;
+        // FT is one prop per fight: keep it once, from the corner whose name sorts first.
+        if (st === 'ft' && of && norm(f.opp) < fk) continue;
+        const m = model.get(`${fk}|${st}`);
+        out.push({ card: ck, event: c.event, date: c.date, fighter: f.name, opp: f.opp, stat: st, line: p.line, open: p.open, result: p.result, own, oppLines, ft, model: m?.lean ?? null, conf: m?.conf ?? null });
+      }
+    }
+  }
+  return out;
+}
+
+function fieldValue(o: RtObs, field: string): number | null {
+  if (field === 'line') return o.line;
+  if (field === 'move') return o.open == null ? null : Math.round((o.line - o.open) * 100) / 100;
+  if (field === 'ftline') return o.ft;
+  if (field.startsWith('own:')) return o.own[field.slice(4)] ?? null;
+  if (field.startsWith('opp:')) return o.oppLines[field.slice(4)] ?? null;
+  return null;
+}
+
+export function ruleMatches(o: RtObs, r: RtRule): boolean {
+  if (o.stat !== r.stat) return false;
+  for (const c of r.conds) {
+    const v = fieldValue(o, c.field);
+    if (v == null || !Number.isFinite(c.value)) return false;
+    if (c.op === '>=' ? v < c.value : v > c.value) return false;
+  }
+  if (r.model === 'none' && o.model != null) return false;
+  if (r.model === 'same' && o.model !== r.side) return false;
+  if (r.model === 'against' && (o.model == null || o.model === r.side)) return false;
+  if (r.minConf != null && (o.conf == null || o.conf < r.minConf)) return false;
+  return true;
+}
+
+const grade = (o: RtObs, side: RtSide): 'hit' | 'miss' | 'push' => (o.result === o.line ? 'push' : (side === 'over' ? o.result > o.line : o.result < o.line) ? 'hit' : 'miss');
+
+export function rtVerdict(hit: number, miss: number): RtVerdict {
+  const n = hit + miss;
+  if (n < RT_MIN) return 'few';
+  const p = hit / n, se = Math.sqrt(0.25 / n);
+  if (Math.abs(p - 0.5) < 1.5 * se) return 'unclear';
+  return p > 0.5 ? 'beats' : 'loses';
+}
+
+export function runRule(obs: RtObs[], r: RtRule): RtResult {
+  const base = { hit: 0, miss: 0, push: 0 };
+  const plays: RtPlay[] = [];
+  const cards = new Map<string, { event: string; date: string; hit: number; miss: number }>();
+  for (const o of obs) {
+    if (o.stat !== r.stat) continue;
+    const g = grade(o, r.side);
+    base[g]++;
+    if (!ruleMatches(o, r)) continue;
+    plays.push({ o, res: g });
+    const c = cards.get(o.card) || { event: o.event, date: o.date, hit: 0, miss: 0 };
+    if (g === 'hit') c.hit++; else if (g === 'miss') c.miss++;
+    cards.set(o.card, c);
+  }
+  const hit = plays.filter(p => p.res === 'hit').length, miss = plays.filter(p => p.res === 'miss').length;
+  plays.sort((a, b) => b.o.date.localeCompare(a.o.date));
+  return { hit, miss, push: plays.length - hit - miss, cards: cards.size, verdict: rtVerdict(hit, miss), base, plays, byCard: [...cards.values()].sort((a, b) => b.date.localeCompare(a.date)) };
+}
+
+export const RT_FIELDS: Array<[string, string]> = [
+  ['line', 'this prop’s line'], ['move', 'its line move (close − open)'], ['ftline', 'the fight’s FT line'],
+  ...(['fp', 'ss', 'ss_r1', 'td', 'ctrl'] as const).map((s): [string, string] => [`own:${s}`, `his ${RT_LABEL[s]} line`]),
+  ...(['fp', 'ss', 'ss_r1', 'td', 'ctrl'] as const).map((s): [string, string] => [`opp:${s}`, `opponent’s ${RT_LABEL[s]} line`]),
+];
+
+/** The rule in words, for the result line and the brain. */
+export function ruleText(r: RtRule): string {
+  const f = new Map(RT_FIELDS);
+  const parts = r.conds.map(c => `${f.get(c.field) || c.field} ${c.op === '>=' ? '≥' : '≤'} ${c.value}`);
+  if (r.model === 'same') parts.push('the model leans the same way');
+  if (r.model === 'against') parts.push('the model leans the other way');
+  if (r.model === 'none') parts.push('the model has no lean');
+  if (r.minConf != null) parts.push(`model confidence ≥ ${r.minConf}`);
+  return `${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}${parts.length ? ` when ${parts.join(' and ')}` : ''}`;
+}
