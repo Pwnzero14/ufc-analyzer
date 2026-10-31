@@ -48082,47 +48082,96 @@ async function rtObs() {
     _rtObs = buildRuleObs(raw[STORAGE_PROP_ARCHIVE_KEY], raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, frNorm);
     return _rtObs;
 }
+// 654: the rule builder as a console — segmented stat / side / model switches,
+// HUD condition slots — and the result as a readout: a ring for the rule against
+// the side alone, the edge in points, a verdict against the side (not only 50%),
+// a per-card strip and the plays with how far each landed from its line.
+const RT_SEG_STATS = RT_STATS.map(st => [st, RT_LABEL[st]]);
 function rtFormHtml(r) {
     const opt = (v, label, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${tpEsc(label)}</option>`;
+    const seg = (name, items, cur, cls = '') => `<div class="rt-seg ${cls}" data-rt-seg="${name}" role="radiogroup">${items.map(([v, l]) => `<button type="button" class="rt-opt${v === cur ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === cur}">${l}</button>`).join('')}</div>`;
     const cond = (i) => {
         const c = r.conds[i];
-        return `<div class="rt-cond" data-rt-cond="${i}"><span class="rt-l">${i ? 'and' : 'when'}</span><select data-rt="field">${opt('', '— no condition —', c?.field || '')}${RT_FIELDS.map(([v, l]) => opt(v, l, c?.field || '')).join('')}</select><select data-rt="op">${opt('>=', '≥', c?.op || '>=')}${opt('<=', '≤', c?.op || '>=')}</select><input data-rt="value" type="number" step="0.5" value="${c ? c.value : ''}" placeholder="value"></div>`;
+        return `<div class="rt-slot${c ? ' set' : ''}" data-rt-cond="${i}"><span class="rt-idx">${String(i + 1).padStart(2, '0')}</span><select data-rt="field" aria-label="Condition ${i + 1}">${opt('', '+ add a condition', c?.field || '')}${RT_FIELDS.map(([v, l]) => opt(v, l, c?.field || '')).join('')}</select>${seg(`op${i}`, [['>=', '≥'], ['<=', '≤']], c?.op || '>=', 'rt-seg-op')}<input data-rt="value" type="number" inputmode="decimal" step="0.5" value="${c ? c.value : ''}" placeholder="value" aria-label="Value ${i + 1}"></div>`;
     };
-    return `<div class="rt-presets"><span class="rt-l">try</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">${tpEsc(l)}</button>`).join('')}</div>
-    <div class="rt-row"><span class="rt-l">bet</span><select data-rt="stat">${RT_STATS.map(st => opt(st, RT_LABEL[st], r.stat)).join('')}</select><select data-rt="side">${opt('over', 'OVER', r.side)}${opt('under', 'UNDER', r.side)}</select></div>
-    ${[0, 1, 2].map(cond).join('')}
-    <div class="rt-row"><span class="rt-l">model</span><select data-rt="model">${opt('any', 'any lean', r.model)}${opt('same', 'leans the same way', r.model)}${opt('against', 'leans the other way', r.model)}${opt('none', 'has no lean', r.model)}</select><span class="rt-l">conf ≥</span><input data-rt="conf" type="number" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></div>
-    <div class="rt-row rt-go"><button type="button" class="rt-btn" data-rt-run>▶ TEST</button><button type="button" class="rt-btn rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>`;
+    return `<div class="rt-presets"><span class="rt-cap">QUICK LOAD</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">⚡ ${tpEsc(l)}</button>`).join('')}</div>
+    <div class="rt-console">
+      <div class="rt-block"><span class="rt-cap">BET</span>${seg('stat', RT_SEG_STATS, r.stat, 'rt-seg-stat')}${seg('side', [['over', '▲ OVER'], ['under', '▼ UNDER']], r.side, 'rt-seg-side')}</div>
+      <div class="rt-block rt-block-conds"><span class="rt-cap">WHEN</span><div class="rt-slots">${[0, 1, 2].map(cond).join('')}</div></div>
+      <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>CONF ≥</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
+      <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>▶ RUN TEST</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>
+    </div>`;
 }
 function rtReadForm(form) {
     const v = (sel, root = form) => (root.querySelector(`[data-rt="${sel}"]`)?.value || '').trim();
+    const seg = (name) => form.querySelector(`[data-rt-seg="${name}"] .rt-opt.on`)?.dataset['v'] || '';
     const conds = [];
     form.querySelectorAll('[data-rt-cond]').forEach(row => {
-        const field = v('field', row), val = Number(v('value', row));
-        if (field && v('value', row) !== '' && Number.isFinite(val))
-            conds.push({ field, op: v('op', row) === '<=' ? '<=' : '>=', value: val });
+        const i = row.dataset['rtCond'] || '0';
+        const field = v('field', row), raw = v('value', row), val = Number(raw);
+        if (field && raw !== '' && Number.isFinite(val))
+            conds.push({ field, op: seg(`op${i}`) === '<=' ? '<=' : '>=', value: val });
     });
     const conf = v('conf');
-    const m = v('model');
-    return { stat: v('stat') || 'ss', side: v('side') === 'under' ? 'under' : 'over', conds, model: (['same', 'against', 'none'].includes(m) ? m : 'any'), minConf: conf !== '' && Number.isFinite(Number(conf)) ? Number(conf) : null };
+    const m = seg('model');
+    return { stat: seg('stat') || 'ss', side: seg('side') === 'under' ? 'under' : 'over', conds, model: (['same', 'against', 'none'].includes(m) ? m : 'any'), minConf: conf !== '' && Number.isFinite(Number(conf)) ? Number(conf) : null };
 }
 const RT_VERDICT = {
     beats: ['BEATS 50%', 'Hit more often than not, by more than 1.5 standard errors. Pick’em slips still need about 55–58% a leg to profit.'],
-    loses: ['LOSES', 'Hit less often than not, by more than 1.5 standard errors: the other side is the play.'],
-    unclear: ['NOT CLEAR', 'Inside 1.5 standard errors of 50%: no edge shown yet.'],
+    loses: ['UNDER 50%', 'Hit less often than not, by more than 1.5 standard errors: the other side is the play.'],
+    unclear: ['≈ 50%', 'Inside 1.5 standard errors of 50%.'],
     few: ['TOO FEW', `Fewer than ${RT_MIN} settled plays: too few to call.`],
 };
+const RT_SIDE = {
+    beats: ['EDGE OVER THE SIDE', 'beats', 'The rule hits more often than simply betting the side, by more than 1.5 standard errors. This is the test a rule has to pass.'],
+    trails: ['TRAILS THE SIDE', 'trails', 'The rule hits less often than simply betting the side, by more than 1.5 standard errors: the conditions are picking worse plays.'],
+    same: ['NO EXTRA EDGE', 'same', 'The rule hits about as often as simply betting the side (inside 1.5 standard errors), so the conditions aren’t adding anything yet.'],
+    few: ['TOO FEW PLAYS', 'few', `Fewer than ${RT_MIN} settled plays: too few to compare with the side.`],
+};
+function rtRing(rule, side) {
+    // Two arcs from 12 o'clock: the rule (outer, bright) and the side alone (inner, gold); the tick at 6 o'clock is 50%.
+    const C1 = 2 * Math.PI * 46, C2 = 2 * Math.PI * 38;
+    const a = (p, c) => `${(Math.max(0, Math.min(1, p)) * c).toFixed(1)} ${c.toFixed(1)}`;
+    return `<svg class="rt-ring" viewBox="0 0 110 110" aria-hidden="true"><circle class="rt-ring-bg" cx="55" cy="55" r="46"/><circle class="rt-ring-bg in" cx="55" cy="55" r="38"/><circle class="rt-ring-side" cx="55" cy="55" r="38" transform="rotate(-90 55 55)" stroke-dasharray="${a(side, C2)}"/><circle class="rt-ring-rule" cx="55" cy="55" r="46" transform="rotate(-90 55 55)" stroke-dasharray="${a(rule, C1)}"/><line class="rt-ring-tick" x1="55" y1="101" x2="55" y2="109"/></svg>`;
+}
 function rtResultHtml(r, x) {
-    const pct = (h, m) => (h + m ? `${Math.round((h / (h + m)) * 100)}%` : '—');
-    const head = `<div class="rt-rule">${tpEsc(ruleText(r))}</div>
-    <div class="vsb-tiles"><div class="vsb-tile you" title="Settled props on ${RT_LABEL[r.stat]} that met every condition, graded on the ${r.side.toUpperCase()} at their line."><span>THE RULE</span><b>${pct(x.hit, x.miss)}</b><em>${x.hit}–${x.miss}${x.push ? ` · ${x.push} push${x.push === 1 ? '' : 'es'}` : ''} · ${x.cards} card${x.cards === 1 ? '' : 's'}</em></div>
-    <div class="vsb-tile model" title="Every settled ${RT_LABEL[r.stat]} prop on the ${r.side.toUpperCase()}, no conditions: what the rule has to beat."><span>THE SIDE ALONE</span><b>${pct(x.base.hit, x.base.miss)}</b><em>${x.base.hit}–${x.base.miss}</em></div>
-    <div class="vsm-tv"><span class="vsm-v ${x.verdict === 'beats' ? 'you' : x.verdict === 'loses' ? 'model' : x.verdict === 'unclear' ? 'unclear' : 'few'}" title="${tpEsc(RT_VERDICT[x.verdict][1])}">${RT_VERDICT[x.verdict][0]}</span></div></div>`;
+    const n = x.hit + x.miss, bn = x.base.hit + x.base.miss;
+    const pr = n ? x.hit / n : 0, pb = bn ? x.base.hit / bn : 0;
+    const pctS = (p, k) => (k ? `${Math.round(p * 100)}` : '—');
+    const fields = new Map(RT_FIELDS);
+    const sideTok = `<span class="rt-tok side ${r.side}">${r.side === 'over' ? '▲' : '▼'} ${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}</span>`;
+    const tokens = [
+        ...r.conds.map(c => `<span class="rt-tok">${tpEsc(fields.get(c.field) || c.field)} <b>${c.op === '>=' ? '≥' : '≤'} ${c.value}</b></span>`),
+        ...(r.model !== 'any' ? [`<span class="rt-tok model">model ${r.model === 'same' ? 'with it' : r.model === 'against' ? 'against it' : 'no lean'}</span>`] : []),
+        ...(r.minConf != null ? [`<span class="rt-tok model">conf ≥ ${r.minConf}</span>`] : []),
+    ];
+    const sv = RT_SIDE[x.side];
+    const gapTxt = n && bn ? `${x.gap > 0 ? '+' : x.gap < 0 ? '−' : '±'}${Math.abs(x.gap).toFixed(1)}` : '—';
+    const head = `<div class="rt-rule">${sideTok}${tokens.length ? `<i class="rt-join">when</i>${tokens.join('<i class="rt-join">and</i>')}` : '<i class="rt-join">every prop</i>'}</div>
+    <div class="rt-readout">
+      <div class="rt-gauge">${rtRing(pr, pb)}<div class="rt-gauge-c"><b>${pctS(pr, n)}<small>%</small></b><span>THE RULE</span></div></div>
+      <div class="rt-stats">
+        <div class="rt-stat rule" title="Settled ${RT_LABEL[r.stat]} props that met every condition, graded on the ${r.side.toUpperCase()} at their line."><span>RULE</span><b>${x.hit}<i>–</i>${x.miss}</b><em>${x.push ? `${x.push} push${x.push === 1 ? '' : 'es'} · ` : ''}${x.cards} card${x.cards === 1 ? '' : 's'}</em></div>
+        <div class="rt-stat side" title="Every settled ${RT_LABEL[r.stat]} prop on the ${r.side.toUpperCase()}, no conditions: what the rule has to beat."><span>SIDE ALONE</span><b>${pctS(pb, bn)}<small>%</small></b><em>${x.base.hit}–${x.base.miss}</em></div>
+        <div class="rt-stat edge ${sv[1]}" title="The rule's hit rate minus the side alone's, in points."><span>EDGE</span><b>${gapTxt}<small>pts</small></b><em>vs the side</em></div>
+      </div>
+      <div class="rt-verdicts"><span class="rt-v rt-vm ${sv[1]}" title="${tpEsc(sv[2])}">${sv[0]}</span><span class="rt-v rt-vs ${x.verdict}" title="${tpEsc(RT_VERDICT[x.verdict][1])}">${RT_VERDICT[x.verdict][0]}</span></div>
+    </div>`;
     if (!x.plays.length)
-        return `${head}<p class="tape-none">No settled prop matched every condition.</p>`;
-    const cards = `<div class="rt-cards">${x.byCard.slice(0, 14).map(c => `<span class="rt-card" title="${tpEsc(c.event)} (${c.date})"><b>${c.hit}–${c.miss}</b>${tpEsc(c.date.slice(5))}</span>`).join('')}${x.byCard.length > 14 ? `<span class="rt-card more">+${x.byCard.length - 14}</span>` : ''}</div>`;
-    const rows = x.plays.slice(0, 30).map(p => `<div class="rt-play ${p.res}"><span>${tpEsc(p.o.date.slice(5))}</span><span class="rt-who">${tpEsc(prettyName(p.o.fighter))}${p.o.stat === 'ft' ? '' : ''} <i>vs ${tpEsc(prettyName(p.o.opp).split(' ').slice(-1)[0] || '')}</i></span><span>${p.o.line}</span><span>${Math.round(p.o.result * 10) / 10}</span><span class="rt-r">${p.res === 'hit' ? '✓' : p.res === 'miss' ? '✗' : '='}</span></div>`).join('');
-    return `${head}${cards}<div class="rt-plays"><div class="rt-play head"><span>date</span><span>fighter</span><span>line</span><span>actual</span><span></span></div>${rows}</div>${x.plays.length > 30 ? `<p class="vsm-foot">Newest 30 of ${x.plays.length} plays.</p>` : ''}`;
+        return `${head}<p class="rt-empty">No settled prop matched every condition.</p>`;
+    const cards = x.byCard.slice(0, 24).reverse();
+    const strip = `<div class="rt-strip-wrap"><div class="rt-cap">CARD BY CARD <i>oldest → newest</i></div><div class="rt-strip">${cards.map(c => {
+        const k = c.hit + c.miss, p = k ? c.hit / k : 0;
+        const tone = k < 2 ? 'thin' : p >= 0.55 ? 'up' : p <= 0.45 ? 'down' : 'mid';
+        return `<span class="rt-bar ${tone}" style="--h:${Math.max(8, Math.round(p * 100))}%" title="${tpEsc(c.event)} (${c.date}): ${c.hit}–${c.miss}"><i></i><em>${c.hit}–${c.miss}</em></span>`;
+    }).join('')}</div>${x.byCard.length > 24 ? `<div class="rt-foot">Newest 24 of ${x.byCard.length} cards.</div>` : ''}</div>`;
+    const rows = x.plays.slice(0, 30).map(p => {
+        const m = p.o.result - p.o.line, signed = r.side === 'over' ? m : -m;
+        const rel = Math.max(-1, Math.min(1, signed / Math.max(1, Math.abs(p.o.line) * 0.5)));
+        const res = p.res === 'hit' ? 'HIT' : p.res === 'miss' ? 'MISS' : 'PUSH';
+        return `<div class="rt-play ${p.res}"><span class="rt-d">${tpEsc(p.o.date.slice(5))}</span><span class="rt-who">${tpEsc(prettyName(p.o.fighter))}<i>vs ${tpEsc(prettyName(p.o.opp).split(' ').slice(-1)[0] || '')}</i></span><span class="rt-ln">${p.o.line}<i>→</i>${Math.round(p.o.result * 10) / 10}</span><span class="rt-mg" title="How far it landed from the line, toward the ${r.side.toUpperCase()}"><i style="--f:${Math.abs(rel * 0.5).toFixed(3)}" class="${signed >= 0 ? 'pos' : 'neg'}"></i><b>${signed >= 0 ? '+' : '−'}${Math.abs(Math.round(signed * 10) / 10)}</b></span><span class="rt-res">${res}</span></div>`;
+    }).join('');
+    return `${head}${strip}<div class="rt-cap rt-plays-cap">PLAYS <i>newest first</i></div><div class="rt-plays">${rows}</div>${x.plays.length > 30 ? `<div class="rt-foot">Newest 30 of ${x.plays.length} plays.</div>` : ''}`;
 }
 async function rtRun() {
     const form = document.getElementById('ruleTestForm');
@@ -48130,22 +48179,24 @@ async function rtRun() {
     if (!form || !body)
         return;
     const rule = rtReadForm(form);
-    body.innerHTML = '<p class="tape-none">Testing…</p>';
+    body.classList.add('rt-scanning');
     let obs;
     try {
         obs = await rtObs();
     }
     catch {
-        body.innerHTML = '<p class="tape-none">The archive didn’t load.</p>';
+        body.classList.remove('rt-scanning');
+        body.innerHTML = '<p class="rt-empty">The archive didn’t load.</p>';
         return;
     }
     const res = runRule(obs, rule);
     _rtLast = { rule, res };
     body.innerHTML = rtResultHtml(rule, res);
+    requestAnimationFrame(() => body.classList.remove('rt-scanning'));
     form.querySelector('[data-rt-copy]')?.removeAttribute('disabled');
     const sub = document.getElementById('ruleTestSub');
     if (sub)
-        sub.textContent = `${new Set(obs.map(o => o.card)).size} settled cards · ${obs.length} props`;
+        sub.innerHTML = `<span class="rt-pill"><b>${new Set(obs.map(o => o.card)).size}</b> settled cards</span><span class="rt-pill"><b>${obs.length.toLocaleString()}</b> props</span>`;
 }
 function openRuleTester() {
     const modal = document.getElementById('ruleTestModal');
@@ -48166,12 +48217,21 @@ function bindRuleTester() {
         close(); });
     document.getElementById('ruleTestBtn')?.addEventListener('click', () => openRuleTester());
     const form = document.getElementById('ruleTestForm');
+    let soon = null;
+    const runSoon = () => { if (soon)
+        clearTimeout(soon); soon = setTimeout(() => { void rtRun(); }, 250); };
     form?.addEventListener('click', (e) => {
         const t = e.target;
         const pre = t.closest('[data-rt-preset]');
         if (pre) {
             form.innerHTML = rtFormHtml(RT_PRESETS[Number(pre.dataset['rtPreset'])]?.[1] || RT_PRESETS[0][1]);
             void rtRun();
+            return;
+        }
+        const o = t.closest('.rt-opt');
+        if (o) {
+            o.parentElement?.querySelectorAll('.rt-opt').forEach(b => { b.classList.toggle('on', b === o); b.setAttribute('aria-checked', String(b === o)); });
+            runSoon();
             return;
         }
         if (t.closest('[data-rt-run]')) {
@@ -48182,9 +48242,15 @@ function bindRuleTester() {
         if (cp && _rtLast) {
             const { rule, res } = _rtLast;
             const pct = (h, m) => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
-            const line = `Rule test ${new Date().toISOString().slice(0, 10)} (UFC Analyzer 🧪): ${ruleText(rule)} → ${res.hit}–${res.miss}${pct(res.hit, res.miss)}${res.push ? `, ${res.push} push${res.push === 1 ? '' : 'es'}` : ''}, ${res.cards} cards; the side alone ${res.base.hit}–${res.base.miss}${pct(res.base.hit, res.base.miss)}. Verdict: ${RT_VERDICT[res.verdict][0]}.`;
+            const line = `Rule test ${new Date().toISOString().slice(0, 10)} (UFC Analyzer 🧪): ${ruleText(rule)} → ${res.hit}–${res.miss}${pct(res.hit, res.miss)}${res.push ? `, ${res.push} push${res.push === 1 ? '' : 'es'}` : ''}, ${res.cards} cards; the side alone ${res.base.hit}–${res.base.miss}${pct(res.base.hit, res.base.miss)} (${res.gap > 0 ? '+' : ''}${res.gap} pts). Verdict: ${RT_SIDE[res.side][0]}.`;
             navigator.clipboard.writeText(line).then(() => { cp.textContent = '✓ COPIED'; setTimeout(() => { cp.textContent = '📋 COPY FOR THE BRAIN'; }, 1600); }).catch(() => showToast(line));
         }
+    });
+    form?.addEventListener('change', (e) => {
+        const slot = e.target.closest('.rt-slot');
+        if (slot)
+            slot.classList.toggle('set', !!(slot.querySelector('[data-rt="field"]')?.value));
+        runSoon();
     });
     form?.addEventListener('keydown', (e) => { if (e.key === 'Enter') {
         e.preventDefault();

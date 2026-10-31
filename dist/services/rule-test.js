@@ -148,6 +148,20 @@ export function rtVerdict(hit, miss) {
         return 'unclear';
     return p > 0.5 ? 'beats' : 'loses';
 }
+/** 654: does the rule beat the side alone? Its plays are a subset of the side's, so
+ *  the gap is read against the side's rate with the rule's sample: 1.5 standard
+ *  errors either way, else "no extra edge". `gap` is in points. */
+export function rtSideVerdict(hit, miss, base) {
+    const n = hit + miss, bn = base.hit + base.miss;
+    if (!n || !bn)
+        return { side: 'few', gap: 0 };
+    const p = hit / n, q = base.hit / bn;
+    const gap = Math.round((p - q) * 1000) / 10;
+    if (n < RT_MIN)
+        return { side: 'few', gap };
+    const se = Math.sqrt(Math.max(q * (1 - q), 0.01) / n);
+    return { side: p - q >= 1.5 * se ? 'beats' : q - p >= 1.5 * se ? 'trails' : 'same', gap };
+}
 export function runRule(obs, r) {
     const base = { hit: 0, miss: 0, push: 0 };
     const plays = [];
@@ -169,7 +183,7 @@ export function runRule(obs, r) {
     }
     const hit = plays.filter(p => p.res === 'hit').length, miss = plays.filter(p => p.res === 'miss').length;
     plays.sort((a, b) => b.o.date.localeCompare(a.o.date));
-    return { hit, miss, push: plays.length - hit - miss, cards: cards.size, verdict: rtVerdict(hit, miss), base, plays, byCard: [...cards.values()].sort((a, b) => b.date.localeCompare(a.date)) };
+    return { hit, miss, push: plays.length - hit - miss, cards: cards.size, verdict: rtVerdict(hit, miss), ...rtSideVerdict(hit, miss, base), base, plays, byCard: [...cards.values()].sort((a, b) => b.date.localeCompare(a.date)) };
 }
 export const RT_FIELDS = [
     ['line', 'this prop’s line'], ['move', 'its line move (close − open)'], ['ftline', 'the fight’s FT line'],
