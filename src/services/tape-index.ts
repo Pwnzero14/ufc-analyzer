@@ -44,7 +44,7 @@ export interface TapeRow {
 }
 export interface TapeFighter { name: string; slug: string; rows: TapeRow[] }
 export interface TapeBout { f1: string; f2: string; weightClass?: string }
-export interface TapeCard { v: 1; source: string; fetchedAt: number; title?: string; bouts: TapeBout[]; fighters: TapeFighter[] }
+export interface TapeCard { v: 1; source: string; fetchedAt: number; title?: string; /** The page's date · venue line under the title. */ sub?: string; bouts: TapeBout[]; fighters: TapeFighter[] }
 
 /** The page's RSC payload, its chunks joined back into one string. */
 export function tapeRscText(html: string): string {
@@ -111,6 +111,12 @@ export function parseTapeIndex(html: string, now = Date.now(), source = TAPE_URL
   const card: TapeCard = { v: 1, source, fetchedAt: now, bouts: [], fighters: [] };
   const h = /<h2[^>]*>([^<]{4,120})<\/h2>/.exec(html);
   if (h) card.title = h[1].replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").trim();
+  if (h) {
+    // The "Saturday, October 31, 2026 · Meta APEX, Las Vegas" line just under the title.
+    const after = html.slice(h.index + h[0].length, h.index + h[0].length + 4000).replace(/<!--.*?-->/g, '').replace(/<\/(?:p|div|h\d|li|section|header)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/&middot;|&#183;/g, '·');
+    const d = /(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,[^\n]{6,140}/.exec(after);
+    if (d) card.sub = d[0].replace(/\s+/g, ' ').trim();
+  }
   for (const b of bouts as Array<{ weightClass?: unknown; fighters?: unknown[] }>) {
     const fs = (Array.isArray(b?.fighters) ? b.fighters : []) as Array<{ fighterName?: unknown; fighterSlug?: unknown; rows?: unknown[] }>;
     const named = fs.map(f => str(f?.fighterName)).filter(Boolean);

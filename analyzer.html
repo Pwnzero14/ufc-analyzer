@@ -51522,21 +51522,33 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
   box-shadow: 0 24px 80px rgba(0,0,0,.75) !important; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--fs-text);
 }
 #tixModal .tix-modal-box::before { display: none; }
-#tixModal .modal-title { font: 700 30px/1 'Oswald', 'Space Grotesk', sans-serif; letter-spacing: .04em; color: var(--fs-text); text-shadow: none; text-transform: uppercase; }
-#tixModal .modal-sub { color: var(--fs-mute); font: 500 13px 'Sora', sans-serif; margin-top: 6px; }
+/* 635: the site's page head: event title, date · venue, EVENT box on the right. */
+.tix-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+.tix-titlewrap { min-width: 0; flex: 1 1 0; }
+.tix-head .modal-close-btn { white-space: nowrap; flex: 0 0 auto; }
+.tix-kicker { font: 700 11px 'Sora', sans-serif; letter-spacing: .18em; color: var(--fs-gold); margin-bottom: 10px; }
+#tixModal .modal-title { font: 700 44px/1.02 'Oswald', 'Space Grotesk', sans-serif; letter-spacing: .01em; color: var(--fs-text); text-shadow: none; text-transform: uppercase; }
+#tixModal .modal-sub { color: #c9c1b0; font: 400 15px 'Sora', sans-serif; margin-top: 8px; letter-spacing: 0; }
+.tix-headr { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; }
+.tix-event { display: flex; align-items: center; gap: 12px; padding: 0 14px 0 18px; height: 54px; width: min(480px, 100%); box-sizing: border-box; border: 1px solid var(--fs-gold); border-radius: 8px; background: #0b0a08; }
+.tix-event > span { font: 700 11px 'Sora', sans-serif; letter-spacing: .16em; color: var(--fs-gold); }
+.tix-event select { flex: 1; min-width: 0; appearance: none; -webkit-appearance: none; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e5b94c' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 2px center; border: 0; padding-right: 22px; color: var(--fs-text); font: 600 15px 'Sora', sans-serif; outline: none; }
 #tixModal .modal-close-btn { border-color: rgba(229,185,76,.4); color: var(--fs-gold); }
 .tix-headbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.tix-bar { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-end; padding: 16px 18px; margin: 16px 0 18px; border: 1px solid var(--fs-line); border-radius: 10px; background: var(--fs-panel); }
+.tix-bar { display: grid; gap: 16px; padding: 20px 18px; margin: 26px 0 26px; border: 1px solid var(--fs-line); border-radius: 12px; background: var(--fs-panel); }
+.tix-row { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-end; min-width: 0; }
+.tix-ff select { min-width: 270px; } .tix-fl select { min-width: 310px; } .tix-fr select { min-width: 120px; }
+.tix-cvf .tix-cv select { width: 225px; flex: 0 0 225px; }
 .tix-seg { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--fs-rule); border-radius: 8px; background: #0b0a08; }
-.tix-seg button { font: 700 12px 'Sora', sans-serif; letter-spacing: .14em; padding: 10px 16px; background: transparent; border: 0; border-radius: 6px; color: var(--fs-mute); cursor: pointer; }
+.tix-seg button { font: 700 13px 'Sora', sans-serif; letter-spacing: .14em; padding: 12px 18px; background: transparent; border: 0; border-radius: 6px; color: var(--fs-mute); cursor: pointer; }
 .tix-seg button.tix-on { background: var(--fs-gold); color: #17130a; }
 .tix-f { display: grid; gap: 6px; min-width: 0; }
 .tix-f > span { font: 700 10.5px 'Sora', sans-serif; letter-spacing: .14em; color: var(--fs-gold); }
-.tix-f select, .tix-f input { font: 600 13px 'Sora', sans-serif; letter-spacing: .04em; background: #0b0a08; color: var(--fs-text); border: 1px solid var(--fs-rule); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.tix-f select, .tix-f input { font: 700 15px 'Sora', sans-serif; letter-spacing: .06em; background: #0b0a08; color: var(--fs-text); border: 1px solid var(--fs-rule); border-radius: 8px; padding: 12px 14px; min-width: 0; }
 .tix-f select:focus, .tix-f input:focus { outline: none; border-color: var(--fs-gold); }
 .tix-f select { min-width: 150px; }
 .tix-cv { display: flex; gap: 8px; min-width: 0; } .tix-cv select { flex: 1 1 auto; min-width: 0; } .tix-cv input { width: 70px; flex: 0 0 70px; }
-.tix-q { flex: 1 1 220px; } .tix-q input { width: 100%; box-sizing: border-box; background: rgba(229,185,76,.06); border-color: rgba(229,185,76,.18); }
+.tix-q { flex: 1 1 320px; } .tix-q input { width: 100%; box-sizing: border-box; background: rgba(229,185,76,.06); border-color: rgba(229,185,76,.18); }
 #tixBody { display: grid; gap: 22px; } #tixBody > * { min-width: 0; }
 .tix-bout { display: grid; gap: 18px; min-width: 0; padding: 20px 22px 22px; border: 1px solid var(--fs-line); border-radius: 12px; background: var(--fs-panel); }
 .tix-bout > * { min-width: 0; }
@@ -51573,14 +51585,22 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .tix-n { text-align: right; font: 500 15px 'Sora', sans-serif; font-variant-numeric: tabular-nums; color: var(--fs-text); white-space: nowrap; }
 .tix-n.tix-opp { color: #cfc8b8; min-width: 0; padding-left: 12px !important; }
 .tix-n.tix-dash { color: #6c6556; }
-.tix-n.tix-pos { color: #6fd08c; } .tix-n.tix-neg { color: var(--fs-loss); }
+.tix-n.tix-pos { color: var(--fs-gold); }
 .tix-film { text-align: center; vertical-align: middle !important; }
-.tix-play { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--fs-gold); color: var(--fs-gold); text-decoration: none; font-size: 11px; }
+.tix-play { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--fs-gold); background: #0b0a08; color: var(--fs-gold); text-decoration: none; font-size: 13px; }
+.tix-play-h { text-align: center !important; text-transform: uppercase; letter-spacing: .1em; font-size: 11px !important; }
+.tix-g-empty { cursor: default; }
+/* 635: the opponent column stays put while the table scrolls sideways, as on the site. */
+.tix-table thead th.tix-h0:first-child, .tix-table tbody td.tix-opp:first-child { position: sticky; left: 0; }
+.tix-table tbody td.tix-opp:first-child { z-index: 1; background: var(--fs-row); box-shadow: 1px 0 0 var(--fs-rule); }
+.tix-table thead th.tix-h0:first-child { z-index: 4; box-shadow: 1px 0 0 var(--fs-rule); }
+.tix-table tbody tr:hover td.tix-opp:first-child { background: #1a1711; }
 .tix-play:hover { background: var(--fs-gold); color: #17130a; }
 #tixModal .tape-none { color: var(--fs-mute); }
 @media (max-width: 640px) {
-  #tixModal .modal-title { font-size: 24px; }
-  .tix-bar { gap: 10px; padding: 12px; } .tix-f { flex: 1 1 45%; } .tix-f select { min-width: 0; }
+  #tixModal .modal-title { font-size: 30px; } .tix-titlewrap { flex-basis: 100%; } .tix-event { flex: 1 1 0; width: auto; min-width: 0; height: 48px; } .tix-event select { width: 100%; text-overflow: ellipsis; } .tix-headr { width: 100%; }
+  .tix-bar { gap: 10px; padding: 12px; } .tix-f { flex: 1 1 45%; } .tix-f select, .tix-ff select, .tix-fl select, .tix-fr select { min-width: 0; }
+  .tix-cvf .tix-cv select { width: auto; flex: 1 1 auto; }
   .tix-q, .tix-cvf { flex-basis: 100%; } .tix-seg { flex-basis: 100%; } .tix-seg button { flex: 1; }
   .tix-bout { padding: 14px; } .tix-bh h3 { font-size: 24px; } .tix-fh h4 { font-size: 18px; }
   .tix-opp { min-width: 170px; }
@@ -53519,20 +53539,28 @@ html.is-phone-web .lw-what { font-size: 12px; }
 
 <div id="tixModal" class="modal-overlay is-hidden">
   <div class="modal-box tix-modal-box" role="dialog" aria-modal="true" aria-labelledby="tixTitle">
-    <div class="modal-head">
-      <div>
-        <div class="modal-title" id="tixTitle">🎞 TAPE INDEX</div>
+    <div class="tix-head">
+      <div class="tix-titlewrap">
+        <div class="tix-kicker">🎞 TAPE INDEX</div>
+        <div class="modal-title" id="tixTitle">TAPE INDEX</div>
         <div class="modal-sub" id="tixSub"></div>
       </div>
-      <button id="tixClose" class="modal-close-btn">✕ CLOSE</button>
+      <div class="tix-headr">
+        <label class="tix-event"><span>EVENT</span><select id="tixEvent"><option value="">This card</option></select></label>
+        <button id="tixClose" class="modal-close-btn">✕ CLOSE</button>
+      </div>
     </div>
     <div class="tix-bar">
-      <div class="tix-seg" role="group" aria-label="Stats"><button type="button" data-tix-mode="str" class="tix-on">STRIKING</button><button type="button" data-tix-mode="grp">GRAPPLING</button></div>
-      <label class="tix-f"><span>FIGHTER</span><select id="tixFighter"><option value="">All fighters</option></select></label>
-      <label class="tix-f"><span>FILTER</span><select id="tixFilter"><option value="all">All bouts</option><option value="stats">UFC bouts with stats</option><option value="last5">Last 5 UFC</option><option value="film">With film</option><option value="fin">Finishes</option><option value="dec">Decisions</option></select></label>
-      <label class="tix-f"><span>RESULT</span><select id="tixResult"><option value="all">W + L</option><option value="W">W</option><option value="L">L</option></select></label>
-      <label class="tix-f tix-cvf"><span>COLUMN &gt; VALUE</span><span class="tix-cv"><select id="tixCol"><option value="">Any column</option></select><input id="tixMin" type="number" step="any" value="0" inputmode="decimal"></span></label>
-      <label class="tix-f tix-q"><span>OPPONENT / EVENT</span><input id="tixQ" type="search" placeholder="Search" autocomplete="off"></label>
+      <div class="tix-row">
+        <div class="tix-seg" role="group" aria-label="Stats"><button type="button" data-tix-mode="str" class="tix-on">STRIKING</button><button type="button" data-tix-mode="grp">GRAPPLING</button></div>
+        <label class="tix-f tix-ff"><span>FIGHTER</span><select id="tixFighter"><option value="">All fighters</option></select></label>
+        <label class="tix-f tix-fl"><span>FILTER</span><select id="tixFilter"><option value="all">All bouts</option><option value="ufc">UFC stats only</option><option value="tdd">Taken down (opp TD &gt; 0)</option><option value="tdl">Landed a takedown</option><option value="kdd">Knocked down (opp KD &gt; 0)</option><option value="kdl">Scored a knockdown</option><option value="ctl">Controlled 2:00+ by opp</option></select></label>
+        <label class="tix-f tix-fr"><span>RESULT</span><select id="tixResult"><option value="all">W + L</option><option value="W">W</option><option value="L">L</option></select></label>
+      </div>
+      <div class="tix-row">
+        <label class="tix-f tix-cvf"><span>COLUMN &gt; VALUE</span><span class="tix-cv"><select id="tixCol"><option value="">Any column</option></select><input id="tixMin" type="number" step="any" value="0" inputmode="decimal"></span></label>
+        <label class="tix-f tix-q"><span>OPPONENT / EVENT</span><input id="tixQ" type="search" placeholder="Search" autocomplete="off"></label>
+      </div>
     </div>
     <div id="tixBody"></div>
   </div>

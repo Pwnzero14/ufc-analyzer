@@ -17,6 +17,11 @@ export const WHATS_NEW = [
         open: '[data-view="archive"]',
     },
     {
+        id: '635', date: '2026-10-31', title: '🎞 Tape index matches FightingStats',
+        text: 'The Tape index now matches fightingstats.com: the event title with its date and venue up top and the EVENT box on the right; the controls on two rows; the site\'s FILTER list (UFC stats only, Taken down, Landed a takedown, Knocked down, Scored a knockdown, Controlled 2:00+ by opp); its full COLUMN > VALUE list (each stat for the fighter or against him, standing time, standing strikes a minute, each round\'s sig-strike differential, takedowns); SIG DIFF R1-R5 and a PLAY column; and the opponent column stays put while you scroll sideways.',
+        where: 'View tabs › 🎞 Tape', open: '#tapeTabBtn',
+    },
+    {
         id: '634', date: '2026-10-30', title: '🎞 Tape index in the FightingStats look',
         text: 'The Tape index window now looks like the FightingStats site: near-black panels with gold labels, each fight in its own panel under a big condensed RED vs BLUE heading, and every stat split into For and Opp columns under a gold group header (Sig landed, Sig att., Total att., Stand time, Stand SS/min, Knockdowns, Round margin; or TD, Control, Sub att, Reversals, Ground sig, Fight time on Grappling). Results show W or L over the method. Tap a group header to sort by it.',
         where: 'View tabs › 🎞 Tape', open: '#tapeTabBtn',
