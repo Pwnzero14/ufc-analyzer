@@ -45,6 +45,8 @@ import type { PropArchiveRecord, PropPrediction, PredictionEvent, LearningResult
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import type { WeightMissSignal, ManualWeightMissMap } from './analyzer/weight-miss.js';
 import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from './services/weigh-ins.js';
+import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
+import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import {
   _newsCache,
@@ -19709,7 +19711,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   events: 'Results', 'ai-accuracy': 'Results', grading: 'Results',
   'placed-ledger': 'My Bets', 'parlay-ledger': 'My Bets', 'entry-clv': 'My Bets',
   // GLOW-UP 570 — these four read your own bets; they sat in an 'Other' group.
-  'bet-check': 'My Bets', 'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'same-fight-score': 'My Bets',
+  'bet-check': 'My Bets', 'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'vs-model': 'My Bets', 'same-fight-score': 'My Bets',
   'fp-hitrate': 'Hit Rates', 'ss-hitrate': 'Hit Rates', 'td-hitrate': 'Hit Rates',
   calibration: 'Model', backtest: 'Model', bias: 'Model',
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
@@ -19727,7 +19729,7 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   bankroll: 'Bankroll',
   events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV',
-  'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'same-fight-score': 'Same-Fight',
+  'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
   calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
@@ -19739,11 +19741,11 @@ const DATA_SECTION_LABELS: Record<string, string> = {
 // Archive panel (so every ledger tool, search and settle keeps working) and
 // keeps only your bets' sections, in the order a card week reads them. Archive
 // itself is unchanged.
-const MY_BETS_SECTIONS = ['bet-check', 'card-exposure', 'placed-ledger', 'parlay-ledger', 'bankroll', 'season-buckets', 'vs-board', 'same-fight-score'];
+const MY_BETS_SECTIONS = ['bet-check', 'card-exposure', 'placed-ledger', 'parlay-ledger', 'bankroll', 'season-buckets', 'vs-board', 'vs-model', 'same-fight-score'];
 /** Every Archive / Calibration section the quick search can open: id, title, screen. */
 const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
-  ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'],
+  ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
   ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
@@ -27557,6 +27559,79 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     </div>`;
     return { n: cards.length, html: tiles + chart + regret + table };
   })();
+  // ── GLOW-UP 644 · YOU VS THE MODEL, across cards (services/vs-model.ts) ──────
+  // Every settled placed leg against the model's own lean on the same fighter and
+  // stat (the card's newest ai-lean snapshot), not only the board's shortlist.
+  const vsModelHtml = ((): { html: string; n: number; summary: string } => {
+    const VM_STATS = new Set(['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl']);
+    const snapByDk = new Map<string, Record<string, any>>();
+    for (const s of aiSnapsFinal) { const dk = eventDedupeKey(String(s?.event || '')); if (dk && !snapByDk.has(dk)) snapByDk.set(dk, s); }
+    const nk = (n: string): string => normalizeName(n)?.toLowerCase() || n.toLowerCase();
+    const cards: Array<{ legs: VmLeg[]; model: VmModelLeg[] }> = [];
+    let noSnap = 0;
+    for (const d of placedLedgerData.digests) {
+      const evDk = eventDedupeKey(d.evKey);
+      const snap = snapByDk.get(evDk);
+      if (!snap) noSnap++;
+      const byName = new Map<string, Record<string, any>>();
+      for (const pk of (snap?.picks || []) as Array<Record<string, any>>) if (pk?.fighter) byName.set(nk(String(pk.fighter)), pk);
+      const legs: VmLeg[] = [];
+      for (const l of d.legs) {
+        const stat = String(l.source || '');
+        if (!VM_STATS.has(stat)) continue;
+        const dir = String(l.dir).toLowerCase() === 'under' ? 'under' : 'over';
+        legs.push({ stat, dir, book: String(l.book || l.bk || '?'), hit: l.outcome === 'hit', model: snap ? vmSnapshotLean(byName.get(nk(l.name)), stat) : null });
+      }
+      // The model's whole card, graded at its own line: the baseline each row reads against.
+      const model: VmModelLeg[] = [];
+      const ftSeen = new Set<string>();
+      for (const pk of (snap?.picks || []) as Array<Record<string, any>>) {
+        const fighter = String(pk?.fighter || '');
+        if (!fighter) continue;
+        const per: Array<[string, { lean?: unknown; line?: unknown; platform?: unknown }]> = pk.leans && typeof pk.leans === 'object'
+          ? Object.entries(pk.leans as Record<string, { lean?: unknown; line?: unknown; platform?: unknown }>)
+          : [[String(pk.source || 'fp'), { lean: pk.lean, line: pk.activeLine, platform: pk.activePlatform }]];
+        for (const [stat, ml] of per) {
+          if (!VM_STATS.has(stat) || (ml?.lean !== 'over' && ml?.lean !== 'under')) continue;
+          const line = Number(ml.line);
+          if (!Number.isFinite(line)) continue;
+          if (stat === 'ft') { const fk = [nk(fighter), nk(String(pk.opponent || ''))].sort().join('|'); if (ftSeen.has(fk)) continue; ftSeen.add(fk); }
+          const res = resolveVsArchive(evDk, fighter, propTypesFor(stat, String(ml.platform || '') || null), line, ml.lean);
+          if (res.outcome === 'pending') continue;
+          model.push({ stat, dir: ml.lean, hit: res.outcome === 'hit' });
+        }
+      }
+      cards.push({ legs, model });
+    }
+    const vm = buildVsModel(cards);
+    if (!vm.total.you.n) return { html: '<div class="sbk-empty">No settled cards with placed legs yet.</div>', n: 0, summary: '' };
+    const pf = (c: VmCell): string => { const r = vmRate(c); return r == null ? '—' : `${Math.round(r * 100)}%`; };
+    const cell = (c: VmCell): string => c.n ? `<b>${c.hit}/${c.n}</b><i>${pf(c)}</i>` : '<i>—</i>';
+    const VERDICT: Record<VmVerdict, [string, string]> = {
+      you: ['TRUST YOURSELF', 'When you went against the model here, your side cashed more often than its side, by more than 1.5 standard errors.'],
+      model: ['LEAN ON THE MODEL', "When you went against the model here, the model's side cashed more often than yours, by more than 1.5 standard errors."],
+      unclear: ['NOT CLEAR YET', 'Your overrides here are inside 1.5 standard errors of 50%: no side has shown it is better yet.'],
+      few: ['TOO FEW', `Fewer than ${VM_MIN_AGAINST} legs against the model here, too few to call.`],
+    };
+    const chip = (v: VmVerdict): string => `<span class="vsm-v ${v}" title="${VERDICT[v][1]}">${VERDICT[v][0]}</span>`;
+    const T = vm.total;
+    const tile = (cls: string, label: string, c: VmCell, tip: string): string => `<div class="vsb-tile ${cls}" title="${tip}"><span>${label}</span><b>${pf(c)}</b><em>${c.hit}/${c.n}</em></div>`;
+    const tiles = `<div class="vsb-tiles">
+      ${tile('you', 'YOUR LEGS', T.you, 'Every settled placed leg on FP, SS, R1 SS, TD, FT and CTRL, graded at your number.')}
+      ${tile('with', 'WITH THE MODEL', T.with, 'Your legs on the side the model leaned on that fighter and stat (the card’s newest lean snapshot).')}
+      ${tile('against', 'AGAINST IT', T.against, 'Your legs on the other side from the model’s lean: your overrides. Only one side cashes, so above 50% your read beat the model’s.')}
+      ${tile('none', 'NO MODEL LEAN', T.none, 'Your legs where the model had no lean on that prop, or no snapshot for the card.')}
+      ${tile('model', 'THE MODEL', T.model, 'Every lean the model held on the same cards, graded at its own line. A bigger set than your legs, so read it as a baseline, not a head-to-head.')}
+      <div class="vsm-tv">${chip(T.verdict)}</div>
+    </div>`;
+    const dirMark = (d: string): string => (d === 'over' ? '▲ OVER' : '▼ UNDER');
+    const rows = vm.rows.map(r => `<div class="vsm-row"><span class="vsm-k">${EFFECTIVE_LEAN_STAT_LABEL[r.stat] || r.stat.toUpperCase()} <em class="${r.dir}">${dirMark(r.dir)}</em></span><span>${cell(r.you)}</span><span>${cell(r.with)}</span><span class="vsm-ag">${cell(r.against)}</span><span>${cell(r.none)}</span><span>${cell(r.model)}</span><span>${chip(r.verdict)}</span></div>`).join('');
+    const table = `<div class="vsm-scroll"><div class="vsb-table vsm-table"><div class="vsm-row head"><span>stat · side</span><span>your legs</span><span>with model</span><span>against</span><span>no lean</span><span>model, same cards</span><span>verdict</span></div>${rows}</div></div>`;
+    const books = vm.books.length ? `<div class="vsm-books"><span class="vsm-bl">BY BOOK</span>${vm.books.map(b => `<span class="vsm-b" title="${b.book}: with the model ${b.with.hit}/${b.with.n}, against it ${b.against.hit}/${b.against.n}."><b>${b.book}</b> with ${b.with.n ? `${b.with.hit}/${b.with.n}` : '—'} · against ${b.against.n ? `${b.against.hit}/${b.against.n}` : '—'}</span>`).join('')}</div>` : '';
+    const foot = `<div class="vsm-foot">${vm.cards} settled card${vm.cards === 1 ? '' : 's'}${noSnap ? ` · ${noSnap} without a lean snapshot (their legs count as NO MODEL LEAN)` : ''}. Placed Ledger legs only, the same set as You vs the Board.</div>`;
+    const summary = `${vm.cards} cards · against the model ${T.against.n ? `${T.against.hit}/${T.against.n} (${pf(T.against)})` : 'none yet'}`;
+    return { n: vm.cards, summary, html: tiles + table + books + foot };
+  })();
 
   // ── GLOW-UP 506 · MISS AUTOPSY ─────────────────────────────────────────────
   // Every settled leg that missed gets one primary cause, first match wins:
@@ -28336,6 +28411,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${cSec('entry-clv', '', '', 'Board CLV (model line → close)', `<span style="font-size:10px;color:var(--text-muted)" title="Measured from the line the BOARD held when each lean was snapshotted, not from the line you entered at — those differ on 62% of placed legs. Your own entry-vs-close is on each row of the Placed Ledger below.">avg Δ from the board's line · positive = the board's number beat the close · <b>not your entries</b></span>`, entryClvHtml, 'margin-bottom:12px')}
     ${cSec('season-buckets', '', '', 'Season by Bucket', `<span style="font-size:10px;color:var(--text-muted)">${bucketsHtml.n} settled placed legs · stat · side · book · confidence · timing · CLV</span>`, bucketsHtml.html, 'margin-bottom:12px')}
     ${cSec('vs-board', '', '', 'You vs the Board', `<span style="font-size:10px;color:var(--text-muted)">${vsBoardHtml.n} settled cards · your legs against the board's closing shortlist</span>`, vsBoardHtml.html, 'margin-bottom:12px')}
+    ${vsModelHtml.n ? cSec('vs-model', '', '', 'You vs the Model', `<span style="font-size:10px;color:var(--text-muted)">${vsModelHtml.summary} · your legs against every model lean</span>`, vsModelHtml.html, 'margin-bottom:12px') : ''}
     ${(() => { const sc = sameFightScorecardHtml(parlayLedgerData.sfGrades); return cSec('same-fight-score', '', '', 'Same-Fight Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${sc.n} settled same-fight groups · deck rule vs 🎲 engine</span>`, sc.html, 'margin-bottom:12px'); })()}
     ${cSec('engine-backtest', '', '', 'Engine Backtest', `<span style="font-size:10px;color:var(--text-muted)">the 🎲 Probability Engine replayed on settled lines</span>`, `<div class="bt-host">${engineBacktestHtml(_btReport)}</div>`, 'margin-bottom:12px')}
     ${cSec('miss-autopsy', '', '', 'Miss Autopsy', `<span style="font-size:10px;color:var(--text-muted)">${autopsyHtml.n} misses · why each one missed</span>`, autopsyHtml.html, 'margin-bottom:12px')}
