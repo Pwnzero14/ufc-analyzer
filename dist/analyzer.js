@@ -11,6 +11,7 @@ import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
 import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone } from './services/brain-feed.js';
+import { SCOUT_INBOX_KEY } from './services/scouting-inbox.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
@@ -23689,6 +23690,34 @@ function betCheckSignals(leg) {
         out.push({ src: 'news', tone: 'warn', label: '⚠ NEWS', tip: 'Recent injury or withdrawal news on him. Check the headlines.' });
     return out;
 }
+// ── GLOW-UP 642 · the scouting inbox ────────────────────────────────────────
+function inboxNoteHtml() {
+    const x = _scoutInbox;
+    if (!x || !x.fresh.length)
+        return '';
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const names = x.fresh.slice(0, 12).map(f => f.name.replace(/\.pdf$/i, '')).join(' · ');
+    return `<p class="inbox-note">📥 <b>${x.fresh.length} new FightingStats report${x.fresh.length === 1 ? '' : 's'}</b> in <code>${esc(x.dir)}/</code>. Tell Claude <b>add the scouting</b> to put them in the brain (fighter notes, card note) and turn them into 🔎 scout reads.<small>${esc(names)}${x.fresh.length > 12 ? ' …' : ''}</small></p>`;
+}
+/** The ⋯ More › 🎙 Breakdowns item shows how many reports are waiting. */
+function paintInboxBadge() {
+    const btn = document.getElementById('breakdownsBtn');
+    if (!btn)
+        return;
+    let b = btn.querySelector('.inbox-badge');
+    const n = _scoutInbox?.fresh.length || 0;
+    if (!n) {
+        b?.remove();
+        return;
+    }
+    if (!b) {
+        b = document.createElement('span');
+        b.className = 'inbox-badge';
+        btn.appendChild(b);
+    }
+    b.textContent = `📥 ${n}`;
+    b.title = `${n} new FightingStats report${n === 1 ? '' : 's'} to add`;
+}
 function recapNoteHtml(meta) {
     const m = meta;
     if (!m || !m.file || !m.at || Date.now() - m.at > 4 * 86400000)
@@ -46745,13 +46774,15 @@ let _scLeans = [];
 let _scLocked = null;
 // 639 — the last card's recap file (written by the background).
 let _recapMeta = null;
+// 642 — the FightingStats reports waiting to be read.
+let _scoutInbox = null;
 const bdEsc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const bdSurname = (n) => prettyName(String(n || '')).trim().split(/\s+/).slice(-1)[0] || '';
 const bdDoc = () => (_bdCard ? _bdNotes[_bdCard.key] || null : null);
 async function loadBreakdowns() {
     let raw = {};
     try {
-        raw = await storageGet([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, BD_LEANS_KEY, SC_LEANS_KEY, RECAP_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
+        raw = await storageGet([BD_NOTES_KEY, BD_LINKS_KEY, BD_STATUS_KEY, BD_LEANS_KEY, SC_LEANS_KEY, RECAP_KEY, SCOUT_INBOX_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
     }
     catch {
         return false;
@@ -46767,8 +46798,10 @@ async function loadBreakdowns() {
     const scStore = (raw[SC_LEANS_KEY] && typeof raw[SC_LEANS_KEY] === 'object' ? raw[SC_LEANS_KEY] : {});
     const scLocked = card ? scStore[card.key] : undefined;
     const scLeans = scLocked?.lockedAt ? scLocked.leans : scoutLeansWithLines(doc, raw, { keyOf: cardWeekKey, withModel: true });
-    const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], leans, Object.keys(leanStore).length, scLeans, Object.keys(scStore).length, raw[RECAP_KEY]?.at]);
+    const sig = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], leans, Object.keys(leanStore).length, scLeans, Object.keys(scStore).length, raw[RECAP_KEY]?.at, raw[SCOUT_INBOX_KEY]?.fresh?.length]);
     _recapMeta = raw[RECAP_KEY] ?? null; // 639
+    _scoutInbox = raw[SCOUT_INBOX_KEY] ?? null; // 642
+    paintInboxBadge();
     if (sig === _bdSig)
         return false;
     const notesChanged = JSON.stringify([card?.key, Object.values(notes).map(n => n.at), leans]) !== JSON.stringify([_bdCard?.key, Object.values(_bdNotes).map(n => n.at), _bdLeans]);
@@ -47027,7 +47060,7 @@ function paintBreakdowns() {
     const srcNames = Object.fromEntries((doc?.sources || []).map(s => [s.id, s.name]));
     const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames, scoutSourceName(doc))).join('') : '';
     const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.${doc.fights.some(f => Array.isArray(f.scout) && f.scout.length) ? ` The 🔎 reads are from ${bdEsc(scoutSourceName(doc))}${doc.scoutSource?.asOf ? ` (as of ${bdEsc(doc.scoutSource.asOf)})` : ''}, and those do move the model: +${SCOUT_AGREE_CONF} confidence on a lean that agrees, −${SCOUT_AGAINST_CONF} on one that doesn't.` : ''}</p>` : '';
-    body.innerHTML = `${recapNoteHtml(_recapMeta)}${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${_scLeans.length || Object.keys(_scStore).length ? scoutLeansHtml() : ''}${made}${fights}`;
+    body.innerHTML = `${inboxNoteHtml()}${recapNoteHtml(_recapMeta)}${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${_scLeans.length || Object.keys(_scStore).length ? scoutLeansHtml() : ''}${made}${fights}`;
     // The fight a chip opened stays marked while the window is open; it scrolls into view once.
     if (_bdFocus) {
         const key = fnNormName(_bdFocus);

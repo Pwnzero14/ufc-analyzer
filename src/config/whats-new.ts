@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '642', date: '2026-10-31', title: 'Scouting inbox: add the FightingStats reports in one step',
+    text: 'Drop the week\'s FightingStats matchup PDFs into the FIghtingStats folder as usual. The laptop now notices them within a minute, and the 🎙 Breakdowns window (and its ⋯ More item, with a 📥 count) says how many are new. Tell Claude "add the scouting" and the new add-scouting skill does the whole job: each fighter\'s scouting note in the brain in its own words, a one-line read per fight in the card note, and the 🔎 scout reads that move the leans, then it marks the reports as read so the count clears.',
+    where: '🎙 Breakdowns · ⋯ More › 🎙 Breakdowns 📥',
+  },
+  {
     id: '641', date: '2026-10-31', title: 'The brain on every fighter card',
     text: 'Fighter cards now show what the shared brain knows about him: a 📓 chip with his arc (IMPROVING in green, DECLINING in red, PLATEAUING in gold, or SCOUTED when he only has a scouting report), a 🔎 when there\'s a FightingStats report and how many brain notes name him. Tap it for the 📓 BRAIN window: his arc and why, his scouting (profile, form, UFC numbers, how he wins, risks, keys for this fight) and every line in the brain\'s lessons and card notes that mentions him. The laptop now pulls the brain every 15 minutes with its auto-update, so the cards follow what the Claude sessions write. Display only: the 🔎 scout reads are still what reaches the model.',
     where: 'Fighter cards › 📓 chip',
