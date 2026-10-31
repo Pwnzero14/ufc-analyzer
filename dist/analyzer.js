@@ -23512,6 +23512,30 @@ const SHADOW_CHALLENGERS = [
             const leg = shadowLeanLeg(f, stat);
             return leg ? [{ stat, ...leg, side: 'under', live: 'over', conf: l.conf || 0 }] : [];
         }) },
+    // 650. The 🎯 per-fighter record (645) shows where the model keeps missing on one
+    // fighter. When it leans again on a stat where it has hit 35% or less over 4+
+    // graded leans on him, this calls the other side. No back-test: the blind spots
+    // only exist since 645, so it earns its record live, card by card.
+    { id: 'blind-spot-fade', tag: 'ALL', title: 'Blind spots → the other side',
+        what: 'An FP, SS or TD lean on a fighter where the model has hit 35% or less on that stat (4+ graded leans on him) is called the other way',
+        built: 50, builtNote: 'no back-test: built from the 🎯 per-fighter records (645), so the gold tick sits at 50 until it has its own record',
+        calls: (f) => {
+            const rec = _fighterRecords?.get(frNorm(f.name));
+            if (!rec)
+                return [];
+            return ['fp', 'ss', 'td'].flatMap((stat) => {
+                const c = rec.stats[stat];
+                const n = c ? c.hit + c.miss : 0;
+                if (!c || n < FR_MIN_STAT || c.hit / n > 0.35)
+                    return [];
+                const l = leanForStat(f, stat);
+                const live = shadowSide(l);
+                if (!live)
+                    return [];
+                const leg = shadowLeanLeg(f, stat);
+                return leg ? [{ stat, ...leg, side: live === 'over' ? 'under' : 'over', live, conf: l?.conf ?? null }] : [];
+            });
+        } },
     // 555d. Wrestlers' ground strikes count as SS and their takedowns and control as FP,
     // which books seem to under-price. Too few graded legs to ship as a rule: the model's
     // FP unders on wrestlers hit 4/13, but its board overs on them hit 4/13 too.
