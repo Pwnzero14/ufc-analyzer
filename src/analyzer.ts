@@ -44,6 +44,8 @@ import type { CardStart } from './services/card-start.js';
 import type { PropArchiveRecord, PropPrediction, PredictionEvent, LearningResult, LearningPredictionResult, WeightClass, StatPrediction, BacktestCell, PredictorLineBacktest, BookCalibration } from './types/index.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import type { WeightMissSignal, ManualWeightMissMap } from './analyzer/weight-miss.js';
+import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from './services/weigh-ins.js';
+import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import {
   _newsCache,
   _newsAlertFighters,
@@ -11357,6 +11359,8 @@ function primeCaches(): void {
     const norm = (normalizeName(f.name) || f.name).toLowerCase();
     _fighterByNorm.set(norm, f);
   }
+  // 643: UFC.com's official weigh-ins into the miss signals first (idempotent).
+  applyOfficialWeighIns();
   // Apply weight-miss adjustments to all sub-leans (mutates in place; idempotent).
   for (const f of allFighters) applyWeightMissToFighter(f);
   // 629: then the scout reads (same restore-and-reapply shape; never flips a lean).
@@ -14571,7 +14575,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       // should say so ON the pick, not only back on the fighter card.
       const wmPick = _weightMissSignals.get(f.name.toLowerCase());
       const riskTag = wmPick
-        ? ` <span class="bp-flag bp-flag-miss" title="Missed weight${wmPick.lbsOver != null ? ` by ${wmPick.lbsOver} lb` : ''} — projections already adjusted, but volatility risk is elevated">⚖ MISS</span>`
+        ? ` <span class="bp-flag bp-flag-miss" title="${/^Official/.test(wmPick.source) ? tpEsc(wmPick.source) : `Missed weight${wmPick.lbsOver != null ? ` by ${wmPick.lbsOver} lb` : ''}`} — projections already adjusted, but volatility risk is elevated">⚖ MISS</span>`
         : _newsAlertFighters.has(f.name.toLowerCase())
         ? ` <span class="bp-flag bp-flag-news" title="Recent injury/withdrawal news on this fighter — check headlines before entering">⚠ NEWS</span>`
         : '';
@@ -23427,7 +23431,8 @@ function betCheckSignals(leg: BcLeg): BcSignal[] {
   }
   // Missed weight, injury news.
   const key = f.name.toLowerCase();
-  if (_weightMissSignals.get(key)) out.push({ src: 'weight', tone: 'warn', label: '⚖ MISSED WEIGHT', tip: 'He missed weight. The model already adjusts his leans for it; check the size of the miss.' });
+  const wmSig = _weightMissSignals.get(key);
+  if (wmSig) out.push({ src: 'weight', tone: 'warn', label: `⚖ MISSED WEIGHT${wmSig.lbsOver != null ? ` ${wmSig.lbsOver} LB` : ''}`, tip: `${/^Official/.test(wmSig.source) ? `${wmSig.source}.` : 'He missed weight.'} The model already adjusts his leans for it; check the size of the miss.` });
   if (_newsAlertFighters.has(key)) out.push({ src: 'news', tone: 'warn', label: '⚠ NEWS', tip: 'Recent injury or withdrawal news on him. Check the headlines.' });
   return out;
 }
@@ -33569,6 +33574,57 @@ async function clearManualWeightMiss(name: string): Promise<void> {
   renderFighters();
   console.log(`[UFC Analyzer] Manual weight-miss flag cleared for ${name}.`);
 }
+// ── GLOW-UP 643 · ⚖ THE OFFICIAL WEIGH-INS ─────────────────────────────────
+// UFC.com's Official Weigh-In Results (services/weigh-ins.ts), read by the laptop
+// from 60 hours before the card. Each miss UFC.com marks goes into
+// _weightMissSignals, the signal the news check and the manual flag set, so the
+// model's missed-weight adjustment uses it (applied on every prime, so it holds
+// through the news pass's rebuild). It outranks the news check: a fighter UFC.com
+// shows on weight loses a news flag. A manual flag still wins over both.
+let _weighIns: WeighIns | null = null;
+let _weighInsSig = '';
+function weighInOf(f: { name: string; opponent?: string | null }): WeighFighter | null {
+  return weighInFor(_weighIns, f.name, f.opponent ?? null);
+}
+function applyOfficialWeighIns(): void {
+  if (!_weighIns) return;
+  for (const f of allFighters) {
+    const w = weighInOf(f);
+    if (!w) continue;
+    const key = f.name.toLowerCase();
+    const cur = _weightMissSignals.get(key);
+    if (cur && /^Manual/.test(cur.source)) continue; // his own flag wins
+    if (w.missed) {
+      const source = `Official UFC.com weigh-in: ${weighInText(w)}`;
+      if (cur?.source !== source) _weightMissSignals.set(key, { lbsOver: w.over, severity: severityFromLbs(w.over), source });
+    } else if (w.lbs != null && cur) _weightMissSignals.delete(key);
+  }
+}
+async function loadWeighIns(): Promise<void> {
+  let raw: Record<string, unknown>;
+  try { raw = await storageGet<Record<string, unknown>>([WEIGH_INS_KEY, 'upcoming_ufc_card']); } catch { return; }
+  const wi = raw[WEIGH_INS_KEY] as WeighIns | undefined;
+  const card = raw['upcoming_ufc_card'] as UpcomingCard | undefined;
+  const event = card?.event ? buildEventDisplayName(card.event, card.fighters) : '';
+  const next = wi?.v === 1 && Array.isArray(wi.fighters) && event && wiSameCard(wi.event, event) ? wi : null;
+  const changed = (next?.sig ?? '') !== _weighInsSig;
+  _weighIns = next;
+  _weighInsSig = next?.sig ?? '';
+  if (changed) console.log(`[Weigh-ins] ${next ? `UFC.com's official weigh-ins for ${next.event}: ${next.fighters.filter(f => f.lbs != null).length} weighed, ${next.misses} missed` : 'none for this card yet'}`);
+  if (!allFighters.length) return;
+  const before = newsBoardSig();
+  applyOfficialWeighIns();
+  applyManualWeightMissMap(await loadManualWeightMisses());
+  if (changed || newsBoardSig() !== before) renderFighters();
+}
+/** The lean cell's ⚖ chip for a fighter UFC.com shows on weight. */
+function weighInOkHtml(f: AnalyzerFighter): string {
+  const w = weighInOf(f);
+  if (!w || w.missed || w.lbs == null) return '';
+  const lbs = w.lbs % 1 === 0 ? String(w.lbs) : w.lbs.toFixed(1);
+  return `<span class="weigh-in-ok" title="${tpEsc(`Official UFC.com weigh-in: ${weighInText(w)}.`)}">⚖ ${lbs} ✓</span>`;
+}
+
 async function listManualWeightMisses(): Promise<void> {
   const map = await loadManualWeightMisses();
   const entries = Object.entries(map);
@@ -33850,6 +33906,7 @@ async function fetchAllFighterNews(): Promise<void> {
   alerts.forEach((n) => _newsAlertFighters.add(n));
   _weightMissSignals.clear();
   autoMiss.forEach((sig, n) => _weightMissSignals.set(n, sig));
+  applyOfficialWeighIns(); // 643: UFC.com's scale outranks the headlines
   applyManualWeightMissMap(manual);
 
   // GLOW-UP 544i — every line refresh runs this pass, and it used to rebuild
@@ -36974,10 +37031,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${confPct > 0 ? `<div class="confidence-meter" title="Confidence${displayGrade}: ${confPct}%${recalConf != null && recalConf !== confPct ? ' (recal: ' + recalConf + '%)' : ''}"><div class="confidence-fill" data-fill-width="${displayConf}%" style="width:0%; background: rgb(${roleRGB}); color: rgb(${roleRGB});"></div></div>` : ''}
         ${(() => {
           const wm = _weightMissSignals.get(f.name.toLowerCase());
-          if (!wm) return '';
+          if (!wm) return weighInOkHtml(f); // 643: on weight, from UFC.com
           const lbsLabel = wm.lbsOver != null ? `${wm.lbsOver % 1 === 0 ? wm.lbsOver : wm.lbsOver.toFixed(1)} LB` : '';
-          const tip = wm.source.replace(/"/g, '&quot;').replace(/</g, '&lt;');
-          return `<button class="weight-miss-badge weight-miss-${wm.severity}" data-news-fighter="${f.name}" title="${tip}">⚖ MISS${lbsLabel ? ' ' + lbsLabel : ''}</button>`;
+          const official = /^Official/.test(wm.source);
+          const tip = `${wm.source}${official ? '. The model already adjusts the leans for it.' : ''}`.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+          return `<button class="weight-miss-badge weight-miss-${wm.severity}${official ? ' weight-miss-official' : ''}" data-news-fighter="${f.name}" title="${tip}">⚖ MISS${lbsLabel ? ' ' + lbsLabel : ''}${official ? '<i>UFC</i>' : ''}</button>`;
         })()}
         ${_newsAlertFighters.has(f.name.toLowerCase()) ? `<button class="news-warn-badge" data-news-fighter="${f.name}" title="Recent injury/withdrawal news detected — click for headlines">⚠ NEWS</button>` : ''}
         ${(() => {
@@ -40191,6 +40249,7 @@ async function processData(data: AnalyzerDataPayload): Promise<void> {
   void loadBreakdowns(); // 615
   void loadTape(); // 630
   void loadBrain(); // 641
+  void loadWeighIns(); // 643
   void loadSos(); // 631
   void refreshNameSplitPrompts();
   // Re-render AFTER snapshots so the first render the user sees reflects the
@@ -40417,6 +40476,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
     if ((msg.type as string) === 'BREAKDOWNS') void loadBreakdowns(); // 615
     if ((msg.type as string) === 'TAPE') void loadTape(); // 630
     if ((msg.type as string) === 'BRAIN') void loadBrain(); // 641
+    if ((msg.type as string) === 'WEIGH_INS') void loadWeighIns(); // 643
     if ((msg.type as string) === 'SOS') void loadSos(); // 631
     if (msg.type === 'ODDS_UPDATED') {
       console.log('[UFC Analyzer] Odds updated:', msg.count);
@@ -47956,6 +48016,7 @@ function initAnalyzerCore(): void {
   bindBreakdowns(); // 615
   bindTape(); // 630
   bindBrain(); // 641
+  void loadWeighIns(); // 643
   bindTapeIndex(); // 632
   bindSameFighterPrompts(); // 611
   initUpdateWatch();
