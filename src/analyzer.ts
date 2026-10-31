@@ -37822,6 +37822,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           ${fpFactorChips}
           <div class="lean-reason">${topDriversHTML}${groupedReasonsHTML}</div>
           ${lean.verdict?`<div class="lean-verdict ${lean.lean}">${lean.verdict}</div>`:''}
+          ${confBuildHtml(f, lean)}
         </div>
         ${buildModelRivalryPanel(lean)}
         </div>
@@ -45870,6 +45871,64 @@ let _leanHist: Map<string, Map<string, StabDay[]>> | null = null;
 let _stabRec: StabRecord | null = null;
 const STAB_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
 const stabPct = (r: StabRec): string => (r.hit + r.miss ? `${Math.round((r.hit / (r.hit + r.miss)) * 100)}%` : '—');
+// ── GLOW-UP 656 · WHY THIS LEAN: the confidence, step by step ─────────────────
+// A lean's confidence is built in steps the reasons list only describes in words:
+// the core read, the confidence memory, the four brains, the moneyline check (all
+// inside the lean's own build), then the passes run on every prime (weight miss,
+// scout reads, promoted sources), and on the board the line-movement boost and
+// the calibration. Each pass keeps the confidence it started from, so the steps can
+// be read back exactly; the core is what is left once the inner steps are taken out.
+function confBuildSteps(f: AnalyzerFighter, lean: EffectiveLean): Array<{ key: string; label: string; delta: number; tip: string; anchor?: boolean; value?: number }> | null {
+  const l = lean as EffectiveLean & LeanWithShadow;
+  if (!l || (l.lean !== 'over' && l.lean !== 'under') || !(l.conf > 0)) return null;
+  const after = l.conf;
+  const prOrig = l._prOrig && l.conf === l._prOrig.after ? l._prOrig : null;
+  const scOrig = l._scOrig ? l._scOrig : null;
+  const promo = prOrig ? prOrig.after - prOrig.conf : 0;
+  const beforePromo = prOrig ? prOrig.conf : after;
+  const scout = scOrig && beforePromo === scOrig.after ? scOrig.after - scOrig.conf : 0;
+  const beforeScout = scout ? scOrig!.conf : beforePromo;
+  const wmFrom = l._wmOrig?.conf;
+  const wm = wmFrom != null ? beforeScout - wmFrom : 0;
+  const c0 = wmFrom != null ? wmFrom : beforeScout;
+  const mem = Math.round(Number(l.memoryDelta) || 0), riv = Math.round(Number(l.rivalryConfidenceDelta) || 0), ml = Math.round(Number(l.mlGuardDelta) || 0);
+  const core = c0 - mem - riv - ml;
+  const clv = getClvBoost(f, lean);
+  const boosted = clv ? Math.max(25, Math.min(90, after + clv.delta)) : after;
+  const recal = getRecalibratedConfidence(boosted, lean._source, lean.lean);
+  const shown = recal != null ? recal : boosted;
+  const out: Array<{ key: string; label: string; delta: number; tip: string; anchor?: boolean; value?: number }> = [
+    { key: 'core', label: 'Core read', delta: 0, value: core, anchor: true, tip: 'The lean’s own read: projection against the line, his history, pace, opponent and venue, before the steps below.' },
+    { key: 'mem', label: 'Confidence memory', delta: mem, tip: 'How leans like this one have done before (the confidence-memory engine).' },
+    { key: 'riv', label: 'Four FP brains', delta: riv, tip: 'The pace, market, historical and style brains: agreement bumps it, a dissent trims it (weighted by their records once they have them).' },
+    { key: 'ml', label: 'Moneyline check', delta: ml, tip: 'Trimmed when the lean disagrees with what the moneyline implies.' },
+    { key: 'wm', label: 'Missed weight', delta: wm, tip: 'The missed-weight adjustment (official UFC.com weigh-ins or the news check).' },
+    { key: 'scout', label: 'Scout reads', delta: scout, tip: 'The 🔎 FightingStats scout read on this prop.' },
+    { key: 'promo', label: 'Promoted sources', delta: promo, tip: 'Sources promoted on the Promotion Board.' },
+    { key: 'model', label: 'Model confidence', delta: 0, value: after, anchor: true, tip: 'The model’s confidence: what the lean is ranked and graded on.' },
+    { key: 'clv', label: 'Line movement', delta: Math.round(boosted - after), tip: 'The board’s boost when the line has moved toward this side since it opened (and the cut when it moved away).' },
+    { key: 'cal', label: 'Calibration', delta: Math.round(shown - boosted), tip: 'Recalibrated against how often leans at this confidence have actually hit.' },
+    { key: 'shown', label: 'Shown on the board', delta: 0, value: shown, anchor: true, tip: 'The confidence the board shows and prices EV from.' },
+  ];
+  return out.filter(x => x.anchor || x.delta !== 0);
+}
+function confBuildHtml(f: AnalyzerFighter, lean: EffectiveLean): string {
+  const steps = confBuildSteps(f, lean);
+  if (!steps) return '';
+  let cur = 0;
+  const vals: Array<{ from: number; to: number }> = steps.map(x => { if (x.anchor) { cur = x.value ?? cur; return { from: 0, to: cur }; } const from = cur; cur += x.delta; return { from, to: cur }; });
+  const lo = Math.max(0, Math.floor((Math.min(...vals.map(v => v.to), ...vals.filter((_, i) => !steps[i].anchor).map(v => v.from)) - 8) / 10) * 10);
+  const hi = Math.min(100, Math.ceil((Math.max(...vals.map(v => v.to), ...vals.filter((_, i) => !steps[i].anchor).map(v => v.from)) + 4) / 10) * 10);
+  const pos = (v: number): number => Math.max(0, Math.min(100, ((v - lo) / Math.max(1, hi - lo)) * 100));
+  const rows = steps.map((x, i) => {
+    const v = vals[i];
+    const a = x.anchor ? pos(lo) : pos(Math.min(v.from, v.to)), w = x.anchor ? pos(v.to) - pos(lo) : Math.abs(pos(v.to) - pos(v.from));
+    const cls = x.anchor ? `anchor ${x.key}` : x.delta > 0 ? 'up' : 'down';
+    const num = x.anchor ? `${Math.round(v.to)}%` : `${x.delta > 0 ? '+' : '−'}${Math.abs(x.delta)}`;
+    return `<div class="cb-row ${cls}" title="${tpEsc(x.tip)}"><span class="cb-l">${tpEsc(x.label)}</span><span class="cb-track"><i style="left:${a.toFixed(1)}%;width:${Math.max(0.8, w).toFixed(1)}%"></i></span><span class="cb-n">${num}</span></div>`;
+  }).join('');
+  return `<div class="conf-build"><div class="cb-head"><span>CONFIDENCE BUILD</span><em>${lo}–${hi}% scale · hover a step</em></div>${rows}</div>`;
+}
 function stabilityChipHtml(f: AnalyzerFighter): string {
   const card = _leanHist?.get(frDedupeKey(upcomingEventName || ''));
   if (!card) return '';

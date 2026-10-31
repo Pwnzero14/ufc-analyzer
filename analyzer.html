@@ -51552,6 +51552,23 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .brain-chip.brain-down { color: var(--red); border-color: rgba(255,90,90,.5); background: rgba(255,90,90,.07); }
 .brain-chip.brain-flat { color: var(--gold); border-color: rgba(240,192,79,.45); background: rgba(240,192,79,.06); }
 .brain-chip i { font-style: normal; margin-left: 5px; } .brain-chip small { margin-left: 5px; font-size: 9px; opacity: .8; }
+/* GLOW-UP 656 · confidence build */
+.conf-build { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(120,145,195,.16); background: linear-gradient(180deg, rgba(19,26,44,.5), rgba(8,12,23,.7)); display: grid; gap: 5px; }
+.cb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 3px; }
+.cb-head span { font: 700 8.5px 'JetBrains Mono', monospace; letter-spacing: .2em; color: rgba(95,240,228,.7); }
+.cb-head em { font: 500 8.5px 'JetBrains Mono', monospace; font-style: normal; color: var(--text3); }
+.cb-row { display: grid; grid-template-columns: minmax(96px, 128px) minmax(0, 1fr) 40px; align-items: center; gap: 8px; font: 500 10px 'JetBrains Mono', monospace; color: var(--text2); cursor: help; }
+.cb-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-track { position: relative; height: 10px; border-radius: 3px; background: rgba(120,145,195,.08); }
+.cb-track i { position: absolute; top: 0; bottom: 0; border-radius: 3px; transition: left .5s var(--hud-ease, ease), width .5s var(--hud-ease, ease); }
+.cb-row.anchor .cb-l { color: var(--text); font-weight: 700; }
+.cb-row.anchor .cb-track i { background: linear-gradient(90deg, rgba(120,145,195,.25), rgba(160,180,220,.55)); }
+.cb-row.anchor.model .cb-track i { background: linear-gradient(90deg, rgba(44,212,208,.25), #2cd4d0); box-shadow: 0 0 8px rgba(44,212,208,.4); }
+.cb-row.anchor.shown .cb-track i { background: linear-gradient(90deg, rgba(248,198,74,.25), #f8c64a); box-shadow: 0 0 8px rgba(248,198,74,.4); }
+.cb-row.up .cb-track i { background: #20df8f; box-shadow: 0 0 6px rgba(32,223,143,.55); }
+.cb-row.down .cb-track i { background: #ff5b78; box-shadow: 0 0 6px rgba(255,91,120,.5); }
+.cb-n { text-align: right; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.cb-row.up .cb-n { color: #20df8f; } .cb-row.down .cb-n { color: #ff5b78; }
 /* GLOW-UP 655 · lean stability */
 .stab-chip { font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .04em; padding: 3px 7px; border-radius: 5px; cursor: help; white-space: nowrap; color: #ffd27a; border: 1px solid rgba(248,198,74,.45); background: rgba(248,198,74,.07); }
 .stab-chip.stab-more { color: #ff9a6b; border-color: rgba(255,140,90,.55); background: rgba(255,140,90,.08); box-shadow: 0 0 10px rgba(255,140,90,.15); }
