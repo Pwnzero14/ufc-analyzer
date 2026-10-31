@@ -32,6 +32,7 @@ import { buildRuleObs, runRule, ruleText, ruleFunnel, RT_FIELDS, RT_LABEL, RT_ST
 import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './services/rule-miner.js';
 import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } from './services/brain-weights.js';
 import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
+import { leanHistories, stabilityRecord, flipCount } from './services/lean-stability.js';
 import { ruleMatches } from './services/rule-test.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
@@ -20118,7 +20119,7 @@ const DATA_SECTION_GROUPS = {
     // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
     // made a poor tab name once the groups became tabs. No colour rule is keyed
     // to it, so their headers keep the default gold.
-    'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
+    'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
     'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
     'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
     'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -20132,7 +20133,7 @@ const DATA_SECTION_LABELS = {
     'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
     'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'same-fight-score': 'Same-Fight',
     'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-    calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner',
+    calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability',
     'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
     'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -20148,7 +20149,7 @@ const PALETTE_SECTIONS = [
     ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
     ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'],
     ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-    ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
+    ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
     ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
     ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
     ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -29462,6 +29463,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}
     ${cSec('rule-miner', '', '', 'Rule Miner', `<span style="font-size:10px;color:var(--text-muted)">${_mined ? `${_mined.adopted.length} adopted · ${_mined.run.kept.length} held up` : 'not run yet'} · rules found on old cards, kept if they win on new ones</span>`, minerSectionHtml(), 'margin-bottom:12px')}
+    ${(() => { const st = stabilitySectionHtml(); return st.n ? cSec('lean-stability', '', '', 'Lean Stability', `<span style="font-size:10px;color:var(--text-muted)">${st.summary} · do leans that change sides hit worse?</span>`, st.html, 'margin-bottom:12px') : ''; })()}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
     ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
@@ -38864,6 +38866,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
           ${tapeChipHtml(f)}
           ${brainChipHtml(f)}
           ${fighterRecordChipHtml(f)}
+          ${stabilityChipHtml(f)}
           ${sosChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
@@ -47919,6 +47922,15 @@ async function loadFighterRecords() {
         }
     }
     catch { /* weights stay as they are */ }
+    // 655: day-by-day leans and how flipped leans have done.
+    try {
+        _leanHist = leanHistories(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, frNorm);
+        _stabRec = stabilityRecord(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
+    }
+    catch {
+        _leanHist = null;
+        _stabRec = null;
+    }
     // 647: the same archive measures how pairs of legs move together, for Parlay Lab.
     try {
         _pairCorr = measurePairCorrelations(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
@@ -47933,6 +47945,65 @@ async function loadFighterRecords() {
     _fighterRecordsSig = sig;
     if (allFighters.length)
         renderFighters();
+}
+// ── GLOW-UP 655 · lean stability (services/lean-stability.ts) ─────────────────
+// How often each lean flipped between over and under across fight week's daily
+// snapshots, on his card, and how flipped leans have done on past cards.
+let _leanHist = null;
+let _stabRec = null;
+const STAB_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
+const stabPct = (r) => (r.hit + r.miss ? `${Math.round((r.hit / (r.hit + r.miss)) * 100)}%` : '—');
+function stabilityChipHtml(f) {
+    const card = _leanHist?.get(frDedupeKey(upcomingEventName || ''));
+    if (!card)
+        return '';
+    const name = frNorm(f.name);
+    const rows = [];
+    for (const st of ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl']) {
+        const seq = card.get(`${name}|${st}`);
+        if (!seq)
+            continue;
+        const flips = flipCount(seq);
+        if (flips > 0)
+            rows.push({ stat: st, flips, seq });
+    }
+    if (!rows.length)
+        return '';
+    rows.sort((a, b) => b.flips - a.flips);
+    const top = rows[0].flips;
+    const day = (d) => { const t = Date.parse(`${d}T12:00:00`); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { weekday: 'short' }) : d.slice(5); };
+    const seqTxt = (seq) => seq.map(d => `${day(d.day)} ${d.lean === 'over' ? '▲' : d.lean === 'under' ? '▼' : '·'}`).join(' → ');
+    const b = _stabRec?.buckets;
+    const recTxt = b ? ` On past cards, steady leans hit ${stabPct(b.steady)} (${b.steady.hit}–${b.steady.miss}), leans that flipped once ${stabPct(b.once)}, twice or more ${stabPct(b.more)}.` : '';
+    const tip = `The model's lean on ${prettyName(f.name)} changed sides during fight week. ${rows.map(r => `${STAB_LABEL[r.stat]}: ${seqTxt(r.seq)} (${r.flips} flip${r.flips === 1 ? '' : 's'})`).join('. ')}.${recTxt} Display only.`;
+    const label = rows.slice(0, 2).map(r => `${STAB_LABEL[r.stat]} ${r.flips}×`).join(' · ');
+    return `<div class="bd-chips"><span class="stab-chip ${top >= 2 ? 'stab-more' : 'stab-once'}" title="${tpEsc(tip)}">↻ FLIPPED ${tpEsc(label)}</span></div>`;
+}
+function stabilitySectionHtml() {
+    const r = _stabRec;
+    if (!r || !r.cards)
+        return { html: '', summary: '', n: 0 };
+    const B = r.buckets;
+    const flipped = { hit: B.once.hit + B.more.hit, miss: B.once.miss + B.more.miss };
+    const ns = B.steady.hit + B.steady.miss, nf = flipped.hit + flipped.miss;
+    let verdict = ['TOO FEW', 'few', 'Fewer than 20 flipped leans graded so far.'];
+    if (nf >= 20 && ns >= 20) {
+        const p1 = B.steady.hit / ns, p2 = flipped.hit / nf;
+        const se = Math.sqrt((p1 * (1 - p1)) / ns + (p2 * (1 - p2)) / nf);
+        const gap = (p1 - p2) * 100;
+        verdict = Math.abs(gap) < 1.5 * se * 100
+            ? ['NO DIFFERENCE YET', 'same', `Steady and flipped leans hit within 1.5 standard errors of each other (${gap >= 0 ? '+' : ''}${gap.toFixed(0)} pts).`]
+            : gap > 0
+                ? ['FLIP-FLOPPERS HIT WORSE', 'worse', `Leans that flipped hit ${gap.toFixed(0)} points less often than steady ones, by more than 1.5 standard errors: trust a lean that kept changing sides less.`]
+                : ['FLIPPED LEANS HIT BETTER', 'better', `Leans that flipped hit ${Math.abs(gap).toFixed(0)} points more often than steady ones, by more than 1.5 standard errors.`];
+    }
+    const tile = (cls, label, x, tip) => `<div class="vsb-tile ${cls}" title="${tip}"><span>${label}</span><b>${stabPct(x)}</b><em>${x.hit}–${x.miss}</em></div>`;
+    const tiles = `<div class="vsb-tiles">${tile('stab-t-steady', 'STEADY', B.steady, 'Final leans that never changed sides during fight week.')}${tile('stab-t-once', 'FLIPPED ONCE', B.once, 'Final leans that changed sides once.')}${tile('stab-t-more', 'FLIPPED 2+', B.more, 'Final leans that changed sides twice or more.')}<div class="vsm-tv"><span class="vsm-v ${verdict[1] === 'worse' ? 'model' : verdict[1] === 'better' ? 'you' : verdict[1] === 'same' ? 'unclear' : 'few'}" title="${verdict[2]}">${verdict[0]}</span></div></div>`;
+    const stats = Object.entries(r.byStat).sort((a, b) => (b[1].steady.hit + b[1].steady.miss) - (a[1].steady.hit + a[1].steady.miss));
+    const rows = stats.map(([st, x]) => `<div class="stab-row"><span class="vsm-k">${STAB_LABEL[st] || st.toUpperCase()}</span><span>${x.steady.hit + x.steady.miss ? `<b>${x.steady.hit}/${x.steady.hit + x.steady.miss}</b><i>${stabPct(x.steady)}</i>` : '<i>—</i>'}</span><span>${x.once.hit + x.once.miss ? `<b>${x.once.hit}/${x.once.hit + x.once.miss}</b><i>${stabPct(x.once)}</i>` : '<i>—</i>'}</span><span>${x.more.hit + x.more.miss ? `<b>${x.more.hit}/${x.more.hit + x.more.miss}</b><i>${stabPct(x.more)}</i>` : '<i>—</i>'}</span></div>`).join('');
+    const table = `<div class="vsm-scroll"><div class="vsb-table stab-table"><div class="stab-row head"><span>stat</span><span>steady</span><span>flipped once</span><span>flipped 2+</span></div>${rows}</div></div>`;
+    const note = `<div class="vsm-foot">${r.cards} settled card${r.cards === 1 ? '' : 's'} with daily snapshots. Each card's final lean (the newest snapshot) graded at its line, split by how many times it changed sides between over and under during the week. Fighter cards show ↻ FLIPPED when tonight's lean has.</div>`;
+    return { n: r.cards, summary: `${r.cards} cards · steady ${stabPct(B.steady)} · flipped ${stabPct(flipped)}`, html: tiles + table + note };
 }
 function fighterRecordChipHtml(f) {
     const e = _fighterRecords?.get(frNorm(f.name));
