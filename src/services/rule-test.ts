@@ -7,12 +7,16 @@
 //   own:<stat>  his line on another stat  opp:<stat>  his opponent's line on it
 //   ftline      the fight's FT line       model    the model's lean on this prop
 //   conf        the model's confidence on this prop
+//   me: op: mx: 659: facts about him, his opponent and the matchup as of the card
+//               (layoff, UFC fights, streak, last result, pace…; services/fighter-facts.ts)
 // Every settled prop on the rule's stat that meets all the conditions is graded
 // on the rule's side at its line (over: result above the line). The verdict uses
 // the ledger's 1.5-standard-error bar against 50%, and the side with no
 // conditions is shown beside it, so a rule has to beat simply betting the side.
 //
 // Pure: the analyzer hands in the archive, the snapshots and its keys.
+
+import { FACT_FIELDS, FACT_BOOL } from './fighter-facts.js';
 
 export const RT_STATS = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl'] as const;
 export const RT_PROP_TYPES: Record<string, string[]> = {
@@ -22,7 +26,13 @@ export const RT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1
 const BOOK_PREF = ['underdog', 'prizepicks', 'pick6', 'betr', 'draftkings'];
 
 export type RtSide = 'over' | 'under';
-export interface RtObs { card: string; event: string; date: string; fighter: string; opp: string; stat: string; line: number; open: number | null; result: number; own: Record<string, number>; oppLines: Record<string, number>; ft: number | null; model: RtSide | null; conf: number | null }
+
+export interface RtObs {
+  card: string; event: string; date: string; fighter: string; opp: string; stat: string; line: number; open: number | null; result: number;
+  own: Record<string, number>; oppLines: Record<string, number>; ft: number | null; model: RtSide | null; conf: number | null;
+  /** 659: the fighter fields (me:*, op:*, mx:*) as of the card (services/fighter-facts.ts). */
+  fx?: Record<string, number>;
+}
 export type RtOp = '>=' | '<=';
 export interface RtCond { field: string; op: RtOp; value: number }
 export interface RtRule { stat: string; side: RtSide; conds: RtCond[]; model: 'any' | 'same' | 'against' | 'none'; minConf: number | null }
@@ -39,7 +49,8 @@ type Row = { event?: unknown; date?: unknown; fighter?: unknown; opponent?: unkn
 type Snap = { event?: unknown; capturedAt?: unknown; picks?: unknown };
 
 /** One observation per card, fighter and stat with a line and a settled result. */
-export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string) => string, norm: (n: string) => string): RtObs[] {
+export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string) => string, norm: (n: string) => string,
+  facts?: (fighter: string, opp: string, card: string, date: string) => Record<string, number> | null): RtObs[] {
   const typeToStat = new Map<string, string>();
   for (const [st, ts] of Object.entries(RT_PROP_TYPES)) for (const t of ts) if (!typeToStat.has(t)) typeToStat.set(t, st);
   type P = { line: number; open: number | null; result: number | null; rank: number };
@@ -89,12 +100,13 @@ export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string
       const oppLines: Record<string, number> = {};
       if (of) for (const [st, p] of of.p) oppLines[st] = p.line;
       const ft = f.p.get('ft')?.line ?? of?.p.get('ft')?.line ?? null;
+      const fx = facts ? facts(f.name, f.opp, ck, c.date) || undefined : undefined;
       for (const [st, p] of f.p) {
         if (p.result == null) continue;
         // FT is one prop per fight: keep it once, from the corner whose name sorts first.
         if (st === 'ft' && of && norm(f.opp) < fk) continue;
         const m = model.get(`${fk}|${st}`);
-        out.push({ card: ck, event: c.event, date: c.date, fighter: f.name, opp: f.opp, stat: st, line: p.line, open: p.open, result: p.result, own, oppLines, ft, model: m?.lean ?? null, conf: m?.conf ?? null });
+        out.push({ card: ck, event: c.event, date: c.date, fighter: f.name, opp: f.opp, stat: st, line: p.line, open: p.open, result: p.result, own, oppLines, ft, model: m?.lean ?? null, conf: m?.conf ?? null, ...(fx ? { fx } : {}) });
       }
     }
   }
@@ -107,6 +119,7 @@ function fieldValue(o: RtObs, field: string): number | null {
   if (field === 'ftline') return o.ft;
   if (field.startsWith('own:')) return o.own[field.slice(4)] ?? null;
   if (field.startsWith('opp:')) return o.oppLines[field.slice(4)] ?? null;
+  if (field.startsWith('me:') || field.startsWith('op:') || field.startsWith('mx:')) return o.fx?.[field] ?? null;
   return null;
 }
 
@@ -189,12 +202,25 @@ export const RT_FIELDS: Array<[string, string]> = [
   ['line', 'this prop’s line'], ['move', 'its line move (close − open)'], ['ftline', 'the fight’s FT line'],
   ...(['fp', 'ss', 'ss_r1', 'td', 'ctrl'] as const).map((s): [string, string] => [`own:${s}`, `his ${RT_LABEL[s]} line`]),
   ...(['fp', 'ss', 'ss_r1', 'td', 'ctrl'] as const).map((s): [string, string] => [`opp:${s}`, `opponent’s ${RT_LABEL[s]} line`]),
+  // 659: the fighter fields.
+  ...FACT_FIELDS.map((f): [string, string] => [f.field, f.label]),
 ];
+/** 659: yes/no fields: "≥ 1" is yes, "≤ 0" is no. */
+export const RT_BOOL = FACT_BOOL;
+/** 659: which group a field is listed under in the tester. */
+export function rtFieldGroup(field: string): 'lines' | 'him' | 'opp' | 'matchup' {
+  return FACT_FIELDS.find(f => f.field === field)?.group || 'lines';
+}
 
 /** The rule in words, for the result line and the brain. */
+/** One condition in words (659: a yes/no field reads as its yes or no wording). */
+export function condText(c: RtCond): string {
+  const b = FACT_BOOL.has(c.field) ? FACT_FIELDS.find(x => x.field === c.field) : undefined;
+  if (b) return c.op === '>=' ? b.yes! : b.no!;
+  return `${RT_FIELDS.find(([k]) => k === c.field)?.[1] || c.field} ${c.op === '>=' ? '≥' : '≤'} ${c.value}`;
+}
 export function ruleText(r: RtRule): string {
-  const f = new Map(RT_FIELDS);
-  const parts = r.conds.map(c => `${f.get(c.field) || c.field} ${c.op === '>=' ? '≥' : '≤'} ${c.value}`);
+  const parts = r.conds.map(condText);
   if (r.model === 'same') parts.push('the model leans the same way');
   if (r.model === 'against') parts.push('the model leans the other way');
   if (r.model === 'none') parts.push('the model has no lean');

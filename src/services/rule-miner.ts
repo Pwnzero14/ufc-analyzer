@@ -14,9 +14,14 @@
 // A rule that survives is only a candidate. The analyzer adopts the best few as
 // Challengers, which log live calls from then on and have to earn a promotion.
 //
+// 659: the fighter fields (layoff, UFC fights, streak, last result, pace, the
+// opponent's and the matchup's) are searched too; a yes/no one as yes and as no.
+// More fields means more chance finds on the older cards, which is what the
+// held-out cards are for.
+//
 // Pure: the analyzer hands in the observations (rule-test.ts).
 
-import { ruleMatches, ruleText, RT_FIELDS } from './rule-test.js';
+import { ruleMatches, ruleText, RT_FIELDS, RT_BOOL } from './rule-test.js';
 import type { RtObs, RtRule, RtCond, RtSide } from './rule-test.js';
 
 export const MINE_STATS = ['fp', 'ss', 'td'] as const;
@@ -53,6 +58,7 @@ function fieldOf(o: RtObs, field: string): number | null {
   if (field === 'ftline') return o.ft;
   if (field.startsWith('own:')) return o.own[field.slice(4)] ?? null;
   if (field.startsWith('opp:')) return o.oppLines[field.slice(4)] ?? null;
+  if (field.startsWith('me:') || field.startsWith('op:') || field.startsWith('mx:')) return o.fx?.[field] ?? null;
   return null;
 }
 function quantiles(vals: number[]): number[] {
@@ -89,8 +95,12 @@ export function mineRules(obs: RtObs[], maxKeep = 8): MineResult {
       const singles: Array<{ cond: RtCond | null; model: RtRule['model']; rec: MineRec }> = [];
       for (const field of fields) {
         if (field === `own:${stat}`) continue; // the prop's own line is `line`
-        const qs = quantiles(tr.map(o => fieldOf(o, field)).filter((v): v is number => v != null));
-        for (const v of qs) for (const op of ['>=', '<='] as const) {
+        const vals = tr.map(o => fieldOf(o, field)).filter((v): v is number => v != null);
+        // 659: a yes/no fighter field is tried as yes (≥ 1) and as no (≤ 0).
+        const tries: Array<[RtCond['op'], number]> = RT_BOOL.has(field)
+          ? (vals.length >= 10 ? [['>=', 1], ['<=', 0]] : [])
+          : quantiles(vals).flatMap((v): Array<[RtCond['op'], number]> => [['>=', v], ['<=', v]]);
+        for (const [op, v] of tries) {
           const cond: RtCond = { field, op, value: v };
           const rec = tally(tr, { ...base, conds: [cond] });
           out.tried++;

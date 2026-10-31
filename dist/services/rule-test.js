@@ -7,12 +7,15 @@
 //   own:<stat>  his line on another stat  opp:<stat>  his opponent's line on it
 //   ftline      the fight's FT line       model    the model's lean on this prop
 //   conf        the model's confidence on this prop
+//   me: op: mx: 659: facts about him, his opponent and the matchup as of the card
+//               (layoff, UFC fights, streak, last result, pace…; services/fighter-facts.ts)
 // Every settled prop on the rule's stat that meets all the conditions is graded
 // on the rule's side at its line (over: result above the line). The verdict uses
 // the ledger's 1.5-standard-error bar against 50%, and the side with no
 // conditions is shown beside it, so a rule has to beat simply betting the side.
 //
 // Pure: the analyzer hands in the archive, the snapshots and its keys.
+import { FACT_FIELDS, FACT_BOOL } from './fighter-facts.js';
 export const RT_STATS = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl'];
 export const RT_PROP_TYPES = {
     fp: ['Fantasy', 'Fantasy_PP'], ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'],
@@ -22,7 +25,7 @@ const BOOK_PREF = ['underdog', 'prizepicks', 'pick6', 'betr', 'draftkings'];
 /** Settled plays a verdict needs. */
 export const RT_MIN = 15;
 /** One observation per card, fighter and stat with a line and a settled result. */
-export function buildRuleObs(archive, snaps, keyOf, norm) {
+export function buildRuleObs(archive, snaps, keyOf, norm, facts) {
     const typeToStat = new Map();
     for (const [st, ts] of Object.entries(RT_PROP_TYPES))
         for (const t of ts)
@@ -92,6 +95,7 @@ export function buildRuleObs(archive, snaps, keyOf, norm) {
                 for (const [st, p] of of.p)
                     oppLines[st] = p.line;
             const ft = f.p.get('ft')?.line ?? of?.p.get('ft')?.line ?? null;
+            const fx = facts ? facts(f.name, f.opp, ck, c.date) || undefined : undefined;
             for (const [st, p] of f.p) {
                 if (p.result == null)
                     continue;
@@ -99,7 +103,7 @@ export function buildRuleObs(archive, snaps, keyOf, norm) {
                 if (st === 'ft' && of && norm(f.opp) < fk)
                     continue;
                 const m = model.get(`${fk}|${st}`);
-                out.push({ card: ck, event: c.event, date: c.date, fighter: f.name, opp: f.opp, stat: st, line: p.line, open: p.open, result: p.result, own, oppLines, ft, model: m?.lean ?? null, conf: m?.conf ?? null });
+                out.push({ card: ck, event: c.event, date: c.date, fighter: f.name, opp: f.opp, stat: st, line: p.line, open: p.open, result: p.result, own, oppLines, ft, model: m?.lean ?? null, conf: m?.conf ?? null, ...(fx ? { fx } : {}) });
             }
         }
     }
@@ -116,6 +120,8 @@ function fieldValue(o, field) {
         return o.own[field.slice(4)] ?? null;
     if (field.startsWith('opp:'))
         return o.oppLines[field.slice(4)] ?? null;
+    if (field.startsWith('me:') || field.startsWith('op:') || field.startsWith('mx:'))
+        return o.fx?.[field] ?? null;
     return null;
 }
 export function ruleMatches(o, r) {
@@ -213,11 +219,25 @@ export const RT_FIELDS = [
     ['line', 'this prop’s line'], ['move', 'its line move (close − open)'], ['ftline', 'the fight’s FT line'],
     ...['fp', 'ss', 'ss_r1', 'td', 'ctrl'].map((s) => [`own:${s}`, `his ${RT_LABEL[s]} line`]),
     ...['fp', 'ss', 'ss_r1', 'td', 'ctrl'].map((s) => [`opp:${s}`, `opponent’s ${RT_LABEL[s]} line`]),
+    // 659: the fighter fields.
+    ...FACT_FIELDS.map((f) => [f.field, f.label]),
 ];
+/** 659: yes/no fields: "≥ 1" is yes, "≤ 0" is no. */
+export const RT_BOOL = FACT_BOOL;
+/** 659: which group a field is listed under in the tester. */
+export function rtFieldGroup(field) {
+    return FACT_FIELDS.find(f => f.field === field)?.group || 'lines';
+}
 /** The rule in words, for the result line and the brain. */
+/** One condition in words (659: a yes/no field reads as its yes or no wording). */
+export function condText(c) {
+    const b = FACT_BOOL.has(c.field) ? FACT_FIELDS.find(x => x.field === c.field) : undefined;
+    if (b)
+        return c.op === '>=' ? b.yes : b.no;
+    return `${RT_FIELDS.find(([k]) => k === c.field)?.[1] || c.field} ${c.op === '>=' ? '≥' : '≤'} ${c.value}`;
+}
 export function ruleText(r) {
-    const f = new Map(RT_FIELDS);
-    const parts = r.conds.map(c => `${f.get(c.field) || c.field} ${c.op === '>=' ? '≥' : '≤'} ${c.value}`);
+    const parts = r.conds.map(condText);
     if (r.model === 'same')
         parts.push('the model leans the same way');
     if (r.model === 'against')
