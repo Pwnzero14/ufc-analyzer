@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '659', date: '2026-10-31', title: '🧪 Rule tester and Miner: fighter facts',
+        text: 'Rules could only look at lines before. Now a condition can also be a fact about the fighter or his opponent coming into the fight: days since his last fight, his UFC fights, his streak, whether he won or was KO\'d last time, whether his last fight ended early, his average fight length, how often his fights end early, strikes landed and absorbed per minute, takedowns per 15 minutes, plus the matchup (UFC experience gap, opposite stances). Each one is worked out from his fights before that card only, so a test on a past card never sees what came next. Yes/no facts pick YES or NO instead of a number. The Rule Miner searches them too, so it can turn up rules like "SS under after a KO loss"; anything it finds still has to hold up on the newest cards and earn its place as a Challenger.',
+        where: '⋯ More › 🧪 Rule tester (WHEN: Him / His opponent / Matchup) · Archive › Rule Miner',
+        open: '#ruleTestBtn',
+    },
+    {
         id: '658', date: '2026-10-31', title: '📺 Fight night grades faster and reads easier',
         text: 'A fight now grades about 2 minutes after UFCStats posts its result, not up to 5: the laptop\'s 2-minute check sees the result and grades right then, and the phone hears it on the same update. ⚡ GRADE NOW checks at once (from the phone, the laptop does it on its next sync). The window reads TONIGHT with the first bell until a fight starts, then LIVE, then FINAL. Up top: the fight on now or up next with its walkout and countdown, your next fight when it\'s a later one, and LAST GRADED: the last fight you had action on, its legs ✓ / ✗, the slips it cashed or busted and what it did to the night. Rows that just graded flash once. During the card the fights come first, the finished ones fold under DONE, live slips are in the order their next leg fights (F5 ~6:40 PM → F12), and busted slips fold away. An update on the laptop no longer stops the live grading.',
         where: '⋯ More › 📺 Fight night · the 📺 chip on card day',

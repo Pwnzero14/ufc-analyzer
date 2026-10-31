@@ -17,6 +17,8 @@ export interface RtObs {
     ft: number | null;
     model: RtSide | null;
     conf: number | null;
+    /** 659: the fighter fields (me:*, op:*, mx:*) as of the card (services/fighter-facts.ts). */
+    fx?: Record<string, number>;
 }
 export type RtOp = '>=' | '<=';
 export interface RtCond {
@@ -62,7 +64,7 @@ export interface RtResult {
 /** Settled plays a verdict needs. */
 export declare const RT_MIN = 15;
 /** One observation per card, fighter and stat with a line and a settled result. */
-export declare function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string) => string, norm: (n: string) => string): RtObs[];
+export declare function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string) => string, norm: (n: string) => string, facts?: (fighter: string, opp: string, card: string, date: string) => Record<string, number> | null): RtObs[];
 export declare function ruleMatches(o: RtObs, r: RtRule): boolean;
 export declare function rtVerdict(hit: number, miss: number): RtVerdict;
 /** 654: does the rule beat the side alone? Its plays are a subset of the side's, so
@@ -86,6 +88,12 @@ export interface RtStep {
 }
 export declare function ruleFunnel(obs: RtObs[], r: RtRule): RtStep[];
 export declare const RT_FIELDS: Array<[string, string]>;
+/** 659: yes/no fields: "≥ 1" is yes, "≤ 0" is no. */
+export declare const RT_BOOL: Set<string>;
+/** 659: which group a field is listed under in the tester. */
+export declare function rtFieldGroup(field: string): 'lines' | 'him' | 'opp' | 'matchup';
 /** The rule in words, for the result line and the brain. */
+/** One condition in words (659: a yes/no field reads as its yes or no wording). */
+export declare function condText(c: RtCond): string;
 export declare function ruleText(r: RtRule): string;
 //# sourceMappingURL=rule-test.d.ts.map
