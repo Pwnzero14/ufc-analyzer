@@ -28,6 +28,7 @@ import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services
 import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './services/fighter-record.js';
 import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js';
 import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N } from './services/pair-corr.js';
+import { buildRuleObs, runRule, ruleText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN } from './services/rule-test.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
@@ -42370,6 +42371,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
         if (msg.type === 'ARCHIVE_SETTLED') {
             _confidenceMemoryCache = null;
             void loadFighterRecords(); // 645
+            _rtObs = null; // 648: the rule tester rebuilds on its next run
             const settled = msg.settled ?? 0;
             showToast(`✓ Archive settled: ${settled} result${settled !== 1 ? 's' : ''} updated`);
             // 552f — the open Archive re-checks the rule switch as it renders; anywhere else, check here.
@@ -47642,6 +47644,134 @@ function fighterRecordChipHtml(f) {
     const tip = `${lead} Every lean it held on ${who} over ${e.cards} past card${e.cards === 1 ? '' : 's'}${e.last ? ` (latest ${e.last})` : ''}, graded at its own line: ${s.parts}. A stat needs ${FR_MIN_STAT}+ graded leans to be called a blind spot or a strength.${brain?.e.notes?.length ? ` The 📓 brain has ${brain.e.notes.length} note${brain.e.notes.length === 1 ? '' : 's'} naming ${who}.` : ''} Display only: it doesn't change the lean.`;
     return `<div class="bd-chips"><span class="fr-chip fr-${s.tone}" title="${tpEsc(tip)}">🎯 ${tpEsc(s.label)}</span></div>`;
 }
+// ── GLOW-UP 648 · 🧪 RULE TESTER (services/rule-test.ts) ──────────────────────
+// ⋯ More › 🧪 Rule tester. Describe a rule and get its record on every settled
+// card in the archive straight away, next to the side alone. Observations are
+// built when the window opens and again after a settle.
+let _rtObs = null;
+let _rtLast = null;
+const RT_PRESETS = [
+    ['SS under vs a TD threat', { stat: 'ss', side: 'under', conds: [{ field: 'opp:td', op: '>=', value: 1.5 }], model: 'any', minConf: null }],
+    ['FT under, short FT line', { stat: 'ft', side: 'under', conds: [{ field: 'line', op: '<=', value: 9.5 }], model: 'any', minConf: null }],
+    ['Sure FP overs', { stat: 'fp', side: 'over', conds: [], model: 'same', minConf: 70 }],
+    ['SS over, line rising', { stat: 'ss', side: 'over', conds: [{ field: 'move', op: '>=', value: 1 }], model: 'any', minConf: null }],
+];
+async function rtObs() {
+    if (_rtObs)
+        return _rtObs;
+    const raw = await storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_AI_LEAN_SNAPSHOT_KEY]);
+    _rtObs = buildRuleObs(raw[STORAGE_PROP_ARCHIVE_KEY], raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, frNorm);
+    return _rtObs;
+}
+function rtFormHtml(r) {
+    const opt = (v, label, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${tpEsc(label)}</option>`;
+    const cond = (i) => {
+        const c = r.conds[i];
+        return `<div class="rt-cond" data-rt-cond="${i}"><span class="rt-l">${i ? 'and' : 'when'}</span><select data-rt="field">${opt('', '— no condition —', c?.field || '')}${RT_FIELDS.map(([v, l]) => opt(v, l, c?.field || '')).join('')}</select><select data-rt="op">${opt('>=', '≥', c?.op || '>=')}${opt('<=', '≤', c?.op || '>=')}</select><input data-rt="value" type="number" step="0.5" value="${c ? c.value : ''}" placeholder="value"></div>`;
+    };
+    return `<div class="rt-presets"><span class="rt-l">try</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">${tpEsc(l)}</button>`).join('')}</div>
+    <div class="rt-row"><span class="rt-l">bet</span><select data-rt="stat">${RT_STATS.map(st => opt(st, RT_LABEL[st], r.stat)).join('')}</select><select data-rt="side">${opt('over', 'OVER', r.side)}${opt('under', 'UNDER', r.side)}</select></div>
+    ${[0, 1, 2].map(cond).join('')}
+    <div class="rt-row"><span class="rt-l">model</span><select data-rt="model">${opt('any', 'any lean', r.model)}${opt('same', 'leans the same way', r.model)}${opt('against', 'leans the other way', r.model)}${opt('none', 'has no lean', r.model)}</select><span class="rt-l">conf ≥</span><input data-rt="conf" type="number" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></div>
+    <div class="rt-row rt-go"><button type="button" class="rt-btn" data-rt-run>▶ TEST</button><button type="button" class="rt-btn rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>`;
+}
+function rtReadForm(form) {
+    const v = (sel, root = form) => (root.querySelector(`[data-rt="${sel}"]`)?.value || '').trim();
+    const conds = [];
+    form.querySelectorAll('[data-rt-cond]').forEach(row => {
+        const field = v('field', row), val = Number(v('value', row));
+        if (field && v('value', row) !== '' && Number.isFinite(val))
+            conds.push({ field, op: v('op', row) === '<=' ? '<=' : '>=', value: val });
+    });
+    const conf = v('conf');
+    const m = v('model');
+    return { stat: v('stat') || 'ss', side: v('side') === 'under' ? 'under' : 'over', conds, model: (['same', 'against', 'none'].includes(m) ? m : 'any'), minConf: conf !== '' && Number.isFinite(Number(conf)) ? Number(conf) : null };
+}
+const RT_VERDICT = {
+    beats: ['BEATS 50%', 'Hit more often than not, by more than 1.5 standard errors. Pick’em slips still need about 55–58% a leg to profit.'],
+    loses: ['LOSES', 'Hit less often than not, by more than 1.5 standard errors: the other side is the play.'],
+    unclear: ['NOT CLEAR', 'Inside 1.5 standard errors of 50%: no edge shown yet.'],
+    few: ['TOO FEW', `Fewer than ${RT_MIN} settled plays: too few to call.`],
+};
+function rtResultHtml(r, x) {
+    const pct = (h, m) => (h + m ? `${Math.round((h / (h + m)) * 100)}%` : '—');
+    const head = `<div class="rt-rule">${tpEsc(ruleText(r))}</div>
+    <div class="vsb-tiles"><div class="vsb-tile you" title="Settled props on ${RT_LABEL[r.stat]} that met every condition, graded on the ${r.side.toUpperCase()} at their line."><span>THE RULE</span><b>${pct(x.hit, x.miss)}</b><em>${x.hit}–${x.miss}${x.push ? ` · ${x.push} push${x.push === 1 ? '' : 'es'}` : ''} · ${x.cards} card${x.cards === 1 ? '' : 's'}</em></div>
+    <div class="vsb-tile model" title="Every settled ${RT_LABEL[r.stat]} prop on the ${r.side.toUpperCase()}, no conditions: what the rule has to beat."><span>THE SIDE ALONE</span><b>${pct(x.base.hit, x.base.miss)}</b><em>${x.base.hit}–${x.base.miss}</em></div>
+    <div class="vsm-tv"><span class="vsm-v ${x.verdict === 'beats' ? 'you' : x.verdict === 'loses' ? 'model' : x.verdict === 'unclear' ? 'unclear' : 'few'}" title="${tpEsc(RT_VERDICT[x.verdict][1])}">${RT_VERDICT[x.verdict][0]}</span></div></div>`;
+    if (!x.plays.length)
+        return `${head}<p class="tape-none">No settled prop matched every condition.</p>`;
+    const cards = `<div class="rt-cards">${x.byCard.slice(0, 14).map(c => `<span class="rt-card" title="${tpEsc(c.event)} (${c.date})"><b>${c.hit}–${c.miss}</b>${tpEsc(c.date.slice(5))}</span>`).join('')}${x.byCard.length > 14 ? `<span class="rt-card more">+${x.byCard.length - 14}</span>` : ''}</div>`;
+    const rows = x.plays.slice(0, 30).map(p => `<div class="rt-play ${p.res}"><span>${tpEsc(p.o.date.slice(5))}</span><span class="rt-who">${tpEsc(prettyName(p.o.fighter))}${p.o.stat === 'ft' ? '' : ''} <i>vs ${tpEsc(prettyName(p.o.opp).split(' ').slice(-1)[0] || '')}</i></span><span>${p.o.line}</span><span>${Math.round(p.o.result * 10) / 10}</span><span class="rt-r">${p.res === 'hit' ? '✓' : p.res === 'miss' ? '✗' : '='}</span></div>`).join('');
+    return `${head}${cards}<div class="rt-plays"><div class="rt-play head"><span>date</span><span>fighter</span><span>line</span><span>actual</span><span></span></div>${rows}</div>${x.plays.length > 30 ? `<p class="vsm-foot">Newest 30 of ${x.plays.length} plays.</p>` : ''}`;
+}
+async function rtRun() {
+    const form = document.getElementById('ruleTestForm');
+    const body = document.getElementById('ruleTestBody');
+    if (!form || !body)
+        return;
+    const rule = rtReadForm(form);
+    body.innerHTML = '<p class="tape-none">Testing…</p>';
+    let obs;
+    try {
+        obs = await rtObs();
+    }
+    catch {
+        body.innerHTML = '<p class="tape-none">The archive didn’t load.</p>';
+        return;
+    }
+    const res = runRule(obs, rule);
+    _rtLast = { rule, res };
+    body.innerHTML = rtResultHtml(rule, res);
+    form.querySelector('[data-rt-copy]')?.removeAttribute('disabled');
+    const sub = document.getElementById('ruleTestSub');
+    if (sub)
+        sub.textContent = `${new Set(obs.map(o => o.card)).size} settled cards · ${obs.length} props`;
+}
+function openRuleTester() {
+    const modal = document.getElementById('ruleTestModal');
+    const form = document.getElementById('ruleTestForm');
+    if (!modal || !form)
+        return;
+    form.innerHTML = rtFormHtml(_rtLast?.rule || RT_PRESETS[0][1]);
+    modal.classList.remove('is-hidden');
+    void rtRun();
+}
+function bindRuleTester() {
+    const modal = document.getElementById('ruleTestModal');
+    if (!modal)
+        return;
+    const close = () => { modal.classList.add('is-hidden'); };
+    document.getElementById('ruleTestClose')?.addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal)
+        close(); });
+    document.getElementById('ruleTestBtn')?.addEventListener('click', () => openRuleTester());
+    const form = document.getElementById('ruleTestForm');
+    form?.addEventListener('click', (e) => {
+        const t = e.target;
+        const pre = t.closest('[data-rt-preset]');
+        if (pre) {
+            form.innerHTML = rtFormHtml(RT_PRESETS[Number(pre.dataset['rtPreset'])]?.[1] || RT_PRESETS[0][1]);
+            void rtRun();
+            return;
+        }
+        if (t.closest('[data-rt-run]')) {
+            void rtRun();
+            return;
+        }
+        const cp = t.closest('[data-rt-copy]');
+        if (cp && _rtLast) {
+            const { rule, res } = _rtLast;
+            const pct = (h, m) => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
+            const line = `Rule test ${new Date().toISOString().slice(0, 10)} (UFC Analyzer 🧪): ${ruleText(rule)} → ${res.hit}–${res.miss}${pct(res.hit, res.miss)}${res.push ? `, ${res.push} push${res.push === 1 ? '' : 'es'}` : ''}, ${res.cards} cards; the side alone ${res.base.hit}–${res.base.miss}${pct(res.base.hit, res.base.miss)}. Verdict: ${RT_VERDICT[res.verdict][0]}.`;
+            navigator.clipboard.writeText(line).then(() => { cp.textContent = '✓ COPIED'; setTimeout(() => { cp.textContent = '📋 COPY FOR THE BRAIN'; }, 1600); }).catch(() => showToast(line));
+        }
+    });
+    form?.addEventListener('keydown', (e) => { if (e.key === 'Enter') {
+        e.preventDefault();
+        void rtRun();
+    } });
+}
 async function loadBrain() {
     let raw;
     try {
@@ -50646,6 +50776,7 @@ function initAnalyzerCore() {
     bindBreakdowns(); // 615
     bindTape(); // 630
     bindBrain(); // 641
+    bindRuleTester(); // 648
     void loadWeighIns(); // 643
     void loadFighterRecords(); // 645
     bindTapeIndex(); // 632

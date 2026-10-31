@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '648', date: '2026-10-31', title: '🧪 Rule tester',
+    text: 'Test a rule before it goes in the playbook, on every settled card in your archive, straight away. Pick a stat and a side, then add up to three conditions on what was known before the fight (this prop\'s line, how it moved from open to close, his other lines, his opponent\'s lines, the fight\'s FT line), and optionally what the model leaned and how sure it was. You get the rule\'s record, the side\'s record with no conditions (what it has to beat), a verdict once there are 15 plays, the record card by card, and the newest plays. 📋 COPY FOR THE BRAIN puts a one-line result with the numbers on your clipboard, ready for Rules/. Four example rules are one tap away.',
+    where: '⋯ More › 🧪 Rule tester',
+    open: '#ruleTestBtn',
+  },
+  {
     id: '647', date: '2026-10-31', title: 'Parlay Lab measures how legs move together (model v75)',
     text: 'Parlay Lab already priced same-fight legs as moving together, using hand-set rules for how strongly (say, a fighter\'s SS over and his FP over). It now measures each pair type from your archive: every settled fight\'s lines and results, for the same fighter\'s two props, one prop from each fighter, and any prop with the fight time. Once a pair type has 20 or more fights, the slip is priced on a blend of the measurement and the rule, leaning more on the measurement the more fights it has. A slip that uses one shows 📏 MEASURED (hover for each pair: the measured number, how many fights, what the rule said and what it was priced at). The combined %, EV and the ledgers\' chance to cash use it. Single legs, win % and the board don\'t change.',
     where: 'Parlay Lab › slip strip 📏',

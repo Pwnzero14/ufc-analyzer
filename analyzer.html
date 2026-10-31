@@ -51587,6 +51587,32 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .tape-chip:hover { filter: brightness(1.2); }
 @media (max-width: 560px) { .tape-chip { white-space: normal; text-align: left; } .tape-chip small { display: none; } }
 .tape-modal-box { max-width: 980px; }
+/* GLOW-UP 648 · Rule tester */
+.rt-modal-box { max-width: 760px; --vsb-you: #2aa9a5; }
+.rt-form { display: grid; gap: 8px; margin: 4px 0 14px; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+.rt-row, .rt-cond, .rt-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rt-l { font-size: 8px; letter-spacing: .14em; text-transform: uppercase; color: var(--text3); min-width: 44px; }
+.rt-form select, .rt-form input { font: inherit; color: var(--text); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 5px; padding: 5px 8px; min-width: 0; }
+.rt-form input[type=number] { width: 84px; }
+.rt-cond select[data-rt="field"] { flex: 1 1 140px; }
+@media (max-width: 520px) { .rt-form input[type=number] { width: 64px; } .rt-l { min-width: 36px; } }
+.rt-preset { font: 600 9.5px 'JetBrains Mono', monospace; color: var(--text2); background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 3px 9px; cursor: pointer; }
+.rt-preset:hover { color: var(--text); border-color: rgba(94,229,224,.45); }
+.rt-go { margin-top: 4px; }
+.rt-btn { font: 800 10px 'JetBrains Mono', monospace; letter-spacing: .08em; color: #0b0f1c; background: #2aa9a5; border: 0; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+.rt-btn.rt-copy { color: var(--text); background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.rt-btn[disabled] { opacity: .4; cursor: default; }
+.rt-rule { font: 700 13px 'JetBrains Mono', monospace; color: var(--text); margin: 0 2px 10px; }
+.rt-cards { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 2px 12px; }
+.rt-card { font: 500 9px 'JetBrains Mono', monospace; color: var(--text3); padding: 3px 7px; border-radius: 4px; background: rgba(255,255,255,.035); }
+.rt-card b { color: var(--text); margin-right: 5px; }
+.rt-plays { border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); overflow: hidden; }
+.rt-play { display: grid; grid-template-columns: 52px minmax(0, 1fr) 56px 56px 24px; column-gap: 10px; align-items: center; padding: 5px 12px; font: 10px 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; border-bottom: 1px solid rgba(255,255,255,.04); color: var(--text2); }
+.rt-play:last-child { border-bottom: none; }
+.rt-play.head { font-size: 7.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); background: rgba(255,255,255,.025); }
+.rt-play > span:nth-child(n+3) { text-align: right; }
+.rt-who { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rt-who i { font-style: normal; color: var(--text3); }
+.rt-play.hit .rt-r { color: var(--green); font-weight: 800; } .rt-play.miss .rt-r { color: var(--red); font-weight: 800; }
 #tapeBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 #tapeBody > * { min-width: 0; }
 .tape-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -53191,6 +53217,9 @@ html.is-phone-web .lw-what { font-size: 12px; }
         <button class="overflow-item" id="tapeIndexBtn" title="The whole FightingStats tape index for the card: every bout of every fighter, searchable and sortable, with film (GLOW-UP 632)">
           <span>🎞</span> Tape index
         </button>
+        <button class="overflow-item" id="ruleTestBtn" title="Test a rule on every settled card in the archive before it goes in the playbook (GLOW-UP 648)">
+          <span>🧪</span> Rule tester
+        </button>
         <button class="overflow-item" id="breakdownsBtn" title="YouTube breakdowns of the card: paste a link, and notes per fight show on the fighter cards and in Best Picks (GLOW-UP 615)">
           <span>🎙</span> Breakdowns
         </button>
@@ -53664,6 +53693,20 @@ html.is-phone-web .lw-what { font-size: 12px; }
       <button id="brainClose" class="modal-close-btn">✕ CLOSE</button>
     </div>
     <div id="brainBody"></div>
+  </div>
+</div>
+
+<div id="ruleTestModal" class="modal-overlay is-hidden">
+  <div class="modal-box rt-modal-box" role="dialog" aria-modal="true" aria-labelledby="ruleTestTitle">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="ruleTestTitle">🧪 RULE TESTER</div>
+        <div class="modal-sub" id="ruleTestSub">Every settled card in the archive</div>
+      </div>
+      <button id="ruleTestClose" class="modal-close-btn">✕ CLOSE</button>
+    </div>
+    <div id="ruleTestForm" class="rt-form"></div>
+    <div id="ruleTestBody" class="rt-body"></div>
   </div>
 </div>
 
