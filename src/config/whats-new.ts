@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '635', date: '2026-10-31', title: 'Tape and SOS checks: four new Challengers',
+    text: 'The 🎞 tape index and Tapology SOS now feed four Challengers, graded live in the Archive before any of them can change a pick. TAPE STAND: when the tape\'s standing model (time on the feet from both men\'s control, standing pace, ground strikes from his own control) comes out 7%+ below his plain pace, SS under (39% of those lines went over on past fights, against 43%). TD OPP-ADJUSTED: when his plain takedown pace clears the TD line but, scaled for how easy his past opponents were to take down, it doesn\'t, TD under (25 of 31 went under, against 64% for plain-pace overs). Two more start untested: SS and TD unders for a soft-schedule fighter (SOS under 40) against a strong one (60+), and SS unders when both fighters lean SS over but the fight time leans under. Each shows on the fighter\'s ⚑ CHECK chip when it disagrees with the lean.',
+    where: 'Archive › Challengers · ⚑ CHECK chip',
+    open: '[data-view="archive"]',
+  },
+  {
     id: '634', date: '2026-10-30', title: '🎞 Tape index in the FightingStats look',
     text: 'The Tape index window now looks like the FightingStats site: near-black panels with gold labels, each fight in its own panel under a big condensed RED vs BLUE heading, and every stat split into For and Opp columns under a gold group header (Sig landed, Sig att., Total att., Stand time, Stand SS/min, Knockdowns, Round margin; or TD, Control, Sub att, Reversals, Ground sig, Fight time on Grappling). Results show W or L over the method. Tap a group header to sort by it.',
     where: 'View tabs › 🎞 Tape', open: '#tapeTabBtn',
