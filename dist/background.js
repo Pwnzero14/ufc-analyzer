@@ -7332,7 +7332,8 @@ async function physBackfill(why) {
             return;
         const card = got['upcoming_ufc_card'];
         const eventTs = card?.date ? parseEventDateMs(card.date) : NaN;
-        if (Number.isFinite(eventTs) && now >= eventTs && now < eventTs + LIVE_SETTLE_HOURS * 3600000)
+        // Card day from midnight to noon the next day (the morning-after settle and card week).
+        if (Number.isFinite(eventTs) && now >= eventTs && now < eventTs + 36 * 3600000)
             return;
         const all = await chrome.storage.local.get(null);
         const todo = Object.entries(all)

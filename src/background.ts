@@ -6950,7 +6950,8 @@ async function physBackfill(why: string): Promise<void> {
     if (st?.done && now - (st.at || 0) < PHYS_RECHECK_MS) return;
     const card = got['upcoming_ufc_card'] as UpcomingCardCache | undefined;
     const eventTs = card?.date ? parseEventDateMs(card.date) : NaN;
-    if (Number.isFinite(eventTs) && now >= eventTs && now < eventTs + LIVE_SETTLE_HOURS * 3_600_000) return;
+    // Card day from midnight to noon the next day (the morning-after settle and card week).
+    if (Number.isFinite(eventTs) && now >= eventTs && now < eventTs + 36 * 3_600_000) return;
     const all = await chrome.storage.local.get(null) as Record<string, unknown>;
     const todo = Object.entries(all)
       .filter(([k, v]) => k.startsWith('ufcstats_v51_') && !!v && typeof v === 'object'
