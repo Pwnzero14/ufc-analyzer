@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '663', date: '2026-10-31', title: 'Age, reach and height',
+    text: 'The analyzer now reads each fighter\'s date of birth, height, reach and listed weight from his UFCStats page (nothing read them before). His age sits on the record line under his name (amber from 35); hover it for his height, reach and weight and how they compare with tonight\'s opponent. The 🧪 Rule tester gets six new fields: his age, the opponent\'s age, the age gap, the reach gap, the height gap and his weight class, each as of the card being tested, so you can check a rule like "SS overs on fighters 35 and up" or "the longer reach goes over" on every settled card. The Rule Miner searches them too. Fighters cached before today fill in over the next few hours (the laptop reads their pages again in small batches, never on card day). Display and testing only: nothing changes a lean.',
+    where: 'The board (record line under each name) · ⋯ More › 🧪 Rule tester (Him / His opponent / Matchup) · Archive › Rule Miner',
+    open: '#ruleTestBtn',
+  },
+  {
     id: '662', date: '2026-10-31', title: 'UI pass 2',
     text: 'A second polish pass. The chips under each fighter\'s name on the board now share one look (the same font, height and corners, lined up on the left, a little space between them) and sit side by side when they fit, so the column is shorter. Checkboxes, dropdown menus and scrollbars draw dark with a gold tick instead of the white system style (Add bet\'s "Bonus bet" was a white square). The × CLOSE buttons in Add bet and Name fixes stay on one line. Engine Backtest\'s intro reads as one paragraph beside its RUN button. In Calibration the top card lines up with the sections under it and uses the same navy glass. Empty sections (Same-Fight Scorecard, Bankroll before a card settles) show a proper empty panel instead of plain text.',
     where: 'The board\'s fighter cards · Add bet · Calibration · Archive',

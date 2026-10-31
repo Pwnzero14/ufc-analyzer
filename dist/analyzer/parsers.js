@@ -1,3 +1,4 @@
+import { parsePhysicals } from '../services/fighter-facts.js';
 export function parseCareerStats(html) {
     const stats = {};
     const li = (label) => {
@@ -28,6 +29,8 @@ export function parseCareerStats(html) {
     stats.height = htM ? htM[1].replace(/&nbsp;/g, ' ').trim() : undefined;
     const stanceM = html.match(/(?:STANCE|Stance)[^<]*<\/i>([^<\n]+)/i);
     stats.stance = stanceM ? stanceM[1].replace(/&nbsp;/g, ' ').trim() : undefined;
+    // 663: date of birth, height, reach and weight from the same box.
+    Object.assign(stats, parsePhysicals(html));
     return stats;
 }
 export function parseFightHistoryLinks(html) {

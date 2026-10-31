@@ -1,6 +1,7 @@
 import { StorageService, PropArchiveService, } from './services/index.js';
 import { CONFIG, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { parsePhysicals } from './services/fighter-facts.js';
 import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns } from './services/cloud-sync.js';
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
@@ -7304,6 +7305,82 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes['upcoming_ufc_card'])
         setTimeout(() => void refreshTapeIndex('new card', true), 5000);
 });
+// ── GLOW-UP 663 · age and physicals for the fighters already cached ─────────
+// The fighter page's info box (date of birth, height, reach, listed weight) is
+// read on every fetch from 663 on (parseCareerStats → parsePhysicals). The
+// fighters cached before that carry none of it, and the 🧪 Rule tester and the
+// Miner need it for every past card, so this reads each cached fighter's page
+// once more, PHYS_PER_RUN at a time, and adds the four fields to his cache
+// (fetchedAt untouched). Never on card day or the morning after: UFCStats is
+// the live grader's then. Done when no cached fighter is missing them; looks
+// again weekly.
+const PHYS_ALARM = 'phys_backfill';
+const PHYS_STATE_KEY = 'phys_backfill_v1';
+const PHYS_PER_RUN = 150;
+const PHYS_RECHECK_MS = 7 * 86400000;
+let _physBusy = false;
+async function physBackfill(why) {
+    if (_physBusy)
+        return;
+    _physBusy = true;
+    try {
+        const now = Date.now();
+        const got = await chrome.storage.local.get(['upcoming_ufc_card', PHYS_STATE_KEY]);
+        const st = got[PHYS_STATE_KEY];
+        const fails = { ...(st?.fails || {}) };
+        if (st?.done && now - (st.at || 0) < PHYS_RECHECK_MS)
+            return;
+        const card = got['upcoming_ufc_card'];
+        const eventTs = card?.date ? parseEventDateMs(card.date) : NaN;
+        // Card day from midnight to noon the next day (the morning-after settle and card week).
+        if (Number.isFinite(eventTs) && now >= eventTs && now < eventTs + 36 * 3600000)
+            return;
+        const all = await chrome.storage.local.get(null);
+        const todo = Object.entries(all)
+            .filter(([k, v]) => k.startsWith('ufcstats_v51_') && !!v && typeof v === 'object'
+            && typeof v.detailUrl === 'string'
+            && !('dob' in ((v.careerStats) || {}))
+            && (fails[k] || 0) < 3)
+            .map(([k]) => k);
+        if (!todo.length) {
+            await chrome.storage.local.set({ [PHYS_STATE_KEY]: { done: true, at: now, fails } });
+            return;
+        }
+        let added = 0, failed = 0;
+        for (const key of todo.slice(0, PHYS_PER_RUN)) {
+            const url = all[key].detailUrl;
+            const html = await ufcstatsFetchText(url, { signal: AbortSignal.timeout(12000) }).catch(() => null);
+            // A page that won't load three runs running is left alone (a bad link).
+            if (!html || !/b-list__info-box/.test(html)) {
+                failed++;
+                fails[key] = (fails[key] || 0) + 1;
+                continue;
+            }
+            const phys = parsePhysicals(html);
+            // Read again right before writing: the analyzer may have refreshed him meanwhile.
+            const fresh = (await chrome.storage.local.get([key]))[key];
+            if (!fresh || typeof fresh !== 'object')
+                continue;
+            await chrome.storage.local.set({ [key]: { ...fresh, careerStats: { ...(fresh.careerStats || {}), ...phys } } });
+            added++;
+        }
+        const left = Math.max(0, todo.length - added);
+        await chrome.storage.local.set({ [PHYS_STATE_KEY]: { done: left === 0, at: now, left, fails } });
+        console.log(`[Physicals] ${added} fighter(s) read, ${failed} failed, ${left} left (${why})`);
+    }
+    catch (e) {
+        console.warn('[Physicals] backfill failed:', e);
+    }
+    finally {
+        _physBusy = false;
+    }
+}
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === PHYS_ALARM)
+    void physBackfill('timer'); });
+chrome.alarms.get(PHYS_ALARM).then((a) => {
+    if (!a || a.periodInMinutes !== 15)
+        chrome.alarms.create(PHYS_ALARM, { delayInMinutes: 2, periodInMinutes: 15 });
+}).catch(() => { });
 // ── GLOW-UP 631 · STRENGTH OF SCHEDULE (tapology.com) ───────────────────────
 // Once a day per card (services/tapology-sos.ts): every UFC division's rankings
 // page (they run deep, so this covers nearly everyone), then for anyone on the

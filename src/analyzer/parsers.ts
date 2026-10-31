@@ -3,6 +3,7 @@
 // into career stats, fight history rows, and per-fight detail tables for
 // both the focal fighter and their opponent.
 import type { CareerStats } from '../types/index.js';
+import { parsePhysicals } from '../services/fighter-facts.js';
 
 export interface OppStats { oppName?: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; ctrlSecs?: number|null }
 export interface UFCFightHistory { result: string; opponent: string; event: string; method: string; round: number|null; date: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; oppStats?: OppStats|null; fightUrl?: string }
@@ -36,6 +37,8 @@ export function parseCareerStats(html: string): CareerStats {
   stats.height = htM ? htM[1].replace(/&nbsp;/g,' ').trim() : undefined;
   const stanceM = html.match(/(?:STANCE|Stance)[^<]*<\/i>([^<\n]+)/i);
   stats.stance = stanceM ? stanceM[1].replace(/&nbsp;/g,' ').trim() : undefined;
+  // 663: date of birth, height, reach and weight from the same box.
+  Object.assign(stats, parsePhysicals(html));
   return stats;
 }
 

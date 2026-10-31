@@ -20,6 +20,18 @@
 // and the other orthodox.
 //
 // Pure: the analyzer hands in each fighter's history and stance.
+//
+// ── GLOW-UP 663 · age and physicals ──
+// His UFCStats page also carries his date of birth, height, reach and listed
+// weight, which nothing read before. parsePhysicals reads them (regex: the
+// background has no DOMParser); factFields adds them as fields when handed in:
+//   me:age / op:age   age in years on the card's date
+//   mx:agegap         his age minus the opponent's
+//   mx:reach          his reach minus the opponent's (inches)
+//   mx:height         his height minus the opponent's (inches)
+//   me:weight         his listed weight (lbs): his division as UFCStats lists it now
+// Birth dates, reach and height don't change, so a past card sees no future here;
+// the listed weight is today's (a fighter who changed division reads his new one).
 const DAY = 86400000;
 const r1 = (v) => Math.round(v * 10) / 10;
 /** A UFCStats date ("Oct. 25, 2025") as ms. */
@@ -91,6 +103,51 @@ export function factsAsOf(history, at, skip) {
         f.td15 = r1((td / tdMins) * 15);
     return f;
 }
+const PHYS_MONTHS = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+/** The fighter page's info box: "Height: 5' 6"", "Weight: 145 lbs.", "Reach: 71"",
+ *  "DOB: Sep 29, 1988". A field UFCStats shows as "--" comes back null. */
+export function parsePhysicals(html) {
+    const box = (label) => {
+        const m = String(html || '').match(new RegExp('<i[^>]*>\\s*' + label + ':?\\s*<\\/i>([^<]*)', 'i'));
+        return m ? m[1].replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').trim() : '';
+    };
+    const out = {};
+    const h = box('Height').match(/(\d+)'\s*(\d+)/);
+    out.heightIn = h ? Number(h[1]) * 12 + Number(h[2]) : null;
+    const r = parseFloat(box('Reach'));
+    out.reachIn = Number.isFinite(r) && r > 40 ? r : null;
+    const w = parseFloat(box('Weight'));
+    out.weightLbs = Number.isFinite(w) && w > 90 ? w : null;
+    const d = box('DOB').match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),\s+(\d{4})/);
+    out.dob = d && PHYS_MONTHS[d[1].toLowerCase()] ? `${d[3]}-${PHYS_MONTHS[d[1].toLowerCase()]}-${d[2].padStart(2, '0')}` : null;
+    return out;
+}
+/** Age in years (one decimal) on `at`, from an ISO birth date. */
+export function ageAt(dob, at) {
+    const t = dob ? Date.parse(`${dob}T00:00:00Z`) : NaN;
+    if (!Number.isFinite(t) || !Number.isFinite(at) || at <= t)
+        return null;
+    const y = (at - t) / (365.2425 * DAY);
+    return y >= 16 && y <= 60 ? r1(y) : null;
+}
+/** The physical fields for a fight on `at` (only those both sides can fill, for the gaps). */
+export function physFields(me, op, at) {
+    const out = {};
+    const a = ageAt(me?.dob, at), b = ageAt(op?.dob, at);
+    if (a != null)
+        out['me:age'] = a;
+    if (b != null)
+        out['op:age'] = b;
+    if (a != null && b != null)
+        out['mx:agegap'] = r1(a - b);
+    if (me?.reachIn != null && op?.reachIn != null)
+        out['mx:reach'] = r1(me.reachIn - op.reachIn);
+    if (me?.heightIn != null && op?.heightIn != null)
+        out['mx:height'] = me.heightIn - op.heightIn;
+    if (me?.weightLbs != null)
+        out['me:weight'] = me.weightLbs;
+    return out;
+}
 const southpaw = (s) => {
     const v = String(s || '').toLowerCase();
     if (!v)
@@ -98,8 +155,8 @@ const southpaw = (s) => {
     return v.includes('south') || v.includes('switch') ? true : v.includes('orth') ? false : null;
 };
 /** The field map a rule reads: me:*, op:* and mx:*. */
-export function factFields(me, op, meStance, opStance) {
-    const out = {};
+export function factFields(me, op, meStance, opStance, phys) {
+    const out = phys ? physFields(phys.me, phys.op, phys.at) : {};
     for (const [k, v] of Object.entries(me || {}))
         if (v != null && Number.isFinite(v))
             out[`me:${k}`] = v;
@@ -131,8 +188,14 @@ const OP = [
 ];
 export const FACT_FIELDS = [
     ...ME.map(([k, label, yes, no]) => ({ field: `me:${k}`, label, group: 'him', ...(yes ? { yes, no } : {}) })),
+    { field: 'me:age', label: 'his age (years)', group: 'him' },
+    { field: 'me:weight', label: 'his weight class (lbs, as listed now)', group: 'him' },
     ...OP.map(([k, label, yes, no]) => ({ field: `op:${k}`, label, group: 'opp', ...(yes ? { yes, no } : {}) })),
+    { field: 'op:age', label: 'the opponent’s age (years)', group: 'opp' },
     { field: 'mx:exp', label: 'his UFC fights minus the opponent’s', group: 'matchup' },
+    { field: 'mx:agegap', label: 'his age minus the opponent’s (years)', group: 'matchup' },
+    { field: 'mx:reach', label: 'his reach minus the opponent’s (inches)', group: 'matchup' },
+    { field: 'mx:height', label: 'his height minus the opponent’s (inches)', group: 'matchup' },
     { field: 'mx:stance', label: 'opposite stances (southpaw vs orthodox)', group: 'matchup', yes: 'opposite stances (southpaw vs orthodox)', no: 'the same stance' },
 ];
 export const FACT_BOOL = new Set(FACT_FIELDS.filter(f => f.yes).map(f => f.field));

@@ -96,6 +96,11 @@ export interface CareerStats {
     record?: string;
     height?: string;
     stance?: string;
+    /** 663: from the info box (parsePhysicals). dob is ISO; null when UFCStats shows "--". */
+    dob?: string | null;
+    heightIn?: number | null;
+    reachIn?: number | null;
+    weightLbs?: number | null;
 }
 export interface Streak {
     type: 'hot' | 'cold' | 'neutral';
@@ -139,6 +144,11 @@ export interface FighterDB {
     tdDef?: number | null;
     tdAcc?: number | null;
     stance?: string | null;
+    /** 663: date of birth (ISO), height and reach (inches), listed weight (lbs). */
+    dob?: string | null;
+    heightIn?: number | null;
+    reachIn?: number | null;
+    weightLbs?: number | null;
     style: 'striker' | 'grappler' | 'balanced';
     finishRate?: number | null;
     avgFP_weighted?: number | null;
