@@ -19,6 +19,7 @@ import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWee
 import { RECAP_KEY, RECAP_DIR, buildRecap, recapSig, recapMarkdown, recapFileBase } from './services/card-recap.js';
 import { BRAIN_KEY, BRAIN_FILE, isBrainFeed } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY, SCOUT_INBOX_FILE, SCOUT_DONE_FILE, buildInbox, inboxSig } from './services/scouting-inbox.js';
+import { WEIGH_INS_KEY, WEIGH_INS_FROM_MS, WEIGH_INS_UNTIL_MS, WEIGH_INS_RETRY_MS, WEIGH_INS_DONE_RETRY_MS, WEIGH_INS_NEWS_URL, parseWeighIns, weighInUrls, findWeighInLink, buildWeighIns, sameCard } from './services/weigh-ins.js';
 import { calcFPForPlatform, archiveFP } from './analyzer/fantasy-scoring.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, lwCardFrom, buildObservations, stepLineWatch, describeLineWatchEvent } from './services/line-watch.js';
 // ── IN-MEMORY STORE ────────────────────────────────────────────────────
@@ -236,6 +237,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         void recapPass(true);
         sendResponse({ ok: true });
         return;
+    }
+    // 643 — read UFC.com's official weigh-ins now (⋯ in the analyzer, or a new card).
+    if (request.type === 'WEIGH_INS_RUN') {
+        void weighInsPass(true).then((r) => sendResponse({ ok: true, note: r })).catch(() => sendResponse({ ok: false }));
+        return true;
     }
     // 630 — the TAPE window asks for the card's tape now (at most every 20 minutes).
     if (request.type === 'TAPE_RUN') {
@@ -6842,6 +6848,7 @@ async function runBreakdowns(why) {
         await recapPass(); // 639
         await brainPass(); // 641
         await scoutInboxPass(); // 642
+        await weighInsPass(); // 643
         bdPhoneSoon(); // 616: a no-op unless something changed since the last send
     }
     catch (e) {
@@ -6958,6 +6965,103 @@ async function scoutInboxPass() {
     if (next.fresh.length)
         console.log(`[Scouting] ${next.fresh.length} new FightingStats report(s) in ${next.dir}/`);
     notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+}
+// ── GLOW-UP 643 · the official weigh-ins (UFC.com) ──────────────────────────
+// From 60 hours before the card's date to 36 hours after, every 20 minutes (every
+// 2 hours once every weight is in), read UFC.com's Official Weigh-In Results
+// article (services/weigh-ins.ts) into WEIGH_INS_KEY when anything on it changed.
+// The analyzer feeds each miss into the model's missed-weight adjustment. Usually
+// two requests a try: the article's address from the card's name, then UFC.com's
+// news page for the link if that address isn't it. When each try was sits in
+// session storage, so it never syncs.
+let _wiBusy = false;
+const WI_TRIED = 'weigh_ins_tried';
+function weighInEventName(card) {
+    if (/\bvs\.?\b/i.test(card.event || ''))
+        return card.event;
+    const main = card.fighters?.find(f => f.scheduledRounds === 5) || card.fighters?.[0];
+    const last = (n) => n.trim().split(/\s+/).pop() || n;
+    return main ? `${card.event}: ${last(main.f1)} vs. ${last(main.f2)}` : card.event;
+}
+async function weighInsPass(force = false) {
+    if (_wiBusy)
+        return 'already reading';
+    _wiBusy = true;
+    try {
+        const raw = await chrome.storage.local.get(['upcoming_ufc_card', WEIGH_INS_KEY]);
+        const card = raw.upcoming_ufc_card;
+        if (!card?.event)
+            return 'no upcoming card';
+        const event = weighInEventName(card);
+        const ts = parseEventDateMs(card.date);
+        const now = Date.now();
+        if (!force && (!Number.isFinite(ts) || now < ts - WEIGH_INS_FROM_MS || now > ts + WEIGH_INS_UNTIL_MS))
+            return 'not card week';
+        const prev = raw[WEIGH_INS_KEY];
+        const last = prev?.v === 1 && sameCard(prev.event, event) ? prev : null;
+        const sess = chrome.storage.session;
+        const tried = sess ? (await sess.get([WI_TRIED]))[WI_TRIED] : undefined;
+        const triedHere = tried && tried.event && sameCard(tried.event, event) ? tried : null;
+        if (!force && triedHere?.at && now - triedHere.at < (last?.done ? WEIGH_INS_DONE_RETRY_MS : WEIGH_INS_RETRY_MS))
+            return 'read recently';
+        // A missing article redirects to UFC.com's search page, so a 200 isn't enough.
+        const page = async (url) => {
+            const res = await fetch(url, { signal: AbortSignal.timeout(15000), cache: 'no-store', credentials: 'omit', headers: { 'Accept': 'text/html' } });
+            if (!res.ok)
+                return null;
+            if (res.redirected && /^\/search\b/.test(new URL(res.url).pathname))
+                return null;
+            return res.text();
+        };
+        let url = null;
+        let fighters = [];
+        const tryUrl = async (u) => {
+            try {
+                const html = await page(u);
+                const got = html ? parseWeighIns(html) : null;
+                if (!got || !got.bouts.length)
+                    return false;
+                url = u;
+                fighters = got.fighters;
+                return true;
+            }
+            catch {
+                return false;
+            }
+        };
+        const guesses = weighInUrls(event);
+        const known = last?.url || triedHere?.url;
+        if (!(known && await tryUrl(known)) && !await tryUrl(guesses[0])) {
+            let link = null;
+            try {
+                link = findWeighInLink((await page(WEIGH_INS_NEWS_URL)) || '', event);
+            }
+            catch { /* the news page didn't load */ }
+            if (!(link && await tryUrl(link)))
+                for (const u of guesses.slice(1))
+                    if (await tryUrl(u))
+                        break;
+        }
+        if (sess)
+            await sess.set({ [WI_TRIED]: { event, at: now, ...(url ? { url } : {}) } });
+        if (!url) {
+            console.log(`[Weigh-ins] no official weigh-in article for ${event} on UFC.com yet`);
+            return 'no article yet';
+        }
+        const next = buildWeighIns(event, url, fighters, now);
+        const weighed = fighters.filter(f => f.lbs != null).length;
+        const note = weighed ? `${weighed} of ${fighters.length} weighed, ${next.misses} missed` : 'article up, no weights yet';
+        if (last && last.sig === next.sig)
+            return note;
+        await chrome.storage.local.set({ [WEIGH_INS_KEY]: next });
+        const missed = fighters.filter(f => f.missed).map(f => `${f.name} ${f.lbs ?? '?'}${f.over != null ? ` (+${f.over})` : ''}`);
+        console.log(`[Weigh-ins] ${event}: ${note}${missed.length ? `: ${missed.join(', ')}` : ''}`);
+        notifyAnalyzerTabs({ type: 'WEIGH_INS' });
+        return note;
+    }
+    finally {
+        _wiBusy = false;
+    }
 }
 // ── GLOW-UP 639 · Card recap ────────────────────────────────────────────────
 // Once the card is over (the morning after, when card-week calls it finished) and

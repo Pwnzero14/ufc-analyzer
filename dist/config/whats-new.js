@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '643', date: '2026-10-31', title: 'Official weigh-ins from UFC.com',
+        text: 'From two days before a card, the laptop reads UFC.com\'s Official Weigh-In Results every 20 minutes. A miss UFC.com marks now goes straight into the model\'s missed-weight adjustment, with how much he missed by, so it no longer waits for a headline to name him: the ⚖ MISS chip on his card says UFC and the pounds over (hover for his weight and the limit), and Best Picks and Bet Check flag him the same way. A fighter UFC.com shows on weight gets a small ⚖ 145.5 ✓, and loses any news miss flag that was wrong. A miss you set by hand still wins.',
+        where: 'Fighter cards › lean cell ⚖ · Best Picks ⚖ MISS · Bet Check',
+    },
+    {
         id: '642', date: '2026-10-31', title: 'Scouting inbox: add the FightingStats reports in one step',
         text: 'Drop the week\'s FightingStats matchup PDFs into the FIghtingStats folder as usual. The laptop now notices them within a minute, and the 🎙 Breakdowns window (and its ⋯ More item, with a 📥 count) says how many are new. Tell Claude "add the scouting" and the new add-scouting skill does the whole job: each fighter\'s scouting note in the brain in its own words, a one-line read per fight in the card note, and the 🔎 scout reads that move the leans, then it marks the reports as read so the count clears.',
         where: '🎙 Breakdowns · ⋯ More › 🎙 Breakdowns 📥',
