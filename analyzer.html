@@ -53642,6 +53642,18 @@ html:not(.is-phone-web) .calib-hero { margin-left: var(--space-6); margin-right:
   font-family: 'JetBrains Mono', monospace !important; font-size: 10.5px !important; line-height: 1.55 !important; color: var(--text2) !important;
   box-shadow: none !important;
 }
+
+/* ═══ GLOW-UP 663 · AGE ON THE FIGHTER CARD ═══════════════════════════════════
+   His age (UFCStats date of birth) beside the form dots; the tip has height,
+   reach, weight and the gaps to the opponent. Amber from 35. */
+.fighter-info .fr-age {
+  display: inline-block; vertical-align: top; margin: 5px 0 0 0; padding: 0 5px; line-height: 13px;
+  font: 600 9px/13px 'JetBrains Mono', monospace; letter-spacing: 0.04em; color: var(--text2);
+  border: 1px solid rgba(150,170,210,0.28); border-radius: 4px; cursor: help;
+}
+.fighter-info .form-dots + .fr-age { margin-left: 6px; }
+.fighter-info .fr-age.old { color: var(--gold); border-color: rgba(248,198,74,0.45); }
+html.is-phone-web .fighter-info .fr-age { font-size: 10px; }
 </style>
 </head>
 <body>

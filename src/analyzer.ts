@@ -53,7 +53,8 @@ import type { LtRow, LtCell, LtVerdict } from './services/line-timing.js';
 import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N } from './services/pair-corr.js';
 import type { CorrStat } from './services/pair-corr.js';
 import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup } from './services/rule-test.js';
-import { factsAsOf, factFields } from './services/fighter-facts.js';
+import { factsAsOf, factFields, ageAt } from './services/fighter-facts.js';
+import type { Phys } from './services/fighter-facts.js';
 import type { FactFight } from './services/fighter-facts.js';
 import type { RtObs, RtRule, RtResult, RtVerdict, RtCond, RtStep } from './services/rule-test.js';
 import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './services/rule-miner.js';
@@ -1937,6 +1938,10 @@ function buildFighterDB(name: string, ufcData: UFCStatsData|null): FighterDB {
     tdDef: careerStats?.tdDef || null,
     tdAcc: careerStats?.tdAcc || null,
     stance: careerStats?.stance || null,
+    dob: careerStats?.dob ?? null,
+    heightIn: careerStats?.heightIn ?? null,
+    reachIn: careerStats?.reachIn ?? null,
+    weightLbs: careerStats?.weightLbs ?? null,
     resolveSuspect: staleResolveCheck(name, history, careerStats?.record),
     style: _fighterStyleOverrides.get(name.trim().toLowerCase()) ?? deriveStyle(careerStats),
     finishRate,
@@ -2438,6 +2443,28 @@ function calcFightContextScore(history: FightResult[]): { score: number; reasons
   }
   
   return { score, reasons };
+}
+
+// ── GLOW-UP 663 · age on the fighter card ────────────────────────────────────
+// His age from the UFCStats date of birth, beside his form dots; the tip adds
+// height, reach and weight, and the gaps to tonight's opponent. Amber from 35.
+// Display only: whether age or reach matters on his props is for the 🧪 Rule
+// tester and the Miner (fields me:age, op:age, mx:agegap, mx:reach, mx:height).
+function physChipHtml(db: FighterDB | null | undefined, opp: FighterDB | null | undefined, oppName: string | null): string {
+  const age = ageAt(db?.dob, Date.now());
+  if (age == null) return '';
+  const ft = (inch: number | null | undefined): string => (inch != null ? `${Math.floor(inch / 12)}'${inch % 12}"` : '');
+  const sign = (v: number, unit: string): string => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(Math.round(v * 10) / 10)}${unit}`;
+  const born = new Date(`${db!.dob}T12:00:00Z`).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  const me = [`Age ${age.toFixed(1)} (born ${born})`, db?.heightIn != null ? ft(db.heightIn) : '', db?.reachIn != null ? `reach ${db.reachIn}"` : '', db?.weightLbs != null ? `${db.weightLbs} lbs` : ''].filter(Boolean).join(' · ');
+  const oAge = ageAt(opp?.dob, Date.now());
+  const vs = oppName ? [
+    oAge != null ? `${Math.abs(age - oAge) < 0.5 ? 'about the same age as' : age > oAge ? `${(age - oAge).toFixed(1)} years older than` : `${(oAge - age).toFixed(1)} years younger than`} ${prettyName(oppName)}` : '',
+    db?.reachIn != null && opp?.reachIn != null ? `reach ${sign(db.reachIn - opp.reachIn, '"')}` : '',
+    db?.heightIn != null && opp?.heightIn != null ? `height ${sign(db.heightIn - opp.heightIn, '"')}` : '',
+  ].filter(Boolean).join(', ') : '';
+  const tip = `${me}${vs ? `\n${vs}` : ''}`;
+  return `<span class="fr-age${age >= 35 ? ' old' : ''}" title="${tip.replace(/"/g, '&quot;')}">${Math.floor(age)}y</span>`;
 }
 
 /** #16: Burnout/Rest Cycle Detection - Days since last fight analysis */
@@ -37350,7 +37377,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div>
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
-          ${buildFormDotsHtml(db.history || [])}
+          ${buildFormDotsHtml(db.history || [])}${physChipHtml(db, oppEntry?.db ?? null, oppEntry?.name ?? f.opponent ?? null)}
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
           ${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
@@ -46101,7 +46128,7 @@ function minedCall(rule: RtRule, f: AnalyzerFighter, opp: AnalyzerFighter | null
   for (const st of ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl']) { const a = lineOf(f, st), b = lineOf(opp, st); if (a != null) own[st] = a; if (b != null) oppLines[st] = b; }
   const open = pickLineVintage(f.name, leg.book as SourcePlatformKey, stat, leg.line, null)?.open ?? null;
   // 659: the fighter fields, from his history as it stands now.
-  const fx = factFields(factsAsOf(f.db?.history as FactFight[] | undefined, Date.now()), factsAsOf(opp?.db?.history as FactFight[] | undefined, Date.now()), f.db?.stance, opp?.db?.stance);
+  const fx = factFields(factsAsOf(f.db?.history as FactFight[] | undefined, Date.now()), factsAsOf(opp?.db?.history as FactFight[] | undefined, Date.now()), f.db?.stance, opp?.db?.stance, { me: f.db, op: opp?.db, at: Date.now() });
   const o: RtObs = { fx, card: '', event: '', date: '', fighter: f.name, opp: f.opponent || '', stat, line: leg.line, open, result: NaN, own, oppLines, ft: own['ft'] ?? oppLines['ft'] ?? null, model: live, conf: l?.conf ?? null };
   return ruleMatches(o, rule) ? [{ stat, ...leg, side: rule.side, live, conf: l?.conf ?? null }] : [];
 }
@@ -46184,13 +46211,15 @@ async function rtObs(): Promise<RtObs[]> {
   if (_rtObs) return _rtObs;
   // 659: every cached UFCStats history, for the fighter fields as of each card.
   const all = await storageGetAll<Record<string, unknown>>();
-  const hist = new Map<string, { h: FactFight[]; stance: string | null }>();
+  const hist = new Map<string, { h: FactFight[]; stance: string | null; phys: Phys }>();
   for (const [k, v] of Object.entries(all)) {
     if (!k.startsWith('ufcstats_v51_') || !v || typeof v !== 'object') continue;
-    const d = v as { name?: string; fightHistory?: FactFight[]; careerStats?: { stance?: string } };
+    const d = v as { name?: string; fightHistory?: FactFight[]; careerStats?: { stance?: string } & Phys };
     if (!Array.isArray(d.fightHistory)) continue;
     const key = frNorm(d.name || k.slice(13).replace(/_/g, ' '));
-    if (key && !hist.has(key)) hist.set(key, { h: d.fightHistory, stance: d.careerStats?.stance || null });
+    // 663: his date of birth, height, reach and weight, once his page has been read for them.
+    const cs = d.careerStats || {};
+    if (key && !hist.has(key)) hist.set(key, { h: d.fightHistory, stance: cs.stance || null, phys: { dob: cs.dob, heightIn: cs.heightIn, reachIn: cs.reachIn, weightLbs: cs.weightLbs } });
   }
   const facts = (fighter: string, opp: string, card: string, date: string): Record<string, number> | null => {
     const at = Date.parse(date);
@@ -46198,7 +46227,7 @@ async function rtObs(): Promise<RtObs[]> {
     const skip = (h: FactFight): boolean => !!h.event && frDedupeKey(String(h.event)) === card;
     const a = hist.get(frNorm(fighter)), b = opp ? hist.get(frNorm(opp)) : undefined;
     if (!a && !b) return null;
-    return factFields(a ? factsAsOf(a.h, at, skip) : null, b ? factsAsOf(b.h, at, skip) : null, a?.stance, b?.stance);
+    return factFields(a ? factsAsOf(a.h, at, skip) : null, b ? factsAsOf(b.h, at, skip) : null, a?.stance, b?.stance, { me: a?.phys, op: b?.phys, at });
   };
   _rtObs = buildRuleObs(all[STORAGE_PROP_ARCHIVE_KEY], all[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, frNorm, facts);
   return _rtObs;
