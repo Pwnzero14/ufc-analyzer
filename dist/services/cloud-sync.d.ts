@@ -19,7 +19,7 @@ export declare function applyPhoneOps(all: unknown, ops: PhoneOp[]): Record<stri
 /** 556h: the fight night tracker's summary for the phone (one small KV value). */
 export declare function pushLive(state: {
     at: number;
-}): Promise<void>;
+}, force?: boolean): Promise<void>;
 /** GLOW-UP 616: breakdown notes, transcript status and leans straight to the phone
  *  (the Worker keeps the latest), so they don't wait for the next full snapshot. */
 export declare function pushBreakdowns(payload: {

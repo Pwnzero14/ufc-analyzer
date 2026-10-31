@@ -69,6 +69,11 @@ export interface FnSlip {
         line: number | null;
         stat: string;
     };
+    /** 658: the fight number of its next open leg and of its last one (an alive / open
+     *  slip), or of the fight that decided it (a cashed or busted one). */
+    nextNo?: number;
+    lastNo?: number;
+    decidedNo?: number;
 }
 /** 580f: one leg that missed by a hair. */
 export interface FnNear {
@@ -130,6 +135,12 @@ export interface FightNightState {
     /** 580f: once every fight has a result. */
     recap?: FnRecap;
 }
+/** 658: how long ago, in words: "just now", "4m", "3h 50m". */
+export declare function fnAgo(ms: number): string;
+/** 658: where the night is. 'pre' is card day before the first fight has a result
+ *  or a posted round; 'on' from then until every fight has one; 'over' after. */
+export type FnPhase = 'later' | 'pre' | 'on' | 'over';
+export declare function fnPhase(st: Pick<FightNightState, 'live' | 'done' | 'fights' | 'bouts' | 'recap'>): FnPhase;
 /** The analyzer's normalizeName (nameBaseForm, then NAME_ALIASES), lowercased. */
 export declare function fnNormName(name: string | null | undefined): string;
 /** The ledgers' propTypesFor: archive prop types for a bet's stat, in priority order. (616: exported for the breakdown leans.) */

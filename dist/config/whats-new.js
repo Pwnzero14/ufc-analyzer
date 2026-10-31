@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '658', date: '2026-10-31', title: '📺 Fight night grades faster and reads easier',
+        text: 'A fight now grades about 2 minutes after UFCStats posts its result, not up to 5: the laptop\'s 2-minute check sees the result and grades right then, and the phone hears it on the same update. ⚡ GRADE NOW checks at once (from the phone, the laptop does it on its next sync). The window reads TONIGHT with the first bell until a fight starts, then LIVE, then FINAL. Up top: the fight on now or up next with its walkout and countdown, your next fight when it\'s a later one, and LAST GRADED: the last fight you had action on, its legs ✓ / ✗, the slips it cashed or busted and what it did to the night. Rows that just graded flash once. During the card the fights come first, the finished ones fold under DONE, live slips are in the order their next leg fights (F5 ~6:40 PM → F12), and busted slips fold away. An update on the laptop no longer stops the live grading.',
+        where: '⋯ More › 📺 Fight night · the 📺 chip on card day',
+        open: '#fightNightBtn',
+    },
+    {
         id: '656', date: '2026-10-31', title: 'Why this lean: the confidence, step by step',
         text: 'Open a fighter\'s details and the Lean Analysis panel now ends with a CONFIDENCE BUILD: one bar per step, from the core read through the confidence memory, the four FP brains, the moneyline check, a missed weight, the scout reads and anything promoted, to the model\'s confidence, then the line-movement boost and the calibration to the number the board shows. Green steps raised it, red ones cut it, and steps that did nothing are left out, so you can see at a glance when one source is carrying a pick. Hover a step for what it is.',
         where: 'Fighter card › DETAILS › Lean Analysis',

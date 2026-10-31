@@ -23,6 +23,23 @@ const CARD_START = 'card_start_v1';
 export const FIGHT_NIGHT_RECAP_KEY = 'fight_night_recap_v1';
 /** Storage keys buildFightNight reads. */
 export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', LIVE_ROUNDS_KEY, FIGHT_STARTS, CARD_START];
+/** 658: how long ago, in words: "just now", "4m", "3h 50m". */
+export function fnAgo(ms) {
+    const m = Math.max(0, Math.round(ms / 60000));
+    if (m < 1)
+        return 'just now';
+    if (m < 60)
+        return `${m}m`;
+    const h = Math.floor(m / 60), r = m % 60;
+    return h >= 48 ? `${Math.round(h / 24)}d` : r ? `${h}h ${r}m` : `${h}h`;
+}
+export function fnPhase(st) {
+    if (st.recap || (st.fights > 0 && st.done >= st.fights))
+        return 'over';
+    if (!st.live)
+        return 'later';
+    return st.done > 0 || st.bouts.some(b => b.onNow) ? 'on' : 'pre';
+}
 const STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
 const LIVE_AFTER_MS = 36 * 3600000;
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -365,10 +382,12 @@ export function buildFightNight(raw, now = Date.now()) {
     for (const [slip, ls] of slipLegs) {
         if (slip.state !== 'cashed' && slip.state !== 'dead')
             continue;
+        const i = slip.state === 'cashed' ? Math.max(...ls.map(at)) : Math.min(...ls.filter(l => l.outcome === 'miss').map(at));
+        if (i < bouts.length)
+            slip.decidedNo = bouts[i].no;
         const net = back(slip.stake, slip.payout, slip.returned, slip.state === 'cashed');
         if (net == null)
             continue;
-        const i = slip.state === 'cashed' ? Math.max(...ls.map(at)) : Math.min(...ls.filter(l => l.outcome === 'miss').map(at));
         items.push({ i, net, what: `${slip.n}-leg ${book(slip.book, slip.bookLabel)} slip`.trim() });
     }
     const sur = (n) => n.split(' ').slice(-1)[0];
@@ -445,9 +464,20 @@ export function buildFightNight(raw, now = Date.now()) {
             t = b.eta + ((ft != null && ft > 0 && ft <= 25 ? ft : b.rounds === 5 ? 18 : 11) + 15) * 60000;
         });
     }
-    // Live slips first, then cashed, busted, void; bigger stakes first within each.
+    // 658: each live slip's next open leg's fight and its last one.
+    for (const [slip, ls] of slipLegs) {
+        if (slip.state !== 'alive' && slip.state !== 'open')
+            continue;
+        const nos = ls.filter(l => l.outcome === 'pending' && !l.void).map(l => legBout.get(l)).filter((i) => i != null).map(i => bouts[i].no);
+        if (nos.length) {
+            slip.nextNo = Math.min(...nos);
+            slip.lastNo = Math.max(...nos);
+        }
+    }
+    // Live slips first, then cashed, busted, void. 658: live ones by the fight that
+    // decides their next leg (soonest first), then bigger stakes first.
     const ORDER = { alive: 0, open: 1, cashed: 2, dead: 3, void: 4 };
-    slips.sort((a, b) => ORDER[a.state] - ORDER[b.state] || (b.stake ?? 0) - (a.stake ?? 0));
+    slips.sort((a, b) => ORDER[a.state] - ORDER[b.state] || (a.nextNo ?? 99) - (b.nextNo ?? 99) || (b.stake ?? 0) - (a.stake ?? 0));
     return {
         v: 1, at: now, event: card.event, key: card.key, date: card.date, ts: card.ts,
         live: card.ts <= now && now < card.ts + LIVE_AFTER_MS,

@@ -25,9 +25,9 @@ import type { BcLeg, BcSignal, BcLevel, BcRead } from './services/bet-check.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
-import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName } from './services/fight-night.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
-import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap } from './services/fight-night.js';
+import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
@@ -46842,6 +46842,20 @@ let _fnFromPhoneFeed = false;
 let _fnTimer: number | null = null;
 // 580g: the hedge helper's open slip and typed prices survive the minute repaint.
 let _fnHedgeOpen: string | null = null;
+// 658: what each leg and slip looked like at the last load, so the rows that just
+// graded light up once; the folded sections' open state; when ⚡ GRADE NOW was sent
+// from the phone; the live grading's next check on the laptop; walkouts by fight.
+let _fnSeen: { key: string; legs: Map<string, FnLeg['outcome']>; slips: Map<string, FnSlip['state']> } | null = null;
+// When each just-graded leg or moved slip was noticed: its row flashes for a few
+// seconds (through the double paint a load does), LAST GRADED says JUST for 10 minutes.
+const _fnRecent = new Map<string, number>();
+const fnFlashOn = (id: string): boolean => { const t = _fnRecent.get(id); return t != null && Date.now() - t < 6000; };
+const fnRecentOn = (id: string): boolean => { const t = _fnRecent.get(id); return t != null && Date.now() - t < 10 * 60_000; };
+let _fnDoneOpen = false, _fnBustOpen = false;
+let _fnAsked = 0;
+let _fnWatch: { next: number | null } | null = null;
+let _fnEta = new Map<number, number>();
+let _fnOnNow = new Set<number>();
 const _fnHedgeOdds = new Map<string, string>();
 
 const fnIsPhone = (): boolean => document.documentElement.classList.contains('is-phone-web');
@@ -46863,7 +46877,40 @@ async function loadFightNight(): Promise<FightNightState | null> {
     } catch { /* no live summary yet: the synced copy */ }
   }
   _fn = st;
+  fnNoteChanges(st);
+  _fnWatch = null;
+  if (!fnIsPhone() && typeof chrome !== 'undefined' && chrome.alarms?.get) {
+    try { const a = await chrome.alarms.get('ufc_live_settle'); _fnWatch = { next: a?.scheduledTime ?? null }; } catch { /* no alarms API here */ }
+  }
   return st;
+}
+
+/** 658: one leg's identity across loads. */
+function fnLegId(l: FnLeg): string {
+  return `${fnNormName(l.fighter)}|${l.stat}|${l.dir}|${l.line ?? ''}|${l.book ?? ''}|${l.pick ?? ''}`;
+}
+
+/** 658: the legs that went from waiting to graded, and the slips whose state moved,
+ *  since the last load. Their rows flash for a few seconds. */
+function fnNoteChanges(st: FightNightState | null): void {
+  const now = Date.now();
+  for (const [k, t] of _fnRecent) if (now - t > 15 * 60_000) _fnRecent.delete(k);
+  if (!st) { _fnSeen = null; return; }
+  if (_fnSeen && _fnSeen.key !== st.key) _fnRecent.clear();
+  const legs = new Map<string, FnLeg['outcome']>();
+  for (const l of st.bouts.flatMap(b => b.legs).concat(st.off)) legs.set(fnLegId(l), l.outcome);
+  const slips = new Map<string, FnSlip['state']>(st.slips.map(x => [x.id, x.state]));
+  if (_fnSeen?.key === st.key) {
+    for (const [k, o] of legs) if (o !== 'pending' && _fnSeen.legs.get(k) === 'pending') _fnRecent.set(`l:${k}`, now);
+    for (const [k, v] of slips) { const was = _fnSeen.slips.get(k); if (was && was !== v) _fnRecent.set(`s:${k}`, now); }
+  }
+  _fnSeen = { key: st.key, legs, slips };
+}
+
+/** 658: "in 6h 40m", "in 12m", "any minute". */
+function fnIn(ms: number): string {
+  const d = ms - Date.now();
+  return d <= 60_000 ? 'any minute' : `in ${fnAgo(d)}`;
 }
 
 function fnBetCount(st: FightNightState | null): number {
@@ -46910,7 +46957,7 @@ function fnLegHtml(l: FnLeg): string {
     l.stake != null ? `<u class="fn-tag gold" title="Straight bet${l.payout != null ? `, $${fmtMoney(l.payout)} back if it hits` : ''}">${l.stake === 0 ? 'BONUS' : `$${fmtMoney(l.stake)}`}</u>` : '',
     l.oppChanged ? `<u class="fn-tag warn" title="The bet names ${esc(prettyName(l.opp || ''))}, who isn't this fighter's opponent on the card. If that bout fell off, the book voids the leg.">OPP CHANGED</u>` : '',
   ].join('');
-  return `<div class="fn-leg" data-o="${l.outcome}">${side}<span class="fn-who">${esc(surnameOf(l.fighter))}</span><span class="fn-what">${what}</span><u class="fn-book">${esc(book)}</u>${tags}${res}</div>`;
+  return `<div class="fn-leg${fnFlashOn(`l:${fnLegId(l)}`) ? ' fn-flash' : ''}" data-o="${l.outcome}">${side}<span class="fn-who">${esc(surnameOf(l.fighter))}</span><span class="fn-what">${what}</span><u class="fn-book">${esc(book)}</u>${tags}${res}</div>`;
 }
 
 function fnSlipHtml(x: FnSlip): string {
@@ -46936,7 +46983,12 @@ function fnSlipHtml(x: FnSlip): string {
       <input class="fn-hedge-odds" data-slip="${esc(x.id)}" type="text" inputmode="text" autocomplete="off" placeholder="-150 or +130" value="${esc(_fnHedgeOdds.get(x.id) || '')}">
       <span class="fn-hedge-out" data-slip="${esc(x.id)}">${fnHedgeText(x, _fnHedgeOdds.get(x.id) || '')}</span>
     </div>` : '';
-  return `<div class="fn-slip" data-st="${x.state}" data-id="${esc(x.id)}"><u class="fn-book">${esc(book)}</u><b class="fn-slip-n">${x.n}-LEG</b><span class="fn-pips">${pips}</span>${money}${chance}${status}${hedgeBtn}${hedge}</div>`;
+  // 658: the fight its next open leg is on (and its last one), with the walkout.
+  const live = x.state === 'alive' || x.state === 'open';
+  const nEta = x.nextNo != null ? _fnEta.get(x.nextNo) : undefined;
+  const nextTip = x.nextNo == null ? '' : `Its next open leg is on fight ${x.nextNo}${_fnOnNow.has(x.nextNo) ? ' (on now)' : nEta != null ? ` (walkout ${fnClock(nEta)})` : ''}${x.lastNo != null && x.lastNo !== x.nextNo ? `; its last on fight ${x.lastNo}` : ''}.`;
+  const next = live && x.nextNo != null ? `<span class="fn-slip-next" title="${esc(nextTip)}">F${x.nextNo}${_fnOnNow.has(x.nextNo) ? ' <i class="now">ON NOW</i>' : nEta != null ? ` <i>${fnClock(nEta)}</i>` : ''}${x.lastNo != null && x.lastNo !== x.nextNo ? ` <s>→ F${x.lastNo}</s>` : ''}</span>` : '';
+  return `<div class="fn-slip${fnFlashOn(`s:${x.id}`) ? ' fn-flash' : ''}" data-st="${x.state}" data-id="${esc(x.id)}"><u class="fn-book">${esc(book)}</u><b class="fn-slip-n">${x.n}-LEG</b><span class="fn-pips">${pips}</span>${money}${chance}${next}${status}${hedgeBtn}${hedge}</div>`;
 }
 
 /** 580g: the other side of a slip's last leg, in words. */
@@ -47062,10 +47114,84 @@ function fnBoutHtml(b: FnBout, next: number | null, live: boolean, shift = 0): s
     </div>`;
 }
 
+/** 658: the fight on now or up next, and the next fight you have a leg on when
+ *  that's a different one, each with its walkout and what rides on it. Before the
+ *  first bell it reads FIRST BELL with the countdown. */
+function fnUpNextHtml(st: FightNightState, phase: FnPhase, shift: number): string {
+  const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const first = st.bouts.find(b => !b.done);
+  if (!first || (phase !== 'pre' && phase !== 'on')) return '';
+  const mine = st.bouts.find(b => !b.done && b.legs.some(l => l.outcome === 'pending'));
+  const when = (b: FnBout): string => b.onNow ? '<span class="fn-in live">in the cage</span>'
+    : b.eta != null ? `<span class="fn-eta">${fnClock(b.eta + shift)}</span><span class="fn-in">${fnIn(b.eta + shift)}</span>` : '';
+  const rides = (b: FnBout): string => {
+    const legs = b.legs.filter(l => l.outcome === 'pending').length;
+    const slips = st.slips.filter(x => (x.state === 'alive' || x.state === 'open') && x.nextNo === b.no).length;
+    if (!legs) return '<em class="dim">no bets on it</em>';
+    return `<em>${legs} leg${legs === 1 ? '' : 's'}${slips ? ` · ${slips} slip${slips === 1 ? '' : 's'} next on it` : ''}</em>`;
+  };
+  const row = (tag: string, cls: string, b: FnBout): string => `<div class="fn-up-row"><u class="fn-st ${cls}">${tag}</u><b>F${b.no} <s>·</s> ${esc(surnameOf(b.f1))} <s>vs</s> ${esc(surnameOf(b.f2))}</b>${when(b)}${rides(b)}</div>`;
+  const top = row(phase === 'pre' ? 'FIRST BELL' : first.onNow ? 'ON NOW' : 'UP NEXT', 'next', first);
+  const yours = mine && mine !== first ? row(phase === 'pre' ? 'YOUR FIRST' : 'YOUR NEXT', 'open', mine) : '';
+  return `<div class="fn-up">${top}${yours}</div>`;
+}
+
+/** 658: the last fight you had action on, as soon as it grades: each leg's ✓ / ✗,
+ *  the slips it cashed or busted, and what it did to the night. */
+function fnLastHtml(st: FightNightState): string {
+  const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const done = st.bouts.filter(b => b.done && (b.legs.some(l => l.outcome !== 'pending') || st.slips.some(x => x.decidedNo === b.no)));
+  const b = done[done.length - 1];
+  if (!b) return '';
+  const legs = b.legs.filter(l => l.outcome !== 'pending').sort((x, y) => (x.outcome === y.outcome ? 0 : x.outcome === 'hit' ? -1 : 1));
+  const chips = legs.map(l => `<span class="fn-lr ${l.outcome}"><b>${l.outcome === 'hit' ? '✓' : '✗'}</b> ${esc(surnameOf(l.fighter))} <i>${esc(l.label)}${l.line != null && !outcomeKind(l.stat) ? ` ${l.dir === 'OVER' ? 'over' : 'under'} ${l.line}` : ''}${l.actual != null ? ` · ${fmtMoney(l.actual)}` : ''}</i></span>`);
+  const decided = st.slips.filter(x => x.decidedNo === b.no);
+  const cashed = decided.filter(x => x.state === 'cashed'), busted = decided.filter(x => x.state === 'dead');
+  const won = cashed.reduce((a, x) => a + ((x.returned ?? x.payout ?? 0) - (x.stake ?? 0)), 0);
+  const ids = [...b.legs.map(l => `l:${fnLegId(l)}`), ...decided.map(x => `s:${x.id}`)];
+  const fresh = ids.some(fnRecentOn), flash = ids.some(fnFlashOn);
+  // Slips that just went alive (a first leg in) on this fight's grade.
+  const alive = fresh ? st.slips.filter(x => x.state === 'alive' && fnRecentOn(`s:${x.id}`)).length : 0;
+  const slipBits = [
+    cashed.length ? `<span class="fn-lr hit"><b>✓</b> ${cashed.length} slip${cashed.length === 1 ? '' : 's'} cashed${won > 0 ? ` ${fnMoney(won)}` : ''}</span>` : '',
+    busted.length ? `<span class="fn-lr miss"><b>✗</b> ${busted.length} slip${busted.length === 1 ? '' : 's'} busted</span>` : '',
+    alive ? `<span class="fn-lr hit"><b>↗</b> ${alive} slip${alive === 1 ? '' : 's'} still alive</span>` : '',
+  ].join('');
+  const ti = st.timeline.findIndex(p => p.no === b.no);
+  const delta = ti > 0 ? Math.round((st.timeline[ti].net - st.timeline[ti - 1].net) * 100) / 100 : 0;
+  return `<div class="fn-last${flash ? ' fn-flash' : ''}">
+      <div class="fn-last-head"><u class="fn-st done">${fresh ? 'JUST GRADED' : 'LAST GRADED'}</u><b>F${b.no} <s>·</s> ${esc(surnameOf(b.f1))} <s>vs</s> ${esc(surnameOf(b.f2))}</b>${delta ? `<span class="fn-last-net ${delta > 0 ? 'pos' : 'neg'}">${fnMoney(delta)}</span>` : ''}</div>
+      ${chips.length || slipBits ? `<div class="fn-last-body">${chips.join('')}${slipBits}</div>` : ''}
+    </div>`;
+}
+
+/** 658: the footer, about the grading: how recently it checked and what it does. */
+function fnFootText(st: FightNightState, phase: FnPhase): { text: string; warn: boolean } {
+  const now = Date.now();
+  const liveNow = phase === 'pre' || phase === 'on';
+  const ago = (ms: number): string => `${fnAgo(ms)}${ms < 60_000 ? '' : ' ago'}`;
+  if (fnIsPhone()) {
+    const fed = _fnFromPhoneFeed ? st.at : 0;
+    if (_fnAsked > fed && now - _fnAsked < 6 * 60_000) return { text: `⚡ Asked your laptop to grade ${ago(now - _fnAsked)}. It answers on its next sync, within about 2 minutes.`, warn: false };
+    if (!_fnFromPhoneFeed) return liveNow
+      ? { text: 'No live update from your laptop yet; this is your last sync. ⚡ GRADE NOW asks it to check (Chrome has to be open there).', warn: true }
+      : { text: 'From your last sync. Live grading comes from your laptop on card day, if Chrome is open there.', warn: false };
+    const age = now - st.at;
+    if (!liveNow) return { text: `From your laptop ${ago(age)}.`, warn: false };
+    if (age > 15 * 60_000) return { text: `Your laptop last checked ${ago(age)}, longer than it should. It may be asleep, or Chrome is closed there. ⚡ GRADE NOW asks it to check.`, warn: true };
+    return { text: `Laptop checked ${ago(age)}. Each fight grades about 2 minutes after UFCStats posts its result.`, warn: false };
+  }
+  if (!liveNow) return { text: phase === 'over' ? 'Every fight has a result.' : 'On card day each fight grades about 2 minutes after UFCStats posts its result.', warn: false };
+  if (_fnWatch && _fnWatch.next == null) return { text: "Live grading isn't running (an update can stop it; it comes back within a minute). ⚡ GRADE NOW turns it on now.", warn: true };
+  const next = _fnWatch?.next ? ` Next full check ${fnClock(_fnWatch.next).slice(1)}.` : '';
+  return { text: `Live grading is on: each fight grades about 2 minutes after UFCStats posts its result, with a full check every 5 minutes.${next}`, warn: false };
+}
+
 function paintFightNight(): void {
   const body = document.getElementById('fightNightBody');
   const sub = document.getElementById('fightNightSub');
   const msg = document.getElementById('fightNightMsg');
+  const grade = document.getElementById('fightNightGrade');
   if (!body) return;
   const st = _fn;
   const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -47074,24 +47200,28 @@ function paintFightNight(): void {
     if (sub) sub.textContent = 'No card yet';
     body.innerHTML = '<div class="fn-empty">No card found yet. Once UFCStats lists the next card, your bets on it show up here in fight order.</div>';
     if (msg) msg.textContent = '';
+    if (grade) grade.hidden = true;
     return;
   }
+  const phase = fnPhase(st);
   const day = new Date(st.ts).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  if (sub) sub.innerHTML = `<span class="cw-route"><b>${esc(short(st.event))}</b> <s>·</s> <i>${esc(day)}</i>${st.live ? ' <s>·</s> <b>LIVE</b>' : ''}</span>`;
+  // 658: TONIGHT with the first bell until a fight starts, LIVE through the card, FINAL after.
+  const bell = st.bouts[0]?.eta;
+  const tag = phase === 'pre' ? ` <s>·</s> <b class="fn-ph pre">TONIGHT${bell != null ? ` · FIRST BELL ${esc(fnClock(bell).slice(1))}` : ''}</b>`
+    : phase === 'on' ? ' <s>·</s> <b class="fn-ph on">LIVE</b>' : phase === 'over' ? ' <s>·</s> <b class="fn-ph over">FINAL</b>' : '';
+  if (sub) sub.innerHTML = `<span class="cw-route"><b>${esc(short(st.event))}</b> <s>·</s> <i>${esc(day)}</i>${tag}</span>`;
   const bets = fnBetCount(st);
-  const ago = Math.max(0, Math.round((Date.now() - st.at) / 60000));
-  if (msg) msg.textContent = _fnFromPhoneFeed
-    ? `From your laptop ${ago < 1 ? 'just now' : `${ago}m ago`}. It checks UFCStats every 2 minutes while a fight you bet is on.`
-    : fnIsPhone() ? 'From your last sync. Live updates come from your laptop on card day, if Chrome is open there.'
-    : st.live ? 'Fights grade as UFCStats posts them; your laptop checks every 2 minutes while a fight you bet is on.'
-    : 'On card day each fight grades as UFCStats posts it.';
+  const foot = fnFootText(st, phase);
+  if (msg) { msg.textContent = foot.text; msg.classList.toggle('fn-msg-warn', foot.warn); }
+  if (grade) grade.hidden = !(phase === 'pre' || phase === 'on') || !bets;
   if (!bets) {
     body.innerHTML = `<div class="fn-empty">No bets on ${esc(short(st.event))} yet. Bets you place, or add with ＋ Add bet, show up here in fight order.</div>`;
     return;
   }
   const m = st.money;
-  const segs = st.bouts.map(b => `<i class="${b.done ? 'on' : st.live && b.no === st.next ? 'next' : ''}"></i>`).join('');
-  const nextBout = st.next != null ? st.bouts.find(b => b.no === st.next) : undefined;
+  // 658: the fight up next is the first without a result, from before the first bell too.
+  const upNo = phase === 'pre' || phase === 'on' ? st.bouts.find(b => !b.done)?.no ?? null : null;
+  const segs = st.bouts.map(b => `<i class="${b.done ? 'on' : b.no === upNo ? 'next' : ''}"></i>`).join('');
   // 580e: when the night runs behind, the fights still to come move back by as much.
   const first = st.bouts.find(b => !b.done);
   let shift = 0;
@@ -47100,21 +47230,38 @@ function paintFightNight(): void {
     const started = first.onNow ? Date.now() - k * 6 * 60_000 : Date.now();
     shift = Math.max(0, started - first.eta);
   }
+  _fnEta = new Map(st.bouts.filter(b => b.eta != null && !b.done && !b.onNow).map(b => [b.no, (b.eta as number) + shift]));
+  _fnOnNow = new Set(st.bouts.filter(b => b.onNow && !b.done).map(b => b.no));
   const counts = { alive: 0, open: 0, cashed: 0, dead: 0, void: 0 } as Record<FnSlip['state'], number>;
   for (const x of st.slips) counts[x.state]++;
   const slipSum = [counts.alive ? `${counts.alive} alive` : '', counts.open ? `${counts.open} to go` : '', counts.cashed ? `${counts.cashed} cashed` : '', counts.dead ? `${counts.dead} busted` : ''].filter(Boolean).join(' · ');
+  const during = phase === 'pre' || phase === 'on';
+  // 658: during the card, busted and void slips fold away under one line.
+  const keep = during ? st.slips.filter(x => x.state !== 'dead' && x.state !== 'void') : st.slips;
+  const gone = during ? st.slips.filter(x => x.state === 'dead' || x.state === 'void') : [];
+  const slipsHtml = !st.slips.length ? '' : `<div class="fn-sect"><span>SLIPS</span><i>${slipSum}</i></div>
+    ${keep.length ? `<div class="fn-slips">${keep.map(fnSlipHtml).join('')}</div>` : ''}
+    ${gone.length ? `<details class="fn-fold" data-fold="bust"${_fnBustOpen ? ' open' : ''}><summary><span>BUSTED</span><i>${counts.dead} slip${counts.dead === 1 ? '' : 's'}${counts.void ? ` · ${counts.void} void` : ''}</i></summary><div class="fn-slips">${gone.map(fnSlipHtml).join('')}</div></details>` : ''}`;
+  // 658: during the card, the fights already over fold under one line, so the one
+  // on now leads the list.
+  const doneB = during ? st.bouts.filter(b => b.done) : [];
+  const restB = during ? st.bouts.filter(b => !b.done) : st.bouts;
+  const doneLegs = doneB.flatMap(b => b.legs);
+  const dh = doneLegs.filter(l => l.outcome === 'hit').length, dm = doneLegs.filter(l => l.outcome === 'miss').length;
+  const fightsHtml = `<div class="fn-sect"><span>FIGHTS</span><i>${during && doneB.length ? `${doneB.length} done · ${restB.length} to go` : 'first fight first'}</i></div>
+    ${doneB.length ? `<details class="fn-fold" data-fold="done"${_fnDoneOpen ? ' open' : ''}><summary><span>DONE</span><i>F1–F${doneB[doneB.length - 1].no}${dh + dm ? ` · ${dh}✓ ${dm}✗` : ''}</i></summary><div class="fn-bouts">${doneB.map(b => fnBoutHtml(b, upNo, true, shift)).join('')}</div></details>` : ''}
+    <div class="fn-bouts">${restB.map(b => fnBoutHtml(b, upNo, true, shift)).join('')}</div>`;
   body.innerHTML = `
     ${st.recap ? fnRecapHtml(st.recap) : ''}
     <div class="fn-board">
       <div class="fn-tile"><span>FIGHTS</span><b>${st.done}<s>/${st.fights}</s></b><div class="fn-segs" style="--n:${st.fights}">${segs}</div></div>
       <div class="fn-tile"><span>SETTLED</span><b class="${m.net > 0 ? 'pos' : m.net < 0 ? 'neg' : ''}">${fnMoney(m.net)}</b><em>${m.settled ? `on ${fnMoney(m.settled, false)}` : 'nothing graded yet'}</em></div>
-      <div class="fn-tile"><span>RIDING</span><b>${fnMoney(m.riding, false)}</b><em>${m.ridingWin ? `${fnMoney(m.ridingWin, false)} back if all land` : 'nothing left open'}</em></div>
+      <div class="fn-tile"><span>RIDING</span><b>${fnMoney(m.riding, false)}</b><em>${m.ridingWin ? `${fnMoney(m.ridingWin, false)} if all land` : 'nothing left open'}</em></div>
     </div>
-    ${st.live && nextBout ? `<div class="fn-next"><u class="fn-st next">${nextBout.onNow ? 'ON NOW' : 'NEXT'}</u> Fight ${nextBout.no} · ${esc(prettyName(nextBout.f1))} vs ${esc(prettyName(nextBout.f2))}${!nextBout.onNow && nextBout.eta != null ? ` <span class="fn-eta">${fnClock(nextBout.eta + shift)}</span>` : ''}</div>` : ''}
+    ${fnUpNextHtml(st, phase, shift)}
+    ${phase === 'on' ? fnLastHtml(st) : ''}
     ${fnTimelineHtml(st)}
-    ${st.slips.length ? `<div class="fn-sect"><span>SLIPS</span><i>${slipSum}</i></div><div class="fn-slips">${st.slips.map(fnSlipHtml).join('')}</div>` : ''}
-    <div class="fn-sect"><span>FIGHTS</span><i>first fight first</i></div>
-    <div class="fn-bouts">${st.bouts.map(b => fnBoutHtml(b, st.next, st.live, shift)).join('')}</div>
+    ${during ? fightsHtml + slipsHtml : slipsHtml + fightsHtml}
     ${st.off.length ? `<div class="fn-sect"><span>NOT ON THE CARD</span><i>bout fell off or a name didn't match</i></div><div class="fn-legs fn-off">${st.off.map(fnLegHtml).join('')}</div>` : ''}`;
 }
 
@@ -47129,7 +47276,9 @@ function paintFightNightChip(): void {
   const legs = st.bouts.flatMap(b => b.legs).concat(st.off);
   const hit = legs.filter(l => l.outcome === 'hit').length, miss = legs.filter(l => l.outcome === 'miss').length;
   const n = chip.querySelector('.fnc-n');
-  if (n) n.textContent = hit + miss ? `${hit}✓ ${miss}✗` : `${st.done}/${st.fights}`;
+  // 658: before the first bell, the bell's time.
+  const bell = st.bouts[0]?.eta;
+  if (n) n.textContent = hit + miss ? `${hit}✓ ${miss}✗` : fnPhase(st) === 'pre' && bell != null ? fnClock(bell).slice(1).replace(/\s?([AP])M$/i, (_, x: string) => x.toLowerCase()) : `${st.done}/${st.fights}`;
   chip.title = `${st.event}: ${st.done} of ${st.fights} fights graded · ${hit} of your legs hit, ${miss} missed`;
 }
 
@@ -47163,6 +47312,23 @@ function bindFightNight(): void {
   document.getElementById('fightNightChip')?.addEventListener('click', () => { void openFightNight(); });
   document.getElementById('fightNightClose')?.addEventListener('click', close);
   document.getElementById('fightNightRefresh')?.addEventListener('click', () => { void refreshFightNight().then(paintFightNight); });
+  // 658: ⚡ GRADE NOW. The laptop checks UFCStats at once and answers when it's done;
+  // the phone's request goes to the laptop on its next sync (within about 2 minutes).
+  document.getElementById('fightNightGrade')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = '⚡ GRADING…';
+    const res = await runtimeSendMessage<{ ok?: boolean; queued?: boolean; restored?: boolean }>({ type: 'GRADE_LIVE' });
+    btn.disabled = false;
+    btn.textContent = label;
+    if (res?.queued) { _fnAsked = Date.now(); showToast('⚡ Sent. Your laptop grades on its next sync, within about 2 minutes, if Chrome is open there.', 6000); }
+    else if (res?.ok) showToast(res.restored ? '⚡ Graded. Live grading had stopped after an update and is back on.' : '⚡ Checked UFCStats. Every fight with a result is graded.', 5000);
+    else showToast('Couldn’t reach the grader. Try again in a moment.', 5000);
+    await refreshFightNight();
+    paintFightNight();
+  });
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
   // 580a: back on the page (the phone woken, a tab switched back) with the window open: catch up now.
   document.addEventListener('visibilitychange', () => {
@@ -47170,6 +47336,13 @@ function bindFightNight(): void {
   });
   // 580g: the hedge helper.
   const fnBody = document.getElementById('fightNightBody');
+  // 658: the folded DONE fights and BUSTED slips stay as you left them through repaints
+  // (toggle doesn't bubble, so this listens on the way down).
+  fnBody?.addEventListener('toggle', (e) => {
+    const d = e.target as HTMLDetailsElement;
+    if (d.dataset?.fold === 'done') _fnDoneOpen = d.open;
+    else if (d.dataset?.fold === 'bust') _fnBustOpen = d.open;
+  }, true);
   fnBody?.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-hedge]');
     if (!btn) return;
