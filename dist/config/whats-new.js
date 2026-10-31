@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '635', date: '2026-10-31', title: 'Even fight cards',
+        text: 'On the laptop board the two cards in each matchup now line up: both cards are the same height, the book line tiles sit on the same bottom row, the PROJ FP and SS boxes and the lean sit at the same height beside the name, and the avatar sits next to the name. Long chips (like the tape STAND/MIN chip) wrap inside the name column instead of running into PROJ FP. Nothing was hidden, moved out of order or recoloured.',
+        where: 'Fight board (laptop)',
+    },
+    {
         id: '634', date: '2026-10-30', title: '🎞 Tape index in the FightingStats look',
         text: 'The Tape index window now looks like the FightingStats site: near-black panels with gold labels, each fight in its own panel under a big condensed RED vs BLUE heading, and every stat split into For and Opp columns under a gold group header (Sig landed, Sig att., Total att., Stand time, Stand SS/min, Knockdowns, Round margin; or TD, Control, Sub att, Reversals, Ground sig, Fight time on Grappling). Results show W or L over the method. Tap a group header to sort by it.',
         where: 'View tabs › 🎞 Tape', open: '#tapeTabBtn',
