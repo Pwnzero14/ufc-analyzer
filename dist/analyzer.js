@@ -1,4 +1,4 @@
-import { FANTASY_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF } from './config/index.js';
+import { FANTASY_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
@@ -11157,6 +11157,104 @@ function applyScoutToFighter(fighter, doc) {
         lean._scOrig = { conf: before, reasonsLen: len, after: lean.conf, reasonsAfter: lean.reasons.length };
     }
 }
+// ── GLOW-UP 649 · MODEL v76 — the promotion board ──────────────────────────────
+// Sources he has promoted from the Archive's Promotion Board move a sub-lean's
+// confidence the way the scout reads do: +PROMO_AGREE_CONF on the same side,
+// -PROMO_AGAINST_CONF against it, a reason each, restored and re-applied every prime.
+const PROMO_KEY = 'model_promotions_v1';
+let _promos = {};
+/** The scout reads are in the model unless switched off; everything else only when promoted. */
+function promoOn(id) { return id === 'scout' ? _promos['scout']?.on !== false : _promos[id]?.on === true; }
+function promotedIds() { return Object.keys(_promos).filter(id => id !== 'scout' && _promos[id]?.on === true).sort(); }
+async function loadPromotions() {
+    let raw;
+    try {
+        raw = (await storageGet([PROMO_KEY]))[PROMO_KEY];
+    }
+    catch {
+        return;
+    }
+    const next = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const changed = JSON.stringify(next) !== JSON.stringify(_promos);
+    _promos = next;
+    if (changed && allFighters.length)
+        renderFighters();
+}
+async function setPromotion(id, on, rec) {
+    let raw;
+    try {
+        raw = (await storageGet([PROMO_KEY]))[PROMO_KEY];
+    }
+    catch {
+        raw = null;
+    }
+    const cur = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+    cur[id] = { on, at: Date.now(), rec };
+    await storageSet({ [PROMO_KEY]: cur });
+    _promos = cur;
+    if (allFighters.length)
+        renderFighters();
+}
+function applyPromotionsToFighter(fighter, doc) {
+    const calls = new Map();
+    const add = (stat, side, label) => { const l = calls.get(stat) || []; l.push({ side, label }); calls.set(stat, l); };
+    const ids = promotedIds();
+    if (ids.length) {
+        const opp = fighter.opponent ? (_fighterByNorm?.get((normalizeName(fighter.opponent) || fighter.opponent).toLowerCase()) ?? null) : null;
+        for (const spec of SHADOW_CHALLENGERS) {
+            if (!ids.includes(spec.id))
+                continue;
+            let drafts = [];
+            try {
+                drafts = spec.calls(fighter, opp);
+            }
+            catch {
+                drafts = [];
+            }
+            for (const d of drafts)
+                add(d.stat, d.side, `⚑ ${spec.title}`);
+        }
+        if (ids.includes('bd-consensus') && doc) {
+            for (const sg of bdSignalsFor(doc, fighter.name)) {
+                if (sg.dir !== 'over' && sg.dir !== 'under')
+                    continue;
+                if (sg.n < 2)
+                    continue;
+                add(sg.stat, sg.dir, `🎙 ${sg.n} of ${sg.of} breakdowns`);
+            }
+        }
+    }
+    for (const [key, source] of SCOUT_TARGETS) {
+        const lean = fighter[key];
+        if (!lean)
+            continue;
+        const o = lean._prOrig;
+        if (o) {
+            if (lean.conf === o.after && (lean.reasons?.length ?? 0) === o.reasonsAfter) {
+                lean.conf = o.conf;
+                if (lean.reasons)
+                    lean.reasons.length = o.reasonsLen;
+            }
+            delete lean._prOrig;
+        }
+        if (lean.lean !== 'over' && lean.lean !== 'under')
+            continue;
+        const list = calls.get(source);
+        if (!list?.length)
+            continue;
+        const before = lean.conf;
+        const len = lean.reasons?.length ?? 0;
+        if (!lean.reasons)
+            lean.reasons = [];
+        for (const c of list) {
+            const agree = c.side === lean.lean;
+            const delta = agree ? PROMO_AGREE_CONF : -PROMO_AGAINST_CONF;
+            lean.conf = Math.max(0, Math.min(95, lean.conf + delta));
+            lean.reasons.push({ icon: agree ? 'pos' : 'neg', text: `${c.label} (promoted) ${agree ? `calls ${c.side.toUpperCase()} too` : `calls ${c.side.toUpperCase()}, against this`} (${delta > 0 ? '+' : '−'}${Math.abs(delta)} conf)` });
+        }
+        lean._prOrig = { conf: before, reasonsLen: len, after: lean.conf, reasonsAfter: lean.reasons.length };
+    }
+}
 /** 629: the scout read behind a lean and how it moved it, for the Best Picks mark. */
 function scoutVerdict(f, src, dir) {
     if (dir !== 'over' && dir !== 'under')
@@ -11428,7 +11526,10 @@ function primeCaches() {
     // 629: then the scout reads (same restore-and-reapply shape; never flips a lean).
     const scDoc = scoutDoc();
     for (const f of allFighters)
-        applyScoutToFighter(f, scDoc);
+        applyScoutToFighter(f, promoOn('scout') ? scDoc : null); // 649: unless switched off
+    // 649: then whatever he has promoted on the promotion board (same shape; never flips a lean).
+    for (const f of allFighters)
+        applyPromotionsToFighter(f, scDoc);
     // Compute effective leans now that sub-leans are adjusted.
     _leanCache = new Map();
     for (const f of allFighters) {
@@ -16539,6 +16640,8 @@ async function persistAiLeanSnapshot(fighters) {
             // GLOW-UP 544g — which model built these leans, so the Rule Scoreboard can split
             // each stat's record into before and since a rule shipped.
             modelVersion: MODEL_VERSION,
+            // 649: the sources promoted on the promotion board when these leans were built.
+            ...(promotedIds().length || !promoOn('scout') ? { promoted: [...promotedIds(), ...(promoOn('scout') ? [] : ['scout-off'])] } : {}),
             totalLeans: picks.length,
             overCount: picks.filter((pick) => pick.lean === 'over').length,
             underCount: picks.filter((pick) => pick.lean === 'under').length,
@@ -19977,7 +20080,7 @@ const DATA_SECTION_GROUPS = {
     // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
     // made a poor tab name once the groups became tabs. No colour rule is keyed
     // to it, so their headers keep the default gold.
-    'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
+    'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
     'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
     'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
     'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -19991,7 +20094,7 @@ const DATA_SECTION_LABELS = {
     'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
     'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'same-fight-score': 'Same-Fight',
     'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-    calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias',
+    calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion',
     'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
     'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -20007,7 +20110,7 @@ const PALETTE_SECTIONS = [
     ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
     ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'],
     ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-    ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
+    ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
     ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
     ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
     ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -24125,7 +24228,7 @@ async function renderArchivePanel(container) {
     const memoRows = _archiveMemoOn ? _archiveRowsMemo : null;
     const memoGen = _archiveRowsGen;
     const [result, linesPayload, predsEarly] = await Promise.all([
-        storageGet([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY]),
+        storageGet([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY]),
         storageGet(STORAGE_LINE_KEYS),
         PropLinePredictorService.getPredictions().catch(() => []),
     ]);
@@ -26454,6 +26557,71 @@ async function renderArchivePanel(container) {
         catch {
             return { html: '', summary: '' };
         }
+    })();
+    // ── GLOW-UP 649 · PROMOTION BOARD ──────────────────────────────────────────────
+    // Every source that could move the leans, with the record that decides it: each
+    // Challenger (graded where it differs from the live lean, as its card is), the
+    // 🎙 breakdown leans two or more analysts agree on, and the 🔎 scout reads already
+    // in the model. A source that clears PROMO_MIN_N calls at PROMO_MIN_RATE can be
+    // promoted; anything promoted (or the scout reads) can be taken out again.
+    const promoBoard = (() => {
+        const cands = [];
+        try {
+            const log = Array.isArray(result[SHADOW_LOG_KEY]) ? result[SHADOW_LOG_KEY] : [];
+            const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
+            for (const spec of SHADOW_CHALLENGERS) {
+                let W = 0, D = 0, all = 0, allHit = 0;
+                for (const c of log) {
+                    if (c?.id !== spec.id)
+                        continue;
+                    const ek = eventDedupeKey(String(c.event || '')) || c.ek;
+                    if (resultFor(ek, c.fighter, c.stat, c.book) == null)
+                        continue;
+                    const hit = gradeLeg(ek, c.fighter, c.stat, c.book, c.side, Number(c.line));
+                    if (hit == null)
+                        continue;
+                    all++;
+                    if (hit)
+                        allHit++;
+                    if (c.live !== c.side) {
+                        D++;
+                        if (hit)
+                            W++;
+                    }
+                }
+                cands.push({ id: spec.id, icon: '⚑', title: spec.title, what: spec.what, hit: W, n: D, extra: `${allHit}/${all} every call`, inModel: promoOn(spec.id), kind: 'challenger' });
+            }
+        }
+        catch { /* no log yet */ }
+        const bd = bdLeanRecord(result[BD_LEANS_KEY]);
+        const win = bd.byStat['WIN'] || [0, 0];
+        cands.push({ id: 'bd-consensus', icon: '🎙', title: 'Breakdown leans two or more analysts agree on', what: 'The YouTube breakdowns’ prop leans (not their winner picks) where at least two sources point the same way.', hit: bd.hits - win[0], n: bd.hits - win[0] + bd.misses - win[1], extra: `against the model ${bd.modelAgainst[0]}/${bd.modelAgainst[0] + bd.modelAgainst[1]}`, inModel: promoOn('bd-consensus'), kind: 'bd' });
+        const sc = scoutRecord(result[SC_LEANS_KEY]);
+        cands.push({ id: 'scout', icon: '🔎', title: 'Scout reads (FightingStats)', what: 'One read per prop from the matchup reports, in the model since v74.', hit: sc.hits, n: sc.hits + sc.misses, extra: `against the model ${sc.against[0]}/${sc.against[0] + sc.against[1]}`, inModel: promoOn('scout'), kind: 'scout' });
+        const pct = (h, n) => (n ? `${Math.round((h / n) * 100)}%` : '—');
+        const ready = (c) => c.n >= PROMO_MIN_N && c.hit / c.n >= PROMO_MIN_RATE;
+        const phone = fnIsPhone();
+        const quiet = cands.filter(c => !c.inModel && !c.n);
+        const rows = cands
+            .filter(c => c.inModel || c.n > 0)
+            .map(c => ({ c, rk: c.inModel ? 0 : ready(c) ? 1 : c.n ? 2 : 3 }))
+            .sort((a, b) => a.rk - b.rk || b.c.n - a.c.n)
+            .map(({ c }) => {
+            const r = ready(c);
+            const status = c.inModel ? (c.kind === 'scout' && !_promos['scout'] ? 'IN THE MODEL (v74)' : 'IN THE MODEL') : r ? 'READY' : c.n ? `${c.n}/${PROMO_MIN_N} CALLS` : 'NO RECORD YET';
+            const cls = c.inModel ? 'in' : r ? 'ready' : 'wait';
+            const recTxt = `${c.hit}/${c.n}`;
+            const btn = phone ? '' : c.inModel
+                ? `<button type="button" class="promo-btn out" data-promo-id="${c.id}" data-promo-on="0" data-promo-rec="${recTxt}" title="Take it out of the model: it stops moving leans from the next refresh. Its record keeps counting.">TAKE OUT</button>`
+                : r || (c.kind === 'scout')
+                    ? `<button type="button" class="promo-btn in" data-promo-id="${c.id}" data-promo-on="1" data-promo-rec="${recTxt}" title="Let it move the leans: +${PROMO_AGREE_CONF} confidence when it calls the lean’s side, −${PROMO_AGAINST_CONF} when it calls the other. Never flips a lean.">${c.kind === 'scout' ? 'PUT BACK' : 'PROMOTE'}</button>`
+                    : '';
+            const basis = c.kind === 'challenger' ? 'where it differs from the live lean' : 'every graded lean';
+            return `<div class="promo-row ${cls}"><span class="promo-i">${c.icon}</span><span class="promo-t" title="${tpEsc(c.what)}">${tpEsc(c.title)}<em>${tpEsc(c.extra)}</em></span><span class="promo-r" title="${recTxt} ${basis}"><b>${pct(c.hit, c.n)}</b><i>${recTxt}</i></span><span class="promo-s ${cls}">${status}</span><span class="promo-a">${btn}</span></div>`;
+        }).join('') + (quiet.length ? `<div class="promo-row wait"><span class="promo-i">⚑</span><span class="promo-t" title="${tpEsc(quiet.map(c => c.title).join(' · '))}">${quiet.length} more with no graded calls yet<em>${tpEsc(quiet.slice(0, 4).map(c => c.title).join(' · '))}${quiet.length > 4 ? ' …' : ''}</em></span><span class="promo-r"><b>—</b></span><span class="promo-s wait">WAITING</span><span class="promo-a"></span></div>` : '');
+        const nIn = cands.filter(c => c.inModel).length, nReady = cands.filter(c => !c.inModel && ready(c)).length;
+        const head = `<div class="promo-note">A source can move the leans once it has <b>${PROMO_MIN_N}</b> graded calls at <b>${Math.round(PROMO_MIN_RATE * 100)}%</b> or better (a Challenger counted where it differs from the live lean). Promoted, it adds <b>+${PROMO_AGREE_CONF}</b> confidence when it calls the lean’s side and takes <b>−${PROMO_AGAINST_CONF}</b> when it calls the other; it never flips a lean. Each lean snapshot records what was promoted, so the Archive can compare.${phone ? ' Promote from the laptop.' : ''}</div>`;
+        return { summary: `${nIn} in the model · ${nReady} ready`, html: `${head}<div class="promo-list"><div class="promo-row head"><span></span><span>source</span><span>record</span><span>status</span><span></span></div>${rows}</div>` };
     })();
     // Returns { hits, total } for AI picks in a snapshot cross-referenced against archive rows for the same event.
     function computeAiAccuracy(snap, eventArchiveRows) {
@@ -29224,6 +29392,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     </div>
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
+    ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
     ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
@@ -30643,6 +30812,17 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     });
     document.getElementById('pendingSettleBtn')?.addEventListener('click', (e) => {
         void runSettle(e.currentTarget, '⚡ SETTLE NOW');
+    });
+    // 649: promote / take out on the Promotion Board.
+    container.querySelectorAll('[data-promo-id]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const id = btn.dataset.promoId || '';
+            const on = btn.dataset.promoOn === '1';
+            btn.disabled = true;
+            await setPromotion(id, on, btn.dataset.promoRec || '');
+            showToast(on ? '✓ Promoted: it moves the leans from now on' : '✓ Taken out: it no longer moves the leans');
+            void renderArchivePanel(container);
+        });
     });
     container.querySelectorAll('[data-stuck-fix]').forEach(btn => {
         btn.addEventListener('click', async () => {
@@ -50777,6 +50957,10 @@ function initAnalyzerCore() {
     bindTape(); // 630
     bindBrain(); // 641
     bindRuleTester(); // 648
+    void loadPromotions(); // 649
+    if (typeof chrome !== 'undefined' && chrome.storage?.onChanged)
+        chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && PROMO_KEY in changes)
+            void loadPromotions(); });
     void loadWeighIns(); // 643
     void loadFighterRecords(); // 645
     bindTapeIndex(); // 632

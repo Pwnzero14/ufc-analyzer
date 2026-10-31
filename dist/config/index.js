@@ -914,7 +914,22 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      (tetrachoric ρ by the cos-π approximation) and, once it has 20+ fights, priced
 //      at (n·measured + 40·rule) / (n + 40). Slip combined %, EV and the ledger's
 //      P(cash) move; single-leg leans, win % and the board are unchanged.
-export const MODEL_VERSION = 75;
+//  v76 (2026-10-31) The promotion board (GLOW-UP 649). A Challenger, or the 🎙 breakdown
+//      leans two or more analysts agree on, that has earned it (PROMO_MIN_N calls at
+//      PROMO_MIN_RATE or better, counted where it differs from the live lean for a
+//      Challenger) can be promoted from the Archive, one tap, by him. A promoted source
+//      moves the matching sub-lean's confidence: +PROMO_AGREE_CONF when it calls the same
+//      side, -PROMO_AGAINST_CONF when it calls the other. Never flips a lean or touches a
+//      projection. The 🔎 scout reads (v74) can be switched off there too. Which sources
+//      are promoted is stamped on each lean snapshot (`promoted`), so the Archive can split
+//      cards by it; with nothing promoted the model is v75's.
+export const MODEL_VERSION = 76;
+/** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
+export const PROMO_AGREE_CONF = 3;
+export const PROMO_AGAINST_CONF = 4;
+/** GLOW-UP 649: what a source needs before it can be promoted. */
+export const PROMO_MIN_N = 40;
+export const PROMO_MIN_RATE = 0.58;
 /** GLOW-UP 629: a scout read's pull on a lean's confidence (points). */
 export const SCOUT_AGREE_CONF = 4;
 export const SCOUT_AGAINST_CONF = 5;

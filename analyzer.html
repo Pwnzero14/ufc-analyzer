@@ -49507,6 +49507,28 @@ html::before {
 .vsm-b { padding: 3px 8px; border-radius: 4px; background: rgba(255,255,255,.035); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .vsm-b b { color: var(--text); margin-right: 4px; }
 .vsm-foot { margin: 8px 4px 0; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text3); }
+/* GLOW-UP 649 · Promotion Board */
+.promo-note { font-size: 11.5px; line-height: 1.55; color: var(--text2); margin: 2px 4px 12px; max-width: 78ch; }
+.promo-note b { color: var(--text); }
+.promo-list { border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); overflow: hidden; }
+.promo-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 92px 130px 104px; align-items: center; column-gap: 10px; padding: 7px 12px; font-family: 'JetBrains Mono', monospace; font-size: 10px; border-bottom: 1px solid rgba(255,255,255,.04); }
+.promo-row:last-child { border-bottom: none; }
+.promo-row.head { font-size: 7.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); background: rgba(255,255,255,.025); padding-block: 5px; }
+.promo-row.in { background: rgba(61,220,151,.045); }
+.promo-row.ready { background: rgba(240,192,79,.05); }
+.promo-i { font-size: 13px; text-align: center; }
+.promo-t { color: var(--text); font-weight: 600; min-width: 0; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 12px; cursor: help; }
+.promo-t em { display: block; font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 400; color: var(--text3); margin-top: 2px; }
+.promo-r { text-align: right; font-variant-numeric: tabular-nums; }
+.promo-r b { color: var(--text); font-size: 12px; } .promo-r i { font-style: normal; color: var(--text3); margin-left: 6px; }
+.promo-s { font-size: 7.5px; font-weight: 800; letter-spacing: .1em; justify-self: start; padding: 2px 6px; border-radius: 3px; color: var(--text3); background: rgba(255,255,255,.05); }
+.promo-s.in { color: #0b0f1c; background: #3ddc97; }
+.promo-s.ready { color: #0b0f1c; background: #f0c04f; }
+.promo-a { text-align: right; }
+.promo-btn { font: 800 9px 'JetBrains Mono', monospace; letter-spacing: .08em; border-radius: 5px; padding: 5px 10px; cursor: pointer; border: 0; }
+.promo-btn.in { color: #0b0f1c; background: #f0c04f; }
+.promo-btn.out { color: var(--text2); background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+@media (max-width: 640px) { .promo-row { grid-template-columns: 20px minmax(0, 1fr) 74px; row-gap: 4px; } .promo-row.head { display: none; } .promo-s { grid-column: 2; } .promo-a { grid-column: 3; grid-row: 2; } }
 /* GLOW-UP 646 · Bet Early or Late */
 [data-section-id="line-timing"] { --lt-early: #3ddc97; --lt-late: #6aa8ff; }
 .ltm-table { min-width: max-content; }
