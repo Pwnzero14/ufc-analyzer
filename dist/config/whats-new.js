@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '654', date: '2026-10-31', title: '🧪 Rule tester, rebuilt as a console',
+        text: 'The Rule tester has the analyzer\'s HUD look now. You pick the bet with switches (FP, SS, R1 SS, TD, FT, CTRL · ▲ OVER / ▼ UNDER · the model ANY / WITH IT / AGAINST / NO LEAN), and conditions sit in numbered slots with ≥ / ≤ toggles; any change re-runs the test. The result is a readout: a ring with the rule\'s hit rate against the side alone, the EDGE in points, and a verdict against the side, not just against 50%, so a rule that hits 59% when the side alone already hits 59% now says NO EXTRA EDGE instead of BEATS 50%. Each condition shows how many plays it leaves, HOW IT NARROWS lays the steps out with the hit rate after each, the RUNNING RECORD charts the rule card by card against the side, and the plays filter to HITS or MISSES. ★ SAVE keeps a rule on this device for one-tap reloads.',
+        where: '⋯ More › 🧪 Rule tester',
+        open: '#ruleTestBtn',
+    },
+    {
         id: '653', date: '2026-10-31', title: 'Nudges sized by their record (model v78)',
         text: 'The scout reads and anything you promote used to push a lean by fixed amounts (+4/−5 and +3/−4), whether the source was hitting 68% or just 58%. Once a source has 40 graded calls, its push now follows its record: about the same at the 58% bar, up to half again as hard at 65% and better, and fading to nothing as it slides toward 50%, so a source that stops working quiets itself before you take it out. The Promotion Board shows each source\'s push now. Under 40 calls, nothing changes.',
         where: 'Archive › Promotion Board · lean reasons',

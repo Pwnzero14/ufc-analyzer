@@ -28,7 +28,9 @@ export interface RtCond { field: string; op: RtOp; value: number }
 export interface RtRule { stat: string; side: RtSide; conds: RtCond[]; model: 'any' | 'same' | 'against' | 'none'; minConf: number | null }
 export type RtVerdict = 'beats' | 'loses' | 'unclear' | 'few';
 export interface RtPlay { o: RtObs; res: 'hit' | 'miss' | 'push' }
-export interface RtResult { hit: number; miss: number; push: number; cards: number; verdict: RtVerdict; base: { hit: number; miss: number; push: number }; plays: RtPlay[]; byCard: Array<{ event: string; date: string; hit: number; miss: number }> }
+/** 654: the rule against simply betting the side (the number a rule has to beat). */
+export type RtSideVerdict = 'beats' | 'trails' | 'same' | 'few';
+export interface RtResult { hit: number; miss: number; push: number; cards: number; verdict: RtVerdict; side: RtSideVerdict; gap: number; base: { hit: number; miss: number; push: number }; plays: RtPlay[]; byCard: Array<{ event: string; date: string; hit: number; miss: number }> }
 
 /** Settled plays a verdict needs. */
 export const RT_MIN = 15;
@@ -132,6 +134,19 @@ export function rtVerdict(hit: number, miss: number): RtVerdict {
   return p > 0.5 ? 'beats' : 'loses';
 }
 
+/** 654: does the rule beat the side alone? Its plays are a subset of the side's, so
+ *  the gap is read against the side's rate with the rule's sample: 1.5 standard
+ *  errors either way, else "no extra edge". `gap` is in points. */
+export function rtSideVerdict(hit: number, miss: number, base: { hit: number; miss: number }): { side: RtSideVerdict; gap: number } {
+  const n = hit + miss, bn = base.hit + base.miss;
+  if (!n || !bn) return { side: 'few', gap: 0 };
+  const p = hit / n, q = base.hit / bn;
+  const gap = Math.round((p - q) * 1000) / 10;
+  if (n < RT_MIN) return { side: 'few', gap };
+  const se = Math.sqrt(Math.max(q * (1 - q), 0.01) / n);
+  return { side: p - q >= 1.5 * se ? 'beats' : q - p >= 1.5 * se ? 'trails' : 'same', gap };
+}
+
 export function runRule(obs: RtObs[], r: RtRule): RtResult {
   const base = { hit: 0, miss: 0, push: 0 };
   const plays: RtPlay[] = [];
@@ -148,7 +163,26 @@ export function runRule(obs: RtObs[], r: RtRule): RtResult {
   }
   const hit = plays.filter(p => p.res === 'hit').length, miss = plays.filter(p => p.res === 'miss').length;
   plays.sort((a, b) => b.o.date.localeCompare(a.o.date));
-  return { hit, miss, push: plays.length - hit - miss, cards: cards.size, verdict: rtVerdict(hit, miss), base, plays, byCard: [...cards.values()].sort((a, b) => b.date.localeCompare(a.date)) };
+  return { hit, miss, push: plays.length - hit - miss, cards: cards.size, verdict: rtVerdict(hit, miss), ...rtSideVerdict(hit, miss, base), base, plays, byCard: [...cards.values()].sort((a, b) => b.date.localeCompare(a.date)) };
+}
+
+/** 654b: the funnel — how many plays survive each step of the rule (the side alone,
+ *  then each condition in turn, then the model and its confidence) and how often
+ *  the survivors hit, so you see which condition is doing the work. */
+export interface RtStep { key: string; hit: number; miss: number }
+export function ruleFunnel(obs: RtObs[], r: RtRule): RtStep[] {
+  const mine = obs.filter(o => o.stat === r.stat);
+  const tally = (rule: RtRule): { hit: number; miss: number } => {
+    let hit = 0, miss = 0;
+    for (const o of mine) { if (!ruleMatches(o, rule)) continue; const g = grade(o, rule.side); if (g === 'hit') hit++; else if (g === 'miss') miss++; }
+    return { hit, miss };
+  };
+  const base: RtRule = { stat: r.stat, side: r.side, conds: [], model: 'any', minConf: null };
+  const steps: RtStep[] = [{ key: 'side', ...tally(base) }];
+  r.conds.forEach((_, i) => steps.push({ key: `cond${i}`, ...tally({ ...base, conds: r.conds.slice(0, i + 1) }) }));
+  if (r.model !== 'any') steps.push({ key: 'model', ...tally({ ...base, conds: r.conds, model: r.model }) });
+  if (r.minConf != null) steps.push({ key: 'conf', ...tally({ ...base, conds: r.conds, model: r.model, minConf: r.minConf }) });
+  return steps;
 }
 
 export const RT_FIELDS: Array<[string, string]> = [

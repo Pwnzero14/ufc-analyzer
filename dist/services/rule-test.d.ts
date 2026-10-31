@@ -36,12 +36,16 @@ export interface RtPlay {
     o: RtObs;
     res: 'hit' | 'miss' | 'push';
 }
+/** 654: the rule against simply betting the side (the number a rule has to beat). */
+export type RtSideVerdict = 'beats' | 'trails' | 'same' | 'few';
 export interface RtResult {
     hit: number;
     miss: number;
     push: number;
     cards: number;
     verdict: RtVerdict;
+    side: RtSideVerdict;
+    gap: number;
     base: {
         hit: number;
         miss: number;
@@ -61,7 +65,26 @@ export declare const RT_MIN = 15;
 export declare function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string) => string, norm: (n: string) => string): RtObs[];
 export declare function ruleMatches(o: RtObs, r: RtRule): boolean;
 export declare function rtVerdict(hit: number, miss: number): RtVerdict;
+/** 654: does the rule beat the side alone? Its plays are a subset of the side's, so
+ *  the gap is read against the side's rate with the rule's sample: 1.5 standard
+ *  errors either way, else "no extra edge". `gap` is in points. */
+export declare function rtSideVerdict(hit: number, miss: number, base: {
+    hit: number;
+    miss: number;
+}): {
+    side: RtSideVerdict;
+    gap: number;
+};
 export declare function runRule(obs: RtObs[], r: RtRule): RtResult;
+/** 654b: the funnel — how many plays survive each step of the rule (the side alone,
+ *  then each condition in turn, then the model and its confidence) and how often
+ *  the survivors hit, so you see which condition is doing the work. */
+export interface RtStep {
+    key: string;
+    hit: number;
+    miss: number;
+}
+export declare function ruleFunnel(obs: RtObs[], r: RtRule): RtStep[];
 export declare const RT_FIELDS: Array<[string, string]>;
 /** The rule in words, for the result line and the brain. */
 export declare function ruleText(r: RtRule): string;
