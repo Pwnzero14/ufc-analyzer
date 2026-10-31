@@ -907,7 +907,14 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      its projection, and writes its reason into the lean's reasons. The YouTube
 //      analysts' signals stay display only. Bumped so the Archive splits cards scored
 //      with scouting from those without.
-export const MODEL_VERSION = 74;
+//  v75 (2026-10-31) Measured correlations in slip pricing (GLOW-UP 647). Parlay Lab's
+//      copula ρ for a pair of same-fight legs came only from hand-set rules
+//      (calcPairCorrelation's impact × 4). Each pair type (same fighter / opponent /
+//      with FT, stat + side × stat + side) is now measured from the settled archive
+//      (tetrachoric ρ by the cos-π approximation) and, once it has 20+ fights, priced
+//      at (n·measured + 40·rule) / (n + 40). Slip combined %, EV and the ledger's
+//      P(cash) move; single-leg leans, win % and the board are unchanged.
+export const MODEL_VERSION = 75;
 /** GLOW-UP 629: a scout read's pull on a lean's confidence (points). */
 export const SCOUT_AGREE_CONF = 4;
 export const SCOUT_AGAINST_CONF = 5;

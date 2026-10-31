@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '647', date: '2026-10-31', title: 'Parlay Lab measures how legs move together (model v75)',
+    text: 'Parlay Lab already priced same-fight legs as moving together, using hand-set rules for how strongly (say, a fighter\'s SS over and his FP over). It now measures each pair type from your archive: every settled fight\'s lines and results, for the same fighter\'s two props, one prop from each fighter, and any prop with the fight time. Once a pair type has 20 or more fights, the slip is priced on a blend of the measurement and the rule, leaning more on the measurement the more fights it has. A slip that uses one shows 📏 MEASURED (hover for each pair: the measured number, how many fights, what the rule said and what it was priced at). The combined %, EV and the ledgers\' chance to cash use it. Single legs, win % and the board don\'t change.',
+    where: 'Parlay Lab › slip strip 📏',
+    open: '[data-view="parlaylab"]',
+  },
+  {
     id: '646', date: '2026-10-31', title: 'Bet early or late?',
     text: 'A new Archive section compares each line\'s opening number with its closing number on every prop the model leaned on, by book and stat. EARLY means the line kept moving toward the model\'s side after it posted, so taking it when it goes up got the better number. LATE means it moved away, so waiting paid. NO EDGE means moves went both ways. A call needs 8 lines that moved and a gap of 1.5 standard errors. Each cell also shows the average move, and on hover how many legs the timing actually decided (cashed at the open but not the close, and the reverse). It reads the opening lines your archive already keeps, so it has numbers from every past card.',
     where: 'Archive › Bet Early or Late (next to Board CLV)',
