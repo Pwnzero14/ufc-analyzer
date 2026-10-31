@@ -49506,6 +49506,24 @@ html::before {
 .vsm-b { padding: 3px 8px; border-radius: 4px; background: rgba(255,255,255,.035); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .vsm-b b { color: var(--text); margin-right: 4px; }
 .vsm-foot { margin: 8px 4px 0; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text3); }
+/* GLOW-UP 646 · Bet Early or Late */
+[data-section-id="line-timing"] { --lt-early: #3ddc97; --lt-late: #6aa8ff; }
+.ltm-table { min-width: max-content; }
+.ltm-row { display: grid; grid-template-columns: 64px repeat(var(--cols, 4), minmax(84px, 120px)); justify-content: start; align-items: center; column-gap: 10px; padding: 5px 12px; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-variant-numeric: tabular-nums; border-bottom: 1px solid rgba(255,255,255,.04); }
+.ltm-row:last-child { border-bottom: none; }
+.ltm-row.head { font-size: 7.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); background: rgba(255,255,255,.025); }
+.ltm-row.head > span:not(:first-child) { text-align: center; }
+.ltm-row.foot { background: rgba(255,255,255,.02); }
+.ltm-k { color: var(--text); font-weight: 700; letter-spacing: .04em; }
+.ltm-c { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: 6px; row-gap: 1px; padding: 3px 4px; border-radius: 4px; cursor: help; }
+.ltm-c b { font-size: 8px; letter-spacing: .1em; font-weight: 800; color: var(--text3); }
+.ltm-c i { font-style: normal; color: var(--text2); }
+.ltm-c em { grid-column: 1 / -1; font-style: normal; font-size: 8.5px; color: var(--text3); text-align: center; }
+.ltm-c.early { background: rgba(61,220,151,.08); box-shadow: inset 0 0 0 1px rgba(61,220,151,.35); } .ltm-c.early b { color: var(--lt-early); }
+.ltm-c.late { background: rgba(106,168,255,.08); box-shadow: inset 0 0 0 1px rgba(106,168,255,.4); } .ltm-c.late b { color: var(--lt-late); }
+.ltm-c.none b { color: var(--text2); }
+.ltm-tv { display: flex; align-items: center; }
+.ltm-tv .ltm-c { padding: 6px 10px; }
 
 .mau-sum { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text2); margin: 4px 4px 12px; line-height: 1.6; }
 .mau-sum b { font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: var(--text); margin-right: 4px; }

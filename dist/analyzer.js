@@ -26,6 +26,7 @@ import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_W
 import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from './services/weigh-ins.js';
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
 import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './services/fighter-record.js';
+import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
@@ -19937,7 +19938,7 @@ const DATA_SECTION_GROUPS = {
     predictions: 'Forecast', learning: 'Forecast', 'line-accuracy': 'Forecast', 'engine-edges': 'Forecast',
     bankroll: 'My Bets',
     events: 'Results', 'ai-accuracy': 'Results', grading: 'Results',
-    'placed-ledger': 'My Bets', 'parlay-ledger': 'My Bets', 'entry-clv': 'My Bets',
+    'placed-ledger': 'My Bets', 'parlay-ledger': 'My Bets', 'entry-clv': 'My Bets', 'line-timing': 'My Bets',
     // GLOW-UP 570 — these four read your own bets; they sat in an 'Other' group.
     'bet-check': 'My Bets', 'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'vs-model': 'My Bets', 'same-fight-score': 'My Bets',
     'fp-hitrate': 'Hit Rates', 'ss-hitrate': 'Hit Rates', 'td-hitrate': 'Hit Rates',
@@ -19956,7 +19957,7 @@ const DATA_SECTION_LABELS = {
     predictions: 'Predictions', learning: 'Learning', 'line-accuracy': 'vs Lines', 'engine-edges': 'vs DK',
     bankroll: 'Bankroll',
     events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
-    'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV',
+    'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
     'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'same-fight-score': 'Same-Fight',
     'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
     calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias',
@@ -19978,7 +19979,7 @@ const PALETTE_SECTIONS = [
     ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
     ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
     ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
-    ['entry-clv', 'Board CLV', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
+    ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
     ['fp-hitrate', 'FP Hit Rate', 'archive'], ['ss-hitrate', 'SS Hit Rate', 'archive'], ['td-hitrate', 'TD Hit Rate', 'archive'],
     ['bias', 'Platform Bias', 'archive'], ['calibration', 'Calibration Curve (Archive)', 'archive'], ['backtest', 'Backtesting Dashboard', 'archive'],
     ['grading', 'Prop Archive Grading', 'archive'],
@@ -26301,6 +26302,89 @@ async function renderArchivePanel(container) {
     // Every panel below wants one observation per fighter+stat, never one per day survived.
     const aiSnapsFinal = collapseSnapshotsByEvent(aiSnapshots, eventDedupeKey, 'latest');
     const aiSnapsFirst = collapseSnapshotsByEvent(aiSnapshots, eventDedupeKey, 'earliest');
+    // ── GLOW-UP 646 · BET EARLY OR LATE? (services/line-timing.ts) ───────────────
+    // Every archived line the model leaned on, opening number vs closing number,
+    // by book and stat: did it move toward the model's side (bet early) or away?
+    const lineTimingHtml = (() => {
+        const TYPES = { fp: ['Fantasy', 'Fantasy_PP'], ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'] };
+        const nk = (n) => normalizeName(n)?.toLowerCase() || n.toLowerCase();
+        const rows = [];
+        for (const snap of aiSnapsFinal) {
+            const dk = eventDedupeKey(String(snap?.event || ''));
+            if (!dk)
+                continue;
+            const evRows = rowsForEvent(dk);
+            if (!evRows.length)
+                continue;
+            const idx = new Map();
+            for (const r of evRows) {
+                if (!Number.isFinite(Number(r.openLine)) || !Number.isFinite(Number(r.line)))
+                    continue;
+                const k = `${nk(String(r.fighter || ''))}|${String(r.propType)}`;
+                const list = idx.get(k) || [];
+                list.push(r);
+                idx.set(k, list);
+            }
+            if (!idx.size)
+                continue;
+            const ftSeen = new Set();
+            for (const pk of (snap?.picks || [])) {
+                const fighter = String(pk?.fighter || '');
+                if (!fighter)
+                    continue;
+                const per = pk.leans && typeof pk.leans === 'object'
+                    ? Object.entries(pk.leans).map(([st, l]) => [st, l?.lean])
+                    : [[String(pk.source || 'fp'), pk.lean]];
+                for (const [stat, lean] of per) {
+                    if (!TYPES[stat] || (lean !== 'over' && lean !== 'under'))
+                        continue;
+                    for (const t of TYPES[stat]) {
+                        for (const r of idx.get(`${nk(fighter)}|${t}`) || []) {
+                            const book = ltBook(String(r.platform || ''));
+                            if (stat === 'ft') {
+                                const fk = `${[nk(fighter), nk(String(pk.opponent || r.opponent || ''))].sort().join('|')}|${book}`;
+                                if (ftSeen.has(fk))
+                                    continue;
+                                ftSeen.add(fk);
+                            }
+                            const res = Number(r.result);
+                            rows.push({ book, stat, dir: lean, open: Number(r.openLine), close: Number(r.line), result: r.result != null && Number.isFinite(res) ? res : null });
+                        }
+                    }
+                }
+            }
+        }
+        const lt = buildLineTiming(rows);
+        if (!lt.total.n)
+            return { html: '<div class="sbk-empty">No archived lines with an opening number on a card the model leaned on yet.</div>', summary: 'no lines yet', n: 0 };
+        const VERD = {
+            early: ['EARLY', 'The line moved toward the model’s side after it posted more often than away, by more than 1.5 standard errors: take the number when it goes up.'],
+            late: ['LATE', 'The line moved away from the model’s side more often than toward it, by more than 1.5 standard errors: waiting got the better number.'],
+            none: ['NO EDGE', 'Moves both ways, inside 1.5 standard errors: timing hasn’t mattered here yet.'],
+            few: ['—', `Fewer than ${LT_MIN_MOVED} lines moved here, too few to call.`],
+        };
+        const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}`;
+        const cell = (c, label) => {
+            if (!c || !c.n)
+                return '<span class="ltm-c none">·</span>';
+            const avg = c.moved ? c.sum / c.moved : 0;
+            const tip = `${label}: ${c.n} line${c.n === 1 ? '' : 's'} the model leaned on, ${c.moved} moved between open and close (${c.early} toward its side, ${c.late} away). Average move on the ones that moved: ${signed(avg)} toward the model's side. Legs the timing decided: ${c.savedEarly} cashed at the open but not the close, ${c.savedLate} the other way. ${VERD[c.verdict][1]}`;
+            return `<span class="ltm-c ${c.verdict}" title="${tip.replace(/"/g, '&quot;')}"><b>${VERD[c.verdict][0]}</b><i>${c.moved ? signed(avg) : '0.00'}</i><em>${c.early}↑ ${c.late}↓</em></span>`;
+        };
+        const L = (st) => EFFECTIVE_LEAN_STAT_LABEL[st] || st.toUpperCase();
+        const head = `<div class="ltm-row head" style="--cols:${lt.books.length + 1}"><span>stat</span>${lt.books.map(b => `<span>${b}</span>`).join('')}<span>all books</span></div>`;
+        const body = lt.stats.map(st => `<div class="ltm-row" style="--cols:${lt.books.length + 1}"><span class="ltm-k">${L(st)}</span>${lt.books.map(b => cell(lt.cells.get(`${st}|${b}`), `${L(st)} on ${b}`)).join('')}${cell(lt.byStat.get(st), `${L(st)}, every book`)}</div>`).join('');
+        const foot = `<div class="ltm-row foot" style="--cols:${lt.books.length + 1}"><span class="ltm-k">ALL STATS</span>${lt.books.map(b => cell(lt.byBook.get(b), `Every stat on ${b}`)).join('')}${cell(lt.total, 'Everything')}</div>`;
+        const T = lt.total;
+        const tiles = `<div class="vsb-tiles">
+      <div class="vsb-tile" title="Lines with an opening and a closing number on props the model leaned on (each card's newest lean snapshot)."><span>LINES</span><b>${T.n}</b><em>${T.moved} moved</em></div>
+      <div class="vsb-tile" title="Of the lines that moved, how many moved toward the model's side (the open was the better number) vs away (the close was)."><span>TOWARD / AWAY</span><b>${T.early} / ${T.late}</b><em>avg ${signed(T.moved ? T.sum / T.moved : 0)}</em></div>
+      <div class="vsb-tile" title="Legs on the model's side whose result the timing changed: cashed at the open but not at the close, and the reverse."><span>TIMING DECIDED</span><b>${T.savedEarly} / ${T.savedLate}</b><em>early saved / late saved</em></div>
+      <div class="ltm-tv">${cell(T, 'Overall')}</div>
+    </div>`;
+        const key = `<div class="vsm-foot">EARLY: take the line when it posts. LATE: wait for the close. Each cell: the call, the average move toward the model's side on the lines that moved, and how many moved toward ↑ / away ↓. Hover a cell for the legs the timing decided.</div>`;
+        return { n: T.n, summary: `${T.n} lines · ${T.early}↑ ${T.late}↓ · overall ${VERD[T.verdict][0] === '—' ? 'too few to call' : VERD[T.verdict][0]}`, html: tiles + `<div class="vsm-scroll"><div class="vsb-table ltm-table">${head}${body}${foot}</div></div>` + key };
+    })();
     const ssStackBoard = await (async () => {
         try {
             const p = await storageGet([SS_STACK_LOG_KEY]);
@@ -29115,6 +29199,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${cSec('events', '', '', 'Per-Event Results', `${resolvedRows.length} resolved`, eventHtml, 'margin-bottom:12px')}
     ${cSec('ai-accuracy', '', '', 'AI Pick Accuracy by Stat Type', `<span style="font-size:10px;color:var(--text-muted)">lean direction correct (over + under)</span>`, statSummaryHtml, 'margin-bottom:12px')}
     ${cSec('entry-clv', '', '', 'Board CLV (model line → close)', `<span style="font-size:10px;color:var(--text-muted)" title="Measured from the line the BOARD held when each lean was snapshotted, not from the line you entered at — those differ on 62% of placed legs. Your own entry-vs-close is on each row of the Placed Ledger below.">avg Δ from the board's line · positive = the board's number beat the close · <b>not your entries</b></span>`, entryClvHtml, 'margin-bottom:12px')}
+    ${lineTimingHtml.n ? cSec('line-timing', '', '', 'Bet Early or Late', `<span style="font-size:10px;color:var(--text-muted)">${lineTimingHtml.summary} · opening line vs close on the model's side, by book</span>`, lineTimingHtml.html, 'margin-bottom:12px') : ''}
     ${cSec('season-buckets', '', '', 'Season by Bucket', `<span style="font-size:10px;color:var(--text-muted)">${bucketsHtml.n} settled placed legs · stat · side · book · confidence · timing · CLV</span>`, bucketsHtml.html, 'margin-bottom:12px')}
     ${cSec('vs-board', '', '', 'You vs the Board', `<span style="font-size:10px;color:var(--text-muted)">${vsBoardHtml.n} settled cards · your legs against the board's closing shortlist</span>`, vsBoardHtml.html, 'margin-bottom:12px')}
     ${vsModelHtml.n ? cSec('vs-model', '', '', 'You vs the Model', `<span style="font-size:10px;color:var(--text-muted)">${vsModelHtml.summary} · your legs against every model lean</span>`, vsModelHtml.html, 'margin-bottom:12px') : ''}
