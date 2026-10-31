@@ -49507,6 +49507,17 @@ html::before {
 .vsm-b { padding: 3px 8px; border-radius: 4px; background: rgba(255,255,255,.035); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .vsm-b b { color: var(--text); margin-right: 4px; }
 .vsm-foot { margin: 8px 4px 0; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text3); }
+/* GLOW-UP 651 · Rule Miner */
+.mine-h { font: 800 8px 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--text3); margin: 12px 4px 6px; }
+.mine-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px 72px 96px; align-items: center; column-gap: 10px; padding: 7px 12px; font: 10px 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; border-bottom: 1px solid rgba(255,255,255,.04); color: var(--text2); }
+.mine-row:last-child { border-bottom: none; }
+.mine-row.head { font-size: 7.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); background: rgba(255,255,255,.025); padding-block: 5px; }
+.mine-row.in { background: rgba(61,220,151,.04); }
+.mine-row > span:nth-child(n+2):nth-child(-n+4) { text-align: right; }
+.mine-row i { font-style: normal; color: var(--text3); margin-left: 5px; }
+.mine-t { color: var(--text); font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 12px; font-weight: 600; min-width: 0; }
+.mine-w { font-style: normal; font-size: 8.5px; color: var(--text3); }
+@media (max-width: 640px) { .mine-row { grid-template-columns: minmax(0, 1fr) 80px; row-gap: 3px; } .mine-row.head { display: none; } .mine-row > span:nth-child(n+2) { text-align: left; } }
 /* GLOW-UP 649 · Promotion Board */
 .promo-note { font-size: 11.5px; line-height: 1.55; color: var(--text2); margin: 2px 4px 12px; max-width: 78ch; }
 .promo-note b { color: var(--text); }

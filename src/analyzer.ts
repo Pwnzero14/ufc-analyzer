@@ -54,6 +54,9 @@ import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N }
 import type { CorrStat } from './services/pair-corr.js';
 import { buildRuleObs, runRule, ruleText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN } from './services/rule-test.js';
 import type { RtObs, RtRule, RtResult, RtVerdict, RtCond } from './services/rule-test.js';
+import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './services/rule-miner.js';
+import type { MinedRule, MineResult } from './services/rule-miner.js';
+import { ruleMatches } from './services/rule-test.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import {
@@ -19830,7 +19833,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
-  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
+  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
   'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -19844,7 +19847,7 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
   'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion',
+  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
   'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -19860,7 +19863,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
+  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -28662,6 +28665,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}
+    ${cSec('rule-miner', '', '', 'Rule Miner', `<span style="font-size:10px;color:var(--text-muted)">${_mined ? `${_mined.adopted.length} adopted · ${_mined.run.kept.length} held up` : 'not run yet'} · rules found on old cards, kept if they win on new ones</span>`, minerSectionHtml(), 'margin-bottom:12px')}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
     ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
@@ -29340,6 +29344,13 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     void runSettle(e.currentTarget as HTMLButtonElement, '⚡ SETTLE NOW');
   });
 
+  // 651: the rule miner's buttons.
+  container.querySelectorAll<HTMLButtonElement>('[data-miner-run]').forEach(btn => {
+    btn.addEventListener('click', async () => { btn.disabled = true; btn.textContent = 'MINING…'; _rtObs = null; await runRuleMiner(true); showToast(`✓ Rule miner: ${_mined?.run.kept.length ?? 0} held up, ${_mined?.adopted.length ?? 0} adopted`); void renderArchivePanel(container); });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-miner-drop]').forEach(btn => {
+    btn.addEventListener('click', async () => { btn.disabled = true; await dropMinedRule(btn.dataset.minerDrop || ''); showToast('✓ Dropped: it stops logging calls'); void renderArchivePanel(container); });
+  });
   // 649: promote / take out on the Promotion Board.
   container.querySelectorAll<HTMLButtonElement>('[data-promo-id]').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -40839,6 +40850,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
       _confidenceMemoryCache = null;
       void loadFighterRecords(); // 645
       _rtObs = null; // 648: the rule tester rebuilds on its next run
+      setTimeout(() => { void runRuleMiner(); }, 60_000); // 651: a day-old mining reruns with the new results
       const settled = (msg as any).settled ?? 0;
       showToast(`✓ Archive settled: ${settled} result${settled !== 1 ? 's' : ''} updated`);
       // 552f — the open Archive re-checks the rule switch as it renders; anywhere else, check here.
@@ -45783,6 +45795,96 @@ function fighterRecordChipHtml(f: AnalyzerFighter): string {
   const tip = `${lead} Every lean it held on ${who} over ${e.cards} past card${e.cards === 1 ? '' : 's'}${e.last ? ` (latest ${e.last})` : ''}, graded at its own line: ${s.parts}. A stat needs ${FR_MIN_STAT}+ graded leans to be called a blind spot or a strength.${brain?.e.notes?.length ? ` The 📓 brain has ${brain.e.notes.length} note${brain.e.notes.length === 1 ? '' : 's'} naming ${who}.` : ''} Display only: it doesn't change the lean.`;
   return `<div class="bd-chips"><span class="fr-chip fr-${s.tone}" title="${tpEsc(tip)}">🎯 ${tpEsc(s.label)}</span></div>`;
 }
+// ── GLOW-UP 651 · RULE MINER (services/rule-miner.ts) ────────────────────────
+// Once a day (and after a settle), search the archive for FP, SS and TD rules that
+// hold on the newest cards the search never saw. The best survivors are adopted as
+// Challengers (up to MINED_MAX), which log live calls from then on and have to earn
+// a promotion like any other. Adopted rules stay until he drops one.
+const MINED_KEY = 'mined_rules_v1';
+const MINED_MAX = 6;
+const MINED_EVERY_MS = 20 * 3_600_000;
+type MinedAdopted = MinedRule & { adoptedAt: number };
+interface MinedState { v: 1; at: number; run: Omit<MineResult, 'kept'> & { kept: MinedRule[] }; adopted: MinedAdopted[]; dropped: string[] }
+let _mined: MinedState | null = null;
+const mineRate = (r: { hit: number; miss: number }): number => (r.hit + r.miss ? r.hit / (r.hit + r.miss) : 0);
+/** The live call of an adopted rule: the fighter's lines now, judged by the rule. */
+function minedCall(rule: RtRule, f: AnalyzerFighter, opp: AnalyzerFighter | null): ShadowDraft[] {
+  const stat = rule.stat as ShadowStat;
+  if (stat !== 'fp' && stat !== 'ss' && stat !== 'td') return [];
+  const leg = shadowLeanLeg(f, stat);
+  if (!leg) return [];
+  const l = leanForStat(f, stat);
+  const live = shadowSide(l);
+  const lineOf = (x: AnalyzerFighter | null, st: string): number | undefined => { if (!x) return undefined; const v = getSourceActiveLine(x, st as LeanSource); return v != null && Number.isFinite(v) ? v : undefined; };
+  const own: Record<string, number> = {}, oppLines: Record<string, number> = {};
+  for (const st of ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl']) { const a = lineOf(f, st), b = lineOf(opp, st); if (a != null) own[st] = a; if (b != null) oppLines[st] = b; }
+  const open = pickLineVintage(f.name, leg.book as SourcePlatformKey, stat, leg.line, null)?.open ?? null;
+  const o: RtObs = { card: '', event: '', date: '', fighter: f.name, opp: f.opponent || '', stat, line: leg.line, open, result: NaN, own, oppLines, ft: own['ft'] ?? oppLines['ft'] ?? null, model: live, conf: l?.conf ?? null };
+  return ruleMatches(o, rule) ? [{ stat, ...leg, side: rule.side, live, conf: l?.conf ?? null }] : [];
+}
+/** Put the adopted rules into the Challenger list (replacing the last set). */
+function syncMinedChallengers(): void {
+  for (let i = SHADOW_CHALLENGERS.length - 1; i >= 0; i--) if (SHADOW_CHALLENGERS[i].id.startsWith('mined-')) SHADOW_CHALLENGERS.splice(i, 1);
+  for (const m of _mined?.adopted || []) {
+    const n = m.train.hit + m.train.miss, t = m.test.hit + m.test.miss;
+    SHADOW_CHALLENGERS.push({
+      id: m.id, tag: RT_LABEL[m.rule.stat] || m.rule.stat.toUpperCase(), title: `Mined: ${m.text}`,
+      what: `Found by the rule miner: ${m.text}`,
+      built: Math.round(mineRate(m.train) * 100),
+      builtNote: `${m.train.hit} of ${n} on the older cards and ${m.test.hit} of ${t} on the newest ones it never saw (the side alone: ${Math.round(mineRate(m.baseTrain) * 100)}% and ${Math.round(mineRate(m.baseTest) * 100)}%)`,
+      calls: (f, opp) => minedCall(m.rule, f, opp),
+    });
+  }
+}
+async function loadMinedRules(): Promise<void> {
+  let raw: unknown;
+  try { raw = (await storageGet<Record<string, unknown>>([MINED_KEY]))[MINED_KEY]; } catch { return; }
+  _mined = raw && typeof raw === 'object' && (raw as MinedState).v === 1 ? raw as MinedState : null;
+  syncMinedChallengers();
+}
+/** Mine now when the last run is older than a day (or forced), adopt the best new survivors. */
+async function runRuleMiner(force = false): Promise<MinedState | null> {
+  if (fnIsPhone()) return _mined;
+  if (!force && _mined && Date.now() - _mined.at < MINED_EVERY_MS) return _mined;
+  let obs: RtObs[];
+  try { obs = await rtObs(); } catch { return _mined; }
+  const res = mineRules(obs);
+  const adopted = (_mined?.adopted || []).slice();
+  const dropped = _mined?.dropped || [];
+  for (const k of res.kept) {
+    if (adopted.length >= MINED_MAX) break;
+    if (adopted.some(a => a.id === k.id) || dropped.includes(k.id)) continue;
+    adopted.push({ ...k, adoptedAt: Date.now() });
+  }
+  _mined = { v: 1, at: Date.now(), run: res, adopted, dropped };
+  await storageSet({ [MINED_KEY]: _mined });
+  syncMinedChallengers();
+  console.log(`[Rule miner] ${res.cards} cards (${res.testCards} held out): ${res.tried} tried, ${res.found} found on the older cards, ${res.kept.length} held up; ${adopted.length} adopted`);
+  return _mined;
+}
+async function dropMinedRule(id: string): Promise<void> {
+  if (!_mined) return;
+  _mined = { ..._mined, adopted: _mined.adopted.filter(a => a.id !== id), dropped: [...new Set([..._mined.dropped, id])] };
+  await storageSet({ [MINED_KEY]: _mined });
+  syncMinedChallengers();
+}
+function minerSectionHtml(): string {
+  const m = _mined;
+  const phone = fnIsPhone();
+  const rec = (r: { hit: number; miss: number }): string => `${r.hit}–${r.miss} <i>${r.hit + r.miss ? Math.round(mineRate(r) * 100) : 0}%</i>`;
+  const intro = `<div class="promo-note">Once a day the laptop searches every settled card for FP, SS and TD rules (one or two conditions from the 🧪 Rule tester's fields, or the model leaning the other way). A rule has to win on the older cards (<b>${MINE_MIN_TRAIN}+</b> plays, <b>${Math.round(MINE_MIN_RATE * 100)}%+</b>, 6+ points over the side alone) and then again on the newest quarter of the cards, which the search never saw (<b>${MINE_MIN_TEST}+</b> plays, ${Math.round(MINE_MIN_RATE * 100)}%+). The best survivors become Challengers (up to ${MINED_MAX}): they log live calls and earn a promotion like any other.</div>`;
+  if (!m) return `${intro}<p class="tape-none">${phone ? 'The laptop runs the miner.' : 'Not run yet.'}</p>${phone ? '' : '<div class="rt-row rt-go"><button type="button" class="rt-btn" data-miner-run>▶ RUN NOW</button></div>'}`;
+  const r = m.run;
+  const sum = `<div class="vsb-tiles"><div class="vsb-tile" title="Settled cards searched; the newest ${r.testCards} were held out."><span>CARDS</span><b>${r.cards}</b><em>${r.trainCards} searched · ${r.testCards} held out</em></div><div class="vsb-tile" title="Rules tried on the older cards."><span>TRIED</span><b>${r.tried}</b><em>${r.found} won on the older cards</em></div><div class="vsb-tile you" title="Rules that also won on the held-out newest cards."><span>HELD UP</span><b>${r.kept.length}</b><em>${m.adopted.length} adopted as Challengers</em></div></div>`;
+  const row = (x: MinedRule, adopted: boolean): string => `<div class="mine-row${adopted ? ' in' : ''}"><span class="mine-t">${tpEsc(x.text)}</span><span>${rec(x.train)}</span><span>${rec(x.test)}</span><span class="mine-b">${Math.round(mineRate(x.baseTest) * 100)}%</span><span class="promo-a">${adopted && !phone ? `<button type="button" class="promo-btn out" data-miner-drop="${x.id}" title="Stop logging it. It won't be adopted again.">DROP</button>` : adopted ? '' : '<em class="mine-w">waiting for a free slot</em>'}</span></div>`;
+  const head = '<div class="mine-row head"><span>rule</span><span>older cards</span><span>held out</span><span>side alone</span><span></span></div>';
+  const ad = m.adopted.length ? `<div class="mine-h">ADOPTED AS CHALLENGERS</div><div class="promo-list">${head}${m.adopted.map(x => row(x, true)).join('')}</div>` : '<p class="tape-none">Nothing has held up on the held-out cards yet.</p>';
+  const waiting = r.kept.filter(k => !m.adopted.some(a => a.id === k.id) && !m.dropped.includes(k.id));
+  const wt = waiting.length ? `<div class="mine-h">ALSO HELD UP</div><div class="promo-list">${head}${waiting.map(x => row(x, false)).join('')}</div>` : '';
+  const when = new Date(m.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  return `${intro}${sum}${ad}${wt}<div class="vsm-foot">Last run ${when}.${phone ? '' : ' <button type="button" class="rt-btn rt-copy" data-miner-run>▶ RUN NOW</button>'}</div>`;
+}
+
 // ── GLOW-UP 648 · 🧪 RULE TESTER (services/rule-test.ts) ──────────────────────
 // ⋯ More › 🧪 Rule tester. Describe a rule and get its record on every settled
 // card in the archive straight away, next to the side alone. Observations are
@@ -48512,6 +48614,7 @@ function initAnalyzerCore(): void {
   bindTape(); // 630
   bindBrain(); // 641
   bindRuleTester(); // 648
+  void loadMinedRules().then(() => setTimeout(() => { void runRuleMiner(); }, 45_000)); // 651: after the board has loaded
   void loadPromotions(); // 649
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => { if (area === 'local' && PROMO_KEY in changes) void loadPromotions(); });
   void loadWeighIns(); // 643
