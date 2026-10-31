@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '644', date: '2026-10-31', title: 'You vs the Model',
+        text: 'A new section under My Bets puts every placed leg you\'ve settled next to the model\'s own lean on the same fighter and stat, not only the board\'s shortlist. Each leg is WITH the model, AGAINST it (your override) or where it had NO LEAN. On an AGAINST leg only one side can cash, so your hit rate there is the head-to-head: by stat and over/under, it says TRUST YOURSELF or LEAN ON THE MODEL once your record clears 1.5 standard errors from 50%, and NOT CLEAR YET until then. The model\'s record on the same cards sits beside it as a baseline, and the books are split at the bottom.',
+        where: 'My Bets › You vs the Model',
+        open: '[data-view="mybets"]',
+    },
+    {
         id: '643', date: '2026-10-31', title: 'Official weigh-ins from UFC.com',
         text: 'From two days before a card, the laptop reads UFC.com\'s Official Weigh-In Results every 20 minutes. A miss UFC.com marks now goes straight into the model\'s missed-weight adjustment, with how much he missed by, so it no longer waits for a headline to name him: the ⚖ MISS chip on his card says UFC and the pounds over (hover for his weight and the limit), and Best Picks and Bet Check flag him the same way. A fighter UFC.com shows on weight gets a small ⚖ 145.5 ✓, and loses any news miss flag that was wrong. A miss you set by hand still wins.',
         where: 'Fighter cards › lean cell ⚖ · Best Picks ⚖ MISS · Bet Check',
