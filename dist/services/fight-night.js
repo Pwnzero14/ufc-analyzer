@@ -237,6 +237,8 @@ export function buildFightNight(raw, now = Date.now()) {
         slips.push(slip);
         slipLegs.set(slip, ls);
     }
+    // 667: straight bets per leg row (two bets on the same leg share one row).
+    const placedCount = new Map();
     for (const r of onCard(raw['best_picks_placed_v1'], card.key)) {
         if (!r.name)
             continue;
@@ -253,6 +255,7 @@ export function buildFightNight(raw, now = Date.now()) {
             leg.stake = (leg.stake || 0) + stake;
             leg.payout = num(r.payout);
             leg.returned = num(r.returned);
+            placedCount.set(leg, (placedCount.get(leg) || 0) + 1);
         }
     }
     // Bouts in fight order: UFCStats lists the main event first.
@@ -432,7 +435,80 @@ export function buildFightNight(raw, now = Date.now()) {
         near.sort((a, b) => a.by - b.by);
         const dead1 = slips.filter(x => x.state === 'dead' && x.misses === 1);
         const sorted = items.slice().sort((a, b) => b.net - a.net);
+        // 667: what you bet, singles and slips apart, then together; by book, stat, side and fight.
+        const r2 = (v) => Math.round(v * 100) / 100;
+        const sum = () => ({ n: 0, staked: 0, net: 0, open: 0 });
+        const placed = sum(), parlay = { ...sum(), cashed: 0, dead: 0 };
+        const books = new Map();
+        const toBook = (b, label, n, staked, net) => {
+            const name = book(b, label) || 'Other';
+            const e = books.get(name) || { book: name, n: 0, staked: 0, net: 0 };
+            e.n += n;
+            e.staked += staked;
+            if (net != null)
+                e.net += net;
+            books.set(name, e);
+        };
+        for (const l of legs.values()) {
+            if (l.void || l.stake == null || l.stake < 0 || (l.stake === 0 && l.payout == null && l.returned == null))
+                continue;
+            const n = placedCount.get(l) || 1;
+            const net = l.outcome === 'pending' ? null : back(l.stake, l.payout, l.returned, l.outcome === 'hit');
+            placed.n += n;
+            placed.staked += l.stake;
+            if (net == null)
+                placed.open += l.stake;
+            else
+                placed.net += net;
+            toBook(l.book, l.bookLabel, n, l.stake, net);
+        }
+        for (const x of slips) {
+            if (x.state === 'void' || x.stake == null || x.stake < 0 || (x.stake === 0 && x.payout == null && x.returned == null))
+                continue;
+            const settledSlip = x.state === 'cashed' || x.state === 'dead';
+            const net = settledSlip ? back(x.stake, x.payout, x.returned, x.state === 'cashed') : null;
+            parlay.n++;
+            parlay.staked += x.stake;
+            if (x.state === 'cashed')
+                parlay.cashed++;
+            if (x.state === 'dead')
+                parlay.dead++;
+            if (net == null)
+                parlay.open += x.stake;
+            else
+                parlay.net += net;
+            toBook(x.book, x.bookLabel, 1, x.stake, net);
+        }
+        const total = { n: placed.n + parlay.n, staked: placed.staked + parlay.staked, net: placed.net + parlay.net, open: placed.open + parlay.open };
+        for (const o of [placed, parlay, total]) {
+            o.staked = r2(o.staked);
+            o.net = r2(o.net);
+            o.open = r2(o.open);
+        }
+        const stats = new Map();
+        const sides = { over: { hits: 0, misses: 0 }, under: { hits: 0, misses: 0 } };
+        for (const l of all) {
+            if (l.void || (l.outcome !== 'hit' && l.outcome !== 'miss'))
+                continue;
+            const lab = l.stat === 'gtd' ? 'DISTANCE' : STAT_LABEL[l.stat] || outcomeKind(l.stat)?.label || l.label;
+            const e = stats.get(lab) || { label: lab, hits: 0, misses: 0 };
+            e[l.outcome === 'hit' ? 'hits' : 'misses']++;
+            stats.set(lab, e);
+            if (!outcomeKind(l.stat) && l.stat !== 'td_most' && l.line != null)
+                sides[l.dir === 'OVER' ? 'over' : 'under'][l.outcome === 'hit' ? 'hits' : 'misses']++;
+        }
+        const perFight = new Map();
+        for (const it of items)
+            if (it.i < bouts.length)
+                perFight.set(it.i, (perFight.get(it.i) || 0) + it.net);
+        const fightsNet = [...perFight].map(([i, net]) => ({ no: bouts[i].no, f1: bouts[i].f1, f2: bouts[i].f2, net: r2(net) })).sort((a, b) => b.net - a.net);
         recap = {
+            bets: { placed, parlay, total },
+            byStat: [...stats.values()].sort((a, b) => (b.hits + b.misses) - (a.hits + a.misses)),
+            sides,
+            byBook: [...books.values()].filter(e => e.staked > 0 || e.net !== 0).map(e => ({ ...e, staked: r2(e.staked), net: r2(e.net) })).sort((a, b) => b.staked - a.staked),
+            bestFight: fightsNet.length && fightsNet[0].net > 0 ? fightsNet[0] : null,
+            worstFight: fightsNet.length && fightsNet[fightsNet.length - 1].net < 0 ? fightsNet[fightsNet.length - 1] : null,
             hits: all.filter(l => l.outcome === 'hit').length, misses: all.filter(l => l.outcome === 'miss').length,
             net: money.net, staked: money.settled,
             best: sorted.length && sorted[0].net > 0 ? { what: sorted[0].what, net: Math.round(sorted[0].net * 100) / 100 } : null,

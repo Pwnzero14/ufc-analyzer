@@ -1686,11 +1686,16 @@ async function _fetchAndSettleFromUFCStats(opts) {
                             reapplied++;
                         }
                     }
-                    else if (lineOk && hasResult && recentNorm.has(_normEvent(String(row.event || '')))
+                    else if (hasResult && recentNorm.has(_normEvent(String(row.event || '')))
                         && resolvedKeys.has(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || '')))
                         && Math.abs(Number(row.result) - resolvedKeys.get(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || '')))) > 0.005) {
                         // 665: on a recent card (RECENT_MS) a resolved row follows this run's
                         // final read (a stat written from a half-posted page is put right).
+                        // 667: result-only rows too (no line: KD, CTRL, DEC, KO, SUB for fighters
+                        // with no line on them). 665 fixed them in memory but this write skipped
+                        // rows without a line, so the fix never landed and every 30-minute
+                        // re-check logged the same correction again (RE-GRADED showed Santos DEC,
+                        // Erosa KD, Lee CTRL two and three times on Moicano vs. Nolan).
                         row.result = resolvedKeys.get(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || '')));
                         reapplied++;
                     }
@@ -1786,7 +1791,10 @@ async function _fetchAndSettleFromUFCStats(opts) {
         try {
             const prev = (await chrome.storage.local.get(SETTLE_FIXES_KEY))[SETTLE_FIXES_KEY];
             const now = Date.now();
-            await chrome.storage.local.set({ [SETTLE_FIXES_KEY]: { v: 1, at: now, fixes: [...fixes.map(f => ({ ...f, at: now })), ...(Array.isArray(prev?.fixes) ? prev.fixes : [])].slice(0, 120) } });
+            // 667: one entry per fighter and stat; a newer correction replaces the older one.
+            const same = (a, b) => a && a.fighter === b.fighter && a.prop === b.prop;
+            const older = (Array.isArray(prev?.fixes) ? prev.fixes : []).filter((o) => !fixes.some(f => same(o, f)));
+            await chrome.storage.local.set({ [SETTLE_FIXES_KEY]: { v: 1, at: now, fixes: [...fixes.map(f => ({ ...f, at: now })), ...older].slice(0, 120) } });
         }
         catch { /* the log is a convenience */ }
     }
