@@ -155,7 +155,8 @@ export interface FnBetSum {
     n: number;
     staked: number;
     net: number;
-    open: number;
+    open: number; /** 667b: paid back on graded bets (stake included), so won and profit differ. */
+    won?: number;
 }
 export interface FightNightState {
     v: 1;

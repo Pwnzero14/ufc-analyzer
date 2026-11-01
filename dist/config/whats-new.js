@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '667b', date: '2026-11-01', title: 'Fight night recap: WON beside PROFIT',
+        text: 'TOTAL BET\'s Placed, Parlays and Combined boxes now show WON (what your winning bets paid back, stake included) above PROFIT (WON minus every graded stake), so you can see both. Moicano vs. Nolan: won $1,797.24 for a $787.41 profit.',
+        where: '⋯ More › 📺 Fight night › NIGHT RECAP',
+    },
+    {
         id: '667', date: '2026-11-01', title: 'Fight night recap: total bet, and a fuller night in review',
         text: 'NIGHT RECAP now opens with TOTAL BET: what you put on straight bets (Placed Ledger), on slips (Parlay Ledger) and both together, each with its count, what it netted and its ROI (or what is still open). Below the record and best and worst bet it names the BEST FIGHT and the COSTLIEST one, then a few TAKEAWAYS the night\'s numbers back (the stat that carried you, the one that sank, overs against unders, how much of the profit one bet made, how many slips cashed). LEGS BY STAT shows each stat\'s record on a meter with overs and unders under it, and BY BOOK shows bets, staked and net per book. Also fixed: RE-GRADED listed the same correction two and three times (Santos DEC win, Erosa KD, Lee CTRL). Those were rows with no line on them; the settle corrected them but never saved the fix, so it found them again every 30 minutes. They save now, and each correction shows once.',
         where: '⋯ More › 📺 Fight night (once every fight has a result)',
