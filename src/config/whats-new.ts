@@ -22,6 +22,12 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     open: '[data-view="mybets"]',
   },
   {
+    id: '665', date: '2026-10-31', title: 'Live grading fix: no more grading a fight before UFCStats finishes posting it',
+    text: 'On Moicano vs. Nolan, F8 (Lebosnoyani vs. Hasanov) graded against zeros: both fighters\' SS read 0 (overs missed, unders hit), Lebosnoyani\'s KO win read 0 and so did his FP. UFCStats flags a fight as finished on the event page a minute or two before the fight\'s own page has its result and stats, and the grading read the page in that gap; once a stat was written it was never re-read. Now a fight is graded only when its page is final (both results, the method and real stats), so it may land a couple of minutes later, but right. On the card just fought (60 hours), every finished fight is re-read against its final page every 30 minutes and any wrong number is put right, slips included; those corrections show in 📺 Fight night as RE-GRADED. Straight bets in the Placed Ledger graded in the last 48 hours follow the correction too.',
+    where: '⋯ More › 📺 Fight night (RE-GRADED) · My Bets › Placed Ledger',
+    open: '#fightNightBtn',
+  },
+  {
     id: '663', date: '2026-10-31', title: 'Age, reach and height',
     text: 'The analyzer now reads each fighter\'s date of birth, height, reach and listed weight from his UFCStats page (nothing read them before). His age sits on the record line under his name (amber from 35); hover it for his height, reach and weight and how they compare with tonight\'s opponent. The 🧪 Rule tester gets six new fields: his age, the opponent\'s age, the age gap, the reach gap, the height gap and his weight class, each as of the card being tested, so you can check a rule like "SS overs on fighters 35 and up" or "the longer reach goes over" on every settled card. The Rule Miner searches them too. Fighters cached before today fill in over the next few hours (the laptop reads their pages again in small batches, never on card day). Display and testing only: nothing changes a lean.',
     where: 'The board (record line under each name) · ⋯ More › 🧪 Rule tester (Him / His opponent / Matchup) · Archive › Rule Miner',

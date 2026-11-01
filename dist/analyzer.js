@@ -24783,6 +24783,16 @@ async function renderArchivePanel(container) {
                     const haveFresh = now.outcome !== 'pending' && now.actual != null;
                     const moved = haveFresh
                         && (now.outcome !== rec.outcome || !Number.isFinite(stored) || Math.abs(now.actual - stored) > 0.05);
+                    // ── GLOW-UP 665 · a leg graded in the last 48 hours follows the archive ──
+                    // The freeze (174/361) protects history from later archive edits. A leg
+                    // graded tonight from a half-posted fight page (every stat 0) is not
+                    // history, it's a mistake the settle has since corrected, so for 48 hours
+                    // after it first graded the stored verdict follows the archive.
+                    // Stat legs only: an outcome bet's grade can be set by hand, and a hand grade stands.
+                    if (moved && !outcomeKind(rec.source) && Number(rec.resolvedAt) > 0 && Date.now() - Number(rec.resolvedAt) < 48 * 3600000) {
+                        updates.push({ evKey, legKey, outcome: now.outcome, actual: now.actual, refreeze: true });
+                        return { rec, legKey, outcome: now.outcome, actual: now.actual, drift: null };
+                    }
                     return {
                         rec,
                         legKey,
@@ -25644,9 +25654,10 @@ async function renderArchivePanel(container) {
                 const now = Date.now();
                 for (const u of placedLedgerData.updates) {
                     const ev = all[u.evKey];
-                    if (!ev || !ev[u.legKey] || ev[u.legKey].outcome)
+                    if (!ev || !ev[u.legKey] || (ev[u.legKey].outcome && !u.refreeze))
                         continue;
-                    ev[u.legKey] = { ...ev[u.legKey], outcome: u.outcome, actual: u.actual, resolvedAt: now };
+                    // 665: a re-grade keeps the first grade's time, so the 48-hour window doesn't slide.
+                    ev[u.legKey] = { ...ev[u.legKey], outcome: u.outcome, actual: u.actual, resolvedAt: u.refreeze ? (Number(ev[u.legKey].resolvedAt) || now) : now };
                     changed = true;
                 }
                 if (changed)
@@ -49483,8 +49494,12 @@ const _fnHedgeOdds = new Map();
 const fnIsPhone = () => document.documentElement.classList.contains('is-phone-web');
 const fnPhone = () => window.__ufcPhone;
 /** Build from storage; on the phone, the laptop's live summary wins when it is newer. */
+// 665: rows the settle corrected from the final fight pages (background settle_fixes_v1).
+let _fnFixes = [];
 async function loadFightNight() {
-    const raw = await storageGet(FIGHT_NIGHT_KEYS);
+    const raw = await storageGet([...FIGHT_NIGHT_KEYS, 'settle_fixes_v1']);
+    const fx = raw['settle_fixes_v1'];
+    _fnFixes = Array.isArray(fx?.fixes) ? fx.fixes.filter(f => f && Date.now() - Number(f.at) < 14 * 3600000) : [];
     let st = buildFightNight(raw);
     _fnFromPhoneFeed = false;
     const phone = fnIsPhone() ? fnPhone() : undefined;
@@ -49812,6 +49827,18 @@ function fnLastHtml(st) {
       ${chips.length || slipBits ? `<div class="fn-last-body">${chips.join('')}${slipBits}</div>` : ''}
     </div>`;
 }
+/** 665: what the settle corrected once UFCStats finished posting a fight. */
+function fnFixesHtml() {
+    if (!_fnFixes.length)
+        return '';
+    const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const LABEL = { SS: 'SS', SS_R1: 'R1 SS', TD: 'TD', KD: 'KD', KO: 'KO win', SUB: 'SUB win', DEC: 'DEC win', Fantasy: 'FP', Fantasy_PP: 'PP FP', FightTime: 'FT', ctrl: 'CTRL', ss_body: 'body SS', ss_leg: 'leg SS' };
+    const shown = _fnFixes.filter(f => LABEL[f.prop] && f.prop !== 'Fantasy_PP' && f.prop !== 'ss_body' && f.prop !== 'ss_leg');
+    if (!shown.length)
+        return '';
+    const chips = shown.slice(0, 12).map(f => `<span class="fn-lr fix">✎ ${esc(surnameOf(f.fighter))} <i>${LABEL[f.prop]} ${fmtMoney(f.from)} → ${fmtMoney(f.to)}</i></span>`).join('');
+    return `<div class="fn-last fn-fixes"><div class="fn-last-head"><u class="fn-st done">RE-GRADED</u><b>from the final fight pages</b></div><div class="fn-last-body">${chips}${shown.length > 12 ? `<span class="fn-lr fix">+${shown.length - 12} more</span>` : ''}</div><div class="fn-fix-note">A fight page was read before UFCStats finished posting it. The grades and slips above use the corrected numbers.</div></div>`;
+}
 /** 658: the footer, about the grading: how recently it checked and what it does. */
 function fnFootText(st, phase) {
     const now = Date.now();
@@ -49922,6 +49949,7 @@ function paintFightNight() {
     </div>
     ${fnUpNextHtml(st, phase, shift)}
     ${phase === 'on' ? fnLastHtml(st) : ''}
+    ${fnFixesHtml()}
     ${fnTimelineHtml(st)}
     ${during ? fightsHtml + slipsHtml : slipsHtml + fightsHtml}
     ${st.off.length ? `<div class="fn-sect"><span>NOT ON THE CARD</span><i>bout fell off or a name didn't match</i></div><div class="fn-legs fn-off">${st.off.map(fnLegHtml).join('')}</div>` : ''}`;
