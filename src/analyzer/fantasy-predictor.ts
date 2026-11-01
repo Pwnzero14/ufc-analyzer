@@ -86,7 +86,7 @@ export function linePace(d: LenDist, r: FighterRates, lines: FpxLines, tune: Fpx
  *  win/loss output ratios; `fin`: each side's share of wins that end early
  *  (his, then his opponent's), which decides who the finishes belong to;
  *  `revPerMin`: his reversal pace. */
-export type FpxTune = { winPace?: { ss: number; td: number; ctrl: number }; fin?: [number, number] | null; revPerMin?: number; cvMul?: number; finBoost?: number; histW?: { ss: number; td: number; ctrl: number }; ctrlMatch?: number; ctrlCapSec?: number | null; ctrlCapShare?: number | null; burstLast?: boolean; decHist?: FpxEndHist | null; decHistK?: number; decHistTd?: boolean; decHistCtrl?: boolean; decHistLoss?: boolean; decLine?: { own: HistFight[] | null | undefined; opp: HistFight[] | null | undefined; now?: number } | null; decLineK?: number; decMidK?: number };
+export type FpxTune = { ns?: FpxNs | null; winPace?: { ss: number; td: number; ctrl: number }; fin?: [number, number] | null; revPerMin?: number; cvMul?: number; finBoost?: number; histW?: { ss: number; td: number; ctrl: number }; ctrlMatch?: number; ctrlCapSec?: number | null; ctrlCapShare?: number | null; burstLast?: boolean; decHist?: FpxEndHist | null; decHistK?: number; decHistTd?: boolean; decHistCtrl?: boolean; decHistLoss?: boolean; decLine?: { own: HistFight[] | null | undefined; opp: HistFight[] | null | undefined; now?: number } | null; decLineK?: number; decMidK?: number };
 
 /** Expected stats for one ending at fight minute `t`. A KO/TKO win carries a
  *  knockdown half the time and the finishing submission is an attempt, the
@@ -111,16 +111,56 @@ export function scenarioStats(pace: FpxPace, t: number, won: boolean, method: 'K
   const pull = (model: number, rate: number): number => (h && h.n > 0 ? (model * K + rate * t * h.n) / (K + h.n) : model);
   const ss = pull(pace.ss * t * fS * fb, h?.ss ?? 0);
   const ssK = pace.ss * t * fS * fb > 0 ? ss / (pace.ss * t * fS * fb) : 1;
+  const ctrlSec = Math.min((tune.decHistCtrl ?? FPX_DEC_HIST_CTRL) ? pull(pace.ctrlSec * t * fC * fb, (h?.ctrl ?? 0)) : pace.ctrlSec * t * fC * fb, cap);
   return {
     ss,
-    nonSig: pace.nonSig * t * fS * fb * ssK,
+    // 666: his non-significant strikes (each 0.2 on UD / Pick6 / Betr) from his own
+    // fights: so many per SS plus so many per minute of control, where ground and
+    // pound and clinch work pile them up (nonSigFit). Without his history, the
+    // old per-minute pace at the SS line's scale.
+    nonSig: tune.ns ? ss * tune.ns.a + (ctrlSec / 60) * tune.ns.b : pace.nonSig * t * fS * fb * ssK,
     td: (tune.decHistTd ?? FPX_DEC_HIST_TD) ? pull(pace.td * t * fT * fb, h?.td ?? 0) : pace.td * t * fT * fb,
-    ctrlSec: Math.min((tune.decHistCtrl ?? FPX_DEC_HIST_CTRL) ? pull(pace.ctrlSec * t * fC * fb, (h?.ctrl ?? 0)) : pace.ctrlSec * t * fC * fb, cap),
+    ctrlSec,
     kd: pace.kd * t + (won && method === 'KO/TKO' ? 0.5 : 0),
     sub: pace.sub * t + (won && method === 'SUB' ? 1 : 0),
     rev: (tune.revPerMin ?? 0) * t,
     ctrlMax: Number.isFinite(cap) ? cap : undefined,
   };
+}
+
+// ── GLOW-UP 666 · his non-significant strikes ─────────────────────────────
+// Underdog, Pick6 and Betr pay 0.2 for every strike landed and 0.2 more when it's
+// significant, so the strikes that AREN'T significant count too. Most of them come
+// from control (ground and pound, clinch work), so they're fitted per fighter as
+// so many per SS (a) plus so many per minute of control (b), least squares over
+// his UFC fights (UFCStats' Total minus Sig.), shrunk toward his plain
+// non-sig-per-SS ratio (b = 0) by FPX_NS_K fights, so a thin record leans on the
+// ratio. Null with fewer than two usable fights.
+export type FpxNs = { a: number; b: number; n: number };
+export const FPX_NS_K = 6;
+export function nonSigFit(hist: Array<{ sigStr?: number | null; totStr?: number | null; ctrlSecs?: number | null }> | null | undefined, k = FPX_NS_K): FpxNs | null {
+  const rows = (hist || [])
+    .map(h => ({ ss: Number(h.sigStr), tot: Number(h.totStr), c: Number(h.ctrlSecs) / 60 }))
+    .filter(r => Number.isFinite(r.ss) && Number.isFinite(r.tot) && Number.isFinite(r.c) && r.ss >= 0 && r.tot >= r.ss && r.c >= 0);
+  if (rows.length < 2) return null;
+  let sSs = 0, sCc = 0, sSc = 0, sYs = 0, sYc = 0, sY = 0, sS = 0;
+  for (const r of rows) {
+    const y = r.tot - r.ss;
+    sSs += r.ss * r.ss; sCc += r.c * r.c; sSc += r.ss * r.c; sYs += y * r.ss; sYc += y * r.c; sY += y; sS += r.ss;
+  }
+  if (!(sS > 0)) return null;
+  const ratio = sY / sS;
+  let a = ratio, b = 0;
+  const det = sSs * sCc - sSc * sSc;
+  if (det > 1e-9 && sCc > 1e-9) {
+    a = (sYs * sCc - sYc * sSc) / det;
+    b = (sYc * sSs - sYs * sSc) / det;
+    if (a < 0) { a = 0; b = sYc / sCc; }
+    if (b < 0) { b = 0; a = sYs / sSs; }
+  }
+  const w = rows.length / (rows.length + k);
+  const cl = (v: number, hi: number): number => Math.max(0, Math.min(hi, v));
+  return { a: cl(w * a + (1 - w) * ratio, 3), b: cl(w * b, 8), n: rows.length };
 }
 
 /** Fantasy points for one ending, UD/Pick6/Betr scoring and PrizePicks'. The

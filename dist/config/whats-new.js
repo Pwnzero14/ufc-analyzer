@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '666', date: '2026-10-31', title: 'Fantasy predictor: strikes get their own box',
+        text: 'Underdog, Pick6 and Betr pay 0.2 for every strike landed and 0.2 more for each significant one, so the strikes that aren\'t significant count too. The predictor already scored them, but out of sight: in WHAT IF they rode along with SS at a fixed ratio. Now WHAT IF has its own STR box (all strikes landed, SS included) and a REV box (reversals, 5 each), and under the UD·P6 number it shows the sum term by term: 0.2 × STR + 0.2 × SS + 0.03 × control seconds + 5 × TD + 5 × REV + 10 × KD + the win bonus. STR starts at his own estimate and follows SS and CTRL until you type your own. The estimate (and every ending in the predictor) now comes from his own fights: so many non-significant strikes per SS plus so many per minute of control, since ground and pound and clinch work pile them up. PrizePicks keeps its own scoring (significant strikes only, no control).',
+        where: 'A fighter\'s DETAILS › Fantasy line predictor › WHAT IF',
+    },
+    {
         id: '665', date: '2026-10-31', title: 'Live grading fix: no more grading a fight before UFCStats finishes posting it',
         text: 'On Moicano vs. Nolan, F8 (Lebosnoyani vs. Hasanov) graded against zeros: both fighters\' SS read 0 (overs missed, unders hit), Lebosnoyani\'s KO win read 0 and so did his FP. UFCStats flags a fight as finished on the event page a minute or two before the fight\'s own page has its result and stats, and the grading read the page in that gap; once a stat was written it was never re-read. Now a fight is graded only when its page is final (both results, the method and real stats), so it may land a couple of minutes later, but right. On the card just fought (60 hours), every finished fight is re-read against its final page every 30 minutes and any wrong number is put right, slips included; those corrections show in 📺 Fight night as RE-GRADED. Straight bets in the Placed Ledger graded in the last 48 hours follow the correction too.',
         where: '⋯ More › 📺 Fight night (RE-GRADED) · My Bets › Placed Ledger',
