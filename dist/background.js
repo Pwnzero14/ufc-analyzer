@@ -1817,6 +1817,34 @@ const SETTLE_STUCK_KEY = 'settle_stuck_v1';
 // 665: when each recent card was last re-checked, and the rows those re-checks corrected.
 const SETTLE_RECHECK_KEY = 'settle_recheck_v1';
 const SETTLE_FIXES_KEY = 'settle_fixes_v1';
+// ── GLOW-UP 667c · the re-check keeps running after the live window ─────
+// 665's 30-minute re-check of a recent card only ran inside a settle, and after
+// the live alarm stops (28 hours from the card's date) nothing settles a card with
+// nothing unresolved. Corrections that 667 now saves (Reese vs. Gall and Santos
+// vs. Santos read as no contests, so a $50 KO + R1 bet sat open) waited for a hand
+// SETTLE. Now a card in its 60-hour window gets a settle when the extension loads
+// or updates and on the hourly card-week tick, once its re-check is 30 minutes old.
+async function recheckRecentCard(why) {
+    try {
+        const raw = await chrome.storage.local.get(['upcoming_ufc_card', 'last_completed_ufc_card', SETTLE_RECHECK_KEY]);
+        const now = Date.now();
+        const recent = [raw['upcoming_ufc_card'], raw['last_completed_ufc_card']].some((c) => {
+            const t = c?.date ? parseEventDateMs(String(c.date)) : NaN;
+            return Number.isFinite(t) && t <= now && now - t < 60 * 3600000;
+        });
+        if (!recent)
+            return;
+        const last = Math.max(0, ...Object.values((raw[SETTLE_RECHECK_KEY] || {})).map(Number).filter(Number.isFinite));
+        if (now - last < 30 * 60000)
+            return;
+        console.log(`[UFC Settle] re-checking the recent card (${why})`);
+        await runSettle();
+        void pushFightNight();
+    }
+    catch (e) {
+        console.warn('[UFC Settle] recent-card re-check failed:', e);
+    }
+}
 function stuckRowId(r) {
     return [r.fighter, r.event, r.propType, r.platform, r.line, r.date].map(v => String(v ?? '')).join('|');
 }
@@ -6296,6 +6324,7 @@ async function runSettle() {
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === CARD_WEEK_AUTO_ALARM) {
         cardWeekAutoCheck('auto').catch(e => console.warn('[Card week] autopilot check failed:', e));
+        void recheckRecentCard('hourly'); // 667c
         roundSpreadScorecards().catch(e => console.warn('[Scorecards] check failed:', e));
         return;
     }
@@ -7626,9 +7655,10 @@ async function recordLoadedUpdateStamp() {
 // 600: keep each card's Total Rounds odds (DK and BetOnline) as they're fetched; a
 // fresh start or reload folds in what's already stored (UFC 333's on the first run).
 watchRoundTotals();
-chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void roundSpreadScorecards().catch(() => { }); void syncRoundTotalsArchive(); });
+chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void recheckRecentCard('startup'); void roundSpreadScorecards().catch(() => { }); void syncRoundTotalsArchive(); });
 chrome.runtime.onInstalled.addListener(() => {
     void roundSpreadScorecards().catch(() => { });
+    void recheckRecentCard('update'); // 667c
     void syncRoundTotalsArchive();
     void (async () => {
         await recordLoadedUpdateStamp();
