@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '666', date: '2026-10-31', title: 'Fantasy predictor: strikes get their own box',
+    text: 'Underdog, Pick6 and Betr pay 0.2 for every strike landed and 0.2 more for each significant one, so the strikes that aren\'t significant count too. The predictor already scored them, but out of sight: in WHAT IF they rode along with SS at a fixed ratio. Now WHAT IF has its own STR box (all strikes landed, SS included) and a REV box (reversals, 5 each), and under the UD·P6 number it shows the sum term by term: 0.2 × STR + 0.2 × SS + 0.03 × control seconds + 5 × TD + 5 × REV + 10 × KD + the win bonus. STR starts at his own estimate and follows SS and CTRL until you type your own. The estimate (and every ending in the predictor) now comes from his own fights: so many non-significant strikes per SS plus so many per minute of control, since ground and pound and clinch work pile them up. PrizePicks keeps its own scoring (significant strikes only, no control).',
+    where: 'A fighter\'s DETAILS › Fantasy line predictor › WHAT IF',
+  },
+  {
     id: '664', date: '2026-10-31', title: 'Why I took it: tag your bets, see which reasons win',
     text: 'Every bet can now say why you took it: MODEL, BREAKDOWN, SCOUT, LINE VALUE, FADE, GUT or HEDGE (pick more than one if it fits). Tap ＋ WHY beside a leg in the Placed Ledger or on a slip in the Parlay Ledger, or use the new WHY chips in ＋ Add bet. A slip\'s tags count for each of its legs. A new My Bets section, Why I Took It, grades each reason once its bets settle: how often its legs hit against your own overall hit rate (not 50%), with a verdict once a reason has 12 settled legs, plus what the bets carrying it made. To keep it honest, only tags set while a bet is still open count. A tag added after the result is shown with a * and kept out of the record, so tag before the fight. Works on the phone too; a tag set there reaches the laptop on its next sync.',
     where: 'My Bets › Placed Ledger and Parlay Ledger (＋ WHY) · ＋ Add bet · My Bets › Why I Took It',

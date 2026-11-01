@@ -118,6 +118,7 @@ export declare function linePace(d: LenDist, r: FighterRates, lines: FpxLines, t
  *  (his, then his opponent's), which decides who the finishes belong to;
  *  `revPerMin`: his reversal pace. */
 export type FpxTune = {
+    ns?: FpxNs | null;
     winPace?: {
         ss: number;
         td: number;
@@ -153,6 +154,17 @@ export type FpxTune = {
  *  knockdown half the time and the finishing submission is an attempt, the
  *  same rules the engine's FP simulation plays. */
 export declare function scenarioStats(pace: FpxPace, t: number, won: boolean, method: 'KO/TKO' | 'SUB' | 'DEC', pWin: number, tune?: FpxTune, round?: number): FpxStats;
+export type FpxNs = {
+    a: number;
+    b: number;
+    n: number;
+};
+export declare const FPX_NS_K = 6;
+export declare function nonSigFit(hist: Array<{
+    sigStr?: number | null;
+    totStr?: number | null;
+    ctrlSecs?: number | null;
+}> | null | undefined, k?: number): FpxNs | null;
 /** Fantasy points for one ending, UD/Pick6/Betr scoring and PrizePicks'. The
  *  60-second R1 finish bonus is left out here (see pQuickR1). */
 export declare function scenarioFp(s: FpxStats, won: boolean, method: string, round: number, t: number): {
