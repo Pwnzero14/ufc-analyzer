@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '667c', date: '2026-11-01', title: 'Corrections land without pressing Settle',
+    text: 'For 60 hours after a card, the laptop re-reads its finished fight pages every 30 minutes and saves any fix. That only happened inside a settle, though, and once the live window closed (28 hours) nothing ran a settle on a fully graded card, so corrections waited for you to press ⚡ Settle from UFCStats. Now the re-check also runs when the extension loads or updates and on the hourly tick. On Moicano vs. Nolan this puts right Reese vs. Gall and Santos vs. Santos, which read as no contests, so the Zach Reese KO + R1 bet grades (a loss: Reese won on the cards).',
+    where: '⋯ More › 📺 Fight night · My Bets › Placed Ledger',
+  },
+  {
     id: '667b', date: '2026-11-01', title: 'Fight night recap: WON beside PROFIT',
     text: 'TOTAL BET\'s Placed, Parlays and Combined boxes now show WON (what your winning bets paid back, stake included) above PROFIT (WON minus every graded stake), so you can see both. Moicano vs. Nolan: won $1,797.24 for a $787.41 profit.',
     where: '⋯ More › 📺 Fight night › NIGHT RECAP',
