@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '664', date: '2026-10-31', title: 'Why I took it: tag your bets, see which reasons win',
+        text: 'Every bet can now say why you took it: MODEL, BREAKDOWN, SCOUT, LINE VALUE, FADE, GUT or HEDGE (pick more than one if it fits). Tap ＋ WHY beside a leg in the Placed Ledger or on a slip in the Parlay Ledger, or use the new WHY chips in ＋ Add bet. A slip\'s tags count for each of its legs. A new My Bets section, Why I Took It, grades each reason once its bets settle: how often its legs hit against your own overall hit rate (not 50%), with a verdict once a reason has 12 settled legs, plus what the bets carrying it made. To keep it honest, only tags set while a bet is still open count. A tag added after the result is shown with a * and kept out of the record, so tag before the fight. Works on the phone too; a tag set there reaches the laptop on its next sync.',
+        where: 'My Bets › Placed Ledger and Parlay Ledger (＋ WHY) · ＋ Add bet · My Bets › Why I Took It',
+        open: '[data-view="mybets"]',
+    },
+    {
         id: '663', date: '2026-10-31', title: 'Age, reach and height',
         text: 'The analyzer now reads each fighter\'s date of birth, height, reach and listed weight from his UFCStats page (nothing read them before). His age sits on the record line under his name (amber from 35); hover it for his height, reach and weight and how they compare with tonight\'s opponent. The 🧪 Rule tester gets six new fields: his age, the opponent\'s age, the age gap, the reach gap, the height gap and his weight class, each as of the card being tested, so you can check a rule like "SS overs on fighters 35 and up" or "the longer reach goes over" on every settled card. The Rule Miner searches them too. Fighters cached before today fill in over the next few hours (the laptop reads their pages again in small batches, never on card day). Display and testing only: nothing changes a lean.',
         where: 'The board (record line under each name) · ⋯ More › 🧪 Rule tester (Him / His opponent / Matchup) · Archive › Rule Miner',
