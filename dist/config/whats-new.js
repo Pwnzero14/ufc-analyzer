@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '667', date: '2026-11-01', title: 'Fight night recap: total bet, and a fuller night in review',
+        text: 'NIGHT RECAP now opens with TOTAL BET: what you put on straight bets (Placed Ledger), on slips (Parlay Ledger) and both together, each with its count, what it netted and its ROI (or what is still open). Below the record and best and worst bet it names the BEST FIGHT and the COSTLIEST one, then a few TAKEAWAYS the night\'s numbers back (the stat that carried you, the one that sank, overs against unders, how much of the profit one bet made, how many slips cashed). LEGS BY STAT shows each stat\'s record on a meter with overs and unders under it, and BY BOOK shows bets, staked and net per book. Also fixed: RE-GRADED listed the same correction two and three times (Santos DEC win, Erosa KD, Lee CTRL). Those were rows with no line on them; the settle corrected them but never saved the fix, so it found them again every 30 minutes. They save now, and each correction shows once.',
+        where: '⋯ More › 📺 Fight night (once every fight has a result)',
+    },
+    {
         id: '666', date: '2026-10-31', title: 'Fantasy predictor: strikes get their own box',
         text: 'Underdog, Pick6 and Betr pay 0.2 for every strike landed and 0.2 more for each significant one, so the strikes that aren\'t significant count too. The predictor already scored them, but out of sight: in WHAT IF they rode along with SS at a fixed ratio. Now WHAT IF has its own STR box (all strikes landed, SS included) and a REV box (reversals, 5 each), and under the UD·P6 number it shows the sum term by term: 0.2 × STR + 0.2 × SS + 0.03 × control seconds + 5 × TD + 5 × REV + 10 × KD + the win bonus. STR starts at his own estimate and follows SS and CTRL until you type your own. The estimate (and every ending in the predictor) now comes from his own fights: so many non-significant strikes per SS plus so many per minute of control, since ground and pound and clinch work pile them up. PrizePicks keeps its own scoring (significant strikes only, no control).',
         where: 'A fighter\'s DETAILS › Fantasy line predictor › WHAT IF',

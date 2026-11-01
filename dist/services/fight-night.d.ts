@@ -102,6 +102,60 @@ export interface FnRecap {
     /** Busted slips that lost only one leg, and what they would have paid. */
     oneAway: number;
     oneAwayPay: number;
+    /** 667: what you bet, straight bets (Placed Ledger) and slips (Parlay Ledger) apart,
+     *  then together. staked counts open bets too; net only graded ones. Optional: a
+     *  phone feed from a laptop before 667 has none of these. */
+    bets?: {
+        placed: FnBetSum;
+        parlay: FnBetSum & {
+            cashed: number;
+            dead: number;
+        };
+        total: FnBetSum;
+    };
+    /** 667: legs by stat and by side, hit / miss (graded legs, no voids). */
+    byStat?: Array<{
+        label: string;
+        hits: number;
+        misses: number;
+    }>;
+    sides?: {
+        over: {
+            hits: number;
+            misses: number;
+        };
+        under: {
+            hits: number;
+            misses: number;
+        };
+    };
+    /** 667: money by book. */
+    byBook?: Array<{
+        book: string;
+        n: number;
+        staked: number;
+        net: number;
+    }>;
+    /** 667: the fight that made you the most and the one that cost the most. */
+    bestFight?: {
+        no: number;
+        f1: string;
+        f2: string;
+        net: number;
+    } | null;
+    worstFight?: {
+        no: number;
+        f1: string;
+        f2: string;
+        net: number;
+    } | null;
+}
+/** 667: one kind of bet's totals. */
+export interface FnBetSum {
+    n: number;
+    staked: number;
+    net: number;
+    open: number;
 }
 export interface FightNightState {
     v: 1;

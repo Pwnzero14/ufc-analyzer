@@ -47252,7 +47252,16 @@ let _fnFixes: Array<{ fighter: string; prop: string; from: number; to: number; a
 async function loadFightNight(): Promise<FightNightState | null> {
   const raw = await storageGet<Record<string, unknown>>([...FIGHT_NIGHT_KEYS, 'settle_fixes_v1']);
   const fx = raw['settle_fixes_v1'] as { fixes?: unknown } | undefined;
-  _fnFixes = Array.isArray(fx?.fixes) ? (fx!.fixes as typeof _fnFixes).filter(f => f && Date.now() - Number(f.at) < 14 * 3_600_000) : [];
+  const recentFixes = Array.isArray(fx?.fixes) ? (fx!.fixes as typeof _fnFixes).filter(f => f && Date.now() - Number(f.at) < 14 * 3_600_000) : [];
+  // 667: one chip per fighter and stat (newest first), from the first wrong number to the
+  // last read. Before 667 a correction that never saved was logged on every re-check.
+  const byKey = new Map<string, (typeof _fnFixes)[number]>();
+  for (const f of recentFixes) {
+    const k = `${f.fighter}|${f.prop}`, seen = byKey.get(k);
+    if (!seen) byKey.set(k, { ...f });
+    else seen.from = f.from;
+  }
+  _fnFixes = [...byKey.values()].filter(f => Math.abs(Number(f.from) - Number(f.to)) > 1e-6);
   let st = buildFightNight(raw);
   _fnFromPhoneFeed = false;
   const phone = fnIsPhone() ? fnPhone() : undefined;
@@ -47473,18 +47482,78 @@ function fnTimelineHtml(st: FightNightState): string {
     </div>`;
 }
 
-/** 580f: the night in one place once every fight has a result. */
+/** 580f: the night in one place once every fight has a result.
+ *  667: overhauled. What you bet (straight bets, slips, together, with ROI), the
+ *  fights that made and cost the most, a few plain takeaways, legs by stat with
+ *  overs against unders, money by book, then the near misses. */
 function fnRecapHtml(r: FnRecap): string {
   const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const rate = r.hits + r.misses ? Math.round((r.hits / (r.hits + r.misses)) * 100) : 0;
+  const pct = (h: number, m: number): number => (h + m ? Math.round((h / (h + m)) * 100) : 0);
+  const cls = (v: number): string => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
   const near = r.near.slice(0, 8).map(n => `<div class="fn-near"><b class="fn-side ${n.dir === 'UNDER' ? 'un' : 'ov'}">${n.dir === 'UNDER' ? 'U' : 'O'}</b><span class="fn-who">${esc(surnameOf(n.fighter))}</span><span class="fn-what">${n.line} ${esc(n.label)}</span><span class="fn-res miss">${fmtMoney(n.actual)} · ${n.by} ${esc(n.unit)} ${n.dir === 'OVER' ? 'short' : 'too many'}</span></div>`).join('');
+  // 667: what you bet.
+  const b = r.bets;
+  const roi = (x: { staked: number; open: number; net: number }): string => {
+    const graded = x.staked - x.open;
+    return graded > 0 ? `${x.net >= 0 ? '+' : '−'}${Math.round(Math.abs(x.net / graded) * 100)}% ROI` : '';
+  };
+  const moneyTile = (label: string, x: { n: number; staked: number; net: number; open: number }, unit: string, extra: string, total = false): string =>
+    `<div class="fn-tile fn-bet${total ? ' is-total' : ''}"><span>${label}</span><b>${fnMoney(x.staked, false)}</b><em>${x.n} ${unit}${x.n === 1 ? '' : 's'}${extra}</em><div class="fn-bet-net"><b class="${cls(x.net)}">${fnMoney(x.net)}</b>${x.open ? `<i>${fnMoney(x.open, false)} open</i>` : roi(x) ? `<i>${roi(x)}</i>` : ''}</div></div>`;
+  const betsHtml = b ? `<div class="fn-sub-sect">TOTAL BET <i>straight bets and slips, then both together · net counts graded bets</i></div>
+    <div class="fn-board fn-bets">
+      ${moneyTile('PLACED', b.placed, 'bet', '')}
+      ${moneyTile('PARLAYS', b.parlay, 'slip', b.parlay.cashed || b.parlay.dead ? ` · ${b.parlay.cashed}✓ ${b.parlay.dead}✗` : '')}
+      ${moneyTile('COMBINED', b.total, 'bet', '', true)}
+    </div>` : '';
+  // 667: the fight that made the most and the one that cost the most.
+  const fight = (tag: string, c: string, f: NonNullable<FnRecap['bestFight']>): string => `<div class="fn-up-row"><u class="fn-st ${c}">${tag}</u><b>F${f.no} <s>·</s> ${esc(surnameOf(f.f1))} <s>vs</s> ${esc(surnameOf(f.f2))}</b><span class="fn-last-net ${cls(f.net)}">${fnMoney(f.net)}</span></div>`;
+  const fightsHtml = r.bestFight || r.worstFight ? `<div class="fn-up fn-recap-fights">${r.bestFight ? fight('BEST FIGHT', 'next', r.bestFight) : ''}${r.worstFight ? fight('COSTLIEST', 'dead', r.worstFight) : ''}</div>` : '';
+  // 667: a few plain takeaways, only the ones the night's numbers back.
+  const tk: string[] = [];
+  const stats = (r.byStat || []).filter(x => x.hits + x.misses >= 4);
+  const top = stats.slice().sort((x, y) => pct(y.hits, y.misses) - pct(x.hits, x.misses))[0];
+  const low = stats.slice().sort((x, y) => pct(x.hits, x.misses) - pct(y.hits, y.misses))[0];
+  if (top && pct(top.hits, top.misses) >= 60) tk.push(`<b>${esc(top.label)}</b> legs carried the night: ${top.hits}-${top.misses} (${pct(top.hits, top.misses)}%).`);
+  if (low && low !== top && pct(low.hits, low.misses) <= 35) tk.push(`<b>${esc(low.label)}</b> legs went ${low.hits}-${low.misses} (${pct(low.hits, low.misses)}%): the one to look at.`);
+  const sd = r.sides;
+  if (sd && sd.over.hits + sd.over.misses >= 3 && sd.under.hits + sd.under.misses >= 3) {
+    const o = pct(sd.over.hits, sd.over.misses), u = pct(sd.under.hits, sd.under.misses);
+    if (Math.abs(o - u) >= 8) tk.push(`${u > o ? 'Unders' : 'Overs'} hit ${Math.max(o, u)}%, ${u > o ? 'overs' : 'unders'} ${Math.min(o, u)}%${u > o && sd.over.hits + sd.over.misses > 2 * (sd.under.hits + sd.under.misses) ? `, and ${Math.round(((sd.over.hits + sd.over.misses) / (sd.over.hits + sd.over.misses + sd.under.hits + sd.under.misses)) * 100)}% of your stat legs were overs` : ''}.`);
+  }
+  if (b && r.best && b.total.net > 0 && r.best.net >= b.total.net * 0.4) tk.push(`One bet, the ${esc(r.best.what)}, made ${Math.round((r.best.net / b.total.net) * 100)}% of the night's profit.`);
+  if (b && b.parlay.n >= 4 && b.parlay.cashed + b.parlay.dead > 0) {
+    const ca = Math.round((b.parlay.cashed / (b.parlay.cashed + b.parlay.dead)) * 100);
+    tk.push(`${b.parlay.cashed} of ${b.parlay.cashed + b.parlay.dead} slips cashed (${ca}%)${r.oneAway ? `; ${r.oneAway} more missed by one leg` : ''}.`);
+  }
+  const books = (r.byBook || []).filter(x => x.staked > 0);
+  const bestBook = books.slice().sort((x, y) => y.net - x.net)[0], worstBook = books.slice().sort((x, y) => x.net - y.net)[0];
+  if (books.length >= 2 && bestBook && bestBook.net > 0 && worstBook && worstBook.net < 0) tk.push(`<b>${esc(bestBook.book)}</b> paid best (${fnMoney(bestBook.net)} on ${fnMoney(bestBook.staked, false)}); <b>${esc(worstBook.book)}</b> cost ${fnMoney(Math.abs(worstBook.net), false)}.`);
+  const tkHtml = tk.length ? `<div class="fn-sub-sect">TAKEAWAYS</div><ul class="fn-tk">${tk.slice(0, 4).map(t => `<li>${t}</li>`).join('')}</ul>` : '';
+  // 667: legs by stat (10-cell meter), overs and unders, and money by book.
+  const meter = (h: number, m: number, c = ''): string => {
+    const on = Math.round(pct(h, m) / 10);
+    return `<span class="fn-seg10${c ? ` ${c}` : ''}">${Array.from({ length: 10 }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`;
+  };
+  const statRow = (label: string, h: number, m: number, c = ''): string => `<div class="fn-gr"><span class="fn-gr-k${c ? ` ${c}` : ''}">${esc(label)}</span>${meter(h, m, c)}<b>${h}-${m}</b><i>${pct(h, m)}%</i></div>`;
+  const statRows = (r.byStat || []).slice(0, 8).map(x => statRow(x.label, x.hits, x.misses)).join('');
+  const sideRows = sd ? [sd.over.hits + sd.over.misses ? statRow('OVER', sd.over.hits, sd.over.misses, 'ov') : '', sd.under.hits + sd.under.misses ? statRow('UNDER', sd.under.hits, sd.under.misses, 'un') : ''].join('') : '';
+  const bookRows = books.slice(0, 7).map(x => `<div class="fn-gr fn-gr-book"><span class="fn-gr-k">${esc(x.book)}</span><em>${x.n} bet${x.n === 1 ? '' : 's'}</em><i>${fnMoney(x.staked, false)}</i><b class="${cls(x.net)}">${fnMoney(x.net)}</b></div>`).join('');
+  const gridHtml = statRows || bookRows ? `<div class="fn-recap-grid">
+      ${statRows ? `<div class="fn-gr-box"><div class="fn-gr-head">LEGS BY STAT</div>${statRows}${sideRows ? `<div class="fn-gr-sep"></div>${sideRows}` : ''}</div>` : ''}
+      ${bookRows ? `<div class="fn-gr-box"><div class="fn-gr-head">BY BOOK <i>bets · staked · net</i></div>${bookRows}</div>` : ''}
+    </div>` : '';
   return `<div class="fn-sect"><span>NIGHT RECAP</span><i>every fight has a result</i></div>
+    ${betsHtml}
     <div class="fn-board fn-recap">
       <div class="fn-tile"><span>LEGS</span><b>${r.hits}<s>-${r.misses}</s></b><em>${rate}% hit</em></div>
-      <div class="fn-tile"><span>BEST</span><b class="${r.best ? 'pos' : ''}">${r.best ? fnMoney(r.best.net) : '—'}</b><em>${r.best ? esc(r.best.what) : 'no winning bet with a stake'}</em></div>
-      <div class="fn-tile"><span>WORST</span><b class="${r.worst ? 'neg' : ''}">${r.worst ? fnMoney(r.worst.net) : '—'}</b><em>${r.worst ? esc(r.worst.what) : 'no losing bet with a stake'}</em></div>
+      <div class="fn-tile"><span>BEST BET</span><b class="${r.best ? 'pos' : ''}">${r.best ? fnMoney(r.best.net) : '—'}</b><em>${r.best ? esc(r.best.what) : 'no winning bet with a stake'}</em></div>
+      <div class="fn-tile"><span>WORST BET</span><b class="${r.worst ? 'neg' : ''}">${r.worst ? fnMoney(r.worst.net) : '—'}</b><em>${r.worst ? esc(r.worst.what) : 'no losing bet with a stake'}</em></div>
     </div>
+    ${fightsHtml}
     ${r.oneAway ? `<div class="fn-next"><u class="fn-st dead">ONE AWAY</u> ${r.oneAway} slip${r.oneAway === 1 ? '' : 's'} lost by a single leg${r.oneAwayPay ? ` (${fnMoney(r.oneAwayPay, false)} ${r.oneAway === 1 ? 'it' : 'they'} would have paid)` : ''}</div>` : ''}
+    ${tkHtml}
+    ${gridHtml}
     ${near ? `<div class="fn-sub-sect">NEAR MISSES <i>lost by 2 strikes, 1 takedown, 3 points or a minute or less · saved for the weekly study</i></div><div class="fn-legs fn-off">${near}</div>` : ''}`;
 }
 
