@@ -35,6 +35,7 @@ import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } 
 import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
 import { leanHistories, stabilityRecord, flipCount } from './services/lean-stability.js';
 import { REASON_CALLS_KEY, REASON_STATS, REASON_MIN, reasonEntry, withCard, scoreReasons, reasonLookup } from './services/reason-score.js';
+import { WHY_TAGS, WHY_MIN, whyLabel, whyShort, cleanWhy, applyWhyEdit, buildWhyScore } from './services/why-tags.js';
 import { ruleMatches } from './services/rule-test.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { winBonusForPlatform, calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
@@ -20195,7 +20196,7 @@ const DATA_SECTION_GROUPS = {
     events: 'Results', 'ai-accuracy': 'Results', grading: 'Results',
     'placed-ledger': 'My Bets', 'parlay-ledger': 'My Bets', 'entry-clv': 'My Bets', 'line-timing': 'My Bets',
     // GLOW-UP 570 — these four read your own bets; they sat in an 'Other' group.
-    'bet-check': 'My Bets', 'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'vs-model': 'My Bets', 'same-fight-score': 'My Bets',
+    'bet-check': 'My Bets', 'card-exposure': 'My Bets', 'season-buckets': 'My Bets', 'vs-board': 'My Bets', 'vs-model': 'My Bets', 'why-tags': 'My Bets', 'same-fight-score': 'My Bets',
     'fp-hitrate': 'Hit Rates', 'ss-hitrate': 'Hit Rates', 'td-hitrate': 'Hit Rates',
     calibration: 'Model', backtest: 'Model', bias: 'Model',
     // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
@@ -20213,7 +20214,7 @@ const DATA_SECTION_LABELS = {
     bankroll: 'Bankroll',
     events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
     'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
-    'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'same-fight-score': 'Same-Fight',
+    'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'why-tags': 'Why', 'same-fight-score': 'Same-Fight',
     'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
     calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons',
     'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
@@ -20225,11 +20226,11 @@ const DATA_SECTION_LABELS = {
 // Archive panel (so every ledger tool, search and settle keeps working) and
 // keeps only your bets' sections, in the order a card week reads them. Archive
 // itself is unchanged.
-const MY_BETS_SECTIONS = ['bet-check', 'card-exposure', 'placed-ledger', 'parlay-ledger', 'bankroll', 'season-buckets', 'vs-board', 'vs-model', 'same-fight-score'];
+const MY_BETS_SECTIONS = ['bet-check', 'card-exposure', 'placed-ledger', 'parlay-ledger', 'bankroll', 'season-buckets', 'vs-board', 'vs-model', 'why-tags', 'same-fight-score'];
 /** Every Archive / Calibration section the quick search can open: id, title, screen. */
 const PALETTE_SECTIONS = [
     ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
-    ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'],
+    ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
     ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
     ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
     ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
@@ -24726,6 +24727,14 @@ async function renderArchivePanel(container) {
         }
         return out;
     })();
+    // ── GLOW-UP 664 · why-I-took-it, collected while both ledgers build ──────────
+    // Settled legs with their tags (both ledgers, merged by key later), settled
+    // wagers with money, and each placed leg's on-time tags so a slip holding that
+    // leg carries them too.
+    const whyLegsAll = [];
+    const whyBetsAll = [];
+    const whyTagsByLeg = new Map();
+    const whyLegKey = (ev, name, dir, line, stat) => `${eventDedupeKey(ev)}|${(normalizeName(name) || name).toLowerCase()}|${String(dir || '').toLowerCase()}|${line ?? ''}|${stat}`;
     const placedLedgerData = (() => {
         const moneyByEvent = new Map();
         const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
@@ -24867,6 +24876,23 @@ async function renderArchivePanel(container) {
         // GLOW-UP 414 L7 — every settled card is a digest card, newest first; each
         // carries the card before it as its trend baseline. The head renders one
         // and the card rail switches between them without re-rendering ARCHIVE.
+        // 664: every settled placed leg, with its tags, for the Why scorecard.
+        for (const e of events) {
+            for (const l of e.legs) {
+                const r = l.rec;
+                const key = whyLegKey(e.evKey, r.name, r.dir, r.line, String(r.source));
+                const why = cleanWhy(r.why);
+                if (why.length)
+                    whyTagsByLeg.set(key, why);
+                if (l.outcome !== 'hit' && l.outcome !== 'miss')
+                    continue;
+                whyLegsAll.push({ key, why, late: cleanWhy(r.whyLate), hit: l.outcome === 'hit' });
+                const stake = Number.isFinite(Number(r.stake)) && Number(r.stake) > 0 ? Number(r.stake) : null;
+                const pl = stake == null ? null : l.outcome === 'miss' ? -stake : Number.isFinite(Number(r.returned)) ? Number(r.returned) - stake : Number.isFinite(Number(r.payout)) && Number(r.payout) > 0 ? Number(r.payout) - stake : null;
+                if (stake != null && pl != null)
+                    whyBetsAll.push({ why, stake, pl });
+            }
+        }
         const digests = (() => {
             const done = events.filter(e => e.legs.length && e.legs.every(l => l.outcome !== 'pending'));
             if (!done.length)
@@ -25558,7 +25584,7 @@ async function renderArchivePanel(container) {
                     : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
                 const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
                 return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
-          <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}</span>
+          <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}</span>
           <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
@@ -25566,7 +25592,7 @@ async function renderArchivePanel(container) {
           <span class="plc-clv">${clvHtml}</span>
           <span class="plc-actual">${actualHtml}</span>
           <span class="plc-status">${status}</span>
-          <span class="plc-gap"></span>
+          <span class="plc-gap">${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-gap')}</span>
         </div>`;
             }).join('');
             // One header per event rather than one for the whole ledger: the columns are
@@ -25992,6 +26018,22 @@ async function renderArchivePanel(container) {
                 const pStake = pm.stake;
                 const pReturned = Number.isFinite(Number(p.returned)) ? Number(p.returned) : null;
                 const pPL = pm.pl, plActual = pm.actual;
+                // 664: the slip's legs and money for the Why scorecard. The slip's tags
+                // count for every leg; a leg also tagged in the Placed Ledger adds its own.
+                if (!isVoid) {
+                    const slipWhy = cleanWhy(p.why), slipLate = cleanWhy(p.whyLate);
+                    const legTags = [];
+                    for (const x of legs) {
+                        if (x.void)
+                            continue;
+                        const key = whyLegKey(e.evKey, String(x.l.fighter || ''), String(x.l.dir || ''), x.l.line, String(x.l.stat || ''));
+                        legTags.push(...(whyTagsByLeg.get(key) || []));
+                        if (x.outcome === 'hit' || x.outcome === 'miss')
+                            whyLegsAll.push({ key, why: slipWhy, late: slipLate, hit: x.outcome === 'hit' });
+                    }
+                    if (done && pStake != null && pStake > 0 && pPL != null)
+                        whyBetsAll.push({ why: cleanWhy([...slipWhy, ...legTags]), stake: pStake, pl: pPL });
+                }
                 evRows.push({
                     n: legs.length, hits: hitN,
                     outcome: isVoid ? 'void' : anyMiss ? 'miss' : anyPending ? 'pending' : 'hit',
@@ -26144,7 +26186,7 @@ async function renderArchivePanel(container) {
                 // surface every parlay you have exposure to them in, not just slips where
                 // they happen to be the first leg.
                 const slipSearchKey = ledgerSearchKey(p.legs.map(x => `${x.fighter} ${x.opponent || ''}`).join(' '));
-                return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
+                return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
             }).join('');
             const evCashed = slipOutcomes.filter(o => o === 'hit').length;
             const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -29568,6 +29610,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${cSec('season-buckets', '', '', 'Season by Bucket', `<span style="font-size:10px;color:var(--text-muted)">${bucketsHtml.n} settled placed legs · stat · side · book · confidence · timing · CLV</span>`, bucketsHtml.html, 'margin-bottom:12px')}
     ${cSec('vs-board', '', '', 'You vs the Board', `<span style="font-size:10px;color:var(--text-muted)">${vsBoardHtml.n} settled cards · your legs against the board's closing shortlist</span>`, vsBoardHtml.html, 'margin-bottom:12px')}
     ${vsModelHtml.n ? cSec('vs-model', '', '', 'You vs the Model', `<span style="font-size:10px;color:var(--text-muted)">${vsModelHtml.summary} · your legs against every model lean</span>`, vsModelHtml.html, 'margin-bottom:12px') : ''}
+    ${(() => { const w = whySectionHtml(buildWhyScore(whyLegsAll, whyBetsAll)); return cSec('why-tags', '', '', 'Why I Took It', `<span style="font-size:10px;color:var(--text-muted)">${w.summary} · each reason you tag, graded</span>`, w.html, 'margin-bottom:12px'); })()}
     ${(() => { const sc = sameFightScorecardHtml(parlayLedgerData.sfGrades); return cSec('same-fight-score', '', '', 'Same-Fight Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${sc.n} settled same-fight groups · deck rule vs 🎲 engine</span>`, sc.html, 'margin-bottom:12px'); })()}
     ${cSec('engine-backtest', '', '', 'Engine Backtest', `<span style="font-size:10px;color:var(--text-muted)">the 🎲 Probability Engine replayed on settled lines</span>`, `<div class="bt-host">${engineBacktestHtml(_btReport)}</div>`, 'margin-bottom:12px')}
     ${cSec('miss-autopsy', '', '', 'Miss Autopsy', `<span style="font-size:10px;color:var(--text-muted)">${autopsyHtml.n} misses · why each one missed</span>`, autopsyHtml.html, 'margin-bottom:12px')}
@@ -31261,6 +31304,8 @@ Save anyway?`))
     });
     // GLOW-UP 360 — per-leg stake, for legs bet STRAIGHT. Legs that ride inside a
     // parlay stay blank on purpose; the parlay holds that money.
+    // 664: ＋ WHY on ledger legs and slips.
+    bindWhyButtons(container);
     container.querySelectorAll('.plc-money').forEach(btn => {
         btn.addEventListener('click', async (ev) => {
             ev.stopPropagation();
@@ -48148,6 +48193,168 @@ function stabilityChipHtml(f) {
     const label = rows.slice(0, 2).map(r => `${STAB_LABEL[r.stat]} ${r.flips}×`).join(' · ');
     return `<div class="bd-chips"><span class="stab-chip ${top >= 2 ? 'stab-more' : 'stab-once'}" title="${tpEsc(tip)}">↻ FLIPPED ${tpEsc(label)}</span></div>`;
 }
+// ── GLOW-UP 664 · why I took it (services/why-tags.ts) ───────────────────────
+// A ＋ WHY button on every Placed Ledger leg and Parlay Ledger slip opens a
+// small picker; ＋ Add bet has the same chips. A tag picked while the bet is
+// open counts; one added after it settled is kept apart (marked *). The My
+// Bets › Why scorecard grades each reason.
+function whyBtnHtml(kind, ev, id, why, late, settled, where = '') {
+    const on = cleanWhy(why), lt = cleanWhy(late);
+    const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const set = on.length > 0 || lt.length > 0;
+    const tags = [...on.map(t => [whyLabel(t), whyShort(t)]), ...lt.map(t => [`${whyLabel(t)}*`, `${whyShort(t)}*`])];
+    // Stays short: the first reason and a count. On the phone, where it rides beside
+    // the name, a three- or four-letter code (.wsh) replaces the word (.wlg).
+    const more = tags.length > 1 ? ` +${tags.length - 1}` : '';
+    const label = set ? `<b class="wlg">${tags[0][0]}${more}</b><b class="wsh">${tags[0][1]}${more}</b>` : settled ? '＋' : '<b class="wlg">＋ WHY</b><b class="wsh">＋</b>';
+    const tip = on.length
+        ? `Why you took it: ${on.map(whyLabel).join(', ')}. Counts in My Bets › Why.`
+        : settled ? 'Settled with no reason tagged. A tag added now is marked late (*) and kept out of the record.'
+            : `Why did you take it? Tag it while it's open and it counts in My Bets › Why.`;
+    const lateTip = lt.length ? ` Added after it settled (*): ${lt.map(whyLabel).join(', ')}, shown apart and not counted.` : '';
+    return `<button type="button" class="why-btn${where ? ` ${where}` : ''}${set ? ' set' : ''}${settled ? ' settled' : ''}" data-why-kind="${kind}" data-why-ev="${esc(ev)}" data-why-id="${esc(id)}" data-why-settled="${settled ? '1' : ''}" title="${esc(tip + lateTip)}">${label}</button>`;
+}
+let _whyPop = null;
+function closeWhyPicker() { _whyPop?.remove(); _whyPop = null; }
+async function readWhyRec(kind, ev, id) {
+    const store = await storageGet([kind === 'slip' ? STORAGE_PARLAY_PLACED_KEY : STORAGE_BEST_PICKS_PLACED_KEY]);
+    if (kind === 'slip') {
+        const list = store[STORAGE_PARLAY_PLACED_KEY]?.[ev];
+        return Array.isArray(list) ? list.find(p => String(p.id) === id) || null : null;
+    }
+    return store[STORAGE_BEST_PICKS_PLACED_KEY]?.[ev]?.[id] || null;
+}
+async function saveWhy(kind, ev, id, picked, settled) {
+    try {
+        const key = kind === 'slip' ? STORAGE_PARLAY_PLACED_KEY : STORAGE_BEST_PICKS_PLACED_KEY;
+        const store = await storageGet([key]);
+        const all = store[key] && typeof store[key] === 'object' && !Array.isArray(store[key]) ? { ...store[key] } : {};
+        const now = Date.now();
+        if (kind === 'slip') {
+            const list = Array.isArray(all[ev]) ? [...all[ev]] : [];
+            const i = list.findIndex(p => String(p.id) === id);
+            if (i < 0)
+                return false;
+            list[i] = applyWhyEdit(list[i], picked, settled, now);
+            all[ev] = list;
+        }
+        else {
+            const evLegs = { ...(all[ev] || {}) };
+            if (!evLegs[id])
+                return false;
+            evLegs[id] = applyWhyEdit(evLegs[id], picked, settled, now);
+            all[ev] = evLegs;
+        }
+        await storageSet({ [key]: all });
+        void (kind === 'slip' ? refreshPlacedParlaysForEvent() : refreshBestPicksPlaced());
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+async function openWhyPicker(btn, after) {
+    closeWhyPicker();
+    const kind = btn.dataset['whyKind'] || 'leg', ev = btn.dataset['whyEv'] || '', id = btn.dataset['whyId'] || '';
+    const settled = btn.dataset['whySettled'] === '1';
+    const rec = await readWhyRec(kind, ev, id);
+    if (!rec) {
+        showToast('Could not find that bet');
+        return;
+    }
+    const onTime = cleanWhy(rec.why);
+    const picked = new Set(settled ? cleanWhy(rec.whyLate) : onTime);
+    const pop = document.createElement('div');
+    pop.className = 'why-pop';
+    const chips = () => WHY_TAGS.map(([t, label, tip]) => {
+        const locked = settled && onTime.includes(t);
+        return `<button type="button" class="why-chip${locked || picked.has(t) ? ' on' : ''}${locked ? ' locked' : ''}" data-tag="${t}" title="${tip}${locked ? ' · tagged while open, kept as it was' : ''}"${locked ? ' disabled' : ''}>${label}</button>`;
+    }).join('');
+    const paint = () => {
+        pop.innerHTML = `<div class="why-pop-h">${settled ? 'SETTLED · tags added now are marked late and not counted' : 'WHY DID YOU TAKE IT?'}</div><div class="why-pop-chips">${chips()}</div><div class="why-pop-f"><button type="button" class="why-pop-clear">CLEAR</button><button type="button" class="why-pop-ok">✓ DONE</button></div>`;
+    };
+    paint();
+    document.body.appendChild(pop);
+    _whyPop = pop;
+    const r = btn.getBoundingClientRect();
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left));
+    const top = r.bottom + 6 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6;
+    // Document coordinates: the page's own layers can trap a position:fixed box.
+    pop.style.left = `${left + window.scrollX}px`;
+    pop.style.top = `${top + window.scrollY}px`;
+    pop.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const t = e.target;
+        const chip = t.closest('.why-chip');
+        if (chip && !chip.disabled) {
+            const tag = chip.dataset['tag'] || '';
+            if (picked.has(tag))
+                picked.delete(tag);
+            else
+                picked.add(tag);
+            paint();
+            return;
+        }
+        if (t.closest('.why-pop-clear')) {
+            picked.clear();
+            paint();
+            return;
+        }
+        if (t.closest('.why-pop-ok')) {
+            closeWhyPicker();
+            const ok = await saveWhy(kind, ev, id, [...picked], settled);
+            showToast(ok ? (picked.size ? `✓ Tagged: ${[...picked].map(whyLabel).join(', ')}${settled ? ' (late, not counted)' : ''}` : '✓ Tags cleared') : 'Could not save');
+            if (ok)
+                after();
+        }
+    });
+    setTimeout(() => {
+        const away = (e) => { if (_whyPop && !_whyPop.contains(e.target)) {
+            closeWhyPicker();
+            document.removeEventListener('click', away, true);
+        }
+        else if (!_whyPop)
+            document.removeEventListener('click', away, true); };
+        document.addEventListener('click', away, true);
+    }, 0);
+}
+function bindWhyButtons(container) {
+    container.querySelectorAll('.why-btn').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            ev.preventDefault();
+            void openWhyPicker(btn, () => { void renderArchivePanel(container); });
+        });
+    });
+}
+function whySectionHtml(sc) {
+    const pct = (n, d) => (d ? `${Math.round((n / d) * 100)}%` : '—');
+    const money = (v) => `${v >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(v))}`;
+    const how = '<p class="why-how">Tag a bet with <b>＋ WHY</b> on its row in the Placed or Parlay Ledger, or with the WHY chips in <b>＋ Add bet</b>. A slip’s tags count for each of its legs. Only tags set while the bet was open count; one added after it settled is shown with a * and kept out of the record.</p>';
+    if (!sc.tagged.n && !sc.rows.length) {
+        return { summary: 'no tagged bets settled yet', html: `${how}<div class="sbk-empty">No settled bets with a reason yet. Tag your next bets while they’re open; each reason gets a verdict once ${WHY_MIN} of its legs have settled.</div>` };
+    }
+    const tiles = `<div class="vsb-tiles">
+    <div class="vsb-tile" title="Settled legs across both ledgers (a straight leg that also rides in a slip counts once)."><span>YOUR LEGS</span><b>${pct(sc.total.hit, sc.total.n)}</b><em>${sc.total.hit}/${sc.total.n} hit · the line every reason is read against</em></div>
+    <div class="vsb-tile you" title="Settled legs that carried a reason set while they were open."><span>TAGGED</span><b>${pct(sc.tagged.hit, sc.tagged.n)}</b><em>${sc.tagged.hit}/${sc.tagged.n} hit · ${pct(sc.tagged.n, sc.total.n)} of your legs</em></div>
+    <div class="vsb-tile" title="Settled legs with no on-time reason."><span>UNTAGGED</span><b>${pct(sc.untagged.hit, sc.untagged.n)}</b><em>${sc.untagged.hit}/${sc.untagged.n} hit${sc.lateOnly ? ` · ${sc.lateOnly} tagged late` : ''}</em></div>
+  </div>`;
+    const VERDICT = {
+        beats: ['BEATS YOUR AVERAGE', 'pos'], trails: ['TRAILS YOUR AVERAGE', 'neg'], same: ['ABOUT YOUR AVERAGE', 'mid'], few: [`NEEDS ${WHY_MIN} LEGS`, 'few'],
+    };
+    const head = '<div class="why-row head"><span>reason</span><span>legs</span><span>hit</span><span>vs you</span><span></span><span>bets</span><span>P&amp;L</span><span>late*</span></div>';
+    const rows = sc.rows.map(r => {
+        const [vt, vc] = VERDICT[r.verdict];
+        const gap = r.legs.n ? `${r.gap >= 0 ? '+' : '−'}${Math.abs(r.gap).toFixed(1)}` : '—';
+        const roi = r.bets.staked > 0 ? ` (${r.bets.pl >= 0 ? '+' : '−'}${Math.round(Math.abs(r.bets.pl) / r.bets.staked * 100)}%)` : '';
+        return `<div class="why-row"><span class="why-t">${whyLabel(r.tag)}</span><span>${r.legs.n ? `${r.legs.hit}/${r.legs.n}` : '—'}</span><span><b>${r.legs.n ? pct(r.legs.hit, r.legs.n) : '—'}</b></span><span class="why-g ${r.gap >= 0 ? 'pos' : 'neg'}">${gap}</span><span><i class="why-v ${vc}">${vt}</i></span><span>${r.bets.n || '—'}</span><span class="${r.bets.n ? (r.bets.pl >= 0 ? 'pos' : 'neg') : ''}">${r.bets.n ? `${money(r.bets.pl)}<small>${roi}</small>` : '—'}</span><span class="why-late">${r.late.n ? `${r.late.hit}/${r.late.n}` : '—'}</span></div>`;
+    }).join('');
+    const foot = `<div class="bt-foot">A reason is graded against your own hit rate on every settled leg, not 50%: it needs ${WHY_MIN} settled legs and 1.5 standard errors either way for a verdict. Bets and P&amp;L count each settled bet with a stake that carries the reason (a straight bet, or a slip whose tags or legs carry it); a slip carrying two reasons counts under both. Late* is what tags added after the result went: shown, never counted.</div>`;
+    const best = sc.rows.filter(r => r.verdict === 'beats').map(r => whyLabel(r.tag));
+    const summary = `${sc.tagged.n} tagged leg${sc.tagged.n === 1 ? '' : 's'}${best.length ? ` · beating your average: ${best.join(', ')}` : ''}`;
+    return { summary, html: `${how}${tiles}<div class="why-table">${head}${rows}</div>${foot}` };
+}
 // ── GLOW-UP 660 · reason scorecard (services/reason-score.ts) ─────────────────
 let _reasonScore = null;
 let _reasonFirst = '';
@@ -50203,7 +50410,7 @@ function addBetWhoHtml(card, l) {
     return `<select class="ab-who ab-bout" title="The fight this bet is on"><option value="">Fight…</option>${fights.map(f => `<option value="${abEsc(f.f1)}"${at && (at.name === f.f1 || at.name === f.f2) ? ' selected' : ''}>${abEsc(surnameOf(f.f1))} v ${abEsc(surnameOf(f.f2))}</option>`).join('')}</select>`;
 }
 const _ab = {
-    cards: [], card: 0, book: 'draftkings_sportsbook', legs: [], stake: '', payout: '', free: false, msg: '', saving: false,
+    cards: [], card: 0, book: 'draftkings_sportsbook', legs: [], stake: '', payout: '', free: false, msg: '', saving: false, why: [],
 };
 const addBetBlankLeg = () => ({ who: '', stat: 'ss', dir: 'OVER', line: '', pick: '', odds: '' });
 const abEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -50227,7 +50434,7 @@ function addBetCards(raw) {
     for (const c of [raw['upcoming_ufc_card'], raw['last_completed_ufc_card']]) {
         if (!c?.event || cards.some(x => cardWeekKey(x.event) === cardWeekKey(c.event)))
             continue;
-        cards.push({ event: c.event, fights: Array.isArray(c.fighters) ? c.fighters.filter(f => f?.f1 && f?.f2) : [] });
+        cards.push({ event: c.event, fights: Array.isArray(c.fighters) ? c.fighters.filter(f => f?.f1 && f?.f2) : [], ...(c === raw['last_completed_ufc_card'] ? { done: true } : {}) });
     }
     if (!cards.length && (upcomingEventName || inferredEventNameFromLines)) {
         cards.push({ event: upcomingEventName || inferredEventNameFromLines, fights: upcomingCardPairs.map(p => ({ f1: p.f1, f2: p.f2 })) });
@@ -50249,6 +50456,7 @@ async function openAddBet() {
     _ab.free = false;
     _ab.msg = '';
     _ab.saving = false;
+    _ab.why = [];
     const modal = document.getElementById('addBetModal');
     modal?.classList.remove('is-hidden');
     paintAddBet();
@@ -50306,6 +50514,11 @@ function addBetNote(card, l) {
 function paintAddBet() {
     const card = _ab.cards[_ab.card];
     paintAddBetCards();
+    // 664: why you took it, the same chips as the ledgers' ＋ WHY.
+    const whyEl = document.getElementById('addBetWhy');
+    if (whyEl)
+        whyEl.innerHTML = WHY_TAGS.map(([t, label, tip]) => `<button type="button" class="why-chip${_ab.why.includes(t) ? ' on' : ''}" data-tag="${t}" title="${tip}">${label}</button>`).join('')
+            + (card?.done ? '<em class="ab-why-late">This card has finished, so a reason picked now is marked late and kept out of the record.</em>' : '');
     const bookSel = document.getElementById('addBetBook');
     if (bookSel)
         bookSel.innerHTML = ADD_BET_BOOKS.map(([k, l]) => `<option value="${k}"${k === _ab.book ? ' selected' : ''}>${l}</option>`).join('');
@@ -50350,6 +50563,13 @@ function paintAddBet() {
         save.disabled = _ab.saving;
 }
 /** Reads the form, checks it, and writes the bet; problems show in the foot. */
+/** 664: the WHY chips as record fields: on time for the upcoming card, late for one that finished. */
+function abWhyFields(card, now) {
+    const tags = cleanWhy(_ab.why);
+    if (!tags.length)
+        return {};
+    return card.done ? { whyLate: tags } : { why: tags, whyAt: now };
+}
 async function saveAddBet() {
     if (_ab.saving)
         return;
@@ -50448,6 +50668,7 @@ async function saveAddBet() {
                 clip: l.pick != null ? `${prettyName(l.fighter)} ${l.dir === 'OVER' ? 'YES' : 'NO'} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line} ${l.statLabel}`,
                 opponent: l.opponent, opponentRaw: l.opponent, key, placedAt: now,
                 stake, payout, ...(l.pick != null ? { pick: l.pick } : {}),
+                ...abWhyFields(card, now),
                 ...(betReadNow(l.fighter, l.stat) ? { atPlace: betReadNow(l.fighter, l.stat) } : {}),
             };
             placed[evKey] = evLegs;
@@ -50464,7 +50685,7 @@ async function saveAddBet() {
                 paintAddBet();
                 return;
             }
-            list.unshift({ id: `${now}_${Math.random().toString(36).slice(2, 7)}`, placedAt: now, legs: legs.map(stampLeg), stake, payout, modelVersion: MODEL_VERSION });
+            list.unshift({ id: `${now}_${Math.random().toString(36).slice(2, 7)}`, placedAt: now, legs: legs.map(stampLeg), stake, payout, modelVersion: MODEL_VERSION, ...abWhyFields(card, now) });
             parlays[evKey] = list;
             await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: parlays });
             refresh = refreshPlacedParlaysForEvent;
@@ -50510,6 +50731,14 @@ function bindAddBet() {
         whos[whos.length - 1]?.focus();
     });
     document.getElementById('addBetSaveBtn')?.addEventListener('click', () => { void saveAddBet(); });
+    document.getElementById('addBetWhy')?.addEventListener('click', (e) => {
+        const chip = e.target.closest('.why-chip');
+        if (!chip)
+            return;
+        const t = chip.dataset['tag'] || '';
+        _ab.why = _ab.why.includes(t) ? _ab.why.filter(x => x !== t) : [..._ab.why, t];
+        chip.classList.toggle('on', _ab.why.includes(t));
+    });
     const legs = document.getElementById('addBetLegs');
     const legOf = (t) => Number(t?.closest('.ab-leg')?.dataset['i'] ?? -1);
     legs?.addEventListener('input', (e) => {

@@ -21,6 +21,12 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'A fighter\'s DETAILS › Fantasy line predictor › WHAT IF',
   },
   {
+    id: '664', date: '2026-10-31', title: 'Why I took it: tag your bets, see which reasons win',
+    text: 'Every bet can now say why you took it: MODEL, BREAKDOWN, SCOUT, LINE VALUE, FADE, GUT or HEDGE (pick more than one if it fits). Tap ＋ WHY beside a leg in the Placed Ledger or on a slip in the Parlay Ledger, or use the new WHY chips in ＋ Add bet. A slip\'s tags count for each of its legs. A new My Bets section, Why I Took It, grades each reason once its bets settle: how often its legs hit against your own overall hit rate (not 50%), with a verdict once a reason has 12 settled legs, plus what the bets carrying it made. To keep it honest, only tags set while a bet is still open count. A tag added after the result is shown with a * and kept out of the record, so tag before the fight. Works on the phone too; a tag set there reaches the laptop on its next sync.',
+    where: 'My Bets › Placed Ledger and Parlay Ledger (＋ WHY) · ＋ Add bet · My Bets › Why I Took It',
+    open: '[data-view="mybets"]',
+  },
+  {
     id: '665', date: '2026-10-31', title: 'Live grading fix: no more grading a fight before UFCStats finishes posting it',
     text: 'On Moicano vs. Nolan, F8 (Lebosnoyani vs. Hasanov) graded against zeros: both fighters\' SS read 0 (overs missed, unders hit), Lebosnoyani\'s KO win read 0 and so did his FP. UFCStats flags a fight as finished on the event page a minute or two before the fight\'s own page has its result and stats, and the grading read the page in that gap; once a stat was written it was never re-read. Now a fight is graded only when its page is final (both results, the method and real stats), so it may land a couple of minutes later, but right. On the card just fought (60 hours), every finished fight is re-read against its final page every 30 minutes and any wrong number is put right, slips included; those corrections show in 📺 Fight night as RE-GRADED. Straight bets in the Placed Ledger graded in the last 48 hours follow the correction too.',
     where: '⋯ More › 📺 Fight night (RE-GRADED) · My Bets › Placed Ledger',
