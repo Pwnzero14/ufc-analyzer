@@ -11,6 +11,7 @@ import {
 import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { parsePhysicals } from './services/fighter-facts.js';
+import { fightPageFinal } from './services/fight-page.js';
 import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns } from './services/cloud-sync.js';
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import type { FnAlertMark } from './services/phone-alerts.js';
@@ -820,6 +821,8 @@ async function fetchFightDetails(url: string): Promise<Array<{
   name: string; won: boolean; res: string; ss: number; ssR1: number; totalStr: number; td: number;
   kd: number; rev: number; sub: number; ctrlSecs: number; method: string; round: number; roundRead?: number;
   fightTimeMins: number; ssBody: number; ssLeg: number;
+  /** 665: the page carries the whole result: both fighters' W/L/D/NC, the method and the stats. */
+  final: boolean;
 }>> {
   try {
     const html = await ufcstatsFetchText(url, { signal: AbortSignal.timeout(12000) });
@@ -901,6 +904,18 @@ async function fetchFightDetails(url: string): Promise<Array<{
       return parts[idx] ?? '';
     };
 
+    // ── GLOW-UP 665 · use a bout only once its page is FINAL ─────────────────
+    // On fight night the event page flags a bout as won before its fight page
+    // has caught up: for a minute or two the page can show the names (and even
+    // the round) with no W/L, no method and an empty or all-zero stats table.
+    // Every stat parsed as 0 then, the settle wrote those zeros, and the rule
+    // that never overwrites a resolved row froze them: on Moicano vs. Nolan F8
+    // (Lebosnoyani vs. Hasanov) both fighters' SS read 0, Lebosnoyani's KO win
+    // read 0 (his W wasn't posted yet) and so did his FP. 658 made it likelier
+    // by grading as soon as the event page flagged the bout. services/fight-page.ts
+    // decides: both results, the method, and real Totals (not all zero attempts).
+    const final = fightPageFinal(html);
+
     const result = [];
     // cols: [fighter-link, KD, Sig.Str "X of Y", Sig.Str%, Total "X of Y", TD "X of Y", TD%, Sub, Rev, Ctrl]
     for (let i = 0; i < 2; i++) {
@@ -921,7 +936,7 @@ async function fetchFightDetails(url: string): Promise<Array<{
       const ssBody  = bodyM ? parseInt(bodyM[1]) : 0;
       const legM    = cellVal(sigCells[5] ?? '', i).match(/(\d+)\s+of\s+\d+/);
       const ssLeg   = legM ? parseInt(legM[1]) : 0;
-      result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, roundRead, fightTimeMins, ssBody, ssLeg });
+      result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, roundRead, fightTimeMins, ssBody, ssLeg, final });
     }
     return result;
   } catch {
@@ -945,6 +960,8 @@ async function fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; incl
 }
 async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; includeZeroResults?: boolean; recentOnly?: boolean }): Promise<{ settled: number; skipped: number; errors: string[]; purged?: number; stuck?: number }> {
   let settled = 0, skipped = 0;
+  // 665: rows a recent-card re-check changed (see applyResult).
+  const fixes: Array<{ fighter: string; prop: string; from: number; to: number }> = [];
   // GLOW-UP 544b: every card this run walked, so rows still unresolved afterwards
   // can be explained (see explainStuckRows below) instead of just counted.
   type WalkedFight = Awaited<ReturnType<typeof fetchFightDetails>>[number];
@@ -1042,7 +1059,29 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
     // the result-only row fix unreachable for any past event. Forcing the name is the
     // deliberate, opt-in way to re-walk one card and fill stats whose line was pulled
     // before it was ever archived.
-    if (!unresolved.length && !opts?.forceEventName) {
+    // ── GLOW-UP 665 · a recent card is re-checked even when fully graded ──────
+    // Rows written from a half-posted fight page before 665 (every stat 0) never
+    // came back to the settle: it only walks cards with unresolved rows, and it
+    // never overwrote a resolved stat. A recent card (RECENT_MS) is now walked
+    // even with nothing unresolved (at most every 30 minutes), and on it every row
+    // takes the final page's value; each change is logged in SETTLE_FIXES_KEY.
+    // 60 hours from the card's date (midnight UTC): through the Sunday evening after a Saturday card.
+    const RECHECK_MS = 30 * 60_000, RECENT_MS = 60 * 3_600_000;
+    const recheckRaw = (await chrome.storage.local.get(SETTLE_RECHECK_KEY))[SETTLE_RECHECK_KEY] as Record<string, number> | undefined;
+    const recheck: Record<string, number> = {};
+    for (const [k, v] of Object.entries(recheckRaw || {})) if (Date.now() - v < RECENT_MS) recheck[k] = v;
+    const evNewest = new Map<string, number>();
+    for (const r of archive) {
+      const ev = String(r.event || ''), t = Date.parse(String(r.date || ''));
+      if (ev && Number.isFinite(t) && t > (evNewest.get(ev) ?? -Infinity)) evNewest.set(ev, t);
+    }
+    const recentEvents = new Set([...evNewest].filter(([, t]) => Date.now() - t < RECENT_MS && t < Date.now() + 12 * 3_600_000).map(([ev]) => ev));
+    const recheckEvents = [...recentEvents].filter(ev => !unresolved.some(r => r.event === ev) && Date.now() - (recheck[ev] || 0) >= RECHECK_MS);
+    for (const ev of recheckEvents) recheck[ev] = Date.now();
+    await chrome.storage.local.set({ [SETTLE_RECHECK_KEY]: recheck });
+    const recentNorm = new Set([...recentEvents].map(_normEvent));
+
+    if (!unresolved.length && !opts?.forceEventName && !recheckEvents.length) {
       console.log('[UFC Settle] No unresolved records — archive is up to date');
       return { settled: 0, skipped: 0, errors: [] };
     }
@@ -1191,7 +1230,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
       return 1;
     }
 
-    function applyResult(names: string[], event: string, propType: string, result: number): number {
+    function applyResult(names: string[], event: string, propType: string, result: number, refresh = false): number {
       if (!Number.isFinite(result)) return 0;
       const nEvent = _normEvent(event);
       const nProp  = _normProp(propType);
@@ -1205,7 +1244,12 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         // so a row written from a half-posted fight page is put right on the
         // next settle instead of standing.
         const outcome = nProp === _normProp('WIN') || nProp === _normProp('MTH') || nProp === _normProp('RND');
-        if (Number.isFinite(Number(row.result)) && !opts?.includeZeroResults && !(outcome && Number(row.result) !== result)) continue; // already resolved
+        const stored = Number(row.result);
+        // 665: on a recent card (RECENT_MS) every row follows the final page.
+        if (Number.isFinite(stored) && !opts?.includeZeroResults && !(outcome && stored !== result) && !(refresh && Math.abs(stored - result) > 1e-6)) continue; // already resolved
+        if (Number.isFinite(stored) && Math.abs(stored - result) > 1e-6 && !outcome && !fixes.some(x => x.fighter === String(row.fighter) && x.prop === propType)) {
+          fixes.push({ fighter: String(row.fighter || ''), prop: propType, from: stored, to: result });
+        }
         row.result = result;
         resolvedKeys.set(_resKey(String(row.fighter || ''), nEvent, nProp), result);
         resolvedDupe.set(_dupeResKey(String(row.fighter || ''), String(row.event || ''), nProp, String(row.date || '')), result);
@@ -1214,7 +1258,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
       return count;
     }
 
-    let eventNames = [...new Set(unresolved.map(r => r.event))];
+    let eventNames = [...new Set([...unresolved.map(r => r.event), ...recheckEvents])];
     // Same reason: with nothing unresolved there are no event names to walk, so pull the
     // forced card out of the archive itself.
     if (opts?.forceEventName) {
@@ -1334,6 +1378,12 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
       let fullBouts = 0;
       for (const fightUrl of fightUrls) {
         const fightResults = await fetchFightDetails(fightUrl);
+        // 665: a bout whose page is still posting waits for the next settle (2-5 minutes).
+        if (fightResults.length === 2 && !fightResults[0].final) {
+          console.log(`[UFC Settle] ${fightResults[0].name} vs ${fightResults[1].name}: fight page not final yet (result or stats still posting), waiting`);
+          await new Promise(r => setTimeout(r, 250));
+          continue;
+        }
         if (fightResults.length === 2) {
           fullBouts++;
           oppByName.set(fightResults[0].name, fightResults[1].name);
@@ -1422,7 +1472,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         let n = 0;
         let created = 0;
         for (const [prop, value] of STATS) {
-          const filled = applyResult(nameVariants, archiveEvent, prop, value);
+          const filled = applyResult(nameVariants, archiveEvent, prop, value, recentEvents.has(archiveEvent));
           n += filled;
           // Nothing to update means no line for this stat was ever archived. Keep the
           // computed result anyway so a placed leg on a since-pulled line can still grade.
@@ -1484,7 +1534,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
                 const results: FightResult[] = [];
                 let fullBouts = 0;
                 for (const fightUrl of fightUrls) {
-                  const fr = await fetchFightDetails(fightUrl);
+                  const fr = (await fetchFightDetails(fightUrl)).filter(x => x.final); // 665
                   if (fr.length === 2) fullBouts++;
                   results.push(...fr);
                   await new Promise(r => setTimeout(r, 250));
@@ -1604,6 +1654,13 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
           if (lineOk && (!hasResult || (opts?.includeZeroResults && Number(row.result) === 0))) {
             const r = resolvedKeys.get(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || '')));
             if (r !== undefined) { row.result = r; reapplied++; }
+          } else if (lineOk && hasResult && recentNorm.has(_normEvent(String(row.event || '')))
+            && resolvedKeys.has(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || '')))
+            && Math.abs(Number(row.result) - (resolvedKeys.get(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || ''))) as number)) > 0.005) {
+            // 665: on a recent card (RECENT_MS) a resolved row follows this run's
+            // final read (a stat written from a half-posted page is put right).
+            row.result = resolvedKeys.get(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || ''))) as number;
+            reapplied++;
           } else if (lineOk && hasResult) {
             // A row that ALREADY holds a result is normally left alone — that is what
             // keeps a re-settle from churning the archive. The one exception is a
@@ -1694,6 +1751,15 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
     }
   }
 
+  // 665: every row a re-check changed, kept for the Fight night window and audits.
+  if (fixes.length) {
+    console.log(`[UFC Settle] corrected ${fixes.length} row(s) from the final fight pages: ${fixes.map(f => `${f.fighter} ${f.prop} ${f.from}→${f.to}`).join(', ')}`);
+    try {
+      const prev = (await chrome.storage.local.get(SETTLE_FIXES_KEY))[SETTLE_FIXES_KEY] as { fixes?: unknown[] } | undefined;
+      const now = Date.now();
+      await chrome.storage.local.set({ [SETTLE_FIXES_KEY]: { v: 1, at: now, fixes: [...fixes.map(f => ({ ...f, at: now })), ...(Array.isArray(prev?.fixes) ? prev!.fixes : [])].slice(0, 120) } });
+    } catch { /* the log is a convenience */ }
+  }
   console.log(`[UFC Settle] Done — settled=${settled}, purged=${_purgedGhosts}, skipped=${skipped}, errors=${errors.length}`);
   return { settled, skipped, errors, purged: _purgedGhosts, stuck: stuckCount };
 }
@@ -1711,6 +1777,9 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
 //              same thing the banner's DISMISS does, for just these rows.
 //   running    the card isn't complete on UFCStats yet. Nothing to do.
 const SETTLE_STUCK_KEY = 'settle_stuck_v1';
+// 665: when each recent card was last re-checked, and the rows those re-checks corrected.
+const SETTLE_RECHECK_KEY = 'settle_recheck_v1';
+const SETTLE_FIXES_KEY = 'settle_fixes_v1';
 interface SettleStuckRow {
   id: string; fighter: string; event: string; propType: string; platform: string; line: number;
   kind: 'name' | 'off_card' | 'running'; card: string; ufcName?: string; value?: number;
@@ -6125,7 +6194,13 @@ async function readLiveRounds(): Promise<boolean> {
       const [p, q] = x.names.map(fnNormName);
       if (!held.some(([a, b]) => (a === p && b === q) || (a === q && b === p))) continue;
       const n = _liveGradeTries.get(x.url) || 0;
-      if (n < 2) { _liveGradeTries.set(x.url, n + 1); fresh = true; }
+      if (n >= 2) continue;
+      // 665: the event page flags a bout before its fight page is final; grading
+      // then wrote zeros. Only a final page counts (the 5-minute settle waits too).
+      const page = await ufcstatsFetchText(x.url, { signal: AbortSignal.timeout(12000) }).catch(() => null);
+      if (!page || !fightPageFinal(page)) { console.log(`[Live pace] ${x.names.join(' vs ')}: result flagged, fight page not final yet`); continue; }
+      _liveGradeTries.set(x.url, n + 1);
+      fresh = true;
     }
     for (const l of links.filter(x => !x.done).slice(-2)) {
       const [a, b] = l.names.map(fnNormName);
