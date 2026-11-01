@@ -53655,6 +53655,74 @@ html:not(.is-phone-web) .calib-hero { margin-left: var(--space-6); margin-right:
 .fighter-info .fr-age.old { color: var(--gold); border-color: rgba(248,198,74,0.45); }
 html.is-phone-web .fighter-info .fr-age { font-size: 10px; }
 
+/* ═══ GLOW-UP 664 · WHY I TOOK IT ═════════════════════════════════════════════
+   ＋ WHY beside each Placed Ledger leg and on each Parlay Ledger slip, the
+   picker it opens, the WHY chips in ＋ Add bet, and the My Bets scorecard. */
+.why-btn {
+  display: inline-flex; align-items: center; flex-shrink: 0; margin-left: 6px; padding: 1px 6px;
+  font: 600 8.5px/1.5 'JetBrains Mono', monospace; letter-spacing: 0.06em; white-space: nowrap;
+  color: var(--text2); background: rgba(120,145,195,0.06); border: 1px dashed rgba(120,145,195,0.32); border-radius: 4px;
+  cursor: pointer; opacity: 0.55; transition: opacity 0.12s ease, border-color 0.12s ease;
+}
+.why-btn.set { opacity: 1; color: var(--hud-mint, #5eead4); border-style: solid; border-color: rgba(94,234,212,0.42); background: rgba(94,234,212,0.07); }
+.why-btn.settled:not(.set) { opacity: 0; }
+.plg-leg:hover .why-btn, .plp-parlay:hover .why-btn, .why-btn:focus-visible { opacity: 1; }
+.plg-leg:hover .why-btn.settled:not(.set), .plp-parlay:hover .why-btn.settled:not(.set) { opacity: 0.5; }
+.why-btn:hover { border-color: rgba(94,234,212,0.6); }
+.why-btn b { font-weight: inherit; }
+.why-btn .wsh { display: none; }
+html.is-phone-web .why-btn { opacity: 0.7; font-size: 10px; margin-left: 4px; padding: 1px 5px; }
+html.is-phone-web .why-btn .wlg { display: none; }
+html.is-phone-web .why-btn .wsh { display: inline; }
+html.is-phone-web .why-btn.settled:not(.set) { opacity: 0.3; }
+html.is-phone-web .why-btn.set { opacity: 1; }
+.plp-head .why-btn { margin-left: 0; }
+/* Placed Ledger: in the wide gap cell before the row number; beside the name
+   once the gap collapses (≤1180px, and the phone). */
+.plg-leg .why-btn.why-in-name { display: none; }
+.plg-leg > .plc-gap .why-btn { margin: 0 8px 0 0; vertical-align: middle; }
+@media (max-width: 1180px) {
+  .plg-leg .why-btn.why-in-gap { display: none; }
+  .plg-leg .why-btn.why-in-name { display: inline-flex; }
+}
+html.is-phone-web .plg-leg .why-btn.why-in-gap { display: none; }
+html.is-phone-web .plg-leg .why-btn.why-in-name { display: inline-flex; }
+
+.why-pop {
+  position: absolute; z-index: 100000; width: 236px; padding: 10px; border-radius: 10px;
+  background: linear-gradient(180deg, rgba(16,22,40,0.98), rgba(8,12,24,0.98));
+  border: 1px solid rgba(94,234,212,0.32); box-shadow: 0 14px 36px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.03) inset;
+}
+.why-pop-h { font: 700 8.5px/1.4 'JetBrains Mono', monospace; letter-spacing: 0.12em; color: var(--text2); margin-bottom: 8px; }
+.why-pop-chips, .ab-why { display: flex; flex-wrap: wrap; gap: 5px; }
+.why-chip {
+  padding: 3px 8px; font: 600 9px/1.4 'JetBrains Mono', monospace; letter-spacing: 0.06em; color: var(--text2);
+  background: rgba(120,145,195,0.06); border: 1px solid rgba(120,145,195,0.26); border-radius: 5px; cursor: pointer;
+}
+.why-chip.on { color: #04121a; background: var(--hud-mint, #5eead4); border-color: var(--hud-mint, #5eead4); }
+.why-chip.locked { opacity: 0.55; cursor: default; }
+.why-pop-f { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.why-pop-f button { padding: 3px 9px; font: 700 9px/1.4 'JetBrains Mono', monospace; letter-spacing: 0.08em; border-radius: 5px; cursor: pointer; }
+.why-pop-clear { color: var(--text2); background: transparent; border: 1px solid rgba(120,145,195,0.3); }
+.why-pop-ok { color: #1a1200; background: var(--gold); border: 1px solid var(--gold); }
+html.is-phone-web .why-chip { font-size: 11px; padding: 6px 10px; }
+html.is-phone-web .why-pop { width: min(300px, calc(100vw - 16px)); }
+
+.ab-why { margin: 2px 0 6px; }
+.ab-why-late { flex-basis: 100%; font: 400 10px/1.4 'JetBrains Mono', monospace; font-style: normal; color: var(--gold); }
+
+.why-how { margin: 2px 2px 10px; font: 400 10.5px/1.55 'JetBrains Mono', monospace; color: var(--text2); }
+.why-how b { color: var(--hud-mint, #5eead4); font-weight: 600; }
+.why-table { display: grid; gap: 2px; margin: 2px; overflow-x: auto; }
+.why-row { display: grid; grid-template-columns: minmax(84px,1.2fr) 56px 50px 54px minmax(120px,1.4fr) 40px minmax(84px,1fr) 46px; gap: 8px; align-items: center; min-width: 620px;
+  padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,0.02); font: 400 10.5px/1.4 'JetBrains Mono', monospace; color: var(--text1); }
+.why-row.head { background: none; font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); }
+.why-row .why-t { font-weight: 700; letter-spacing: 0.06em; color: var(--hud-mint, #5eead4); }
+.why-row .pos { color: #4ade80; } .why-row .neg { color: #ff6b81; }
+.why-row small { margin-left: 3px; font-size: 8.5px; opacity: 0.75; }
+.why-row .why-late { color: var(--text3); }
+.why-v { font-style: normal; font-size: 8.5px; letter-spacing: 0.08em; padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+.why-v.pos { color: #4ade80; } .why-v.neg { color: #ff6b81; } .why-v.mid { color: var(--text2); } .why-v.few { color: var(--text3); border-style: dashed; }
 /* ═══ GLOW-UP 665 · RE-GRADED ════════════════════════════════════════════════
    Fight night lists the rows the settle corrected once UFCStats finished
    posting a fight (a page read too early had every stat at 0). */
@@ -54122,6 +54190,8 @@ html.is-phone-web .fighter-info .fr-age { font-size: 10px; }
     <datalist id="addBetNames"></datalist>
     <div id="addBetLegs" class="ab-legs"></div>
     <button type="button" class="ab-addleg" id="addBetAddLeg">＋ LEG</button>
+    <div class="ab-sect"><span>WHY</span><i>optional · graded in My Bets › Why I Took It</i></div>
+    <div class="ab-why" id="addBetWhy"></div>
     <div class="ab-sect"><span>MONEY</span></div>
     <div class="ab-money">
       <label class="ab-field"><span>STAKE $</span><input id="addBetStake" inputmode="decimal" placeholder="25"></label>
