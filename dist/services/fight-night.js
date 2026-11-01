@@ -437,7 +437,7 @@ export function buildFightNight(raw, now = Date.now()) {
         const sorted = items.slice().sort((a, b) => b.net - a.net);
         // 667: what you bet, singles and slips apart, then together; by book, stat, side and fight.
         const r2 = (v) => Math.round(v * 100) / 100;
-        const sum = () => ({ n: 0, staked: 0, net: 0, open: 0 });
+        const sum = () => ({ n: 0, staked: 0, net: 0, open: 0, won: 0 });
         const placed = sum(), parlay = { ...sum(), cashed: 0, dead: 0 };
         const books = new Map();
         const toBook = (b, label, n, staked, net) => {
@@ -458,8 +458,10 @@ export function buildFightNight(raw, now = Date.now()) {
             placed.staked += l.stake;
             if (net == null)
                 placed.open += l.stake;
-            else
+            else {
                 placed.net += net;
+                placed.won = (placed.won || 0) + net + l.stake;
+            }
             toBook(l.book, l.bookLabel, n, l.stake, net);
         }
         for (const x of slips) {
@@ -475,15 +477,18 @@ export function buildFightNight(raw, now = Date.now()) {
                 parlay.dead++;
             if (net == null)
                 parlay.open += x.stake;
-            else
+            else {
                 parlay.net += net;
+                parlay.won = (parlay.won || 0) + net + x.stake;
+            }
             toBook(x.book, x.bookLabel, 1, x.stake, net);
         }
-        const total = { n: placed.n + parlay.n, staked: placed.staked + parlay.staked, net: placed.net + parlay.net, open: placed.open + parlay.open };
+        const total = { n: placed.n + parlay.n, staked: placed.staked + parlay.staked, net: placed.net + parlay.net, open: placed.open + parlay.open, won: (placed.won || 0) + (parlay.won || 0) };
         for (const o of [placed, parlay, total]) {
             o.staked = r2(o.staked);
             o.net = r2(o.net);
             o.open = r2(o.open);
+            o.won = r2(o.won || 0);
         }
         const stats = new Map();
         const sides = { over: { hits: 0, misses: 0 }, under: { hits: 0, misses: 0 } };

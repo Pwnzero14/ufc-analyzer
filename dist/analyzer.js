@@ -49825,8 +49825,9 @@ function fnRecapHtml(r) {
         const graded = x.staked - x.open;
         return graded > 0 ? `${x.net >= 0 ? '+' : '−'}${Math.round(Math.abs(x.net / graded) * 100)}% ROI` : '';
     };
-    const moneyTile = (label, x, unit, extra, total = false) => `<div class="fn-tile fn-bet${total ? ' is-total' : ''}"><span>${label}</span><b>${fnMoney(x.staked, false)}</b><em>${x.n} ${unit}${x.n === 1 ? '' : 's'}${extra}</em><div class="fn-bet-net"><b class="${cls(x.net)}">${fnMoney(x.net)}</b>${x.open ? `<i>${fnMoney(x.open, false)} open</i>` : roi(x) ? `<i>${roi(x)}</i>` : ''}</div></div>`;
-    const betsHtml = b ? `<div class="fn-sub-sect">TOTAL BET <i>straight bets and slips, then both together · net counts graded bets</i></div>
+    // 667b: WON is what the winning bets paid back (stake included); PROFIT is that minus every graded stake.
+    const moneyTile = (label, x, unit, extra, total = false) => `<div class="fn-tile fn-bet${total ? ' is-total' : ''}"><span>${label}</span><b>${fnMoney(x.staked, false)}</b><em>${x.n} ${unit}${x.n === 1 ? '' : 's'}${extra}</em>${x.won != null ? `<div class="fn-bet-net fn-bet-won"><u>WON</u><b>${fnMoney(x.won, false)}</b></div>` : ''}<div class="fn-bet-net"><u>PROFIT</u><b class="${cls(x.net)}">${fnMoney(x.net)}</b>${x.open ? `<i>${fnMoney(x.open, false)} open</i>` : roi(x) ? `<i>${roi(x)}</i>` : ''}</div></div>`;
+    const betsHtml = b ? `<div class="fn-sub-sect">TOTAL BET <i>straight bets and slips, then both together · won is what winners paid back, profit is won minus graded stakes</i></div>
     <div class="fn-board fn-bets">
       ${moneyTile('PLACED', b.placed, 'bet', '')}
       ${moneyTile('PARLAYS', b.parlay, 'slip', b.parlay.cashed || b.parlay.dead ? ` · ${b.parlay.cashed}✓ ${b.parlay.dead}✗` : '')}

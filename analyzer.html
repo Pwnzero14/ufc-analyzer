@@ -52216,6 +52216,10 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .fn-bet-net b.pos { color: var(--green); }
 .fn-bet-net b.neg { color: var(--red); }
 .fn-bet-net i { margin-left: auto; font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text3); white-space: nowrap; }
+.fn-bet-net u { text-decoration: none; font-family: 'JetBrains Mono', monospace; font-size: 8.5px; font-weight: 700; letter-spacing: 0.12em; color: var(--text3); }
+.fn-bet-won { border-top: 1px solid rgba(255,255,255,0.06); }
+.fn-bet-won + .fn-bet-net { border-top: 0; margin-top: 1px; padding-top: 0; }
+.fn-bet-won b { color: var(--gold); }
 .fn-bet.is-total { border-color: color-mix(in srgb, var(--gold) 38%, transparent); box-shadow: inset 0 0 0 1px rgba(248,198,74,0.12), 0 0 16px rgba(248,198,74,0.1); }
 .fn-bet.is-total::before { background: linear-gradient(90deg, transparent, rgba(248,198,74,0.7), transparent); }
 .fn-recap-fights { margin-top: 8px; }
@@ -52250,6 +52254,7 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
   .fn-recap-grid { grid-template-columns: minmax(0, 1fr); }
   .fn-bet-net { flex-wrap: wrap; row-gap: 0; }
   .fn-bet-net i { margin-left: 0; }
+  .fn-bet-net u { flex-basis: 100%; }
   .fn-gr { grid-template-columns: 54px minmax(0, 1fr) 38px 30px; }
 }
 /* 658 · Fight-day flow: phase tag, up next, just graded, folds, slip next fight, flash, GRADE NOW. */

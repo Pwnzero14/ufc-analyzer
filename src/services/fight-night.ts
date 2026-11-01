@@ -91,7 +91,7 @@ export interface FnRecap {
   worstFight?: { no: number; f1: string; f2: string; net: number } | null;
 }
 /** 667: one kind of bet's totals. */
-export interface FnBetSum { n: number; staked: number; net: number; open: number }
+export interface FnBetSum { n: number; staked: number; net: number; open: number; /** 667b: paid back on graded bets (stake included), so won and profit differ. */ won?: number }
 export interface FightNightState {
   v: 1; at: number; event: string; key: string; date: string; ts: number;
   /** The card's day through noon the next day. */
@@ -457,7 +457,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     const sorted = items.slice().sort((a, b) => b.net - a.net);
     // 667: what you bet, singles and slips apart, then together; by book, stat, side and fight.
     const r2 = (v: number): number => Math.round(v * 100) / 100;
-    const sum = (): FnBetSum => ({ n: 0, staked: 0, net: 0, open: 0 });
+    const sum = (): FnBetSum => ({ n: 0, staked: 0, net: 0, open: 0, won: 0 });
     const placed = sum(), parlay = { ...sum(), cashed: 0, dead: 0 };
     const books = new Map<string, { book: string; n: number; staked: number; net: number }>();
     const toBook = (b: string | null, label: string, n: number, staked: number, net: number | null): void => {
@@ -471,7 +471,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
       const n = placedCount.get(l) || 1;
       const net = l.outcome === 'pending' ? null : back(l.stake, l.payout, l.returned, l.outcome === 'hit');
       placed.n += n; placed.staked += l.stake;
-      if (net == null) placed.open += l.stake; else placed.net += net;
+      if (net == null) placed.open += l.stake; else { placed.net += net; placed.won = (placed.won || 0) + net + l.stake; }
       toBook(l.book, l.bookLabel, n, l.stake, net);
     }
     for (const x of slips) {
@@ -481,11 +481,11 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
       parlay.n++; parlay.staked += x.stake;
       if (x.state === 'cashed') parlay.cashed++;
       if (x.state === 'dead') parlay.dead++;
-      if (net == null) parlay.open += x.stake; else parlay.net += net;
+      if (net == null) parlay.open += x.stake; else { parlay.net += net; parlay.won = (parlay.won || 0) + net + x.stake; }
       toBook(x.book, x.bookLabel, 1, x.stake, net);
     }
-    const total: FnBetSum = { n: placed.n + parlay.n, staked: placed.staked + parlay.staked, net: placed.net + parlay.net, open: placed.open + parlay.open };
-    for (const o of [placed, parlay, total]) { o.staked = r2(o.staked); o.net = r2(o.net); o.open = r2(o.open); }
+    const total: FnBetSum = { n: placed.n + parlay.n, staked: placed.staked + parlay.staked, net: placed.net + parlay.net, open: placed.open + parlay.open, won: (placed.won || 0) + (parlay.won || 0) };
+    for (const o of [placed, parlay, total]) { o.staked = r2(o.staked); o.net = r2(o.net); o.open = r2(o.open); o.won = r2(o.won || 0); }
     const stats = new Map<string, { label: string; hits: number; misses: number }>();
     const sides = { over: { hits: 0, misses: 0 }, under: { hits: 0, misses: 0 } };
     for (const l of all) {
