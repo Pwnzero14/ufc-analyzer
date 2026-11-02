@@ -9043,7 +9043,20 @@ function statTargetsHtml(fighters, stat) {
 // rates (10 fights of weight on the over, 5 on the under) unless DK prices the line.
 // The under goes on the fighter the book offers it on (the favourite, or the
 // one a pick'em book chose). Display only: it moves no pick.
-const CFP_RECORD = { fights: 290, tdUnderIfOver: 0.75, tdUnderIfNot: 0.49, ssUnderIfOver: 0.65, ssUnderIfNot: 0.50, tdOver: 0.28, ssOver: 0.40, tdBoth: '21%', ssBoth: '26%' };
+// 668: the opponent's FP OVER is a third partner leg. When the underdog clears
+// his FP line he has almost always won (the favourite's FP under hit 97% of
+// those times), and a finish clears it without volume: Erosa KO'd Lee in round
+// one with 16 SS, so the SS 34.5 over missed and the FP over hit. On 427 Pick6
+// fights the dog's FP over + fav FP under both hit 34% (SS 25%, TD 20%). Its
+// chance comes from the gap between the two FP lines, which already prices win
+// and finish chance (the fight-time line added nothing on top, halves split).
+// The SS/TD chance was overconfident above ~30% (said 47%, hit 27%), so it is
+// pulled toward 20% before the legs are compared. Held out by half, picking the
+// best of the three beat SS/TD alone: top 5 per card 38.5% vs 32.3% and 42.1%
+// vs 23.2% (every fight 32% vs 27%, 38% vs 23%).
+const CFP_RECORD = { fights: 290, tdUnderIfOver: 0.75, tdUnderIfNot: 0.49, ssUnderIfOver: 0.65, ssUnderIfNot: 0.50, tdOver: 0.28, ssOver: 0.40, tdBoth: '21%', ssBoth: '26%', fpFights: 427, fpUnderIfOver: 0.97, fpBoth: '34%' };
+const CFP_FP_FIT = { b0: -2.008, b1: 1.950, under: 0.95 };
+const cfpCalibrate = (raw) => 0.2 + 0.3 * (raw - 0.2);
 const CFP_FP_BOOKS = [['pick6', 'line_p6', 'P6'], ['underdog', 'line_ud', 'UD'], ['betr', 'line_betr', 'BETR']];
 const CFP_LEG_BOOKS = [['pick6', 'p6', 'P6'], ['underdog', 'ud', 'UD'], ['betr', 'betr', 'BETR'], ['prizepicks', 'pp', 'PP'], ['draftkings_sportsbook', 'dk', 'DK']];
 function cfpPairsOnCard(fighters) {
@@ -9084,6 +9097,33 @@ function cfpPairsOnCard(fighters) {
         const fpOf = (h) => calcFPForPlatform('pick6', h.sigStr, h.totStr, h.ctrlSecs, h.timeSecs, h.kd, h.td, h.rev, h.sub, h.result === 'win', h.method, h.round);
         const oHist = o.db?.history || [];
         let best = null;
+        const legsBy = new Map();
+        const consider = (leg, fpu) => {
+            const xs = legsBy.get(fpu.book) ?? [];
+            xs.push(leg);
+            legsBy.set(fpu.book, xs);
+            if (!best || leg.pBoth > best.leg.pBoth)
+                best = { leg, fpu };
+        };
+        // 668: the opponent's FP over on the same book. The gap between the two FP
+        // lines prices his win and finish chance; he went over in nearly every fight
+        // he won, so the under rides on it at 95%.
+        for (const fpu of underOn(u)) {
+            const field = CFP_FP_BOOKS.find(x => x[0] === fpu.bk)?.[1];
+            const line = field ? num(o[field]) : null;
+            if (line == null || line <= 0 || fpu.line <= 0 || !sideOfferedOnBook(o, 'fp', 'over', fpu.bk))
+                continue;
+            const ratio = line / fpu.line;
+            const pOver = 1 / (1 + Math.exp(-(CFP_FP_FIT.b0 + CFP_FP_FIT.b1 * ratio)));
+            const oFp = (h) => calcFPForPlatform('pick6', h.sigStr, h.totStr, h.ctrlSecs, h.timeSecs, h.kd, h.td, h.rev, h.sub, h.result === 'win', h.method, h.round);
+            const oOver = oHist.filter(h => (h.result === 'win' || h.result === 'loss') && oFp(h) > line).length;
+            const oN = oHist.filter(h => h.result === 'win' || h.result === 'loss').length;
+            const losses = hist.filter(h => h.result === 'loss'), wins = hist.filter(h => h.result === 'win');
+            const under = (xs) => xs.filter(h => fpOf(h) < fpu.line).length;
+            const oWins = oHist.filter(h => h.result === 'win');
+            const finishWins = [oWins.filter(h => !/DEC/i.test(h.method || '')).length, oWins.length];
+            consider({ stat: 'fp', book: fpu.book, line, pOver, src: `FP lines ${line} vs ${fpu.line}`, oppOver: [oOver, oN], underWhen: [under(losses), losses.length], underElse: [under(wins), wins.length], pUnder: CFP_FP_FIT.under, pBoth: pOver * CFP_FP_FIT.under, finishWins }, fpu);
+        }
         // 624: both legs on the SAME book, at a line that book posts (a Pick6 FP
         // under can't be paired with a DK-only TD 0.5).
         for (const fpu of underOn(u))
@@ -9122,12 +9162,13 @@ function cfpPairsOnCard(fighters) {
                 const ownRate = (under(hist) + 0.56 * 5) / (hist.length + 5);
                 const prior = Math.min(0.9, baseUnder * ownRate / 0.56);
                 const pUnder = (under(when) + prior * 5) / (when.length + 5);
-                const leg = { stat, book: pick.book, line, pOver, src, oppOver: [oOver, oHist.length], underWhen: [under(when), when.length], underElse: [under(other), other.length], pUnder, pBoth: pOver * pUnder };
-                if (!best || leg.pBoth > best.leg.pBoth)
-                    best = { leg, fpu };
+                // 668: pulled toward 20%, where these pairs actually landed once the raw number passed ~30%.
+                const leg = { stat, book: pick.book, line, pOver, src, oppOver: [oOver, oHist.length], underWhen: [under(when), when.length], underElse: [under(other), other.length], pUnder, pBoth: cfpCalibrate(pOver * pUnder) };
+                consider(leg, fpu);
             }
-        if (best)
-            out.push({ u, o, book: best.fpu.book, bk: best.fpu.bk, fpLine: best.fpu.line, leg: best.leg });
+        const won = best;
+        if (won)
+            out.push({ u, o, book: won.fpu.book, bk: won.fpu.bk, fpLine: won.fpu.line, leg: won.leg, alts: (legsBy.get(won.fpu.book) ?? []).filter(l => l !== won.leg).sort((x, y) => y.pBoth - x.pBoth) });
     }
     return out.sort((x, y) => y.leg.pBoth - x.leg.pBoth);
 }
@@ -9149,14 +9190,24 @@ function correlatedFpPairsHtml(fighters) {
         const g = p.leg, st = g.stat.toUpperCase();
         const same = last(p.u.name) === last(p.o.name);
         const nm = (n) => (same ? prettyName(n) : last(n));
-        const tip = `${prettyName(p.u.name)} FP UNDER ${p.fpLine} (${p.book}) + ${prettyName(p.o.name)} ${st} OVER ${g.line} (${g.book}). In ${prettyName(p.u.name)}'s fights where the opponent went over ${g.line} ${st}, he scored under ${p.fpLine} in ${kn(g.underWhen)} (other fights ${kn(g.underElse)}). ${prettyName(p.o.name)} has gone over ${g.line} ${st} in ${kn(g.oppOver)}. Over chance from ${g.src}. Both legs about ${pct(g.pBoth)}: the over chance times the under chance once the over hits, pulled toward the market rates (FP under ${pct(g.stat === 'td' ? CFP_RECORD.tdUnderIfOver : CFP_RECORD.ssUnderIfOver)} when the opponent's ${st} over hits). Click to open the card.`;
+        const alts = p.alts.length ? ` · vs ${p.alts.map(l => `${l.stat.toUpperCase()} ${pct(l.pBoth)}`).join(' · ')}` : '';
+        const altTip = p.alts.length ? ` Other partner legs on ${p.book}: ${p.alts.map(l => `${prettyName(p.o.name)} ${l.stat.toUpperCase()} over ${l.line} about ${pct(l.pBoth)}`).join('; ')}.` : '';
+        if (g.stat === 'fp') {
+            const fw = g.finishWins && g.finishWins[1] ? ` · ${nm(p.o.name)} finishes ${kn(g.finishWins)} wins` : '';
+            const tipFp = `${prettyName(p.u.name)} FP UNDER ${p.fpLine} (${p.book}) + ${prettyName(p.o.name)} FP OVER ${g.line} (${g.book}). The FP over pays on a win or a big night, and a finish clears it without volume (Erosa KO'd Lee in round one with 16 SS: his SS over missed, his FP over hit). On ${CFP_RECORD.fpFights} Pick6 fights the favourite's FP under hit ${pct(CFP_RECORD.fpUnderIfOver)} when the underdog's FP over hit, and both legs hit ${CFP_RECORD.fpBoth} (SS pair ${CFP_RECORD.ssBoth}, TD ${CFP_RECORD.tdBoth}). The over chance comes from the gap between the two FP lines, which already prices his win and finish chance. ${prettyName(p.u.name)} scored under ${p.fpLine} in ${kn(g.underWhen)} of his losses; ${prettyName(p.o.name)} has gone over ${g.line} in ${kn(g.oppOver)}${g.finishWins && g.finishWins[1] ? ` and won ${kn(g.finishWins)} of his wins by finish` : ''}. Both legs about ${pct(g.pBoth)}.${altTip} Check the book takes both legs on one slip. Click to open the card.`;
+            const htmlFp = `<button class="ssk-leg cfp-leg cfp-fp" data-jump="${p.u.name.replace(/"/g, '&quot;')}" title="${tipFp.replace(/"/g, '&quot;')}">`
+                + `<span class="fpt-rank">#${i + 1}</span><b class="cfp-u">▼</b> ${nm(p.u.name)} FP <span class="cfp-ul">${p.fpLine}</span><i>${p.book}</i><span class="cfp-plus">+</span><b class="cfp-o">▲</b> ${nm(p.o.name)} FP <span class="cfp-ol">${g.line}</span><i>${g.book}</i>`
+                + `<span class="cfp-why">rides on ${nm(p.o.name)} winning${g.underWhen[1] ? ` · under ${kn(g.underWhen)} in his losses` : ''}${fw}${alts}</span><span class="ssk-lean on">both ${pct(g.pBoth)}</span></button>`;
+            return targetRowHtml(htmlFp, [targetSlatePick(p.u, 'fp', 'under', p.bk, p.fpLine), targetSlatePick(p.o, 'fp', 'over', p.bk, g.line)]);
+        }
+        const tip = `${prettyName(p.u.name)} FP UNDER ${p.fpLine} (${p.book}) + ${prettyName(p.o.name)} ${st} OVER ${g.line} (${g.book}). In ${prettyName(p.u.name)}'s fights where the opponent went over ${g.line} ${st}, he scored under ${p.fpLine} in ${kn(g.underWhen)} (other fights ${kn(g.underElse)}). ${prettyName(p.o.name)} has gone over ${g.line} ${st} in ${kn(g.oppOver)}. Over chance from ${g.src}. Both legs about ${pct(g.pBoth)}: the over chance times the under chance once the over hits, pulled toward the market rates (FP under ${pct(g.stat === 'td' ? CFP_RECORD.tdUnderIfOver : CFP_RECORD.ssUnderIfOver)} when the opponent's ${st} over hits), then toward 20% because past SS/TD pairs landed less often than that math said.${altTip} Click to open the card.`;
         const html = `<button class="ssk-leg cfp-leg" data-jump="${p.u.name.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}">`
             + `<span class="fpt-rank">#${i + 1}</span><b class="cfp-u">▼</b> ${nm(p.u.name)} FP <span class="cfp-ul">${p.fpLine}</span><i>${p.book}</i><span class="cfp-plus">+</span><b class="cfp-o">▲</b> ${nm(p.o.name)} ${st} <span class="cfp-ol">${g.line}</span><i>${g.book}</i>`
-            + `<span class="cfp-why">under ${kn(g.underWhen)} when opp ${st} over · ${nm(p.o.name)} over ${kn(g.oppOver)} · ${g.src}</span><span class="ssk-lean on">both ${pct(g.pBoth)}</span></button>`;
+            + `<span class="cfp-why">under ${kn(g.underWhen)} when opp ${st} over · ${nm(p.o.name)} over ${kn(g.oppOver)} · ${g.src}${alts}</span><span class="ssk-lean on">both ${pct(g.pBoth)}</span></button>`;
         return targetRowHtml(html, [targetSlatePick(p.u, 'fp', 'under', p.bk, p.fpLine), targetSlatePick(p.o, g.stat, 'over', p.bk, g.line)]);
     };
     return `<div class="bp-ss-stacks bp-cfp">
-    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's TD or SS over. On ${CFP_RECORD.fights} settled fights the favourite's FP under hit ${pct(CFP_RECORD.tdUnderIfNot)} when the underdog's TD over missed and ${pct(CFP_RECORD.tdUnderIfOver)} when it hit (SS: ${pct(CFP_RECORD.ssUnderIfNot)} → ${pct(CFP_RECORD.ssUnderIfOver)}). Both legs hit ${CFP_RECORD.tdBoth} of the time with a TD over and ${CFP_RECORD.ssBoth} with an SS over, so pick pairs where the over is live on its own: a 2-pick at 3x needs 33%, at 2.7x about 37%. Career TD rates did not pick the TD overs that hit, so lean on DK's price. Both legs sit on the same book at lines that book posts, so each pair can go on one slip. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">fav FP under + opponent TD/SS over · past: under ${pct(CFP_RECORD.tdUnderIfOver)} when the TD over hits vs ${pct(CFP_RECORD.tdUnderIfNot)}</span></div>
+    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's best over on the same book: FP, SS or TD. The FP over wins when the underdog wins, finishes included, without needing volume; on ${CFP_RECORD.fpFights} Pick6 fights it paired up ${CFP_RECORD.fpBoth} of the time against ${CFP_RECORD.ssBoth} for SS and ${CFP_RECORD.tdBoth} for TD, and picking the best of the three per fight beat SS/TD alone in both halves of the cards (top 5: 38-42% vs 23-32%). On ${CFP_RECORD.fights} settled fights the favourite's FP under hit ${pct(CFP_RECORD.tdUnderIfNot)} when the underdog's TD over missed and ${pct(CFP_RECORD.tdUnderIfOver)} when it hit (SS: ${pct(CFP_RECORD.ssUnderIfNot)} → ${pct(CFP_RECORD.ssUnderIfOver)}). Both legs hit ${CFP_RECORD.tdBoth} of the time with a TD over and ${CFP_RECORD.ssBoth} with an SS over, so pick pairs where the over is live on its own: a 2-pick at 3x needs 33%, at 2.7x about 37%. Career TD rates did not pick the TD overs that hit, so lean on DK's price. Both legs sit on the same book at lines that book posts, so each pair can go on one slip. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">fav FP under + opponent's best over (FP/SS/TD) · past both hit: FP ${CFP_RECORD.fpBoth}, SS ${CFP_RECORD.ssBoth}, TD ${CFP_RECORD.tdBoth}</span></div>
     <div class="ssk-legs cfp-legs">${pairs.map(row).join('')}</div>
   </div>`;
 }
