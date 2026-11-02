@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '670b', date: '2026-11-02', title: 'Scenario dial',
+        text: 'Each open fight has a 🎬 SCENARIO DIAL under the 🎲 engine. Tap how the fight ends (either fighter by KO, SUB or decision, goes the distance, finished in round 1) and every posted line shows its chance of going over in that script beside its chance across all fights, with the story of that script: the round it ends, and each fighter\'s strikes, takedowns and control. It plays the fight 12,000 times with the same simulation the engine and Parlay Lab use. Control comes from the matchup (his rate against what this opponent gives up), which beat his own rate alone on 4,227 past fights. Display only: the leans are unchanged.',
+        where: 'Open a fight › ALL or LEANS › 🎬 SCENARIO DIAL',
+    },
+    {
         id: '670', date: '2026-11-02', title: 'Prop Radar TREND view',
         text: 'The Prop Radar has a LEANS / TREND switch. TREND turns the grid into a card-wide trend map: each cell shows how many of the fighter\'s last 5 fights went over the line on the board now (4/5), green when 4 of 5 went over, red when 4 of 5 went under, lit when all 5 did. An arrow marks a fighter whose last 3 fights climbed (↗) or fell (↘) each time, by a quarter of the line or more. Hover a cell for each fight\'s number. Display only: the leans are unchanged. The switch is remembered.',
         where: 'Status strip › PROP RADAR › TREND',
