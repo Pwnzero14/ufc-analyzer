@@ -139,22 +139,51 @@ export declare function simulateFP(opts: {
 }): FpSim[];
 export type JointLeg = {
     who: 0 | 1;
-    stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' | 'ft' | 'ko' | 'sub';
+    stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' | 'ctrl' | 'ft' | 'ko' | 'sub';
     dir: 'over' | 'under';
     line: number;
     platform?: HistoricalScoringPlatform;
 };
-export declare function simulateFightJoint(opts: {
+type JointOpts = {
     d: LenDist;
     r: [FighterRates, FighterRates];
     pWinA: number;
     koShare: [number, number];
+    hw?: [number, number];
+};
+export declare function simulateFightJoint(opts: JointOpts & {
     legs: JointLeg[];
     seed: number;
     n?: number;
-    hw?: [number, number];
 }): {
     joint: number;
     marg: number[];
 };
+export type ScenarioKey = 'all' | 'dist' | 'r1' | 'a-ko' | 'a-sub' | 'a-dec' | 'b-ko' | 'b-sub' | 'b-dec';
+export declare const SCENARIO_KEYS: ScenarioKey[];
+export type ScenarioSide = {
+    ss: number;
+    ssR1: number;
+    td: number;
+    kd: number;
+    ctrlMin: number;
+};
+export type ScenarioOut = {
+    key: ScenarioKey;
+    p: number;
+    n: number;
+    /** P(over) per leg, in leg order (NaN when the script never happened). */
+    pOver: number[];
+    /** Median of each leg's value inside the script (FP per its book). */
+    median: number[];
+    minutes: number;
+    endRound: number[];
+    side: [ScenarioSide, ScenarioSide];
+};
+export declare function simulateScenarios(opts: JointOpts & {
+    legs: JointLeg[];
+    seed: number;
+    n?: number;
+}): ScenarioOut[];
+export {};
 //# sourceMappingURL=prob-engine.d.ts.map

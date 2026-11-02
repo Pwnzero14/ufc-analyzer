@@ -96,8 +96,8 @@ import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-im
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
 import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K } from './analyzer/fantasy-predictor.js';
 import type { FpxLine, FpxLines, FpxPace, FpxScenario, FpxResult, FpxSim, FpxMov, FpxRoundMov, FpxEndHist, FpxNs } from './analyzer/fantasy-predictor.js';
-import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
-import type { LenDist, League, Rate, FighterRates, JointLeg, EngineTune } from './analyzer/prob-engine.js';
+import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
+import type { LenDist, League, Rate, FighterRates, JointLeg, EngineTune, ScenarioKey, ScenarioOut } from './analyzer/prob-engine.js';
 import {
   styleMatchupEdge,
   calcOpponentDefenseScore,
@@ -8961,6 +8961,165 @@ function fpxModel(f: AnalyzerFighter, opp: AnalyzerFighter | null): FpxModel | n
   _fpxMemo.set(f.name, { sig, at: Date.now(), v });
   return v;
 }
+// ── 670b · SCENARIO DIAL ────────────────────────────────────────────────────
+// Pick how the fight ends and every prop redraws for that script. The 🎲 engine's
+// joint simulation plays the fight 12,000 times (one length, one winner, one
+// method, both fighters' paces tied together) and sorts the fights by ending:
+// either fighter by KO/TKO, SUB or decision, goes the distance, finished in
+// round 1. Each script keeps how often it happens, each posted line's chance of
+// going over inside it, and the story (when it ends, what each man lands).
+//
+// Chances for SS / R1 SS / TD / KD / FP lines are put on the 🎲 panel's
+// corrected scale: each script moves the line's chance by the same amount (in
+// log-odds) the simulation moves it, starting from the corrected ALL number, so
+// ALL here equals the 🎲 panel. CTRL and FT lines have no correction and show
+// the simulation's own chance.
+//
+// Control is the matchup's, not the fighter's alone: the geometric mean of his
+// control per minute and what the opponent has given up per minute (shrunk to the
+// league's 11.2 s over ~33 minutes). On 4,227 UFCStats fights since 2021 that
+// cut the control miss from 9.80 / 9.38 to 9.15 / 8.86 s a minute (2021-23 /
+// 2024-26) against his own rate alone. Display only: nothing here moves a lean.
+const SD_LEAGUE_CTRL = 11.2;
+const SD_N = 12000;
+const _sdSel = new Map<string, ScenarioKey>();
+const _sdCache = new Map<string, { sig: string; out: SdSim | null }>();
+const _sdBuilders = new Map<string, () => string>();
+let _sdWired = false;
+type SdLeg = { leg: JointLeg; market: string; books: string[]; cal: number | null };
+type SdSim = { A: AnalyzerFighter; B: AnalyzerFighter; legs: SdLeg[]; sc: Map<ScenarioKey, ScenarioOut>; minutes: number; rounds: number };
+
+function sdMatchupCtrl(own: FighterRates, oppDb: FighterDB | null | undefined): number {
+  let m = 0, c = 0;
+  for (const x of oppDb?.oppHistory ?? []) {
+    const t = Number(x.timeSecs) / 60;
+    if (!(t > 0)) continue;
+    m += t; c += Number(x.ctrlSecs) || 0;
+  }
+  const allowed = (c + SD_LEAGUE_CTRL * 33) / (m + 33);
+  return Math.sqrt(Math.max(0.01, own.ctrlSecPerMin) * Math.max(0.01, allowed));
+}
+function sdFightKey(a: string, b: string): string {
+  return [a, b].map(n => (normalizeName(n) || n).toLowerCase()).sort().join('|');
+}
+function sdSimulate(f: AnalyzerFighter, opp: AnalyzerFighter): SdSim | null {
+  const fk = sdFightKey(f.name, opp.name);
+  const [A, B] = (normalizeName(f.name) || f.name).toLowerCase() === fk.split('|')[0] ? [f, opp] : [opp, f];
+  const lineSig = [A, B].map(x => [x.line_p6, x.line_ud, x.line_pp, x.line_betr, x.line_p6_ss, x.line_ud_ss, x.line_pp_ss, x.line_betr_ss, x.line_dk_ss, x.line_ud_ss_r1, x.line_pp_ss_r1, x.line_dk_ss_r1, x.line_p6_td, x.line_ud_td, x.line_pp_td, x.line_betr_td, x.line_dk_td, x.line_pp_kd, x.line_p6_ctrl, x.line_ud_ctrl, x.line_pp_ctrl, x.line_betr_ctrl, x.line_dk_ctrl, x.line_p6_ft, x.line_ud_ft, x.line_pp_ft, x.line_betr_ft, x.line_dk_ft, x.moneyline].join(',')).join('/');
+  const sig = `${lineSig}|${A.db?.history?.length ?? 0}|${B.db?.history?.length ?? 0}`;
+  const hit = _sdCache.get(fk);
+  if (hit && hit.sig === sig) return hit.out;
+  const mA = engineModel(A, B, true), mB = engineModel(B, A, true);
+  if (!mA || !mB) { _sdCache.set(fk, { sig, out: null }); return null; }
+  const statOf: Record<string, JointLeg['stat']> = { 'SS': 'ss', 'R1 SS': 'ss_r1', 'TD': 'td', 'KD': 'kd', 'FP': 'fp' };
+  const platOf: Record<string, HistoricalScoringPlatform> = { P6: 'pick6', UD: 'underdog', PP: 'prizepicks', BT: 'betr' };
+  const legs: SdLeg[] = [];
+  ([[mA, 0], [mB, 1]] as const).forEach(([m, who]) => {
+    for (const x of m.rows) {
+      const stat = statOf[x.market];
+      if (!stat) continue;
+      legs.push({ leg: { who, stat, dir: 'over', line: x.line, platform: stat === 'fp' ? platOf[x.books[0]] : undefined }, market: x.market, books: x.books, cal: x.pOver });
+    }
+  });
+  const addRaw = (who: 0 | 1, x: AnalyzerFighter, stat: 'ctrl' | 'ft', market: string, entries: Array<[string, number | null | undefined]>): void => {
+    const by = new Map<number, string[]>();
+    for (const [bk, v] of entries) if (typeof v === 'number' && Number.isFinite(v) && v > 0) by.set(v, [...(by.get(v) || []), bk]);
+    for (const [line, books] of [...by.entries()].sort((a, b) => a[0] - b[0])) legs.push({ leg: { who, stat, dir: 'over', line }, market, books, cal: null });
+  };
+  ([[A, 0], [B, 1]] as const).forEach(([x, who]) => {
+    addRaw(who, x, 'ctrl', 'CTRL', [['P6', x.line_p6_ctrl], ['UD', x.line_ud_ctrl], ['PP', x.line_pp_ctrl], ['BT', x.line_betr_ctrl], ['DK', x.line_dk_ctrl]]);
+    addRaw(who, x, 'ft', 'FT', [['P6', x.line_p6_ft], ['UD', x.line_ud_ft], ['PP', x.line_pp_ft], ['BT', x.line_betr_ft], ['DK', x.line_dk_ft]]);
+  });
+  const rA: FighterRates = { ...mA.r, ctrlSecPerMin: sdMatchupCtrl(mA.r, B.db) };
+  const rB: FighterRates = { ...mB.r, ctrlSecPerMin: sdMatchupCtrl(mB.r, A.db) };
+  const outs = simulateScenarios({ d: mA.d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: legs.map(l => l.leg), seed: seedOf(`${fk}|scenario`), n: SD_N });
+  const out: SdSim = { A, B, legs, sc: new Map(outs.map(o => [o.key, o])), minutes: expectedMinutes(mA.d), rounds: Math.max(1, Math.round(mA.d.maxMin / 5)) };
+  _sdCache.set(fk, { sig, out });
+  return out;
+}
+
+function sdWire(): void {
+  if (_sdWired) return;
+  _sdWired = true;
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-scen]');
+    if (!b) return;
+    const panel = b.closest<HTMLElement>('.sd-panel');
+    const fk = panel?.dataset['scf'];
+    if (!fk) return;
+    e.stopPropagation();
+    _sdSel.set(fk, (b.dataset['scen'] || 'all') as ScenarioKey);
+    document.querySelectorAll<HTMLElement>('.sd-panel').forEach((p) => {
+      if (p.dataset['scf'] !== fk) return;
+      const build = _sdBuilders.get(`${fk}|${p.dataset['scw']}`);
+      if (!build) return;
+      const tmp = document.createElement('div');
+      tmp.innerHTML = build();
+      const fresh = tmp.firstElementChild;
+      if (fresh) p.replaceWith(fresh);
+    });
+  }, true);
+}
+
+function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
+  if (!opp) return '';
+  let sim: SdSim | null;
+  try { sim = sdSimulate(f, opp); } catch { sim = null; }
+  if (!sim) return '';
+  sdWire();
+  const fk = sdFightKey(f.name, opp.name);
+  const w: 0 | 1 = sim.A === f ? 0 : 1;
+  const build = (): string => {
+    const S = sim!;
+    const key = _sdSel.get(fk) || 'all';
+    const all = S.sc.get('all')!, cur = S.sc.get(key) || all;
+    const sur = (x: AnalyzerFighter): string => displaySurname(prettyName(x.name)).toUpperCase();
+    const pct = (p: number): string => (!Number.isFinite(p) ? '—' : p < 0.01 ? '<1%' : p > 0.99 ? '>99%' : `${Math.round(p * 100)}%`);
+    const clock = (m: number): string => { const t = Math.max(0, Math.round(m * 60)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+    const label: Record<ScenarioKey, string> = {
+      'all': 'ALL FIGHTS', 'dist': 'DISTANCE', 'r1': 'R1 FINISH',
+      'a-ko': `${sur(S.A)} KO`, 'a-sub': `${sur(S.A)} SUB`, 'a-dec': `${sur(S.A)} DEC`,
+      'b-ko': `${sur(S.B)} KO`, 'b-sub': `${sur(S.B)} SUB`, 'b-dec': `${sur(S.B)} DEC`,
+    };
+    const order: ScenarioKey[] = ['all', 'dist', 'r1', 'a-ko', 'a-sub', 'a-dec', 'b-ko', 'b-sub', 'b-dec'];
+    const chips = order.map(k => {
+      const o = S.sc.get(k);
+      if (!o) return '';
+      const rare = o.n < 120;
+      const side = k.startsWith('a-') ? ' sd-a' : k.startsWith('b-') ? ' sd-b' : '';
+      return `<button type="button" class="sd-chip${side}${k === key ? ' on' : ''}${rare ? ' rare' : ''}" data-scen="${k}" aria-pressed="${k === key}" title="${rare ? 'Rare in the simulation (fewer than 120 of 12,000 fights), so its numbers are rough. ' : ''}${k === 'all' ? 'Every simulated fight' : `${label[k]}: ${pct(o.p)} of simulated fights end this way`}"><b>${label[k]}</b><i>${k === 'all' ? '' : pct(o.p)}</i></button>`;
+    }).join('');
+    // The story for the picked script.
+    const ends = key === 'dist'
+      ? `goes the full ${clock(S.rounds * 5)}`
+      : cur.endRound.slice(1).map((p, i) => ({ p, r: i + 1 })).filter(x => x.p >= 0.01).map(x => `R${x.r} <b>${pct(x.p)}</b>`).join(' · ') + (cur.endRound[0] >= 0.01 ? ` · decision <b>${pct(cur.endRound[0])}</b>` : '') + ` · avg <b>${clock(cur.minutes)}</b>`;
+    const sideTxt = (x: AnalyzerFighter, s: ScenarioOut['side'][number]): string =>
+      `<span class="sd-who"><b>${ctEsc(sur(x))}</b> ${Math.round(s.ss)} SS · R1 ${Math.round(s.ssR1)} · ${s.td.toFixed(1)} TD · ${clock(s.ctrlMin)} CTRL${s.kd >= 0.15 ? ` · ${s.kd.toFixed(1)} KD` : ''}</span>`;
+    const story = `<div class="sd-story"><span class="sd-ends">${key === 'all' ? 'ends' : 'this script'} · ${ends}</span>${sideTxt(S.A, cur.side[0])}${sideTxt(S.B, cur.side[1])}</div>`;
+    // This fighter's lines (and the fight's FT lines, shown once in the left column).
+    const lo = (p: number): number => logit(p);
+    const rows = S.legs.map((l, i) => ({ l, i })).filter(({ l }) => l.leg.who === w && (l.leg.stat !== 'ft' || w === 0)).map(({ l, i }) => {
+      const qAll = all.pOver[i], qCur = cur.pOver[i];
+      const base = l.cal ?? qAll;
+      const p = !Number.isFinite(qCur) ? NaN : key === 'all' ? base : l.cal == null ? qCur : sigmoid(lo(qCur) + lo(base) - lo(qAll));
+      const side = !Number.isFinite(p) ? '' : p >= 0.56 ? 'over' : p <= 0.44 ? 'under' : '';
+      const d = Number.isFinite(p) ? Math.round((p - base) * 100) : 0;
+      const ln = l.leg.stat === 'ctrl' || l.leg.stat === 'ft' ? clock(l.leg.line) : String(l.leg.line);
+      const raw = l.cal == null ? ' <em class="sd-raw" title="No backtest correction for this stat: the simulation\'s own chance">sim</em>' : '';
+      return `<div class="sd-row ${side}"><span class="sd-mk">${l.market}${raw}</span><span class="sd-bk">${l.books.join('/')}</span><span class="sd-ln">${ln}</span><span class="sd-all" title="Chance of OVER across every simulated fight">${pct(base)}</span><span class="sd-bar" style="--p:${Number.isFinite(p) ? p.toFixed(3) : 0}"><i></i></span><span class="sd-p" title="Chance of OVER when the fight goes this way">${pct(p)}</span><span class="sd-d ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${key === 'all' || !Number.isFinite(p) ? '' : `${d > 0 ? '+' : ''}${d}`}</span><span class="sd-side">${side === 'over' ? '▲ OVER' : side === 'under' ? '▼ UNDER' : '—'}</span></div>`;
+    }).join('');
+    return `<div class="pe-panel sd-panel" data-scf="${ctEsc(fk)}" data-scw="${w}">
+      <div class="pe-head"><b>🎬 SCENARIO DIAL</b><em>pick how it ends</em><span class="pe-src" title="Same joint simulation the 🎲 engine and Parlay Lab use: one length, one winner, one method and tied paces per fight, ${SD_N.toLocaleString()} fights.">${SD_N.toLocaleString()} simulated fights · ~${S.minutes.toFixed(1)} min expected</span></div>
+      <div class="sd-chips" role="group" aria-label="Fight script">${chips}</div>
+      ${story}
+      ${rows ? `<div class="sd-table"><div class="sd-row head"><span>stat</span><span>book</span><span>line</span><span>all</span><span></span><span>${key === 'all' ? 'over' : 'this way'}</span><span>±</span><span>side</span></div>${rows}</div>` : '<div class="pe-empty">No lines posted for this fighter yet.</div>'}
+      <div class="pe-foot">Tap a script: every line shows its chance of going over when the fight ends that way, next to its chance across all fights. SS, R1 SS, TD, KD and FP start from the 🎲 panel's corrected chances; CTRL and FT (marked sim) are the simulation's own. Control comes from the matchup: his control rate against what this opponent gives up, which beat his own rate alone on 4,227 past fights. Display only: nothing here moves a lean.</div>
+    </div>`;
+  };
+  _sdBuilders.set(`${fk}|${w}`, build);
+  return build();
+}
+
 function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
   const fm = fpxModel(f, opp);
   if (!fm) return '';
@@ -37905,6 +38064,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           return `<span class="lp-count" title="Panels where the model calls a side, and panels where it passes"><b class="${plays ? 'on' : ''}">${plays} ${plays === 1 ? 'play' : 'plays'}</b><i>${passes} ${passes === 1 ? 'pass' : 'passes'}</i></span>`;
         })()}</div>${buildFormVsLineHtml(f)}${leanPanelsHtml}</div>` : ''}
         ${(() => { try { return buildProbEngineHtml(f, oppEntry); } catch { return ''; } })()}
+        ${(() => { try { return buildScenarioDialHtml(f, oppEntry); } catch { return ''; } })()}
         ${(() => { try { return buildFantasyPredictorHtml(f, oppEntry); } catch { return ''; } })()}
         <div class="detail-section-head">📊 Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div>
         <div class="stat-pair" data-stat="fp">

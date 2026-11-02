@@ -3003,3 +3003,11 @@ html.is-phone-web { --text3: #8391b3; }
   /* merged book tiles keep books and stat on one row at the new size */
   html.is-phone-web .line-cell .pf-books > .line-source-tag { padding: 0 2px !important; }
 }
+
+/* 670b — Scenario dial on the phone: chips wrap two-up, the table drops the bar. */
+html.is-phone-web .sd-chip { padding: 5px 8px; font-size: 9.5px; }
+html.is-phone-web .sd-row { grid-template-columns: 58px 1fr 40px 34px 40px 30px; column-gap: 6px; padding: 5px 6px; font-size: 10px; }
+html.is-phone-web .sd-row .sd-bar, html.is-phone-web .sd-row.head span:nth-child(5) { display: none; }
+html.is-phone-web .sd-side { display: none; }
+html.is-phone-web .sd-row.head span:last-child { display: none; }
+html.is-phone-web .sd-story { font-size: 9.5px; }

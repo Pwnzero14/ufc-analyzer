@@ -305,6 +305,45 @@ export function simulateFP(opts) {
         return { platform: l.platform, line: l.line, pOver: s.filter(v => v > l.line).length / s.length, median: q(0.5), p10: q(0.1), p90: q(0.9) };
     });
 }
+/** One simulated fight of the joint model (shared by the same-fight check and
+ *  the 670 scenario dial, so both read the same fights). */
+function drawJointFight(opts, rnd, cum, c) {
+    const u = rnd() * c;
+    let j = 0;
+    while (j < cum.length - 1 && cum[j] < u)
+        j++;
+    const pt = opts.d.pts[j];
+    const t = pt.t;
+    const winner = rnd() < opts.pWinA ? 0 : 1;
+    const method = pt.dec ? 'U-DEC' : (rnd() < opts.koShare[winner] ? 'KO/TKO' : 'SUB');
+    const round = pt.dec ? Math.round(opts.d.maxMin / 5) : Math.max(1, Math.ceil(t / 5));
+    const z0 = gauss(rnd);
+    const st = [0, 1].map(w => {
+        const r = opts.r[w];
+        const cv = r.ss.cv;
+        const g = Math.exp(cv * (0.6 * z0 + 0.8 * gauss(rnd)) - (cv * cv) / 2);
+        const won = winner === w;
+        // 528 — pace follows the result (see simulateFP).
+        const wi = won ? 0 : 1, hw = opts.hw?.[w];
+        const fS = hw != null ? winLossPace(WIN_PACE.ss, hw)[wi] : 1, fT = hw != null ? winLossPace(WIN_PACE.td, hw)[wi] : 1, fC = hw != null ? winLossPace(WIN_PACE.ctrl, hw)[wi] : 1;
+        const r1 = poissonDraw(r.ssR1.perMin * Math.min(5, t) * g * fS, rnd);
+        const ss = r1 + poissonDraw(r.ss.perMin * Math.max(0, t - 5) * g * fS, rnd);
+        const nonSig = poissonDraw(r.nonSigPerMin * t * g * fS, rnd);
+        const td = poissonDraw(r.td.perMin * t * g * fT, rnd);
+        const kd = poissonDraw(r.kd.perMin * t * g, rnd) + (won && method === 'KO/TKO' && rnd() < 0.5 ? 1 : 0);
+        const sub = poissonDraw(r.subPerMin * t * g, rnd);
+        const ctrl = Math.max(0, r.ctrlSecPerMin * t * g * fC);
+        return { won, r1, ss, nonSig, td, kd, sub, ctrl };
+    });
+    return { t, dec: pt.dec, winner, method, round, st };
+}
+function jointLegValue(l, f) {
+    const s = f.st[l.who];
+    return l.stat === 'fp' ? calcFPForPlatform(l.platform ?? 'pick6', s.ss, s.ss + s.nonSig, s.ctrl, f.t * 60, s.kd, s.td, 0, s.sub, s.won, f.method, f.round)
+        : l.stat === 'ss' ? s.ss : l.stat === 'ss_r1' ? s.r1 : l.stat === 'td' ? s.td : l.stat === 'kd' ? s.kd
+            : l.stat === 'ctrl' ? s.ctrl / 60 : l.stat === 'ft' ? f.t
+                : l.stat === 'ko' ? (s.won && f.method === 'KO/TKO' ? 1 : 0) : (s.won && f.method === 'SUB' ? 1 : 0);
+}
 export function simulateFightJoint(opts) {
     const n = opts.n ?? 6000;
     const rnd = mulberry32(opts.seed);
@@ -317,40 +356,10 @@ export function simulateFightJoint(opts) {
     const hits = new Array(opts.legs.length).fill(0);
     let joint = 0;
     for (let i = 0; i < n; i++) {
-        const u = rnd() * c;
-        let j = 0;
-        while (j < cum.length - 1 && cum[j] < u)
-            j++;
-        const pt = opts.d.pts[j];
-        const t = pt.t;
-        const winner = rnd() < opts.pWinA ? 0 : 1;
-        const method = pt.dec ? 'U-DEC' : (rnd() < opts.koShare[winner] ? 'KO/TKO' : 'SUB');
-        const round = pt.dec ? Math.round(opts.d.maxMin / 5) : Math.max(1, Math.ceil(t / 5));
-        const z0 = gauss(rnd);
-        const st = [0, 1].map(w => {
-            const r = opts.r[w];
-            const cv = r.ss.cv;
-            const g = Math.exp(cv * (0.6 * z0 + 0.8 * gauss(rnd)) - (cv * cv) / 2);
-            const won = winner === w;
-            // 528 — pace follows the result (see simulateFP).
-            const wi = won ? 0 : 1, hw = opts.hw?.[w];
-            const fS = hw != null ? winLossPace(WIN_PACE.ss, hw)[wi] : 1, fT = hw != null ? winLossPace(WIN_PACE.td, hw)[wi] : 1, fC = hw != null ? winLossPace(WIN_PACE.ctrl, hw)[wi] : 1;
-            const r1 = poissonDraw(r.ssR1.perMin * Math.min(5, t) * g * fS, rnd);
-            const ss = r1 + poissonDraw(r.ss.perMin * Math.max(0, t - 5) * g * fS, rnd);
-            const nonSig = poissonDraw(r.nonSigPerMin * t * g * fS, rnd);
-            const td = poissonDraw(r.td.perMin * t * g * fT, rnd);
-            const kd = poissonDraw(r.kd.perMin * t * g, rnd) + (won && method === 'KO/TKO' && rnd() < 0.5 ? 1 : 0);
-            const sub = poissonDraw(r.subPerMin * t * g, rnd);
-            const ctrl = Math.max(0, r.ctrlSecPerMin * t * g * fC);
-            return { won, r1, ss, nonSig, td, kd, sub, ctrl };
-        });
+        const f = drawJointFight(opts, rnd, cum, c);
         let all = true;
         opts.legs.forEach((l, k) => {
-            const s = st[l.who];
-            const v = l.stat === 'fp' ? calcFPForPlatform(l.platform ?? 'pick6', s.ss, s.ss + s.nonSig, s.ctrl, t * 60, s.kd, s.td, 0, s.sub, s.won, method, round)
-                : l.stat === 'ss' ? s.ss : l.stat === 'ss_r1' ? s.r1 : l.stat === 'td' ? s.td : l.stat === 'kd' ? s.kd
-                    : l.stat === 'ft' ? t
-                        : l.stat === 'ko' ? (s.won && method === 'KO/TKO' ? 1 : 0) : (s.won && method === 'SUB' ? 1 : 0);
+            const v = jointLegValue(l, f);
             const hit = l.dir === 'over' ? v > l.line : v < l.line;
             if (hit)
                 hits[k]++;
@@ -361,5 +370,53 @@ export function simulateFightJoint(opts) {
             joint++;
     }
     return { joint: joint / n, marg: hits.map(h => h / n) };
+}
+export const SCENARIO_KEYS = ['all', 'dist', 'r1', 'a-ko', 'a-sub', 'a-dec', 'b-ko', 'b-sub', 'b-dec'];
+export function simulateScenarios(opts) {
+    const n = opts.n ?? 12000;
+    const rnd = mulberry32(opts.seed);
+    const cum = [];
+    let c = 0;
+    for (const x of opts.d.pts) {
+        c += x.p;
+        cum.push(c);
+    }
+    const rounds = Math.max(1, Math.round(opts.d.maxMin / 5));
+    const mk = () => ({ n: 0, hits: opts.legs.map(() => 0), vals: opts.legs.map(() => []), mins: 0, endR: new Array(rounds + 1).fill(0), side: [0, 1].map(() => ({ ss: 0, ssR1: 0, td: 0, kd: 0, ctrlMin: 0 })) });
+    const acc = new Map(SCENARIO_KEYS.map(k => [k, mk()]));
+    for (let i = 0; i < n; i++) {
+        const f = drawJointFight(opts, rnd, cum, c);
+        const who = f.winner === 0 ? 'a' : 'b';
+        const how = f.dec ? 'dec' : f.method === 'KO/TKO' ? 'ko' : 'sub';
+        const keys = ['all', `${who}-${how}`];
+        if (f.dec)
+            keys.push('dist');
+        else if (f.t <= 5)
+            keys.push('r1');
+        const v = opts.legs.map(l => jointLegValue(l, f));
+        for (const k of keys) {
+            const a = acc.get(k);
+            a.n++;
+            a.mins += f.t;
+            a.endR[f.dec ? 0 : Math.min(rounds, f.round)]++;
+            opts.legs.forEach((l, j) => { if (v[j] > l.line)
+                a.hits[j]++; a.vals[j].push(v[j]); });
+            f.st.forEach((s, w) => { const o = a.side[w]; o.ss += s.ss; o.ssR1 += s.r1; o.td += s.td; o.kd += s.kd; o.ctrlMin += s.ctrl / 60; });
+        }
+    }
+    return SCENARIO_KEYS.map(key => {
+        const a = acc.get(key);
+        const d = Math.max(1, a.n);
+        const med = (xs) => { if (!xs.length)
+            return NaN; const s = xs.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+        return {
+            key, p: a.n / n, n: a.n,
+            pOver: a.hits.map(h => (a.n ? h / a.n : NaN)),
+            median: a.vals.map(med),
+            minutes: a.mins / d,
+            endRound: a.endR.map(x => x / d),
+            side: a.side.map(o => ({ ss: o.ss / d, ssR1: o.ssR1 / d, td: o.td / d, kd: o.kd / d, ctrlMin: o.ctrlMin / d })),
+        };
+    });
 }
 //# sourceMappingURL=prob-engine.js.map

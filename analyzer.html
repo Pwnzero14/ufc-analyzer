@@ -49720,6 +49720,68 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
    section, with its own compact head instead of the boxed section head.
    ═══════════════════════════════════════════════════════════════════════ */
 .detail-grid > .pe-panel { grid-column: 1 / -1; }
+/* 670b — Scenario dial: script chips (gold glass when picked; the first fighter's
+   endings edged gold, the second's chrome blue), a lit story strip, then each
+   line's chance across all fights beside its chance in the picked script. */
+.sd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 8px; }
+.sd-chip {
+  font: inherit; cursor: pointer; display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 4px 10px; border-radius: 8px; color: var(--text2);
+  border: 1px solid rgba(86,195,255,.18);
+  background: linear-gradient(180deg, rgba(86,195,255,.07), rgba(86,195,255,.015));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .08em;
+}
+.sd-chip b { font-weight: 700; }
+.sd-chip i { font-style: normal; color: var(--text3); font-variant-numeric: tabular-nums; }
+.sd-chip.sd-a { border-color: rgba(248,198,74,.24); }
+.sd-chip.sd-b { border-color: rgba(86,195,255,.32); }
+.sd-chip.rare { opacity: .55; border-style: dashed; }
+.sd-chip:hover { border-color: rgba(86,195,255,.55); color: var(--text); }
+.sd-chip.on {
+  color: var(--gold); border-color: rgba(248,198,74,.75);
+  background: linear-gradient(180deg, rgba(248,198,74,.17), rgba(248,198,74,.04));
+  box-shadow: inset 0 1px 0 rgba(248,198,74,.4), 0 0 12px rgba(248,198,74,.22);
+  text-shadow: 0 0 8px rgba(248,198,74,.45);
+}
+.sd-chip.on i { color: #ffe7a8; }
+.sd-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.sd-story {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin: 0 0 8px; padding: 6px 10px;
+  border-radius: 8px; border: 1px solid rgba(86,195,255,.14);
+  background: linear-gradient(90deg, rgba(86,195,255,.07), rgba(86,195,255,.01));
+  box-shadow: inset 0 1px 0 rgba(86,195,255,.22);
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text2); font-variant-numeric: tabular-nums;
+}
+.sd-ends { color: var(--text3); letter-spacing: .04em; }
+.sd-ends b { color: var(--text); font-weight: 700; }
+.sd-who b { color: var(--gold); letter-spacing: .08em; margin-right: 2px; }
+.sd-table { border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.sd-row {
+  display: grid; grid-template-columns: 74px 70px 54px 44px minmax(80px, 220px) 46px 36px 72px;
+  align-items: center; column-gap: 10px; padding: 5px 10px;
+  font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid rgba(255,255,255,.04);
+}
+.sd-row:last-child { border-bottom: none; }
+.sd-row.head { font-size: 7.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); background: rgba(255,255,255,.025); }
+.sd-mk { color: var(--gold, #f8c64a); font-weight: 700; letter-spacing: .06em; }
+.sd-raw { font-style: normal; font-size: 8px; font-weight: 500; color: var(--text3); letter-spacing: .08em; margin-left: 3px; }
+.sd-bk { color: var(--text3); }
+.sd-ln, .sd-all, .sd-p, .sd-d { text-align: right; }
+.sd-ln { color: var(--text); }
+.sd-all { color: var(--text3); }
+.sd-p { color: var(--text); font-weight: 700; }
+.sd-bar { position: relative; height: 6px; border-radius: 3px; background: rgba(255,91,120,.22); overflow: hidden; }
+.sd-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); background: rgba(0,232,122,.6); transition: width .25s ease; }
+.sd-bar::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,.7); }
+.sd-d { font-size: 9.5px; color: var(--text3); }
+.sd-d.up { color: var(--green); }
+.sd-d.dn { color: var(--red); }
+.sd-side { text-align: right; font-weight: 700; font-size: 9.5px; letter-spacing: .06em; color: var(--text3); }
+.sd-row.over .sd-side, .sd-row.over .sd-p { color: var(--green); }
+.sd-row.under .sd-side, .sd-row.under .sd-p { color: var(--red); }
+@media (prefers-reduced-motion: reduce) { .sd-bar i { transition: none; } }
 .pe-panel .pe-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
 .pe-panel .pe-head b { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--gold, #f8c64a); text-shadow: 0 0 10px rgba(248,198,74,.3); }
 .pe-panel .pe-head em { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); }
