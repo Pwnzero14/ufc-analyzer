@@ -999,8 +999,13 @@ async function scrapePrizePicksAllStats() {
     for (let attempt = 1; attempt <= 3; attempt++) {
       log('prizepicks', `Crawl attempt ${attempt}`);
 
-      // Ensure sport is MMA first.
-      await clickPrizePicksButton(['mma'], 1600);
+      // Ensure sport is MMA first. 669: with no MMA chip (no UFC on the board) the
+      // crawl used to read whatever sport was showing, and an NFL "Fantasy Score"
+      // card (Caleb Williams 20) was saved as a fighter. No MMA tab, nothing to read.
+      if (!(await clickPrizePicksButton(['mma'], 1600))) {
+        log('prizepicks', 'No MMA tab on the board; skipping DOM crawl');
+        return [];
+      }
       await scrollToLoadAll({ timeoutMs: 4500, intervalMs: 400 });
 
       // Collect from current tab first.

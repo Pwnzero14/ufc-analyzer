@@ -2152,6 +2152,22 @@ function countCardOverlap(card: UpcomingCardCache, fighters: Array<any>): number
   return score;
 }
 
+// 669: a fighter row belongs to the card when its name or its opponent is one of
+// the card's fighters. Used to keep non-UFC PrizePicks rows (an NFL player's
+// Fantasy Score once got in) out of stored lines.
+function isOnCard(card: UpcomingCardCache, fighter: any): boolean {
+  const names = new Set<string>();
+  for (const bout of card.fighters || []) {
+    const a = normalizeFighterName(bout.f1);
+    const b = normalizeFighterName(bout.f2);
+    if (a) names.add(a);
+    if (b) names.add(b);
+  }
+  const n1 = normalizeFighterName(fighter?.name);
+  const n2 = normalizeFighterName(String(fighter?.opponent || ''));
+  return (!!n1 && names.has(n1)) || (!!n2 && names.has(n2));
+}
+
 function inferEventFromSlate(fighters: Array<any>): string | null {
   const pairCounts = new Map<string, { a: string; b: string; count: number }>();
 
@@ -2356,6 +2372,19 @@ async function handleLinesCapturedInner(platform: string, data: any): Promise<vo
     // crawl now returns 0 (the real lines come via the MAIN-world API path in autoScrape),
     // so its empty LINES_CAPTURED would otherwise clobber the freshly-stored fighters.
     if (existing.length > 0 && data.fighters.length === 0) return;
+
+    // 669: the PrizePicks DOM crawl (no fullBoard) can't tell sports apart, so keep
+    // only rows on the UFC card; with no card known, drop it (the MAIN-world API
+    // path, which filters by league, is the real PrizePicks source).
+    if (platform === 'prizepicks' && data.fullBoard !== true && data.fighters.length > 0) {
+      let card: UpcomingCardCache | null = null;
+      try { card = await fetchUpcomingUFCCard(false); } catch { card = null; }
+      const before = data.fighters.length;
+      const kept = card?.fighters?.length ? data.fighters.filter((f: any) => isOnCard(card!, f)) : [];
+      if (kept.length < before) console.warn(`[UFC] prizepicks: dropped ${before - kept.length} DOM-crawl rows not on the UFC card`);
+      if (!kept.length) return;
+      data = { ...data, fighters: kept };
+    }
 
     // Contamination guard: if a scrape returns fighters with zero overlap against the
     // current UFC card AND we already have data, the capture is from a non-UFC page
@@ -2600,6 +2629,24 @@ async function autoBackupOnStartup(): Promise<void> {
     await normalizePersistedPlatform('underdog');
     await normalizePersistedPlatform('prizepicks');
     await normalizePersistedPlatform('draftkings_sportsbook');
+
+    // 669: purge stored PrizePicks rows that aren't on the UFC card (an NFL
+    // player's Fantasy Score got saved by the old DOM crawl). A real UFC row
+    // dropped here comes back on the next league-filtered API pass.
+    try {
+      const pp = lines.prizepicks;
+      if (pp?.fighters?.length) {
+        const card = await fetchUpcomingUFCCard(false);
+        if (card?.fighters?.length) {
+          const kept = pp.fighters.filter((f: any) => isOnCard(card, f));
+          if (kept.length < pp.fighters.length) {
+            console.log(`[UFC] Purged ${pp.fighters.length - kept.length} stored PrizePicks rows not on the UFC card`);
+            lines.prizepicks = { ...pp, fighters: kept };
+            await StorageService.setLines('prizepicks', kept);
+          }
+        }
+      }
+    } catch (e) { console.warn('[UFC] PrizePicks non-UFC purge:', e); }
 
     if (lines.pick6) store.pick6 = lines.pick6;
     if (lines.underdog) store.underdog = lines.underdog;
