@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '668', date: '2026-11-02', title: 'Correlated Pairs pick the best partner leg',
+        text: 'Each pair now tries the underdog\'s FP over next to his SS and TD overs and keeps whichever is likelier to land with the favourite\'s FP under. The FP over cashes on a win or a finish without needing volume (Erosa KO\'d Lee in round one with 16 SS: SS 34.5 missed, FP 68.5 hit). On 427 past Pick6 fights the FP pair hit 34%, SS 25%, TD 20%; picking the best of the three beat the old SS/TD choice in both halves of the cards (top 5 per card 38-42% against 23-32%). The SS/TD chances were too high above 30% and now read lower. Each row lists the other legs\' chances, and FP rows show how often the underdog wins by finish.',
+        where: 'Best Picks › ⛓ CORRELATED PAIRS',
+    },
+    {
         id: '667c', date: '2026-11-01', title: 'Corrections land without pressing Settle',
         text: 'For 60 hours after a card, the laptop re-reads its finished fight pages every 30 minutes and saves any fix. That only happened inside a settle, though, and once the live window closed (28 hours) nothing ran a settle on a fully graded card, so corrections waited for you to press ⚡ Settle from UFCStats. Now the re-check also runs when the extension loads or updates and on the hourly tick. On Moicano vs. Nolan this puts right Reese vs. Gall and Santos vs. Santos, which read as no contests, so the Zach Reese KO + R1 bet grades (a loss: Reese won on the cards).',
         where: '⋯ More › 📺 Fight night · My Bets › Placed Ledger',
