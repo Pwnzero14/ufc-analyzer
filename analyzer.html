@@ -49725,6 +49725,162 @@ html::before {
 .vsb-rg.none { color: var(--text3); }
 .vsb-row[title] { cursor: help; }
 
+/* === GLOW-UP 672 · You vs the Board + Miss Autopsy in the Report Card look ====
+   Layered on 506 / 507, keeping every row, its order and every colour (YOU
+   teal-green #2aa9a5 and BOARD gold #b8871a in the chart, green/red money,
+   variance/process/read tag colours, grey cause bars). Faint line grid and corner brackets on
+   the tiles, chart and skip-regret box, a lit glass top edge, lit-line labels,
+   glass table rows, segmented glowing cause meters and a soft glow on the two
+   chart lines. No new motion; nothing animates on SVG shapes. */
+:is([data-section-id="vs-board"], [data-section-id="miss-autopsy"]) {
+  --g672-gold: 248, 198, 74; --g672-blue: 86, 195, 255;
+  --g672-brk:
+    linear-gradient(rgba(var(--g672-gold), .9), rgba(var(--g672-gold), .9)) top 6px left 6px / 10px 1.5px no-repeat,
+    linear-gradient(rgba(var(--g672-gold), .9), rgba(var(--g672-gold), .9)) top 6px left 6px / 1.5px 10px no-repeat,
+    linear-gradient(rgba(var(--g672-blue), .85), rgba(var(--g672-blue), .85)) top 6px right 6px / 10px 1.5px no-repeat,
+    linear-gradient(rgba(var(--g672-blue), .85), rgba(var(--g672-blue), .85)) top 6px right 6px / 1.5px 10px no-repeat,
+    linear-gradient(rgba(var(--g672-blue), .55), rgba(var(--g672-blue), .55)) bottom 6px left 6px / 10px 1.5px no-repeat,
+    linear-gradient(rgba(var(--g672-blue), .55), rgba(var(--g672-blue), .55)) bottom 6px left 6px / 1.5px 10px no-repeat,
+    linear-gradient(rgba(var(--g672-gold), .8), rgba(var(--g672-gold), .8)) bottom 6px right 6px / 10px 1.5px no-repeat,
+    linear-gradient(rgba(var(--g672-gold), .8), rgba(var(--g672-gold), .8)) bottom 6px right 6px / 1.5px 10px no-repeat;
+  --g672-grid:
+    linear-gradient(rgba(var(--g672-blue), .045) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(var(--g672-blue), .045) 1px, transparent 1px) 0 0 / 22px 22px;
+  --g672-glass: linear-gradient(180deg, rgba(40, 58, 96, .5), rgba(16, 24, 44, .5) 50%, rgba(20, 30, 54, .55));
+}
+
+/* tiles: glass, lit top edge, brackets; YOU / BOARD keep their side bar */
+.vsb-tile, .vsb-gap {
+  position: relative; overflow: hidden; min-width: 120px; padding: 10px 16px 9px;
+  border: 1px solid rgba(160, 200, 255, .1); border-radius: 9px;
+  background: var(--g672-brk), var(--g672-grid), var(--g672-glass), var(--bg2, #0d1221);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 12px 26px -18px rgba(0, 0, 0, .9);
+}
+.vsb-tile::before, .vsb-gap::before {
+  content: ''; position: absolute; left: 8%; right: 8%; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--g672-blue), .55), transparent);
+}
+.vsb-tile span, .vsb-gap span { display: inline-flex; align-items: center; gap: 6px; font-size: 8.5px; color: rgba(214, 228, 255, .72); }
+.vsb-tile span::before, .vsb-gap span::before {
+  content: ''; width: 2px; height: 9px; border-radius: 1px;
+  background: rgba(var(--g672-blue), .9); box-shadow: 0 0 6px rgba(var(--g672-blue), .8);
+}
+.vsb-tile b, .vsb-gap b { font-size: 24px; text-shadow: 0 0 14px rgba(255, 255, 255, .18); }
+.vsb-tile.you { border-color: rgba(42, 169, 165, .5); box-shadow: inset 3px 0 0 var(--vsb-you), inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 20px -8px rgba(42, 169, 165, .7); }
+.vsb-tile.you span::before { background: var(--vsb-you); box-shadow: 0 0 6px var(--vsb-you); }
+.vsb-tile.you::before { background: linear-gradient(90deg, transparent, rgba(42, 169, 165, .9), transparent); }
+.vsb-tile.board { border-color: rgba(184, 135, 26, .55); box-shadow: inset 3px 0 0 var(--vsb-board), inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 20px -8px rgba(var(--g672-gold), .6); }
+.vsb-tile.board span::before { background: var(--vsb-board); box-shadow: 0 0 6px rgba(var(--g672-gold), .9); }
+.vsb-tile.board::before { background: linear-gradient(90deg, transparent, rgba(var(--g672-gold), .9), transparent); }
+.vsb-gap.pos { border-color: rgba(0, 232, 122, .3); }
+.vsb-gap.pos b { text-shadow: 0 0 14px rgba(0, 232, 122, .45); }
+.vsb-gap.neg { border-color: rgba(255, 91, 120, .3); }
+.vsb-gap.neg b { text-shadow: 0 0 14px rgba(255, 91, 120, .45); }
+
+/* chart: glass panel, grid, brackets, a gold-to-blue lit top bar, glowing lines */
+.vsb-chart {
+  position: relative; padding: 12px 14px 8px;
+  border: 1px solid rgba(160, 200, 255, .1);
+  background: var(--g672-brk), var(--g672-grid), radial-gradient(60% 50% at 0% 0%, rgba(42, 169, 165, .08), transparent 60%), radial-gradient(50% 45% at 100% 0%, rgba(var(--g672-gold), .07), transparent 60%), var(--g672-glass), var(--bg2, #0d1221);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 14px 30px -18px rgba(0, 0, 0, .85);
+}
+.vsb-chart::before, .vsb-regret::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 2px; border-radius: 10px 10px 0 0;
+  background: linear-gradient(90deg, rgba(var(--g672-gold), .85), rgba(var(--g672-gold), .25) 30%, rgba(255, 255, 255, .5) 50%, rgba(var(--g672-blue), .25) 70%, rgba(var(--g672-blue), .85));
+  box-shadow: 0 0 12px rgba(var(--g672-gold), .3), 0 0 16px rgba(var(--g672-blue), .2);
+}
+.vsb-legend { padding-left: 4px; }
+.vsb-legend i { height: 3px; }
+.vsb-legend .you i { box-shadow: 0 0 6px var(--vsb-you); }
+.vsb-legend .board i { box-shadow: 0 0 6px rgba(var(--g672-gold), .9); }
+.vsb-grid { stroke: rgba(var(--g672-blue), .08); }
+.vsb-grid.mid { stroke: rgba(var(--g672-gold), .35); }
+.vsb-line { stroke-width: 2.5; }
+.vsb-line.you { filter: drop-shadow(0 0 4px rgba(42, 169, 165, .85)); }
+.vsb-line.board { filter: drop-shadow(0 0 4px rgba(var(--g672-gold), .7)); }
+.vsb-end.you { fill: #7fe0dc; }
+.vsb-end.board { fill: #ffd978; }
+
+/* skip regret: same glass box, gold side bar kept */
+.vsb-regret {
+  position: relative; padding: 11px 14px;
+  border: 1px solid rgba(160, 200, 255, .1); border-radius: 10px;
+  background: var(--g672-brk), var(--g672-grid), linear-gradient(90deg, rgba(240, 192, 64, .07), transparent 40%), var(--g672-glass), var(--bg2, #0d1221);
+  box-shadow: inset 3px 0 0 rgba(240, 192, 64, .8), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.vsb-regret-h b { text-shadow: 0 0 10px rgba(240, 192, 64, .55); }
+.vsb-regret-row .lbl { display: inline-flex; align-items: center; gap: 7px; }
+.vsb-regret-row .lbl::before { content: ''; width: 2px; height: 10px; border-radius: 1px; background: rgba(var(--g672-blue), .8); box-shadow: 0 0 6px rgba(var(--g672-blue), .7); }
+.vsb-rg.skip { box-shadow: inset 0 0 0 1px rgba(240, 192, 64, .4), 0 0 10px -4px rgba(240, 192, 64, .7); }
+.vsb-rg.took { box-shadow: inset 0 0 0 1px rgba(255, 91, 120, .4), 0 0 10px -4px rgba(255, 91, 120, .7); }
+
+/* tables: glass with a lit header line and glass rows */
+.vsb-table, .mau-table {
+  border: 1px solid rgba(160, 200, 255, .1); border-radius: 10px;
+  background: var(--g672-grid), linear-gradient(180deg, rgba(30, 44, 74, .4), rgba(14, 20, 38, .45));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 14px 30px -20px rgba(0, 0, 0, .85);
+}
+.vsb-row.head, .mau-row.head {
+  position: relative; color: rgba(214, 228, 255, .66);
+  background: linear-gradient(90deg, rgba(var(--g672-gold), .08), rgba(var(--g672-blue), .05) 45%, rgba(255, 255, 255, .02));
+  border-bottom: 1px solid rgba(var(--g672-blue), .16);
+}
+.vsb-row.head::after, .mau-row.head::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, rgba(var(--g672-gold), .7), rgba(var(--g672-blue), .5) 40%, transparent);
+}
+.vsb-row:not(.head), .mau-row:not(.head) { position: relative; border-bottom-color: rgba(160, 200, 255, .06); }
+.vsb-row:not(.head)::before, .mau-row:not(.head)::before {
+  content: ''; position: absolute; left: 4%; right: 4%; top: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(var(--g672-blue), .22), transparent);
+}
+.vsb-row:not(.head):hover, .mau-row:not(.head):hover { background: linear-gradient(90deg, rgba(var(--g672-gold), .06), rgba(var(--g672-blue), .05)); }
+.vsb-ev { color: rgba(220, 232, 255, .9); }
+.vsb-g.pos, .vsb-m.pos { text-shadow: 0 0 8px rgba(0, 232, 122, .4); }
+.vsb-g.neg, .vsb-m.neg { text-shadow: 0 0 8px rgba(255, 91, 120, .4); }
+
+/* Miss Autopsy: summary on glass, segmented glowing cause meters in the group colour */
+.mau-sum {
+  position: relative; padding: 9px 14px; margin: 2px 2px 12px;
+  border: 1px solid rgba(var(--g672-blue), .16); border-radius: 9px;
+  background: var(--g672-grid), linear-gradient(90deg, rgba(var(--g672-gold), .08), rgba(var(--g672-blue), .05) 40%, rgba(255, 255, 255, .02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.mau-sum::before {
+  content: ''; position: absolute; left: 6%; right: 6%; top: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--g672-gold), .7), rgba(var(--g672-blue), .6), transparent);
+}
+.mau-sum b { text-shadow: 0 0 14px rgba(255, 255, 255, .2); }
+.mau-sum span { text-shadow: 0 0 10px rgba(var(--mc), .45); }
+.mau-bar {
+  height: 9px; border-radius: 2px;
+  background: linear-gradient(180deg, rgba(160, 200, 255, .13), rgba(160, 200, 255, .06));
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+          mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+}
+.mau-bar i {
+  border-radius: 0;
+  background: linear-gradient(90deg, rgba(148, 163, 196, .4), rgba(148, 163, 196, .85) 85%, rgba(255, 255, 255, .9));
+  box-shadow: 0 0 10px rgba(148, 163, 196, .8);
+}
+.mau-g { box-shadow: inset 0 0 0 1px rgba(var(--mc), .45), 0 0 8px -2px rgba(var(--mc), .6); }
+.mau-n { text-shadow: 0 0 10px rgba(255, 255, 255, .2); }
+.mau-recent-h { display: flex; align-items: center; gap: 8px; text-shadow: 0 0 10px rgba(var(--g672-gold), .45); }
+.mau-recent-h::before { content: ''; width: 2px; height: 11px; border-radius: 1px; background: rgb(var(--g672-gold)); box-shadow: 0 0 6px rgba(var(--g672-gold), .9); }
+.mau-miss {
+  position: relative; margin-bottom: 4px; padding: 6px 12px;
+  border: 1px solid rgba(160, 200, 255, .08); border-radius: 7px;
+  background: linear-gradient(180deg, rgba(40, 58, 96, .38), rgba(18, 26, 46, .4));
+}
+.mau-miss:nth-child(odd) { background: linear-gradient(180deg, rgba(40, 58, 96, .38), rgba(18, 26, 46, .4)); }
+.mau-miss::before {
+  content: ''; position: absolute; left: 5%; right: 5%; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--g672-blue), .4), transparent);
+}
+.mau-tag { box-shadow: inset 0 0 0 1px rgba(var(--mc), .45), 0 0 8px -3px rgba(var(--mc), .7); }
+/* phone: the sticky CARD cell in the header matches the lit header */
+html.is-phone-web[data-phone-view="archive"] .vsb-row.head > :first-child { background: #161e30; }
+
 /* ═══════════════════════════════════════════════════════════════════════
    GLOW-UP 508: filters stay usable in FOCUS
    309b collapsed the sort / SHOW / VIEW groups with FOCUS, so changing a
