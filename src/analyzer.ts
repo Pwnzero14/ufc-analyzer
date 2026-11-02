@@ -46,6 +46,8 @@ import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_W
 import type { WeightMissSignal, ManualWeightMissMap } from './analyzer/weight-miss.js';
 import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from './services/weigh-ins.js';
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
+import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
+import type { LockSide, LockCand, LockLeg, LockCard, LockGraded, LockCell, LockReceipts } from './services/locks.js';
 import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './services/fighter-record.js';
 import type { FrEntry } from './services/fighter-record.js';
 import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js';
@@ -13454,6 +13456,192 @@ interface BpTraceRow {
   };
 }
 
+// ── PASS 671 · LOCKS WITH RECEIPTS (services/locks.ts) ─────────────────────────
+// A strip at the top of Best Picks: the model's five most confident leans a book
+// will take, one per fight, each with its record. The record comes from the lean
+// snapshots (the last read before each past card) graded against the archive, and
+// is kept in locks_log_v1 so it outlives the 80-snapshot cap. Display only: the
+// leans and the model are unchanged.
+const LOCKS_LOG_KEY = 'locks_log_v1';
+const LOCKS_LOG_MAX = 60;
+type LockLogLeg = { f: string; o: string; s: string; d: LockSide; l: number; b: string; c: number; h: boolean | null };
+type LockLog = Record<string, { event: string; date: string; locks: LockLogLeg[] }>;
+/** The live card's result for a fighter, stat and book, once the fight has one. */
+type LockLiveRes = (fighter: string, stat: string, book: string) => number | null;
+let _lockCache: { sig: string; r: LockReceipts; live: LockLiveRes } | null = null;
+
+/** Every placeable lean on the live card, at the line a book will take it on. */
+function liveLockCands(fighters: AnalyzerFighter[]): Array<LockCand & { f: AnalyzerFighter }> {
+  const out: Array<LockCand & { f: AnalyzerFighter }> = [];
+  for (const f of fighters) {
+    for (const st of SNAPSHOT_LEAN_STATS) {
+      const l = leanForStat(f, st);
+      const dir = l?.lean;
+      if (!l || (dir !== 'over' && dir !== 'under')) continue;
+      const conf = Number(l.conf) || 0;
+      if (conf <= 0) continue;
+      // Pick6 CTRL is More-only unless the scrape confirmed a Less button: the app
+      // fails open on that (unknown = offered), a lock fails closed.
+      const ok = (bk: string | null, ln: number | null): boolean => !!bk && ln != null && Number.isFinite(ln)
+        && lsPlaceable(f, st, dir, bk) && !(bk === 'draftkings_sportsbook' && dkSideChalk(f, st, dir))
+        && !(dir === 'under' && st === 'ctrl' && bk === 'pick6' && f.ctrl_under_available !== true);
+      let book: string | null = getSourceActivePlatformKey(f, st);
+      let line: number | null = getSourceActiveLine(f, st);
+      if (!ok(book, line)) { const bb = leanBestBook(f, st, dir); book = bb.book; line = bb.line; }
+      if (!ok(book, line) && st !== 'fp') {
+        const alts = (LEAN_STAT_FIELDS[st] || []).map(([bk]) => ({ bk: String(bk), ln: lineForBook(f, st, String(bk)) })).filter(c => ok(c.bk, c.ln));
+        const best = alts.sort((a, b) => dir === 'over' ? a.ln! - b.ln! : b.ln! - a.ln!)[0];
+        book = best?.bk ?? null; line = best?.ln ?? null;
+      }
+      if (!ok(book, line) || book == null || line == null) continue;
+      out.push({ fighter: f.name, opp: f.opponent || '', stat: st, dir, line, book, conf, f });
+    }
+  }
+  return out;
+}
+
+/** Past cards' locks and every graded lean, from the snapshots and the lock log. */
+async function loadLockReceipts(rows: PropArchiveRecord[]): Promise<{ r: LockReceipts; live: LockLiveRes } | null> {
+  // Past cards' reads never change, so only new results or a new card can move the
+  // record: the archive the board already read is the signature, and the snapshot
+  // store is read only when it changes.
+  const curEk = upcomingEventName ? ruleSwitchEventKey(upcomingEventName) : '';
+  const settledN = rows.reduce((n, r) => n + (Number.isFinite(Number(r.result)) ? 1 : 0), 0);
+  const sig = `${rows.length}|${settledN}|${curEk}|${allFighters.length}`;
+  if (_lockCache && _lockCache.sig === sig) return { r: _lockCache.r, live: _lockCache.live };
+  const p = await storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY, LOCKS_LOG_KEY]);
+  const snaps = Array.isArray(p[STORAGE_AI_LEAN_SNAPSHOT_KEY]) ? (p[STORAGE_AI_LEAN_SNAPSHOT_KEY] as Array<Record<string, any>>) : [];
+  const log: LockLog = p[LOCKS_LOG_KEY] && typeof p[LOCKS_LOG_KEY] === 'object' ? { ...(p[LOCKS_LOG_KEY] as LockLog) } : {};
+  const rowsForEvent = makeRowsByEvent(rows, ruleSwitchEventKey);
+  const { gradeLeg, resultFor } = makeLegGrader(rowsForEvent);
+  const norm = (n: unknown): string => normalizeName(String(n || ''))?.toLowerCase() || '';
+
+  const byEvent = new Map<string, Array<Record<string, any>>>();
+  for (const s of snaps) {
+    const ek = ruleSwitchEventKey(String(s?.event || ''));
+    if (!ek || ek === curEk) continue;
+    (byEvent.get(ek) || byEvent.set(ek, []).get(ek)!).push(s);
+  }
+  const cards: LockCard[] = [];
+  const graded: LockGraded[] = [];
+  let logChanged = false;
+  for (const [ek, list] of byEvent) {
+    const cutoff = lockCutoffMs(String(list[0]?.eventDate || ''));
+    if (cutoff == null) continue;
+    const pre = list.filter(s => Date.parse(String(s?.capturedAt || '')) <= cutoff)
+      .sort((a, b) => String(b?.capturedAt || '').localeCompare(String(a?.capturedAt || '')));
+    if (!pre.length) continue;
+    const seen = new Set<string>();
+    const cands: LockLeg[] = [];
+    for (const s of pre) {
+      for (const pk of (s?.picks ?? []) as Array<Record<string, any>>) {
+        const fighter = String(pk?.fighter || '');
+        if (!norm(fighter)) continue;
+        const tags: string[] = Array.isArray(pk?.memoryTags) ? pk.memoryTags : [];
+        const dog = tags.includes('moneyline:underdog') || tags.includes('moneyline:heavy_underdog');
+        const reads: Array<[string, Record<string, any>]> = pk?.leans && typeof pk.leans === 'object' && Object.keys(pk.leans).length
+          ? Object.entries(pk.leans as Record<string, Record<string, any>>)
+          : [[String(pk?.source || 'fp'), { lean: pk?.lean, conf: pk?.confidence, line: pk?.activeLine, platform: pk?.activePlatform }]];
+        for (const [stat, l] of reads) {
+          const k = `${norm(fighter)}|${stat}`;
+          if (seen.has(k)) continue;
+          const dir = String(l?.lean || '');
+          let line = finiteLineOrNaN(l?.line);
+          if ((dir !== 'over' && dir !== 'under') || !Number.isFinite(line)) continue;
+          seen.add(k);
+          let book = String(l?.platform || '').toLowerCase().split(/\s+/)[0];
+          if (dir === 'under' && snapUnderBlocked(stat, book, dog)) {
+            const lines = (pk?.lines || {}) as Record<string, Record<string, unknown>>;
+            const alt = ['underdog', 'prizepicks', 'betr', 'draftkings_sportsbook', 'pick6']
+              .map(b => [b, Number(lines?.[b]?.[stat] ?? NaN)] as const)
+              .find(([b, v]) => Number.isFinite(v) && !snapUnderBlocked(stat, b, dog) && !(b === 'prizepicks' && stat === 'fp'));
+            if (!alt) continue;
+            book = alt[0]; line = alt[1];
+          }
+          const hit = gradeLeg(ek, fighter, stat, book, dir, line);
+          if (hit == null) continue;
+          const conf = Number(l?.conf) || 0;
+          graded.push({ stat, dir, conf, hit });
+          cands.push({ fighter, opp: String(pk?.opponent || ''), stat, dir, line, book, conf, hit });
+        }
+      }
+    }
+    const locks = pickLocks(cands);
+    if (!locks.length) continue;
+    const date = String(list[0]?.eventDate || '').slice(0, 10);
+    const event = String(list[0]?.event || ek);
+    cards.push({ key: ek, event, date, locks });
+    const legs: LockLogLeg[] = locks.map(x => ({ f: x.fighter, o: x.opp, s: x.stat, d: x.dir, l: x.line, b: x.book, c: x.conf, h: x.hit }));
+    if (JSON.stringify(log[ek]?.locks || null) !== JSON.stringify(legs)) { log[ek] = { event, date, locks: legs }; logChanged = true; }
+  }
+  // Cards whose snapshots have aged out live on in the log.
+  const have = new Set(cards.map(c => c.key));
+  for (const [ek, e] of Object.entries(log)) {
+    if (have.has(ek) || ek === curEk || !Array.isArray(e?.locks)) continue;
+    cards.push({ key: ek, event: e.event, date: e.date, locks: e.locks.map(x => ({ fighter: x.f, opp: x.o, stat: x.s, dir: x.d, line: x.l, book: x.b, conf: x.c, hit: x.h })) });
+  }
+  if (logChanged && !fnIsPhone()) {
+    const keep = Object.entries(log).sort((a, b) => String(b[1]?.date || '').localeCompare(String(a[1]?.date || ''))).slice(0, LOCKS_LOG_MAX);
+    void storageSet({ [LOCKS_LOG_KEY]: Object.fromEntries(keep) }).catch(() => {});
+  }
+  // The live card's results as fights finish, for the strip's result column.
+  const live: LockLiveRes = (fighter, stat, book) => (curEk ? resultFor(curEk, fighter, stat, book) : null);
+  const r = buildLockReceipts(cards, graded);
+  _lockCache = { sig, r, live };
+  return { r, live };
+}
+
+function locksStripHtml(fighters: AnalyzerFighter[], data: { r: LockReceipts; live: LockLiveRes } | null): string {
+  const locks = pickLocks(liveLockCands(fighters));
+  if (!locks.length) return '';
+  const r = data?.r || null;
+  const esc = tpEsc;
+  const pct = (c: LockCell): number => Math.round(c.hit / Math.max(1, c.n) * 100);
+  const rec = r && r.rec.n ? r.rec : null;
+  const shown = r ? r.cards.slice(-13) : [];
+  const bars = shown.map(c => {
+    const g = c.locks.filter(l => l.hit != null);
+    const h = g.filter(l => l.hit).length;
+    return `<i style="height:${3 + Math.round(h / Math.max(1, LOCK_COUNT) * 15)}px" title="${esc(c.event)} (${esc(c.date)}): ${h} of ${g.length} locks hit"></i>`;
+  }).join('');
+  const head = `<div class="lk-head">
+      <span class="lk-title">🔒 LOCKS</span>
+      <span class="lk-ev">${esc((upcomingEventName || '').toUpperCase())}</span>
+      <span class="lk-rec">${rec
+        ? `<span title="The locks on the last ${r!.cards.length} card${r!.cards.length === 1 ? '' : 's'}, each taken from the last read before the prelims and graded on its line. Every placeable lean on those cards is the baseline to beat.">LOCK RECORD <b>${rec.hit}–${rec.n - rec.hit}</b> · ${pct(rec)}%</span><span class="lk-cards" aria-label="Locks that hit, card by card">${bars}</span>`
+        : '<span>The record starts once a card with saved leans is graded.</span>'}</span>
+    </div>`;
+  const rowsHtml = locks.map((x, i) => {
+    const f = x.f;
+    const slot = r?.slots[i];
+    const kind = r?.kinds.get(lockKindKey(x.stat, x.dir, x.conf)) || null;
+    const recent = (r?.recent.get(`${x.stat}|${x.dir}`) || []).slice(0, 4);
+    const ml = f.moneyline ?? resolveMoneylineFromMap(f.name);
+    const statLbl = EFFECTIVE_LEAN_STAT_LABEL[x.stat] || x.stat.toUpperCase();
+    const bookLbl = LEAN_BOOK_LABEL[x.book] || x.book;
+    const on = Math.max(0, Math.min(10, Math.round(x.conf / 10)));
+    const meter = Array.from({ length: 10 }, (_, k) => `<i${k < on ? ' class="on"' : ''}></i>`).join('');
+    const band = lockConfBand(x.conf);
+    const kindTxt = kind
+      ? `<b class="${kind.n < 5 ? 'thin' : kind.hit * 2 > kind.n ? '' : 'weak'}" title="Every placeable ${statLbl} ${x.dir.toUpperCase()} lean at ${band} confidence on past cards: ${kind.hit} of ${kind.n} hit (${pct(kind)}%).${kind.n < 5 ? ' Under 5, too few to read.' : kind.hit * 2 > kind.n ? '' : ' Grey: leans like this have not won more than they lost.'}">${kind.hit}–${kind.n - kind.hit}</b>`
+      : '<b class="thin" title="No graded lean like this on a past card yet">new</b>';
+    const chips = recent.map(l => `<span class="${l.hit ? 'h' : 'm'}" title="${esc(prettyName(l.fighter))} ${statLbl} ${x.dir.toUpperCase()} ${l.line} · ${esc(l.event)} (${esc(l.date)}) · ${l.hit ? 'hit' : 'missed'}">${esc(surnameOf(l.fighter))}</span>`).join('');
+    const res = data ? data.live(f.name, x.stat, x.book) : null;
+    const resTxt = res != null && res !== x.line
+      ? (() => { const hit = x.dir === 'over' ? res > x.line : res < x.line; const sec = Math.round(res * 60); const v = x.stat === 'ft' ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : String(Math.round(res * 10) / 10); return `<div class="lk-res ${hit ? 'hit' : 'miss'}" title="Result: ${v} against ${x.line}">${v} ${hit ? '✓' : '✗'}</div>`; })()
+      : '<div class="lk-res"></div>';
+    return `<div class="lk-row" data-jump="${esc(f.name)}" title="Open ${esc(prettyName(f.name))}'s fight">
+      <div class="lk-rank">${i + 1}${slot && slot.n ? `<small title="Lock #${i + 1} on past cards: ${slot.hit} of ${slot.n} hit">${slot.hit}–${slot.n - slot.hit}</small>` : ''}</div>
+      <div class="lk-who"><b>${esc(prettyName(f.name))}</b><span>vs ${esc(prettyName(x.opp))}${ml != null && Number.isFinite(ml) ? ` · ${fmtOdds(ml)}` : ''}</span></div>
+      <div class="lk-prop"><span class="${x.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${x.dir.toUpperCase()}</span> ${x.line}<span>${esc(bookLbl)}</span></div>
+      <div class="lk-cw"><div class="lk-conf">CONF <b>${Math.round(x.conf)}</b></div><div class="lk-meter">${meter}</div></div>
+      <div class="lk-rcpt"><div class="lk-k">${statLbl} ${x.dir} · conf ${band} ${kindTxt}</div>${chips ? `<div class="lk-like">${chips}</div>` : ''}</div>
+      ${resTxt}
+    </div>`;
+  }).join('');
+  return `<section class="lk-strip" aria-label="Locks">${head}${rowsHtml}<div class="lk-foot">The ${LOCK_COUNT} most confident leans a book will take, one per fight. Small number under each rank: that slot's record. Gold record: leans of that stat, side and confidence have won more than lost on past cards; grey: they haven't. Chips: the last locks on the same prop and side.</div></section>`;
+}
+
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   return (async () => {
   const mySeq = renderSeq;
@@ -13471,6 +13659,11 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
 
   const archivePayload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY]);
   if (mySeq !== bestPicksRenderSeq) return; // a newer render started while we awaited storage — bail
+  // PASS 671 — the 🔒 LOCKS strip and its receipts (all fighters, whatever the filters).
+  let lockData: { r: LockReceipts; live: LockLiveRes } | null = null;
+  try { lockData = await loadLockReceipts(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : []); } catch { lockData = null; }
+  if (mySeq !== bestPicksRenderSeq) return;
+  const locksHtml = (() => { try { return locksStripHtml(allFighters, lockData); } catch { return ''; } })();
   // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
   ensureBoardRecalibration(
     Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [],
@@ -16124,7 +16317,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     </div>`;
   };
   container.innerHTML = hasAnyPicks
-    ? bpControlsHtml + gridHtml + buildSlateTray()
+    ? locksHtml + bpControlsHtml + gridHtml + buildSlateTray()
     : '<div class="inline-empty-msg">No leans calculated yet — wait for UFCStats to finish loading</div>';
 
   // Hydrate Best Picks avatars from the cached headshot pipeline
@@ -16140,7 +16333,10 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       .catch(() => { /* cosmetic only */ });
   });
 
-  // Click a pick to jump to that fighter's card
+  // Click a pick (or a lock) to jump to that fighter's card
+  container.querySelectorAll<HTMLElement>('.lk-row[data-jump]').forEach(el => {
+    el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
+  });
   container.querySelectorAll<HTMLElement>('.best-pick-row[data-jump]').forEach(el => {
     el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
   });

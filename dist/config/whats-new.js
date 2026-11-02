@@ -6,6 +6,12 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '671', date: '2026-11-02', title: '🔒 Locks with receipts',
+        text: 'Best Picks opens with a 🔒 LOCKS strip: the model\'s five most confident leans that a book will actually take, one per fight, with the book and line. Each lock shows its receipts: the lock record on past cards with a bar per card, that slot\'s record under its rank, the record of every past lean with the same stat, side and confidence (gold when it has won more than lost, grey when not), and the last locks on the same prop with ✓ or ✗. On 17 past cards the locks hit 55 of 85 (65%), against 55% for every lean on the board and 49% for Best Picks\' top 5 in the order shown. On fight night each lock shows its result as the fight ends. Tap a lock to open the fight. Display only: the leans are unchanged.',
+        where: '⚡ AI Best Picks › 🔒 LOCKS (phone: Picks)',
+        open: '.tab-btn[data-view="bestpicks"]',
+    },
+    {
         id: '670b', date: '2026-11-02', title: 'Scenario dial',
         text: 'Each open fight has a 🎬 SCENARIO DIAL under the 🎲 engine. Tap how the fight ends (either fighter by KO, SUB or decision, goes the distance, finished in round 1) and every posted line shows its chance of going over in that script beside its chance across all fights, with the story of that script: the round it ends, and each fighter\'s strikes, takedowns and control. It plays the fight 12,000 times with the same simulation the engine and Parlay Lab use. Control comes from the matchup (his rate against what this opponent gives up), which beat his own rate alone on 4,227 past fights. Display only: the leans are unchanged.',
         where: 'Open a fight › ALL or LEANS › 🎬 SCENARIO DIAL',

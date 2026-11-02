@@ -28005,6 +28005,78 @@ body.bp-compact .best-pick-meta > * { flex: 0 0 auto; }
 .hist-synth-under .sy-verdict { color: #ff8fa3; text-shadow: 0 0 8px rgba(255,91,120,0.3); }
 .hist-synth-mixed .sy-verdict { color: var(--text3); }
 
+/* ── PASS 671: 🔒 LOCKS strip (top of Best Picks) ──
+   The five most confident leans a book will take, one per fight, each with its
+   record. HUD glass with gold corner brackets; green/red only on the side. ── */
+.lk-strip {
+  position: relative;
+  margin: 0 0 12px;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background:
+    linear-gradient(rgba(86,195,255,.03) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(86,195,255,.03) 1px, transparent 1px) 0 0 / 24px 24px,
+    rgba(16,24,44,.78);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0 32px rgba(248,198,74,.06);
+}
+.lk-strip::before, .lk-strip::after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid var(--gold); pointer-events: none; }
+.lk-strip::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-top-left-radius: 12px; }
+.lk-strip::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-bottom-right-radius: 12px; }
+.lk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; }
+.lk-title { font-family: 'Oswald', 'Space Grotesk', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: .08em; color: var(--gold); text-shadow: 0 0 12px rgba(248,198,74,.45); }
+.lk-ev { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .06em; color: var(--text2); }
+.lk-rec { margin-left: auto; display: flex; align-items: flex-end; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text2); }
+.lk-rec b { color: var(--gold); font-size: 13px; }
+.lk-cards { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
+.lk-cards i { display: block; width: 6px; border-radius: 2px; background: linear-gradient(180deg, var(--gold), var(--gold2)); box-shadow: 0 0 5px rgba(248,198,74,.35); }
+.lk-row {
+  display: grid;
+  grid-template-columns: 30px minmax(150px,230px) minmax(120px,170px) 104px minmax(0,1fr) 72px;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(22,32,58,.85);
+  box-shadow: inset 0 1px 0 rgba(86,195,255,.18);
+  cursor: pointer;
+}
+.lk-row:hover { border-color: rgba(248,198,74,.45); }
+.lk-row:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.lk-rank { font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 18px; line-height: 1; color: var(--gold); text-align: center; }
+.lk-rank small { display: block; margin-top: 3px; font-family: 'JetBrains Mono', monospace; font-weight: 400; font-size: 9px; color: var(--text3); }
+.lk-who { min-width: 0; }
+.lk-who b { display: block; font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-who span { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text3); }
+.lk-prop { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.lk-prop .ov { color: var(--green); }
+.lk-prop .un { color: var(--red); }
+.lk-prop > span:last-child { display: block; font-weight: 400; font-size: 10px; color: var(--text2); }
+.lk-conf { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text2); }
+.lk-conf b { font-size: 12.5px; color: var(--text); }
+.lk-meter { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; margin-top: 3px; }
+.lk-meter i { height: 5px; border-radius: 1px; background: rgba(86,195,255,.12); }
+.lk-meter i.on { background: var(--blue); box-shadow: 0 0 5px rgba(86,195,255,.55); }
+.lk-rcpt { min-width: 0; }
+.lk-k { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--text3); }
+.lk-k b { margin-left: 4px; font-size: 11px; letter-spacing: 0; color: var(--gold); }
+.lk-k b.weak, .lk-k b.thin { color: var(--text2); }
+.lk-like { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.lk-like span { padding: 0 5px; border: 1px solid var(--border2); border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--text2); white-space: nowrap; }
+.lk-like span.h::before { content: "✓ "; color: var(--gold); }
+.lk-like span.m::before { content: "✗ "; color: var(--text3); }
+.lk-res { text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; color: var(--text3); }
+.lk-res.hit { color: var(--gold); }
+.lk-res.miss { color: var(--text3); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.25); }
+.lk-foot { margin-top: 8px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; line-height: 1.5; color: var(--text3); }
+@media (max-width: 900px) {
+  .lk-row { grid-template-columns: 28px minmax(0,1fr) auto; grid-template-areas: "r w res" "r p c" "r x x"; row-gap: 6px; }
+  .lk-rank { grid-area: r; align-self: start; } .lk-who { grid-area: w; } .lk-prop { grid-area: p; } .lk-cw { grid-area: c; width: 92px; } .lk-rcpt { grid-area: x; } .lk-res { grid-area: res; align-self: start; }
+  .lk-rec { margin-left: 0; }
+}
+
 /* ── GLOW-UP 167: Best Picks level-up 1 — command strip ──
    Sort (MODEL / EV / CONF%) + stat-family filter chips (with live counts)
    + a +EV-only toggle above the two columns. View-only: the pipeline,
