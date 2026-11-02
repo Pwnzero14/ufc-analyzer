@@ -51305,6 +51305,17 @@ function initStatusDock() {
     radar.style.display = 'none';
     first.parentElement.insertBefore(radar, first);
     radar.addEventListener('click', (e) => {
+        const m = e.target.closest('[data-pr-mode]');
+        if (m) {
+            e.stopPropagation();
+            _radarMode = m.dataset['prMode'] === 'trend' ? 'trend' : 'leans';
+            try {
+                localStorage.setItem(RADAR_MODE_KEY, _radarMode);
+            }
+            catch { /* private mode */ }
+            renderPropRadar(false);
+            return;
+        }
         const b = e.target.closest('[data-rn]');
         if (b)
             openFightOnTab(b.dataset['rn'] || '', b.dataset['rt'] || '');
@@ -51415,6 +51426,35 @@ function syncPropRadar() {
         requestAnimationFrame(() => renderPropRadar(false));
     queueStatusPaint();
 }
+// 670 · TREND mode: the same grid read as a card-wide trend heatmap. Each cell
+// shows how many of the fighter's last 5 fights cleared the line on the board
+// now (green from 4 of 5 over, red from 4 of 5 under, lit at 5 of 5) and an
+// arrow when his last 3 fights climbed or fell every time, by a quarter of the line. Display only;
+// the switch is remembered per device.
+const RADAR_MODE_KEY = 'ufc_radar_mode_v1';
+let _radarMode = (() => {
+    try {
+        return localStorage.getItem(RADAR_MODE_KEY) === 'trend' ? 'trend' : 'leans';
+    }
+    catch {
+        return 'leans';
+    }
+})();
+function radarTrend(f, stat, line, book) {
+    const pts = fvlPoints(f, stat, book);
+    if (pts.length < 3)
+        return null;
+    const overs = pts.filter(p => p.v > line).length;
+    let dir = '';
+    {
+        // A trend = the last 3 fights climbing (or falling) every time, by a quarter
+        // of the line or more overall (at least one unit for TD / KD lines of 0.5-2.5).
+        const [a, b, c] = pts.slice(-3).map(p => p.v);
+        const gap = Math.max(1, Math.abs(line) * 0.25);
+        dir = a < b && b < c && c - a >= gap ? 'up' : a > b && b > c && a - c >= gap ? 'down' : '';
+    }
+    return { overs, n: pts.length, dir, vals: pts };
+}
 function renderPropRadar(readHeld = true) {
     const el = document.getElementById('propRadar');
     if (!el)
@@ -51428,7 +51468,28 @@ function renderPropRadar(readHeld = true) {
     // A stat no fighter on the card has a line or a lean for takes no column.
     const used = RADAR_COLS.map((_, i) => fights.some(rows => rows.some(r => r.cells[i])));
     const cols = RADAR_COLS.filter((_, i) => used[i]);
+    const trendCellHtml = (f, c, cell) => {
+        if (!cell)
+            return '<span class="pr-cell pr-empty" aria-hidden="true"></span>';
+        const who = esc(prettyName(f.name));
+        const attrs = `data-rn="${esc(f.name)}" data-rt="${c.tab}"`;
+        const t = cell.line != null ? radarTrend(f, c.key, cell.line, cell.book) : null;
+        if (!t || cell.line == null) {
+            return `<button type="button" class="pr-cell pr-none" ${attrs} title="${who} · ${c.full}${cell.line == null ? ' · no line posted yet' : ' · fewer than 3 fights with this stat'}. Tap to open the fight on ${c.tab.toUpperCase()}"><b>·</b><small>${cell.line != null ? fvlFmt(cell.line, c.clock) : ''}</small></button>`;
+        }
+        const line = fvlFmt(cell.line, c.clock);
+        const share = t.overs / t.n;
+        // Lit when every fight went one way; tinted from 4 of 5 (3 of 4); 2-3 of 5 stays plain.
+        const heat = share === 1 ? ' tr-ov tr-hot' : share >= 0.7 ? ' tr-ov' : share === 0 ? ' tr-un tr-hot' : share <= 0.3 ? ' tr-un' : '';
+        const arrow = t.dir === 'up' ? '<i class="tr-up">↗</i>' : t.dir === 'down' ? '<i class="tr-dn">↘</i>' : '';
+        const fights = t.vals.slice().reverse().map(p => `${fvlFmt(p.v, c.clock)} vs ${prettyName(p.h.opp || '?')}${p.h.date ? ` (${p.h.date})` : ''} ${p.v > cell.line ? 'OVER' : p.v < cell.line ? 'UNDER' : 'PUSH'}`).join('\n');
+        const tip = `${who} · ${c.full}: went over ${line}${cell.book ? ` (${BP_SLATE_BOOK_ABBR[cell.book] || ''})` : ''} in ${t.overs} of the last ${t.n} fights${t.dir ? ` · last 3 fights ${t.dir === 'up' ? 'rising' : 'falling'}` : ''}${cell.dir ? ` · model leans ${cell.dir.toUpperCase()} ${cell.conf}` : ''}\nNewest first:\n${esc(fights)}\nTap to open the fight on ${c.tab.toUpperCase()}`;
+        const held = cell.dir ? _radarHeld.has(radarKey(f.name, c.key, cell.dir)) : false;
+        return `<button type="button" class="pr-cell pr-tr${heat}${held ? ' pr-held' : ''}" ${attrs} title="${tip}"><b>${t.overs}<em>/${t.n}</em>${arrow}</b><small>${line}</small></button>`;
+    };
     const cellHtml = (f, c, cell) => {
+        if (_radarMode === 'trend')
+            return trendCellHtml(f, c, cell);
         if (!cell)
             return '<span class="pr-cell pr-empty" aria-hidden="true"></span>';
         const who = esc(prettyName(f.name));
@@ -51448,7 +51509,11 @@ function renderPropRadar(readHeld = true) {
         const firstPart = parts.slice(0, Math.max(0, parts.length - last.split(/\s+/).length)).join(' ');
         return `<button type="button" class="pr-name" data-rn="${esc(f.name)}" data-rt="leans" title="Open ${esc(prettyName(f.name))}'s fight on LEANS">${firstPart ? `<span class="pr-first">${esc(firstPart)} </span>` : ''}<b>${esc(last)}</b></button>`;
     };
-    el.innerHTML = `<div class="pr-head"><span class="pr-k">PROP RADAR</span><span class="pr-legend"><b class="over">▲</b> over · <b class="under">▼</b> under · the number is the model's confidence · <b class="pr-g">gold</b> ${RADAR_CUT}+ · dashed: no book takes it · <b class="pr-g">●</b> you hold it · tap a cell to open that fight on that stat</span></div>`
+    const modeSw = `<span class="pr-mode" role="group" aria-label="Radar view">${['leans', 'trend'].map(m => `<button type="button" class="pr-mode-b${_radarMode === m ? ' on' : ''}" data-pr-mode="${m}" aria-pressed="${_radarMode === m}">${m.toUpperCase()}</button>`).join('')}</span>`;
+    const legend = _radarMode === 'trend'
+        ? `<b>4/5</b> = last 5 fights that went over the line on the board now (shown under it) · <b class="over">green</b> 4+ of 5 over · <b class="under">red</b> 4+ of 5 under · lit: all 5 · <b class="pr-g">↗ ↘</b> last 3 fights climbing or falling each time · <b class="pr-g">●</b> you hold it · tap a cell to open that fight`
+        : `<b class="over">▲</b> over · <b class="under">▼</b> under · the number is the model's confidence · <b class="pr-g">gold</b> ${RADAR_CUT}+ · dashed: no book takes it · <b class="pr-g">●</b> you hold it · tap a cell to open that fight on that stat`;
+    el.innerHTML = `<div class="pr-head"><span class="pr-k">PROP RADAR</span>${modeSw}<span class="pr-legend">${legend}</span></div>`
         + (fights.length
             ? `<div class="pr-grid" role="table" aria-label="Prop Radar" style="--pr-cols:${cols.length}">`
                 + `<div class="pr-row pr-colhead" role="row"><span class="pr-ch pr-ch-name" role="columnheader">FIGHTER</span>${cols.map(c => `<span class="pr-ch" role="columnheader">${c.label}</span>`).join('')}</div>`
