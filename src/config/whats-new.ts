@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '670', date: '2026-11-02', title: 'Prop Radar TREND view',
+    text: 'The Prop Radar has a LEANS / TREND switch. TREND turns the grid into a card-wide trend map: each cell shows how many of the fighter\'s last 5 fights went over the line on the board now (4/5), green when 4 of 5 went over, red when 4 of 5 went under, lit when all 5 did. An arrow marks a fighter whose last 3 fights climbed (↗) or fell (↘) each time, by a quarter of the line or more. Hover a cell for each fight\'s number. Display only: the leans are unchanged. The switch is remembered.',
+    where: 'Status strip › PROP RADAR › TREND',
+  },
+  {
     id: '669', date: '2026-11-02', title: 'PrizePicks keeps to UFC',
     text: 'With no UFC on the PrizePicks board, the page reader picked up whatever sport was showing and saved an NFL player (Caleb Williams, Fantasy Score 20) as a fighter. It now reads nothing when there is no MMA tab, keeps only rows on the UFC card, and the stray NFL row is cleared when the extension loads.',
     where: 'Extension popup › PrizePicks',

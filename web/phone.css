@@ -2836,6 +2836,9 @@ html.is-phone-web .pr-cell { min-height: 38px; padding: 2px 0; }
 html.is-phone-web .pr-cell small { display: none; }
 html.is-phone-web .pr-cell b { font-size: 11.5px; }
 html.is-phone-web .pr-cell b i { margin-right: 1px; font-size: 9px; }
+html.is-phone-web .pr-cell.pr-tr b i { margin: 0 0 0 1px; }
+html.is-phone-web .pr-cell.pr-tr b em { font-size: 8.5px; }
+html.is-phone-web .pr-mode-b { padding: 4px 10px; font-size: 10px; }
 html.is-phone-web :is(.fighter-main, .best-pick-row, .parlay-leg-row) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 html.is-phone-web .quick-view {
   left: 8px; right: 8px; top: auto; width: auto; z-index: 9400;

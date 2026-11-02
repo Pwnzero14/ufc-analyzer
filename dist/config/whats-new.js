@@ -6,6 +6,16 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '670', date: '2026-11-02', title: 'Prop Radar TREND view',
+        text: 'The Prop Radar has a LEANS / TREND switch. TREND turns the grid into a card-wide trend map: each cell shows how many of the fighter\'s last 5 fights went over the line on the board now (4/5), green when 4 of 5 went over, red when 4 of 5 went under, lit when all 5 did. An arrow marks a fighter whose last 3 fights climbed (↗) or fell (↘) each time, by a quarter of the line or more. Hover a cell for each fight\'s number. Display only: the leans are unchanged. The switch is remembered.',
+        where: 'Status strip › PROP RADAR › TREND',
+    },
+    {
+        id: '669', date: '2026-11-02', title: 'PrizePicks keeps to UFC',
+        text: 'With no UFC on the PrizePicks board, the page reader picked up whatever sport was showing and saved an NFL player (Caleb Williams, Fantasy Score 20) as a fighter. It now reads nothing when there is no MMA tab, keeps only rows on the UFC card, and the stray NFL row is cleared when the extension loads.',
+        where: 'Extension popup › PrizePicks',
+    },
+    {
         id: '668', date: '2026-11-02', title: 'Correlated Pairs pick the best partner leg',
         text: 'Each pair now tries the underdog\'s FP over next to his SS and TD overs and keeps whichever is likelier to land with the favourite\'s FP under. The FP over cashes on a win or a finish without needing volume (Erosa KO\'d Lee in round one with 16 SS: SS 34.5 missed, FP 68.5 hit). On 427 past Pick6 fights the FP pair hit 34%, SS 25%, TD 20%; picking the best of the three beat the old SS/TD choice in both halves of the cards (top 5 per card 38-42% against 23-32%). The SS/TD chances were too high above 30% and now read lower. Each row lists the other legs\' chances, and FP rows show how often the underdog wins by finish.',
         where: 'Best Picks › ⛓ CORRELATED PAIRS',
