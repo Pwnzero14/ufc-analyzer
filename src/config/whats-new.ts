@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '669', date: '2026-11-02', title: 'PrizePicks keeps to UFC',
+    text: 'With no UFC on the PrizePicks board, the page reader picked up whatever sport was showing and saved an NFL player (Caleb Williams, Fantasy Score 20) as a fighter. It now reads nothing when there is no MMA tab, keeps only rows on the UFC card, and the stray NFL row is cleared when the extension loads.',
+    where: 'Extension popup › PrizePicks',
+  },
+  {
     id: '668', date: '2026-11-02', title: 'Correlated Pairs pick the best partner leg',
     text: 'Each pair now tries the underdog\'s FP over next to his SS and TD overs and keeps whichever is likelier to land with the favourite\'s FP under. The FP over cashes on a win or a finish without needing volume (Erosa KO\'d Lee in round one with 16 SS: SS 34.5 missed, FP 68.5 hit). On 427 past Pick6 fights the FP pair hit 34%, SS 25%, TD 20%; picking the best of the three beat the old SS/TD choice in both halves of the cards (top 5 per card 38-42% against 23-32%). The SS/TD chances were too high above 30% and now read lower. Each row lists the other legs\' chances, and FP rows show how often the underdog wins by finish.',
     where: 'Best Picks › ⛓ CORRELATED PAIRS',
