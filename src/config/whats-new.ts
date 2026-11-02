@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '672', date: '2026-11-02', title: 'You vs the Board + Miss Autopsy, lit',
+    text: 'The Archive\'s You vs the Board and Miss Autopsy sections get the Report Card look: glass tiles with corner brackets and a lit top edge, a faint grid behind the hit-rate chart with both lines softly glowing, lit-line labels, glass table rows, and segmented glowing bars for each miss cause. Same rows, same order, same colours, same numbers.',
+    where: 'Archive › You vs the Board, Miss Autopsy',
+    open: '.tab-btn[data-view="archive"]',
+  },
+  {
     id: '671', date: '2026-11-02', title: '🔒 Locks with receipts',
     text: 'Best Picks opens with a 🔒 LOCKS strip: the model\'s five most confident leans that a book will actually take, one per fight, with the book and line. Each lock shows its receipts: the lock record on past cards with a bar per card, that slot\'s record under its rank, the record of every past lean with the same stat, side and confidence (gold when it has won more than lost, grey when not), and the last locks on the same prop with ✓ or ✗. On 17 past cards the locks hit 55 of 85 (65%), against 55% for every lean on the board and 49% for Best Picks\' top 5 in the order shown. On fight night each lock shows its result as the fight ends. Tap a lock to open the fight. Display only: the leans are unchanged.',
     where: '⚡ AI Best Picks › 🔒 LOCKS (phone: Picks)',
