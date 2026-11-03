@@ -18,7 +18,7 @@ import type { FnAlertMark } from './services/phone-alerts.js';
 import type { FightNightState } from './services/fight-night.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
 import type { BdLink, BdStatus, BdStatuses, BdCard, BdMeta, BdNotes, BdLeanStore } from './services/breakdowns.js';
-import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans, SC_LEANS_KEY, scoutLeansWithLines } from './services/breakdowns.js';
+import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans, bdGradeNeed, SC_LEANS_KEY, scoutLeansWithLines } from './services/breakdowns.js';
 import { TAPE_KEY, TAPE_URL, TAPE_REFRESH_MS, parseTapeIndex, isTapeCard } from './services/tape-index.js';
 import { SOS_KEY, SOS_LIST_URL, SOS_RANKINGS_URL, SOS_MAX_RANKINGS, SOS_REFRESH_MS, SOS_MAX_PROFILES, isSosStore, sosCardKey, sosSameName, sosPickEvent, readTapologySos } from './services/tapology-sos.js';
 import type { SosFighter, SosPageRead, SosStore } from './services/tapology-sos.js';
@@ -1449,10 +1449,14 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         }
         // Reverse direction: archive may hold a longer first-name variant than UFCStats.
         // Pull every unresolved-archive name on this card whose last name matches.
+        // 674: never across a shared surname. Santos vs. Santos (10-31) pulled both
+        // archive Santoses into each corner, so Yana's rows took Luana's numbers.
         const lastForArchive = parts[parts.length - 1]?.toLowerCase();
         if (lastForArchive) {
           const archiveNames = archiveLastNameMap.get(lastForArchive);
-          if (archiveNames) for (const an of archiveNames) namesToTry.add(an);
+          if (archiveNames) for (const an of archiveNames) {
+            if (surnameArchiveNameFits(an, f.name, allFightResults.map(x => x.name || ''), _normName)) namesToTry.add(an);
+          }
         }
 
         const nameVariants = [f.name, ...Array.from(namesToTry)];
@@ -1592,9 +1596,15 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
             if (_normEvent(String(row.event || '')) === _normEvent(archiveEvent)) row.event = canonicalEvent;
           }
         }
+        const cardNames = matchedEntry.results.map(x => x.name || '');
         for (const archiveName of archiveFighters) {
           const last = archiveName.trim().split(/\s+/).pop()?.toLowerCase();
-          const f = last ? cardLastNameMap.get(last) : undefined;
+          // 674: two fighters on the card share the surname (Santos vs. Santos): take
+          // the one whose name fits, never just the last one parsed.
+          const sameLast = last ? matchedEntry.results.filter(x => x.name && x.name.trim().split(/\s+/).pop()!.toLowerCase() === last) : [];
+          const f = sameLast.length > 1
+            ? sameLast.find(x => surnameArchiveNameFits(archiveName, x.name!, cardNames, _normName))
+            : (last ? cardLastNameMap.get(last) : undefined);
           if (!f) { console.log(`[UFC Settle] Fallback: no card result for archive name "${archiveName}" (last="${last}")`); skipped++; continue; }
           const fp = computeFP({ sigStrikes: f.ss, totalStrikes: f.totalStr, td: f.td, kd: f.kd, rev: f.rev, ctrlSecs: f.ctrlSecs, timeSecs: Math.round(f.fightTimeMins * 60), won: f.won, method: f.method, round: f.round });
           const fpPP = computeFP_PP({ sigStrikes: f.ss, td: f.td, kd: f.kd, sub: f.sub, won: f.won, method: f.method, round: f.round });
@@ -1811,6 +1821,59 @@ async function recheckRecentCard(why: string): Promise<void> {
     void pushFightNight();
   } catch (e) {
     console.warn('[UFC Settle] recent-card re-check failed:', e);
+  }
+}
+// 674: may an archive name be graded with this UFCStats fighter's numbers? Reached
+// only by surname (the archive keeps a book's spelling: "Cam Rowston", "Ana Talita
+// de Oliviera Alencar"). Not when the name is another fighter's on the card, and when
+// two fighters on the card share the surname only if the first names fit.
+function surnameArchiveNameFits(archiveName: string, ufcName: string, cardNames: string[], norm: (s: string) => string): boolean {
+  const an = norm(archiveName), un = norm(ufcName);
+  if (!an || !un) return false;
+  if (an === un) return true;
+  const others = cardNames.map(norm).filter(n => n && n !== un);
+  if (others.includes(an)) return false;
+  const last = (n: string) => n.split(' ').pop() || '';
+  const sharers = others.filter(n => last(n) === last(un));
+  if (!sharers.length) return true;
+  const firstFits = (a: string, b: string) => {
+    const af = a.split(' ')[0], bf = b.split(' ')[0];
+    return !!af && !!bf && (af === bf || (af.length >= 3 && bf.startsWith(af)) || (bf.length >= 3 && af.startsWith(bf)));
+  };
+  return firstFits(an, un) && !sharers.some(o => firstFits(an, o));
+}
+// ── GLOW-UP 674 · cards settled before the shared-surname fix ──────────────
+// Santos vs. Santos (10-31) was settled with each corner's numbers written into
+// both Santoses' rows, and the card is past 667c's 60-hour re-check, so nothing
+// would put it right. Once, after the update: every card in the last 21 days with
+// a bout between two fighters who share a surname is settled again from its final
+// pages (the Archive's forced GRADE, every row follows the page).
+const SURNAME_REPAIR_KEY = 'surname_repair_674';
+async function repairSharedSurnameCards(): Promise<void> {
+  try {
+    if ((await chrome.storage.local.get([SURNAME_REPAIR_KEY]))[SURNAME_REPAIR_KEY]) return;
+    const raw = await chrome.storage.local.get(['prop_archive_v1']);
+    const archive: any[] = Array.isArray(raw.prop_archive_v1) ? raw.prop_archive_v1 : [];
+    const now = Date.now(), since = now - 21 * 86_400_000;
+    const last = (n: string) => n.split(' ').pop() || '';
+    const events = new Set<string>();
+    for (const r of archive) {
+      const t = Date.parse(String(r?.date || ''));
+      if (!Number.isFinite(t) || t < since || t > now) continue;
+      const a = fnNormName(r.fighter), b = fnNormName(r.opponent);
+      if (a && b && a !== b && last(a).length >= 3 && last(a) === last(b)) events.add(String(r.event || ''));
+    }
+    for (const ev of events) {
+      if (!ev) continue;
+      console.log(`[UFC Settle] 674: settling "${ev}" again (a bout between two fighters who share a surname)`);
+      const res = await fetchAndSettleFromUFCStats({ forceEventName: ev, includeZeroResults: true, recentOnly: true });
+      if (res.busy) return; // a settle is running: try again on the next start
+    }
+    // The re-grade window (bdLeansPass) re-reads the archive on its next pass.
+    await chrome.storage.local.set({ [SURNAME_REPAIR_KEY]: { at: now, events: [...events] } });
+    await chrome.storage.local.remove('bd_regraded_at_v1');
+  } catch (e) {
+    console.warn('[UFC Settle] 674 surname repair failed:', e);
   }
 }
 interface SettleStuckRow {
@@ -6807,8 +6870,10 @@ async function runBreakdowns(why: string): Promise<void> {
 // line refresh stops (just before the first bell). After the card, the settled
 // archive grades them; breakdown_leans_v1 keeps 30 cards for the record.
 let _bdGradedAt = 0;
+// 674: when the re-grade window last re-read the archive.
+const BD_REGRADED_AT_KEY = 'bd_regraded_at_v1';
 async function bdLeansPass(): Promise<void> {
-  const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_LEANS_KEY, SC_LEANS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
+  const raw = await chrome.storage.local.get([BD_NOTES_KEY, BD_LEANS_KEY, SC_LEANS_KEY, BD_REGRADED_AT_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS, 'fight_odds_moneyline', 'ai_lean_snapshots_v1']);
   const card = bdCardOf(raw.upcoming_ufc_card);
   const doc = card ? ((raw[BD_NOTES_KEY] || {}) as Record<string, BdNotes>)[card.key] : undefined;
   const stored = raw.upcoming_ufc_card as UpcomingCardCache | undefined;
@@ -6828,9 +6893,15 @@ async function bdLeansPass(): Promise<void> {
   }
   // The archive is big: read it only while a locked card still has leans to grade,
   // and at most every 15 minutes (the settle that fills it runs every 5 on fight night).
-  const openIn = (st: BdLeanStore | undefined): boolean => !!st && Object.values(st).some(c => c.lockedAt && c.leans.some(l => !l.result));
-  if ((openIn(store) || openIn(sstore)) && Date.now() - _bdGradedAt > 15 * 60_000) {
+  // 674: a card inside its re-grade window is re-read too, but only every 3 hours
+  // once nothing on it is waiting (the archive read is the cost). That clock is kept
+  // in storage, since the service worker restarts far more often than that.
+  const needs = [bdGradeNeed(store), bdGradeNeed(sstore)];
+  const open = needs.includes('open');
+  const regradeDue = !open && needs.includes('regrade') && Date.now() - (Number(raw[BD_REGRADED_AT_KEY]) || 0) > 3 * 3_600_000;
+  if ((open && Date.now() - _bdGradedAt > 15 * 60_000) || regradeDue) {
     _bdGradedAt = Date.now();
+    if (regradeDue) await chrome.storage.local.set({ [BD_REGRADED_AT_KEY]: Date.now() });
     const arc = (await chrome.storage.local.get(['prop_archive_v1'])).prop_archive_v1;
     const graded = store ? bdGradeLeans(store, arc, cardWeekKey) : null;
     if (graded) { store = graded; wrote = true; }
@@ -7275,10 +7346,10 @@ async function recordLoadedUpdateStamp(): Promise<void> {
 // 600: keep each card's Total Rounds odds (DK and BetOnline) as they're fetched; a
 // fresh start or reload folds in what's already stored (UFC 333's on the first run).
 watchRoundTotals();
-chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void recheckRecentCard('startup'); void roundSpreadScorecards().catch(() => {}); void syncRoundTotalsArchive(); });
+chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void recheckRecentCard('startup').then(() => repairSharedSurnameCards()); void roundSpreadScorecards().catch(() => {}); void syncRoundTotalsArchive(); });
 chrome.runtime.onInstalled.addListener(() => {
   void roundSpreadScorecards().catch(() => {});
-  void recheckRecentCard('update'); // 667c
+  void recheckRecentCard('update').then(() => repairSharedSurnameCards()); // 667c, then 674
   void syncRoundTotalsArchive();
   void (async () => {
     await recordLoadedUpdateStamp();
