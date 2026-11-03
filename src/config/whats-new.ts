@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '674', date: '2026-11-03', title: 'Grading fixes: same-surname bouts and scout reads',
+    text: 'Two grading bugs from the 10-31 card are fixed. Santos vs. Santos was settled with both fighters getting the same numbers, so Yana Santos carried Luana\'s takedowns, fantasy points and win. The settle no longer matches a fighter by surname alone when two fighters on the card share it, and this update settles any card from the last three weeks with such a bout once more, from its final pages. Scout reads and breakdown leans were graded once, on fight night, and never again, so a fight read after round 2 or a half-posted page stayed wrong after the archive was put right. They now follow the archive for a week after the card. On 10-31 the scout record moves from 16–7 to 18–5.',
+    where: 'Archive › Scout record, Breakdown leans',
+  },
+  {
     id: '673', date: '2026-11-03', title: 'Betr Sportsbook and Novig in Add bet',
     text: 'Add bet\'s book list now has Betr Sportsbook and Novig. The old Betr choice is now called Betr Fantasy, so pick\'em slips and sportsbook bets stay apart in the ledgers and in the night recap\'s by-book rows.',
     where: '⋯ More › ＋ Add bet',
