@@ -11128,6 +11128,40 @@ function ensureLineLeans(): void {
   });
 }
 
+// ── MODEL v79 · the headline stat by its record ────────────────────────────
+// FP led every fighter whose FP side was placeable, whatever its record: over the
+// 14 cards to 10-31, FP headlines hit 100/204 (49%) while SS/TD/FT unders that got
+// the headline hit 37/46. Now an SS, TD or FT lean on FP's own side (never the other
+// side: the model's read stays) leads when its v68 WIN % cell beats FP's and its stat
+// and side have HEADLINE_MIN_N graded leans behind them. Held out a card at a time on
+// the 6 cards that save every stat's lean (102 fighters): 59 -> 62 hits (57.8% ->
+// 60.8%), 4 cards better, 1 the same, 1 worse; 23 headlines moved. Best Picks already
+// ranks every stat, so it is unchanged; this moves the fighter card's lean, the lean
+// lists and what the lean snapshots (and so the calibration) learn from.
+const HEADLINE_MIN_N = 15;
+const HEADLINE_ALTS: Array<[LeanSource, string, (f: AnalyzerFighter) => LeanResult | null | undefined]> = [
+  ['ss', ' (SS)', f => f.lean_ss], ['td', ' (TD)', f => f.lean_td], ['ft', ' (FT)', f => f.lean_ft],
+];
+function headlineByRecord(f: AnalyzerFighter, dir: 'over' | 'under', placeable: (src: string) => boolean): EffectiveLean | null {
+  if (!_winCells || !f.lean) return null;
+  const fpPct = winCellPct(f.lean.conf, 'fp', dir);
+  if (fpPct == null) return null;
+  let best: { l: LeanResult; src: LeanSource; label: string; pct: number } | null = null;
+  for (const [src, label, get] of HEADLINE_ALTS) {
+    const l = get(f);
+    if (!l || l.lean !== dir) continue;
+    if ((_winCells.sideN.get(`${src}|${dir}`) || 0) < HEADLINE_MIN_N) continue;
+    const pct = winCellPct(l.conf, src, dir);
+    if (pct == null || pct <= (best?.pct ?? fpPct)) continue;
+    if (!placeable(src)) continue;
+    best = { l, src, label, pct };
+  }
+  if (!best) return null;
+  const stat = best.src.toUpperCase();
+  const why = { icon: 'pos' as const, text: `Leads with ${stat}: ${stat} ${dir}s like this have hit ${Math.round(best.pct)}%, FP ${dir}s like this ${Math.round(fpPct)}% (model v79)` };
+  return { ...best.l, reasons: [why, ...(best.l.reasons || [])], _source: best.src, _label: best.label };
+}
+
 function _computeEffectiveLean(f: AnalyzerFighter): EffectiveLean {
   // Sub-leans are pre-adjusted by applyWeightMissToFighter during primeCaches,
   // so this just picks priority and tags with _source/_label.
@@ -11149,6 +11183,8 @@ function _computeEffectiveLean(f: AnalyzerFighter): EffectiveLean {
     // placeable FP under declared dead and fell through to a sub-lean. A dog's FP
     // under is blocked on exactly Pick6 and Betr; Underdog and PrizePicks post it.
     if (fpDir === 'push' || _pl('fp')) {
+      const lead = fpDir === 'push' ? null : headlineByRecord(f, fpDir, _pl);
+      if (lead) return lead;
       return { ...f.lean, _source: 'fp', _label: '' };
     }
     if (f.lean_ss?.lean === fpDir && _pl('ss'))       return { ...f.lean_ss,    _source: 'ss',    _label: ' (SS)' };
@@ -30896,7 +30932,7 @@ const WIN_CELL_MIN_N = 40;
  *  numbers run ~43-71%, and 65+ is the stat-and-side cells that hit two in three. */
 const LEAN_TIER_HIGH = 65;
 interface WinCellRow { source: string; lean: string; conf: number; isHit: boolean }
-let _winCells: { base: number; side: Map<string, number>; cell: Map<string, number> } | null = null;
+let _winCells: { base: number; side: Map<string, number>; cell: Map<string, number>; sideN: Map<string, number> } | null = null;
 
 function fitWinCells(rows: WinCellRow[]): void {
   if (rows.length < WIN_CELL_MIN_N) { _winCells = null; return; }
@@ -30907,12 +30943,14 @@ function fitWinCells(rows: WinCellRow[]): void {
   };
   const shrink = (a: [number, number] | undefined, prior: number): number => a ? (a[1] * 100 + WIN_CELL_K * prior) / (a[0] + WIN_CELL_K) : prior;
   const base = rows.filter(r => r.isHit).length / rows.length * 100;
-  const side = new Map<string, number>(), cell = new Map<string, number>();
-  for (const [k, a] of tally(r => `${r.source}|${r.lean}`)) side.set(k, shrink(a, base));
+  const side = new Map<string, number>(), cell = new Map<string, number>(), sideN = new Map<string, number>();
+  for (const [k, a] of tally(r => `${r.source}|${r.lean}`)) { side.set(k, shrink(a, base)); sideN.set(k, a[0]); }
   for (const [k, a] of tally(r => `${r.source}|${r.lean}|${r.conf >= WIN_CELL_CUT ? 'hi' : 'lo'}`)) {
     cell.set(k, shrink(a, side.get(k.split('|').slice(0, 2).join('|')) ?? base));
   }
-  _winCells = { base, side, cell };
+  _winCells = { base, side, cell, sideN };
+  // v79: the headline stat reads these cells, so effective leans picked before the fit are stale.
+  _leanCache = null;
 }
 
 /** The lean's WIN % from its stat, side and raw conf (see v68). null until fitted. */

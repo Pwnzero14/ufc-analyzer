@@ -950,7 +950,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      (p - 0.5)/0.08 clamped 0-1.5, rounded to whole points (a 0 push is left off).
 //      Challengers are counted where they differ from the live lean, as on the board.
 //      Below 40 calls the sizes are v77's.
-export const MODEL_VERSION = 78;
+//  v79 (2026-11-03) The headline stat by its record (pass 675). FP led every fighter
+//      whose FP side was placeable. An SS, TD or FT lean on FP's side now leads when its
+//      v68 WIN % cell beats FP's and its stat and side have 15+ graded leans. Held out a
+//      card at a time (6 cards, 102 fighters): 57.8% -> 60.8%. Best Picks unchanged.
+export const MODEL_VERSION = 79;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
