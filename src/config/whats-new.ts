@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '678', date: '2026-11-03', title: 'New Challenger: Pace Fade Index on SS',
+    text: 'A new Challenger reads how much of a fighter\'s striking lasts past round 1: his strikes per minute after round 1 over his round-1 rate, across his last 5 fights that reached round 3. Below 0.8 his volume dies late, and in a 3-round fight it calls his SS under. On 44 past cards those SS unders hit 47 of 67 (70%), against 59% for any SS under, and it held in both the older and the newer half. It is a Challenger, so it never moves a lean: it is graded as cards settle and shows a ⚑ CHECK on a fighter card when the model leans over. Nobody on Saturday\'s 3-round fights falls under 0.8.',
+    where: 'Archive › Challengers · ⚑ CHECK on fighter cards',
+  },
+  {
     id: '676', date: '2026-11-03', title: 'Records read the leans from before the first bell',
     text: 'The analyzer saves its leans and the board once a day through fight week, and nothing stopped a save once the fights had begun. Now that the laptop re-renders by itself, the last three cards each got one save during or after the card, and everything that takes "the last save" (the WIN % cells, the calibration, fighter records, brain weights, rule checks, the night recap) graded that one instead of the leans you could have bet: 16 of the Moicano card\'s picks and 20 of UFC 333\'s differed. Those saves now drop out, and no new save is made once a card starts. Each save also keeps the card\'s real date and the books\' first-bell time, since the date it carried was the day it was saved. On the last 14 cards the model\'s record moves from 56.0% to 55.0% and the WIN % numbers barely move. The 🔒 Locks record already froze at 21:00 UTC on fight day; it now reads the card\'s date to find that day, so the Moicano card shows 10-31, not 11-01.',
     where: 'Archive · Calibration · Best Picks › 🔒 Locks',

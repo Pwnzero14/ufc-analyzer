@@ -2,7 +2,7 @@
 // lines books posted. Stored predictions come from whatever model version was live that
 // week (v15..v58), so they cannot say how the current model does; this can.
 //
-//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--dump rows.json] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other]
+//   node dev/replay_lines.js [backup.json] [--ref <git ref> | --dist <dir>] [--dump rows.json] [--trends] [--why FP 10] [--sweep-fp-ml] [--sweep-other] [--market] [--ss5 0.9]
 //
 // Reads the newest ~/Downloads/ufc-storage-backup-*.json unless a path is given. The
 // predictor code is taken from the compiled dist/ at --ref (default
@@ -18,6 +18,13 @@
 //
 // Calibration variants: RAW (none), APP (bookCalibration as the app computes it today from
 // stored predictions), LOO (per-stat offset measured on this replay's other cards).
+//
+// --market (pass 677, W7): the board's real path instead of the pre-line one. Each bout
+// gets the fight-length markets it had: the card's Fight Time openers (PP, DK, UD, Pick6,
+// Betr, as the board reads them) and, where round_totals_archive_v1 kept the card (from
+// UFC 333 on), the Total Rounds opener (DK's ladder, else BetOnline's O/U) turned into
+// expected minutes the way the board does (constant hazard between the posted points).
+// Rows carry `mkt` (the minutes source) and `ft`. --ss5 overrides SS_FIVE_ROUND_SCALE.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -36,6 +43,8 @@ const file = argv.find(a => a.endsWith('.json')) || newestBackup();
 const REF = opt('--ref') || 'origin/claude/project-thread-e6voxd';
 const DIST = opt('--dist');
 const USE_TRENDS = argv.includes('--trends');
+const MARKET = argv.includes('--market');
+const SS5 = opt('--ss5');
 const WHY = argv.includes('--why') ? { stat: opt('--why'), n: Number(argv[argv.indexOf('--why') + 2]) || 10 } : null;
 
 const MODULES = ['services/PropLinePredictorService.js', 'config/index.js', 'analyzer/fantasy-scoring.js', 'analyzer/analytics-helpers.js'];
@@ -134,6 +143,41 @@ function stageDist() {
     { k: 'td', label: 'TD', types: ['TD'] },
     { k: 'fantasy', label: 'FP', types: ['Fantasy', 'FP'], skipBook: b => /prize/i.test(b) },
   ];
+  if (SS5 != null) P.SS_FIVE_ROUND_SCALE = Number(SS5);
+  // --market: fight-length markets per bout (see the header).
+  const americanP = o => { const x = Number(o); return !Number.isFinite(x) || x === 0 ? null : x < 0 ? -x / (-x + 100) : 100 / (x + 100); };
+  const survivalMin = (points, fullMin) => {   // analyzer.ts expectedMinutesFromSurvival
+    const pts = points.filter(q => q.t > 0 && q.t < fullMin && q.s > 0 && q.s < 1).sort((a, b) => a.t - b.t);
+    if (!pts.length) return null;
+    let e = 0, t0 = 0, s0 = 1, lam = 0;
+    for (const q of pts) { const s1 = Math.min(s0, q.s), dt = q.t - t0; lam = s1 < s0 ? Math.log(s0 / s1) / dt : 0; e += lam > 0 ? (s0 - s1) / lam : s0 * dt; t0 = q.t; s0 = s1; }
+    const rest = fullMin - t0;
+    return e + (lam > 0 ? s0 * (1 - Math.exp(-lam * rest)) / lam : s0 * rest);
+  };
+  const rtCards = Object.values((s.round_totals_archive_v1 || {}).cards || {});
+  const last = n => norm(n).split(' ').pop();
+  const totalsMinutes = (event, f1, f2, rounds) => {
+    const key = norm(event).slice(0, 20);
+    const card = rtCards.find(c => norm(c.event).includes(key) || key.includes(norm(c.event).slice(0, 20)));
+    const b = card && card.bouts ? card.bouts[[last(f1), last(f2)].sort().join('|')] : null;
+    if (!b) return null;
+    const full = rounds * 5;
+    const ladder = b.dk && b.dk.open && b.dk.open.ladder;
+    if (ladder) {
+      const pts = Object.entries(ladder).map(([ln, q]) => { const po = americanP(q.over), pu = americanP(q.under); return po != null && pu != null ? { t: Number(ln) * 5, s: po / (po + pu) } : null; }).filter(Boolean);
+      const m = survivalMin(pts, full);
+      if (m != null) return { min: m, source: `DK total rounds ${Object.keys(ladder).join('/')}` };
+    }
+    const o = b.bol && b.bol.open;
+    if (o) { const po = americanP(o.over), pu = americanP(o.under); if (po != null && pu != null) { const m = survivalMin([{ t: o.line * 5, s: po / (po + pu) }], full); if (m != null) return { min: m, source: `BetOnline O/U ${o.line} rounds` }; } }
+    return null;
+  };
+  const FT_ORDER = ['prizepicks', 'draftkings_sportsbook', 'underdog', 'pick6', 'betr'];
+  const ftOpen = (cardRows, name) => {
+    const rr = cardRows.filter(r => r.propType === 'FightTime' && norm(r.fighter) === norm(name));
+    for (const b of FT_ORDER) { const r = rr.find(x => String(x.platform || '').toLowerCase() === b); const v = r ? Number(r.openLine ?? r.line) : NaN; if (v > 0) return v; }
+    return null;
+  };
   const weights = await P.getWeights();
   const trends = USE_TRENDS ? await P.getTrends() : [];
   let appCal = null;
@@ -190,8 +234,10 @@ function stageDist() {
         const f1 = sp.fighter, f2 = other.fighter || sp.opponent;
         const db1 = buildDB(f1, caches.get(norm(f1)), day), db2 = buildDB(f2, caches.get(norm(f2)), day);
         const t1 = USE_TRENDS ? P.findTrend(trends, f1) : null, t2 = USE_TRENDS ? P.findTrend(trends, f2) : null;
-        let p1 = P.predictFighter(f1, f2, db1, db2, rounds, weights, t1, sp.weightClass || null, P.computeBookPriorFP(before, f1), null, null);
-        let p2 = P.predictFighter(f2, f1, db2, db1, rounds, weights, t2, sp.weightClass || other.weightClass || null, P.computeBookPriorFP(before, f2), null, null);
+        const tm = MARKET ? totalsMinutes(ev.event, f1, f2, rounds) : null;
+        const ft1 = MARKET ? ftOpen(cardRows, f1) : null, ft2 = MARKET ? ftOpen(cardRows, f2) : null;
+        let p1 = P.predictFighter(f1, f2, db1, db2, rounds, weights, t1, sp.weightClass || null, P.computeBookPriorFP(before, f1), ft1, tm ? tm.min : null, tm ? tm.source : null);
+        let p2 = P.predictFighter(f2, f1, db2, db1, rounds, weights, t2, sp.weightClass || other.weightClass || null, P.computeBookPriorFP(before, f2), ft2, tm ? tm.min : null, tm ? tm.source : null);
         const m1 = mlFor(ev.event, f1), m2 = mlFor(ev.event, f2);
         // One side priced: give the other the mirror price so the pair still normalises.
         const ml1 = m1 ? m1.ml : m2 ? -m2.ml : null, ml2 = m2 ? m2.ml : m1 ? -m1.ml : null;
@@ -210,7 +256,7 @@ function stageDist() {
         }
         p1 = P.applyDebutMoneylineSplit(p1, ml1, db1.history.length > 0);
         p2 = P.applyDebutMoneylineSplit(p2, ml2, db2.history.length > 0);
-        for (const [p, db, ml, stored, mlSrc, oppMl] of [[p1, db1, ml1, sp, mlSrc1, ml2], [p2, db2, ml2, other, mlSrc2, ml1]]) {
+        for (const [p, db, ml, stored, mlSrc, oppMl, ftMin] of [[p1, db1, ml1, sp, mlSrc1, ml2, ft1], [p2, db2, ml2, other, mlSrc2, ml1, ft2]]) {
           const app = appCal && appCal.events >= 3 ? P.calibrateToBooks(p, appCal) : p;
           const mine = cardRows.filter(r => norm(r.fighter) === norm(p.fighter));
           for (const st of STATS) {
@@ -226,7 +272,7 @@ function stageDist() {
             for (const r of rr) { const v = Number(r.openLine) > 0 ? Number(r.openLine) : Number(r.line); if (v > 0 && byBook[String(r.platform || '').toLowerCase()] == null) byBook[String(r.platform || '').toLowerCase()] = v; }
             rows.push({ ev: ev.event, day, f: p.fighter, stat: st.label, raw: x.line, app: app[st.k].line, posted, byBook,
               stored: storedLine, storedVer: stored && stored.modelVersion, hist: db.history.length, rounds, ml, mlSrc, pWin: ml != null ? (oppMl != null ? P.impliedWinProb(ml) / (P.impliedWinProb(ml) + P.impliedWinProb(oppMl)) : P.impliedWinProb(ml)) : null,
-              cached: caches.has(norm(p.fighter)), why: x.reasons || [] });
+              cached: caches.has(norm(p.fighter)), why: x.reasons || [], mkt: tm ? tm.source : null, mktMin: tm ? tm.min : null, ft: ftMin ?? null });
           }
         }
       }

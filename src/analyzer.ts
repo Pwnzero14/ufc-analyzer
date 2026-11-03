@@ -48,6 +48,7 @@ import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from '
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
 import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
+import { paceFadeIndex, PACE_FADE_CUT, PACE_FADE_FIGHTS } from './services/pace-fade.js';
 import type { LockSide, LockCand, LockLeg, LockCard, LockGraded, LockCell, LockReceipts } from './services/locks.js';
 import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './services/fighter-record.js';
 import type { FrEntry } from './services/fighter-record.js';
@@ -24053,6 +24054,20 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const leg = shadowLeanLeg(f, 'ss');
       return leg ? [{ stat: 'ss', ...leg, side: 'under', live: 'over', conf: l?.conf || 0 }] : [];
     } },
+  // 678 (audit A3): the Pace Fade Index, services/pace-fade.ts. Volume that dies after
+  // round 1 runs under a 3-round SS line built on 15 minutes of it.
+  { id: 'pace-fade-ss-under', tag: 'SS', title: 'Pace fades after round 1 → SS under',
+    what: `An SS under in a 3-round fight when the fighter's strikes per minute after round 1 run below ${PACE_FADE_CUT}× his round-1 rate (his last ${PACE_FADE_FIGHTS} fights that reached round 3)`,
+    built: 70, builtNote: 'SS unders on those fighters hit 47 of 67 (70%) on 44 cards, against 59% for any SS under, and held in both halves (25/35, 22/32); where the model leaned over on them, 3 of 4 went under',
+    calls: (f) => {
+      if (getScheduledRoundsContext(f.name).rounds !== 3) return [];
+      const pf = paceFadeIndex(f.db?.history);
+      if (!pf || pf.index >= PACE_FADE_CUT) return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      if (!leg || !statUnderBookOffered(f, 'ss', leg.book)) return [];
+      const l = leanForStat(f, 'ss');
+      return [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
 ];
 
 /**
@@ -24268,8 +24283,8 @@ function betCheckSection(result: Record<string, unknown>, resolve: BcResolve, ev
 // The challengers built from the study loop's playbook checks, shown on the fighter
 // when one disagrees with a live lean, so the disagreement is seen while researching.
 // Display only: the lean keeps its side; each challenger grades itself in the Archive.
-const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence']);
-const CHECK_SOURCE: Record<string, string> = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans' };
+const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence', 'pace-fade-ss-under']);
+const CHECK_SOURCE: Record<string, string> = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans', 'pace-fade-ss-under': 'the Pace Fade Index' };
 function playbookCheckChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
   const lines: string[] = [];
   for (const spec of SHADOW_CHALLENGERS) {
