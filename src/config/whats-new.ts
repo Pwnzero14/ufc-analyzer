@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '675', date: '2026-11-03', title: 'A fighter\'s lean leads with the stat that hits (model v79)',
+    text: 'Each fighter\'s main lean used to be his FP lean whenever a book took that side. Over the last 14 cards those FP leans hit 49%, while SS, TD and FT unders that got the main spot hit 80%. Now an SS, TD or FT lean on the same side leads when its stat and side have the better record (the WIN % cells) and at least 15 graded leans behind it. The side never changes, only which stat carries it, and the lean\'s first reason says why ("Leads with SS: …"). Tested a card at a time on the 6 cards that keep every stat\'s lean: 57.8% to 60.8%. Best Picks already ranks every stat, so the board itself is unchanged; the fighter cards, the LEAN OVER and LEAN UNDER lists, and the lean history move. Hit Generate Predictions once after updating.',
+    where: 'Fighter cards · LEAN OVER / LEAN UNDER',
+  },
+  {
     id: '674', date: '2026-11-03', title: 'Grading fixes: same-surname bouts and scout reads',
     text: 'Two grading bugs from the 10-31 card are fixed. Santos vs. Santos was settled with both fighters getting the same numbers, so Yana Santos carried Luana\'s takedowns, fantasy points and win. The settle no longer matches a fighter by surname alone when two fighters on the card share it, and this update settles any card from the last three weeks with such a bout once more, from its final pages. Scout reads and breakdown leans were graded once, on fight night, and never again, so a fight read after round 2 or a half-posted page stayed wrong after the archive was put right. They now follow the archive for a week after the card. On 10-31 the scout record moves from 16–7 to 18–5.',
     where: 'Archive › Scout record, Breakdown leans',
