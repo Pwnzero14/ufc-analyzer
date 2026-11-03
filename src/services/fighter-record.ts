@@ -23,7 +23,7 @@ export interface FrCell { hit: number; miss: number }
 export interface FrEntry { stats: Record<string, FrCell>; cards: number; last: string }
 export interface FrSummary { tone: 'blind' | 'strong' | 'plain'; stat: string | null; hit: number; miss: number; label: string; parts: string }
 
-type Snap = { event?: unknown; eventDate?: unknown; capturedAt?: unknown; picks?: unknown };
+type Snap = { event?: unknown; eventDate?: unknown; cardDate?: unknown; capturedAt?: unknown; picks?: unknown };
 type Pick = { fighter?: unknown; lean?: unknown; source?: unknown; activeLine?: unknown; activePlatform?: unknown; leans?: Record<string, { lean?: unknown; line?: unknown; platform?: unknown } | undefined> };
 type Row = { event?: unknown; fighter?: unknown; propType?: unknown; result?: unknown };
 
@@ -68,7 +68,7 @@ export function buildFighterRecords(snaps: unknown, archive: unknown, keyOf: (ev
         const e = out.get(name) || { stats: {}, cards: 0, last: '' };
         const c = (e.stats[stat] ||= { hit: 0, miss: 0 });
         if (hit) c.hit++; else c.miss++;
-        if (!graded) { e.cards++; graded = true; const d = String(s.eventDate || s.capturedAt || '').slice(0, 10); if (d > e.last) e.last = d; }
+        if (!graded) { e.cards++; graded = true; const d = String(s.cardDate || s.eventDate || s.capturedAt || '').slice(0, 10); if (d > e.last) e.last = d; }
         out.set(name, e);
       }
     }
