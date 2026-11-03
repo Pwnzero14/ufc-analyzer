@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '679', date: '2026-11-03', title: 'New Challengers: knockout risk on FT',
+    text: 'Two new Challengers read each fight\'s chance of ending by KO/TKO: what each fighter has absorbed over the last 3 years (knockdowns, KO losses and head strikes, recent fights counting most) against the other\'s KO wins and knockdowns. The weights come from every UFC fight from 2015 to mid-April and were checked only on the fights since. On FT lines of 10 minutes or more, fights under a 25% chance went over 49 of 73 times (67%, against 52% for any FT over), and fights at 32% or more went under 26 of 41 (63%, against 48%). Both held in the older and the newer half of the 27 cards. Shorter FT lines showed nothing, so they are left out. They are Challengers, so they never move a lean: they are graded as cards settle and show a ⚑ CHECK when the model\'s FT lean says the other side. With Saturday\'s lines as they stand, five 12.5-minute FT lines get an over call; the high-risk fights all sit at 7.5, so none of them fire.',
+    where: 'Archive › Challengers · ⚑ CHECK on fighter cards',
+  },
+  {
     id: '678', date: '2026-11-03', title: 'New Challenger: Pace Fade Index on SS',
     text: 'A new Challenger reads how much of a fighter\'s striking lasts past round 1: his strikes per minute after round 1 over his round-1 rate, across his last 5 fights that reached round 3. Below 0.8 his volume dies late, and in a 3-round fight it calls his SS under. On 44 past cards those SS unders hit 47 of 67 (70%), against 59% for any SS under, and it held in both the older and the newer half. It is a Challenger, so it never moves a lean: it is graded as cards settle and shows a ⚑ CHECK on a fighter card when the model leans over. Nobody on Saturday\'s 3-round fights falls under 0.8.',
     where: 'Archive › Challengers · ⚑ CHECK on fighter cards',

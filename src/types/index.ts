@@ -94,6 +94,7 @@ export interface FightResult {
   result?: string; // 'win' | 'loss'
   date?: string;
   round?: number;
+  event?: string; // 679: the event's name as UFCStats lists it ("DWCS 9.3" for the Contender Series)
   oppStats?: FightStats | null;
 }
 

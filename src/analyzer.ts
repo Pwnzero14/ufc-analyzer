@@ -49,6 +49,7 @@ import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services
 import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { paceFadeIndex, PACE_FADE_CUT, PACE_FADE_FIGHTS } from './services/pace-fade.js';
+import { fightKoChance, CHIN_LOW_CUT, CHIN_HIGH_CUT, CHIN_MIN_FT_LINE } from './services/chin.js';
 import type { LockSide, LockCand, LockLeg, LockCard, LockGraded, LockCell, LockReceipts } from './services/locks.js';
 import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './services/fighter-record.js';
 import type { FrEntry } from './services/fighter-record.js';
@@ -1870,6 +1871,7 @@ function buildFighterDB(name: string, ufcData: UFCStatsData|null): FighterDB {
       opp: f.opponent, fp: fpP6, fp_p6: fpP6, fp_ud: fpUd,
       sigStr: f.sigStr, sigStrR1: f.sigStrR1, sigStrBody: f.sigStrBody, sigStrLeg: f.sigStrLeg, totStr: f.totStr, ctrlSecs: f.ctrlSecs, timeSecs: f.timeSecs,
       td: f.td, kd: f.kd, rev: f.rev, sub: f.sub, method: f.method, result: f.result, date: f.date ?? undefined, round: f.round ?? undefined,
+      event: f.event || undefined, // 679: the knockout-risk read leaves Contender Series bouts out
       oppStats: f.oppStats as FightStats | null | undefined,
     };
   }).filter(f => f.fp != null);
@@ -23789,7 +23791,7 @@ function ruleScoreboardHtml(
 // hit rate that a coin would not reach 9 times in 10 (one-sided z of 1.28).
 const SHADOW_LOG_KEY = 'shadow_calls_v1';
 type ShadowSide = 'over' | 'under';
-type ShadowStat = 'fp' | 'ss' | 'td';
+type ShadowStat = 'fp' | 'ss' | 'td' | 'ft';
 type ShadowCall = { k: string; id: string; event: string; ek: string; cardTs: number; fighter: string; stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null; at: number };
 type ShadowDraft = { stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null };
 interface ShadowChallengerSpec {
@@ -24068,7 +24070,43 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'ss');
       return [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
+  // 679 (audit A5): the fight's chance of a KO/TKO from both fighters' Damage Debt against
+  // the other's KO power, services/chin.ts. Only on FT lines of 10+ minutes; shorter ones
+  // showed nothing.
+  { id: 'chin-low-ft-over', tag: 'FT', title: 'Low knockout risk → FT over',
+    what: `An FT over on a line of ${CHIN_MIN_FT_LINE}+ minutes when the fight's chance of a KO/TKO is under ${Math.round(CHIN_LOW_CUT * 100)}%: what each fighter has absorbed over 3 years (knockdowns, KO losses, head strikes, recent fights counting most) against the other's KO wins and knockdowns`,
+    built: 67, builtNote: 'FT overs on those fights hit 49 of 73 (67%) on 27 cards, against 52% for any FT over on lines of 10+, and held in both halves (25/34, 24/39)',
+    calls: (f, opp) => {
+      const r = chinFtRead(f, opp);
+      if (!r || r.ko >= CHIN_LOW_CUT) return [];
+      const l = leanForStat(f, 'ft');
+      return [{ stat: 'ft', ...r.leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
+  { id: 'chin-high-ft-under', tag: 'FT', title: 'High knockout risk → FT under',
+    what: `An FT under on a line of ${CHIN_MIN_FT_LINE}+ minutes when the fight's chance of a KO/TKO, from the same Damage Debt read, is ${Math.round(CHIN_HIGH_CUT * 100)}% or more`,
+    built: 63, builtNote: 'FT unders on those fights hit 26 of 41 (63%) on 27 cards, against 48% for any FT under on lines of 10+, and held in both halves (14/23, 12/18)',
+    calls: (f, opp) => {
+      const r = chinFtRead(f, opp);
+      if (!r || r.ko < CHIN_HIGH_CUT) return [];
+      const l = leanForStat(f, 'ft');
+      return [{ stat: 'ft', ...r.leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
 ];
+
+/** 679: the fight's KO/TKO chance and the FT line it reads, once per fight: FT is the
+ *  same prop on both fighters, so the call sits on the one carrying a 10+ line (the
+ *  first by name when both do), and a fight is never counted twice. */
+function chinFtRead(f: AnalyzerFighter, opp: AnalyzerFighter | null): { ko: number; leg: { line: number; book: string } } | null {
+  if (!opp || !f.db?.loaded || !opp.db?.loaded) return null;
+  const leg = shadowLeanLeg(f, 'ft');
+  if (!leg || leg.line < CHIN_MIN_FT_LINE) return null;
+  const key = (x: AnalyzerFighter): string => (normalizeName(x.name) || x.name).toLowerCase();
+  const oLeg = shadowLeanLeg(opp, 'ft');
+  if (oLeg && oLeg.line >= CHIN_MIN_FT_LINE && key(opp) < key(f)) return null;
+  // As of the card's day, so a bout that lands in his history after the fights never reads itself.
+  const q = fightKoChance(f.db.history, opp.db.history, upcomingEventTs > 0 ? upcomingEventTs : Date.now());
+  return q ? { ko: q.fight, leg } : null;
+}
 
 /**
  * 635 · His takedowns over the expected fight length (the fight-time line, else 12.5
@@ -24283,8 +24321,8 @@ function betCheckSection(result: Record<string, unknown>, resolve: BcResolve, ev
 // The challengers built from the study loop's playbook checks, shown on the fighter
 // when one disagrees with a live lean, so the disagreement is seen while researching.
 // Display only: the lean keeps its side; each challenger grades itself in the Archive.
-const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence', 'pace-fade-ss-under']);
-const CHECK_SOURCE: Record<string, string> = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans', 'pace-fade-ss-under': 'the Pace Fade Index' };
+const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence', 'pace-fade-ss-under', 'chin-low-ft-over', 'chin-high-ft-under']);
+const CHECK_SOURCE: Record<string, string> = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans', 'pace-fade-ss-under': 'the Pace Fade Index', 'chin-low-ft-over': 'the knockout-risk read', 'chin-high-ft-under': 'the knockout-risk read' };
 function playbookCheckChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
   const lines: string[] = [];
   for (const spec of SHADOW_CHALLENGERS) {
@@ -24351,7 +24389,7 @@ function challengersHtml(
   const cardLabel = (ts: number): string => (Number.isFinite(ts) && ts > 0
     ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
     : '—');
-  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', td: 'TD' };
+  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', td: 'TD', ft: 'FT' };
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
 
   let winning = 0, losing = 0, close = 0, early = 0, logged = 0;
