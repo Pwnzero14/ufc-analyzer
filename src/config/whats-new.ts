@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '681', date: '2026-11-03', title: 'Best Picks: stat record at a glance',
+    text: 'A 📊 STAT RECORD line under the locks shows how the model\'s calls did on the last 10 graded cards, by stat and side (TD ▼, SS ▼, FP ▲ …). Gold: 60% or better on 8 or more calls. Grey: under 50%, or too few calls to read. These are the records behind the WIN % on each pick. Checked on 9 past cards: board picks in a gold cell hit 62% (29 of 47) on the next card, in a grey cell 43% (15 of 35). Hover a cell for its record. It moves no pick.',
+    where: 'Best Picks · under 🔒 LOCKS',
+    open: '.tab-btn[data-view="bestpicks"]',
+  },
+  {
     id: '680', date: '2026-11-03', title: 'Top bar: was the last card graded?',
     text: 'A 📝 LAST CARD chip in the top bar says whether the last card made it into the brain. NOT GRADED (gold) means the recap is written but no Claude has turned it into the card note and lessons yet; click it on the laptop to copy "grade the card" and paste that to Claude. RECAP PENDING means the results are still settling; a click writes the recap now. ✓ GRADED (blue) shows for three days after the card is graded, then the chip goes away until the next card. The phone shows the same state. It reads the brain\'s card notes, which the laptop pulls every 15 minutes.',
     where: 'Top bar · 📝 LAST CARD',

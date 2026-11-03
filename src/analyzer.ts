@@ -21,6 +21,7 @@ import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone, gradeChip
 import { SCOUT_INBOX_KEY } from './services/scouting-inbox.js';
 import type { ScoutInbox } from './services/scouting-inbox.js';
 import type { BrainFeed } from './services/brain-feed.js';
+import { statRecordStrip, STAT_RECORD_MIN_N, STAT_RECORD_TRUST, STAT_RECORD_WEAK } from './services/stat-record.js';
 import type { BcLeg, BcSignal, BcLevel, BcRead } from './services/bet-check.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
@@ -13634,6 +13635,27 @@ async function loadLockReceipts(rows: PropArchiveRecord[]): Promise<{ r: LockRec
   return { r, live };
 }
 
+// PASS 681 — 📊 STAT RECORD (audit S5): one line under the locks, the model's calls on the
+// last 10 graded cards by stat and side, from the same rows the v68 WIN % cells fit on.
+function statRecordStripHtml(): string {
+  const st = statRecordStrip(_winRows);
+  if (!st || !st.cells.length) return '';
+  const esc = tpEsc;
+  const md = (d: string): string => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+  const cells = st.cells.map(c => {
+    const lbl = EFFECTIVE_LEAN_STAT_LABEL[c.source] || c.source.toUpperCase();
+    const side = c.lean === 'over' ? 'OVER' : 'UNDER';
+    const why = c.tier === 'thin'
+      ? `Only ${c.n} call${c.n === 1 ? '' : 's'}: under ${STAT_RECORD_MIN_N}, too few to read.`
+      : c.tier === 'trust' ? `Gold: ${STAT_RECORD_TRUST}%+ on ${STAT_RECORD_MIN_N} or more calls.`
+        : c.tier === 'weak' ? `Grey: under ${STAT_RECORD_WEAK}%, these calls have lost more than they won.`
+          : 'Plain: won a little more than lost.';
+    return `<span class="sr-cell ${c.tier}" title="${lbl} ${side} leans on the last ${st.cards} cards: ${c.hit} of ${c.n} hit${c.tier === 'thin' ? '' : ` (${c.pct}%)`}. ${why}"><b>${lbl}</b> <i class="${c.lean === 'over' ? 'ov' : 'un'}">${c.lean === 'over' ? '▲' : '▼'}</i> ${c.hit}/${c.n}${c.tier === 'thin' ? '' : ` <em>${c.pct}%</em>`}</span>`;
+  }).join('');
+  const all = Math.round(st.hit / Math.max(1, st.n) * 100);
+  return `<section class="sr-strip" aria-label="Stat record, last ${st.cards} cards" title="The model's leans on the last ${st.cards} graded cards (${esc(md(st.from))} to ${esc(md(st.to))}): each fighter's lead stat as it stood before the card, and any stat that led for him earlier that week, graded on its line: ${st.hit} of ${st.n} (${all}%). These are the records behind the WIN % on each pick. Checked on 9 past cards: board picks in a gold cell hit 62% (29 of 47) on the next card, in a grey cell 43% (15 of 35). Display only, it moves no pick."><span class="sr-title">📊 STAT RECORD</span><span class="sr-sub">LAST ${st.cards} CARDS</span>${cells}</section>`;
+}
+
 function locksStripHtml(fighters: AnalyzerFighter[], data: { r: LockReceipts; live: LockLiveRes } | null): string {
   const locks = pickLocks(liveLockCands(fighters));
   if (!locks.length) return '';
@@ -13706,7 +13728,14 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   let lockData: { r: LockReceipts; live: LockLiveRes } | null = null;
   try { lockData = await loadLockReceipts(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : []); } catch { lockData = null; }
   if (mySeq !== bestPicksRenderSeq) return;
-  const locksHtml = (() => { try { return locksStripHtml(allFighters, lockData); } catch { return ''; } })();
+  // 681: the STAT RECORD strip reads the WIN % rows; on a cold load wait for their first fit.
+  if (!_winRows.length) {
+    if (!_recalInitOnce) _recalInitOnce = initRecalibrationMap().catch(() => {});
+    await _recalInitOnce;
+    if (mySeq !== bestPicksRenderSeq) return;
+  }
+  const locksHtml = (() => { try { return locksStripHtml(allFighters, lockData); } catch { return ''; } })()
+    + (() => { try { return statRecordStripHtml(); } catch { return ''; } })();
   // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
   {
     const archiveRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
@@ -31016,10 +31045,15 @@ const WIN_CELL_MIN_N = 40;
 /** HIGH band for the displayed WIN % in the lean views' headers and dividers: the v68
  *  numbers run ~43-71%, and 65+ is the stat-and-side cells that hit two in three. */
 const LEAN_TIER_HIGH = 65;
-interface WinCellRow { source: string; lean: string; conf: number; isHit: boolean }
+interface WinCellRow { source: string; lean: string; conf: number; isHit: boolean; /** 681: card day, for the STAT RECORD strip. */ day?: string }
 let _winCells: { base: number; side: Map<string, number>; cell: Map<string, number>; sideN: Map<string, number> } | null = null;
 
+/** 681: the rows of the last fit, for the STAT RECORD strip on Best Picks. */
+let _winRows: WinCellRow[] = [];
+let _recalInitOnce: Promise<void> | null = null;
+
 function fitWinCells(rows: WinCellRow[]): void {
+  _winRows = rows;
   if (rows.length < WIN_CELL_MIN_N) { _winCells = null; return; }
   const tally = (key: (r: WinCellRow) => string): Map<string, [number, number]> => {
     const m = new Map<string, [number, number]>();
@@ -31543,7 +31577,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       const g = gradeSnapshotPick(pick, eventArchiveRows, 'activeLine', 'activePlatform');
       if (!g) continue;
       const isHit = g.isHit;
-      winRows.push({ source, lean, conf, isHit });
+      winRows.push({ source, lean, conf, isHit, day: String(snap?.cardDate || snapCardDaysCal.get(snapEventKey) || '') });
 
       // Global buckets
       const bi = bucketIdx(conf);
@@ -40663,7 +40697,8 @@ async function initRecalibrationMap(): Promise<void> {
     const allRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY])
       ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
     const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
-    const aiSnapshots: any[] = preCardSnaps(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY], eventDedupeKey, archiveCardDays(allRows, eventDedupeKey)); // 676
+    const initCardDays = archiveCardDays(allRows, eventDedupeKey);
+    const aiSnapshots: any[] = preCardSnaps(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY], eventDedupeKey, initCardDays); // 676
 
     if (!allRows.length || !aiSnapshots.length) return;
     // 552f — the rule switch reads the same settled record, once per page load
@@ -40716,7 +40751,7 @@ async function initRecalibrationMap(): Promise<void> {
         const g = gradeSnapshotPick(pick, eventRows, 'activeLine', 'activePlatform');
         if (!g) continue;
         const isHit = g.isHit;
-        winRows.push({ source, lean, conf, isHit });
+        winRows.push({ source, lean, conf, isHit, day: String(snap?.cardDate || initCardDays.get(snapKey) || '') });
         const bi = bIdx(conf);
         globalB[bi].total++;
         if (isHit) globalB[bi].hits++;
