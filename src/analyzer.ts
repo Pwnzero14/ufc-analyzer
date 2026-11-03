@@ -47,6 +47,7 @@ import type { WeightMissSignal, ManualWeightMissMap } from './analyzer/weight-mi
 import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from './services/weigh-ins.js';
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
 import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
+import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import type { LockSide, LockCand, LockLeg, LockCard, LockGraded, LockCell, LockReceipts } from './services/locks.js';
 import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './services/fighter-record.js';
 import type { FrEntry } from './services/fighter-record.js';
@@ -4706,9 +4707,8 @@ async function loadConfidenceMemoryEngine(force = false): Promise<ConfidenceMemo
   const archiveRows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY])
     ? (payload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[])
     : [];
-  const aiSnapshots = Array.isArray(payload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
-    ? (payload[STORAGE_AI_LEAN_SNAPSHOT_KEY] as Array<Record<string, any>>)
-    : [];
+  // 676: saves made after a card started are not the read that stood at the first bell.
+  const aiSnapshots = preCardSnaps(payload[STORAGE_AI_LEAN_SNAPSHOT_KEY], buildEventDedupeKey, archiveCardDays(archiveRows, buildEventDedupeKey));
 
   const londonTs = Date.parse(UFC_LONDON_CUTOFF_ISO);
   const resolvedRows = archiveRows.filter((row) => {
@@ -13561,8 +13561,12 @@ async function loadLockReceipts(rows: PropArchiveRecord[]): Promise<{ r: LockRec
   const cards: LockCard[] = [];
   const graded: LockGraded[] = [];
   let logChanged = false;
+  // 676: the card's day, not the save day. Snapshots' eventDate is the day each was saved,
+  // so the cutoff only landed on the card's Saturday when the newest save happened to.
+  const cardDays = archiveCardDays(rows, ruleSwitchEventKey);
   for (const [ek, list] of byEvent) {
-    const cutoff = lockCutoffMs(String(list[0]?.eventDate || ''));
+    const day = cardDayOf(list.find(s => s?.cardDate)?.cardDate) || cardDays.get(ek) || String(list[0]?.eventDate || '').slice(0, 10);
+    const cutoff = lockCutoffMs(day);
     if (cutoff == null) continue;
     const pre = list.filter(s => Date.parse(String(s?.capturedAt || '')) <= cutoff)
       .sort((a, b) => String(b?.capturedAt || '').localeCompare(String(a?.capturedAt || '')));
@@ -13604,11 +13608,11 @@ async function loadLockReceipts(rows: PropArchiveRecord[]): Promise<{ r: LockRec
     }
     const locks = pickLocks(cands);
     if (!locks.length) continue;
-    const date = String(list[0]?.eventDate || '').slice(0, 10);
+    const date = day;
     const event = String(list[0]?.event || ek);
     cards.push({ key: ek, event, date, locks });
     const legs: LockLogLeg[] = locks.map(x => ({ f: x.fighter, o: x.opp, s: x.stat, d: x.dir, l: x.line, b: x.book, c: x.conf, h: x.hit }));
-    if (JSON.stringify(log[ek]?.locks || null) !== JSON.stringify(legs)) { log[ek] = { event, date, locks: legs }; logChanged = true; }
+    if (JSON.stringify(log[ek]?.locks || null) !== JSON.stringify(legs) || log[ek]?.date !== date) { log[ek] = { event, date, locks: legs }; logChanged = true; }
   }
   // Cards whose snapshots have aged out live on in the log.
   const have = new Set(cards.map(c => c.key));
@@ -13701,10 +13705,14 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   if (mySeq !== bestPicksRenderSeq) return;
   const locksHtml = (() => { try { return locksStripHtml(allFighters, lockData); } catch { return ''; } })();
   // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
-  ensureBoardRecalibration(
-    Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [],
-    Array.isArray(archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY]) ? (archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY] as Array<Record<string, any>>) : [],
-  );
+  {
+    const archiveRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
+    const boardSnaps = archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+    // 676: graded on the board as it stood at the first bell; the archive scan for the
+    // card days runs only when the inputs change (ensureBoardRecalibration's own check).
+    const sig = boardRecalSig(archiveRows, boardSnaps);
+    if (sig !== _boardRecalSig) ensureBoardRecalibration(archiveRows, preCardSnaps(boardSnaps, boardEventKey, archiveCardDays(archiveRows, boardEventKey)), sig);
+  }
 
   // GLOW-UP 170: hydrate placed records for the current event — storage is
   // the source of truth, rebuilt every render so a second analyzer tab or a
@@ -16754,6 +16762,18 @@ interface BestPicksCandidateLogEntry {
   shown: boolean;
 }
 
+/** 676: the upcoming card's day (YYYY-MM-DD), '' while no card is loaded. */
+function upcomingCardDay(): string {
+  return Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 ? localDay(upcomingEventTs) : '';
+}
+/** 676: what a snapshot keeps about its card: its day and, when the books gave one, the first bell. */
+function upcomingCardStamp(cardDate: string): { cardDate?: string; cardStart?: string } {
+  return {
+    ...(cardDate ? { cardDate } : {}),
+    ...(cardDate && upcomingFirstBellTs > 0 ? { cardStart: new Date(upcomingFirstBellTs).toISOString() } : {}),
+  };
+}
+
 async function persistBestPicksSnapshot(overs: BestPicksSnapshotEntry[], unders: BestPicksSnapshotEntry[], candidates: BestPicksCandidateLogEntry[] = []): Promise<void> {
   try {
     const resolveOpponentDb = resolveOpponentDbFor;
@@ -16835,6 +16855,10 @@ async function persistBestPicksSnapshot(overs: BestPicksSnapshotEntry[], unders:
     if (!picks.length) return;
 
     const eventName = (upcomingEventName || '').trim() || 'Unknown Event';
+    // 676: once the card starts the board is no longer a read anyone could bet, and a
+    // fight-day save would replace that day's pre-card one (same key). See snap-cutoff.ts.
+    const cardDate = upcomingCardDay();
+    if (cardDate && cardHasStarted(cardDate, upcomingFirstBellTs)) return;
     const date = new Date().toISOString();
     const key = `${eventName}|${date.slice(0, 10)}`;
 
@@ -16847,6 +16871,7 @@ async function persistBestPicksSnapshot(overs: BestPicksSnapshotEntry[], unders:
       key,
       event: eventName,
       date,
+      ...upcomingCardStamp(cardDate),
       modelVersion: MODEL_VERSION,
       total: picks.length,
       overs: overs.length,
@@ -16869,10 +16894,16 @@ async function persistAiLeanSnapshot(fighters: AnalyzerFighter[]): Promise<void>
     if (!fighters.length) return;
 
     const eventName = (upcomingEventName || '').trim();
-    const eventDate = (document.getElementById('eventDate')?.textContent || '').trim();
     if (!eventName) return;
+    // 676: the card's own day. This used to read the banner's date text, which is still
+    // empty when leans save, so every snapshot fell back to the day it was saved and
+    // nothing knew which saves came after the card began. `eventDate` stays the save
+    // day (each day's save is keyed on it); `cardDate`/`cardStart` say when the card is,
+    // and no save is made once it has started (see snap-cutoff.ts).
+    const cardDate = upcomingCardDay();
+    if (cardDate && cardHasStarted(cardDate, upcomingFirstBellTs)) return;
     // 660: each lean's reasons, kept per card for the Reason Scorecard.
-    if (!fnIsPhone()) void saveReasonCalls(fighters, eventName, eventDate).catch(() => {});
+    if (!fnIsPhone()) void saveReasonCalls(fighters, eventName, cardDate).catch(() => {});
 
     // The caller fires this and initRecalibrationMap as two un-awaited voids, so on a cold
     // load the map is still null here and every displayedConfidence would quietly fall back
@@ -16982,7 +17013,7 @@ async function persistAiLeanSnapshot(fighters: AnalyzerFighter[]): Promise<void>
 
     if (!picks.length) return;
 
-    const keyDate = eventDate || new Date().toISOString().slice(0, 10);
+    const keyDate = new Date().toISOString().slice(0, 10);
     const key = `${eventName}|${keyDate}`;
     const signature = JSON.stringify(
       picks
@@ -17002,6 +17033,7 @@ async function persistAiLeanSnapshot(fighters: AnalyzerFighter[]): Promise<void>
       key,
       event: eventName,
       eventDate: keyDate,
+      ...upcomingCardStamp(cardDate),
       capturedAt: new Date().toISOString(),
       // GLOW-UP 544g — which model built these leans, so the Rule Scoreboard can split
       // each stat's record into before and since a rule shipped.
@@ -23589,7 +23621,7 @@ function recheckRuleSwitchesSoon(): void {
         if (_ruleSwitchRun) await _ruleSwitchRun; // a check already running read the record before this settle
         const p = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_AI_LEAN_SNAPSHOT_KEY]);
         const rows = Array.isArray(p[STORAGE_PROP_ARCHIVE_KEY]) ? (p[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
-        const snaps = Array.isArray(p[STORAGE_AI_LEAN_SNAPSHOT_KEY]) ? (p[STORAGE_AI_LEAN_SNAPSHOT_KEY] as Array<Record<string, any>>) : [];
+        const snaps = preCardSnaps(p[STORAGE_AI_LEAN_SNAPSHOT_KEY], ruleSwitchEventKey, archiveCardDays(rows, ruleSwitchEventKey)); // 676
         if (!rows.length || !snaps.length) return;
         await checkRuleSwitches(snaps, makeRowsByEvent(rows, ruleSwitchEventKey), ruleSwitchEventKey);
       } catch { /* the next page load re-checks */ }
@@ -24497,6 +24529,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   if (_archiveMemoOn && !memoRows && memoGen === _archiveRowsGen) _archiveRowsMemo = allRows;
   _btRows = allRows; // 510 — the engine backtest replays these on demand
   const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
+  // 676: every snapshot read below drops the saves made after their card started.
+  const snapCardDays = archiveCardDays(allRows, eventDedupeKey);
   __lap('rowsByEvent');
 
   // Lines staleness — find most recent capturedAt across all platform payloads
@@ -24841,7 +24875,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // snapshot per event (closing board) from best_picks_snapshots_v1,
     // resolved through the same resolver. Compared only on events where
     // the user placed something, so the baseline is apples-to-apples.
-    const snapsRaw = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+    const snapsRaw = preCardSnaps(result[STORAGE_BEST_PICKS_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
     const snaps = Array.isArray(snapsRaw) ? (snapsRaw as Array<{ event?: string; date?: string; picks?: Array<{ fighter?: string; lean?: string; line?: number | null; source?: string; platform?: string }> }>) : [];
     const latestSnapByDk = new Map<string, typeof snaps[number]>();
     for (const s of snaps) {
@@ -26632,9 +26666,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   __lap('perEvent');
   // ── AI lean snapshot accuracy per event ───────────────────────────────
   const aiSnapshotPayload = await storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY]);
-  const aiSnapshots: any[] = Array.isArray(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
-    ? (aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY] as any[])
-    : [];
+  const aiSnapshots: any[] = preCardSnaps(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
 
   // See collapseSnapshotsByEvent: the raw list is one snapshot PER DAY, not per event.
   // Every panel below wants one observation per fighter+stat, never one per day survived.
@@ -27750,7 +27782,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const boardCalib: CalibBucket[] = calibBuckets.map(b => ({ ...b, hits: 0, total: 0 }));
   let boardCalibTotal = 0;
   {
-    const rawSnaps = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+    const rawSnaps = preCardSnaps(result[STORAGE_BEST_PICKS_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
     const boardSnaps = collapseSnapshotsByEvent(
       Array.isArray(rawSnaps) ? (rawSnaps as Array<any>) : [], eventDedupeKey, 'latest');
     for (const snap of boardSnaps) {
@@ -28083,7 +28115,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const boardByGrade = new Map<string, GradeRecord>();
   let boardHits = 0, boardTotal = 0;
   {
-    const raw = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+    const raw = preCardSnaps(result[STORAGE_BEST_PICKS_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
     const boardSnaps = collapseSnapshotsByEvent(
       Array.isArray(raw) ? (raw as Array<any>) : [], eventDedupeKey, 'latest');
     for (const snap of boardSnaps) {
@@ -31211,9 +31243,12 @@ function gradeBoardHistory(archiveRows: PropArchiveRecord[], boardSnaps: Array<R
 }
 
 /** Refit the board map when the archive or the board history changed. Cheap no-op otherwise. */
-function ensureBoardRecalibration(archiveRows: PropArchiveRecord[], boardSnaps: Array<Record<string, any>>): void {
+function boardRecalSig(archiveRows: PropArchiveRecord[], boardSnaps: unknown): string {
   const settled = archiveRows.reduce((n, r) => n + (Number.isFinite(Number(r.result)) ? 1 : 0), 0);
-  const sig = `${archiveRows.length}|${settled}|${boardSnaps.length}|${String(boardSnaps[0]?.key || '')}`;
+  const list = Array.isArray(boardSnaps) ? boardSnaps : [];
+  return `${archiveRows.length}|${settled}|${list.length}|${String(list[0]?.key || '')}`;
+}
+function ensureBoardRecalibration(archiveRows: PropArchiveRecord[], boardSnaps: Array<Record<string, any>>, sig = boardRecalSig(archiveRows, boardSnaps)): void {
   if (sig === _boardRecalSig) return;
   _boardRecalSig = sig;
   _boardGraded = gradeBoardHistory(archiveRows, boardSnaps);
@@ -31371,8 +31406,8 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   const allRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY])
     ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
   const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
-  const aiSnapshots: any[] = Array.isArray(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
-    ? (aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY] as any[]) : [];
+  const snapCardDaysCal = archiveCardDays(allRows, eventDedupeKey);
+  const aiSnapshots: any[] = preCardSnaps(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY], eventDedupeKey, snapCardDaysCal); // 676
 
   const londonTs = Date.parse(UFC_LONDON_CUTOFF_ISO);
   const nowTs = Date.now();
@@ -31475,7 +31510,8 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
 
       // Per-event temporal tracking
       const eventName = String(snap?.event || 'Unknown');
-      const eventDate = Date.parse(String(snap?.eventDate || snap?.capturedAt || ''));
+      // 676: the card's day; eventDate is the day the snapshot was saved.
+      const eventDate = Date.parse(String(snap?.cardDate || snapCardDaysCal.get(snapEventKey) || snap?.eventDate || snap?.capturedAt || ''));
       const ec = eventCalibMap.get(snapEventKey) || { event: eventName, date: Number.isFinite(eventDate) ? eventDate : 0, hits: 0, total: 0, brierSum: 0 };
       ec.total++;
       if (isHit) ec.hits++;
@@ -40574,8 +40610,7 @@ async function initRecalibrationMap(): Promise<void> {
     const allRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY])
       ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
     const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
-    const aiSnapshots: any[] = Array.isArray(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
-      ? (aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY] as any[]) : [];
+    const aiSnapshots: any[] = preCardSnaps(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY], eventDedupeKey, archiveCardDays(allRows, eventDedupeKey)); // 676
 
     if (!allRows.length || !aiSnapshots.length) return;
     // 552f — the rule switch reads the same settled record, once per page load
@@ -46395,6 +46430,8 @@ const frNorm = (n: string): string => normalizeName(n)?.toLowerCase() || n.toLow
 async function loadFighterRecords(): Promise<void> {
   let raw: Record<string, unknown>;
   try { raw = await storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY, STORAGE_PROP_ARCHIVE_KEY]); } catch { return; }
+  // 676: records, brain weights and lean histories read the leans as they stood at the first bell.
+  raw[STORAGE_AI_LEAN_SNAPSHOT_KEY] = preCardSnaps(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, archiveCardDays(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey));
   const map = buildFighterRecords(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
   // 653: each source's record, for the size of its push.
   try {
@@ -46906,7 +46943,7 @@ async function rtObs(): Promise<RtObs[]> {
     if (!a && !b) return null;
     return factFields(a ? factsAsOf(a.h, at, skip) : null, b ? factsAsOf(b.h, at, skip) : null, a?.stance, b?.stance, { me: a?.phys, op: b?.phys, at });
   };
-  _rtObs = buildRuleObs(all[STORAGE_PROP_ARCHIVE_KEY], all[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, frNorm, facts);
+  _rtObs = buildRuleObs(all[STORAGE_PROP_ARCHIVE_KEY], preCardSnaps(all[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, archiveCardDays(all[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey)), frDedupeKey, frNorm, facts); // 676
   return _rtObs;
 }
 // 654: the rule builder as a console — segmented stat / side / model switches,

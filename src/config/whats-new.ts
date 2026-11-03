@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '676', date: '2026-11-03', title: 'Records read the leans from before the first bell',
+    text: 'The analyzer saves its leans and the board once a day through fight week, and nothing stopped a save once the fights had begun. Now that the laptop re-renders by itself, the last three cards each got one save during or after the card, and everything that takes "the last save" (the WIN % cells, the calibration, fighter records, brain weights, rule checks, the night recap) graded that one instead of the leans you could have bet: 16 of the Moicano card\'s picks and 20 of UFC 333\'s differed. Those saves now drop out, and no new save is made once a card starts. Each save also keeps the card\'s real date and the books\' first-bell time, since the date it carried was the day it was saved. On the last 14 cards the model\'s record moves from 56.0% to 55.0% and the WIN % numbers barely move. The 🔒 Locks record already froze at 21:00 UTC on fight day; it now reads the card\'s date to find that day, so the Moicano card shows 10-31, not 11-01.',
+    where: 'Archive · Calibration · Best Picks › 🔒 Locks',
+  },
+  {
     id: '675', date: '2026-11-03', title: 'A fighter\'s lean leads with the stat that hits (model v79)',
     text: 'Each fighter\'s main lean used to be his FP lean whenever a book took that side. Over the last 14 cards those FP leans hit 49%, while SS, TD and FT unders that got the main spot hit 80%. Now an SS, TD or FT lean on the same side leads when its stat and side have the better record (the WIN % cells) and at least 15 graded leans behind it. The side never changes, only which stat carries it, and the lean\'s first reason says why ("Leads with SS: …"). Tested a card at a time on the 6 cards that keep every stat\'s lean: 57.8% to 60.8%. Best Picks already ranks every stat, so the board itself is unchanged; the fighter cards, the LEAN OVER and LEAN UNDER lists, and the lean history move. Hit Generate Predictions once after updating.',
     where: 'Fighter cards · LEAN OVER / LEAN UNDER',

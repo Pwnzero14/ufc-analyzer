@@ -36,6 +36,7 @@ import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog,
 import type { StartSeen, StartSource, CardStart, CardStarted } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
 import type { CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
+import { localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { RECAP_KEY, RECAP_DIR, buildRecap, recapSig, recapMarkdown, recapFileBase } from './services/card-recap.js';
 import { BRAIN_KEY, BRAIN_FILE, isBrainFeed } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY, SCOUT_INBOX_FILE, SCOUT_DONE_FILE, buildInbox, inboxSig } from './services/scouting-inbox.js';
@@ -7045,10 +7046,13 @@ async function recapPass(force = false): Promise<void> {
     const prev = raw[RECAP_KEY] as { key?: string; sig?: string } | undefined;
     const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', 'best_picks_placed_v1', 'parlay_placed_v1']);
     const date = new Date(finished.ts).toISOString().slice(0, 10);
+    const finishedDay = new Map([[finished.key, localDay(finished.ts)]]);
     const recap = buildRecap({
       card: { event: finished.event, key: finished.key, date, ts: finished.ts, roster: finished.roster },
       archive: big['prop_archive_v1'], keyOf: cardWeekKey,
-      boardSnaps: big['best_picks_snapshots_v1'], leanSnaps: big['ai_lean_snapshots_v1'],
+      // 676: the board and the leans as they stood at the first bell, not a save made during the fights.
+      boardSnaps: preCardSnaps(big['best_picks_snapshots_v1'], cardWeekKey, finishedDay),
+      leanSnaps: preCardSnaps(big['ai_lean_snapshots_v1'], cardWeekKey, finishedDay),
       scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'],
       placed: big['best_picks_placed_v1'], slips: big['parlay_placed_v1'],
     });
