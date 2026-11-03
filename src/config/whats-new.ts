@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '680', date: '2026-11-03', title: 'Top bar: was the last card graded?',
+    text: 'A 📝 LAST CARD chip in the top bar says whether the last card made it into the brain. NOT GRADED (gold) means the recap is written but no Claude has turned it into the card note and lessons yet; click it on the laptop to copy "grade the card" and paste that to Claude. RECAP PENDING means the results are still settling; a click writes the recap now. ✓ GRADED (blue) shows for three days after the card is graded, then the chip goes away until the next card. The phone shows the same state. It reads the brain\'s card notes, which the laptop pulls every 15 minutes.',
+    where: 'Top bar · 📝 LAST CARD',
+  },
+  {
     id: '679', date: '2026-11-03', title: 'New Challengers: knockout risk on FT',
     text: 'Two new Challengers read each fight\'s chance of ending by KO/TKO: what each fighter has absorbed over the last 3 years (knockdowns, KO losses and head strikes, recent fights counting most) against the other\'s KO wins and knockdowns. The weights come from every UFC fight from 2015 to mid-April and were checked only on the fights since. On FT lines of 10 minutes or more, fights under a 25% chance went over 49 of 73 times (67%, against 52% for any FT over), and fights at 32% or more went under 26 of 41 (63%, against 48%). Both held in the older and the newer half of the 27 cards. Shorter FT lines showed nothing, so they are left out. They are Challengers, so they never move a lean: they are graded as cards settle and show a ⚑ CHECK when the model\'s FT lean says the other side. With Saturday\'s lines as they stand, five 12.5-minute FT lines get an over call; the high-risk fights all sit at 7.5, so none of them fire.',
     where: 'Archive › Challengers · ⚑ CHECK on fighter cards',

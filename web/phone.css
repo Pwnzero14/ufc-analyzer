@@ -2743,6 +2743,8 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
    the ✓ / ✗ count), and the window's three tiles stay side by side. ── */
 html.is-phone-web .fight-night-chip { flex: none; white-space: nowrap; padding: 6px 9px; font-size: 10.5px; gap: 5px; min-height: 36px; }
 html.is-phone-web .fight-night-chip .fnc-label { display: none; }
+html.is-phone-web .grade-chip { flex: none; white-space: nowrap; padding: 6px 9px; font-size: 10.5px; gap: 5px; min-height: 36px; }
+html.is-phone-web .grade-chip .gc-label { display: none; }
 
 /* ── GLOW-UP 570 · Board chips, Bets and Live tabs, fight to fight ──
    Over and Under left the tab bar for chips at the top of the board, in the

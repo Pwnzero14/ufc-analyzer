@@ -17,7 +17,7 @@ import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
 import type { TapeCard, TapeFighter, TapeRow, TapeSummary, TapeStats } from './services/tape-index.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
-import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone } from './services/brain-feed.js';
+import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone, gradeChipFor } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY } from './services/scouting-inbox.js';
 import type { ScoutInbox } from './services/scouting-inbox.js';
 import type { BrainFeed } from './services/brain-feed.js';
@@ -47324,9 +47324,57 @@ function bindBrain(): void {
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged && !fnIsPhone()) {
     chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => {
       if (area === 'local' && BRAIN_KEY in changes) void loadBrain();
+      if (area === 'local' && (BRAIN_KEY in changes || RECAP_KEY in changes)) void paintGradeChip();
     });
   }
   void loadBrain();
+  bindGradeChip();
+}
+
+// ── 680 · LAST CARD GRADED (top bar, audit S3) ──────────────────────────────
+// Whether the last card made it into the brain as a graded card note: ✓ GRADED for
+// three days after, NOT GRADED once the recap is written (click copies "grade the
+// card" for Claude), RECAP PENDING while results settle (click writes the recap now).
+// Hidden when this device has no brain feed with card notes. The phone shows the state.
+async function paintGradeChip(): Promise<void> {
+  const chip = document.getElementById('gradeChip');
+  if (!chip) return;
+  let st: ReturnType<typeof gradeChipFor> = null;
+  try {
+    const { finished } = await cardWeekCards();
+    const raw = await storageGet<Record<string, unknown>>([RECAP_KEY, BRAIN_KEY]);
+    const feed = isBrainFeed(raw[BRAIN_KEY]) ? raw[BRAIN_KEY] : null;
+    const rc = raw[RECAP_KEY] as RecapMeta | undefined;
+    st = gradeChipFor(feed, finished ? { event: finished.event, day: localDay(finished.ts), ts: finished.ts } : null, rc && finished && rc.key === finished.key ? rc : null);
+  } catch { st = null; }
+  chip.hidden = !st;
+  if (!st) return;
+  chip.dataset['state'] = st.state;
+  const v = chip.querySelector('.gc-v');
+  if (v) v.textContent = st.text;
+  chip.title = st.tip + (fnIsPhone() ? '' : st.state === 'todo' ? ' Click to copy "grade the card".' : st.state === 'waiting' ? ' Click to write the recap now.' : '');
+}
+function bindGradeChip(): void {
+  const chip = document.getElementById('gradeChip');
+  if (!chip) return;
+  chip.addEventListener('click', () => {
+    const state = chip.dataset['state'];
+    if (!fnIsPhone() && state === 'todo') {
+      void navigator.clipboard.writeText('grade the card').then(
+        () => showToast('Copied "grade the card". Paste it to Claude in the UFC project and it writes the card note and lessons.', 6000),
+        () => showToast('Tell Claude "grade the card" in the UFC project.', 6000));
+      return;
+    }
+    if (!fnIsPhone() && state === 'waiting') {
+      void runtimeSendMessage({ type: 'RECAP_RUN' });
+      showToast('Writing the recap now. It needs the results settled first; the chip turns to NOT GRADED once it is written.', 6000);
+      return;
+    }
+    showToast(chip.title, 8000);
+  });
+  void paintGradeChip();
+  setInterval(() => { if (document.visibilityState === 'visible') void paintGradeChip(); }, 5 * 60_000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void paintGradeChip(); });
 }
 
 function tapeChipHtml(f: AnalyzerFighter): string {
