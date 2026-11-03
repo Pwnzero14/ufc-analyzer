@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '683', date: '2026-11-03', title: 'Phone: the card on one screen',
+    text: 'Through card week the phone\'s Board opens on a ⏱ CARD DAY panel (CARD IN 4 DAYS, TOMORROW, CARD DAY). It shows whether the last card was graded, the top 3 🔒 locks (with ✓ / ✗ as their fights finish), the lines on your leans that moved since yesterday (BETTER when the move made your side cheaper, WORSE when it made it dearer), and the leans tagged ⏱ BET NOW. A ⏱ on a lock means that lock is BET NOW too. Tap a row to open that fight. Tap the header to fold the panel to one line; it remembers. ⚡ All picks opens Picks. It uses the same locks, tags and line history as Picks and Line Movers, and moves no pick.',
+    where: 'Phone · top of the Board in card week',
+  },
+  {
     id: '681', date: '2026-11-03', title: 'Best Picks: stat record at a glance',
     text: 'A 📊 STAT RECORD line under the locks shows how the model\'s calls did on the last 10 graded cards, by stat and side (TD ▼, SS ▼, FP ▲ …). Gold: 60% or better on 8 or more calls. Grey: under 50%, or too few calls to read. These are the records behind the WIN % on each pick. Checked on 9 past cards: board picks in a gold cell hit 62% (29 of 47) on the next card, in a grey cell 43% (15 of 35). Hover a cell for its record. It moves no pick.',
     where: 'Best Picks · under 🔒 LOCKS',
