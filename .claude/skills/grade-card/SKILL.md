@@ -24,6 +24,10 @@ This skill turns that recap into the brain's card note and lessons.
   - Read the newest `.md`.
   - Open the `.json` when you need a row the Markdown leaves out.
   - If the file is missing, the analyzer's 🎙 Breakdowns window has a ↻ button that writes it again.
+- With no laptop (the Thursday study loop grades any card still ungraded this way): run `npm run build`, then `node dev/fetch-snapshot.mjs`, then `node dev/recap-from-snapshot.mjs <that backup> /mnt/project-files/recaps`.
+  - It writes the same `.md` and `.json` from the phone-site snapshot, with the same builder and the same pre-card cut.
+  - It says PARTIAL when some fighters have no result yet. Results settle on the laptop only (⋯ More > 🗓 Card week).
+  - It exits 2 when nothing has settled, so there is nothing to grade yet.
 - The brain is the private repo `Pwnzero14/ufc-brain`. Follow its `CLAUDE.md`: pull first, commit small, push right away.
 
 ## Steps
@@ -31,7 +35,7 @@ This skill turns that recap into the brain's card note and lessons.
 1. Pull the brain. Read `Home.md`, `CLAUDE.md`, `Rules/`, `Playbook/How we read fights.md`, and the card's note in `Cards/`. Create the note if it's missing; `Cards/UFC 333.md` shows the shape.
 2. Read the recap. Check that it's complete: if fewer than all fighters have settled, say which ones are missing and grade what's there.
 3. Write the card note:
-   - In the frontmatter, set `graded:` to today's date.
+   - In the frontmatter, set `graded:` to today's date. If the recap was PARTIAL, leave `graded:` unset, add `partial: <today>, X of Y settled`, and say which fighters are missing, so a later pass finishes it.
    - Add one line with the model's record ("Model leans X/Y (Z%)"), and the board's record if it's different.
    - Add the **scout reads**: grade each one listed in the card note against the recap, and give the record split by effect. Say plainly whether the +4/−5 helped on this card. Since MODEL v74 these reads move leans, so this record decides whether they keep doing it.
    - Add the **breakdown leans** and **Challengers** records, with one line each. A Challenger that has lost is worth flagging.
