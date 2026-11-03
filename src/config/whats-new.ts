@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '673', date: '2026-11-03', title: 'Betr Sportsbook and Novig in Add bet',
+    text: 'Add bet\'s book list now has Betr Sportsbook and Novig. The old Betr choice is now called Betr Fantasy, so pick\'em slips and sportsbook bets stay apart in the ledgers and in the night recap\'s by-book rows.',
+    where: '⋯ More › ＋ Add bet',
+    open: '#addBetBtn',
+  },
+  {
     id: '672', date: '2026-11-02', title: 'You vs the Board + Miss Autopsy, lit',
     text: 'The Archive\'s You vs the Board and Miss Autopsy sections get the Report Card look: glass tiles with corner brackets and a lit top edge, a faint grid behind the hit-rate chart with both lines softly glowing, lit-line labels, glass table rows, and segmented glowing bars for each miss cause. Same rows, same order, same colours, same numbers.',
     where: 'Archive › You vs the Board, Miss Autopsy',
