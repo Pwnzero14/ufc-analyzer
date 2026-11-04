@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '688', date: '2026-11-04', title: '◆ CHANGED: what moved since you last looked',
+    text: 'Each device now remembers the leans it showed you. When you come back, a fighter whose FP, SS, R1 SS, TD, FT or CTRL lean switched side (⇄), or moved 5 or more points of confidence (▲ ▼), gets a gold ◆ CHANGED chip with the stat beside it. Hover or tap it to see each change, from what it was to what it is now, and when you last looked. The chips stay until you next open the analyzer, and the laptop and the phone each keep their own. It changes no lean.',
+    where: 'Fighter cards · in the chip column, under the tape chip',
+  },
+  {
     id: '685', date: '2026-11-04', title: 'Challengers: WINNING has to beat luck',
     text: 'With 40-odd Challengers graded side by side, a few would look like winners by luck alone. They are now judged together: a Challenger keeps WINNING only if its lead holds up once every Challenger\'s record is counted (a 10% false-discovery rate). One that is ahead but doesn\'t clear that shows LUCKY? and can\'t be promoted on the Promotion Board yet. A promoted Challenger now also switches itself off when its last 10 cards hit 50% or less (20+ legs), the way the flip rules do, and back on at 55%. You get a ⚙ note when it happens. One you took out by hand stays out. Model v80; with nothing promoted the leans are the same as before.',
     where: 'Archive · Scoreboards · Challengers and Promotion Board',
