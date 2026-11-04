@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '685', date: '2026-11-04', title: 'Challengers: WINNING has to beat luck',
+    text: 'With 40-odd Challengers graded side by side, a few would look like winners by luck alone. They are now judged together: a Challenger keeps WINNING only if its lead holds up once every Challenger\'s record is counted (a 10% false-discovery rate). One that is ahead but doesn\'t clear that shows LUCKY? and can\'t be promoted on the Promotion Board yet. A promoted Challenger now also switches itself off when its last 10 cards hit 50% or less (20+ legs), the way the flip rules do, and back on at 55%. You get a ⚙ note when it happens. One you took out by hand stays out. Model v80; with nothing promoted the leans are the same as before.',
+    where: 'Archive · Scoreboards · Challengers and Promotion Board',
+  },
+  {
     id: '684', date: '2026-11-04', title: 'Parlay Lab: what slip size has done for you',
     text: 'Once a slip in Parlay Lab has 4 or more legs, a quiet 📉 YOUR SLIP SIZES line under it shows what your 4+ leg slips and your 2-leg slips have done in the Parlay Ledger: how many cashed and what they made or lost on what you staked. It only shows while your own ledger says the 4+ leg slips lost money and did worse than 2-leg slips on both its older and newer halves, and it goes away if that stops being true. Hover it for the returns by half and your 3-leg slips. It changes nothing on the slip. The numbers refresh each time the Parlay Ledger is opened.',
     where: 'Parlay Lab · under YOUR PARLAY (phone: Parlay)',
