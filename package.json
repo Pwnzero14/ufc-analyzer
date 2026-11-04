@@ -15,6 +15,7 @@
     "prebuild": "npm run clean && npm run guard",
     "guard": "node scripts/guard-invariants.js",
     "rechecks": "node dev/rechecks.mjs",
+    "gate": "node dev/model-gate.mjs",
     "checkpoint:save": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode save",
     "checkpoint:save:snapshot": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode save -CreateSnapshot",
     "checkpoint:resume": "powershell -ExecutionPolicy Bypass -File .\\resume.ps1 -Mode resume",
