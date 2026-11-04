@@ -29,6 +29,7 @@ import { fnNormName } from './services/fight-night.js';
 import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
 import { capturePage } from './services/card-night-capture.js';
 import { syncRoundTotalsArchive, watchRoundTotals } from './services/round-totals-archive.js';
+import { syncFightOddsArchive, watchFightOdds } from './services/fight-odds-archive.js';
 import type { LiveBout, LiveRoundsState } from './services/live-pace.js';
 import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECARDS_CARD_NIGHT_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import type { ScorecardsState, SpreadRow } from './services/scorecards.js';
@@ -7350,11 +7351,14 @@ async function recordLoadedUpdateStamp(): Promise<void> {
 // 600: keep each card's Total Rounds odds (DK and BetOnline) as they're fetched; a
 // fresh start or reload folds in what's already stored (UFC 333's on the first run).
 watchRoundTotals();
-chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void recheckRecentCard('startup').then(() => repairSharedSurnameCards()); void roundSpreadScorecards().catch(() => {}); void syncRoundTotalsArchive(); });
+// 686: the same for DK's method, distance and round-by-method prices.
+watchFightOdds();
+chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void recheckRecentCard('startup').then(() => repairSharedSurnameCards()); void roundSpreadScorecards().catch(() => {}); void syncRoundTotalsArchive(); void syncFightOddsArchive(); });
 chrome.runtime.onInstalled.addListener(() => {
   void roundSpreadScorecards().catch(() => {});
   void recheckRecentCard('update').then(() => repairSharedSurnameCards()); // 667c, then 674
   void syncRoundTotalsArchive();
+  void syncFightOddsArchive(); // 686
   void (async () => {
     await recordLoadedUpdateStamp();
     const raw = await chrome.storage.local.get([UPDATE_REOPEN_KEY, UPDATE_AUTO_KEY]);
