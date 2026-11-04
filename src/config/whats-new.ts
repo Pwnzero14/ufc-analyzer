@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '684', date: '2026-11-04', title: 'Parlay Lab: what slip size has done for you',
+    text: 'Once a slip in Parlay Lab has 4 or more legs, a quiet 📉 YOUR SLIP SIZES line under it shows what your 4+ leg slips and your 2-leg slips have done in the Parlay Ledger: how many cashed and what they made or lost on what you staked. It only shows while your own ledger says the 4+ leg slips lost money and did worse than 2-leg slips on both its older and newer halves, and it goes away if that stops being true. Hover it for the returns by half and your 3-leg slips. It changes nothing on the slip. The numbers refresh each time the Parlay Ledger is opened.',
+    where: 'Parlay Lab · under YOUR PARLAY (phone: Parlay)',
+    open: '.tab-btn[data-view="parlaylab"]',
+  },
+  {
     id: '683', date: '2026-11-03', title: 'Phone: the card on one screen',
     text: 'Through card week the phone\'s Board opens on a ⏱ CARD DAY panel (CARD IN 4 DAYS, TOMORROW, CARD DAY). It shows whether the last card was graded, the top 3 🔒 locks (with ✓ / ✗ as their fights finish), the lines on your leans that moved since yesterday (BETTER when the move made your side cheaper, WORSE when it made it dearer), and the leans tagged ⏱ BET NOW. A ⏱ on a lock means that lock is BET NOW too. Tap a row to open that fight. Tap the header to fold the panel to one line; it remembers. ⚡ All picks opens Picks. It uses the same locks, tags and line history as Picks and Line Movers, and moves no pick.',
     where: 'Phone · top of the Board in card week',
