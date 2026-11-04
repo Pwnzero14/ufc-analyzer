@@ -57,7 +57,22 @@ const CHECKS = [
       const [a, b] = halves(hit, x => x.date);
       const ha = a.filter(x => x.under).length, hb = b.filter(x => x.under).length;
       const holds = hit.length >= 25 && ha / Math.max(1, a.length) > bu / Math.max(1, base.length) + 0.1 && hb / Math.max(1, b.length) > bu / Math.max(1, base.length) + 0.1;
-      return { status: hit.length < 25 ? 'WAITING' : holds ? 'HOLDS' : 'READY', line: `under ${rec(u, hit.length)} vs ${rec(bu, base.length)} for every other 1.5 · halves ${ha}/${a.length}, ${hb}/${b.length}${hit.length < 25 ? ` · needs 25 fighters` : ''}` };
+      // A boost only matters where the model leaned the other way: count its saved TD leans
+      // (picks[].leans.td) at 1.5 on these fighters, last snapshot per card.
+      const last = new Map();
+      for (const sn of Array.isArray(S.ai_lean_snapshots_v1) ? S.ai_lean_snapshots_v1 : []) {
+        const k = ekey(sn.event);
+        if (!last.has(k) || String(sn.capturedAt) > String(last.get(k).capturedAt)) last.set(k, sn);
+      }
+      const sides = { under: 0, over: 0 };
+      for (const sn of last.values()) for (const p of sn.picks || []) {
+        const L = p.lines || {};
+        if (L.draftkings_sportsbook?.td !== 0.5 || !(L.underdog?.td === 1.5 || L.prizepicks?.td === 1.5)) continue;
+        const td = p.leans?.td;
+        if (td && Number(td.line) === 1.5 && (td.lean === 'over' || td.lean === 'under')) sides[td.lean]++;
+      }
+      const leanTxt = ` · model's saved TD lean at 1.5 on these: ${sides.under} under, ${sides.over} over${sides.over < 5 ? ' (a boost needs 5+ overs to change anything)' : ''}`;
+      return { status: hit.length < 25 ? 'WAITING' : holds ? 'HOLDS' : 'READY', line: `under ${rec(u, hit.length)} vs ${rec(bu, base.length)} for every other 1.5 · halves ${ha}/${a.length}, ${hb}/${b.length}${hit.length < 25 ? ` · needs 25 fighters` : ''}${leanTxt}` };
     },
   },
   {
