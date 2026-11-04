@@ -3013,3 +3013,75 @@ html.is-phone-web .sd-row .sd-bar, html.is-phone-web .sd-row.head span:nth-child
 html.is-phone-web .sd-side { display: none; }
 html.is-phone-web .sd-row.head span:last-child { display: none; }
 html.is-phone-web .sd-story { font-size: 9.5px; }
+
+/* ── PASS 683 · ⏱ CARD DAY (audit X5) ──
+   One panel at the top of the Board through card week: locks, moves since
+   yesterday, BET NOW, last card graded. The locks strip's glass and gold
+   brackets; green/red only on the side; type 10px or more (613). */
+#cardDayPanel { display: none; }
+html.is-phone-web[data-phone-view="all"] #cardDayPanel:not([hidden]) {
+  display: block; position: relative; margin: 8px 16px 4px; padding: 10px 10px 8px;
+  border: 1px solid var(--border); border-radius: 14px;
+  background:
+    linear-gradient(rgba(86,195,255,.03) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(86,195,255,.03) 1px, transparent 1px) 0 0 / 22px 22px,
+    rgba(16,24,44,.86);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 0 28px rgba(248,198,74,.07);
+}
+#cardDayPanel::before, #cardDayPanel::after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid var(--gold); pointer-events: none; }
+#cardDayPanel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
+#cardDayPanel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; }
+#cardDayPanel .cd-head {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "t e c" "s s s";
+  align-items: center; gap: 2px 8px; width: 100%; min-height: 40px; padding: 0 2px 6px; border: 0; background: none;
+  text-align: left; color: inherit; -webkit-tap-highlight-color: transparent;
+}
+#cardDayPanel .cd-title { grid-area: t; font: 700 17px/1 'Oswald', 'Space Grotesk', sans-serif; letter-spacing: .08em; color: var(--gold); text-shadow: 0 0 12px rgba(248,198,74,.45); white-space: nowrap; }
+#cardDayPanel .cd-ev { grid-area: e; min-width: 0; font: 600 10px/1.2 'JetBrains Mono', monospace; letter-spacing: .05em; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cardDayPanel .cd-sum { grid-area: s; font: 500 10px/1.2 'JetBrains Mono', monospace; color: var(--text3); letter-spacing: .03em; }
+#cardDayPanel .cd-caret { grid-area: c; font-style: normal; font-size: 12px; color: var(--gold); transition: transform .2s ease; }
+#cardDayPanel.folded .cd-caret { transform: rotate(-90deg); }
+#cardDayPanel.folded .cd-body { display: none; }
+#cardDayPanel:not(.folded) .cd-sum { display: none; }
+#cardDayPanel .cd-last {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 7px 9px; border-radius: 9px;
+  border: 1px solid var(--border); background: rgba(22,32,58,.85); box-shadow: inset 0 1px 0 rgba(86,195,255,.18);
+  font: 500 10.5px/1.2 'JetBrains Mono', monospace; color: var(--text2);
+}
+#cardDayPanel .cd-last .cd-h { margin: 0; }
+#cardDayPanel .cd-last b { font-weight: 700; color: var(--blue); }
+#cardDayPanel .cd-last[data-state="todo"] b { color: var(--gold); }
+#cardDayPanel .cd-last[data-state="waiting"] b { color: var(--text2); }
+#cardDayPanel .cd-lev { margin-left: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text3); }
+#cardDayPanel .cd-block + .cd-block { margin-top: 8px; }
+#cardDayPanel .cd-h { margin: 0 0 4px 2px; font: 700 10px/1.2 'JetBrains Mono', monospace; letter-spacing: .1em; color: var(--gold); text-shadow: 0 0 8px rgba(248,198,74,.30); }
+#cardDayPanel .cd-row {
+  display: flex; align-items: center; gap: 7px; min-height: 36px; margin-top: 4px; padding: 6px 9px; border-radius: 9px;
+  border: 1px solid var(--border); background: rgba(22,32,58,.85); box-shadow: inset 0 1px 0 rgba(86,195,255,.18);
+  font: 500 11px/1.2 'JetBrains Mono', monospace; color: var(--text); -webkit-tap-highlight-color: transparent;
+}
+#cardDayPanel .cd-row:active { border-color: rgba(248,198,74,.5); }
+#cardDayPanel .cd-n { flex: none; width: 14px; font: 700 15px/1 'Oswald', sans-serif; color: var(--gold); text-align: center; }
+#cardDayPanel .cd-who { flex: 1 1 auto; min-width: 0; font: 700 12px/1.2 'Space Grotesk', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cardDayPanel .cd-lk { font-style: normal; font-size: 10px; margin-right: 3px; }
+#cardDayPanel .cd-prop, #cardDayPanel .cd-mv { flex: none; white-space: nowrap; font-weight: 600; }
+#cardDayPanel .cd-prop em { font-style: normal; font-weight: 700; }
+#cardDayPanel .cd-prop em.ov { color: var(--green); }
+#cardDayPanel .cd-prop em.un { color: var(--red); }
+#cardDayPanel .cd-mv { color: var(--text2); }
+#cardDayPanel .cd-bk { flex: none; font-size: 10px; color: var(--text2); white-space: nowrap; }
+#cardDayPanel .cd-conf { flex: none; min-width: 24px; text-align: right; font-weight: 700; color: var(--gold); }
+#cardDayPanel .cd-res { flex: none; font-weight: 700; white-space: nowrap; }
+#cardDayPanel .cd-res.hit { color: var(--gold); }
+#cardDayPanel .cd-res.miss { color: var(--text3); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.25); }
+#cardDayPanel .cd-gain { flex: none; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+#cardDayPanel .cd-gain.better { color: var(--gold); box-shadow: inset 0 0 0 1px rgba(248,198,74,.45); }
+#cardDayPanel .cd-gain.worse { color: var(--text3); box-shadow: inset 0 0 0 1px rgba(131,145,179,.35); }
+#cardDayPanel .cd-empty { padding: 6px 9px; font: 500 10.5px/1.3 'JetBrains Mono', monospace; color: var(--text3); }
+#cardDayPanel .cd-all {
+  display: block; width: 100%; min-height: 38px; margin-top: 9px; border-radius: 10px; border: 0;
+  background: rgba(248,198,74,.10); box-shadow: inset 0 0 0 1px rgba(248,198,74,.40);
+  font: 700 12px/1 'Space Grotesk', sans-serif; letter-spacing: .06em; color: var(--gold); -webkit-tap-highlight-color: transparent;
+}
+#cardDayPanel .cd-now { flex: none; font-style: normal; font-size: 11px; color: var(--gold); }
+#cardDayPanel .cd-hn { margin-left: 4px; font-weight: 500; letter-spacing: .04em; color: var(--text2); text-shadow: none; }

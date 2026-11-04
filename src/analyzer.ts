@@ -7,7 +7,9 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
-import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
+import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards, cardDateMs, cardEventName } from './services/card-week.js';
+import { CARD_DAY_LOOKBACK_MS, cardDayWindow, moveSince, lineNow, seriesBooks } from './services/card-day.js';
+import type { CardDayMove } from './services/card-day.js';
 import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './services/stat-targets.js';
 import type { TargetStat, StatTarget, TargetRecord } from './services/stat-targets.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor, SC_LEANS_KEY, scoutLeansWithLines, scoutRecord, scoutEffect, scoutConfPair } from './services/breakdowns.js';
@@ -17,7 +19,7 @@ import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
 import type { TapeCard, TapeFighter, TapeRow, TapeSummary, TapeStats } from './services/tape-index.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
-import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone, gradeChipFor } from './services/brain-feed.js';
+import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone, gradeChipFor, brainCardFor } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY } from './services/scouting-inbox.js';
 import type { ScoutInbox } from './services/scouting-inbox.js';
 import type { BrainFeed } from './services/brain-feed.js';
@@ -34023,6 +34025,7 @@ function _renderFightersImpl(): void {
   const viewSeq = _viewRenderSeq;
   primeCaches();
   updateViewTabCounts();
+  scheduleCardDay(); // 683: the phone's card-day panel reads the same leans
   // GLOW-UP 577 — the board views keep their rows on screen until the new ones
   // are built and compared (see the commit below); the other views start empty.
   const boardView = !(currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration' || isArchiveView());
@@ -47410,6 +47413,157 @@ function bindGradeChip(): void {
   void paintGradeChip();
   setInterval(() => { if (document.visibilityState === 'visible') void paintGradeChip(); }, 5 * 60_000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void paintGradeChip(); });
+}
+
+// ── PASS 683 · ⏱ CARD DAY (phone, audit X5) ─────────────────────────────────
+// The phone's Board opens on one panel through card week: the top 3 🔒 LOCKS (with
+// their results as fights finish), the lines on the leans that moved since yesterday,
+// the leans whose timing tag says ⏱ BET NOW, and whether the last card was graded.
+// Same locks, timing tags, line history and grade state as Best Picks, Line Movers and
+// the top bar (services/card-day.ts has the window and the move maths). Tap the header
+// to fold it. Display only.
+const CARD_DAY_LOCKS = 3;
+const CARD_DAY_ROWS = 4;
+const CARD_DAY_FOLD_KEY = 'card_day_fold_v1';
+let _cardDayTimer = 0;
+let _cardDayHtml = '';
+let _cardDayBusy = false;
+
+function scheduleCardDay(): void {
+  if (!fnIsPhone()) return;
+  clearTimeout(_cardDayTimer);
+  _cardDayTimer = window.setTimeout(() => { void paintCardDay(); }, 150);
+}
+
+function cardDayFolded(): boolean { try { return localStorage.getItem(CARD_DAY_FOLD_KEY) === '1'; } catch { return false; } }
+
+function cardDayHost(): HTMLElement | null {
+  let host = document.getElementById('cardDayPanel');
+  if (host) return host;
+  const cc = document.getElementById('cardContainer');
+  if (!cc?.parentElement) return null;
+  host = document.createElement('section');
+  host.id = 'cardDayPanel';
+  host.hidden = true;
+  host.setAttribute('aria-label', 'Card day');
+  // Above the board chips (All / Over / Under) when the phone has drawn them.
+  const seg = document.getElementById('phoneBoardSeg');
+  cc.parentElement.insertBefore(host, seg && seg.parentElement === cc.parentElement ? seg : cc);
+  host.addEventListener('click', (ev) => {
+    const t = ev.target as HTMLElement;
+    if (t.closest('[data-cd-fold]')) {
+      const folded = !host!.classList.contains('folded');
+      host!.classList.toggle('folded', folded);
+      try { localStorage.setItem(CARD_DAY_FOLD_KEY, folded ? '1' : '0'); } catch { /* private mode */ }
+      return;
+    }
+    if (t.closest('[data-cd-picks]')) { (document.querySelector('.view-tabs .tab-btn[data-view="bestpicks"]') as HTMLElement | null)?.click(); window.scrollTo({ top: 0 }); return; }
+    const row = t.closest<HTMLElement>('[data-jump]');
+    if (row) jumpToFighterCard(row.dataset['jump'] || '');
+  });
+  return host;
+}
+
+async function paintCardDay(): Promise<void> {
+  if (!fnIsPhone() || _cardDayBusy) return;
+  _cardDayBusy = true;
+  try {
+    const host = cardDayHost();
+    if (!host) return;
+    const raw = await storageGet<Record<string, unknown>>(['upcoming_ufc_card', 'last_completed_ufc_card', RECAP_KEY, BRAIN_KEY, STORAGE_PROP_ARCHIVE_KEY]);
+    const up = raw['upcoming_ufc_card'] as UpcomingCard | undefined;
+    const win = up?.date ? cardDayWindow(cardDateMs(up.date)) : null;
+    const cands = allFighters.length ? liveLockCands(allFighters) : [];
+    if (!win || !cands.length) { host.hidden = true; return; }
+    const esc = tpEsc;
+    const now = Date.now();
+    const archiveRows = Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? (raw[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
+    fitLineDrift(archiveRows); // the BET NOW tags' book drift (no-op when the archive is unchanged)
+    let live: LockLiveRes | null = null;
+    try { live = (await loadLockReceipts(archiveRows))?.live ?? null; } catch { live = null; }
+    const statLbl = (s: string): string => EFFECTIVE_LEAN_STAT_LABEL[s] || s.toUpperCase();
+    const bookLbl = (b: string): string => LEAN_BOOK_LABEL[b] || b;
+    const side = (s: string, d: string): string => `<em class="${d === 'over' ? 'ov' : 'un'}">${statLbl(s)} ${d.toUpperCase()}</em>`;
+
+    // ⏱ the leans whose book usually moves against them: bet them at this number.
+    const isNow = (c: (typeof cands)[number]): boolean => {
+      const book = c.book as SourcePlatformKey;
+      return betTimingFor(c.stat, book, c.dir, pickLineVintage(c.fighter, book, c.stat, c.line, c.dir))?.tag === 'now';
+    };
+    // 🔒 the top locks, as on Best Picks.
+    const locks = pickLocks(cands).slice(0, CARD_DAY_LOCKS);
+    const lockKeys = new Set(locks.map(x => `${x.fighter}|${x.stat}`));
+    const nowLocks = locks.map((x, i) => (isNow(x) ? i + 1 : 0)).filter(Boolean);
+    const lockRows = locks.map((x, i) => {
+      const res = live ? live(x.fighter, x.stat, x.book) : null;
+      const done = res != null && res !== x.line;
+      const hit = done ? (x.dir === 'over' ? res! > x.line : res! < x.line) : null;
+      const v = done ? (x.stat === 'ft' ? `${Math.floor(Math.round(res! * 60) / 60)}:${String(Math.round(res! * 60) % 60).padStart(2, '0')}` : String(Math.round(res! * 10) / 10)) : '';
+      const nowTag = !done && nowLocks.includes(i + 1) ? '<i class="cd-now" title="⏱ BET NOW: this book usually moves the line against this side before the card">⏱</i>' : '';
+      return `<div class="cd-row" data-jump="${esc(x.fighter)}"><span class="cd-n">${i + 1}</span><span class="cd-who">${esc(prettyName(x.fighter))}</span><span class="cd-prop">${side(x.stat, x.dir)} ${x.line}</span><span class="cd-bk">${esc(bookLbl(x.book))}</span>${nowTag}${done ? `<span class="cd-res ${hit ? 'hit' : 'miss'}" title="Result ${v} against ${x.line}">${v} ${hit ? '✓' : '✗'}</span>` : `<span class="cd-conf" title="Confidence">${Math.round(x.conf)}</span>`}</div>`;
+    }).join('');
+
+    // ↕ lines on the leans that moved since yesterday: per lean, its stat's biggest move
+    // at any book, biggest first (by the stat's step, as on Line Movers).
+    const at = now - CARD_DAY_LOOKBACK_MS;
+    const moves = cands.flatMap(c => {
+      const series = _lineHistory.series[lineHistoryKey(c.fighter, c.stat)];
+      const step = MOVER_MIN_DELTA[c.stat] ?? 0.5;
+      let best: { m: CardDayMove; book: string } | null = null;
+      for (const token of seriesBooks(series)) {
+        const book = PLAT_KEY_TO_BOOK[token];
+        const m = book ? moveSince(series, token, lineNow(series, token) ?? NaN, c.dir, at, step) : null;
+        if (!m || sanitizeDelta(c.stat, m.delta) == null) continue;
+        if (!best || Math.abs(m.delta) > Math.abs(best.m.delta) || (Math.abs(m.delta) === Math.abs(best.m.delta) && book === c.book)) best = { m, book: book! };
+      }
+      return best ? [{ c, m: best.m, book: best.book, size: Math.abs(best.m.delta) / step }] : [];
+    }).sort((a, b) => b.size - a.size || b.c.conf - a.c.conf);
+    const moveRows = moves.slice(0, CARD_DAY_ROWS).map(({ c, m, book }) =>
+      `<div class="cd-row" data-jump="${esc(c.fighter)}"><span class="cd-who" title="${esc(prettyName(c.fighter))}">${esc(surnameOf(prettyName(c.fighter)))}</span><span class="cd-prop">${side(c.stat, c.dir)}</span><span class="cd-mv">${m.delta > 0 ? '↑' : '↓'} ${m.then}→${m.now}</span><span class="cd-bk">${esc(bookLbl(book))}</span><span class="cd-gain ${m.gain > 0 ? 'better' : 'worse'}" title="${m.gain > 0 ? `The move made this ${c.dir.toUpperCase()} cheaper than it was yesterday.` : `The move made this ${c.dir.toUpperCase()} dearer than it was yesterday.`}">${m.gain > 0 ? 'BETTER' : 'WORSE'}</span></div>`).join('');
+
+    // ⏱ BET NOW beyond the locks (a lock that is BET NOW wears ⏱ on its row).
+    const nowRows0 = cands.filter(c => !lockKeys.has(`${c.fighter}|${c.stat}`) && isNow(c)).sort((a, b) => b.conf - a.conf);
+    const nowRows = nowRows0.slice(0, CARD_DAY_ROWS).map(c =>
+      `<div class="cd-row" data-jump="${esc(c.fighter)}"><span class="cd-who">${esc(prettyName(c.fighter))}</span><span class="cd-prop">${side(c.stat, c.dir)} ${c.line}</span><span class="cd-bk">${esc(bookLbl(c.book))}</span><span class="cd-conf" title="Confidence">${Math.round(c.conf)}</span></div>`).join('');
+
+    // 📝 the last card: the top bar's grade state, or GRADED once that chip has gone.
+    let last = '';
+    try {
+      const { finished } = pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
+      const feed = isBrainFeed(raw[BRAIN_KEY]) ? raw[BRAIN_KEY] as BrainFeed : null;
+      const rc = raw[RECAP_KEY] as RecapMeta | undefined;
+      if (finished && feed) {
+        const day = localDay(finished.ts);
+        let st = gradeChipFor(feed, { event: finished.event, day, ts: finished.ts }, rc && rc.key === finished.key ? rc : null);
+        const note = st ? null : brainCardFor(feed, day);
+        if (!st && note?.graded) st = { state: 'graded', text: `✓ GRADED ${note.graded.slice(5)}`, tip: `${finished.event} is graded in the brain.` };
+        const ev = finished.event.replace(/^UFC Fight Night:\s*/i, '').replace(/^(UFC \d+):.*$/i, '$1');
+        if (st) last = `<div class="cd-last" data-state="${st.state}" title="${esc(st.tip)}"><span class="cd-h">📝 LAST CARD</span><b>${esc(st.text)}</b><span class="cd-lev">${esc(ev)}</span></div>`;
+      }
+    } catch { last = ''; }
+
+    const evName = (cardEventName(up?.event || upcomingEventName || '', up?.fighters) || '').replace(/^UFC Fight Night:\s*/i, '').replace(/^(UFC \d+):\s*/i, '$1 · ');
+    const nowN = nowRows0.length + nowLocks.length;
+    const sum = [`${locks.length} lock${locks.length === 1 ? '' : 's'}`, `${moves.length} moved`, `${nowN} bet now`].join(' · ');
+    const nowHead = `⏱ BET NOW${nowLocks.length ? ` <span class="cd-hn">+ lock${nowLocks.length === 1 ? '' : 's'} ${nowLocks.join(', ')}</span>` : ''}${nowRows0.length > CARD_DAY_ROWS ? ` <span class="cd-hn">${CARD_DAY_ROWS} of ${nowRows0.length}</span>` : ''}`;
+    const moveHead = `↕ MOVED SINCE YESTERDAY${moves.length > CARD_DAY_ROWS ? ` <span class="cd-hn">${CARD_DAY_ROWS} of ${moves.length}</span>` : ''}`;
+    const block = (h: string, tip: string, rows: string, empty: string): string =>
+      `<div class="cd-block"><div class="cd-h" title="${esc(tip)}">${h}</div>${rows || `<div class="cd-empty">${empty}</div>`}</div>`;
+    const html = `<button type="button" class="cd-head" data-cd-fold aria-label="Fold or open the card day panel"><span class="cd-title">⏱ ${win.label}</span><span class="cd-ev">${esc(evName.toUpperCase())}</span><span class="cd-sum">${esc(sum)}</span><i class="cd-caret">▾</i></button>
+      <div class="cd-body">
+        ${last}
+        ${block('🔒 LOCKS', `The ${CARD_DAY_LOCKS} most confident leans a book will take, one per fight: the top of the 🔒 LOCKS strip on Picks, which has their records. Results show as the fights finish.`, lockRows, 'No locks yet: the books have not posted enough lines.')}
+        ${block(moveHead, 'Lines on the leans that moved in the last 24 hours (or since the book posted them, if later): each lean\'s biggest move at any book, biggest first. BETTER: the move made your side cheaper. WORSE: it made it dearer.', moveRows, 'No line on a lean has moved since yesterday.')}
+        ${block(nowHead, 'Leans whose book usually moves its line against them before the card, so this number is likely the best one (the ⏱ BET NOW tag on Picks). Highest confidence first; a lock that is BET NOW wears ⏱ on its row above.', nowRows, nowLocks.length ? 'No other lean is tagged BET NOW.' : 'No lean is tagged BET NOW right now.')}
+        <button type="button" class="cd-all" data-cd-picks>⚡ All picks</button>
+      </div>`;
+    host.classList.toggle('folded', cardDayFolded());
+    host.dataset['days'] = String(win.days);
+    if (html !== _cardDayHtml) { _cardDayHtml = html; host.innerHTML = html; }
+    host.hidden = false;
+  } catch { /* the board never waits on this panel */ } finally {
+    _cardDayBusy = false;
+  }
 }
 
 function tapeChipHtml(f: AnalyzerFighter): string {
