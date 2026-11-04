@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '689', date: '2026-11-04', title: 'Archive: how each model version did',
+    text: 'A new Model Versions table in the Archive shows each model version\'s record on the cards it ran, from its last Best Picks board before each card, split into overs and unders. When two versions both left a board on the same card, the head-to-head column counts the legs where they took opposite sides on the same fight and line, and who won them. That is the fair comparison, since cards swing far more than versions do. A gold ⚠ line appears if the newest version is losing to the one before it. Hover a row to see its cards. It changes no lean.',
+    where: 'Archive · Scoreboards · Model Versions',
+  },
+  {
     id: '688', date: '2026-11-04', title: '◆ CHANGED: what moved since you last looked',
     text: 'Each device now remembers the leans it showed you. When you come back, a fighter whose FP, SS, R1 SS, TD, FT or CTRL lean switched side (⇄), or moved 5 or more points of confidence (▲ ▼), gets a gold ◆ CHANGED chip with the stat beside it. Hover or tap it to see each change, from what it was to what it is now, and when you last looked. The chips stay until you next open the analyzer, and the laptop and the phone each keep their own. It changes no lean.',
     where: 'Fighter cards · in the chip column, under the tape chip',
