@@ -53,6 +53,7 @@ import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from '
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
 import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
+import { versionLeague, type VlRow } from './services/version-league.js';
 import { paceFadeIndex, PACE_FADE_CUT, PACE_FADE_FIGHTS } from './services/pace-fade.js';
 import { fightKoChance, CHIN_LOW_CUT, CHIN_HIGH_CUT, CHIN_MIN_FT_LINE } from './services/chin.js';
 import type { LockSide, LockCand, LockLeg, LockCard, LockGraded, LockCell, LockReceipts } from './services/locks.js';
@@ -20490,7 +20491,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
-  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
+  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'version-league': 'Scoreboards',
   'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -20504,7 +20505,7 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
   'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'why-tags': 'Why', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons',
+  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
   'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -20520,7 +20521,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
+  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -28694,6 +28695,65 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     return { n: vm.cards, summary, html: tiles + table + books + foot };
   })();
 
+  // ── 689 (Z2) · MODEL VERSIONS (services/version-league.ts) ─────────────────
+  // Each MODEL version's board record on the cards it ran: its last pre-card
+  // BEST PICKS snapshot per card, graded through the same resolver as the
+  // ledger. Where two versions left a board on one card, the legs they split
+  // are a head-to-head on identical fights and lines. Display only.
+  const versionLeagueHtml = ((): { html: string; n: number; summary: string } => {
+    const snaps = preCardSnaps(result[STORAGE_BEST_PICKS_SNAPSHOT_KEY], eventDedupeKey, snapCardDays) as unknown;
+    const list = Array.isArray(snaps) ? (snaps as Array<Record<string, any>>) : [];
+    const last = new Map<string, Record<string, any>>();
+    for (const sn of list) {
+      const v = Number(sn?.modelVersion ?? sn?.picks?.[0]?.modelVersion);
+      const dk = eventDedupeKey(String(sn?.event || ''));
+      if (!dk || !Number.isFinite(v)) continue;
+      const id = `${dk}|${v}`;
+      const prev = last.get(id);
+      if (!prev || Date.parse(String(sn?.date || '')) > Date.parse(String(prev?.date || ''))) last.set(id, sn);
+    }
+    const typesFor = (source: string, platform: string): string[] => source === 'fp'
+      ? (/prizepicks|(^|\s)PP\b/i.test(platform) ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP'])
+      : propTypesFor(source, null);
+    const rows: VlRow[] = [];
+    for (const [id, sn] of last) {
+      const dk = id.slice(0, id.lastIndexOf('|'));
+      const v = Number(id.slice(id.lastIndexOf('|') + 1));
+      const at = Date.parse(String(sn?.date || '')) || 0;
+      const label = ledgerJumpLabel(String(sn?.event || dk));
+      for (const p of (sn?.picks || []) as Array<Record<string, any>>) {
+        const lean = String(p?.lean || '');
+        if (lean !== 'over' && lean !== 'under') continue;
+        const source = String(p?.source || 'fp');
+        const res = resolveVsArchive(dk, String(p?.fighter || ''), typesFor(source, String(p?.platform || '')), p?.line ?? null, lean);
+        if (res.outcome === 'pending') continue;
+        const fk = normalizeName(String(p?.fighter || ''))?.toLowerCase() || String(p?.fighter || '').toLowerCase();
+        rows.push({ v, card: dk, label, at, key: `${fk}|${source}|${p?.line ?? ''}`, lean, hit: res.outcome === 'hit' });
+      }
+    }
+    const lg = versionLeague(rows);
+    if (!lg.versions.length) return { html: '', n: 0, summary: '' };
+    const pf = (t: { hit: number; n: number }): string => t.n ? `${Math.round(t.hit / t.n * 100)}%` : '—';
+    const cell = (t: { hit: number; n: number }): string => t.n ? `<b>${t.hit}/${t.n}</b><i>${pf(t)}</i>` : '<i>—</i>';
+    const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const vrows = lg.versions.map(v => {
+      const duel = lg.duels.find(d => d.to === v.v);
+      const vs = duel
+        ? (duel.differ
+          ? `<span class="vl-duel ${duel.newRight > duel.oldRight ? 'pos' : duel.newRight < duel.oldRight ? 'neg' : ''}" title="On ${duel.cards} card${duel.cards === 1 ? '' : 's'} both v${duel.from} and v${v.v} left a board. They shared ${duel.shared} graded legs and took opposite sides on ${duel.differ}: v${v.v} won ${duel.newRight}, v${duel.from} won ${duel.oldRight}.">${duel.newRight}–${duel.oldRight} vs v${duel.from}</span>`
+          : `<span class="vl-duel" title="v${duel.from} and v${v.v} shared ${duel.shared} graded legs on ${duel.cards} card${duel.cards === 1 ? '' : 's'} and agreed on every side.">same as v${duel.from}</span>`)
+        : '<i>—</i>';
+      const cur = v.v === MODEL_VERSION;
+      return `<div class="vl-row${cur ? ' cur' : ''}" title="${esc(`v${v.v} cards: ${v.cards.join(', ')}`)}"><span class="vl-v">v${v.v}${cur ? ' <em>NOW</em>' : ''}</span><span>${v.cards.length}</span><span>${cell(v.all)}</span><span>${cell(v.over)}</span><span>${cell(v.under)}</span><span>${vs}</span></div>`;
+    }).join('');
+    const flag = lg.flag ? `<div class="vl-flag" title="Checked against the version before it. A head-to-head on the same legs counts first; raw rates come from different cards.">⚠ ${esc(lg.flag.text)}</div>` : '';
+    const head = `<div class="vl-row head"><span>version</span><span>cards</span><span>board</span><span>overs</span><span>unders</span><span>head to head</span></div>`;
+    const foot = `<div class="vsm-foot">Each version graded on its last BEST PICKS board before each card it saw. Versions on different cards aren't a fair race (cards swing more than versions), so the head-to-head column, same fights and lines with opposite sides, is the one to trust. Most versions ran a single card, so one row is one card's luck. Hover a row for its cards.</div>`;
+    const cur = lg.versions.find(v => v.v === MODEL_VERSION);
+    const summary = `${lg.versions.length} versions · ${cur ? `v${cur.v} ${cur.all.hit}/${cur.all.n}` : `v${MODEL_VERSION} not graded yet`}`;
+    return { n: lg.versions.length, summary, html: `${flag}<div class="vsb-table vl-table">${head}${vrows}</div>${foot}` };
+  })();
+
   // ── GLOW-UP 506 · MISS AUTOPSY ─────────────────────────────────────────────
   // Every settled leg that missed gets one primary cause, first match wins:
   // the fight's length (from the settled FightTime row), how close it was, what
@@ -29470,6 +29530,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${(() => { const st = stabilitySectionHtml(); return st.n ? cSec('lean-stability', '', '', 'Lean Stability', `<span style="font-size:10px;color:var(--text-muted)">${st.summary} · do leans that change sides hit worse?</span>`, st.html, 'margin-bottom:12px') : ''; })()}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
     ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
+    ${versionLeagueHtml.n ? cSec('version-league', '', '', 'Model Versions', `<span style="font-size:10px;color:var(--text-muted)">${versionLeagueHtml.summary} · each model version's board on the cards it ran</span>`, versionLeagueHtml.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
     ${cSec('events', '', '', 'Per-Event Results', `${resolvedRows.length} resolved`, eventHtml, 'margin-bottom:12px')}
     ${cSec('ai-accuracy', '', '', 'AI Pick Accuracy by Stat Type', `<span style="font-size:10px;color:var(--text-muted)">lean direction correct (over + under)</span>`, statSummaryHtml, 'margin-bottom:12px')}
