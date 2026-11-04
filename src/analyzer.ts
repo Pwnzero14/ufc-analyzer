@@ -9,6 +9,8 @@ import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards, cardDateMs, cardEventName } from './services/card-week.js';
 import { CARD_DAY_LOOKBACK_MS, cardDayWindow, moveSince, lineNow, seriesBooks } from './services/card-day.js';
+import { SLIP_SIZE_KEY, SLIP_SIZE_BIG, slipSizeRecord, slipSizeBacksNote, slipSizeLine } from './services/slip-size.js';
+import type { SlipSizeRecord } from './services/slip-size.js';
 import type { CardDayMove } from './services/card-day.js';
 import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './services/stat-targets.js';
 import type { TargetStat, StatTarget, TargetRecord } from './services/stat-targets.js';
@@ -19916,6 +19918,7 @@ function renderParlayLab(container: HTMLElement): void {
           <div class="parlay-builder-title">YOUR PARLAY${selectedLegs.length ? ` <span class="parlay-count-pill">${selectedLegs.length}</span>` : ''}${copySlipBtn}${placeParlayBtn}</div>
           <div class="parlay-slip">${slipRows}</div>
           ${exposurePreviewHtml()}
+          ${slipSizeNoteHtml(selectedLegs.length)}
           ${slipSummaryHtml}
           ${healthHtml}
         </div>
@@ -26455,6 +26458,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     })();
     return { html: ledgerShell('parlay', moneyStrip + seasonKillersHtml + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent, sfGrades };
   })();
+  // 684 — the slip-size record Parlay Lab's note reads (services/slip-size.ts).
+  try { noteSlipSizeRecord(slipSizeRecord([...parlayLedgerData.slipsByEvent.values()].flatMap(d => d.rows))); } catch { /* the ledger never waits on this */ }
   // BANKROLL - what the money actually did.
   //
   // Both ledgers answered "did it hit". Neither answered "am I up". 21% at 8x is
@@ -40676,6 +40681,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
   void loadBayesianPriors();
   void loadPlacedHistory();
   void loadPickemProfile();
+  void loadSlipSizeRecord(); // 684
   void loadPeCalib();
   renderFighters();
   renderLineMovementSummary();
@@ -42550,6 +42556,36 @@ type PlacedHist = { evKey: string; dir: string; source: string; statLabel: strin
 // and again whenever the ledger changes. Until the first read every book prices at
 // the 2-pick default (_pickemProfile, in MODULE STATE). A changed profile
 // re-renders, since every EV on screen moves.
+// ── PASS 684 · slip-size note (audit S4) ────────────────────────────────────
+// Parlay Lab says, once a slip has 4+ legs, what 4+ leg slips and 2-leg slips have
+// done in the Parlay Ledger, but only while that record says the bigger slips lost
+// money and did worse on both halves of the ledger (slipSizeBacksNote). The record is
+// rebuilt each time the ledger renders and saved (laptop) so Parlay Lab and the phone
+// have it without opening the ledger first. It changes nothing on the slip.
+let _slipSizeRec: SlipSizeRecord | null = null;
+let _slipSizeSig = '';
+function noteSlipSizeRecord(rec: SlipSizeRecord | null): void {
+  const sig = JSON.stringify(rec);
+  if (sig === _slipSizeSig) return;
+  _slipSizeSig = sig; _slipSizeRec = rec;
+  if (!fnIsPhone()) void storageSet({ [SLIP_SIZE_KEY]: rec }).catch(() => {});
+}
+async function loadSlipSizeRecord(): Promise<void> {
+  try {
+    const raw = (await storageGet<Record<string, unknown>>([SLIP_SIZE_KEY]))[SLIP_SIZE_KEY] as SlipSizeRecord | null | undefined;
+    if (raw && raw.cells && raw.older && raw.newer) { _slipSizeRec = raw; _slipSizeSig = JSON.stringify(raw); }
+  } catch { /* no record yet: no note */ }
+}
+function slipSizeNoteHtml(legs: number): string {
+  const rec = _slipSizeRec;
+  if (legs < SLIP_SIZE_BIG || !rec || !slipSizeBacksNote(rec)) return '';
+  const big = rec.cells['4+'], two = rec.cells['2'];
+  const usd = (x: number): string => Math.round(x).toLocaleString('en-US');
+  const pct = (c: { net: number; staked: number }): string => `${c.net >= 0 ? '+' : '−'}${Math.round(Math.abs(c.net) / Math.max(1, c.staked) * 100)}%`;
+  const tip = `From your Parlay Ledger: every settled slip with a stake, grouped by size. 4+ leg slips returned ${pct(big)} on what you staked, 2-leg slips ${pct(two)}, and the 4+ leg slips did worse on both halves of the ledger (older slips ${pct(rec.older['4+'])} vs ${pct(rec.older['2'])}, newer ${pct(rec.newer['4+'])} vs ${pct(rec.newer['2'])}). 3-leg slips: ${slipSizeLine(rec.cells['3'], usd)}. This line goes away if your 4+ leg slips catch up. It changes nothing on this slip.`;
+  return `<div class="parlay-size-note" title="${tip.replace(/"/g, '&quot;')}"><b>📉 YOUR SLIP SIZES</b> <span>4+ legs: ${slipSizeLine(big, usd)}</span> <span>2 legs: ${slipSizeLine(two, usd)}</span></div>`;
+}
+
 async function loadPickemProfile(): Promise<void> {
   try {
     const payload = await storageGet<Record<string, unknown>>([STORAGE_PARLAY_PLACED_KEY]);
@@ -42568,6 +42604,7 @@ async function loadPickemProfile(): Promise<void> {
 if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && STORAGE_PARLAY_PLACED_KEY in changes) void loadPickemProfile();
+    if (area === 'local' && SLIP_SIZE_KEY in changes && fnIsPhone()) void loadSlipSizeRecord(); // 684: the laptop's record reaching the phone
   });
 }
 

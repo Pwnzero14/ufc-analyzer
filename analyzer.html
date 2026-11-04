@@ -1798,6 +1798,10 @@ body {
 }
 .parlay-slip-leg:last-child { border-bottom: none; }
 .parlay-slip-remove { cursor: pointer; color: var(--text4); font-size: 11px; }
+/* 684 — slip-size note (audit S4): one quiet line once a slip has 4+ legs. */
+.parlay-size-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 8px 0 2px; padding: 7px 10px; border-left: 2px solid var(--gold); border-radius: 0 6px 6px 0; background: rgba(248,198,74,.05); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text2); cursor: help; }
+.parlay-size-note b { font-weight: 700; font-size: 10px; letter-spacing: .08em; color: var(--gold); }
+.parlay-size-note span { white-space: nowrap; }
 .parlay-slip-remove:hover { color: #ff6c88; }
 
 /* Health score */
