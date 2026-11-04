@@ -954,7 +954,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      whose FP side was placeable. An SS, TD or FT lean on FP's side now leads when its
 //      v68 WIN % cell beats FP's and its stat and side have 15+ graded leans. Held out a
 //      card at a time (6 cards, 102 fighters): 57.8% -> 60.8%. Best Picks unchanged.
-export const MODEL_VERSION = 79;
+//  v80 (2026-11-04) Promoted Challengers switch themselves off (pass 685, audit II).
+//      A promoted Challenger whose calls where it differs from the live lean hit 50% or
+//      less on its last 10 graded cards (20+ legs) comes out of the model by itself, and
+//      goes back in at 55%; one taken out by hand stays out. A Challenger can be
+//      promoted only once its WINNING survives every Challenger judged together
+//      (Benjamini-Hochberg, FDR 10%). With nothing promoted the leans are v79's.
+export const MODEL_VERSION = 80;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

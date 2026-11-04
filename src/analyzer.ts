@@ -73,6 +73,8 @@ import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } 
 import type { FpBrainWeights } from './services/brain-weights.js';
 import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
 import type { NudgeRec } from './services/nudge-size.js';
+import { fdrPass, FDR_Q, promoWindow, promoSwitch, PROMO_SWITCH_CARDS, PROMO_SWITCH_MIN_LEGS, PROMO_SWITCH_ON_AT } from './services/fdr.js';
+import type { PromoLeg } from './services/fdr.js';
 import { leanHistories, stabilityRecord, flipCount, stabBucket } from './services/lean-stability.js';
 import { REASON_CALLS_KEY, REASON_STATS, REASON_MIN, reasonEntry, withCard, scoreReasons, reasonLookup } from './services/reason-score.js';
 import { WHY_TAGS, WHY_MIN, whyLabel, whyShort, cleanWhy, applyWhyEdit, buildWhyScore } from './services/why-tags.js';
@@ -11461,7 +11463,7 @@ const PROMO_KEY = 'model_promotions_v1';
 // (services/nudge-size.ts): 1 until it has NUDGE_MIN_N graded calls.
 let _nudgeRec: Record<string, NudgeRec> = {};
 const nudgeOf = (id: string): number => nudgeScale(_nudgeRec[id]);
-type PromoEntry = { on: boolean; at: number; rec?: string };
+type PromoEntry = { on: boolean; at: number; rec?: string; auto?: boolean }; // 685: auto = the switch moved it
 let _promos: Record<string, PromoEntry> = {};
 /** The scout reads are in the model unless switched off; everything else only when promoted. */
 function promoOn(id: string): boolean { return id === 'scout' ? _promos['scout']?.on !== false : _promos[id]?.on === true; }
@@ -11482,6 +11484,33 @@ async function setPromotion(id: string, on: boolean, rec: string): Promise<void>
   await storageSet({ [PROMO_KEY]: cur });
   _promos = cur;
   if (allFighters.length) renderFighters();
+}
+/** 685: a promoted Challenger whose last PROMO_SWITCH_CARDS cards hit 50% or less
+ *  comes out of the model by itself (marked auto); one that came out that way goes
+ *  back in at PROMO_SWITCH_ON_AT%. One he took out by hand stays out. */
+async function checkPromoSwitches(diff: Map<string, PromoLeg[]>): Promise<void> {
+  await loadPromotions();
+  const notes: string[] = [];
+  for (const spec of SHADOW_CHALLENGERS) {
+    const st = _promos[spec.id];
+    if (!st) continue;
+    const w = promoWindow(diff.get(spec.id) || []);
+    const move = promoSwitch(st, w);
+    if (!move) continue;
+    const rec = `${w.h}/${w.n}`;
+    let raw: unknown;
+    try { raw = (await storageGet<Record<string, unknown>>([PROMO_KEY]))[PROMO_KEY]; } catch { raw = null; }
+    const cur = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, PromoEntry>) } : {};
+    cur[spec.id] = { on: move === 'on', at: Date.now(), rec, auto: true };
+    await storageSet({ [PROMO_KEY]: cur });
+    _promos = cur;
+    notes.push(`${spec.title} switched itself ${move === 'on' ? 'back on' : 'off'}: ${rec} on its last ${w.cards} cards`);
+  }
+  if (notes.length) {
+    debugLog(`promo switch: ${notes.join(' · ')}`);
+    showToast(`⚙ ${notes.join(' · ')}`);
+    if (allFighters.length) renderFighters();
+  }
 }
 function applyPromotionsToFighter(fighter: AnalyzerFighter, doc: BdNotes | null): void {
   const calls = new Map<string, Array<{ side: 'over' | 'under'; label: string; id: string }>>();
@@ -24413,6 +24442,33 @@ async function persistShadowCalls(fighters: AnalyzerFighter[]): Promise<void> {
   }
 }
 
+/** 685: each Challenger's settled legs where it differs from the live lean, with
+ *  the card they came from (the record the luck gate and the promo switch read). */
+function challengerDiffLegs(
+  log: ShadowCall[],
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+): Map<string, PromoLeg[]> {
+  const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
+  const out = new Map<string, PromoLeg[]>();
+  for (const c of log) {
+    if (!c?.id || c.live === c.side) continue;
+    const ek = keyOf(String(c.event || '')) || c.ek;
+    if (resultFor(ek, c.fighter, c.stat, c.book) == null) continue;
+    const hit = gradeLeg(ek, c.fighter, c.stat, c.book, c.side, Number(c.line));
+    if (hit == null) continue;
+    (out.get(c.id) || out.set(c.id, []).get(c.id)!).push({ card: ek, ts: Number(c.cardTs) || 0, hit });
+  }
+  return out;
+}
+/** 685: the Challengers that keep WINNING once all of them are judged together. */
+function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
+  return fdrPass(SHADOW_CHALLENGERS.map(spec => {
+    const legs = diff.get(spec.id) || [];
+    return { id: spec.id, hit: legs.filter(l => l.hit).length, n: legs.length };
+  }), SHADOW_MIN_LEGS);
+}
+
 function challengersHtml(
   log: ShadowCall[],
   rowsForEvent: (key: string) => PropArchiveRecord[],
@@ -24426,7 +24482,10 @@ function challengersHtml(
   const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', td: 'TD', ft: 'FT' };
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
 
-  let winning = 0, losing = 0, close = 0, early = 0, logged = 0;
+  let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0;
+  // 685: WINNING has to survive every Challenger being judged at once.
+  const gate = challengerLuckGate(challengerDiffLegs(log, rowsForEvent, keyOf));
+  const tested = SHADOW_CHALLENGERS.length;
   const pendingCards = new Set<string>();
   const gradedCards = new Set<string>();
   const cards = SHADOW_CHALLENGERS.map((spec) => {
@@ -24452,9 +24511,9 @@ function challengersHtml(
     const z = D ? (W - D / 2) / Math.sqrt(D / 4) : 0;
     const status = !legs.length ? (pending.length ? 'logged' : 'wait')
       : D < SHADOW_MIN_LEGS ? 'early'
-      : z >= 1.28 ? 'on' : z <= -1.28 ? 'fail' : 'behind';
-    if (status === 'on') winning++; else if (status === 'fail') losing++; else if (status === 'behind') close++; else if (status === 'early') early++; else logged++;
-    const statusLabel = ({ wait: 'WAITING', logged: 'LOGGED', early: 'EARLY', on: 'WINNING', behind: 'TOO CLOSE', fail: 'LOSING' } as Record<string, string>)[status];
+      : z >= 1.28 ? (gate.has(spec.id) ? 'on' : 'lucky') : z <= -1.28 ? 'fail' : 'behind';
+    if (status === 'on') winning++; else if (status === 'lucky') lucky++; else if (status === 'fail') losing++; else if (status === 'behind') close++; else if (status === 'early') early++; else logged++;
+    const statusLabel = ({ wait: 'WAITING', logged: 'LOGGED', early: 'EARLY', on: 'WINNING', lucky: 'LUCKY?', behind: 'TOO CLOSE', fail: 'LOSING' } as Record<string, string>)[status];
     const pendCard = pending.length ? cardLabel(Math.max(...pending.map(c => Number(c.cardTs) || 0))) : '';
     const verdict = status === 'wait'
       ? 'Logs its first calls before the next card.'
@@ -24463,7 +24522,9 @@ function challengersHtml(
         : status === 'early'
           ? `Too few legs to call yet: ${D} of ${SHADOW_MIN_LEGS} where it differs from the live lean.`
           : status === 'on'
-            ? 'Beating the live lean by more than luck. Ready to offer as a model change.'
+            ? `Beating the live lean by more than luck, even judged beside all ${tested} Challengers. Ready to offer as a model change.`
+            : status === 'lucky'
+              ? `Ahead of the live lean, but with ${tested} Challengers tested at once a lead this size turns up by chance. Keep testing before it can be promoted.`
             : status === 'fail'
               ? 'Losing to the live lean. Drop it.'
               : 'Too close to call. Keep testing.';
@@ -24499,7 +24560,7 @@ function challengersHtml(
     }
     const strip = chips.length ? chips.join('') : '<span class="rsb-card-empty">Card by card, once its calls settle</span>';
 
-    return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status}">
+    return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status === 'lucky' ? 'behind' : status}">
         <div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">${statusLabel}</span></div>
         <div class="rsb-what">${spec.what}.</div>
         <div class="rsb-main"><div class="rsb-big" style="--p:${D ? pct(W, D) : 0}">${big}</div>${meter}</div>
@@ -24515,9 +24576,9 @@ function challengersHtml(
   const n = SHADOW_CHALLENGERS.length;
   const summary = winning + losing + close + early === 0
     ? `${n} challengers · ${pendingCards.size ? `calls logged for ${pendingCards.size} card${pendingCards.size === 1 ? '' : 's'}, waiting for results` : 'logging before the next card'}`
-    : [winning && `${winning} winning`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
+    : [winning && `${winning} winning`, lucky && `${lucky} lucky?`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
   const html = `<div class="rsb rsb-board-chal">
-      <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean.</span></div>
+      <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean. All ${tested} are judged together, so <b>WINNING</b> means a lead that luck across that many ideas wouldn't explain (false-discovery rate ${Math.round(FDR_Q * 100)}%); a lead that doesn't clear it shows <b>LUCKY?</b>.</span></div>
       <div class="rsb-grid">${cards.join('')}</div>
     </div>`;
   return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
@@ -26868,8 +26929,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const promoBoard = ((): { html: string; summary: string } => {
     type Cand = { id: string; icon: string; title: string; what: string; hit: number; n: number; extra: string; inModel: boolean; kind: 'challenger' | 'bd' | 'scout' };
     const cands: Cand[] = [];
+    let gate = new Set<string>(); // 685: the luck gate, as on the Challengers board
     try {
       const log = Array.isArray(result[SHADOW_LOG_KEY]) ? (result[SHADOW_LOG_KEY] as ShadowCall[]) : [];
+      gate = challengerLuckGate(challengerDiffLegs(log, rowsForEvent, eventDedupeKey));
       const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
       for (const spec of SHADOW_CHALLENGERS) {
         let W = 0, D = 0, all = 0, allHit = 0;
@@ -26891,7 +26954,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const sc = scoutRecord(result[SC_LEANS_KEY]);
     cands.push({ id: 'scout', icon: '🔎', title: 'Scout reads (FightingStats)', what: 'One read per prop from the matchup reports, in the model since v74.', hit: sc.hits, n: sc.hits + sc.misses, extra: `against the model ${sc.against[0]}/${sc.against[0] + sc.against[1]}`, inModel: promoOn('scout'), kind: 'scout' });
     const pct = (h: number, n: number): string => (n ? `${Math.round((h / n) * 100)}%` : '—');
-    const ready = (c: Cand): boolean => c.n >= PROMO_MIN_N && c.hit / c.n >= PROMO_MIN_RATE;
+    const byRate = (c: Cand): boolean => c.n >= PROMO_MIN_N && c.hit / c.n >= PROMO_MIN_RATE;
+    // 685: a Challenger also has to clear the luck gate across every Challenger.
+    const lucky = (c: Cand): boolean => c.kind === 'challenger' && byRate(c) && !gate.has(c.id);
+    const ready = (c: Cand): boolean => byRate(c) && !lucky(c);
     // 653: the push each source makes now (sized by its record once it has NUDGE_MIN_N calls).
     for (const c of cands) {
       const sc = nudgeScale({ hit: c.hit, miss: c.n - c.hit });
@@ -26906,7 +26972,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       .sort((a, b) => a.rk - b.rk || b.c.n - a.c.n)
       .map(({ c }) => {
         const r = ready(c);
-        const status = c.inModel ? (c.kind === 'scout' && !_promos['scout'] ? 'IN THE MODEL (v74)' : 'IN THE MODEL') : r ? 'READY' : c.n ? `${c.n}/${PROMO_MIN_N} CALLS` : 'NO RECORD YET';
+        const autoOff = !c.inModel && _promos[c.id]?.auto === true && _promos[c.id]?.on === false;
+        const status = c.inModel ? (c.kind === 'scout' && !_promos['scout'] ? 'IN THE MODEL (v74)' : 'IN THE MODEL') : autoOff ? 'SWITCHED ITSELF OFF' : lucky(c) ? 'LUCKY?' : r ? 'READY' : c.n ? `${c.n}/${PROMO_MIN_N} CALLS` : 'NO RECORD YET';
         const cls = c.inModel ? 'in' : r ? 'ready' : 'wait';
         const recTxt = `${c.hit}/${c.n}`;
         const btn = phone ? '' : c.inModel
@@ -26918,7 +26985,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         return `<div class="promo-row ${cls}"><span class="promo-i">${c.icon}</span><span class="promo-t" title="${tpEsc(c.what)}">${tpEsc(c.title)}<em>${tpEsc(c.extra)}</em></span><span class="promo-r" title="${recTxt} ${basis}"><b>${pct(c.hit, c.n)}</b><i>${recTxt}</i></span><span class="promo-s ${cls}">${status}</span><span class="promo-a">${btn}</span></div>`;
       }).join('') + (quiet.length ? `<div class="promo-row wait"><span class="promo-i">⚑</span><span class="promo-t" title="${tpEsc(quiet.map(c => c.title).join(' · '))}">${quiet.length} more with no graded calls yet<em>${tpEsc(quiet.slice(0, 4).map(c => c.title).join(' · '))}${quiet.length > 4 ? ' …' : ''}</em></span><span class="promo-r"><b>—</b></span><span class="promo-s wait">WAITING</span><span class="promo-a"></span></div>` : '');
     const nIn = cands.filter(c => c.inModel).length, nReady = cands.filter(c => !c.inModel && ready(c)).length;
-    const head = `<div class="promo-note">A source can move the leans once it has <b>${PROMO_MIN_N}</b> graded calls at <b>${Math.round(PROMO_MIN_RATE * 100)}%</b> or better (a Challenger counted where it differs from the live lean). Promoted, it adds <b>+${PROMO_AGREE_CONF}</b> confidence when it calls the lean’s side and takes <b>−${PROMO_AGAINST_CONF}</b> when it calls the other, and from ${NUDGE_MIN_N} graded calls that push grows or shrinks with its record (about the same at 58%, half again at 65%+, nothing near 50%); it never flips a lean. Each lean snapshot records what was promoted, so the Archive can compare.${phone ? ' Promote from the laptop.' : ''}</div>`;
+    const head = `<div class="promo-note">A source can move the leans once it has <b>${PROMO_MIN_N}</b> graded calls at <b>${Math.round(PROMO_MIN_RATE * 100)}%</b> or better (a Challenger counted where it differs from the live lean, and it has to keep its WINNING once all ${SHADOW_CHALLENGERS.length} Challengers are judged together, or it shows <b>LUCKY?</b>). A promoted Challenger that hits 50% or less on its last ${PROMO_SWITCH_CARDS} cards (${PROMO_SWITCH_MIN_LEGS}+ legs) switches itself off, and back on at ${PROMO_SWITCH_ON_AT}%. Promoted, it adds <b>+${PROMO_AGREE_CONF}</b> confidence when it calls the lean’s side and takes <b>−${PROMO_AGAINST_CONF}</b> when it calls the other, and from ${NUDGE_MIN_N} graded calls that push grows or shrinks with its record (about the same at 58%, half again at 65%+, nothing near 50%); it never flips a lean. Each lean snapshot records what was promoted, so the Archive can compare.${phone ? ' Promote from the laptop.' : ''}</div>`;
     return { summary: `${nIn} in the model · ${nReady} ready`, html: `${head}<div class="promo-list"><div class="promo-row head"><span></span><span>source</span><span>record</span><span>status</span><span></span></div>${rows}</div>` };
   })();
 
@@ -46587,6 +46654,11 @@ async function loadFighterRecords(): Promise<void> {
     const changed = JSON.stringify(rec) !== JSON.stringify(_nudgeRec);
     _nudgeRec = rec;
     if (changed && allFighters.length) renderFighters();
+    // 685: promoted Challengers switch themselves off (and back on) on their recent record.
+    if (log.length && !fnIsPhone()) {
+      const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []) as PropArchiveRecord[];
+      await checkPromoSwitches(challengerDiffLegs(log, makeRowsByEvent(rows, frDedupeKey), frDedupeKey));
+    }
   } catch { /* fixed sizes */ }
   // 652: grade the FP brains' logged calls and save their earned weights for the next lean build.
   try {
