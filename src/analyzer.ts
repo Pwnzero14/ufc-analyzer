@@ -75,6 +75,8 @@ import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
 import type { NudgeRec } from './services/nudge-size.js';
 import { fdrPass, FDR_Q, promoWindow, promoSwitch, PROMO_SWITCH_CARDS, PROMO_SWITCH_MIN_LEGS, PROMO_SWITCH_ON_AT } from './services/fdr.js';
 import type { PromoLeg } from './services/fdr.js';
+import { readSeen, writeSeen, leanChanges, SEEN_STATS } from './services/lean-seen.js';
+import type { SeenFighter, SeenStore } from './services/lean-seen.js';
 import { leanHistories, stabilityRecord, flipCount, stabBucket } from './services/lean-stability.js';
 import { REASON_CALLS_KEY, REASON_STATS, REASON_MIN, reasonEntry, withCard, scoreReasons, reasonLookup } from './services/reason-score.js';
 import { WHY_TAGS, WHY_MIN, whyLabel, whyShort, cleanWhy, applyWhyEdit, buildWhyScore } from './services/why-tags.js';
@@ -38126,6 +38128,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           ${brainChipHtml(f)}
           ${fighterRecordChipHtml(f)}
           ${stabilityChipHtml(f)}
+          ${leanSeenChipHtml(f)}
           ${sosChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
@@ -46750,6 +46753,45 @@ function confBuildHtml(f: AnalyzerFighter, lean: EffectiveLean): string {
   }).join('');
   return `<div class="conf-build"><div class="cb-head"><span>CONFIDENCE BUILD</span><em>${lo}–${hi}% scale · hover a step</em></div>${rows}</div>`;
 }
+// ── 688 · ◆ CHANGED since you last looked (services/lean-seen.ts) ───────────
+let _leanSeenBase: SeenStore | null | undefined; // the leans this device showed on its last open
+const SEEN_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
+function seenLeansOf(f: AnalyzerFighter): SeenFighter {
+  const out: SeenFighter = {};
+  for (const st of SEEN_STATS) {
+    const l = leanForStat(f, st);
+    if (l && (l.lean === 'over' || l.lean === 'under') && Number.isFinite(Number(l.conf))) out[st] = [l.lean === 'over' ? 'o' : 'u', Math.round(Number(l.conf))];
+  }
+  return out;
+}
+function leanSeenChipHtml(f: AnalyzerFighter): string {
+  if (_leanSeenBase === undefined) _leanSeenBase = readSeen();
+  const base = _leanSeenBase;
+  if (!base) return '';
+  const ch = leanChanges(base.f[(normalizeName(f.name) || f.name).toLowerCase()], seenLeansOf(f));
+  if (!ch.length) return '';
+  const side = (x: [string, number]): string => `${x[0] === 'o' ? 'OVER' : 'UNDER'} ${x[1]}`;
+  const when = new Date(base.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const lines = ch.map(c => `${SEEN_LABEL[c.stat] || c.stat.toUpperCase()}: ${side(c.from)} → ${c.to ? side(c.to) : 'no lean'}`);
+  const flips = ch.filter(c => c.flipped).length;
+  const label = ch.slice(0, 2).map(c => `${SEEN_LABEL[c.stat] || c.stat.toUpperCase()}${c.flipped ? ' ⇄' : c.to && c.to[1] > c.from[1] ? ' ▲' : ' ▼'}`).join(' · ') + (ch.length > 2 ? ` · ${ch.length - 2} more` : '');
+  const tip = `Changed since you last looked (${when}): ${lines.join('; ')}. ⇄ = switched side, ▲ ▼ = confidence up or down 5+. Display only.`;
+  return `<div class="bd-chips"><span class="seen-chip${flips ? ' seen-flip' : ''}" title="${tpEsc(tip)}">◆ CHANGED ${tpEsc(label)}</span></div>`;
+}
+/** Remembers the leans on screen once a minute while the page is visible. */
+function startLeanSeenSaver(): void {
+  if (_leanSeenBase === undefined) _leanSeenBase = readSeen();
+  setInterval(() => {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    const cur: Record<string, SeenFighter> = {};
+    for (const f of allFighters) {
+      if (!isUpcomingCardFighter(f.name)) continue;
+      const s = seenLeansOf(f);
+      if (Object.keys(s).length) cur[(normalizeName(f.name) || f.name).toLowerCase()] = s;
+    }
+    if (Object.keys(cur).length) writeSeen(cur);
+  }, 60_000);
+}
 function stabilityChipHtml(f: AnalyzerFighter): string {
   const card = _leanHist?.get(frDedupeKey(upcomingEventName || ''));
   if (!card) return '';
@@ -50570,6 +50612,7 @@ function initAnalyzerCore(): void {
   bindRuleTester(); // 648
   void loadMinedRules().then(() => setTimeout(() => { void runRuleMiner(); }, 45_000)); // 651: after the board has loaded
   void loadPromotions(); // 649
+  startLeanSeenSaver(); // 688
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => { if (area === 'local' && PROMO_KEY in changes) void loadPromotions(); });
   void loadWeighIns(); // 643
   void loadFighterRecords(); // 645
