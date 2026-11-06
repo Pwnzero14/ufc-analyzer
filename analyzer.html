@@ -54162,6 +54162,19 @@ html.is-phone-web .why-pop { width: min(300px, calc(100vw - 16px)); }
    term by term under the number. */
 .fpx-build .fpx-hint { font-style: normal; font-size: 8.5px; color: var(--text3); opacity: .8; }
 .fpx-out .fpx-math { display: block; flex-basis: 100%; margin-top: 3px; font-style: normal; font-size: 9px; line-height: 1.45; color: var(--text2); letter-spacing: 0.02em; white-space: normal; }
+
+/* ═══ GLOW-UP 691 · OPEN FIGHTS LINE UP ══════════════════════════════════════
+   An open fight stretches both fighter columns to the taller one (for the
+   spine), and 636's even-cards rules let each fighter's top grow to fill that
+   and pin its line tiles to the bottom: the shorter fighter's whole column
+   slid down by the difference (Walker's tiles sat ~1,400px below Acosta's,
+   Derrick Lewis's top grew to 7,000px). While a fight is open the tops no
+   longer grow (the spare height sits under the shorter column, as before
+   636); the levelling pass gives both tops the taller one's height, so the
+   tiles and the leans start on the same line, as they do on a closed card. */
+@media (min-width: 1101px) {
+  .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main { flex: 0 0 auto; min-height: var(--lvl-main-h, auto); }
+}
 </style>
 </head>
 <body>

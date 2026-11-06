@@ -39348,6 +39348,8 @@ function setupResearchPair(pair: HTMLElement): void {
       scheduleResearchLevel(pair);
     });
     for (const d of details) ro.observe(d.querySelector('.detail-grid')!);
+    // GLOW-UP 691 — a top that grows (a chip loads) re-levels the tops too.
+    pair.querySelectorAll<HTMLElement>(':scope > .fighter-row > .fighter-main').forEach((m) => ro.observe(m));
     _researchObservers.set(pair, ro);
     // Anything you do inside the fight (a fold, SIGNAL ONLY, a book chip) is a
     // real change, so it clears the loop guard's memory of past sizes.
@@ -39413,7 +39415,7 @@ function scheduleResearchLevel(pair: HTMLElement): void {
 function noteResearchLevelled(pair: HTMLElement): void {
   _researchPasses.set(pair, (_researchPasses.get(pair) || 0) + 1);
   _researchLastPass.set(pair, performance.now());
-  pair.querySelectorAll<HTMLElement>(':scope > .fighter-row > .fighter-detail > .detail-grid').forEach((g) => _researchLevelledH.set(g, g.offsetHeight));
+  pair.querySelectorAll<HTMLElement>(':scope > .fighter-row > .fighter-detail > .detail-grid, :scope > .fighter-row > .fighter-main').forEach((g) => _researchLevelledH.set(g, g.offsetHeight));
 }
 
 // ── GLOW-UP 544j · levelling loop guard ─────────────────────────────────────
@@ -39509,11 +39511,28 @@ function levelResearchRows(pair: HTMLElement): void {
   const reset = (el: HTMLElement): void => { el.style.marginTop = ''; el.style.minHeight = ''; };
   const all = Array.from(pair.querySelectorAll<HTMLElement>('.research-lvl'));
   all.forEach(reset);
+  const mains = Array.from(pair.querySelectorAll<HTMLElement>(':scope > .fighter-row > .fighter-main'));
+  mains.forEach((m) => m.style.removeProperty('--lvl-main-h'));
   if (details.length !== 2) return;
   const [dA, dB] = details;
   // Side by side only: when the screen is too narrow for two columns per
   // fighter, the rows stack and levelling would just add gaps.
   if (dA.getBoundingClientRect().right > dB.getBoundingClientRect().left) return;
+  // GLOW-UP 691 — both fighters' tops (name, chips, line tiles) get the taller
+  // one's height first, so the tiles and everything under them start level.
+  // The CSS reads it only while the fight is open (1101px+, where 636 pins the
+  // tiles to the bottom of the top).
+  if (mains.length === 2) {
+    const hs = mains.map((m) => m.offsetHeight);
+    const tall = Math.max(...hs);
+    mains.forEach((m, i) => {
+      if (tall - hs[i] < 0.5) return;
+      const cs = getComputedStyle(m);
+      const pb = cs.boxSizing === 'border-box' ? 0
+        : ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((s, k) => s + (parseFloat(cs[k as 'paddingTop']) || 0), 0);
+      m.style.setProperty('--lvl-main-h', `${tall - pb}px`);
+    });
+  }
   // Layout positions, not getBoundingClientRect: the panels slide in with a
   // transform on open, and measuring mid-animation would level to a moving target.
   const topOf = (el: HTMLElement): number => {
