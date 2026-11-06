@@ -3085,3 +3085,32 @@ html.is-phone-web[data-phone-view="all"] #cardDayPanel:not([hidden]) {
 }
 #cardDayPanel .cd-now { flex: none; font-style: normal; font-size: 11px; color: var(--gold); }
 #cardDayPanel .cd-hn { margin-left: 4px; font-weight: 500; letter-spacing: .04em; color: var(--text2); text-shadow: none; }
+
+/* GLOW-UP 693 — UI glow-up pass on the phone.
+   · The sync chip in the header ends in '…' when its message is long (its
+     inline-flex box ignored text-overflow, so the text was cut mid-word).
+   · Post-card digest: the CARDS chips are 36px tall here for the thumb; their
+     text sat at the top of the chip. It is centred, and the season chip matches.
+   · My Slate: the ▲/▼ sat alone on a third line under the actions, an empty
+     band. It sits at the end of the title line.
+   · An open fighter's lean panels: the ▲ ▼ that queue a side ran out of the
+     narrow column (cut off in every panel, the FP Lines books too). They sit
+     under the book chip, splitting its width.
+   · The jump bar over My Bets / Archive is fully opaque (the page read through
+     it), and its chip rail fades at the right edge so cut-off chips read as
+     "scroll for more". */
+html.is-phone-web .header-right #phoneSyncPill { display: inline-block !important; line-height: 36px; vertical-align: middle; max-width: 100%; }
+html.is-phone-web .dg-cards :is(.dg-card, .dg-season) { align-items: center !important; min-height: 36px; }
+html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-chevron { order: 3; margin-left: auto; padding: 4px 2px 4px 8px; }
+html.is-phone-web .fighter-detail .fpbk-rail { display: flex; width: 100%; margin-left: 0; margin-top: 4px; }
+html.is-phone-web .fighter-detail .fpbk { flex-wrap: wrap; row-gap: 6px; max-width: 100%; padding: 6px 8px; }
+html.is-phone-web .fighter-detail .book-place { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+html.is-phone-web .fighter-detail .book-place > .place-chip { max-width: 100%; min-width: 0; flex-wrap: wrap; white-space: normal; text-align: left; }
+html.is-phone-web .fighter-detail :is(.fpbk, .book-place) > .side-pick { flex: 1 0 100%; display: flex; gap: 6px; margin-left: 0; }
+html.is-phone-web .fighter-detail :is(.fpbk, .book-place) > .side-pick > .side-pick-btn { flex: 1 1 0; justify-content: center; }
+html.is-phone-web .data-subnav { background: linear-gradient(180deg, #0e1426, #090d1a) !important; }
+html.is-phone-web .data-subnav:not(.dsn-tabbed) .dsn-rail {
+  scrollbar-width: none; padding-right: 18px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
