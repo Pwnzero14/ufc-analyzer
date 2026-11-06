@@ -11,6 +11,9 @@
 // card during the hold after a card). 80 cards kept; synced like the rest, so a cloud
 // thread reads it with `node dev/fetch-snapshot.mjs`. Display unchanged.
 //
+// 696 adds the moneylines as a timeline (ml), for testing whether props lag a
+// moneyline move.
+//
 // Service worker only. Every call swallows its own errors.
 
 export const FIGHT_ODDS_ARCHIVE_KEY = 'fight_odds_archive_v1';
@@ -18,7 +21,11 @@ const MAX_CARDS = 80;
 const MOV_KEY = 'fight_mov_dk_v1';
 const DIST_KEY = 'fight_distance_dk_v1';
 const RMOV_KEY = 'fight_round_mov_dk_v1';
-const SOURCE_KEYS = [MOV_KEY, DIST_KEY, RMOV_KEY];
+// 696: the moneylines (fight_odds_moneyline, name -> American odds) as a timeline, so a
+// later pass can test whether props lag a moneyline move (big idea 6, Market Ripple).
+const ML_KEY = 'fight_odds_moneyline';
+const ML_MAX_POINTS = 120;
+const SOURCE_KEYS = [MOV_KEY, DIST_KEY, RMOV_KEY, ML_KEY];
 
 /** American odds per fighter for each method. */
 export type MovPrice = Record<string, { ko: number | null; sub: number | null; dec: number | null }>;
@@ -34,6 +41,8 @@ export interface FightOddsBout {
   mov?: Kept<MovPrice>;
   dist?: Kept<DistPrice>;
   rmov?: Kept<RoundMovPrice>;
+  /** 696: every change of the two moneylines, [at, f1 odds, f2 odds], oldest first (first = opener seen). */
+  ml?: Array<[number, number | null, number | null]>;
 }
 export interface FightOddsCard { event: string; date: string; firstAt: number; lastAt: number; bouts: Record<string, FightOddsBout> }
 export interface FightOddsArchive { v: 1; cards: Record<string, FightOddsCard> }
@@ -112,6 +121,28 @@ export function syncFightOddsArchive(): Promise<void> {
       for (const [name, p] of Object.entries(obj(raw[DIST_KEY]))) {
         if (!p || typeof p !== 'object' || (p.yes == null && p.no == null)) continue;
         const g = groupOf(name); if (g && !g.dist) g.dist = { yes: p.yes ?? null, no: p.no ?? null };
+      }
+
+      // Moneylines: full-name matches only. This store keeps every fighter it ever saw,
+      // so a last-name match could fold a past fighter's price into tonight's bout.
+      const ml = obj(raw[ML_KEY]);
+      const mlOf = (n: string): number | null => {
+        const full = plain(n);
+        for (const [k, v] of Object.entries(ml)) if (plain(k) === full && Number.isFinite(Number(v)) && Number(v) !== 0) return Number(v);
+        return null;
+      };
+      for (const c of cards) for (const f of c.fighters!) {
+        const a = mlOf(f.f1), b = mlOf(f.f2);
+        if (a == null && b == null) continue;
+        const hit = boutOf(f.f1);
+        if (!hit || hit.bout.f1 !== f.f1) continue;
+        const pts = hit.bout.ml || (hit.bout.ml = []);
+        const lastPt = pts[pts.length - 1];
+        if (lastPt && lastPt[1] === a && lastPt[2] === b) continue;
+        pts.push([now, a, b]);
+        if (pts.length > ML_MAX_POINTS) pts.splice(1, pts.length - ML_MAX_POINTS); // keep the opener
+        hit.card.lastAt = now;
+        changed = true;
       }
 
       for (const g of groups.values()) {
