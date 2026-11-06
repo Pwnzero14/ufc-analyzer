@@ -54207,6 +54207,67 @@ html.is-phone-web .why-pop { width: min(300px, calc(100vw - 16px)); }
 .plp-sgp-game:first-child { margin-top: 0; }
 .plp-sgp-game b { color: var(--gold); letter-spacing: 0.02em; }
 .plp-leg.in-sgp { padding-left: 4px; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--blue) 45%, transparent); }
+
+/* ═══ GLOW-UP 693 · UI GLOW-UP PASS ═══════════════════════════════════════════
+   A sweep of the board, the open fight, the Data and My Bets views and the
+   modals at 1400px, 1980px and phone width. Fixes what was cut off, stacked
+   badly or painted where it shouldn't be:
+   1. The line-tile rail of an open fight no longer paints a dark block at its
+      right end. 61's scroll shadows cover their own ends with var(--card); an
+      open fighter sits on a different colour, so the cover showed as a block.
+      159's edge fade already says "more this way" on the board's rails.
+   2. Fighter cards side by side on a laptop (1101-1540px): the lean column
+      fits. The name, stats and lean minimums (192 + 180 + 150) plus the arrow
+      were wider than an open fighter at 1400px (552px), so W.Avg / FV / EV
+      were cut off, and on closed cards the lean badge ran under the ▼. The
+      lean badge packs tighter, the ▼ column hides on an open fight (its
+      header has the way out) and the open spine is 204px, not 220px.
+   3. The view tabs fit on one row at 1400px, so ⚙ no longer drops to a row
+      of its own.
+   4. Probability Engine and Scenario Dial tables fit a narrow panel: tighter
+      columns once the table is under ~620px, so UNDER / READ and ± / SIDE show
+      instead of being cut off. */
+
+/* 1 */
+.fight-pair .fighter-main > .platform-lines { background: none; }
+
+/* 2 */
+@media (min-width: 1101px) and (max-width: 1540px) {
+  .fight-pair .fighter-main {
+    grid-template-columns: minmax(190px, 1.15fr) minmax(150px, 1.2fr) minmax(166px, 1fr) 16px;
+    column-gap: 6px; padding-left: 10px; padding-right: 10px;
+  }
+  /* open: the fight's own header carries ‹ › and the way out, so the ▼ column
+     goes and the spine gives up 16px; that is what the stats tiles needed */
+  .fight-pair:has(.fighter-row.expanded),
+  .fight-pair.fight-pair-no-spine:has(.fighter-row.expanded) { grid-template-columns: minmax(0, 1fr) 204px minmax(0, 1fr); }
+  .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main { grid-template-columns: minmax(190px, 1.15fr) minmax(150px, 1.2fr) minmax(166px, 1fr); }
+  .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main > .row-expand-slot { display: none; }
+  .fight-pair .fighter-main > .lean-cell { min-width: 0; padding-left: 0; }
+  .fight-pair .fighter-main > .lean-cell > * { max-width: 100%; }
+  .fight-pair .fighter-main .lean-badge { min-width: 0; padding-left: 9px !important; padding-right: 9px !important; gap: 6px; letter-spacing: 0.05em; }
+  .fight-pair .fighter-main .archive-accuracy-badge { flex-wrap: wrap; row-gap: 1px; }
+}
+
+/* 3 */
+@media (min-width: 1101px) and (max-width: 1540px) {
+  .filter-bar-bottom .view-tabs .tab-btn { padding-left: 9px; padding-right: 9px; letter-spacing: 0.06em; }
+  .filter-bar-bottom .view-tabs .tab-btn.tab-btn-primary { padding-left: 12px; }
+}
+
+/* 4 */
+html:not(.is-phone-web) :is(.pe-table, .sd-table) { container-type: inline-size; }
+@container (max-width: 620px) {
+  html:not(.is-phone-web) .pe-row {
+    grid-template-columns: 40px 50px minmax(92px, auto) 34px minmax(36px, 1fr) 32px 34px minmax(44px, auto) 0;
+    column-gap: 6px; padding-left: 8px; padding-right: 8px;
+  }
+  html:not(.is-phone-web) .pe-row > .pe-read { white-space: normal; flex-wrap: wrap; row-gap: 2px; }
+  html:not(.is-phone-web) .sd-row {
+    grid-template-columns: 46px 52px 42px 34px minmax(40px, 1fr) 36px 30px 62px;
+    column-gap: 6px; padding-left: 8px; padding-right: 8px;
+  }
+}
 </style>
 </head>
 <body>

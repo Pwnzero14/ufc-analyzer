@@ -121,6 +121,7 @@
       (document.querySelector('.header-right') || document.body).appendChild(pillEl);
     }
     pillEl.textContent = text;
+    pillEl.title = text; // 693: the full message when the chip ends in '…'
     pillEl.classList.toggle('is-action', !!onTap);
     pillEl.onclick = onTap || null;
   }
@@ -1030,7 +1031,7 @@
         sent++;
       }
       // 573: only after something went; on every open it hid the sync age.
-      if (manifest && sent) pill('✓ Sent · your laptop saves it on its next sync', syncNow);
+      if (manifest && sent) pill('✓ Sent · saves at next sync', syncNow);
     } finally { flushing = false; }
   }
   function queueEntry(key, ops) {

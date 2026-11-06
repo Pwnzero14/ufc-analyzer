@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '693', date: '2026-11-06', title: 'UI glow-up: nothing cut off',
+    text: 'A sweep of the board, open fights, My Bets and the Data views on a laptop and the phone. On a laptop window around 1400px wide, an open fight\'s W.Avg, FV and EV now show in full, a closed card\'s lean badge no longer runs under its ▼, and ⚙ stays on the tab row. The Probability Engine and Scenario Dial tables fit a narrow panel, so UNDER, READ, ± and SIDE show. An open fight\'s line-tile strip no longer has a dark block at its right end. On the phone, every lean panel\'s ▲ ▼ buttons sit under the book chip instead of running off the edge, the CARDS chips in the post-card digest have their text centred, My Slate\'s ▲ sits on its title line (no empty band), the jump bar over My Bets is solid, and a long sync message in the header ends in "…". It changes no lean.',
+    where: 'Board, open fights, My Bets, Data; on the phone too',
+  },
+  {
     id: '692', date: '2026-11-06', title: 'Add bet: same game parlays, MOST SS and MOST TD',
     text: 'Tick SAME GAME PARLAY in ＋ Add bet for a FanDuel SGP or SGP+. Legs group by fight on their own, and each fight gets a PRICE box for the price the book quoted for that game (+421 and so on). The window shows what the prices make together and on your stake; TO WIN is still what\'s saved, since the book\'s total can include a boost. In the Parlay Ledger the slip reads SGP or SGP+ and lists each game\'s legs under its price, and if every leg of one game is voided it drops at that game\'s own price. The Props list also has MOST SS (most significant strikes) and MOST TD (most takedowns): no line, the fighter just has to out-land his opponent. They grade from both fighters\' counts; a tie loses, and a slip leg that tied can be graded by hand. It changes no lean.',
     where: 'More menu › ＋ Add bet › SAME GAME PARLAY, and the stat list', open: '#addBetBtn',
