@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '700', date: '2026-11-06', title: 'Scenario Dial: round by round, market vs record, build for this script',
+    text: 'Three adds to the 🎬 Scenario Dial. ROUND BY ROUND: under the story, each fighter\'s strikes and takedowns in every round for the script you tap (a round the fight never reaches counts 0, so a KO script fades late). MARKET VS RECORD: when DK\'s method prices set the endings, a chip carries a small ▲ or ▼ when DK prices that ending 10+ points above or below what the two records say (hover for both numbers). BUILD FOR THIS SCRIPT: pick a script and it lists the best same-book 2- and 3-leg combos of posted lines that lean 60%+ the same way in it, with their joint chance in that script and across all fights (FP unders only on the favourite; no FT or CTRL). It changes no lean.',
+    where: 'Open a fight › 🎬 SCENARIO DIAL',
+  },
+  {
     id: '699', date: '2026-11-06', title: 'Scenario Dial: YOUR BETS in every script',
     text: 'The 🎬 Scenario Dial now lists your open bets on that fight: straight bets from the Placed Ledger and every open slip from the Parlay Ledger with a leg on it. Each one shows its chance to cash across all simulated fights, then when the fight ends the way you tap (WALKER KO, DISTANCE, and so on), so you see which endings sink your card before it starts. Result bets (ML, ITD, decision, rounds, KO or SUB + round, gone in 60, goes the distance, MOST SS and MOST TD) are read straight off how each simulated fight ended. For a slip it is the chance its legs on this fight all land; legs on other fights are counted beside it, not priced. Bets the simulation can\'t grade (round spreads, typed bets) show greyed. It changes no lean.',
     where: 'Open a fight › 🎬 SCENARIO DIAL › YOUR BETS',

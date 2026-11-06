@@ -9014,7 +9014,9 @@ const _sdCache = new Map<string, { sig: string; out: SdSim | null }>();
 const _sdBuilders = new Map<string, () => string>();
 let _sdWired = false;
 type SdLeg = { leg: JointLeg; market: string; books: string[]; cal: number | null };
-type SdSim = { A: AnalyzerFighter; B: AnalyzerFighter; legs: SdLeg[]; sc: Map<ScenarioKey, ScenarioOut>; minutes: number; rounds: number; src: string; bets: SdBet[] };
+type SdSim = { A: AnalyzerFighter; B: AnalyzerFighter; legs: SdLeg[]; sc: Map<ScenarioKey, ScenarioOut>; minutes: number; rounds: number; src: string; bets: SdBet[];
+  /** 700: how often each ending happens by the two records (win chance × his finish rate × KO share), set only when DK's method prices drive the endings. */
+  rec: Partial<Record<ScenarioKey, number>> | null };
 
 // ── 699 · YOUR BETS in each script ─────────────────────────────────────────
 // His open bets on this fight (Placed Ledger straight bets and the legs of open
@@ -9184,7 +9186,14 @@ function sdSimulate(f: AnalyzerFighter, opp: AnalyzerFighter): SdSim | null {
   const src = !ends ? 'his record and the moneyline' : fm!.res.rmov ? "DK's round and method prices" : fm!.res.mov ? "DK's method prices" : fm!.len ? (fm!.len.how === 'distance' ? "DK's distance price" : 'the fight-time line') : fm!.d.source === 'history' ? 'past fight times and the moneyline' : "DK's length markets and the moneyline";
   const outs = simulateScenarios({ d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: [...legs.map(l => l.leg), ...fb.legs], groups: fb.groups.map(g => g.map(i => i + legs.length)), seed: seedOf(`${fk}|scenario`), n: SD_N, fin: SD_FIN, ends });
   const all = outs.find(o => o.key === 'all');
-  const out: SdSim = { A, B, legs, sc: new Map(outs.map(o => [o.key, o])), minutes: all ? all.minutes : expectedMinutes(d), rounds: Math.max(1, Math.round(d.maxMin / 5)), src, bets: fb.bets };
+  // 700: the same endings by the records alone, to flag where DK's prices part from them.
+  let rec: SdSim['rec'] = null;
+  if (ends && (fm!.res.mov || fm!.res.rmov)) {
+    const one = (x: AnalyzerFighter, pw: number, ko: number): [number, number, number] => { const fr = finishRate(x.db?.history); return [pw * fr * ko, pw * fr * (1 - ko), pw * (1 - fr)]; };
+    const [aKo, aSub, aDec] = one(A, mA.pWin, mA.koShare), [bKo, bSub, bDec] = one(B, 1 - mA.pWin, mB.koShare);
+    rec = { 'a-ko': aKo, 'a-sub': aSub, 'a-dec': aDec, 'b-ko': bKo, 'b-sub': bSub, 'b-dec': bDec, 'dist': aDec + bDec };
+  }
+  const out: SdSim = { A, B, legs, sc: new Map(outs.map(o => [o.key, o])), minutes: all ? all.minutes : expectedMinutes(d), rounds: Math.max(1, Math.round(d.maxMin / 5)), src, bets: fb.bets, rec };
   _sdCache.set(fk, { sig, out });
   return out;
 }
@@ -9241,7 +9250,11 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
       if (!o) return '';
       const rare = o.n < 120;
       const side = k.startsWith('a-') ? ' sd-a' : k.startsWith('b-') ? ' sd-b' : '';
-      return `<button type="button" class="sd-chip${side}${k === key ? ' on' : ''}${rare ? ' rare' : ''}" data-scen="${k}" aria-pressed="${k === key}" title="${rare ? 'Rare in the simulation (fewer than 120 of 12,000 fights), so its numbers are rough. ' : ''}${k === 'all' ? 'Every simulated fight' : `${label[k]}: ${pct(o.p)} of simulated fights end this way`}"><b>${label[k]}</b><i>${k === 'all' ? '' : pct(o.p)}</i></button>`;
+      // 700: market vs record: DK's price for this ending 10+ points off what the records say.
+      const rp = S.rec?.[k];
+      const gap = rp != null && Math.abs(o.p - rp) >= 0.1 ? Math.round((o.p - rp) * 100) : 0;
+      const gapTxt = gap ? ` DK's prices make it ${pct(o.p)}; the records alone say ${pct(rp!)} (${gap > 0 ? 'the market likes it more' : 'the market likes it less'}).` : '';
+      return `<button type="button" class="sd-chip${side}${k === key ? ' on' : ''}${rare ? ' rare' : ''}" data-scen="${k}" aria-pressed="${k === key}" title="${rare ? 'Rare in the simulation (fewer than 120 of 12,000 fights), so its numbers are rough. ' : ''}${k === 'all' ? 'Every simulated fight' : `${label[k]}: ${pct(o.p)} of simulated fights end this way.`}${gapTxt}"><b>${label[k]}</b><i>${k === 'all' ? '' : pct(o.p)}</i>${gap ? `<s class="sd-gap ${gap > 0 ? 'up' : 'dn'}">${gap > 0 ? '▲' : '▼'}${Math.abs(gap)}</s>` : ''}</button>`;
     }).join('');
     // The story for the picked script.
     const ends = key === 'dist'
@@ -9250,8 +9263,22 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
     const sideTxt = (x: AnalyzerFighter, s: ScenarioOut['side'][number]): string =>
       `<span class="sd-who"><b>${ctEsc(sur(x))}</b> ${Math.round(s.ss)} SS · R1 ${Math.round(s.ssR1)} · ${s.td.toFixed(1)} TD · ${clock(s.ctrlMin)} CTRL${s.kd >= 0.15 ? ` · ${s.kd.toFixed(1)} KD` : ''}</span>`;
     const story = `<div class="sd-story"><span class="sd-ends">${key === 'all' ? 'ends' : 'this script'} · ${ends}</span>${sideTxt(S.A, cur.side[0])}${sideTxt(S.B, cur.side[1])}</div>`;
+    // 700: round by round: each fighter's SS and TD per round in this script
+    // (a round the fight never reaches counts 0, so later rounds read lower in a finish script).
+    const nR = cur.side[0].ssByR?.length ?? 0;
+    const roundsHtml = nR > 1 ? `<div class="sd-rounds" style="--r:${nR}" title="Average strikes and takedowns in each round over this script's fights. A round the fight never reaches counts 0. R1 is his own R1 count; later rounds share the rest by minutes fought, with the finishing round at the winner's burst."><span class="sd-rh"></span>${Array.from({ length: nR }, (_, k) => `<span class="sd-rh">R${k + 1}</span>`).join('')}${([0, 1] as const).map(wi => {
+      const sd = cur.side[wi], mx = Math.max(1, ...cur.side[0].ssByR, ...cur.side[1].ssByR);
+      return `<span class="sd-rn${wi ? ' b' : ''}">${ctEsc(sur(wi ? S.B : S.A))}</span>${sd.ssByR.map((v, k) => `<span class="sd-rc${wi ? ' b' : ''}" style="--v:${(v / mx).toFixed(3)}"><b>${v < 9.5 ? v.toFixed(1) : Math.round(v)}</b>${sd.tdByR[k] >= 0.05 ? `<em>${sd.tdByR[k].toFixed(1)} TD</em>` : ''}</span>`).join('')}`;
+    }).join('')}</div>` : '';
     // This fighter's lines (and the fight's FT lines, shown once in the left column).
     const lo = (p: number): number => logit(p);
+    /** A posted line's chance of OVER in a script: the 🎲 panel's corrected chance moved by the script's shift. */
+    const pIn = (i: number, o: ScenarioOut): number => {
+      const l = S.legs[i], qAll = all.pOver[i], base = l.cal ?? qAll;
+      if (o === all) return base;
+      const q = o.pOver[i];
+      return !Number.isFinite(q) ? NaN : l.cal == null ? q : sigmoid(lo(q) + lo(base) - lo(qAll));
+    };
     const rows = S.legs.map((l, i) => ({ l, i })).filter(({ l }) => l.leg.who === w && (l.leg.stat !== 'ft' || w === 0)).map(({ l, i }) => {
       const qAll = all.pOver[i], qCur = cur.pOver[i];
       const base = l.cal ?? qAll;
@@ -9272,11 +9299,75 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
       const more = b.elsewhere > 0 ? `<i class="sd-bmore" title="The chance is for this fight's legs only; ${b.elsewhere} more leg${b.elsewhere > 1 ? 's' : ''} on other fights still have to land">+${b.elsewhere} on other fights</i>` : '';
       return `<div class="sd-bet${tone}"><div class="sd-bwhat"><span class="sd-bhead">${ctEsc(b.head)}</span>${more}<div class="sd-blegs">${legsTxt}</div></div><span class="sd-all">${b.group == null ? '—' : pct(gAll)}</span><span class="sd-p">${b.group == null ? '—' : pct(p)}</span><span class="sd-d ${d != null && d > 0 ? 'up' : d != null && d < 0 ? 'dn' : ''}">${d == null ? '' : `${d > 0 ? '+' : ''}${d}`}</span></div>`;
     }).join('')}</div>` : '';
+    // 700: script parlay builder: if he believes this script, the same-book pairs and
+    // trios of posted lines most likely to all land in it (joint, from the same fights).
+    let buildHtml = '';
+    if (key !== 'all' && cur.n >= 120 && cur.over?.length) {
+      const mlA = S.A.moneyline, mlB = S.B.moneyline;
+      const fav = (who: 0 | 1): boolean => mlA != null && mlB != null && (who === 0 ? mlA < mlB : mlB < mlA);
+      type Cand = { i: number; want: 0 | 1; p: number; pAll: number; books: string[]; txt: string };
+      const cands: Cand[] = [];
+      S.legs.forEach((l, i) => {
+        if (l.cal == null || l.leg.stat === 'ft' || l.leg.stat === 'ctrl') return;
+        const p = pIn(i, cur);
+        if (!Number.isFinite(p)) return;
+        if (p < 0.6 && p > 0.4) return;
+        const want: 0 | 1 = p >= 0.6 ? 1 : 0;
+        if (want === 0 && l.leg.stat === 'fp' && !fav(l.leg.who)) return; // FP unders only on the favourite
+        const pa = pIn(i, all);
+        cands.push({ i, want, p: want ? p : 1 - p, pAll: want ? pa : 1 - pa, books: l.books, txt: `${sur(l.leg.who ? S.B : S.A)} ${l.market} ${want ? '▲' : '▼'}${l.leg.line}` });
+      });
+      const joint = (cs: Cand[], o: ScenarioOut, corr: (c: Cand) => number): number => {
+        const arrs = cs.map(c => o.over[c.i]);
+        const len = arrs[0]?.length ?? 0;
+        if (!len) return NaN;
+        let both = 0; const one = cs.map(() => 0);
+        for (let k = 0; k < len; k++) {
+          let ok = true;
+          for (let j = 0; j < cs.length; j++) { if (arrs[j][k] === cs[j].want) one[j]++; else ok = false; }
+          if (ok) both++;
+        }
+        if (one.some(x => x === 0)) return NaN;
+        // keep the simulation's lift (how much the legs move together), on the corrected singles
+        const lift = (both / len) / one.reduce((a, x) => a * (x / len), 1);
+        const ps = cs.map(corr);
+        return Math.min(Math.min(...ps), lift * ps.reduce((a, x) => a * x, 1));
+      };
+      const combos: Array<{ cs: Cand[]; book: string; p: number; pAll: number }> = [];
+      const books = [...new Set(cands.flatMap(c => c.books))];
+      const seen = new Set<string>();
+      for (const bk of books) {
+        const cs = cands.filter(c => c.books.includes(bk));
+        const clash = (xs: Cand[]): boolean => new Set(xs.map(c => `${S.legs[c.i].leg.who}|${S.legs[c.i].leg.stat}`)).size < xs.length;
+        const push = (xs: Cand[]): void => {
+          if (clash(xs)) return;
+          const id = xs.map(c => c.i).join(',');
+          if (seen.has(id)) return;
+          seen.add(id);
+          const p = joint(xs, cur, c => c.p);
+          if (Number.isFinite(p)) combos.push({ cs: xs, book: bk, p, pAll: NaN });
+        };
+        for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) {
+          push([cs[a], cs[b]]);
+          for (let c = b + 1; c < cs.length; c++) push([cs[a], cs[b], cs[c]]);
+        }
+      }
+      const pairs = combos.filter(c => c.cs.length === 2).sort((x, y) => y.p - x.p).slice(0, 2);
+      const trio = combos.filter(c => c.cs.length === 3).sort((x, y) => y.p - x.p)[0];
+      const pick = [...pairs, ...(trio ? [trio] : [])];
+      pick.forEach(c => { c.pAll = joint(c.cs, all, x => x.pAll); });
+      buildHtml = `<div class="sd-build"><div class="sd-bets-h"><b>BUILD FOR THIS SCRIPT</b><em>same-book legs most likely to all land if it ends ${ctEsc(label[key].toLowerCase())} · all fights → this way</em></div>${pick.length ? pick.map(c => {
+        const d = Number.isFinite(c.pAll) ? Math.round((c.p - c.pAll) * 100) : null;
+        return `<div class="sd-bet${c.p >= 0.5 ? ' over' : ''}"><div class="sd-bwhat"><span class="sd-bhead">${c.cs.length}-LEG ${ctEsc(c.book)}</span><div class="sd-blegs">${c.cs.map(x => `<span class="sd-bleg">${ctEsc(x.txt)}</span>`).join('')}</div></div><span class="sd-all">${pct(c.pAll)}</span><span class="sd-p">${pct(c.p)}</span><span class="sd-d ${d != null && d > 0 ? 'up' : d != null && d < 0 ? 'dn' : ''}">${d == null ? '' : `${d > 0 ? '+' : ''}${d}`}</span></div>`;
+      }).join('') : '<div class="pe-empty">No two posted lines on one book lean 60% or more the same way in this script.</div>'}<div class="sd-bnote">Legs at 60%+ in this script, joint chance from the same simulated fights. Parlay Lab builds its own combos; place one of these through ＋ Add bet. Display only.</div></div>`;
+    }
     return `<div class="pe-panel sd-panel" data-scf="${ctEsc(fk)}" data-scw="${w}">
       <div class="pe-head"><b>🎬 SCENARIO DIAL</b><em>pick how it ends</em><span class="pe-src" title="Same joint simulation the 🎲 engine and Parlay Lab use: one length, one winner, one method and tied paces per fight, ${SD_N.toLocaleString()} fights. How it ends comes from ${S.src}, the same table as the fantasy predictor.">${SD_N.toLocaleString()} simulated fights · ~${S.minutes.toFixed(1)} min expected · endings: ${S.src}</span></div>
       <div class="sd-chips" role="group" aria-label="Fight script">${chips}</div>
       ${story}
+      ${roundsHtml}
       ${betsHtml}
+      ${buildHtml}
       ${rows ? `<div class="sd-table"><div class="sd-row head"><span>stat</span><span>book</span><span>line</span><span>all</span><span></span><span>${key === 'all' ? 'over' : 'this way'}</span><span>±</span><span>side</span></div>${rows}</div>` : '<div class="pe-empty">No lines posted for this fighter yet.</div>'}
       <div class="pe-foot">Tap a script: every line shows its chance of going over when the fight ends that way, next to its chance across all fights. SS, R1 SS, TD, KD and FP start from the 🎲 panel's corrected chances; CTRL and FT (marked sim) are the simulation's own. Control comes from the matchup: his control rate against what this opponent gives up, which beat his own rate alone on 4,227 past fights. How often each script happens matches the fantasy predictor (DK's method and round prices when posted), and a finishing win carries the winner's burst in the round he finishes in. Display only: nothing here moves a lean.</div>
     </div>`;
