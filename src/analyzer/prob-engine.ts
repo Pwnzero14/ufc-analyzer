@@ -325,7 +325,7 @@ type JointOpts = { d: LenDist; r: [FighterRates, FighterRates]; pWinA: number; k
    *  the fight-time line). A finish's minute comes from `d` inside that round. */
   ends?: JointEnd[] };
 export type JointEnd = { winner: 0 | 1; method: 'KO/TKO' | 'SUB' | 'DEC'; round: number; p: number };
-type SimSide = { won: boolean; r1: number; ss: number; nonSig: number; td: number; kd: number; sub: number; ctrl: number };
+type SimSide = { won: boolean; r1: number; ss: number; nonSig: number; td: number; kd: number; sub: number; ctrl: number; fb: number };
 type SimFight = { t: number; dec: boolean; winner: 0 | 1; method: string; round: number; st: SimSide[] };
 function drawEnding(opts: JointOpts, rnd: () => number): { pt: { t: number; dec: boolean }; winner: 0 | 1; method: string; round: number } {
   const ends = opts.ends!;
@@ -376,7 +376,7 @@ function drawJointFight(opts: JointOpts, rnd: () => number, cum: number[], c: nu
     const kd = poissonDraw(r.kd.perMin * t * g, rnd) + (won && method === 'KO/TKO' && rnd() < 0.5 ? 1 : 0);
     const sub = poissonDraw(r.subPerMin * t * g, rnd);
     const ctrl = Math.max(0, r.ctrlSecPerMin * t * g * fC);
-    return { won, r1, ss, nonSig, td, kd, sub, ctrl };
+    return { won, r1, ss, nonSig, td, kd, sub, ctrl, fb };
   });
   return { t, dec: pt.dec, winner, method, round, st };
 }
@@ -429,7 +429,9 @@ export function simulateFightJoint(opts: JointOpts & { legs: JointLeg[]; seed: n
 // the fight's story: when it ends and what each fighter lands. Display only.
 export type ScenarioKey = 'all' | 'dist' | 'r1' | 'a-ko' | 'a-sub' | 'a-dec' | 'b-ko' | 'b-sub' | 'b-dec';
 export const SCENARIO_KEYS: ScenarioKey[] = ['all', 'dist', 'r1', 'a-ko', 'a-sub', 'a-dec', 'b-ko', 'b-sub', 'b-dec'];
-export type ScenarioSide = { ss: number; ssR1: number; td: number; kd: number; ctrlMin: number };
+export type ScenarioSide = { ss: number; ssR1: number; td: number; kd: number; ctrlMin: number;
+  /** 700: SS and TD in each round (index 0 = R1), averaged over the script's fights; a round not reached counts 0. */
+  ssByR: number[]; tdByR: number[] };
 export type ScenarioOut = {
   key: ScenarioKey; p: number; n: number;
   /** P(over) per leg, in leg order (NaN when the script never happened). */
@@ -439,6 +441,8 @@ export type ScenarioOut = {
   /** 699: per group of legs (opts.groups), the share of the script's fights where
    *  every leg in it lands on its own side (over above the line, under below). */
   groupHit: number[];
+  /** 700: per leg, each of the script's fights in draw order: 1 over, 0 under, 2 on the line (pairs read joint chances from it). */
+  over: Uint8Array[];
   minutes: number; endRound: number[]; side: [ScenarioSide, ScenarioSide];
 };
 export function simulateScenarios(opts: JointOpts & { legs: JointLeg[]; seed: number; n?: number; groups?: number[][] }): ScenarioOut[] {
@@ -448,8 +452,8 @@ export function simulateScenarios(opts: JointOpts & { legs: JointLeg[]; seed: nu
   for (const x of opts.d.pts) { c += x.p; cum.push(c); }
   const rounds = Math.max(1, Math.round(opts.d.maxMin / 5));
   const groups = opts.groups ?? [];
-  type Acc = { n: number; hits: number[]; gh: number[]; vals: number[][]; mins: number; endR: number[]; side: ScenarioSide[] };
-  const mk = (): Acc => ({ n: 0, hits: opts.legs.map(() => 0), gh: groups.map(() => 0), vals: opts.legs.map(() => []), mins: 0, endR: new Array<number>(rounds + 1).fill(0), side: [0, 1].map(() => ({ ss: 0, ssR1: 0, td: 0, kd: 0, ctrlMin: 0 })) });
+  type Acc = { n: number; hits: number[]; gh: number[]; vals: number[][]; mins: number; endR: number[]; side: ScenarioSide[]; over: number[][] };
+  const mk = (): Acc => ({ n: 0, hits: opts.legs.map(() => 0), gh: groups.map(() => 0), vals: opts.legs.map(() => []), mins: 0, endR: new Array<number>(rounds + 1).fill(0), side: [0, 1].map(() => ({ ss: 0, ssR1: 0, td: 0, kd: 0, ctrlMin: 0, ssByR: new Array<number>(rounds).fill(0), tdByR: new Array<number>(rounds).fill(0) })), over: opts.legs.map(() => [] as number[]) });
   const acc = new Map<ScenarioKey, Acc>(SCENARIO_KEYS.map(k => [k, mk()]));
   for (let i = 0; i < n; i++) {
     const f = drawJointFight(opts, rnd, cum, c);
@@ -464,8 +468,19 @@ export function simulateScenarios(opts: JointOpts & { legs: JointLeg[]; seed: nu
       const a = acc.get(k)!;
       gOk.forEach((ok, gi) => { if (ok) a.gh[gi]++; });
       a.n++; a.mins += f.t; a.endR[f.dec ? 0 : Math.min(rounds, f.round)]++;
-      opts.legs.forEach((l, j) => { if (v[j] > l.line) a.hits[j]++; a.vals[j].push(v[j]); });
-      f.st.forEach((s, w) => { const o = a.side[w]; o.ss += s.ss; o.ssR1 += s.r1; o.td += s.td; o.kd += s.kd; o.ctrlMin += s.ctrl / 60; });
+      opts.legs.forEach((l, j) => { const ov = v[j] > l.line; if (ov) a.hits[j]++; a.vals[j].push(v[j]); a.over[j].push(ov ? 1 : v[j] < l.line ? 0 : 2); });
+      f.st.forEach((s, w) => {
+        const o = a.side[w]; o.ss += s.ss; o.ssR1 += s.r1; o.td += s.td; o.kd += s.kd; o.ctrlMin += s.ctrl / 60;
+        // 700: R1 keeps its own count; the rest is shared over the later rounds by
+        // minutes fought, the finishing round at the winner's burst. TD by minutes.
+        const last = f.dec ? rounds : Math.min(rounds, f.round);
+        const mins = Array.from({ length: last }, (_, k) => Math.max(0, Math.min(5, f.t - k * 5)));
+        const wts = mins.map((m, k) => (k === 0 ? 0 : m * (k === last - 1 ? s.fb : 1)));
+        const wSum = wts.reduce((x, y) => x + y, 0), mSum = mins.reduce((x, y) => x + y, 0);
+        o.ssByR[0] += s.r1;
+        if (wSum > 0) for (let k = 1; k < last; k++) o.ssByR[k] += (s.ss - s.r1) * wts[k] / wSum;
+        if (mSum > 0) for (let k = 0; k < last; k++) o.tdByR[k] += s.td * mins[k] / mSum;
+      });
     }
   }
   return SCENARIO_KEYS.map(key => {
@@ -479,7 +494,8 @@ export function simulateScenarios(opts: JointOpts & { legs: JointLeg[]; seed: nu
       median: a.vals.map(med),
       minutes: a.mins / d,
       endRound: a.endR.map(x => x / d),
-      side: a.side.map(o => ({ ss: o.ss / d, ssR1: o.ssR1 / d, td: o.td / d, kd: o.kd / d, ctrlMin: o.ctrlMin / d })) as [ScenarioSide, ScenarioSide],
+      side: a.side.map(o => ({ ss: o.ss / d, ssR1: o.ssR1 / d, td: o.td / d, kd: o.kd / d, ctrlMin: o.ctrlMin / d, ssByR: o.ssByR.map(x => x / d), tdByR: o.tdByR.map(x => x / d) })) as [ScenarioSide, ScenarioSide],
+      over: a.over.map(xs => Uint8Array.from(xs)),
     };
   });
 }

@@ -50081,6 +50081,22 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .sd-bleg.miss { color: var(--red); text-decoration: line-through; }
 .sd-bet.over .sd-p { color: var(--green); }
 .sd-bet.under .sd-p { color: var(--red); }
+/* 700: market vs record gap mark on an ending chip, round-by-round strip, script parlay builder. */
+.sd-gap { text-decoration: none; font-size: 8.5px; font-weight: 700; padding: 0 4px; border-radius: 6px; letter-spacing: .02em; }
+.sd-gap.up { color: var(--gold, #f8c64a); background: rgba(248,198,74,.12); }
+.sd-gap.dn { color: #56c3ff; background: rgba(86,195,255,.12); }
+.sd-rounds { display: grid; grid-template-columns: minmax(60px, 90px) repeat(var(--r), minmax(0, 1fr)); gap: 3px 4px; margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(86,195,255,.12); background: rgba(86,195,255,.03); font-family: 'JetBrains Mono', monospace; font-size: 10px; font-variant-numeric: tabular-nums; }
+.sd-rh { font-size: 7.5px; letter-spacing: .12em; color: var(--text3); text-align: center; }
+.sd-rn { font-weight: 700; letter-spacing: .08em; color: var(--gold, #f8c64a); align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-rn.b { color: #56c3ff; }
+.sd-rc { position: relative; display: flex; flex-direction: column; align-items: center; padding: 2px 0; border-radius: 4px; overflow: hidden; color: var(--text); }
+.sd-rc::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--v) * 100%); background: linear-gradient(0deg, rgba(248,198,74,.28), rgba(248,198,74,.06)); }
+.sd-rc.b::before { background: linear-gradient(0deg, rgba(86,195,255,.3), rgba(86,195,255,.06)); }
+.sd-rc b, .sd-rc em { position: relative; }
+.sd-rc em { font-style: normal; font-size: 8px; color: var(--text3); }
+.sd-build { margin: 0 0 10px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(86,195,255,.22); background: linear-gradient(180deg, rgba(86,195,255,.06), rgba(255,255,255,.01)); }
+.sd-build .sd-bets-h b { color: #56c3ff; }
+.sd-bnote { padding: 5px 10px; font-size: 9px; color: var(--text3); }
 
 .pe-panel .pe-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
 .pe-panel .pe-head b { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--gold, #f8c64a); text-shadow: 0 0 10px rgba(248,198,74,.3); }
