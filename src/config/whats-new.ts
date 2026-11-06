@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '692', date: '2026-11-06', title: 'Add bet: same game parlays, MOST SS and MOST TD',
+    text: 'Tick SAME GAME PARLAY in ＋ Add bet for a FanDuel SGP or SGP+. Legs group by fight on their own, and each fight gets a PRICE box for the price the book quoted for that game (+421 and so on). The window shows what the prices make together and on your stake; TO WIN is still what\'s saved, since the book\'s total can include a boost. In the Parlay Ledger the slip reads SGP or SGP+ and lists each game\'s legs under its price, and if every leg of one game is voided it drops at that game\'s own price. The Props list also has MOST SS (most significant strikes) and MOST TD (most takedowns): no line, the fighter just has to out-land his opponent. They grade from both fighters\' counts; a tie loses, and a slip leg that tied can be graded by hand. It changes no lean.',
+    where: 'More menu › ＋ Add bet › SAME GAME PARLAY, and the stat list', open: '#addBetBtn',
+  },
+  {
     id: '691', date: '2026-11-06', title: 'Open fights line up again',
     text: 'Opening a fight could leave a big empty gap under one fighter: his line tiles, leans and everything below them sat far lower than his opponent\'s, by as much as several screens when one side had many more lean panels. Both fighters\' tops now take the same height, so the line tiles, LEANS — THE PLAY and the head-to-head rows start on the same line on both sides, the way closed cards already do. Laptop board only; the phone was not affected. It changes no lean.',
     where: 'Board · click a fighter to open the fight',
