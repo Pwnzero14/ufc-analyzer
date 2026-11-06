@@ -24176,6 +24176,19 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'ft');
       return [{ stat: 'ft', ...r.leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
+  // 697 (big idea 4, Style Matchup Map): of every style pairing (the striker / grappler /
+  // balanced tag on both fighters), only grappler vs grappler SS held in both halves.
+  // Ground strikes count as SS and two grapplers spend the fight scrambling for them.
+  { id: 'grappler-pair-ss-over', tag: 'SS', title: 'Grappler vs grappler SS unders → over',
+    what: 'An SS under on a grappler fighting another grappler (both tagged grappler) is called over',
+    built: 54, builtNote: 'SS lines in grappler vs grappler fights went over 48 of 80 and 44 of 74 in the two halves of 13 cards (60% and 59%, vs 48% and 38% for every SS line); the board leaned under on 63 of them and 34 went over',
+    calls: (f, opp) => {
+      if (String(f.db?.style || '') !== 'grappler' || String(opp?.db?.style || '') !== 'grappler') return [];
+      const l = leanForStat(f, 'ss');
+      if (shadowSide(l) !== 'under') return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'over', live: 'under', conf: l?.conf || 0 }] : [];
+    } },
 ];
 
 /** 679: the fight's KO/TKO chance and the FT line it reads, once per fight: FT is the
@@ -24406,8 +24419,8 @@ function betCheckSection(result: Record<string, unknown>, resolve: BcResolve, ev
 // The challengers built from the study loop's playbook checks, shown on the fighter
 // when one disagrees with a live lean, so the disagreement is seen while researching.
 // Display only: the lean keeps its side; each challenger grades itself in the Archive.
-const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence', 'pace-fade-ss-under', 'chin-low-ft-over', 'chin-high-ft-under']);
-const CHECK_SOURCE: Record<string, string> = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans', 'pace-fade-ss-under': 'the Pace Fade Index', 'chin-low-ft-over': 'the knockout-risk read', 'chin-high-ft-under': 'the knockout-risk read' };
+const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence', 'pace-fade-ss-under', 'chin-low-ft-over', 'chin-high-ft-under', 'grappler-pair-ss-over']);
+const CHECK_SOURCE: Record<string, string> = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans', 'pace-fade-ss-under': 'the Pace Fade Index', 'chin-low-ft-over': 'the knockout-risk read', 'chin-high-ft-under': 'the knockout-risk read', 'grappler-pair-ss-over': 'the style matchup' };
 function playbookCheckChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
   const lines: string[] = [];
   for (const spec of SHADOW_CHALLENGERS) {
