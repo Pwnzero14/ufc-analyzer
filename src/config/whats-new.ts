@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '695', date: '2026-11-06', title: 'Fighter Dossier: everything on one fighter in one window',
+    text: 'Every fighter card has a gold 🪪 DOSSIER chip. It opens one window with what the analyzer knows about him, which used to be spread over a dozen chips and panels. At the top are six tiles: his arc from the brain, his Tapology schedule, the fight\'s KO risk, his pace fade, the model\'s record on him and your record betting on him. Below them are his last 10 fights as bars against tonight\'s line (green above, red below) for strikes and takedowns, plus control and fight minutes. Then comes every past prop line the books posted on him, graded (over–under, how far he beat or missed the line on average, his last line and what he did), and every bet you placed on him, singles and slip legs, with ✓ or ✗. His tape and the brain\'s notes finish it. Works on the laptop and the phone. Display only: it changes no lean.',
+    where: 'Board · 🪪 DOSSIER chip on any fighter card',
+  },
+  {
     id: '694', date: '2026-11-06', title: 'Scenario Dial: real finishing bursts and DK\'s ending odds',
     text: 'The 🎬 Scenario Dial is more realistic in two ways. First, a fighter who finishes the fight now lands like it: he bursts in the round he finishes in, a KO winner shoots fewer takedowns, and a submission winner lands a few fewer strikes. Before, the dial gave KO winners about 27 strikes when real KO winners averaged 41; now it says about 35, and their takedown overs drop from 30% to 17% (real: 19%). Second, how often each script happens (KO, SUB, decision, each round) now comes from the same table as the fantasy predictor: DK\'s round and method prices when posted, else DK\'s method prices, else the fight-time line. Without them the dial called the distance 46% of the time when it really went 39%. The header says where the endings came from. Display only: it changes no lean.',
     where: 'Open a fight › 🎬 SCENARIO DIAL',
