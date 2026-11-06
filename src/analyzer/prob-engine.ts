@@ -313,18 +313,41 @@ export function simulateFP(opts: { d: LenDist; r: FighterRates; pWin: number; ko
 // own noise in log space, variance kept at cv²). Each leg is graded off the same
 // simulated fight, so legs tied through length or the winner move together.
 export type JointLeg = { who: 0 | 1; stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' | 'ctrl' | 'ft' | 'ko' | 'sub'; dir: 'over' | 'under'; line: number; platform?: HistoricalScoringPlatform };
-type JointOpts = { d: LenDist; r: [FighterRates, FighterRates]; pWinA: number; koShare: [number, number]; hw?: [number, number] };
+type JointOpts = { d: LenDist; r: [FighterRates, FighterRates]; pWinA: number; koShare: [number, number]; hw?: [number, number]; fin?: { boost?: number; koTd?: number; subSs?: number };
+  /** 694: a fixed table of endings (winner, method, round; DEC = the full length)
+   *  to draw from instead of length × win chance × KO share, so the Scenario dial
+   *  plays the same odds as the fantasy predictor (DK method / round prices, else
+   *  the fight-time line). A finish's minute comes from `d` inside that round. */
+  ends?: JointEnd[] };
+export type JointEnd = { winner: 0 | 1; method: 'KO/TKO' | 'SUB' | 'DEC'; round: number; p: number };
 type SimSide = { won: boolean; r1: number; ss: number; nonSig: number; td: number; kd: number; sub: number; ctrl: number };
 type SimFight = { t: number; dec: boolean; winner: 0 | 1; method: string; round: number; st: SimSide[] };
+function drawEnding(opts: JointOpts, rnd: () => number): { pt: { t: number; dec: boolean }; winner: 0 | 1; method: string; round: number } {
+  const ends = opts.ends!;
+  const tot = ends.reduce((a, e) => a + Math.max(0, e.p), 0);
+  let u = rnd() * tot, k = 0;
+  while (k < ends.length - 1 && u > Math.max(0, ends[k].p)) { u -= Math.max(0, ends[k].p); k++; }
+  const e = ends[k], rounds = Math.max(1, Math.round(opts.d.maxMin / 5));
+  if (e.method === 'DEC') return { pt: { t: opts.d.maxMin, dec: true }, winner: e.winner, method: 'U-DEC', round: rounds };
+  const pts = opts.d.pts.filter(x => !x.dec && Math.min(rounds, Math.max(1, Math.ceil(x.t / 5))) === e.round);
+  const pm = pts.reduce((a, x) => a + x.p, 0);
+  let t = (e.round - 1) * 5 + 2.5;
+  if (pm > 0) { let v = rnd() * pm, j = 0; while (j < pts.length - 1 && v > pts[j].p) { v -= pts[j].p; j++; } t = pts[j].t; }
+  return { pt: { t, dec: false }, winner: e.winner, method: e.method, round: e.round };
+}
 /** One simulated fight of the joint model (shared by the same-fight check and
  *  the 670 scenario dial, so both read the same fights). */
 function drawJointFight(opts: JointOpts, rnd: () => number, cum: number[], c: number): SimFight {
-  const u = rnd() * c; let j = 0; while (j < cum.length - 1 && cum[j] < u) j++;
-  const pt = opts.d.pts[j];
+  let pt: { t: number; dec: boolean }, winner: 0 | 1, method: string, round: number;
+  if (opts.ends && opts.ends.length) ({ pt, winner, method, round } = drawEnding(opts, rnd));
+  else {
+    const u = rnd() * c; let j = 0; while (j < cum.length - 1 && cum[j] < u) j++;
+    pt = opts.d.pts[j];
+    winner = rnd() < opts.pWinA ? 0 : 1;
+    method = pt.dec ? 'U-DEC' : (rnd() < opts.koShare[winner] ? 'KO/TKO' : 'SUB');
+    round = pt.dec ? Math.round(opts.d.maxMin / 5) : Math.max(1, Math.ceil(pt.t / 5));
+  }
   const t = pt.t;
-  const winner: 0 | 1 = rnd() < opts.pWinA ? 0 : 1;
-  const method = pt.dec ? 'U-DEC' : (rnd() < opts.koShare[winner] ? 'KO/TKO' : 'SUB');
-  const round = pt.dec ? Math.round(opts.d.maxMin / 5) : Math.max(1, Math.ceil(t / 5));
   const z0 = gauss(rnd);
   const st = [0, 1].map(w => {
     const r = opts.r[w];
@@ -334,10 +357,17 @@ function drawJointFight(opts: JointOpts, rnd: () => number, cum: number[], c: nu
     // 528 — pace follows the result (see simulateFP).
     const wi = won ? 0 : 1, hw = opts.hw?.[w];
     const fS = hw != null ? winLossPace(WIN_PACE.ss, hw)[wi] : 1, fT = hw != null ? winLossPace(WIN_PACE.td, hw)[wi] : 1, fC = hw != null ? winLossPace(WIN_PACE.ctrl, hw)[wi] : 1;
-    const r1 = poissonDraw(r.ssR1.perMin * Math.min(5, t) * g * fS, rnd);
-    const ss = r1 + poissonDraw(r.ss.perMin * Math.max(0, t - 5) * g * fS, rnd);
+    // 694: a finishing win comes off a burst in the round he finishes in (the
+    // fantasy predictor's FPX_FIN_BOOST), a KO winner rarely shoots, and a sub
+    // winner strikes less. Off unless `fin` is passed (Scenario dial only).
+    const fx = won && !pt.dec && opts.fin ? opts.fin : null;
+    const fb = fx ? (fx.boost ?? 1) * (method === 'SUB' ? fx.subSs ?? 1 : 1) : 1;
+    const before = (round - 1) * 5;
+    const r1 = poissonDraw(r.ssR1.perMin * Math.min(5, t) * g * fS * (round === 1 ? fb : 1), rnd);
+    const late = t > 5 ? (before - 5 + (t - before) * fb) / (t - 5) : 1;
+    const ss = r1 + poissonDraw(r.ss.perMin * Math.max(0, t - 5) * g * fS * late, rnd);
     const nonSig = poissonDraw(r.nonSigPerMin * t * g * fS, rnd);
-    const td = poissonDraw(r.td.perMin * t * g * fT, rnd);
+    const td = poissonDraw(r.td.perMin * t * g * fT * (fx && method === 'KO/TKO' ? fx.koTd ?? 1 : 1), rnd);
     const kd = poissonDraw(r.kd.perMin * t * g, rnd) + (won && method === 'KO/TKO' && rnd() < 0.5 ? 1 : 0);
     const sub = poissonDraw(r.subPerMin * t * g, rnd);
     const ctrl = Math.max(0, r.ctrlSecPerMin * t * g * fC);
