@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '691', date: '2026-11-06', title: 'Open fights line up again',
+    text: 'Opening a fight could leave a big empty gap under one fighter: his line tiles, leans and everything below them sat far lower than his opponent\'s, by as much as several screens when one side had many more lean panels. Both fighters\' tops now take the same height, so the line tiles, LEANS — THE PLAY and the head-to-head rows start on the same line on both sides, the way closed cards already do. Laptop board only; the phone was not affected. It changes no lean.',
+    where: 'Board · click a fighter to open the fight',
+  },
+  {
     id: '689', date: '2026-11-04', title: 'Archive: how each model version did',
     text: 'A new Model Versions table in the Archive shows each model version\'s record on the cards it ran, from its last Best Picks board before each card, split into overs and unders. When two versions both left a board on the same card, the head-to-head column counts the legs where they took opposite sides on the same fight and line, and who won them. That is the fair comparison, since cards swing far more than versions do. A gold ⚠ line appears if the newest version is losing to the one before it. Hover a row to see its cards. It changes no lean.',
     where: 'Archive · Scoreboards · Model Versions',
