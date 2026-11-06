@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '695b', date: '2026-11-06', title: 'Signal Stack: how many reads back the lean',
+    text: 'Fighter cards have a new ≡ chip that counts how many of the analyzer\'s other reads side with the board\'s lean on a stat. Those reads are every Challenger, the line predictor\'s number when it sits 8%+ off the line, the scout reads and the breakdowns. "≡ TD ▼ 3/3" means three reads have something to say on his takedown under and all three agree. Each lit cell is one read: gold agrees, red disagrees. The chip is gold when every read agrees and red when none do, and +1 means another stat has reads too. Hover it for every read on every stat, plus the record so far: how the board did when a Challenger agreed with it and when one went against it. That record grows each card. Display only: it changes no lean.',
+    where: 'Board · ≡ chip under a fighter\'s name',
+  },
+  {
     id: '695', date: '2026-11-06', title: 'Fighter Dossier: everything on one fighter in one window',
     text: 'Every fighter card has a gold 🪪 DOSSIER chip. It opens one window with what the analyzer knows about him, which used to be spread over a dozen chips and panels. At the top are six tiles: his arc from the brain, his Tapology schedule, the fight\'s KO risk, his pace fade, the model\'s record on him and your record betting on him. Below them are his last 10 fights as bars against tonight\'s line (green above, red below) for strikes and takedowns, plus control and fight minutes. Then comes every past prop line the books posted on him, graded (over–under, how far he beat or missed the line on average, his last line and what he did), and every bet you placed on him, singles and slip legs, with ✓ or ✗. His tape and the brain\'s notes finish it. Works on the laptop and the phone. Display only: it changes no lean.',
     where: 'Board · 🪪 DOSSIER chip on any fighter card',

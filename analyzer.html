@@ -51973,6 +51973,16 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .fr-chip.fr-strong { color: var(--green); border-color: rgba(32,223,143,.45); background: rgba(32,223,143,.07); }
 .brain-chip:hover { filter: brightness(1.2); }
 .brain-modal-box { max-width: 720px; }
+/* 695b · ≡ SIGNAL STACK chip: gold when every other read agrees, red when none do. */
+.stk-chip { display: inline-flex; align-items: center; gap: 4px; font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; white-space: nowrap; cursor: help; background: rgba(86,195,255,.06); border: 1px solid rgba(86,195,255,.35); color: var(--blue); }
+.stk-chip b { color: var(--text); font-weight: 800; }
+.stk-chip small { font-size: 9px; color: var(--text3); }
+.stk-chip.stk-full { border-color: rgba(248,198,74,.6); color: var(--gold); box-shadow: 0 0 8px rgba(248,198,74,.2); }
+.stk-chip.stk-none { border-color: rgba(255,91,120,.5); color: var(--red); }
+.stk-cells { display: inline-flex; gap: 2px; margin-left: 2px; }
+.stk-cells i { width: 4px; height: 9px; border-radius: 1px; }
+.stk-cells i.stk-a { background: var(--gold); box-shadow: 0 0 4px rgba(248,198,74,.7); }
+.stk-cells i.stk-x { background: var(--red); box-shadow: 0 0 4px rgba(255,91,120,.6); }
 /* 695 · 🪪 FIGHTER DOSSIER — navy glass, lit edges, gold first, chrome blue second; green/red only for over/under. */
 .ds-chip { font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .06em; padding: 3px 7px; border-radius: 5px; cursor: pointer; background: rgba(248,198,74,.08); border: 1px solid rgba(248,198,74,.5); color: var(--gold); white-space: nowrap; box-shadow: 0 0 8px rgba(248,198,74,.15); }
 .ds-chip:hover { background: rgba(248,198,74,.16); box-shadow: 0 0 12px rgba(248,198,74,.3); }

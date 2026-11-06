@@ -24425,6 +24425,108 @@ function playbookCheckChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
   return `<span class="style-matchup-chip fi-chip fi-check" title="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">⚑ ${lines.length > 1 ? `${lines.length} CHECKS` : 'CHECK'}</span>`;
 }
 
+// ── 695b · ≡ SIGNAL STACK ──────────────────────────────────────────────────────
+// How many of the analyzer's independent reads side with the board's lean on each
+// stat: the Challengers (every one, not only the ⚑ checks that disagree), the line
+// predictor's number against the line, the scout reads and the breakdowns. One chip
+// per fighter, the stat with the most sources first. Its record comes from the logged
+// Challenger calls (shadow_calls_v1, which carry the board's side) graded against the
+// archive, split by "a Challenger agreed" and "a Challenger went against". Display only.
+type StackSrc = { name: string; side: ShadowSide; agree: boolean };
+const STACK_STATS: ShadowStat[] = ['ss', 'td', 'fp', 'ft'];
+const STACK_PRED_GAP = 0.08; // predictor number 8%+ off the line counts as a side
+function signalStack(f: AnalyzerFighter, calls: Array<{ title: string; d: ShadowDraft }>, stat: ShadowStat): { side: ShadowSide; srcs: StackSrc[] } | null {
+  const side = shadowSide(leanForStat(f, stat));
+  if (!side) return null;
+  const srcs: StackSrc[] = [];
+  const add = (name: string, s: ShadowSide): void => { srcs.push({ name, side: s, agree: s === side }); };
+  const seen = new Set<string>();
+  for (const c of calls) if (c.d.stat === stat && !seen.has(c.title)) { seen.add(c.title); add(`Challenger: ${c.title}`, c.d.side); }
+  const leg = shadowLeanLeg(f, stat);
+  if (leg && stat !== 'ft') {
+    const pred = projectionForLeg(f.name, stat, leg.book);
+    if (pred != null && leg.line > 0 && Math.abs(pred - leg.line) / leg.line >= STACK_PRED_GAP) add(`Line predictor ${pred.toFixed(1)} vs ${leg.line}`, pred > leg.line ? 'over' : 'under');
+  }
+  const sv = scoutVerdict(f, stat, side);
+  if (sv) add(`Scout read${sv.read.why ? `: ${sv.read.why}` : ''}`, sv.read.dir as ShadowSide);
+  const bv = bdPickVerdict(bdDoc(), f.name, stat, side);
+  if (bv && bv.tone !== 'split') add(`Breakdowns ${bv.n}/${bv.of}`, bv.tone === 'agree' ? side : side === 'over' ? 'under' : 'over');
+  return { side, srcs };
+}
+let _stackRec: { agreeHit: number; agreeN: number; againstHit: number; againstN: number; cards: number } | null = null;
+let _stackRecBusy = false;
+/** The board's record on logged Challenger calls: where one agreed, and where one went against. */
+async function loadStackRecord(): Promise<void> {
+  if (_stackRec || _stackRecBusy) return;
+  _stackRecBusy = true;
+  try {
+    const raw = await storageGet<Record<string, unknown>>([SHADOW_LOG_KEY, ...(_archiveRowsMemo ? [] : [STORAGE_PROP_ARCHIVE_KEY])]);
+    const calls = Array.isArray(raw[SHADOW_LOG_KEY]) ? raw[SHADOW_LOG_KEY] as ShadowCall[] : [];
+    const rows = (_archiveRowsMemo ?? (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : [])) as PropArchiveRecord[];
+    const PT: Record<string, string> = { ss: 'SS', td: 'TD', fp: 'Fantasy', ft: 'FightTime' };
+    const res = new Map<string, number>();
+    for (const r of rows) {
+      const v = Number(r?.result);
+      if (r?.result == null || !Number.isFinite(v)) continue;
+      res.set(`${String(r.event || '').toLowerCase()}|${frNorm(String(r.fighter || ''))}|${r.propType}`, v);
+    }
+    // One verdict per fight, stat and line: did a Challenger agree with the board, go against it, or both.
+    const groups = new Map<string, { live: ShadowSide; line: number; r: number; agree: boolean; against: boolean; ev: string }>();
+    for (const c of calls) {
+      if (!c?.live) continue;
+      const r = res.get(`${String(c.event || '').toLowerCase()}|${frNorm(c.fighter)}|${PT[c.stat]}`);
+      if (r == null || r === c.line) continue;
+      const k = `${c.event}|${frNorm(c.fighter)}|${c.stat}|${c.line}`;
+      const g = groups.get(k) ?? { live: c.live, line: c.line, r, agree: false, against: false, ev: c.event };
+      if (c.side === c.live) g.agree = true; else g.against = true;
+      groups.set(k, g);
+    }
+    const out = { agreeHit: 0, agreeN: 0, againstHit: 0, againstN: 0, cards: 0 };
+    const evs = new Set<string>();
+    for (const g of groups.values()) {
+      const hit = (g.r > g.line) === (g.live === 'over');
+      evs.add(g.ev);
+      if (g.agree && !g.against) { out.agreeN++; if (hit) out.agreeHit++; }
+      if (g.against && !g.agree) { out.againstN++; if (hit) out.againstHit++; }
+    }
+    out.cards = evs.size;
+    _stackRec = out;
+    // Chips drawn before the record loaded get it in place, without a board re-render.
+    const rec = stackRecText();
+    if (rec) document.querySelectorAll<HTMLElement>('.stk-chip').forEach((el) => {
+      if (!el.title.includes('Record on')) el.title = el.title.replace('\n\nDisplay only', `${rec}\n\nDisplay only`);
+    });
+  } catch { /* the chip just goes without its record */ } finally { _stackRecBusy = false; }
+}
+function stackRecText(): string {
+  const r = _stackRec;
+  if (!r || !(r.agreeN + r.againstN)) return '';
+  const pct = (h: number, n: number): string => (n ? `${h}/${n} (${Math.round((h / n) * 100)}%)` : 'none yet');
+  return `\n\nRecord on ${r.cards} graded card${r.cards === 1 ? '' : 's'} of logged Challenger calls: when a Challenger agreed with the board, the board hit ${pct(r.agreeHit, r.agreeN)}; when one went against it, the board hit ${pct(r.againstHit, r.againstN)}. Still thin: it grows every card.`;
+}
+function signalStackChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
+  if (!f.db?.loaded) return '';
+  if (!_stackRec) void loadStackRecord();
+  // Every Challenger runs once per fighter, then each stat takes its own calls.
+  const calls: Array<{ title: string; d: ShadowDraft }> = [];
+  for (const spec of SHADOW_CHALLENGERS) {
+    let drafts: ShadowDraft[] = [];
+    try { drafts = spec.calls(f, opp); } catch { drafts = []; }
+    for (const d of drafts) calls.push({ title: spec.title, d });
+  }
+  const stacks = STACK_STATS.map(st => ({ st, s: signalStack(f, calls, st) })).filter(x => x.s && x.s.srcs.length) as Array<{ st: ShadowStat; s: { side: ShadowSide; srcs: StackSrc[] } }>;
+  if (!stacks.length) return '';
+  stacks.sort((a, b) => b.s.srcs.length - a.s.srcs.length || b.s.srcs.filter(x => x.agree).length - a.s.srcs.filter(x => x.agree).length);
+  const top = stacks[0];
+  const ag = top.s.srcs.filter(x => x.agree).length, against = top.s.srcs.length - ag;
+  const cells = top.s.srcs.map(x => `<i class="${x.agree ? 'stk-a' : 'stk-x'}"></i>`).join('');
+  const tone = against === 0 ? 'stk-full' : ag === 0 ? 'stk-none' : 'stk-mixed';
+  const rec = stackRecText();
+  const body = stacks.map(({ st, s }) => `${st.toUpperCase()} ${s.side.toUpperCase()} (the board): ${s.srcs.filter(x => x.agree).length} agree, ${s.srcs.filter(x => !x.agree).length} against\n${s.srcs.map(x => `  ${x.agree ? '✓' : '✗'} ${x.name} says ${x.side.toUpperCase()}`).join('\n')}`).join('\n\n');
+  const tip = `Signal stack: the analyzer's other reads (Challengers, the line predictor, scout reads, breakdowns) lined up against the board's lean, stat by stat.\n\n${body}${rec}\n\nDisplay only: it doesn't change the lean.`;
+  return `<span class="stk-chip ${tone}" title="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">≡ ${top.st.toUpperCase()} ${top.s.side === 'over' ? '▲' : '▼'} <b>${ag}</b>/<b>${top.s.srcs.length}</b><span class="stk-cells">${cells}</span>${stacks.length > 1 ? `<small>+${stacks.length - 1}</small>` : ''}</span>`;
+}
+
 async function persistShadowCalls(fighters: AnalyzerFighter[]): Promise<void> {
   try {
     const cardTs = upcomingEventTs;
@@ -38207,7 +38309,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}${physChipHtml(db, oppEntry?.db ?? null, oppEntry?.name ?? f.opponent ?? null)}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}${signalStackChipHtml(f, oppEntry ?? null)}</div>
           ${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
           ${lineWatchChipsHtml(f)}
