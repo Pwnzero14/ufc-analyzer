@@ -13,7 +13,7 @@
 import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 import type { StoredCard } from './card-week.js';
-import { outcomeKind, gradeOutcome, shownOutcomeLabel, voidReducedPayout } from './outcome-bets.js';
+import { outcomeKind, gradeOutcome, shownOutcomeLabel, mostProp, gradeMost, slipPayoutAfterVoids, type SgpGame } from './outcome-bets.js';
 import { LIVE_ROUNDS_KEY, liveRead } from './live-pace.js';
 import type { FnLive, LiveRoundsState } from './live-pace.js';
 import { cardFirstBell } from './card-start.js';
@@ -127,12 +127,12 @@ export function fnPhase(st: Pick<FightNightState, 'live' | 'done' | 'fights' | '
 }
 
 type PlacedRec = { name?: string; pretty?: string; dir?: string; source?: string; pick?: string; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string; opponent?: string | null; stake?: number; payout?: number; returned?: number; outcome?: 'hit' | 'miss'; actual?: number | null };
-type SlipLeg = { odds?: number; fighter?: string; opponent?: string | null; dir?: string; stat?: string; pick?: string; result?: 'hit' | 'miss'; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string };
-type Slip = { id?: string; legs?: SlipLeg[]; stake?: number; payout?: number; returned?: number; voidedAt?: number };
+type SlipLeg = { odds?: number; /** 692: the game of a same game parlay. */ sgp?: string; fighter?: string; opponent?: string | null; dir?: string; stat?: string; pick?: string; result?: 'hit' | 'miss'; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string };
+type Slip = { id?: string; legs?: SlipLeg[]; stake?: number; payout?: number; returned?: number; voidedAt?: number; sgp?: SgpGame[] };
 type ArchiveRow = { event?: string; fighter?: string; propType?: string; result?: number | null; date?: string };
 type Card = { event: string; key: string; ts: number; date: string; bouts: Array<{ f1: string; f2: string; rounds: number }> };
 
-const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
+const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ss_most: 'MOST SS', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
 const LIVE_AFTER_MS = 36 * 3_600_000;
 const num = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -159,7 +159,7 @@ function sameFighter(a: string, b: string): boolean {
 /** The ledgers' propTypesFor: archive prop types for a bet's stat, in priority order. (616: exported for the breakdown leans.) */
 export function propTypesFor(stat: string, book: string | null): string[] {
   if (stat === 'fp') return book === 'prizepicks' ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP'];
-  if (stat === 'ss') return ['SS'];
+  if (stat === 'ss' || stat === 'ss_most') return ['SS'];
   if (stat === 'ss_r1') return ['SS_R1'];
   if (stat === 'td' || stat === 'td_most') return ['TD'];
   if (stat === 'ft') return ['FightTime'];
@@ -253,13 +253,14 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
       const g = gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line);
       return { outcome: g.outcome, actual: g.actual, ...(g.void ? { void: true } : {}) };
     }
+    // 692: MOST SS / MOST TD: whose count is higher; a tie loses. A hand grade stands.
+    const most = mostProp(l.stat);
+    if (most) {
+      const g = gradeMost(actualOf(l.fighter, most.base, l.book), l.opp ? actualOf(l.opp, most.base, l.book) : null, l.dir, manual);
+      return { outcome: g.outcome, actual: g.actual };
+    }
     const mine = actualOf(l.fighter, l.stat, l.book);
     if (mine == null) return { outcome: 'pending', actual: null };
-    // Most takedowns: whose count is higher; a tie loses.
-    if (l.stat === 'td_most') {
-      const theirs = l.opp ? actualOf(l.opp, 'td', l.book) : null;
-      return theirs == null ? { outcome: 'pending', actual: null } : { outcome: mine > theirs ? 'hit' : 'miss', actual: mine };
-    }
     if (l.line == null) return { outcome: 'pending', actual: null };
     return { outcome: (l.dir === 'OVER' ? mine > l.line : mine < l.line) ? 'hit' : 'miss', actual: mine };
   };
@@ -297,7 +298,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     const state: FnSlip['state'] = s.voidedAt || voids === ls.length ? 'void' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
     const slip: FnSlip = {
       id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,
-      stake: num(s.stake), payout: voidReducedPayout(num(s.stake), num(s.payout), ls.length, voids, (s.legs || []).filter(l => l && l.fighter).filter((_, i) => !ls[i].void).map(l => l.odds)), returned: num(s.returned), state,
+      stake: num(s.stake), payout: slipPayoutAfterVoids(num(s.stake), num(s.payout), (s.legs || []).filter(l => l && l.fighter), ls.map(l => !!l.void), s.sgp), returned: num(s.returned), state,
       left: [...new Set(left.map(l => l.fighter))], missed: missed.map(l => l.fighter),
     };
     slips.push(slip);
@@ -494,7 +495,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
       const e = stats.get(lab) || { label: lab, hits: 0, misses: 0 };
       e[l.outcome === 'hit' ? 'hits' : 'misses']++;
       stats.set(lab, e);
-      if (!outcomeKind(l.stat) && l.stat !== 'td_most' && l.line != null) sides[l.dir === 'OVER' ? 'over' : 'under'][l.outcome === 'hit' ? 'hits' : 'misses']++;
+      if (!outcomeKind(l.stat) && !mostProp(l.stat) && l.line != null) sides[l.dir === 'OVER' ? 'over' : 'under'][l.outcome === 'hit' ? 'hits' : 'misses']++;
     }
     const perFight = new Map<number, number>();
     for (const it of items) if (it.i < bouts.length) perFight.set(it.i, (perFight.get(it.i) || 0) + it.net);

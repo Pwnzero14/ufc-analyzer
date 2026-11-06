@@ -134,6 +134,71 @@ export function voidReducedPayout(stake: number | null, payout: number | null, n
   return Math.round(stake * Math.pow(payout / stake, (n - voids) / n) * 100) / 100;
 }
 
+// ── GLOW-UP 692 · head-to-head "most" props and same game parlays ───────────
+// MOST SS / MOST TD (FanDuel's "Most Significant Strikes", DK's "Most
+// Takedowns"): no line, the named fighter just has to out-land his opponent on
+// the stat. Graded from both fighters' settled rows. A tie loses, as at DK,
+// where Tie is its own outcome; a book that voids a tie is graded by hand.
+export const MOST_PROPS: Record<string, { base: 'ss' | 'td'; label: string; says: string }> = {
+  ss_most: { base: 'ss', label: 'MOST SS', says: 'lands more significant strikes than' },
+  td_most: { base: 'td', label: 'MOST TD', says: 'lands more takedowns than' },
+};
+export const mostProp = (stat: string): { base: 'ss' | 'td'; label: string; says: string } | undefined => MOST_PROPS[String(stat || '').toLowerCase()];
+
+/** A MOST leg from the two fighters' counts. `manual` (a hand grade) wins. */
+export function gradeMost(mine: number | null, theirs: number | null, dir: string, manual?: 'hit' | 'miss' | null): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; oppActual: number | null; note?: string } {
+  if (manual === 'hit' || manual === 'miss') return { outcome: manual, actual: mine, oppActual: theirs };
+  if (mine == null || theirs == null) return { outcome: 'pending', actual: null, oppActual: null };
+  const yes = mine > theirs;
+  const hit = String(dir).toUpperCase() === 'UNDER' ? !yes : yes;
+  return { outcome: hit ? 'hit' : 'miss', actual: mine, oppActual: theirs, ...(mine === theirs ? { note: `a ${mine}-${theirs} tie, which loses here (as at DK); if your book voided it, grade it by hand` } : {}) };
+}
+
+/** One game of a same game parlay: its fight key, label, and the price the book
+ *  quoted for that game's legs together (American). FanDuel's SGP+ is several
+ *  of these multiplied together; a plain SGP is one. */
+export interface SgpGame { key: string; label: string; odds?: number }
+
+/** What an SGP slip pays once some legs are voided. A game whose legs are all
+ *  void drops out, and the rest pay at their own game prices, exactly. A game
+ *  with only some legs void is repriced by the book in a way we can't know, so
+ *  that falls back to voidReducedPayout's average-price estimate. */
+export function sgpVoidPayout(stake: number | null, payout: number | null, legs: Array<{ sgp?: string | null; void?: boolean }>, games: SgpGame[] | null | undefined): number | null {
+  const voids = legs.filter(l => l.void).length;
+  if (!voids) return payout;
+  if (stake == null || !(stake > 0)) return payout;
+  if (voids >= legs.length) return stake;
+  if (!games?.length) return voidReducedPayout(stake, payout, legs.length, voids);
+  let mult = 1;
+  for (const g of games) {
+    const mine = legs.filter(l => l.sgp === g.key);
+    const v = mine.filter(l => l.void).length;
+    if (!mine.length || v === mine.length) continue;
+    const dec = decimalOdds(g.odds);
+    if (v > 0 || dec == null) return voidReducedPayout(stake, payout, legs.length, voids);
+    mult *= dec;
+  }
+  return Math.round(stake * mult * 100) / 100;
+}
+
+/** A slip's payout after its voided legs drop: by game for a same game parlay,
+ *  otherwise by each kept leg's own price (588) or the slip's average (587).
+ *  `voided[i]` is whether `legs[i]` was voided. */
+export function slipPayoutAfterVoids(stake: number | null, payout: number | null, legs: Array<{ odds?: unknown; sgp?: string | null }>, voided: boolean[], games?: SgpGame[] | null): number | null {
+  const voids = voided.filter(Boolean).length;
+  if (!voids) return payout;
+  if (games?.length) return sgpVoidPayout(stake, payout, legs.map((l, i) => ({ sgp: l.sgp, void: !!voided[i] })), games);
+  return voidReducedPayout(stake, payout, legs.length, voids, legs.filter((_, i) => !voided[i]).map(l => l.odds));
+}
+
+/** The slip price the game prices give, decimal, or null if any game has none. */
+export function sgpDecimal(games: SgpGame[]): number | null {
+  if (!games.length) return null;
+  let d = 1;
+  for (const g of games) { const x = decimalOdds(g.odds); if (x == null) return null; d *= x; }
+  return d;
+}
+
 /** Grades one outcome leg. `get` returns the fighter's settled archive value for
  *  a prop type (WIN, MTH, RND, FightTime), or null. NO flips a YES. A no
  *  contest, or a draw on a bet that needs a winner named, stays pending so it
