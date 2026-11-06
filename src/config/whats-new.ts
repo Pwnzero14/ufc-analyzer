@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '697', date: '2026-11-06', title: 'New Challenger: grappler vs grappler SS',
+    text: 'A Challenger from the style matchup test. When both fighters are tagged grappler and the board leans SS under, it calls the over. Of every style pairing (striker, grappler, balanced) on 13 cards, only this one held in both halves: those SS lines went over 60% and 59% of the time, against 48% and 38% for all SS lines, and the board\'s unders there went 29–34. Like every Challenger it is graded as cards settle and never moves a lean by itself. When it disagrees with the board it shows in the ⚑ CHECK chip and the ≡ stack. Moneylines are also now saved over time, so Market Ripple can be tested once a few cards are in.',
+    where: 'Archive › Challengers; ⚑ CHECK and ≡ chips on fighter cards',
+  },
+  {
     id: '695b', date: '2026-11-06', title: 'Signal Stack: how many reads back the lean',
     text: 'Fighter cards have a new ≡ chip that counts how many of the analyzer\'s other reads side with the board\'s lean on a stat. Those reads are every Challenger, the line predictor\'s number when it sits 8%+ off the line, the scout reads and the breakdowns. "≡ TD ▼ 3/3" means three reads have something to say on his takedown under and all three agree. Each lit cell is one read: gold agrees, red disagrees. The chip is gold when every read agrees and red when none do, and +1 means another stat has reads too. Hover it for every read on every stat, plus the record so far: how the board did when a Challenger agreed with it and when one went against it. That record grows each card. Display only: it changes no lean.',
     where: 'Board · ≡ chip under a fighter\'s name',
