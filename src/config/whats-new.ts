@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '701', date: '2026-11-06', title: 'UI glow-up 2: Scenario Dial on the phone, Dossier polish',
+    text: 'A second sweep, mostly over what shipped today. On the phone the Scenario Dial was squeezed into each fighter\'s 162px column twice: one ending chip per line, the build list\'s chances on top of the leg names and the table cut to three columns. It now shows once across the open card, and its table lists both fighters\' lines under a name row. Lean panels on the phone show their whole read instead of a small box cut mid-line. In the Dossier, tonight\'s line sits beside the bars instead of on the newest bar\'s number, past events read "Moicano vs. Duncan" and books show full names, and the Tape keeps its numbers next to their labels. The Scenario Dial\'s round strip shows a dim dash for a round the script never reaches (it said 0.0), and the Fantasy Line Predictor\'s ending tables fit a narrow panel on the laptop. It changes no lean.',
+    where: 'Open fight › 🎬 Scenario Dial; 🪪 Dossier; phone lean panels',
+  },
+  {
     id: '700', date: '2026-11-06', title: 'Scenario Dial: round by round, market vs record, build for this script',
     text: 'Three adds to the 🎬 Scenario Dial. ROUND BY ROUND: under the story, each fighter\'s strikes and takedowns in every round for the script you tap (a round the fight never reaches counts 0, so a KO script fades late). MARKET VS RECORD: when DK\'s method prices set the endings, a chip carries a small ▲ or ▼ when DK prices that ending 10+ points above or below what the two records say (hover for both numbers). BUILD FOR THIS SCRIPT: pick a script and it lists the best same-book 2- and 3-leg combos of posted lines that lean 60%+ the same way in it, with their joint chance in that script and across all fights (FP unders only on the favourite; no FT or CTRL). It changes no lean.',
     where: 'Open a fight › 🎬 SCENARIO DIAL',

@@ -54363,7 +54363,7 @@ html.is-phone-web .why-pop { width: min(300px, calc(100vw - 16px)); }
 }
 
 /* 4 */
-html:not(.is-phone-web) :is(.pe-table, .sd-table) { container-type: inline-size; }
+html:not(.is-phone-web) :is(.pe-table, .sd-table, .fpx-table, .fpx-rc-body) { container-type: inline-size; }
 @container (max-width: 620px) {
   html:not(.is-phone-web) .pe-row {
     grid-template-columns: 40px 50px minmax(92px, auto) 34px minmax(36px, 1fr) 32px 34px minmax(44px, auto) 0;
@@ -54371,9 +54371,37 @@ html:not(.is-phone-web) :is(.pe-table, .sd-table) { container-type: inline-size;
   }
   html:not(.is-phone-web) .pe-row > .pe-read { white-space: normal; flex-wrap: wrap; row-gap: 2px; }
   html:not(.is-phone-web) .sd-row {
-    grid-template-columns: 46px 52px 42px 34px minmax(40px, 1fr) 36px 30px 62px;
+    grid-template-columns: 46px 52px 42px 34px minmax(40px, 1fr) 46px 30px 62px;
     column-gap: 6px; padding-left: 8px; padding-right: 8px;
   }
+}
+/* ═══ GLOW-UP 701 · UI GLOW-UP PASS 2 ═════════════════════════════════════════
+   The pieces shipped since 693 (Fighter Dossier, Signal Stack, Scenario Dial
+   694-700) plus the Fantasy Line Predictor table, at 1400px, 1980px and phone.
+   1. Dossier trend bars: tonight's line label sat at the right end of the
+      dashed line, on top of the newest bar's own number (60 under 61.5, 1
+      under 1.5). The bars leave a 38px gutter on the right and the label sits
+      in it, level with the line.
+   2. Dossier Tape: the two numbers sat 700px from their labels at 980px wide.
+      The table keeps a reading width.
+   3. Scenario Dial round strip: a round the script never reaches shows a dim
+      dash instead of 0.0.
+   4. Fantasy Line Predictor ending tables: the same container squeeze as 693
+      gave the Probability Engine, so a 500px panel shows every column
+      instead of scrolling them off (618px rows in 508px at 1400). */
+/* 1 */
+.ds-bars { padding-right: 38px; }
+.ds-line small { right: 0; top: -7px; width: 34px; box-sizing: border-box; text-align: center; padding: 0 2px; line-height: 13px; }
+/* 2 */
+#dossierBody .tape-side { max-width: 560px; }
+/* 3 */
+.sd-rc.z { opacity: .4; }
+.sd-rc.z::before { content: none; }
+/* 4 */
+@container (max-width: 620px) {
+  html:not(.is-phone-web) .fpx-row { grid-template-columns: minmax(92px, 1.4fr) 38px repeat(4, minmax(26px, .5fr)) repeat(2, minmax(38px, .7fr)) minmax(80px, 1.2fr); column-gap: 5px; padding-left: 6px; padding-right: 6px; }
+  html:not(.is-phone-web) .fpx-rc-row { grid-template-columns: minmax(92px, 1.4fr) 38px repeat(5, minmax(40px, 1fr)); column-gap: 5px; padding-left: 6px; padding-right: 6px; }
+  html:not(.is-phone-web) :is(.fpx-row > .fpx-need, .fpx-rc-row > .fpx-rc-v) { white-space: normal; min-width: 0; }
 }
 </style>
 </head>
