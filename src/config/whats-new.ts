@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '694', date: '2026-11-06', title: 'Scenario Dial: real finishing bursts and DK\'s ending odds',
+    text: 'The 🎬 Scenario Dial is more realistic in two ways. First, a fighter who finishes the fight now lands like it: he bursts in the round he finishes in, a KO winner shoots fewer takedowns, and a submission winner lands a few fewer strikes. Before, the dial gave KO winners about 27 strikes when real KO winners averaged 41; now it says about 35, and their takedown overs drop from 30% to 17% (real: 19%). Second, how often each script happens (KO, SUB, decision, each round) now comes from the same table as the fantasy predictor: DK\'s round and method prices when posted, else DK\'s method prices, else the fight-time line. Without them the dial called the distance 46% of the time when it really went 39%. The header says where the endings came from. Display only: it changes no lean.',
+    where: 'Open a fight › 🎬 SCENARIO DIAL',
+  },
+  {
     id: '693', date: '2026-11-06', title: 'UI glow-up: nothing cut off',
     text: 'A sweep of the board, open fights, My Bets and the Data views on a laptop and the phone. On a laptop window around 1400px wide, an open fight\'s W.Avg, FV and EV now show in full, a closed card\'s lean badge no longer runs under its ▼, and ⚙ stays on the tab row. The Probability Engine and Scenario Dial tables fit a narrow panel, so UNDER, READ, ± and SIDE show. An open fight\'s line-tile strip no longer has a dark block at its right end. On the phone, every lean panel\'s ▲ ▼ buttons sit under the book chip instead of running off the edge, the CARDS chips in the post-card digest have their text centred, My Slate\'s ▲ sits on its title line (no empty band), the jump bar over My Bets is solid, and a long sync message in the header ends in "…". It changes no lean.',
     where: 'Board, open fights, My Bets, Data; on the phone too',
