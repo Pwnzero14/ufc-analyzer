@@ -56,6 +56,8 @@ import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } fr
 import { versionLeague, type VlRow } from './services/version-league.js';
 import { paceFadeIndex, PACE_FADE_CUT, PACE_FADE_FIGHTS } from './services/pace-fade.js';
 import { fightKoChance, CHIN_LOW_CUT, CHIN_HIGH_CUT, CHIN_MIN_FT_LINE } from './services/chin.js';
+import { dossierProps, dossierBets } from './services/dossier.js';
+import type { DsStat, DsBets } from './services/dossier.js';
 import type { LockSide, LockCand, LockLeg, LockCard, LockGraded, LockCell, LockReceipts } from './services/locks.js';
 import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './services/fighter-record.js';
 import type { FrEntry } from './services/fighter-record.js';
@@ -38212,6 +38214,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           ${breakdownChipHtml(f)}
           ${tapeChipHtml(f)}
           ${brainChipHtml(f)}
+          ${dossierChipHtml(f)}
           ${fighterRecordChipHtml(f)}
           ${stabilityChipHtml(f)}
           ${leanSeenChipHtml(f)}
@@ -47583,13 +47586,10 @@ function brainChipHtml(f: AnalyzerFighter): string {
   ].filter(Boolean);
   return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">📓 ${tpEsc(label)}${e.scouting ? '<i>🔎</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
 }
-function paintBrain(name: string): void {
-  const body = document.getElementById('brainBody');
-  const title = document.getElementById('brainSub');
-  if (!body || !title) return;
+/** 695: the brain's sections on him (arc, scouting, notes), shared by 📓 BRAIN and the 🪪 dossier. */
+function brainBodyHtml(name: string): string | null {
   const hit = brainFor(_brain, name, tpSame);
-  title.textContent = prettyName(name);
-  if (!hit) { body.innerHTML = '<p class="tape-none">The brain has nothing on him yet.</p>'; return; }
+  if (!hit) return null;
   const e = hit.e;
   const md = (t: string): string => tpEsc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   const arc = e.arc ? `<section class="brain-sec"><h4>Arc</h4><p><span class="brain-arc brain-${brainArcTone(e.arc)}">${tpEsc(e.arc.toUpperCase())}</span>${e.arcDate ? ` <small>${tpEsc(e.arcDate)}</small>` : ''} ${tpEsc(e.arcNote || '')}</p></section>` : '';
@@ -47597,7 +47597,14 @@ function paintBrain(name: string): void {
   const scout = e.scouting ? `<section class="brain-sec"><h4>Scouting</h4>${sc.head ? `<p class="brain-head">${md(sc.head)}</p>` : ''}<dl class="brain-dl">${sc.items.map(([k, v]) => `${k ? `<dt>${tpEsc(k)}</dt>` : '<dt></dt>'}<dd>${md(v)}</dd>`).join('')}</dl></section>` : '';
   const notes = e.notes?.length ? `<section class="brain-sec"><h4>In the brain's notes</h4><ul class="brain-notes">${e.notes.map(n => `<li><span>${tpEsc(n.src.replace(/^Cards\//, '').replace(/^Lessons\//, 'Lessons · '))}</span>${md(n.text)}</li>`).join('')}</ul></section>` : '';
   const tags = e.tags?.length ? `<p class="brain-tags">${e.tags.map(t => `<span>${tpEsc(t)}</span>`).join('')}</p>` : '';
-  body.innerHTML = `${tags}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit.name}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
+  return `${tags}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit.name}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
+}
+function paintBrain(name: string): void {
+  const body = document.getElementById('brainBody');
+  const title = document.getElementById('brainSub');
+  if (!body || !title) return;
+  title.textContent = prettyName(name);
+  body.innerHTML = brainBodyHtml(name) ?? '<p class="tape-none">The brain has nothing on him yet.</p>';
 }
 function bindBrain(): void {
   const modal = document.getElementById('brainModal');
@@ -47623,6 +47630,145 @@ function bindBrain(): void {
   }
   void loadBrain();
   bindGradeChip();
+}
+
+// ── 695 · 🪪 FIGHTER DOSSIER (services/dossier.ts) ────────────────────────────
+// One window per fighter with what the analyzer knows about him, which otherwise sits
+// in a dozen chips and panels: his read at a glance (arc, schedule, KO risk, pace fade,
+// the model's record on him, his bets on him), his output over his last fights against
+// tonight's line, every past prop line on him graded, his tape and the brain's notes.
+// The 🪪 chip on a fighter card opens it, on the laptop and the phone. Display only.
+const DS_TREND_N = 10;
+function dossierChipHtml(f: AnalyzerFighter): string {
+  return `<div class="bd-chips"><button type="button" class="ds-chip" data-dossier-open="${tpEsc(f.name)}" title="${tpEsc(`Everything the analyzer knows about ${prettyName(f.name)} on one screen: his read, his output against tonight's lines, every past prop line on him, your bets on him, his tape and the brain's notes.`)}">🪪 DOSSIER</button></div>`;
+}
+/** A 10-cell lit meter, `v` from 0 to 1. */
+function dsMeter(v: number | null, tone: string): string {
+  const lit = v == null || !Number.isFinite(v) ? 0 : Math.max(0, Math.min(10, Math.round(v * 10)));
+  return `<span class="ds-meter ds-${tone}">${Array.from({ length: 10 }, (_, i) => `<i${i < lit ? ' class="on"' : ''}></i>`).join('')}</span>`;
+}
+function dsTile(label: string, value: string, sub: string, meter: string, tip: string): string {
+  return `<div class="ds-tile" title="${tpEsc(tip)}"><span class="ds-tl">${label}</span><b class="ds-tv">${value}</b>${meter}<small>${sub}</small></div>`;
+}
+/** His last fights (oldest left) for one stat as bars against tonight's line: green above, red below. */
+function dsTrendRow(label: string, vals: Array<{ v: number; opp: string; date: string }>, line: number | null, unit: string): string {
+  if (!vals.length) return '';
+  const max = Math.max(...vals.map(x => x.v), line ?? 0, 1);
+  const bars = vals.map((x) => {
+    const cls = line == null ? 'ds-n' : x.v > line ? 'ds-o' : x.v < line ? 'ds-u' : 'ds-p';
+    const h = Math.max(4, Math.round((x.v / max) * 100));
+    return `<span class="ds-bar ${cls}" style="height:${h}%" title="${tpEsc(`${x.date ? `${x.date} · ` : ''}vs ${prettyName(x.opp)}: ${tpN(x.v, unit ? 1 : 0)}${unit}`)}"><em>${tpN(x.v, unit ? 1 : 0)}</em></span>`;
+  }).join('');
+  const lineMark = line != null ? `<span class="ds-line" style="bottom:${Math.round((line / max) * 100)}%" title="Tonight's line ${line}"><small>${line}</small></span>` : '';
+  const over = line == null ? '' : `<small class="ds-rec">${vals.filter(x => x.v > line).length}/${vals.length} above ${line}</small>`;
+  const avg = vals.reduce((a, x) => a + x.v, 0) / vals.length;
+  return `<div class="ds-trend"><div class="ds-th"><span>${label}</span><b>${tpN(avg, 1)}${unit}</b><small>avg</small>${over}</div><div class="ds-bars">${lineMark}${bars}</div></div>`;
+}
+function dsPropRow(s: DsStat): string {
+  const last = s.cards.slice(-DS_TREND_N);
+  const cells = last.map((c) => {
+    const cls = c.result > c.line ? 'ds-o' : c.result < c.line ? 'ds-u' : 'ds-p';
+    return `<i class="${cls}" title="${tpEsc(`${c.event}: ${tpN(c.result, s.key === 'ft' ? 1 : 0)} vs ${c.line} (${c.books} book line${c.books === 1 ? '' : 's'})`)}"></i>`;
+  }).join('');
+  const n = s.over + s.under;
+  const lastC = s.cards[s.cards.length - 1];
+  const m = `${s.margin >= 0 ? '+' : ''}${tpN(s.margin, 1)}`;
+  return `<div class="ds-prow"><span class="ds-pk">${s.label}</span><span class="ds-cells">${cells}</span>`
+    + `<span class="ds-pr"><b class="ds-o-t">${s.over}</b>–<b class="ds-u-t">${s.under}</b>${s.push ? `<small>·${s.push}P</small>` : ''}</span>`
+    + `<span class="ds-pm ${s.margin > 0 ? 'ds-o-t' : s.margin < 0 ? 'ds-u-t' : ''}" title="What he did minus the line, on average">${m}</span>`
+    + `<span class="ds-pl" title="His last line and what he did">${lastC ? `${lastC.line} → ${tpN(lastC.result, s.key === 'ft' ? 1 : 0)}` : ''}</span>`
+    + `<span class="ds-pp">${n ? `${Math.round((s.over / n) * 100)}% over` : ''}</span></div>`;
+}
+function dsBetsHtml(b: DsBets): string {
+  if (!b.bets.length) return '<p class="tape-none">No bets on him in your ledgers yet.</p>';
+  const rows = b.bets.slice(0, 12).map((x) => {
+    const mark = x.outcome === 'hit' ? '<b class="ds-o-t">✓</b>' : x.outcome === 'miss' ? '<b class="ds-u-t">✗</b>' : x.outcome === 'push' ? '<b>P</b>' : '<b class="ds-open">…</b>';
+    const ev = x.event.replace(/^ufc fight night:\s*/i, '').replace(/^ufc\s*/i, 'UFC ');
+    return `<div class="ds-bet">${mark}<span>${tpEsc(x.dir)} ${x.line} ${tpEsc(x.stat.toUpperCase().replace('_R1', ' R1'))}</span><small>${tpEsc(x.book)}${x.slip ? ' · slip leg' : ''}</small><em>${tpEsc(ev)}</em></div>`;
+  }).join('');
+  return `<div class="ds-bets">${rows}</div>${b.bets.length > 12 ? `<p class="tape-note">Newest 12 of ${b.bets.length}.</p>` : ''}`;
+}
+async function paintDossier(name: string): Promise<void> {
+  const body = document.getElementById('dossierBody');
+  const sub = document.getElementById('dossierSub');
+  const title = document.getElementById('dossierName');
+  if (!body || !sub || !title) return;
+  const f = allFighters.find(x => tpSame(x.name, name)) || null;
+  const opp = f?.opponent ? allFighters.find(x => tpSame(x.name, f.opponent || '')) || null : null;
+  const who = prettyName(name);
+  title.textContent = who;
+  const ml = f ? Number(f.moneyline ?? resolveMoneylineFromMap(f.name)) : NaN;
+  sub.textContent = [f?.db?.record, f?.db?.style, f?.opponent ? `vs ${prettyName(f.opponent)}${Number.isFinite(ml) && ml !== 0 ? ` (${fmtOdds(ml)})` : ''}` : ''].filter(Boolean).join(' · ');
+  body.innerHTML = '<p class="tape-none">Loading…</p>';
+  const raw = await storageGet<Record<string, unknown>>([...(_archiveRowsMemo ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_PARLAY_PLACED_KEY]);
+  if ((document.getElementById('dossierName')?.textContent || '') !== who) return; // another fighter opened meanwhile
+  const rowsRaw = _archiveRowsMemo ?? raw[STORAGE_PROP_ARCHIVE_KEY];
+  const rows = Array.isArray(rowsRaw) ? rowsRaw as PropArchiveRecord[] : [];
+  const props = dossierProps(rows, name, tpSame);
+  const bets = dossierBets(raw[STORAGE_BEST_PICKS_PLACED_KEY], raw[STORAGE_PARLAY_PLACED_KEY], rows, name, tpSame);
+  const hist = (f?.db?.history || []) as FightResult[];
+
+  // The read at a glance.
+  const brain = brainFor(_brain, name, tpSame);
+  const arc = brain?.e.arc;
+  const sos = f ? sosFor(f) : null;
+  const ko = f && opp && f.db?.loaded && opp.db?.loaded ? fightKoChance(f.db.history, opp.db.history, upcomingEventTs > 0 ? upcomingEventTs : Date.now()) : null;
+  const pf = hist.length ? paceFadeIndex(hist) : null;
+  const fr = frSummary(_fighterRecords?.get(frNorm(name)));
+  const pct = (h: number, m: number): string => (h + m ? `${Math.round((h / (h + m)) * 100)}%` : '—');
+  const tiles = [
+    dsTile('ARC', arc ? tpEsc(arc.toUpperCase()) : '—', brain?.e.arcDate ? tpEsc(brain.e.arcDate) : 'from the brain', '', arc ? `The brain's arc on him: ${arc}. ${brain?.e.arcNote || ''}` : 'The brain has no arc on him yet.'),
+    dsTile('SCHEDULE', sos ? String(sos.sos) : '—', sos ? sosTier(sos.sos).label : 'Tapology SOS', dsMeter(sos ? sos.sos / 99 : null, 'blue'), sos ? `Tapology strength of schedule ${sos.sos} (1-99): how good his last six UFC opponents were.` : 'No Tapology read for him yet.'),
+    dsTile('KO RISK', ko ? `${Math.round(ko.fight * 100)}%` : '—', ko ? `him ${Math.round(ko.a * 100)}% · opp ${Math.round(ko.b * 100)}%` : 'this fight', dsMeter(ko ? ko.fight / 0.6 : null, ko && ko.fight >= CHIN_HIGH_CUT ? 'red' : 'gold'), `The fight's chance of ending by KO/TKO either way, from what each man has absorbed against the other's power (the chin read behind the FT checks; ${Math.round(CHIN_LOW_CUT * 100)}% and under is low, ${Math.round(CHIN_HIGH_CUT * 100)}%+ high). "him" is the chance he is the one stopped.`),
+    dsTile('PACE FADE', pf ? `${tpN(pf.index, 2)}×` : '—', pf ? (pf.index < PACE_FADE_CUT ? 'fades after R1' : 'holds his pace') : 'needs 3-round fights', dsMeter(pf ? Math.min(1, pf.index / 1.2) : null, pf && pf.index < PACE_FADE_CUT ? 'red' : 'gold'), `His strikes per minute after round 1 against round 1, over his last ${PACE_FADE_FIGHTS} fights that reached round 3. Under ${PACE_FADE_CUT}× he fades.`),
+    dsTile('MODEL ON HIM', fr ? `${fr.hit}–${fr.miss}` : '—', fr ? pct(fr.hit, fr.miss) : 'no graded leans', dsMeter(fr && fr.hit + fr.miss ? fr.hit / (fr.hit + fr.miss) : null, fr?.tone === 'blind' ? 'red' : 'gold'), fr ? `The model's leans on him on past cards, graded at their own line: ${fr.parts}.` : 'The model has no graded leans on him yet.'),
+    dsTile('YOUR BETS', bets.hit + bets.miss ? `${bets.hit}–${bets.miss}` : '—', bets.hit + bets.miss ? pct(bets.hit, bets.miss) : bets.open ? `${bets.open} open` : 'none yet', dsMeter(bets.hit + bets.miss ? bets.hit / (bets.hit + bets.miss) : null, 'gold'), 'Every leg you placed on him (singles and slip legs), graded against what he did.'),
+  ].join('');
+
+  // His output over his last fights against tonight's lines.
+  const lineOf = (stat: 'ss' | 'td'): number | null => {
+    if (!f) return null;
+    const v = getSourceLineEntries(f, stat).map(e => e.value).filter(x => Number.isFinite(x) && x > 0).sort((a, b) => a - b);
+    return v.length ? v[v.length >> 1] : null;
+  };
+  const recent = hist.slice(0, DS_TREND_N).reverse();
+  const pick = (g: (h: FightResult) => number | null | undefined): Array<{ v: number; opp: string; date: string }> =>
+    recent.flatMap((h) => { const v = Number(g(h)); return h && g(h) != null && Number.isFinite(v) ? [{ v, opp: h.opp || '', date: h.date || '' }] : []; });
+  const trend = [
+    dsTrendRow('SIG STRIKES', pick(h => h.sigStr), lineOf('ss'), ''),
+    dsTrendRow('TAKEDOWNS', pick(h => h.td), lineOf('td'), ''),
+    dsTrendRow('CONTROL', pick(h => (h.ctrlSecs == null ? null : h.ctrlSecs / 60)), null, 'm'),
+    dsTrendRow('FIGHT MINUTES', pick(h => (h.timeSecs == null ? null : h.timeSecs / 60)), null, 'm'),
+  ].join('');
+
+  const t = f ? tapeFor(f) : null;
+  const tapeS = t ? tapeSummary(t, 5) : null;
+  const brainHtml = brainBodyHtml(name);
+  const sec = (h: string, inner: string, note = ''): string => `<section class="ds-sec"><h4>${h}</h4>${inner}${note ? `<p class="tape-note">${note}</p>` : ''}</section>`;
+  body.innerHTML = `<div class="ds-tiles">${tiles}</div>`
+    + sec(`Last ${recent.length || ''} fights`, trend || '<p class="tape-none">No UFC fights with stats loaded for him.</p>', 'Oldest on the left. Green is above tonight\'s line (the middle of the books\' lines), red below. Hover a bar for the fight.')
+    + sec('Props vs the books', props.length ? `<div class="ds-props"><div class="ds-prow ds-phead"><span></span><span>last ${DS_TREND_N} cards</span><span>O–U</span><span>±</span><span>last</span><span></span></div>${props.map(dsPropRow).join('')}</div>` : '<p class="tape-none">No graded prop lines on him in the archive yet.</p>', 'Every card the books posted a line on him, graded: the middle of that night\'s lines against what he did. ± is what he did minus the line, on average.')
+    + sec('Your bets on him', dsBetsHtml(bets))
+    + (tapeS ? sec('Tape', tapeSideHtml(name, tapeS)) : '')
+    + (brainHtml ? sec('Brain', `<div class="ds-brain">${brainHtml}</div>`) : '')
+    + '<p class="tape-note">Display only: the dossier changes no lean.</p>';
+}
+function bindDossier(): void {
+  const modal = document.getElementById('dossierModal');
+  if (!modal) return;
+  const close = (): void => { modal.classList.add('is-hidden'); };
+  document.getElementById('dossierClose')?.addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-dossier-open]');
+    if (!el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    modal.classList.remove('is-hidden');
+    const box = modal.querySelector('.modal-box');
+    if (box) box.scrollTop = 0;
+    void paintDossier(el.dataset['dossierOpen'] || '');
+  }, true);
 }
 
 // ── 680 · LAST CARD GRADED (top bar, audit S3) ──────────────────────────────
@@ -50840,6 +50986,7 @@ function initAnalyzerCore(): void {
   bindBreakdowns(); // 615
   bindTape(); // 630
   bindBrain(); // 641
+  bindDossier(); // 695
   bindRuleTester(); // 648
   void loadMinedRules().then(() => setTimeout(() => { void runRuleMiner(); }, 45_000)); // 651: after the board has loaded
   void loadPromotions(); // 649
