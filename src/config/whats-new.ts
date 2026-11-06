@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '698', date: '2026-11-06', title: 'TD lean: a mislabelled reason removed',
+    text: 'The takedown lean had a reason saying "Opponent has strong TD defense" (or weak) that was really reading the fighter\'s own takedown defence, and it moved the lean by half a point. His own defence has nothing to do with how many takedowns he lands: on 427 past TD lines the over hit 29-34% whatever his own defence was, the same as the 31% for all lines. That reason is gone. The opponent\'s real takedown defence still counts, as before. A few TD leans that sat right on a threshold can change side or tier. Model v81: press Generate Predictions after updating.',
+    where: 'Board · TD leans',
+  },
+  {
     id: '697', date: '2026-11-06', title: 'New Challenger: grappler vs grappler SS',
     text: 'A Challenger from the style matchup test. When both fighters are tagged grappler and the board leans SS under, it calls the over. Of every style pairing (striker, grappler, balanced) on 13 cards, only this one held in both halves: those SS lines went over 60% and 59% of the time, against 48% and 38% for all SS lines, and the board\'s unders there went 29–34. Like every Challenger it is graded as cards settle and never moves a lean by itself. When it disagrees with the board it shows in the ⚑ CHECK chip and the ≡ stack. Moneylines are also now saved over time, so Market Ripple can be tested once a few cards are in.',
     where: 'Archive › Challengers; ⚑ CHECK and ≡ chips on fighter cards',

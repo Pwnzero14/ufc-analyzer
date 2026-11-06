@@ -8105,8 +8105,11 @@ function calcTDLean(
   if (db.style === 'grappler') { score += 1; reasons.push({ icon:'pos', text:`Grappler style — TDs are primary weapon` }); }
   else if (db.style === 'striker') { score -= 0.5; reasons.push({ icon:'neg', text:`Striker style — TDs not primary weapon` }); }
 
-  if (db.tdDef != null && db.tdDef > 75) { score -= 0.5; reasons.push({ icon:'neg', text:`Opponent has strong TD defense — may limit attempts` }); }
-  else if (db.tdDef != null && db.tdDef < 50) { score += 0.5; reasons.push({ icon:'pos', text:`Opponent has weak TD defense — good target for takedowns` }); }
+  // MODEL v81 (pass 698): a ±0.5 "opponent TD defence" term used to sit here, but it
+  // read db.tdDef, the fighter's OWN takedown defence. His own defence says nothing
+  // about how many takedowns he lands: on 427 posted TD lines (Apr-Oct 2026) the over
+  // hit 29% with own TDD above 75, 30% at 50-75 and 34% below 50, against 31% for all.
+  // The opponent's real TD defence is already scored in calcMatchupPatternEdge below.
 
   if (oppDB?.loaded) {
     const { tdScore: patTD, reasons: patReasons } = calcMatchupPatternEdge(db, oppDB, null, line_td, null, statsCache);

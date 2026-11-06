@@ -960,7 +960,12 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      goes back in at 55%; one taken out by hand stays out. A Challenger can be
 //      promoted only once its WINNING survives every Challenger judged together
 //      (Benjamini-Hochberg, FDR 10%). With nothing promoted the leans are v79's.
-export const MODEL_VERSION = 80;
+//  v81 (2026-11-06) The TD lean's own-defence term is gone (pass 698, blind spot audit).
+//      calcTDLean added -0.5 when the fighter's OWN TD defence was above 75% (+0.5 below
+//      50%) and called it the opponent's. Own TDD had no link to his TD line: overs 29% /
+//      30% / 34% by band vs 31% on 427 lines. The opponent's real TDD stays in the
+//      matchup edge. Leans move only where that 0.5 decided the side or the tier.
+export const MODEL_VERSION = 81;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
