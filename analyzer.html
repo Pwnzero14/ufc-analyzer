@@ -50065,6 +50065,23 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .sd-row.over .sd-side, .sd-row.over .sd-p { color: var(--green); }
 .sd-row.under .sd-side, .sd-row.under .sd-p { color: var(--red); }
 @media (prefers-reduced-motion: reduce) { .sd-bar i { transition: none; } }
+/* 699: YOUR BETS on the Scenario dial: his open bets on the fight, all fights vs the picked script. */
+.sd-bets { margin: 0 0 10px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(248,198,74,.18); background: linear-gradient(180deg, rgba(248,198,74,.05), rgba(255,255,255,.01)); }
+.sd-bets-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.05); font-family: 'JetBrains Mono', monospace; }
+.sd-bets-h b { font-size: 9.5px; font-weight: 800; letter-spacing: .14em; color: var(--gold, #f8c64a); }
+.sd-bets-h em { font-style: normal; font-size: 8px; letter-spacing: .1em; text-transform: uppercase; color: var(--text3); }
+.sd-bet { display: grid; grid-template-columns: minmax(0, 1fr) 44px 46px 36px; align-items: center; column-gap: 10px; padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.04); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.sd-bet:last-child { border-bottom: none; }
+.sd-bwhat { min-width: 0; }
+.sd-bhead { font-size: 8.5px; font-weight: 700; letter-spacing: .1em; color: var(--text3); }
+.sd-bmore { font-style: normal; font-size: 8.5px; margin-left: 8px; color: rgba(86,195,255,.85); }
+.sd-blegs { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; color: var(--text); }
+.sd-bleg.nosim { color: var(--text3); }
+.sd-bleg.hit { color: var(--green); }
+.sd-bleg.miss { color: var(--red); text-decoration: line-through; }
+.sd-bet.over .sd-p { color: var(--green); }
+.sd-bet.under .sd-p { color: var(--red); }
+
 .pe-panel .pe-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
 .pe-panel .pe-head b { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--gold, #f8c64a); text-shadow: 0 0 10px rgba(248,198,74,.3); }
 .pe-panel .pe-head em { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); }
