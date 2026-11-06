@@ -30,9 +30,9 @@ import type { BcLeg, BcSignal, BcLevel, BcRead } from './services/bet-check.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
-import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase } from './services/fight-night.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase, sameFighter as fnSameFighter } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal, type SgpGame } from './services/outcome-bets.js';
-import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase } from './services/fight-night.js';
+import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase, FnOutcome } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
@@ -114,7 +114,7 @@ import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
 import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K } from './analyzer/fantasy-predictor.js';
 import type { FpxLine, FpxLines, FpxPace, FpxScenario, FpxResult, FpxSim, FpxMov, FpxRoundMov, FpxEndHist, FpxNs } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
-import type { LenDist, League, Rate, FighterRates, JointLeg, JointEnd, EngineTune, ScenarioKey, ScenarioOut } from './analyzer/prob-engine.js';
+import type { LenDist, League, Rate, FighterRates, JointLeg, JointEnd, JointRes, EngineTune, ScenarioKey, ScenarioOut } from './analyzer/prob-engine.js';
 import {
   styleMatchupEdge,
   calcOpponentDefenseScore,
@@ -9014,7 +9014,120 @@ const _sdCache = new Map<string, { sig: string; out: SdSim | null }>();
 const _sdBuilders = new Map<string, () => string>();
 let _sdWired = false;
 type SdLeg = { leg: JointLeg; market: string; books: string[]; cal: number | null };
-type SdSim = { A: AnalyzerFighter; B: AnalyzerFighter; legs: SdLeg[]; sc: Map<ScenarioKey, ScenarioOut>; minutes: number; rounds: number; src: string };
+type SdSim = { A: AnalyzerFighter; B: AnalyzerFighter; legs: SdLeg[]; sc: Map<ScenarioKey, ScenarioOut>; minutes: number; rounds: number; src: string; bets: SdBet[] };
+
+// ── 699 · YOUR BETS in each script ─────────────────────────────────────────
+// His open bets on this fight (Placed Ledger straight bets and the legs of open
+// Parlay Ledger slips, read the way 📺 Fight night reads them) played through
+// the same simulated fights: each bet's chance across all fights and when the
+// fight ends the picked way. Result bets (ML, ITD, decision, rounds, KO/SUB +
+// round, gone in 60, goes the distance, MOST SS / TD) read straight off how the
+// simulated fight ended. A slip shows the chance its legs on THIS fight all
+// land; legs on other fights are counted, not priced. Display only.
+type SdBet = { slip: boolean; head: string; legs: Array<{ txt: string; sim: boolean; outcome: FnOutcome }>; elsewhere: number; group: number | null };
+let _sdBets: { at: number; st: FightNightState | null } | null = null;
+let _sdBetsBusy = false;
+let _sdBetsHooked = false;
+function sdBetsSig(st: FightNightState | null): string {
+  if (!st) return '';
+  return JSON.stringify([st.key, st.bouts.map(b => b.legs.map(l => [l.fighter, l.stat, l.dir, l.line, l.pick, l.outcome, l.stake])), st.slips.map(x => [x.id, x.state, x.legs?.length])]);
+}
+function sdRepaintAll(): void {
+  document.querySelectorAll<HTMLElement>('.sd-panel').forEach((p) => {
+    const build = _sdBuilders.get(`${p.dataset['scf']}|${p.dataset['scw']}`);
+    if (!build) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = build();
+    const fresh = tmp.firstElementChild;
+    if (fresh) p.replaceWith(fresh);
+  });
+}
+function sdBetsLoad(): void {
+  if (!_sdBetsHooked) {
+    _sdBetsHooked = true;
+    try {
+      chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => {
+        if (area === 'local' && (changes['best_picks_placed_v1'] || changes['parlay_placed_v1'])) { if (_sdBets) _sdBets.at = 0; sdBetsLoad(); }
+      });
+    } catch { /* no storage events (preview) */ }
+  }
+  if (_sdBetsBusy || (_sdBets && Date.now() - _sdBets.at < 90_000)) return;
+  _sdBetsBusy = true;
+  storageGet<Record<string, unknown>>(FIGHT_NIGHT_KEYS).then((raw) => {
+    const st = buildFightNight(raw);
+    const changed = sdBetsSig(st) !== sdBetsSig(_sdBets?.st ?? null);
+    _sdBets = { at: Date.now(), st };
+    if (changed) sdRepaintAll();
+  }).catch(() => { _sdBets = { at: Date.now(), st: null }; }).finally(() => { _sdBetsBusy = false; });
+}
+/** A ledger leg as a simulated leg, or null when the simulation can't grade it. */
+function sdBetLeg(l: { stat: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; pick?: string }, who: 0 | 1): JointLeg | null {
+  const st = String(l.stat || '').toLowerCase();
+  const dir: JointLeg['dir'] = l.dir === 'UNDER' ? 'under' : 'over';
+  const rounds = (p?: string): number[] | undefined => (p ? p.split(',').map(x => (x.trim().toUpperCase() === 'D' ? 0 : Number(x))).filter(x => Number.isFinite(x)) : undefined);
+  const res = (r: JointRes): JointLeg => ({ who, stat: 'res', dir, line: 0.5, res: r });
+  const bk = String(l.book || '').toLowerCase();
+  const plat: HistoricalScoringPlatform = bk.includes('prize') ? 'prizepicks' : bk.includes('pick6') ? 'pick6' : bk.includes('betr') ? 'betr' : 'underdog';
+  const statOf: Record<string, JointLeg['stat']> = { fp: 'fp', ss: 'ss', ss_r1: 'ss_r1', td: 'td', kd: 'kd', ctrl: 'ctrl', ft: 'ft' };
+  if (statOf[st]) return l.line == null ? null : { who, stat: statOf[st], dir, line: l.line, ...(st === 'fp' ? { platform: plat } : {}) };
+  switch (st) {
+    case 'ml': return res({ kind: 'win' });
+    case 'itd': return res({ kind: 'itd' });
+    case 'udec': case 'sdec': case 'dec': return res({ kind: 'dec' });
+    case 'rnd': case 'altrnd': return res({ kind: 'win', rounds: rounds(l.pick) });
+    case 'kornd': return res({ kind: 'ko', rounds: rounds(l.pick) });
+    case 'subrnd': return res({ kind: 'sub', rounds: rounds(l.pick) });
+    case 'ko': return res({ kind: 'ko' });
+    case 'sub': return res({ kind: 'sub' });
+    case 'g60': return res({ kind: 'g60' });
+    case 'gtd': return res({ kind: 'gtd' });
+    case 'ss_most': return res({ kind: 'most_ss' });
+    case 'td_most': return res({ kind: 'most_td' });
+    default: return null;
+  }
+}
+/** His bets on the fight A vs B, their simulated legs and one group per bet. */
+function sdFightBets(A: AnalyzerFighter, B: AnalyzerFighter): { legs: JointLeg[]; groups: number[][]; bets: SdBet[]; sig: string } {
+  const st = _sdBets?.st;
+  const none = { legs: [], groups: [], bets: [], sig: '' };
+  if (!st) return none;
+  const nA = fnNormName(A.name), nB = fnNormName(B.name);
+  const whoOf = (name: string): 0 | 1 | null => { const n = fnNormName(name); return fnSameFighter(n, nA) ? 0 : fnSameFighter(n, nB) ? 1 : null; };
+  const bout = st.bouts.find(b => { const p = fnNormName(b.f1), q = fnNormName(b.f2); return (fnSameFighter(p, nA) && fnSameFighter(q, nB)) || (fnSameFighter(p, nB) && fnSameFighter(q, nA)); });
+  const legs: JointLeg[] = [], idx = new Map<string, number>();
+  const sur = (n: string): string => displaySurname(prettyName(n));
+  const add = (l: { fighter: string; stat: string; label: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; pick?: string; outcome: FnOutcome; void?: boolean }): { txt: string; sim: boolean; outcome: FnOutcome; i: number | null } | null => {
+    const who = whoOf(l.fighter);
+    if (who == null) return null;
+    const kind = outcomeKind(String(l.stat || '').toLowerCase()) || mostProp(String(l.stat || '').toLowerCase());
+    const numeric = ['fp', 'ss', 'ss_r1', 'td', 'kd', 'ctrl', 'ft'].includes(String(l.stat || '').toLowerCase());
+    const txt = `${sur(l.fighter)} ${l.label}${kind || !numeric ? (l.dir === 'UNDER' ? ' (NO)' : '') : ` ${l.dir === 'UNDER' ? '▼' : '▲'}${l.line ?? ''}`}`;
+    if (l.void) return { txt: `${txt} (void)`, sim: false, outcome: l.outcome, i: null };
+    const jl = l.outcome === 'pending' ? sdBetLeg(l, who) : null;
+    if (!jl) return { txt, sim: false, outcome: l.outcome, i: null };
+    const k = JSON.stringify(jl);
+    let i = idx.get(k);
+    if (i == null) { i = legs.length; legs.push(jl); idx.set(k, i); }
+    return { txt, sim: true, outcome: l.outcome, i };
+  };
+  const groups: number[][] = [], bets: SdBet[] = [];
+  const money = (v: number | null): string => (v == null ? '' : v === 0 ? ' · BONUS' : ` · $${Math.round(v * 100) / 100}`);
+  for (const l of bout?.legs ?? []) {
+    if (l.stake == null) continue;
+    const x = add(l);
+    if (!x) continue;
+    bets.push({ slip: false, head: `STRAIGHT${money(l.stake)}`, legs: [x], elsewhere: 0, group: x.i == null ? null : (groups.push([x.i]), groups.length - 1) });
+  }
+  for (const sl of st.slips) {
+    if ((sl.state !== 'alive' && sl.state !== 'open') || !sl.legs) continue;
+    const here = sl.legs.map(l => ({ l, x: add(l) })).filter((y): y is { l: typeof y.l; x: NonNullable<typeof y.x> } => y.x != null);
+    if (!here.length) continue;
+    const g = here.map(y => y.x.i).filter((i): i is number => i != null);
+    const book = sl.book === 'draftkings_sportsbook' ? 'DK' : (sl.bookLabel || sl.book || '').split(' ')[0];
+    bets.push({ slip: true, head: `${sl.n}-LEG ${book.toUpperCase()} SLIP${money(sl.stake)}`, legs: here.map(y => y.x), elsewhere: sl.legs.filter(l => !l.void).length - here.length, group: g.length ? (groups.push(g), groups.length - 1) : null });
+  }
+  return { legs, groups, bets, sig: JSON.stringify([legs, groups, bets.map(b => [b.head, b.legs.map(x => x.txt + x.outcome), b.elsewhere])]) };
+}
 
 function sdMatchupCtrl(own: FighterRates, oppDb: FighterDB | null | undefined): number {
   let m = 0, c = 0;
@@ -9039,7 +9152,8 @@ function sdSimulate(f: AnalyzerFighter, opp: AnalyzerFighter): SdSim | null {
   let fm: FpxModel | null = null;
   try { fm = fpxModel(A, B); } catch { fm = null; }
   const endsSig = fm ? fm.res.scenarios.map(x => x.p.toFixed(3)).join(',') : '';
-  const sig = `${lineSig}|${A.db?.history?.length ?? 0}|${B.db?.history?.length ?? 0}|${endsSig}`;
+  const fb = sdFightBets(A, B);
+  const sig = `${lineSig}|${A.db?.history?.length ?? 0}|${B.db?.history?.length ?? 0}|${endsSig}|${fb.sig}`;
   const hit = _sdCache.get(fk);
   if (hit && hit.sig === sig) return hit.out;
   const mA = engineModel(A, B, true), mB = engineModel(B, A, true);
@@ -9068,9 +9182,9 @@ function sdSimulate(f: AnalyzerFighter, opp: AnalyzerFighter): SdSim | null {
   const ends: JointEnd[] | undefined = fm && fm.d.maxMin === mA.d.maxMin ? fm.res.scenarios.filter(x => x.p > 0).map(x => ({ winner: x.won ? 0 : 1, method: x.method, round: x.round, p: x.p })) : undefined;
   const d = ends ? fm!.d : mA.d;
   const src = !ends ? 'his record and the moneyline' : fm!.res.rmov ? "DK's round and method prices" : fm!.res.mov ? "DK's method prices" : fm!.len ? (fm!.len.how === 'distance' ? "DK's distance price" : 'the fight-time line') : fm!.d.source === 'history' ? 'past fight times and the moneyline' : "DK's length markets and the moneyline";
-  const outs = simulateScenarios({ d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: legs.map(l => l.leg), seed: seedOf(`${fk}|scenario`), n: SD_N, fin: SD_FIN, ends });
+  const outs = simulateScenarios({ d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: [...legs.map(l => l.leg), ...fb.legs], groups: fb.groups.map(g => g.map(i => i + legs.length)), seed: seedOf(`${fk}|scenario`), n: SD_N, fin: SD_FIN, ends });
   const all = outs.find(o => o.key === 'all');
-  const out: SdSim = { A, B, legs, sc: new Map(outs.map(o => [o.key, o])), minutes: all ? all.minutes : expectedMinutes(d), rounds: Math.max(1, Math.round(d.maxMin / 5)), src };
+  const out: SdSim = { A, B, legs, sc: new Map(outs.map(o => [o.key, o])), minutes: all ? all.minutes : expectedMinutes(d), rounds: Math.max(1, Math.round(d.maxMin / 5)), src, bets: fb.bets };
   _sdCache.set(fk, { sig, out });
   return out;
 }
@@ -9104,10 +9218,13 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
   try { sim = sdSimulate(f, opp); } catch { sim = null; }
   if (!sim) return '';
   sdWire();
+  sdBetsLoad();
   const fk = sdFightKey(f.name, opp.name);
   const w: 0 | 1 = sim.A === f ? 0 : 1;
   const build = (): string => {
-    const S = sim!;
+    // 699: re-read so his bets show once the ledgers load (cached by signature).
+    let S = sim!;
+    try { S = sdSimulate(f, opp) ?? S; } catch { /* keep the first run */ }
     const key = _sdSel.get(fk) || 'all';
     const all = S.sc.get('all')!, cur = S.sc.get(key) || all;
     const sur = (x: AnalyzerFighter): string => displaySurname(prettyName(x.name)).toUpperCase();
@@ -9145,10 +9262,21 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
       const raw = l.cal == null ? ' <em class="sd-raw" title="No backtest correction for this stat: the simulation\'s own chance">sim</em>' : '';
       return `<div class="sd-row ${side}"><span class="sd-mk">${l.market}${raw}</span><span class="sd-bk">${l.books.join('/')}</span><span class="sd-ln">${ln}</span><span class="sd-all" title="Chance of OVER across every simulated fight">${pct(base)}</span><span class="sd-bar" style="--p:${Number.isFinite(p) ? p.toFixed(3) : 0}"><i></i></span><span class="sd-p" title="Chance of OVER when the fight goes this way">${pct(p)}</span><span class="sd-d ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${key === 'all' || !Number.isFinite(p) ? '' : `${d > 0 ? '+' : ''}${d}`}</span><span class="sd-side">${side === 'over' ? '▲ OVER' : side === 'under' ? '▼ UNDER' : '—'}</span></div>`;
     }).join('');
+    // 699: his bets on this fight, this script vs all fights.
+    const betsHtml = S.bets.length ? `<div class="sd-bets"><div class="sd-bets-h"><b>YOUR BETS</b><em>chance it cashes · all fights → ${key === 'all' ? 'all fights' : 'this way'}</em></div>${S.bets.map(b => {
+      const gAll = b.group != null ? all.groupHit[b.group] : NaN, gCur = b.group != null ? cur.groupHit[b.group] : NaN;
+      const p = key === 'all' ? gAll : gCur;
+      const tone = !Number.isFinite(p) ? '' : p >= 0.6 ? ' over' : p <= 0.4 ? ' under' : '';
+      const d = Number.isFinite(p) && Number.isFinite(gAll) && key !== 'all' ? Math.round((p - gAll) * 100) : null;
+      const legsTxt = b.legs.map(x => `<span class="sd-bleg${x.outcome === 'hit' ? ' hit' : x.outcome === 'miss' ? ' miss' : ''}${x.sim ? '' : ' nosim'}" title="${x.sim ? 'Played in the simulation' : x.outcome !== 'pending' ? 'Already graded' : 'The simulation cannot grade this kind of bet, so it is left out of the chance'}">${x.outcome === 'hit' ? '✓ ' : x.outcome === 'miss' ? '✗ ' : ''}${ctEsc(x.txt)}</span>`).join('');
+      const more = b.elsewhere > 0 ? `<i class="sd-bmore" title="The chance is for this fight's legs only; ${b.elsewhere} more leg${b.elsewhere > 1 ? 's' : ''} on other fights still have to land">+${b.elsewhere} on other fights</i>` : '';
+      return `<div class="sd-bet${tone}"><div class="sd-bwhat"><span class="sd-bhead">${ctEsc(b.head)}</span>${more}<div class="sd-blegs">${legsTxt}</div></div><span class="sd-all">${b.group == null ? '—' : pct(gAll)}</span><span class="sd-p">${b.group == null ? '—' : pct(p)}</span><span class="sd-d ${d != null && d > 0 ? 'up' : d != null && d < 0 ? 'dn' : ''}">${d == null ? '' : `${d > 0 ? '+' : ''}${d}`}</span></div>`;
+    }).join('')}</div>` : '';
     return `<div class="pe-panel sd-panel" data-scf="${ctEsc(fk)}" data-scw="${w}">
       <div class="pe-head"><b>🎬 SCENARIO DIAL</b><em>pick how it ends</em><span class="pe-src" title="Same joint simulation the 🎲 engine and Parlay Lab use: one length, one winner, one method and tied paces per fight, ${SD_N.toLocaleString()} fights. How it ends comes from ${S.src}, the same table as the fantasy predictor.">${SD_N.toLocaleString()} simulated fights · ~${S.minutes.toFixed(1)} min expected · endings: ${S.src}</span></div>
       <div class="sd-chips" role="group" aria-label="Fight script">${chips}</div>
       ${story}
+      ${betsHtml}
       ${rows ? `<div class="sd-table"><div class="sd-row head"><span>stat</span><span>book</span><span>line</span><span>all</span><span></span><span>${key === 'all' ? 'over' : 'this way'}</span><span>±</span><span>side</span></div>${rows}</div>` : '<div class="pe-empty">No lines posted for this fighter yet.</div>'}
       <div class="pe-foot">Tap a script: every line shows its chance of going over when the fight ends that way, next to its chance across all fights. SS, R1 SS, TD, KD and FP start from the 🎲 panel's corrected chances; CTRL and FT (marked sim) are the simulation's own. Control comes from the matchup: his control rate against what this opponent gives up, which beat his own rate alone on 4,227 past fights. How often each script happens matches the fantasy predictor (DK's method and round prices when posted), and a finishing win carries the winner's burst in the round he finishes in. Display only: nothing here moves a lean.</div>
     </div>`;

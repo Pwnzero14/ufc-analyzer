@@ -68,6 +68,8 @@ export interface FnSlip {
   /** 658: the fight number of its next open leg and of its last one (an alive / open
    *  slip), or of the fight that decided it (a cashed or busted one). */
   nextNo?: number; lastNo?: number; decidedNo?: number;
+  /** 699: every leg on the slip, for the Scenario dial's YOUR BETS. */
+  legs?: Array<Pick<FnLeg, 'fighter' | 'stat' | 'label' | 'dir' | 'line' | 'book' | 'outcome' | 'pick' | 'void'>>;
 }
 /** 580f: one leg that missed by a hair. */
 export interface FnNear { fighter: string; label: string; dir: 'OVER' | 'UNDER'; line: number; actual: number; by: number; unit: string }
@@ -148,7 +150,7 @@ export function fnNormName(name: string | null | undefined): string {
 }
 
 /** Same person: exact, same surname and first initial, or a two-name swap ("Yan Xiaonan"). */
-function sameFighter(a: string, b: string): boolean {
+export function sameFighter(a: string, b: string): boolean {
   if (!a || !b) return false;
   if (a === b) return true;
   const ap = a.split(' '), bp = b.split(' ');
@@ -300,6 +302,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
       id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,
       stake: num(s.stake), payout: slipPayoutAfterVoids(num(s.stake), num(s.payout), (s.legs || []).filter(l => l && l.fighter), ls.map(l => !!l.void), s.sgp), returned: num(s.returned), state,
       left: [...new Set(left.map(l => l.fighter))], missed: missed.map(l => l.fighter),
+      legs: ls.map(l => ({ fighter: l.fighter, stat: l.stat, label: l.label, dir: l.dir, line: l.line, book: l.book, outcome: l.outcome, ...(l.pick != null ? { pick: l.pick } : {}), ...(l.void ? { void: true } : {}) })),
     };
     slips.push(slip);
     slipLegs.set(slip, ls);

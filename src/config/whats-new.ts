@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '699', date: '2026-11-06', title: 'Scenario Dial: YOUR BETS in every script',
+    text: 'The 🎬 Scenario Dial now lists your open bets on that fight: straight bets from the Placed Ledger and every open slip from the Parlay Ledger with a leg on it. Each one shows its chance to cash across all simulated fights, then when the fight ends the way you tap (WALKER KO, DISTANCE, and so on), so you see which endings sink your card before it starts. Result bets (ML, ITD, decision, rounds, KO or SUB + round, gone in 60, goes the distance, MOST SS and MOST TD) are read straight off how each simulated fight ended. For a slip it is the chance its legs on this fight all land; legs on other fights are counted beside it, not priced. Bets the simulation can\'t grade (round spreads, typed bets) show greyed. It changes no lean.',
+    where: 'Open a fight › 🎬 SCENARIO DIAL › YOUR BETS',
+  },
+  {
     id: '698', date: '2026-11-06', title: 'TD lean: a mislabelled reason removed',
     text: 'The takedown lean had a reason saying "Opponent has strong TD defense" (or weak) that was really reading the fighter\'s own takedown defence, and it moved the lean by half a point. His own defence has nothing to do with how many takedowns he lands: on 427 past TD lines the over hit 29-34% whatever his own defence was, the same as the 31% for all lines. That reason is gone. The opponent\'s real takedown defence still counts, as before. A few TD leans that sat right on a threshold can change side or tier. Model v81: press Generate Predictions after updating.',
     where: 'Board · TD leans',

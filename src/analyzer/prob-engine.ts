@@ -312,7 +312,12 @@ export function simulateFP(opts: { d: LenDist; r: FighterRates; pWin: number; ko
 // method, and a shared fight-pace factor (each fighter's pace = 60% fight, 80%
 // own noise in log space, variance kept at cv²). Each leg is graded off the same
 // simulated fight, so legs tied through length or the winner move together.
-export type JointLeg = { who: 0 | 1; stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' | 'ctrl' | 'ft' | 'ko' | 'sub'; dir: 'over' | 'under'; line: number; platform?: HistoricalScoringPlatform };
+export type JointLeg = { who: 0 | 1; stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' | 'ctrl' | 'ft' | 'ko' | 'sub' | 'res'; dir: 'over' | 'under'; line: number; platform?: HistoricalScoringPlatform; res?: JointRes };
+/** 699: a result bet read straight off the simulated fight (1 = it cashes): his
+ *  win, a win inside the distance / by decision / by KO or SUB, in a set of rounds
+ *  (0 = the decision), inside 60 seconds, the fight going the distance, or him
+ *  out-landing (SS) / out-wrestling (TD) the other man. */
+export type JointRes = { kind: 'win' | 'itd' | 'dec' | 'ko' | 'sub' | 'g60' | 'gtd' | 'most_ss' | 'most_td'; rounds?: number[] };
 type JointOpts = { d: LenDist; r: [FighterRates, FighterRates]; pWinA: number; koShare: [number, number]; hw?: [number, number]; fin?: { boost?: number; koTd?: number; subSs?: number };
   /** 694: a fixed table of endings (winner, method, round; DEC = the full length)
    *  to draw from instead of length × win chance × KO share, so the Scenario dial
@@ -375,7 +380,22 @@ function drawJointFight(opts: JointOpts, rnd: () => number, cum: number[], c: nu
   });
   return { t, dec: pt.dec, winner, method, round, st };
 }
+function jointResValue(r: JointRes, who: 0 | 1, f: SimFight): number {
+  const won = f.winner === who, inR = !r.rounds || r.rounds.includes(f.dec ? 0 : f.round);
+  const o = f.st[1 - who], m = f.st[who];
+  const v = r.kind === 'win' ? won && inR
+    : r.kind === 'itd' ? won && !f.dec && inR
+    : r.kind === 'dec' ? won && f.dec
+    : r.kind === 'ko' ? won && !f.dec && f.method === 'KO/TKO' && inR
+    : r.kind === 'sub' ? won && !f.dec && f.method === 'SUB' && inR
+    : r.kind === 'g60' ? won && !f.dec && f.t <= 1
+    : r.kind === 'gtd' ? f.dec
+    : r.kind === 'most_ss' ? m.ss > o.ss
+    : m.td > o.td;
+  return v ? 1 : 0;
+}
 function jointLegValue(l: JointLeg, f: SimFight): number {
+  if (l.stat === 'res') return l.res ? jointResValue(l.res, l.who, f) : 0;
   const s = f.st[l.who];
   return l.stat === 'fp' ? calcFPForPlatform(l.platform ?? 'pick6', s.ss, s.ss + s.nonSig, s.ctrl, f.t * 60, s.kd, s.td, 0, s.sub, s.won, f.method, f.round)
     : l.stat === 'ss' ? s.ss : l.stat === 'ss_r1' ? s.r1 : l.stat === 'td' ? s.td : l.stat === 'kd' ? s.kd
@@ -416,16 +436,20 @@ export type ScenarioOut = {
   pOver: number[];
   /** Median of each leg's value inside the script (FP per its book). */
   median: number[];
+  /** 699: per group of legs (opts.groups), the share of the script's fights where
+   *  every leg in it lands on its own side (over above the line, under below). */
+  groupHit: number[];
   minutes: number; endRound: number[]; side: [ScenarioSide, ScenarioSide];
 };
-export function simulateScenarios(opts: JointOpts & { legs: JointLeg[]; seed: number; n?: number }): ScenarioOut[] {
+export function simulateScenarios(opts: JointOpts & { legs: JointLeg[]; seed: number; n?: number; groups?: number[][] }): ScenarioOut[] {
   const n = opts.n ?? 12000;
   const rnd = mulberry32(opts.seed);
   const cum: number[] = []; let c = 0;
   for (const x of opts.d.pts) { c += x.p; cum.push(c); }
   const rounds = Math.max(1, Math.round(opts.d.maxMin / 5));
-  type Acc = { n: number; hits: number[]; vals: number[][]; mins: number; endR: number[]; side: ScenarioSide[] };
-  const mk = (): Acc => ({ n: 0, hits: opts.legs.map(() => 0), vals: opts.legs.map(() => []), mins: 0, endR: new Array<number>(rounds + 1).fill(0), side: [0, 1].map(() => ({ ss: 0, ssR1: 0, td: 0, kd: 0, ctrlMin: 0 })) });
+  const groups = opts.groups ?? [];
+  type Acc = { n: number; hits: number[]; gh: number[]; vals: number[][]; mins: number; endR: number[]; side: ScenarioSide[] };
+  const mk = (): Acc => ({ n: 0, hits: opts.legs.map(() => 0), gh: groups.map(() => 0), vals: opts.legs.map(() => []), mins: 0, endR: new Array<number>(rounds + 1).fill(0), side: [0, 1].map(() => ({ ss: 0, ssR1: 0, td: 0, kd: 0, ctrlMin: 0 })) });
   const acc = new Map<ScenarioKey, Acc>(SCENARIO_KEYS.map(k => [k, mk()]));
   for (let i = 0; i < n; i++) {
     const f = drawJointFight(opts, rnd, cum, c);
@@ -435,8 +459,10 @@ export function simulateScenarios(opts: JointOpts & { legs: JointLeg[]; seed: nu
     if (f.dec) keys.push('dist');
     else if (f.t <= 5) keys.push('r1');
     const v = opts.legs.map(l => jointLegValue(l, f));
+    const gOk = groups.map(g => g.every(j => (opts.legs[j].dir === 'over' ? v[j] > opts.legs[j].line : v[j] < opts.legs[j].line)));
     for (const k of keys) {
       const a = acc.get(k)!;
+      gOk.forEach((ok, gi) => { if (ok) a.gh[gi]++; });
       a.n++; a.mins += f.t; a.endR[f.dec ? 0 : Math.min(rounds, f.round)]++;
       opts.legs.forEach((l, j) => { if (v[j] > l.line) a.hits[j]++; a.vals[j].push(v[j]); });
       f.st.forEach((s, w) => { const o = a.side[w]; o.ss += s.ss; o.ssR1 += s.r1; o.td += s.td; o.kd += s.kd; o.ctrlMin += s.ctrl / 60; });
@@ -449,6 +475,7 @@ export function simulateScenarios(opts: JointOpts & { legs: JointLeg[]; seed: nu
     return {
       key, p: a.n / n, n: a.n,
       pOver: a.hits.map(h => (a.n ? h / a.n : NaN)),
+      groupHit: a.gh.map(h => (a.n ? h / a.n : NaN)),
       median: a.vals.map(med),
       minutes: a.mins / d,
       endRound: a.endR.map(x => x / d),
