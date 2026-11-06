@@ -3114,3 +3114,28 @@ html.is-phone-web .data-subnav:not(.dsn-tabbed) .dsn-rail {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
+
+/* GLOW-UP 701 — the Scenario Dial on the phone.
+   It sat in each fighter's column, 162px wide: one ending chip per line, the
+   build list's percentages over the leg names and the table cut to STAT /
+   BOOK / LINE. Both copies showed the same chips, story, rounds, bets and
+   builds. On the phone it is now shown once, across both columns (the first
+   column's copy widens over the second's, which keeps its row but no height),
+   and its table lists both fighters' lines under a name row.
+   Lean panels: a 162px column wraps a long read (the SUB lean's notes ran to
+   644px) past the panels' 420px cap, so the panel became a small scroll box
+   cut mid-line. On the phone a lean panel shows all of its read. */
+html.is-phone-web .fighter-detail .detail-panel.lean-panel { max-height: none !important; overflow-y: visible !important; }
+@media (max-width: 700px) {
+  html.is-phone-web .fight-pair > .fighter-row.expanded:first-child { overflow: visible !important; }
+  html.is-phone-web .fight-pair > .fighter-row:first-child > .fighter-detail > .detail-grid > .sd-panel {
+    width: calc(200% + 20px) !important; max-width: none !important; position: relative; z-index: 3;
+    background: linear-gradient(180deg, #0f1629, #0a0f1e) !important;
+  }
+  html.is-phone-web .fight-pair > .fighter-row:last-child > .fighter-detail > .detail-grid > .sd-panel {
+    visibility: hidden !important; height: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden !important;
+  }
+  html.is-phone-web .sd-panel .sd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  html.is-phone-web .sd-panel .sd-row.sd-grp { display: block; padding: 8px 8px 4px; font: 800 10px 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--gold, #f8c64a); background: rgba(248,198,74,.05); }
+  html.is-phone-web .sd-panel .sd-row.sd-grp.b { color: #56c3ff; background: rgba(86,195,255,.05); }
+}

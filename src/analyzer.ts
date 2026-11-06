@@ -9268,7 +9268,7 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
     const nR = cur.side[0].ssByR?.length ?? 0;
     const roundsHtml = nR > 1 ? `<div class="sd-rounds" style="--r:${nR}" title="Average strikes and takedowns in each round over this script's fights. A round the fight never reaches counts 0. R1 is his own R1 count; later rounds share the rest by minutes fought, with the finishing round at the winner's burst."><span class="sd-rh"></span>${Array.from({ length: nR }, (_, k) => `<span class="sd-rh">R${k + 1}</span>`).join('')}${([0, 1] as const).map(wi => {
       const sd = cur.side[wi], mx = Math.max(1, ...cur.side[0].ssByR, ...cur.side[1].ssByR);
-      return `<span class="sd-rn${wi ? ' b' : ''}">${ctEsc(sur(wi ? S.B : S.A))}</span>${sd.ssByR.map((v, k) => `<span class="sd-rc${wi ? ' b' : ''}" style="--v:${(v / mx).toFixed(3)}"><b>${v < 9.5 ? v.toFixed(1) : Math.round(v)}</b>${sd.tdByR[k] >= 0.05 ? `<em>${sd.tdByR[k].toFixed(1)} TD</em>` : ''}</span>`).join('')}`;
+      return `<span class="sd-rn${wi ? ' b' : ''}">${ctEsc(sur(wi ? S.B : S.A))}</span>${sd.ssByR.map((v, k) => `<span class="sd-rc${wi ? ' b' : ''}${v < 0.05 && !(sd.tdByR[k] >= 0.05) ? ' z' : ''}" style="--v:${(v / mx).toFixed(3)}"><b>${v < 0.05 ? '—' : v < 9.5 ? v.toFixed(1) : Math.round(v)}</b>${sd.tdByR[k] >= 0.05 ? `<em>${sd.tdByR[k].toFixed(1)} TD</em>` : ''}</span>`).join('')}`;
     }).join('')}</div>` : '';
     // This fighter's lines (and the fight's FT lines, shown once in the left column).
     const lo = (p: number): number => logit(p);
@@ -9279,7 +9279,10 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
       const q = o.pOver[i];
       return !Number.isFinite(q) ? NaN : l.cal == null ? q : sigmoid(lo(q) + lo(base) - lo(qAll));
     };
-    const rows = S.legs.map((l, i) => ({ l, i })).filter(({ l }) => l.leg.who === w && (l.leg.stat !== 'ft' || w === 0)).map(({ l, i }) => {
+    // 701: the phone shows the dial once, across both columns, so its table carries
+    // both fighters' lines (a name row over each); the laptop keeps one fighter per column.
+    const bothSides = document.documentElement.classList.contains('is-phone-web') && window.matchMedia('(max-width: 700px)').matches;
+    const rowsFor = (who: 0 | 1): string => S.legs.map((l, i) => ({ l, i })).filter(({ l }) => l.leg.who === who && (l.leg.stat !== 'ft' || who === 0)).map(({ l, i }) => {
       const qAll = all.pOver[i], qCur = cur.pOver[i];
       const base = l.cal ?? qAll;
       const p = !Number.isFinite(qCur) ? NaN : key === 'all' ? base : l.cal == null ? qCur : sigmoid(lo(qCur) + lo(base) - lo(qAll));
@@ -9289,6 +9292,9 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
       const raw = l.cal == null ? ' <em class="sd-raw" title="No backtest correction for this stat: the simulation\'s own chance">sim</em>' : '';
       return `<div class="sd-row ${side}"><span class="sd-mk">${l.market}${raw}</span><span class="sd-bk">${l.books.join('/')}</span><span class="sd-ln">${ln}</span><span class="sd-all" title="Chance of OVER across every simulated fight">${pct(base)}</span><span class="sd-bar" style="--p:${Number.isFinite(p) ? p.toFixed(3) : 0}"><i></i></span><span class="sd-p" title="Chance of OVER when the fight goes this way">${pct(p)}</span><span class="sd-d ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${key === 'all' || !Number.isFinite(p) ? '' : `${d > 0 ? '+' : ''}${d}`}</span><span class="sd-side">${side === 'over' ? '▲ OVER' : side === 'under' ? '▼ UNDER' : '—'}</span></div>`;
     }).join('');
+    const rows = bothSides
+      ? ([0, 1] as const).map((who) => { const r = rowsFor(who); return r ? `<div class="sd-row sd-grp${who ? ' b' : ''}"><span>${ctEsc(sur(who ? S.B : S.A))}</span></div>${r}` : ''; }).join('')
+      : rowsFor(w);
     // 699: his bets on this fight, this script vs all fights.
     const betsHtml = S.bets.length ? `<div class="sd-bets"><div class="sd-bets-h"><b>YOUR BETS</b><em>chance it cashes · all fights → ${key === 'all' ? 'all fights' : 'this way'}</em></div>${S.bets.map(b => {
       const gAll = b.group != null ? all.groupHit[b.group] : NaN, gCur = b.group != null ? cur.groupHit[b.group] : NaN;
@@ -48016,12 +48022,17 @@ function dsPropRow(s: DsStat): string {
     + `<span class="ds-pl" title="His last line and what he did">${lastC ? `${lastC.line} → ${tpN(lastC.result, s.key === 'ft' ? 1 : 0)}` : ''}</span>`
     + `<span class="ds-pp">${n ? `${Math.round((s.over / n) * 100)}% over` : ''}</span></div>`;
 }
+const DS_BOOK_FULL: Record<string, string> = { UD: 'Underdog', PP: 'PrizePicks', P6: 'Pick6', BTR: 'Betr', DK: 'DraftKings', FD: 'FanDuel' };
 function dsBetsHtml(b: DsBets): string {
   if (!b.bets.length) return '<p class="tape-none">No bets on him in your ledgers yet.</p>';
   const rows = b.bets.slice(0, 12).map((x) => {
     const mark = x.outcome === 'hit' ? '<b class="ds-o-t">✓</b>' : x.outcome === 'miss' ? '<b class="ds-u-t">✗</b>' : x.outcome === 'push' ? '<b>P</b>' : '<b class="ds-open">…</b>';
-    const ev = x.event.replace(/^ufc fight night:\s*/i, '').replace(/^ufc\s*/i, 'UFC ');
-    return `<div class="ds-bet">${mark}<span>${tpEsc(x.dir)} ${x.line} ${tpEsc(x.stat.toUpperCase().replace('_R1', ' R1'))}</span><small>${tpEsc(x.book)}${x.slip ? ' · slip leg' : ''}</small><em>${tpEsc(ev)}</em></div>`;
+    // 701: the ledgers key events in lower case; show them as names ("Moicano vs. Duncan").
+    const ev = x.event.replace(/^ufc fight night:\s*/i, '').replace(/^ufc\s*/i, 'UFC ')
+      .replace(/(^|[\s(-])([a-z\u00e0-\u00ff])([a-z\u00e0-\u00ff'’.]*)/g, (m, pre: string, a: string, rest: string) => (a + rest === 'vs.' || a + rest === 'vs' ? m : pre + a.toUpperCase() + rest));
+    // 701: singles carry the short label (UD), slip legs the full one (Underdog); show full names.
+    const book = DS_BOOK_FULL[x.book.toUpperCase()] || x.book;
+    return `<div class="ds-bet">${mark}<span>${tpEsc(x.dir)} ${x.line} ${tpEsc(x.stat.toUpperCase().replace('_R1', ' R1'))}</span><small>${tpEsc(book)}${x.slip ? ' · slip leg' : ''}</small><em>${tpEsc(ev)}</em></div>`;
   }).join('');
   return `<div class="ds-bets">${rows}</div>${b.bets.length > 12 ? `<p class="tape-note">Newest 12 of ${b.bets.length}.</p>` : ''}`;
 }
