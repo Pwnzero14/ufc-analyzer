@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '705', date: '2026-11-06', title: 'New Challenger: no lean → under (SS, FT, CTRL)',
+    text: 'The Base Rate Benchmark showed that where the model has no lean, the under still won: on the six cards since Sep 26 those legs went under 61% for SS, 63% for fight time and 73% for control. A new Challenger tracks that from Saturday on: wherever the model has no lean on SS, FT or CTRL, it takes the under at the highest line a book takes it at (FT once a fight). R1 SS (55%) sits below the 2-pick breakeven and TD had too few legs, so they\'re left out. It is graded with the other Challengers in the Archive. It is marked TRACK ONLY on the Promotion Board: promoting a source pushes an existing lean, and these legs have none, so if it holds up, turning it into leans would be its own tested model change. It changes no lean.',
+    where: 'Archive › Scoreboards › Challengers and Promotion Board',
+  },
+  {
     id: '704', date: '2026-11-06', title: 'Base Rate Benchmark: the model against always-under',
     text: 'On pick\'em lines the under is the default winner, so a hit rate alone says little. Archive › Scoreboards › Base Rate Benchmark grades the model against two plain bars, per stat and per card. SIDE: its leans against taking the under on the same legs. The two agree on every under lean, so only its overs can make a gap, and an over has to hit more than half the time to earn it. PICK: its under leans against every posted line\'s under on the same cards, which asks whether it chooses better unders than the pile. There\'s also how the legs it passed on went. The per-stat reads in the snapshots start on Sep 26, so it begins with six cards: the model picks clearly better unders than the lines (TD and R1 SS most), and its overs are where it gives ground (FP overs about 40%). It changes no lean.',
     where: 'Archive › Scoreboards › Base Rate Benchmark',
