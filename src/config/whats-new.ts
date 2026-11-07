@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '712', date: '2026-11-07', title: 'Six Challengers found by the Rule Forge',
+    text: 'The Rule Forge tried 2,846 rules on about 15 years of rebuilt lines, found them on 2007-2020 and kept only those that won again in 2021-24, 2025-26 and on real 2026 lines. Six now run as Challengers and earn a live record: opponent 6′3″ or taller (or a 77″+ reach) SS and R1 SS under; a fighter 6′3″+ TD under; out-grappled (opponent averages 16.5+ more seconds of control per minute) TD and FP under; out-wrestled (opponent lands 1.6+ more takedowns per 15) TD and SS under; a Pick6/UD/Betr FP line of 51.5 or lower under; and a fighter who scores little FP outside the win bonus FP under. It changes no lean.',
+    where: 'Archive › Challengers, and the Promotion Board',
+  },
+  {
     id: '711', date: '2026-11-07', title: 'Three FP Challengers from the history check',
     text: 'The Time Machine now rebuilds FP lines too (Pick6, Underdog and Betr scoring, about 14,800 past fights). Three FP unders that beat the usual FP under rate (about 64%) now run as Challengers and earn a live record: big underdogs (+250 or longer) FP under (78% in history, 77% on 2026 lines), a fighter 5+ years older FP under (70%), and a fighter back after a year or more out FP under (67%). They call on a Pick6, Underdog or Betr line only, since PrizePicks scores FP on its own scale. It changes no lean.',
     where: 'Archive › Challengers, and the Promotion Board',
