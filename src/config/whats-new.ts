@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '721', date: '2026-11-07', title: '⚡ Generate Predictions from the phone',
+    text: 'The phone\'s Predictions panel now has ⚡ GENERATE ON LAPTOP. Tap it and your laptop runs Generate Predictions on its next sync (about 2 minutes) as long as Chrome is open there: it uses the analyzer tab if one is open, or opens one in the background. The new lines reach the phone on the sync after the run (tap 📱 Sync now to hurry it), and the line under the button says how the laptop\'s last run went.',
+    where: 'Phone › Archive › Predictions › ⚡ GENERATE ON LAPTOP',
+  },
+  {
     id: '720', date: '2026-11-07', title: '🕰 Projections for Control and PrizePicks FP',
     text: 'Generate Predictions now also projects Pick6 Control (minutes) and PrizePicks FP with the Time Machine line model, so those legs show a model number like SS and FP do. Tested forward on past cards (each card predicted only from earlier lines): Control missed the posted line by 0.94 min vs 1.20 for the average line and 1.30 for his last-5 control, PrizePicks FP by 5.6 vs 7.3 (only 100 PP lines so far, so treat it as thin). Fight Time was tested too and didn\'t beat a plain average of both fighters\' fight lengths, so it isn\'t shown. Display only: no lean, Challenger or Signal Stack reads these two yet.',
     where: 'Ledger and slip rows on Control and PrizePicks FP legs',
