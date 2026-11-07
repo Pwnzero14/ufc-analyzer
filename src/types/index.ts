@@ -324,6 +324,9 @@ export interface UpcomingCard {
   fighters: UFCFight[];
   fetchedAt: number;
   location?: string;
+  /** 702: the UFCStats "Location:" line ("Las Vegas, Nevada, USA"). Display and the
+   *  🏟 APEX chip only: `location` (the model's venue factors) is left unset. */
+  place?: string;
 }
 
 // ── SCRAPER RESULTS ───────────────────────────────────────────────────────
