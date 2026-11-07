@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '717', date: '2026-11-07', title: '🎭 Fight Theater',
+    text: 'The 🎬 Scenario Dial now has a FIGHT THEATER under its round-by-round strip. Tap ▶ PLAY and each fighter\'s SS, R1 SS and TD meters fill a round at a time toward his lowest posted line, on the same corrected scale as the 🎲 panel. At the final bell the right column lights green or red with the share of that script\'s 12,000 simulated fights that cleared the line. Pick another script (a KO, a decision, the distance) and play it again to see how the props win or lose that way. It changes no lean.',
+    where: 'Open a fight › 🎬 SCENARIO DIAL › 🎭 FIGHT THEATER',
+  },
+  {
     id: '716', date: '2026-11-07', title: 'Challengers get style caveats',
     text: 'Nine Challengers now skip the fights where the matchup works against them, the way 715 does. Each caveat was kept only if leaving those fights out raised the hit rate in all three eras of past fights (2017-20, 2021-24, 2025-26) and didn\'t lower it on your 2026 lines. Big favourite TD over skips striking favourites (they went over only 20-33%) and finisher opponents. Out-reached wrestler TD over skips grappling opponents and strong takedown defence. Keeps shooting, lands few TD over skips strong takedown defence. 3″+ shorter SS under, older FP under, low non-win FP under and layoff FP under skip favourites (the win bonus props up FP). Layoff FP under also skips opponents who absorb 4.5+ SS a minute. 6′3″+ TD under skips tall grapplers. Out-grappled FP under skips finisher opponents. They change no lean.',
     where: 'Archive › Challengers, and the Promotion Board',
