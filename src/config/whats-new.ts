@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '715', date: '2026-11-07', title: 'Big favourite R1 SS over Challenger',
+    text: 'A new Challenger calls round 1 SS over for a big favourite (71%+ to win, about −250 or shorter) who isn\'t a heavy grappler (under 2 takedowns per 15 and under 30 seconds of control a minute over his last 5) facing an opponent who absorbs 4+ SS a minute and isn\'t a heavy grappler himself (his takedowns can slow round 1), both over the last 5. In about 15 years of rebuilt lines these went over 50-52% in every era against 44% for everyone, and 53% vs 44% on your real 2026 lines; grappling favourites went over only 37-45%, so they\'re left out. It earns a live record from tonight\'s card and changes no lean.',
+    where: 'Archive › Challengers, and the Promotion Board',
+  },
+  {
     id: '714', date: '2026-11-07', title: '⚠ WEAK OVER tag',
     text: 'An FP, SS or TD over now wears ⚠ WEAK OVER when the fighter is a big underdog (35% or less to win), the line sits 10%+ above his last-5 average, or he won his last fight by KO. Overs like that hit 36% on your real 2026 lines against 46% without, 38% vs 45% on past fights since 2017 (every era), and 41% vs 59% on the board\'s own overs. Hover it to see which mark applies. The lean keeps its side, confidence and rank; the Chip Scorecard grades the tag after each card. R1 SS is left out (it didn\'t hold there).',
     where: 'Best Picks rows, and the HISTORY READ box on each fight panel',
