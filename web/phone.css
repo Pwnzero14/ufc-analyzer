@@ -3150,3 +3150,22 @@ html.is-phone-web .ssc-head .ssc-col b { font-size: 18px; }
 html.is-phone-web .ssc-head .ssc-col i { white-space: normal; line-height: 1.35; }
 /* 704: a tile with a meter keeps room under its note, so a two-line note doesn't run into the bar. */
 html.is-phone-web .ssc-head .ssc-col:has(.ssc-meter) { padding-bottom: 18px; }
+
+/* ═══ GLOW-UP 706 · scorecard rows on the phone ════════════════════════════════
+   The Archive scorecard rows (Apex Unders, FP Target, SS Stack) kept their five
+   laptop columns at 330px, so the label and the detail each got about one
+   character ("S", "O"). On the phone a row reads as a small card: the label, the
+   detail under it, the result on the right. */
+html.is-phone-web .ssc-list { max-width: none; }
+html.is-phone-web .ssc-row {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-areas: "rk lab res" "rk det res" "rk xtra res";
+  column-gap: 10px; row-gap: 2px;
+}
+html.is-phone-web .ssc-row > :nth-child(1) { grid-area: rk; }
+html.is-phone-web .ssc-row > :nth-child(2) { grid-area: lab; }
+html.is-phone-web .ssc-row > :nth-child(3) { grid-area: det; white-space: normal; font-size: 10px; }
+html.is-phone-web .ssc-row > :nth-child(4) { grid-area: xtra; font-size: 10px; color: rgba(200,220,255,0.6); }
+html.is-phone-web .ssc-row > :nth-child(4):empty { display: none; }
+html.is-phone-web .ssc-row > :nth-child(5) { grid-area: res; align-self: center; }
+

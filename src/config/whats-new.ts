@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '706', date: '2026-11-06', title: 'UI glow-up 3: scorecards on the phone, tidier Archive tables',
+    text: 'A sweep over today\'s new Archive sections and the scorecards around them. On the phone, the scorecard rows (Apex Unders, FP Target, SS Stack) squeezed five laptop columns into one line, so a fighter and his line showed as a single letter; each row now reads as a small card with the detail under the name and the result on the right. On the laptop those lists hold to a readable width instead of spreading a row across the whole screen, and the Base Rate Benchmark\'s tables keep their columns together, with the SIDE and PICK EDGE tiles green or red by sign. The Challenger meters line up with their card\'s edges, the Promotion Board\'s intro lines up with its list, and the small ✓ / ✗ reason chips on Best Picks are a size bigger. It changes no lean.',
+    where: 'Archive › Scoreboards (phone and laptop); Best Picks rows',
+  },
+  {
     id: '705', date: '2026-11-06', title: 'New Challenger: no lean → under (SS, FT, CTRL)',
     text: 'The Base Rate Benchmark showed that where the model has no lean, the under still won: on the six cards since Sep 26 those legs went under 61% for SS, 63% for fight time and 73% for control. A new Challenger tracks that from Saturday on: wherever the model has no lean on SS, FT or CTRL, it takes the under at the highest line a book takes it at (FT once a fight). R1 SS (55%) sits below the 2-pick breakeven and TD had too few legs, so they\'re left out. It is graded with the other Challengers in the Archive. It is marked TRACK ONLY on the Promotion Board: promoting a source pushes an existing lean, and these legs have none, so if it holds up, turning it into leans would be its own tested model change. It changes no lean.',
     where: 'Archive › Scoreboards › Challengers and Promotion Board',

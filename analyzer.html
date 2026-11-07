@@ -54480,6 +54480,36 @@ html:not(.is-phone-web) :is(.pe-table, .sd-table, .fpx-table, .fpx-rc-body) { co
 .bb-edge.r-thin { opacity: .6; }
 .bb-crow .pos { color: var(--green); } .bb-crow .neg { color: var(--red); }
 .bb-sub { margin: 12px 4px 6px; font: 700 8px/1 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--text3); }
+
+/* ═══ GLOW-UP 706 · UI GLOW-UP PASS 3 ═════════════════════════════════════════
+   1  Archive scorecard lists (Apex Unders, FP Target, SS Stack...) ran the full
+      section width, so a row's label, detail and result sat a screen apart at
+      1400px+. Held to the width they read at.
+   2  Base Rate Benchmark: its columns were 1fr, so CARD / MODEL / ALWAYS UNDER
+      spread across 1280px. Fixed widths keep each row together; the SIDE and
+      PICK EDGE tiles take green / red by sign.
+   3  Challenger meters: the glass channel reaches 6px past the meter (by design),
+      which stuck out past the card's content edge (and made the board 26px wider
+      than its section). The meter now steps in by the same 6px.
+   4  The Promotion Board's intro sat flush against the section's left edge while
+      the list below it was inset; it lines up with the list now.
+   5  Best Picks reason chips (✓ PROJECTION, ✗ STYLE...) were 7px; 8px. */
+/* 1 */
+.ssc-list { max-width: 1060px; }
+/* 2 */
+.bb-wrap { max-width: max-content; min-width: 0; }
+.bb-table, .bb-ctable { min-width: 100%; width: max-content; }
+.bb-row { grid-template-columns: 62px 112px 112px 96px 104px 104px 120px 96px 120px 44px; }
+.bb-crow { grid-template-columns: 64px 112px 112px 56px 112px 120px 56px; }
+.ssc-col b.pos { color: var(--green); text-shadow: 0 0 12px rgba(32,223,143,0.35); }
+.ssc-col b.neg { color: var(--red); text-shadow: 0 0 12px rgba(255,91,120,0.3); }
+/* 3 */
+.rsb-meter { margin-inline: 6px; }
+@media (max-width: 760px) { .rsb-meter { width: auto; } }
+/* 4 */
+.promo-note { margin: 4px 14px 12px; }
+/* 5 */
+.bp-factor { font-size: 8px; letter-spacing: 0.06em; }
 </style>
 </head>
 <body>
