@@ -9307,6 +9307,15 @@ function sdSimulate(f: AnalyzerFighter, opp: AnalyzerFighter): SdSim | null {
 function sdWire(): void {
   if (_sdWired) return;
   _sdWired = true;
+  // 717: ▶ PLAY in the Fight Theater steps the meters a round at a time.
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-th-play]');
+    if (!btn) return;
+    const th = btn.closest<HTMLElement>('.sd-theater');
+    if (!th) return;
+    e.stopPropagation();
+    sdTheaterPlay(th);
+  }, true);
   document.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-scen]');
     if (!b) return;
@@ -9325,6 +9334,38 @@ function sdWire(): void {
       if (fresh) p.replaceWith(fresh);
     });
   }, true);
+}
+
+function sdTheaterPlay(th: HTMLElement): void {
+  const rounds = Number(th.dataset['thRounds']) || 0;
+  if (!rounds || th.classList.contains('playing')) return;
+  const rows = Array.from(th.querySelectorAll<HTMLElement>('.th-row'));
+  const clock = th.querySelector<HTMLElement>('.th-clock');
+  const what = clock?.textContent?.split(' · ')[0] ?? '';
+  th.classList.remove('done');
+  th.classList.add('playing');
+  const show = (k: number): void => {
+    rows.forEach(r => {
+      const cum = (r.dataset['thCum'] || '').split(',').map(Number);
+      const top = Number(r.dataset['thTop']) || 1;
+      const v = k < 0 ? 0 : cum[Math.min(k, cum.length - 1)] || 0;
+      r.querySelector<HTMLElement>('.th-fill')?.style.setProperty('--w', String(Math.min(1, v / top)));
+      const out = r.querySelector<HTMLElement>('.th-v');
+      if (out) out.textContent = r.dataset['thDec'] === '1' ? v.toFixed(1) : String(Math.round(v));
+    });
+    if (clock) clock.textContent = `${what} · ${k < 0 ? 'ready' : `end of R${k + 1}`}`;
+  };
+  const finish = (): void => { show(rounds - 1); th.classList.remove('playing'); th.classList.add('done'); if (clock) clock.textContent = `${what} · final bell`; };
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+  show(-1);
+  let k = 0;
+  const step = (): void => {
+    if (!th.isConnected) return;
+    if (k >= rounds) { finish(); return; }
+    show(k++);
+    window.setTimeout(step, 750);
+  };
+  window.setTimeout(step, 120);
 }
 
 function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
@@ -9385,6 +9426,35 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
       const q = o.pOver[i];
       return !Number.isFinite(q) ? NaN : l.cal == null ? q : sigmoid(lo(q) + lo(base) - lo(qAll));
     };
+    // 717 · FIGHT THEATER: the picked script played round by round. Each fighter's SS,
+    // R1 SS and TD meters fill by the script's average per round (a round it never
+    // reaches adds 0) toward the lowest posted line, then show the share of this
+    // script's simulated fights that cleared it. Same numbers as the table; display only.
+    const thRows = ([0, 1] as const).flatMap((who) => (['ss', 'ss_r1', 'td'] as const).map((stat) => {
+      const cand = S.legs.map((l, i) => ({ l, i })).filter(({ l }) => l.leg.who === who && l.leg.stat === stat && l.cal != null);
+      if (!cand.length || nR < 1) return '';
+      const { l, i } = cand.reduce((a, b) => (b.l.leg.line < a.l.leg.line ? b : a));
+      const sd = cur.side[who];
+      const per = stat === 'td' ? sd.tdByR : stat === 'ss_r1' ? sd.ssByR.map((v, k) => (k === 0 ? v : 0)) : sd.ssByR;
+      let run = 0;
+      const raw = per.map(v => (run += v));
+      const p = pIn(i, cur);
+      // Put the path on the corrected scale the chance uses: the raw simulation runs hot or
+      // cold for some stats, so its average can sit over the line while the corrected chance
+      // is under 50%. Move the script's median by the same log-odds shift (center = line +
+      // (median - line) * logit(corrected) / logit(raw)) and scale the path to end there.
+      const qRaw = cur.pOver[i], med = cur.median[i], end = raw[raw.length - 1] || 0;
+      const lr = Number.isFinite(qRaw) ? logit(Math.min(0.995, Math.max(0.005, qRaw))) : NaN;
+      const center = !Number.isFinite(med) ? end
+        : Number.isFinite(lr) && Math.abs(lr) > 0.08 && Number.isFinite(p)
+          ? Math.max(0, l.leg.line + (med - l.leg.line) * logit(Math.min(0.995, Math.max(0.005, p))) / lr) : med;
+      const k = end > 0 ? center / end : 1;
+      const cum = raw.map(v => v * k);
+      const top = Math.max(l.leg.line * 1.5, (cum[cum.length - 1] || 0) * 1.1, 1);
+      const tone = !Number.isFinite(p) ? '' : p >= 0.5 ? ' over' : ' under';
+      return `<div class="th-row${who ? ' b' : ''}" data-th-cum="${cum.map(v => v.toFixed(2)).join(',')}" data-th-top="${top.toFixed(2)}" data-th-dec="${stat === 'td' ? 1 : 0}"><span class="th-name">${ctEsc(sur(who ? S.B : S.A))} <em>${l.market}</em></span><span class="th-track"><i class="th-fill"></i><s class="th-line" style="--x:${(l.leg.line / top).toFixed(3)}" title="${l.books.join('/')} line ${l.leg.line}"></s></span><span class="th-v">0</span><span class="th-p${tone}" title="Share of this script's simulated fights where he went over ${l.leg.line} (the 🎲 panel's corrected scale)">${pct(p)} clear ${l.leg.line}</span></div>`;
+    })).join('');
+    const theaterHtml = thRows ? `<div class="sd-theater" data-th-rounds="${nR}"><div class="th-head"><button type="button" class="th-play" data-th-play="1" title="Play this script round by round">▶ PLAY</button><b>🎭 FIGHT THEATER</b><span class="th-clock">${key === 'all' ? 'all fights' : ctEsc(label[key].toLowerCase())} · ready</span></div>${thRows}<div class="th-note">The script's typical fight (its median, on the 🎲 panel's corrected scale), round by round, against each lowest posted line. When the bell goes, the right column shows how many of this script's ${cur.n.toLocaleString()} simulated fights cleared it. Display only.</div></div>` : '';
     // 701: the phone shows the dial once, across both columns, so its table carries
     // both fighters' lines (a name row over each); the laptop keeps one fighter per column.
     const bothSides = document.documentElement.classList.contains('is-phone-web') && window.matchMedia('(max-width: 700px)').matches;
@@ -9478,6 +9548,7 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
       <div class="sd-chips" role="group" aria-label="Fight script">${chips}</div>
       ${story}
       ${roundsHtml}
+      ${theaterHtml}
       ${betsHtml}
       ${buildHtml}
       ${rows ? `<div class="sd-table"><div class="sd-row head"><span>stat</span><span>book</span><span>line</span><span>all</span><span></span><span>${key === 'all' ? 'over' : 'this way'}</span><span>±</span><span>side</span></div>${rows}</div>` : '<div class="pe-empty">No lines posted for this fighter yet.</div>'}
