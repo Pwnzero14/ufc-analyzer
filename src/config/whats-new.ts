@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '708', date: '2026-11-07', title: 'Sharper target strips: pairs, R1 SS, FP and SS stacks',
+    text: 'Four strips under Best Picks now follow what held up on your past cards. ⛓ CORRELATED PAIRS shows only FP under + opponent FP over, and only in the two shapes that paid: the two FP lines within 10% of each other with the under on the higher line (both hit 25/44, 57%), or 10%+ apart with the under on the lower line (98/188, 52%). Other pairs hit about 28%. The SS and TD partner legs are gone, because they hit 24% and 19%, below the 33% a 3x two-pick needs. A card can show fewer pairs. ◇ R1 SS TARGETS ranks unders in 5-round fights first, with a 5R tag (unders replay 17/26 → 19/26), and any column whose record is no better than the plain rate for that stat is muted with a "no edge yet" note. Right now that is the R1 overs (11/24 against 46%). ◆ FP TARGETS no longer lists unders on big FP favourites, whose FP line is 25%+ above the opponent\'s at the same book (those went under 45%, against 59% for any FP line). ⇈ SS STACKS shows its live record from your logged cards next to the old replay numbers. It changes no lean.',
+    where: 'AI Best Picks › ⛓ CORRELATED PAIRS, ◇ R1 SS TARGETS, ◆ FP TARGETS, ⇈ SS STACKS',
+  },
+  {
     id: '707', date: '2026-11-07', title: 'Best Picks: fight time shows once per fight',
     text: 'Fight time is one bet per fight, but both fighters carry the line, so Best Overs could list the same FT OVER twice (Petroski #1 and Kondratavicius #2). Each column now keeps only the higher-ranked row for a fight\'s fight time, and the freed spot goes to the next pick. The board itself still shows both sides.',
     where: 'AI Best Picks › Best Overs / Best Unders',

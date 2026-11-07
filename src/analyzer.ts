@@ -12,7 +12,7 @@ import { CARD_DAY_LOOKBACK_MS, cardDayWindow, moveSince, lineNow, seriesBooks } 
 import { SLIP_SIZE_KEY, SLIP_SIZE_BIG, slipSizeRecord, slipSizeBacksNote, slipSizeLine } from './services/slip-size.js';
 import type { SlipSizeRecord } from './services/slip-size.js';
 import type { CardDayMove } from './services/card-day.js';
-import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './services/stat-targets.js';
+import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec, sideHasNoEdge, R1_5R_UNDER_BOOST } from './services/stat-targets.js';
 import type { TargetStat, StatTarget, TargetRecord } from './services/stat-targets.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor, SC_LEANS_KEY, scoutLeansWithLines, scoutRecord, scoutEffect, scoutConfPair } from './services/breakdowns.js';
 import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore, BdScout } from './services/breakdowns.js';
@@ -2745,6 +2745,7 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
   try { list = ssStacksOnCard(fighters).slice(0, 3); } catch { list = []; }
   if (!list.length) return '';
   void persistSsStackLog(list);
+  void loadStatTargetRecords();
   const betOf = (f: AnalyzerFighter): string | undefined => bets.get((normalizeName(f.name) || f.name).toLowerCase());
   const abbr = (b: string | null): string => (b ? BP_SLATE_BOOK_ABBR[b] || b.toUpperCase() : '');
   const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
@@ -2765,7 +2766,7 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
       <div class="ssk-meter" title="The higher of the two fighters' finish rates over their last 8 fights. One finisher is enough to end it early, and both overs need rounds."><span class="ssk-k">finish risk</span><span class="ssk-bar"><span style="width:${Math.round(s.finMax * 100)}%"></span></span><b>${pct(s.finMax)}</b>${s.unders ? `<span class="ssk-pen" title="${s.unders} of the two SS leans say under; each counts against the stack">${s.unders} under lean${s.unders === 1 ? '' : 's'}</span>` : ''}${s.pDist != null ? `<span class="ssk-dist" title="DraftKings' fight-goes-the-distance price, de-vigged. Shown for reference; the ranking uses finish rates. Logged with each card's stacks so the Archive's SS Stack Scorecard can test it.">DK distance ${pct(s.pDist)}</span>` : ''}</div>
     </div>`; }).join('');
   return `<div class="bp-ss-stacks">
-    <div class="ssk-label" title="Every fight with SS lines for both fighters is ranked by finish risk: the higher of the two fighters' finish rates over their last 8, plus a penalty for each SS lean that says under. On your 12 past full cards the top stack hit ${SS_STACK_STATS.r1}, the top three ${SS_STACK_STATS.top3}, against ${SS_STACK_STATS.base} (31%) for any fight. Lines are the ACTIVE book's. An early finish sinks both legs.">⇈ SS STACKS <i>${list.length}</i><span class="ssk-sub">best 3 on this card · past #1 ${SS_STACK_STATS.r1}, top 3 ${SS_STACK_STATS.top3}, any fight ${SS_STACK_STATS.base}</span></div>
+    <div class="ssk-label" title="Every fight with SS lines for both fighters is ranked by finish risk: the higher of the two fighters' finish rates over their last 8, plus a penalty for each SS lean that says under. On your 12 past full cards the top stack hit ${SS_STACK_STATS.r1}, the top three ${SS_STACK_STATS.top3}, against ${SS_STACK_STATS.base} (31%) for any fight. Lines are the ACTIVE book's. An early finish sinks both legs.">⇈ SS STACKS <i>${list.length}</i><span class="ssk-sub">best 3 on this card · ${_ssLive ? `live ${_ssLive.cards} card${_ssLive.cards === 1 ? '' : 's'}: #1 ${_ssLive.r1[0]}/${_ssLive.r1[1]}, top 3 ${_ssLive.top[0]}/${_ssLive.top[1]} · replay ` : 'past '}#1 ${SS_STACK_STATS.r1}, top 3 ${SS_STACK_STATS.top3}, any fight ${SS_STACK_STATS.base}</span></div>
     <div class="ssk-grid">${cards}</div>
   </div>`;
 }
@@ -2798,6 +2799,37 @@ async function persistSsStackLog(list: SsStack[]): Promise<void> {
   } catch (e) {
     debugLog(`SS stack log save failed: ${(e as Error).message}`);
   }
+}
+// 708: the strip header shows the live record from this log (each card's top 3
+// as shown, graded on settled SS results) once a card is graded, instead of the
+// 10-12 replay numbers alone.
+type SsStackLive = { cards: number; r1: [number, number]; top: [number, number] };
+let _ssLive: SsStackLive | null = null;
+function gradeSsStackLog(log: SsStackLogEntry[], rows: PropArchiveRecord[]): SsStackLive | null {
+  const norm = (n: unknown): string => (normalizeName(String(n || '')) || String(n || '')).toLowerCase();
+  const evNorm = (n: unknown): string => String(n || '').replace(/[.\-]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const ss = rows.filter(r => r && String(r.propType) === 'SS' && !r.dismissed && Number.isFinite(Number(r.result)));
+  const out: SsStackLive = { cards: 0, r1: [0, 0], top: [0, 0] };
+  for (const e of log) {
+    if (!e || !Array.isArray(e.stacks)) continue;
+    const full = evNorm(e.event), key = full.slice(0, 20);
+    if (!key) continue;
+    // Same event name first; a near name (UFC 333 vs "UFC 333: ...") only within 3 days of the card.
+    let mine = ss.filter(r => evNorm(r.event) === full);
+    if (!mine.length) mine = ss.filter(r => evNorm(r.event).includes(key) && Math.abs(Date.parse(String(r.date || '')) - e.cardTs) < 3 * 86_400_000);
+    const res = (f: string): number | null => { const n = norm(f); const m = mine.find(r => norm(r.fighter) === n); return m ? Number(m.result) : null; };
+    let any = false;
+    for (const st of e.stacks) {
+      const ra = res(st.a), rb = res(st.b);
+      if (ra == null || rb == null || ra === st.la || rb === st.lb) continue;
+      const hit = ra > st.la && rb > st.lb ? 1 : 0;
+      any = true;
+      out.top[0] += hit; out.top[1]++;
+      if (st.rank === 1) { out.r1[0] += hit; out.r1[1]++; }
+    }
+    if (any) out.cards++;
+  }
+  return out.cards ? out : null;
 }
 function ssStackScorecardHtml(log: SsStackLogEntry[], rowsForEvent: (key: string) => PropArchiveRecord[], keyOf: (event: string) => string): { html: string; summary: string } {
   const nowTs = Date.now();
@@ -9577,6 +9609,18 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
 // like the SS stacks strip: the best three overs and best three unders, each at
 // the book (and that book's scoring) where the gap is widest, only on sides the
 // book takes. Graded in FPX_RECORD; shown beside the picks, it moves none of them.
+// 708: no FP unders on big FP favourites. On Underdog / Pick6 / Betr lines a
+// fighter whose FP line sat 25%+ above his opponent's at the same book went
+// under 64/143 (45%; halves 29% and 53%) against 59% for any FP line, while
+// favourites 2-25% above went under 35/56 (62%; halves 61% and 63%). PrizePicks
+// had too few paired lines to test, so it is left alone.
+const FPT_BIG_FAV = 1.25;
+function fpBigFavAt(f: AnalyzerFighter, bk: SourcePlatformKey, line: number): boolean {
+  const field = CFP_FP_BOOKS.find(x => x[0] === bk)?.[1];
+  const o = opponentEntryOf(f);
+  const ol = field && o ? o[field] : null;
+  return typeof ol === 'number' && ol > 0 && line >= FPT_BIG_FAV * ol;
+}
 type FpTarget = { f: AnalyzerFighter; book: string; bk: SourcePlatformKey; platform: HistoricalScoringPlatform; line: number; side: 'over' | 'under'; p: number; fair: number; win: number; loss: number; pWin: number };
 function fpTargetsOnCard(fighters: AnalyzerFighter[]): { over: FpTarget[]; under: FpTarget[] } {
   const best = new Map<string, FpTarget>();
@@ -9589,6 +9633,7 @@ function fpTargetsOnCard(fighters: AnalyzerFighter[]): { over: FpTarget[]; under
       const side: 'over' | 'under' = x.pOver >= 0.5 ? 'over' : 'under';
       const p = side === 'over' ? x.pOver : 1 - x.pOver;
       if (p < 0.58 || !sideOfferedOnBook(f, 'fp', side, x.key)) continue;
+      if (side === 'under' && fpBigFavAt(f, x.key, x.line)) continue;
       const pp = x.platform === 'prizepicks';
       const sum = pp ? fm.res.pp : fm.res.ud;
       const fair = fm.res.sims.find(s => s.platform === (pp ? 'prizepicks' : 'underdog'))?.median ?? sum.all;
@@ -9655,7 +9700,7 @@ function fpTargetsHtml(fighters: AnalyzerFighter[]): string {
     + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.f.name)} <span class="ssk-line">${t.line}</span><i>${t.book}</i><span class="fpt-fair">props ${f1(t.fair)}</span><span class="ssk-lean on">${Math.round(t.p * 100)}%</span><span class="ssk-fin">W ${Math.round(t.win)} · L ${Math.round(t.loss)}</span></button>`, [targetSlatePick(t.f, 'fp', t.side, t.bk, t.line)]);
   const col = (label: string, xs: FpTarget[]): string => (xs.length ? `<div class="ssk-fight fpt-col"><div class="ssk-head"><span class="ssk-name">${label}</span></div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>` : '');
   return `<div class="bp-ss-stacks bp-fp-targets">
-    <div class="ssk-label" title="Every posted FP line priced against the line his own SS, TD and CTRL props imply (🧮 FANTASY LINE PREDICTOR), each book under its own scoring: Underdog, Pick6 and Betr share one, PrizePicks has its own. The best three overs and unders, 58%+ simulated, on sides the book takes. Graded on 749 past FP lines: unders called at 58%+ hit ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}, against ${FPX_RECORD.baseUnder} of all FP lines going under. That is close to the base rate, so treat these as targets to check, not picks.">◆ FP TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">FP lines furthest from what his props imply · past: unders ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}</span></div>
+    <div class="ssk-label" title="Every posted FP line priced against the line his own SS, TD and CTRL props imply (🧮 FANTASY LINE PREDICTOR), each book under its own scoring: Underdog, Pick6 and Betr share one, PrizePicks has its own. The best three overs and unders, 58%+ simulated, on sides the book takes. Graded on 749 past FP lines: unders called at 58%+ hit ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}, against ${FPX_RECORD.baseUnder} of all FP lines going under. That is close to the base rate, so treat these as targets to check, not picks. 708: no unders on big FP favourites (his FP line 25%+ above his opponent's at the same Underdog / Pick6 / Betr book): those went under only 64/143 (45%) against 59% for any FP line, while favourites 2-25% above went under 35/56 (62%).">◆ FP TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">FP lines furthest from what his props imply · past: unders ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}</span></div>
     <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
   </div>`;
 }
@@ -9672,12 +9717,14 @@ function statTargetsOnCard(fighters: AnalyzerFighter[], stat: TargetStat): { ove
   for (const f of fighters) {
     const pred = projectionForLeg(f.name, stat, null);
     if (pred == null) continue;
+    const rounds = scheduledRoundsMap.get(normalizeName(f.name) || f.name);
     for (const e of getSourceLineEntries(f, stat)) {
       if (!Number.isFinite(e.value) || e.value <= 0) continue;
       const t = targetAt(f.name, stat, pred, {
         book: e.platform, line: e.value,
         overOk: sideOfferedOnBook(f, stat, 'over', e.platform),
         underOk: sideOfferedOnBook(f, stat, 'under', e.platform),
+        ...(rounds ? { rounds } : {}),
       });
       if (t) cands.push(t);
     }
@@ -9703,10 +9750,16 @@ async function loadStatTargetRecords(): Promise<void> {
     const d = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
     const rows = Array.isArray(d[STORAGE_PROP_ARCHIVE_KEY]) ? d[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[] : [];
     const next: Record<TargetStat, TargetRecord> = { ss_r1: replayTargets(preds, rows, 'ss_r1'), td: replayTargets(preds, rows, 'td') };
-    const sig = JSON.stringify(next);
+    let live: SsStackLive | null = null;
+    try {
+      const lg = await storageGet<Record<string, unknown>>([SS_STACK_LOG_KEY]);
+      live = gradeSsStackLog(Array.isArray(lg[SS_STACK_LOG_KEY]) ? lg[SS_STACK_LOG_KEY] as SsStackLogEntry[] : [], rows);
+    } catch { live = null; }
+    const sig = JSON.stringify([next, live]);
     if (sig !== _stRecSig) {
       _stRecSig = sig;
       _stRec = next;
+      _ssLive = live;
       if (currentView === 'bestpicks') renderFighters();
     }
   } catch (e) {
@@ -9761,10 +9814,19 @@ function statTargetsHtml(fighters: AnalyzerFighter[], stat: TargetStat): string 
     const checks = stat === 'td' && t.side === 'over' && f ? tdUnderChecks(f, opponentEntryOf(f), t.line) : [];
     const flag = checks.length ? `<span class="stt-flag" title="TD under checks that apply here: ${checks.join('; ').replace(/"/g, '&quot;')}.">⚑${checks.length}</span>` : '';
     const html = `<button class="ssk-leg fpt-leg stt-leg ${t.side}" data-jump="${t.name.replace(/"/g, '&quot;')}" title="${`${stWhy(t)}${lside ? ` The board leans ${lside.toUpperCase()}${lside === t.side ? ' too' : ''}.` : ''} Click to open the card.`.replace(/"/g, '&quot;')}">`
-      + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.name)} <span class="ssk-line">${t.line}</span><i>${ST_BOOK[t.book] || t.book}</i><span class="fpt-fair">pred ${t.pred}</span><span class="stt-gap">${stGapText(t)}</span>${flag}${model}</button>`;
+      + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.name)} <span class="ssk-line">${t.line}</span><i>${ST_BOOK[t.book] || t.book}</i><span class="fpt-fair">pred ${t.pred}</span><span class="stt-gap">${stGapText(t)}</span>${t.boost ? `<span class="stt-5r" title="Five-round fight: round one runs slower in main events. On your past cards 5-round R1 lines went over only 37%, so these unders rank first.">5R</span>` : ''}${flag}${model}</button>`;
     return targetRowHtml(html, f ? [targetSlatePick(f, stat, t.side, t.book, t.line)] : []);
   };
-  const col = (label: string, xs: StatTarget[]): string => (xs.length ? `<div class="ssk-fight fpt-col"><div class="ssk-head"><span class="ssk-name">${label}</span></div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>` : '');
+  // 708: a side whose replayed record is no better than any line of the stat
+  // is shown muted with a "no edge yet" note instead of looking like a pick.
+  const col = (label: string, xs: StatTarget[], side: 'over' | 'under'): string => {
+    if (!xs.length) return '';
+    const flat = sideHasNoEdge(rec, side);
+    const c = rec ? (side === 'over' ? rec.over : rec.under) : null;
+    const baseSide = rec && rec.base.n ? Math.round(((side === 'over' ? rec.base.over : rec.base.n - rec.base.over) / rec.base.n) * 100) : 0;
+    const note = flat && c ? `<span class="stt-noedge" title="On your past cards these ${side}s hit ${fmtRec(c)}, against ${baseSide}% for any ${r.label} line going ${side}: no edge yet. Shown for reference; they light up again once the record pulls clear.">no edge yet · ${fmtRec(c)} vs ${baseSide}%</span>` : '';
+    return `<div class="ssk-fight fpt-col${flat ? ' stt-flat' : ''}"><div class="ssk-head"><span class="ssk-name">${label}</span>${note}</div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>`;
+  };
   const base = rec && rec.base.n ? `${Math.round((rec.base.over / rec.base.n) * 100)}%` : '';
   const past = !rec ? 'past: replaying your cards…'
     : rec.cards ? `past ${rec.cards} card${rec.cards === 1 ? '' : 's'}: overs ${fmtRec(rec.over)}, unders ${fmtRec(rec.under)}${base ? ` · any ${r.label} line over ${base}` : ''}`
@@ -9773,7 +9835,7 @@ function statTargetsHtml(fighters: AnalyzerFighter[], stat: TargetStat): string 
   const tip = `Every posted ${r.label} line against the line predictor's number for the fighter (Generate Predictions), where the two sit ${band} apart, on sides the book takes. One per fighter, at the book where the gap is widest; the best three overs and unders. ${rec && rec.cards ? `The same rule replayed on ${rec.cards} past card${rec.cards === 1 ? '' : 's'} from your stored predictions and settled lines: overs ${fmtRec(rec.over)}, unders ${fmtRec(rec.under)}, against ${base} of all ${r.label} lines going over. Which sides a book offered isn't kept, so the past record counts every side.` : 'Past cards are replayed from your stored predictions and settled lines once they load.'} Targets to check, not picks: nothing here moves a lean.`;
   return `<div class="bp-ss-stacks bp-fp-targets bp-stat-targets">
     <div class="ssk-label" title="${tip.replace(/"/g, '&quot;')}">${ST_ICON[stat]} ${r.label} TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">lines furthest from the line predictor · ${past}</span></div>
-    <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
+    <div class="ssk-grid">${col('OVERS', c.over, 'over')}${col('UNDERS', c.under, 'under')}</div>
   </div>`;
 }
 // ── GLOW-UP 620 · CORRELATED FP PAIRS ──────────────────────────────────────
@@ -9802,6 +9864,23 @@ function statTargetsHtml(fighters: AnalyzerFighter[], stat: TargetStat): string 
 // vs 23.2% (every fight 32% vs 27%, 38% vs 23%).
 const CFP_RECORD = { fights: 290, tdUnderIfOver: 0.75, tdUnderIfNot: 0.49, ssUnderIfOver: 0.65, ssUnderIfNot: 0.50, tdOver: 0.28, ssOver: 0.40, tdBoth: '21%', ssBoth: '26%', fpFights: 427, fpUnderIfOver: 0.97, fpBoth: '34%' };
 const CFP_FP_FIT = { b0: -2.008, b1: 1.950, under: 0.95 };
+// 708: which FP pairs to keep, from 234 fights with FP lines on both fighters at
+// one of Pick6 / Underdog / Betr (11-06 backup). With the two lines within 10%,
+// the under on the HIGHER line + the over on the lower one both hit 25/44 (57%;
+// halves 7/11, 18/33); further apart that pair hit only 28%. With the lines 10%+
+// apart the under on the LOWER line + the over on the higher one both hit 98/188
+// (52%; halves 59%, 48%), but 9/44 (20%) when close. So a pair shows only in
+// those two shapes, and its chance leans on those records. The SS and TD partner
+// legs are dropped: with the favourite's FP under they hit 56/232 (24%; halves
+// 30%, 21%) and 29/153 (19%; 20%, 18%), below the 33% a 3x two-pick needs.
+const CFP_SHAPE = { close: 0.9, closeBoth: 0.57, closeRec: '25/44', apartBoth: 0.52, apartRec: '98/188', fights: 234, ssBoth: '24%', tdBoth: '19%' };
+const CFP_STAT_PARTNERS = false;
+/** The pair's record-based chance from the two FP lines (opponent ÷ under side), or null when the shape lost. */
+function cfpShapeBoth(ratio: number): number | null {
+  if (ratio >= CFP_SHAPE.close && ratio <= 1) return CFP_SHAPE.closeBoth;
+  if (ratio >= 1 / CFP_SHAPE.close) return CFP_SHAPE.apartBoth;
+  return null;
+}
 const cfpCalibrate = (raw: number): number => 0.2 + 0.3 * (raw - 0.2);
 type CfpLeg = { stat: 'td' | 'ss' | 'fp'; book: string; line: number; pOver: number; src: string; oppOver: [number, number]; underWhen: [number, number]; underElse: [number, number]; pUnder: number; pBoth: number; finishWins?: [number, number] };
 type CfpPair = { u: AnalyzerFighter; o: AnalyzerFighter; book: string; bk: SourcePlatformKey; fpLine: number; leg: CfpLeg; alts: CfpLeg[] };
@@ -9855,6 +9934,8 @@ function cfpPairsOnCard(fighters: AnalyzerFighter[]): CfpPair[] {
       const line = field ? num(o[field]) : null;
       if (line == null || line <= 0 || fpu.line <= 0 || !sideOfferedOnBook(o, 'fp', 'over', fpu.bk)) continue;
       const ratio = line / fpu.line;
+      const shape = cfpShapeBoth(ratio);
+      if (shape == null) continue;
       const pOver = 1 / (1 + Math.exp(-(CFP_FP_FIT.b0 + CFP_FP_FIT.b1 * ratio)));
       const oFp = (h: FightResult): number => calcFPForPlatform('pick6', h.sigStr, h.totStr, h.ctrlSecs, h.timeSecs, h.kd, h.td, h.rev, h.sub, h.result === 'win', h.method, h.round);
       const oOver = oHist.filter(h => (h.result === 'win' || h.result === 'loss') && oFp(h) > line).length;
@@ -9863,11 +9944,11 @@ function cfpPairsOnCard(fighters: AnalyzerFighter[]): CfpPair[] {
       const under = (xs: FightResult[]): number => xs.filter(h => fpOf(h) < fpu.line).length;
       const oWins = oHist.filter(h => h.result === 'win');
       const finishWins: [number, number] = [oWins.filter(h => !/DEC/i.test(h.method || '')).length, oWins.length];
-      consider({ stat: 'fp', book: fpu.book, line, pOver, src: `FP lines ${line} vs ${fpu.line}`, oppOver: [oOver, oN], underWhen: [under(losses), losses.length], underElse: [under(wins), wins.length], pUnder: CFP_FP_FIT.under, pBoth: pOver * CFP_FP_FIT.under, finishWins }, fpu);
+      consider({ stat: 'fp', book: fpu.book, line, pOver, src: `FP lines ${line} vs ${fpu.line}`, oppOver: [oOver, oN], underWhen: [under(losses), losses.length], underElse: [under(wins), wins.length], pUnder: CFP_FP_FIT.under, pBoth: 0.7 * shape + 0.3 * pOver * CFP_FP_FIT.under, finishWins }, fpu);
     }
     // 624: both legs on the SAME book, at a line that book posts (a Pick6 FP
     // under can't be paired with a DK-only TD 0.5).
-    for (const fpu of underOn(u)) for (const stat of ['td', 'ss'] as const) {
+    if (CFP_STAT_PARTNERS) for (const fpu of underOn(u)) for (const stat of ['td', 'ss'] as const) {
       const pre = CFP_LEG_BOOKS.find(x => x[0] === fpu.bk)?.[1];
       const line = pre ? num((o as unknown as Record<string, unknown>)[`line_${pre}_${stat}`]) : null;
       if (line == null || !sideOfferedOnBook(o, stat, 'over', fpu.bk)) continue;
@@ -9919,7 +10000,7 @@ function correlatedFpPairsHtml(fighters: AnalyzerFighter[]): string {
     const altTip = p.alts.length ? ` Other partner legs on ${p.book}: ${p.alts.map(l => `${prettyName(p.o.name)} ${l.stat.toUpperCase()} over ${l.line} about ${pct(l.pBoth)}`).join('; ')}.` : '';
     if (g.stat === 'fp') {
       const fw = g.finishWins && g.finishWins[1] ? ` · ${nm(p.o.name)} finishes ${kn(g.finishWins)} wins` : '';
-      const tipFp = `${prettyName(p.u.name)} FP UNDER ${p.fpLine} (${p.book}) + ${prettyName(p.o.name)} FP OVER ${g.line} (${g.book}). The FP over pays on a win or a big night, and a finish clears it without volume (Erosa KO'd Lee in round one with 16 SS: his SS over missed, his FP over hit). On ${CFP_RECORD.fpFights} Pick6 fights the favourite's FP under hit ${pct(CFP_RECORD.fpUnderIfOver)} when the underdog's FP over hit, and both legs hit ${CFP_RECORD.fpBoth} (SS pair ${CFP_RECORD.ssBoth}, TD ${CFP_RECORD.tdBoth}). The over chance comes from the gap between the two FP lines, which already prices his win and finish chance. ${prettyName(p.u.name)} scored under ${p.fpLine} in ${kn(g.underWhen)} of his losses; ${prettyName(p.o.name)} has gone over ${g.line} in ${kn(g.oppOver)}${g.finishWins && g.finishWins[1] ? ` and won ${kn(g.finishWins)} of his wins by finish` : ''}. Both legs about ${pct(g.pBoth)}.${altTip} Check the book takes both legs on one slip. Click to open the card.`;
+      const tipFp = `${prettyName(p.u.name)} FP UNDER ${p.fpLine} (${p.book}) + ${prettyName(p.o.name)} FP OVER ${g.line} (${g.book}). The FP over pays on a win or a big night, and a finish clears it without volume (Erosa KO'd Lee in round one with 16 SS: his SS over missed, his FP over hit). On ${CFP_RECORD.fpFights} Pick6 fights the favourite's FP under hit ${pct(CFP_RECORD.fpUnderIfOver)} when the underdog's FP over hit, and both legs hit ${CFP_RECORD.fpBoth} (SS pair ${CFP_RECORD.ssBoth}, TD ${CFP_RECORD.tdBoth}). The over chance comes from the gap between the two FP lines, which already prices his win and finish chance. ${prettyName(p.u.name)} scored under ${p.fpLine} in ${kn(g.underWhen)} of his losses; ${prettyName(p.o.name)} has gone over ${g.line} in ${kn(g.oppOver)}${g.finishWins && g.finishWins[1] ? ` and won ${kn(g.finishWins)} of his wins by finish` : ''}. Both legs about ${pct(g.pBoth)}: ${g.line <= p.fpLine ? `the two FP lines sit within 10%, a shape that hit ${CFP_SHAPE.closeRec} on past fights` : `the under sits on the lower FP line, 10%+ below, a shape that hit ${CFP_SHAPE.apartRec} on past fights`}.${altTip} Check the book takes both legs on one slip. Click to open the card.`;
       const htmlFp = `<button class="ssk-leg cfp-leg cfp-fp" data-jump="${p.u.name.replace(/"/g, '&quot;')}" title="${tipFp.replace(/"/g, '&quot;')}">`
         + `<span class="fpt-rank">#${i + 1}</span><b class="cfp-u">▼</b> ${nm(p.u.name)} FP <span class="cfp-ul">${p.fpLine}</span><i>${p.book}</i><span class="cfp-plus">+</span><b class="cfp-o">▲</b> ${nm(p.o.name)} FP <span class="cfp-ol">${g.line}</span><i>${g.book}</i>`
         + `<span class="cfp-why">rides on ${nm(p.o.name)} winning${g.underWhen[1] ? ` · under ${kn(g.underWhen)} in his losses` : ''}${fw}${alts}</span><span class="ssk-lean on">both ${pct(g.pBoth)}</span></button>`;
@@ -9932,7 +10013,7 @@ function correlatedFpPairsHtml(fighters: AnalyzerFighter[]): string {
     return targetRowHtml(html, [targetSlatePick(p.u, 'fp', 'under', p.bk, p.fpLine), targetSlatePick(p.o, g.stat, 'over', p.bk, g.line)]);
   };
   return `<div class="bp-ss-stacks bp-cfp">
-    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's best over on the same book: FP, SS or TD. The FP over wins when the underdog wins, finishes included, without needing volume; on ${CFP_RECORD.fpFights} Pick6 fights it paired up ${CFP_RECORD.fpBoth} of the time against ${CFP_RECORD.ssBoth} for SS and ${CFP_RECORD.tdBoth} for TD, and picking the best of the three per fight beat SS/TD alone in both halves of the cards (top 5: 38-42% vs 23-32%). On ${CFP_RECORD.fights} settled fights the favourite's FP under hit ${pct(CFP_RECORD.tdUnderIfNot)} when the underdog's TD over missed and ${pct(CFP_RECORD.tdUnderIfOver)} when it hit (SS: ${pct(CFP_RECORD.ssUnderIfNot)} → ${pct(CFP_RECORD.ssUnderIfOver)}). Both legs hit ${CFP_RECORD.tdBoth} of the time with a TD over and ${CFP_RECORD.ssBoth} with an SS over, so pick pairs where the over is live on its own: a 2-pick at 3x needs 33%, at 2.7x about 37%. Career TD rates did not pick the TD overs that hit, so lean on DK's price. Both legs sit on the same book at lines that book posts, so each pair can go on one slip. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">fav FP under + opponent's best over (FP/SS/TD) · past both hit: FP ${CFP_RECORD.fpBoth}, SS ${CFP_RECORD.ssBoth}, TD ${CFP_RECORD.tdBoth}</span></div>
+    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's FP over on the same book, so both legs fit one slip. 708: only two shapes show, the ones that paid on ${CFP_SHAPE.fights} past fights with FP lines on both fighters at Pick6, Underdog or Betr. Lines within 10% of each other with the under on the higher line: both hit ${CFP_SHAPE.closeRec} (57%), against 28% for that pair once the lines are further apart. Lines 10%+ apart with the under on the lower line: both hit ${CFP_SHAPE.apartRec} (52%). The SS and TD partner legs are gone: with the FP under they hit ${CFP_SHAPE.ssBoth} and ${CFP_SHAPE.tdBoth}, below the 33% a 3x two-pick needs. A card can show fewer pairs, or none. The chance shown leans on the shape's record. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">FP under + opponent's FP over, only where the two lines line up · past both hit: within 10% ${CFP_SHAPE.closeRec} (57%), 10%+ apart ${CFP_SHAPE.apartRec} (52%)</span></div>
     <div class="ssk-legs cfp-legs">${pairs.map(row).join('')}</div>
   </div>`;
 }
