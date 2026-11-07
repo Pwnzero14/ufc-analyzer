@@ -24489,6 +24489,21 @@ function shadowCtrlPm(db: AnalyzerFighter['db'] | null | undefined): number | nu
   const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
   return mins > 0 ? h.reduce((a, x) => a + Number(x.ctrlSecs), 0) / mins : null;
 }
+/** 716 (fan check): last-5 style numbers on the Time Machine's scale, for the Challenger
+ *  caveats: TD landed and conceded per 15, control s/min, SS landed and absorbed per minute,
+ *  and the share of fights that ended early. Null under 2 timed fights. */
+function shadowL5(db: AnalyzerFighter['db'] | null | undefined): { tdp15: number; tdcp15: number; ctrlpm: number; sspm: number; abspm: number; fin: number } | null {
+  const h = (db?.history || []).slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+  const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+  if (h.length < 2 || !(mins > 0)) return null;
+  const sum = (fn: (x: typeof h[number]) => unknown): number => h.reduce((a, x) => a + (Number(fn(x)) || 0), 0);
+  return {
+    tdp15: sum(x => x.td) / mins * 15, tdcp15: sum(x => x.oppStats?.td) / mins * 15,
+    ctrlpm: sum(x => x.ctrlSecs) / mins, sspm: sum(x => x.sigStr) / mins, abspm: sum(x => x.oppStats?.sigStr) / mins,
+    fin: h.filter(x => isFinish(x.method)).length / h.length,
+  };
+}
+const shadowGrappler = (x: ReturnType<typeof shadowL5>): boolean => !!x && (x.tdp15 >= 2 || x.ctrlpm >= 30);
 /** 712: his average Pick6/UD/Betr FP over the last 5 fights without the win bonus. */
 function shadowFpNoWin(db: AnalyzerFighter['db'] | null | undefined): number | null {
   const h = (db?.history || []).slice(0, 5);
@@ -24778,11 +24793,14 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
   { id: 'big-fav-td-over', tag: 'TD', title: 'Big favourite → TD over',
-    what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) is called over on TD',
+    what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) is called over on TD (not a striker who rarely shoots, and not against a finisher)',
     built: 35, builtNote: 'Time Machine: big favourites went over their rebuilt TD line 42.8% vs 34.4% for everyone (the under looked natural and was the wrong way); real 2026 lines 35% vs 31%. TD lines go under most of the time, so this one is judged against that',
     calls: (f, opp) => {
       const p = shadowWinChance(f, opp);
       if (p == null || p < 0.714) return [];
+      const me = shadowL5(f.db), them = shadowL5(opp?.db);
+      if (me && me.tdp15 < 1 && me.sspm >= 4) return []; // 716: a striking favourite doesn't need takedowns
+      if (them && them.fin >= 0.6) return []; // 716: a finisher opponent can end it before the takedowns come
       const leg = shadowLeanLeg(f, 'td');
       const l = leanForStat(f, 'td');
       return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
@@ -24809,31 +24827,36 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       return leg ? [{ stat: 'ss_r1', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
   { id: 'short-reach-wrestler-td-over', tag: 'TD', title: 'Out-reached wrestler → TD over',
-    what: 'A fighter landing 1+ takedown per 15 minutes who gives up 4"+ of reach is called over on TD',
+    what: 'A fighter landing 1+ takedown per 15 minutes who gives up 4"+ of reach is called over on TD (not against a grappler or an opponent who rarely gets taken down)',
     built: 40, builtNote: 'Time Machine: these fighters went over their rebuilt TD line 40.3% vs 34.4% for everyone in the same years',
     calls: (f, opp) => {
       const r = Number(f.db?.reachIn), or = Number(opp?.db?.reachIn);
       if (!(r > 0 && or > 0 && or - r >= 4 && Number(f.db?.avgTD) >= 1)) return [];
+      const them = shadowL5(opp?.db);
+      if (shadowGrappler(them) || (them && them.tdcp15 < 0.5)) return []; // 716: a grappling or hard-to-take-down opponent
       const leg = shadowLeanLeg(f, 'td');
       const l = leanForStat(f, 'td');
       return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
   { id: 'td-intent-over', tag: 'TD', title: 'Keeps shooting, lands few → TD over',
-    what: 'A fighter attempting 5+ takedowns per 15 minutes but landing only 1 to 2.5 (3+ UFC fights) is called over on TD',
+    what: 'A fighter attempting 5+ takedowns per 15 minutes but landing only 1 to 2.5 (3+ UFC fights) is called over on TD (not against an opponent who rarely gets taken down)',
     built: 39, builtNote: 'Time Machine: these fighters went over their rebuilt TD line 39.0% vs 34.4% for everyone in the same years',
-    calls: (f) => {
+    calls: (f, opp) => {
       const td = Number(f.db?.avgTD), acc = Number(f.db?.tdAcc);
       if ((f.db?.history?.length || 0) < 3 || !(acc > 0) || !(td >= 1 && td <= 2.5) || td / (acc / 100) < 5) return [];
+      const them = shadowL5(opp?.db);
+      if (them && them.tdcp15 < 0.5) return []; // 716: the shots won't land on strong takedown defence
       const leg = shadowLeanLeg(f, 'td');
       const l = leanForStat(f, 'td');
       return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
   { id: 'shorter-ss-under', tag: 'SS', title: '3"+ shorter → SS under',
-    what: 'A fighter 3 or more inches shorter than the opponent is called under on SS',
+    what: 'A fighter 3 or more inches shorter than the opponent is called under on SS (not when he is the favourite)',
     built: 57, builtNote: 'Time Machine: these fighters went under their rebuilt SS line 57.4% vs 52.5% for everyone in the same years',
     calls: (f, opp) => {
       const h = Number(f.db?.heightIn), oh = Number(opp?.db?.heightIn);
       if (!(h > 0 && oh > 0 && oh - h >= 3)) return [];
+      if ((shadowWinChance(f, opp) ?? 0) >= 0.5) return []; // 716: a shorter favourite still gets his work in
       const leg = shadowLeanLeg(f, 'ss');
       const l = leanForStat(f, 'ss');
       return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
@@ -24871,21 +24894,25 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
   { id: 'older-fp-under', tag: 'FP', title: '5+ years older → FP under',
-    what: 'A fighter 5 or more years older than the opponent is called under on FP (Pick6, Underdog or Betr line)',
+    what: 'A fighter 5 or more years older than the opponent is called under on FP (Pick6, Underdog or Betr line) (not when he is the favourite)',
     built: 70, builtNote: 'Time Machine: these fighters went under their rebuilt FP line 69.9% vs 63.9% for everyone in the same years; real 2026 lines 67% vs 61%',
     calls: (f, opp) => {
       const b = Date.parse(String(f.db?.dob || '')), ob = Date.parse(String(opp?.db?.dob || ''));
       if (!Number.isFinite(b) || !Number.isFinite(ob) || (ob - b) / (365.25 * 864e5) < 5) return [];
+      if ((shadowWinChance(f, opp) ?? 0) >= 0.5) return []; // 716: an older favourite still collects the win bonus
       const leg = shadowStdFpLeg(f);
       const l = leanForStat(f, 'fp');
       return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
   { id: 'layoff-fp-under', tag: 'FP', title: 'A year or more out → FP under',
-    what: 'A fighter whose last UFC fight was 365+ days ago is called under on FP (Pick6, Underdog or Betr line)',
+    what: 'A fighter whose last UFC fight was 365+ days ago is called under on FP (Pick6, Underdog or Betr line) (not when he is the favourite or the opponent absorbs 4.5+ SS a minute)',
     built: 67, builtNote: 'Time Machine: these fighters went under their rebuilt FP line 67.1% vs 63.9% for everyone in the same years; real 2026 lines 71% vs 61%',
-    calls: (f) => {
+    calls: (f, opp) => {
       const last = Date.parse(String(f.db?.history?.[0]?.date || ''));
       if (!Number.isFinite(last) || (Date.now() - last) / 864e5 < 365) return [];
+      if ((shadowWinChance(f, opp) ?? 0) >= 0.5) return []; // 716: a returning favourite still collects the win bonus
+      const them = shadowL5(opp?.db);
+      if (them && them.abspm >= 4.5) return []; // 716: a hittable opponent lets rust wear off fast
       const leg = shadowStdFpLeg(f);
       const l = leanForStat(f, 'fp');
       return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
@@ -24905,23 +24932,26 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       return out;
     } },
   { id: 'tall-td-under', tag: 'TD', title: '6′3″+ → TD under',
-    what: 'A fighter 6′3″ or taller is called under on TD',
+    what: 'A fighter 6′3″ or taller is called under on TD (not when he is a grappler himself)',
     built: 81, builtNote: 'Rule Forge: TD under 81% vs 68% (real 2026 77% vs 69%). TD unders at 0.5 are often not offered',
     calls: (f, opp) => {
       if (!(Number(f.db?.heightIn) >= 75)) return [];
+      if (shadowGrappler(shadowL5(f.db))) return []; // 716: a tall wrestler still shoots
       const out: ShadowDraft[] = [];
       { const leg = shadowLeanLeg(f, 'td'); const l = leanForStat(f, 'td'); if (leg) out.push({ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
       return out;
     } },
   { id: 'outgrappled-under', tag: 'TD/FP', title: 'Out-grappled → TD and FP under',
-    what: 'A fighter whose opponent averages 16.5+ more seconds of control per fight minute is called under on TD and FP',
+    what: 'A fighter whose opponent averages 16.5+ more seconds of control per fight minute is called under on TD and FP (the FP under only when the opponent is not a finisher)',
     built: 80, builtNote: 'Rule Forge: TD under 80% vs 68% (real 2026 91%, 32 lines), FP under 66% vs 64% (real 70%)',
     calls: (f, opp) => {
       const me = shadowCtrlPm(f.db), them = shadowCtrlPm(opp?.db);
       if (me == null || them == null || them - me < 16.5) return [];
       const out: ShadowDraft[] = [];
       { const leg = shadowLeanLeg(f, 'td'); const l = leanForStat(f, 'td'); if (leg) out.push({ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
-      { const leg = shadowStdFpLeg(f); const l = leanForStat(f, 'fp'); if (leg) out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      const oppL5 = shadowL5(opp?.db);
+      // 716: the FP under only when the opponent isn't a finisher (60%+ of his last 5 ended early)
+      if (!(oppL5 && oppL5.fin >= 0.6)) { const leg = shadowStdFpLeg(f); const l = leanForStat(f, 'fp'); if (leg) out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
       return out;
     } },
   { id: 'outwrestled-under', tag: 'TD/SS', title: 'Out-wrestled → TD and SS under',
@@ -24946,11 +24976,12 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       return out;
     } },
   { id: 'low-base-fp-under', tag: 'FP', title: 'Little FP outside the win bonus → FP under',
-    what: 'A fighter averaging 10.8 FP or less over the last 5 fights before the win bonus (Pick6 scoring) is called under on FP',
+    what: 'A fighter averaging 10.8 FP or less over the last 5 fights before the win bonus (Pick6 scoring) is called under on FP (not when he is the favourite)',
     built: 70, builtNote: 'Rule Forge: FP under 70% vs 64% (real 2026 78%, 41 lines)',
     calls: (f, opp) => {
       const nw = shadowFpNoWin(f.db);
       if (nw == null || nw > 10.8) return [];
+      if ((shadowWinChance(f, opp) ?? 0) >= 0.5) return []; // 716: a favourite still collects the win bonus
       const out: ShadowDraft[] = [];
       { const leg = shadowStdFpLeg(f); const l = leanForStat(f, 'fp'); if (leg) out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
       return out;
