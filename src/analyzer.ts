@@ -18771,8 +18771,16 @@ const WEAK_OVER_STATS = new Set(['fp', 'ss', 'td']);
 function weakOverReasons(f: AnalyzerFighter, stat: LeanSource | string | null | undefined, line: number | null | undefined, platform?: string | null): string[] {
   if (!stat || !WEAK_OVER_STATS.has(String(stat)) || line == null || !Number.isFinite(Number(line))) return [];
   const out: string[] = [];
-  const p = shadowWinChance(f, opponentEntryOf(f));
-  if (p != null && p <= WEAK_OVER_DOG) out.push(`Big underdog (${Math.round(p * 100)}% to win)`);
+  const opp = opponentEntryOf(f);
+  const p = shadowWinChance(f, opp);
+  // 718 fan check: skip the marks where those overs hit about as often as any over
+  // (rebuilt lines 2017-26 in all three eras + real 2026 lines). TD: an opponent who
+  // gives up 1.5+ TD per 15; TD line mark: a favourite; FP line mark: a favourite or
+  // a grappler; FP KO-win mark: an opponent who finishes 60%+ of his last 5.
+  const me = shadowL5(f.db); const them = shadowL5(opp?.db);
+  const fav = p != null && p >= 0.5;
+  const leakyTdd = stat === 'td' && !!them && them.tdcp15 >= 1.5;
+  if (p != null && p <= WEAK_OVER_DOG && !leakyTdd) out.push(`Big underdog (${Math.round(p * 100)}% to win)`);
   const h = [...(f.db?.history || [])]
     .filter(x => Number.isFinite(Date.parse(String(x.date || ''))))
     .sort((a, b) => Date.parse(String(b.date)) - Date.parse(String(a.date)));
@@ -18784,17 +18792,18 @@ function weakOverReasons(f: AnalyzerFighter, stat: LeanSource | string | null | 
       : stat === 'td' ? Number(x.td) || 0
       : calcFPForPlatform(fpBook as Parameters<typeof calcFPForPlatform>[0], x.sigStr, x.totStr, x.ctrlSecs, x.timeSecs, x.kd, x.td, x.rev, x.sub, x.result === 'win', x.method, x.round);
     const avg = l5.reduce((a, x) => a + v(x), 0) / l5.length;
-    if (Number(line) > avg * 1.1) out.push(`Line ${avg > 0 ? `${Math.round((Number(line) / avg - 1) * 100)}% ` : ''}above his last-${l5.length} average (${avg.toFixed(stat === 'td' ? 1 : 0)})`);
+    const lineSkip = stat === 'td' ? (leakyTdd || fav) : stat === 'fp' ? (fav || shadowGrappler(me)) : false;
+    if (Number(line) > avg * 1.1 && !lineSkip) out.push(`Line ${avg > 0 ? `${Math.round((Number(line) / avg - 1) * 100)}% ` : ''}above his last-${l5.length} average (${avg.toFixed(stat === 'td' ? 1 : 0)})`);
   }
   const last = h[0];
-  if (last && last.result === 'win' && /ko/i.test(String(last.method || ''))) out.push('KO win last time');
+  if (last && last.result === 'win' && /ko/i.test(String(last.method || '')) && !(stat === 'fp' && !!them && them.fin >= 0.6)) out.push('KO win last time');
   return out;
 }
 function weakOverChipHtml(f: AnalyzerFighter, lean: LeanResult | null | undefined, stat: LeanSource | string | null | undefined, line: number | null | undefined, platform?: string | null): string {
   if (!lean || lean.lean !== 'over') return '';
   const why = weakOverReasons(f, stat, line, platform);
   if (!why.length) return '';
-  return `<span class="bp-weakover" title="Weak over: ${why.join('; ')}. Overs with any of these hit 36% on real 2026 lines against 46% without, 38% vs 45% on past fights since 2017, and 41% vs 59% on the board's own overs. The lean keeps its side.">⚠ WEAK OVER</span>`;
+  return `<span class="bp-weakover" title="Weak over: ${why.join('; ')}. Overs with any of these hit 30% on real 2026 lines against 46% without and 34-37% vs 40-44% on past fights since 2017 (style caveats from 718 applied). The lean keeps its side.">⚠ WEAK OVER</span>`;
 }
 
 // 627 · THIN OVER. FP, SS and TD overs below 62 confidence that no shipped rule
