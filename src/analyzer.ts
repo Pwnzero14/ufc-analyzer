@@ -24360,6 +24360,16 @@ function shadowWinChance(f: AnalyzerFighter, opp: AnalyzerFighter | null): numbe
   return q == null ? p : p / (p + q);
 }
 
+/** 711: an FP line at Pick6/UD/Betr scoring (the scale the FP history check was run on),
+ *  the active book when it is one of them. PrizePicks scores FP on its own scale. */
+function shadowStdFpLeg(f: AnalyzerFighter): { line: number; book: string } | null {
+  const std = getSourceLineEntries(f, 'fp').filter(e => (e.platform === 'pick6' || e.platform === 'underdog' || e.platform === 'betr') && Number.isFinite(e.value));
+  if (!std.length) return null;
+  const active = getSourceActivePlatformKey(f, 'fp');
+  const e = std.find(x => x.platform === active) ?? std[0];
+  return { line: e.value, book: e.platform };
+}
+
 // ── 558 · HIGH-LINE UNDER ───────────────────────────────────────────────────
 // When books disagree on a fighter's SS, R1 SS or TD line, the under on the highest
 // line hit 64% (571/898 since March), against about 59% for any under, and 70%
@@ -24700,6 +24710,38 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const leg = shadowLeanLeg(f, 'ss');
       const l = leanForStat(f, 'ss');
       return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  // 711 (FP history check, 11-07): FP lines rebuilt at Pick6/UD/Betr scoring for ~14.8k
+  // past fighter-fights, each read against the FP under rate of the same years (~64%).
+  { id: 'big-dog-fp-under', tag: 'FP', title: 'Big underdog → FP under',
+    what: 'A fighter the moneyline gives 29% or less (about +250 or longer, vig removed) is called under on FP (Pick6, Underdog or Betr line)',
+    built: 78, builtNote: 'Time Machine: big underdogs went under their rebuilt FP line 78.5% vs 64% for everyone in the same years; real 2026 lines 77% vs 61%. Books rarely post this under, so it only calls where one does',
+    calls: (f, opp) => {
+      const p = shadowWinChance(f, opp);
+      if (p == null || p > 0.286) return [];
+      const leg = shadowStdFpLeg(f);
+      const l = leanForStat(f, 'fp');
+      return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'older-fp-under', tag: 'FP', title: '5+ years older → FP under',
+    what: 'A fighter 5 or more years older than the opponent is called under on FP (Pick6, Underdog or Betr line)',
+    built: 70, builtNote: 'Time Machine: these fighters went under their rebuilt FP line 69.9% vs 63.9% for everyone in the same years; real 2026 lines 67% vs 61%',
+    calls: (f, opp) => {
+      const b = Date.parse(String(f.db?.dob || '')), ob = Date.parse(String(opp?.db?.dob || ''));
+      if (!Number.isFinite(b) || !Number.isFinite(ob) || (ob - b) / (365.25 * 864e5) < 5) return [];
+      const leg = shadowStdFpLeg(f);
+      const l = leanForStat(f, 'fp');
+      return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'layoff-fp-under', tag: 'FP', title: 'A year or more out → FP under',
+    what: 'A fighter whose last UFC fight was 365+ days ago is called under on FP (Pick6, Underdog or Betr line)',
+    built: 67, builtNote: 'Time Machine: these fighters went under their rebuilt FP line 67.1% vs 63.9% for everyone in the same years; real 2026 lines 71% vs 61%',
+    calls: (f) => {
+      const last = Date.parse(String(f.db?.history?.[0]?.date || ''));
+      if (!Number.isFinite(last) || (Date.now() - last) / 864e5 < 365) return [];
+      const leg = shadowStdFpLeg(f);
+      const l = leanForStat(f, 'fp');
+      return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
 ];
 
