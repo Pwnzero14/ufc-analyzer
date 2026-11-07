@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '715', date: '2026-11-07', title: 'Big favourite R1 SS over Challenger',
-    text: 'A new Challenger calls round 1 SS over for a big favourite (71%+ to win, about −250 or shorter) who isn\'t a heavy grappler (under 2 takedowns per 15 and under 30 seconds of control a minute over his last 5) facing an opponent who absorbs 4+ SS a minute over his last 5. In about 15 years of rebuilt lines these went over 50-54% in every era against 44% for everyone, and 50% vs 44% on your real 2026 lines; grappling favourites went over only 37-45%, so they\'re left out. It earns a live record from tonight\'s card and changes no lean.',
+    text: 'A new Challenger calls round 1 SS over for a big favourite (71%+ to win, about −250 or shorter) who isn\'t a heavy grappler (under 2 takedowns per 15 and under 30 seconds of control a minute over his last 5) facing an opponent who absorbs 4+ SS a minute and isn\'t a heavy grappler himself (his takedowns can slow round 1), both over the last 5. In about 15 years of rebuilt lines these went over 50-52% in every era against 44% for everyone, and 53% vs 44% on your real 2026 lines; grappling favourites went over only 37-45%, so they\'re left out. It earns a live record from tonight\'s card and changes no lean.',
     where: 'Archive › Challengers, and the Promotion Board',
   },
   {

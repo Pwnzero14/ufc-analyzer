@@ -24788,8 +24788,8 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
   { id: 'big-fav-r1-over', tag: 'R1 SS', title: 'Big favourite striker vs hittable opponent → R1 SS over',
-    what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) who is not a heavy grappler (under 2 takedowns per 15 and under 30 s of control a minute, last 5) against an opponent who absorbs 4+ SS a minute (last 5) is called over on round 1 SS',
-    built: 51, builtNote: 'Time Machine: these went over their rebuilt R1 SS line 50.0% (2017-20), 51.6% (2021-24) and 53.5% (2025-26) against 44% for everyone and 45-48% for all big favourites; real 2026 lines 50% (n44) vs 44%. Grappling favourites went over only 37-45%. His own R1 average sitting above the line added nothing (books price it in)',
+    what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) who is not a heavy grappler (under 2 takedowns per 15 and under 30 s of control a minute, last 5) against an opponent who absorbs 4+ SS a minute and is not a heavy grappler himself (last 5) is called over on round 1 SS',
+    built: 52, builtNote: 'Time Machine: these went over their rebuilt R1 SS line 50.3% (2017-20), 52.4% (2021-24) and 52.4% (2025-26) against 44% for everyone and 45-48% for all big favourites; real 2026 lines 52.8% (n36) vs 44%. With a grappling opponent it fell to 49/46% and 37.5% on 2026 lines (2025-26 history 58%, small samples), so those fights are left out. Grappling favourites went over only 37-45%. His own R1 average sitting above the line added nothing (books price it in)',
     calls: (f, opp) => {
       const p = shadowWinChance(f, opp);
       if (p == null || p < 0.714) return [];
@@ -24803,6 +24803,7 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const me = l5(f.db), them = l5(opp?.db);
       if (!me || !them) return [];
       if (me.tdp15 >= 2 || me.ctrlpm >= 30 || them.abspm < 4) return [];
+      if (them.tdp15 >= 2 || them.ctrlpm >= 30) return []; // the opponent's own wrestling can slow round 1
       const leg = shadowLeanLeg(f, 'ss_r1');
       const l = leanForStat(f, 'ss_r1');
       return leg ? [{ stat: 'ss_r1', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
