@@ -24370,6 +24370,20 @@ function shadowStdFpLeg(f: AnalyzerFighter): { line: number; book: string } | nu
   return { line: e.value, book: e.platform };
 }
 
+/** 712: control seconds per fight minute over his UFC history, as the Rule Forge measured it. */
+function shadowCtrlPm(db: AnalyzerFighter['db'] | null | undefined): number | null {
+  const h = (db?.history || []).filter(x => Number.isFinite(Number(x.ctrlSecs)) && Number(x.timeSecs) > 0);
+  if (h.length < 2) return null;
+  const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+  return mins > 0 ? h.reduce((a, x) => a + Number(x.ctrlSecs), 0) / mins : null;
+}
+/** 712: his average Pick6/UD/Betr FP over the last 5 fights without the win bonus. */
+function shadowFpNoWin(db: AnalyzerFighter['db'] | null | undefined): number | null {
+  const h = (db?.history || []).slice(0, 5);
+  if (h.length < 2) return null;
+  return h.reduce((a, x) => a + calcFPForPlatform('pick6', x.sigStr, x.totStr, x.ctrlSecs, x.timeSecs, x.kd, x.td, x.rev, x.sub, false, x.method, x.round), 0) / h.length;
+}
+
 // ── 558 · HIGH-LINE UNDER ───────────────────────────────────────────────────
 // When books disagree on a fighter's SS, R1 SS or TD line, the under on the highest
 // line hit 64% (571/898 since March), against about 59% for any under, and 70%
@@ -24742,6 +24756,71 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const leg = shadowStdFpLeg(f);
       const l = leanForStat(f, 'fp');
       return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  // 712 (Rule Forge, 11-07): found on 2007-2020 rebuilt lines among 2,846 candidates, kept
+  // after a false-discovery gate, then beat the same-years base in 2021-24, 2025-26 and on
+  // real 2026 lines. Numbers below: 2025-26 hit vs base, then real 2026.
+  { id: 'big-opp-ss-under', tag: 'SS/R1', title: 'Opponent 6′3″+ or 77″+ reach → SS under',
+    what: 'A fighter facing an opponent 6′3″ or taller, or with a 77″+ reach, is called under on SS and R1 SS',
+    built: 63, builtNote: 'Rule Forge: SS under 63% vs 55.5% (real 2026 65% vs 58%), R1 SS under 64% vs 59% (real 67%)',
+    calls: (f, opp) => {
+      const oh = Number(opp?.db?.heightIn), orc = Number(opp?.db?.reachIn);
+      if (!(oh >= 75 || orc >= 77)) return [];
+      const out: ShadowDraft[] = [];
+      { const leg = shadowLeanLeg(f, 'ss'); const l = leanForStat(f, 'ss'); if (leg) out.push({ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      { const leg = shadowLeanLeg(f, 'ss_r1'); const l = leanForStat(f, 'ss_r1'); if (leg) out.push({ stat: 'ss_r1', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      return out;
+    } },
+  { id: 'tall-td-under', tag: 'TD', title: '6′3″+ → TD under',
+    what: 'A fighter 6′3″ or taller is called under on TD',
+    built: 81, builtNote: 'Rule Forge: TD under 81% vs 68% (real 2026 77% vs 69%). TD unders at 0.5 are often not offered',
+    calls: (f, opp) => {
+      if (!(Number(f.db?.heightIn) >= 75)) return [];
+      const out: ShadowDraft[] = [];
+      { const leg = shadowLeanLeg(f, 'td'); const l = leanForStat(f, 'td'); if (leg) out.push({ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      return out;
+    } },
+  { id: 'outgrappled-under', tag: 'TD/FP', title: 'Out-grappled → TD and FP under',
+    what: 'A fighter whose opponent averages 16.5+ more seconds of control per fight minute is called under on TD and FP',
+    built: 80, builtNote: 'Rule Forge: TD under 80% vs 68% (real 2026 91%, 32 lines), FP under 66% vs 64% (real 70%)',
+    calls: (f, opp) => {
+      const me = shadowCtrlPm(f.db), them = shadowCtrlPm(opp?.db);
+      if (me == null || them == null || them - me < 16.5) return [];
+      const out: ShadowDraft[] = [];
+      { const leg = shadowLeanLeg(f, 'td'); const l = leanForStat(f, 'td'); if (leg) out.push({ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      { const leg = shadowStdFpLeg(f); const l = leanForStat(f, 'fp'); if (leg) out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      return out;
+    } },
+  { id: 'outwrestled-under', tag: 'TD/SS', title: 'Out-wrestled → TD and SS under',
+    what: 'A fighter whose opponent lands 1.6+ more takedowns per 15 minutes is called under on TD and SS',
+    built: 80, builtNote: 'Rule Forge: TD under 80% vs 68% (real 2026 82%), SS under 59% vs 55.5% (real 59%)',
+    calls: (f, opp) => {
+      const me = Number(f.db?.avgTD), them = Number(opp?.db?.avgTD);
+      if (!Number.isFinite(me) || !Number.isFinite(them) || them - me < 1.62) return [];
+      const out: ShadowDraft[] = [];
+      { const leg = shadowLeanLeg(f, 'td'); const l = leanForStat(f, 'td'); if (leg) out.push({ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      { const leg = shadowLeanLeg(f, 'ss'); const l = leanForStat(f, 'ss'); if (leg) out.push({ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      return out;
+    } },
+  { id: 'low-fp-line-under', tag: 'FP', title: 'FP line 51.5 or lower → under',
+    what: 'A Pick6, Underdog or Betr FP line of 51.5 or lower is called under',
+    built: 81, builtNote: 'Rule Forge: FP under 81% vs 64% (real 2026 75% vs 61%); overlaps big-dog-fp-under',
+    calls: (f, opp) => {
+      const sl = shadowStdFpLeg(f);
+      if (!sl || sl.line > 51.5) return [];
+      const out: ShadowDraft[] = [];
+      { const leg = shadowStdFpLeg(f); const l = leanForStat(f, 'fp'); if (leg) out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      return out;
+    } },
+  { id: 'low-base-fp-under', tag: 'FP', title: 'Little FP outside the win bonus → FP under',
+    what: 'A fighter averaging 10.8 FP or less over the last 5 fights before the win bonus (Pick6 scoring) is called under on FP',
+    built: 70, builtNote: 'Rule Forge: FP under 70% vs 64% (real 2026 78%, 41 lines)',
+    calls: (f, opp) => {
+      const nw = shadowFpNoWin(f.db);
+      if (nw == null || nw > 10.8) return [];
+      const out: ShadowDraft[] = [];
+      { const leg = shadowStdFpLeg(f); const l = leanForStat(f, 'fp'); if (leg) out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
+      return out;
     } },
 ];
 
