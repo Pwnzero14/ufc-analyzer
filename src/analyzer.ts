@@ -24787,12 +24787,22 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'td');
       return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
-  { id: 'big-fav-r1-over', tag: 'R1 SS', title: 'Big favourite → R1 SS over',
-    what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) is called over on round 1 SS',
-    built: 46, builtNote: 'Time Machine: big favourites went over their rebuilt R1 SS line 45.9% vs 42.1% for everyone; real 2026 lines 48% vs 44%. R1 SS lines go under most of the time, so this one is judged against that',
+  { id: 'big-fav-r1-over', tag: 'R1 SS', title: 'Big favourite striker vs hittable opponent → R1 SS over',
+    what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) who is not a heavy grappler (under 2 takedowns per 15 and under 30 s of control a minute, last 5) against an opponent who absorbs 4+ SS a minute (last 5) is called over on round 1 SS',
+    built: 51, builtNote: 'Time Machine: these went over their rebuilt R1 SS line 50.0% (2017-20), 51.6% (2021-24) and 53.5% (2025-26) against 44% for everyone and 45-48% for all big favourites; real 2026 lines 50% (n44) vs 44%. Grappling favourites went over only 37-45%. His own R1 average sitting above the line added nothing (books price it in)',
     calls: (f, opp) => {
       const p = shadowWinChance(f, opp);
       if (p == null || p < 0.714) return [];
+      const l5 = (db: AnalyzerFighter['db'] | null | undefined) => {
+        const h = (db?.history || []).slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+        const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+        if (h.length < 2 || !(mins > 0)) return null;
+        const sum = (fn: (x: typeof h[number]) => unknown): number => h.reduce((a, x) => a + (Number(fn(x)) || 0), 0);
+        return { tdp15: sum(x => x.td) / mins * 15, ctrlpm: sum(x => x.ctrlSecs) / mins, abspm: sum(x => x.oppStats?.sigStr) / mins };
+      };
+      const me = l5(f.db), them = l5(opp?.db);
+      if (!me || !them) return [];
+      if (me.tdp15 >= 2 || me.ctrlpm >= 30 || them.abspm < 4) return [];
       const leg = shadowLeanLeg(f, 'ss_r1');
       const l = leanForStat(f, 'ss_r1');
       return leg ? [{ stat: 'ss_r1', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
