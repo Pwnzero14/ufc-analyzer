@@ -53,7 +53,7 @@ import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from '
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
 import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
-import { BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchScore, medianLine, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
+import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
 import { versionLeague, type VlRow } from './services/version-league.js';
 import { paceFadeIndex, PACE_FADE_CUT, PACE_FADE_FIGHTS } from './services/pace-fade.js';
@@ -14093,6 +14093,21 @@ function statRecordStripHtml(): string {
   return `<section class="sr-strip" aria-label="Stat record, last ${st.cards} cards" title="The model's leans on the last ${st.cards} graded cards (${esc(md(st.from))} to ${esc(md(st.to))}): each fighter's lead stat as it stood before the card, and any stat that led for him earlier that week, graded on its line: ${st.hit} of ${st.n} (${all}%). These are the records behind the WIN % on each pick. Checked on 9 past cards: board picks in a gold cell hit 62% (29 of 47) on the next card, in a grey cell 43% (15 of 35). Display only, it moves no pick."><span class="sr-title">📊 STAT RECORD</span><span class="sr-sub">LAST ${st.cards} CARDS</span>${cells}</section>`;
 }
 
+// PASS 709 — BASE-RATE ALARM: one amber line over Best Picks for each stat whose leans
+// did worse than taking the under on the same legs, on each of the last 2 graded cards
+// (services/base-bench.ts benchAlarms). Gone once a card brings it level. Display only.
+function baseAlarmStripHtml(): string {
+  if (!_benchAlarms.length) return '';
+  const day = (d: string): string => { const t = Date.parse(d + 'T12:00:00Z'); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : d; };
+  const rows = _benchAlarms.map((a) => {
+    const lbl = BENCH_LABEL[a.stat];
+    const cards = a.cards.map(c => `<span class="bra-card" title="${tpEsc(c.ek)}"><em>${day(c.date)}</em> leans&nbsp;<b>${c.model.h}/${c.model.n}</b> · always&nbsp;under&nbsp;<b>${c.under.h}/${c.under.n}</b>${c.overs.n ? ` · overs&nbsp;${c.overs.h}/${c.overs.n}` : ''}</span>`).join('');
+    const tip = `${lbl} leans did worse than simply taking the under on the same legs on each of the last ${ALARM_RUN} graded cards. The two agree on every under lean, so the gap is its ${lbl} overs losing. Worth going lighter on ${lbl} overs until a card brings it level. Archive › Scoreboards › Base Rate Benchmark has the full table. Display only: no lean changes.`;
+    return `<div class="bra-row" title="${tpEsc(tip)}"><span class="bra-k">⚠ ${lbl}</span><span class="bra-t">leans behind always-under ${ALARM_RUN} cards running</span>${cards}</div>`;
+  }).join('');
+  return `<section class="bra-strip" aria-label="Base-rate alarm">${rows}</section>`;
+}
+
 function locksStripHtml(fighters: AnalyzerFighter[], data: { r: LockReceipts; live: LockLiveRes } | null): string {
   const locks = pickLocks(liveLockCands(fighters));
   if (!locks.length) return '';
@@ -14171,7 +14186,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     await _recalInitOnce;
     if (mySeq !== bestPicksRenderSeq) return;
   }
-  const locksHtml = (() => { try { return locksStripHtml(allFighters, lockData); } catch { return ''; } })()
+  const locksHtml = (() => { try { return baseAlarmStripHtml(); } catch { return ''; } })()
+    + (() => { try { return locksStripHtml(allFighters, lockData); } catch { return ''; } })()
     + (() => { try { return statRecordStripHtml(); } catch { return ''; } })();
   // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
   {
@@ -25074,15 +25090,13 @@ function chipScorecardHtml(
   };
 }
 
-/** 704 — the Base Rate Benchmark (Archive › Scoreboards, services/base-bench.ts): the
- *  model's leans (the newest read per fighter and stat before each card, at its own
- *  line) against always taking the under on the same legs, and its under leans against
- *  every posted line's under on the same cards. FT counts once a fight. Display only. */
-function baseBenchHtml(
+/** 704/709 — the model's reads graded at their own line, one per fighter and stat per card
+ *  (the newest snapshot that has it; FT once a fight), and each graded card's date. */
+function benchLegs(
   snapshots: Array<Record<string, any>>,
   rowsForEvent: (key: string) => PropArchiveRecord[],
   keyOf: (event: string) => string,
-): { html: string; summary: string; n: number } {
+): { legs: BenchLeg[]; dates: Map<string, string> } {
   const norm = (n: unknown): string => normalizeName(String(n || ''))?.toLowerCase() || '';
   const { resultFor, cardDate } = makeLegGrader(rowsForEvent);
   const isStat = (x: string): x is BenchStat => (BENCH_STATS as readonly string[]).includes(x);
@@ -25118,6 +25132,20 @@ function baseBenchHtml(
     }
     if (seen.size) dates.set(ek, cardDate(ek, String(snaps[0]?.capturedAt || '')));
   }
+  return { legs, dates };
+}
+
+/** 704 — the Base Rate Benchmark (Archive › Scoreboards, services/base-bench.ts): the
+ *  model's leans (the newest read per fighter and stat before each card, at its own
+ *  line) against always taking the under on the same legs, and its under leans against
+ *  every posted line's under on the same cards. FT counts once a fight. Display only. */
+function baseBenchHtml(
+  snapshots: Array<Record<string, any>>,
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+): { html: string; summary: string; n: number } {
+  const norm = (n: unknown): string => normalizeName(String(n || ''))?.toLowerCase() || '';
+  const { legs, dates } = benchLegs(snapshots, rowsForEvent, keyOf);
   // Every posted line on the same cards: the median across books, one per fighter and
   // stat (FT once a fight), FP on the standard scoring (PrizePicks scores its own).
   const TYPES: Record<BenchStat, string[]> = { fp: ['Fantasy'], ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ctrl: ['ctrl', 'Control'], ft: ['FightTime'] };
@@ -47604,6 +47632,9 @@ let _brainSig = '';
 // Every lean the model held on him in past cards, graded at its own line. Built
 // once from storage, again after a settle; the chip sits under his brain chip.
 let _fighterRecords: Map<string, FrEntry> | null = null;
+// PASS 709 — stats whose leans trailed always-under on each of the last 2 graded cards.
+let _benchAlarms: BenchAlarm[] = [];
+let _benchAlarmSig = '';
 let _fighterRecordsSig = '';
 function frDedupeKey(name: string): string {
   const m = name.match(/:\s*(.+?)\s+vs\.?\s+(.+)/i);
@@ -47619,6 +47650,16 @@ async function loadFighterRecords(): Promise<void> {
   // 676: records, brain weights and lean histories read the leans as they stood at the first bell.
   raw[STORAGE_AI_LEAN_SNAPSHOT_KEY] = preCardSnaps(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, archiveCardDays(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey));
   const map = buildFighterRecords(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
+  // 709: the base-rate alarm over Best Picks, from the same pre-card reads.
+  try {
+    const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []) as PropArchiveRecord[];
+    const snaps = (Array.isArray(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY]) ? raw[STORAGE_AI_LEAN_SNAPSHOT_KEY] : []) as Array<Record<string, any>>;
+    const { legs, dates } = benchLegs(snaps, makeRowsByEvent(rows, frDedupeKey), frDedupeKey);
+    _benchAlarms = benchAlarms(legs, dates);
+  } catch { _benchAlarms = []; }
+  const alarmSig = _benchAlarms.map(a => `${a.stat}:${a.cards.map(c => `${c.ek}${c.model.h}/${c.under.h}`).join(',')}`).join('|');
+  const alarmChanged = alarmSig !== _benchAlarmSig;
+  _benchAlarmSig = alarmSig;
   // 653: each source's record, for the size of its push.
   try {
     const more = await storageGet<Record<string, unknown>>([SC_LEANS_KEY, BD_LEANS_KEY, SHADOW_LOG_KEY]);
@@ -47672,7 +47713,7 @@ async function loadFighterRecords(): Promise<void> {
   try { _pairCorr = measurePairCorrelations(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm); } catch { _pairCorr = null; }
   const sig = [...map.entries()].map(([k, e]) => `${k}:${Object.entries(e.stats).map(([s, c]) => `${s}${c.hit}-${c.miss}`).join(',')}`).sort().join('|');
   _fighterRecords = map;
-  if (sig === _fighterRecordsSig) return;
+  if (sig === _fighterRecordsSig) { if (alarmChanged && allFighters.length && currentView === 'bestpicks') renderFighters(); return; }
   _fighterRecordsSig = sig;
   if (allFighters.length) renderFighters();
 }
