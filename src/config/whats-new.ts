@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '726', date: '2026-11-07', title: 'Best Picks rows line up in COMPACT',
+    text: 'With ▤ COMPACT on, every row in Best Overs and Best Unders is now the same height (64px), on both sides. The #1 and #2 rows and the HIGH and MED rows had their own padding, so their names, chips and line boxes sat 2-4px off, and a chip row that wrapped made its row taller. Now the name, the chip row, the line box and WIN/EV each start at the same spot on every row; the chips sit in a two-line box ending on the name\'s line (a longer chip row scrolls inside it, nothing is dropped). Looks only: no lean, rank, line or confidence changes.',
+    where: 'AI Best Picks (laptop, ▤ COMPACT on)',
+  },
+  {
     id: '725', date: '2026-11-07', title: 'theScore Bet in Add bet',
     text: 'Add bet\'s book list now has theScore Bet, so parlays and singles placed there save to your ledgers like any other book (shown as TSB in the fight night tracker).',
     where: '⋯ More › ＋ Add bet',
