@@ -41,10 +41,19 @@
     return as === 'buf' ? r.arrayBuffer() : r.json();
   };
 
-  async function download(m) {
+  // 728: the saved copy is the gzipped download (~1.5 MB), not the parsed
+  // snapshot. Saving the parsed object cost a second full copy of it in memory
+  // (structured clone), and checkSaved held the old and the new snapshot at the
+  // same time. On fight night, with a fresh sync every visit, that ran iPhone
+  // Safari out of memory before the save finished, so every reload hit the same
+  // old copy and crashed again ("A problem repeatedly occurred").
+  async function downloadGz(m) {
     const bufs = [];
     for (let i = 0; i < m.parts; i++) bufs.push(await api(`/api/part?id=${m.id}&i=${i}`, 'buf'));
-    const stream = new Blob(bufs).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Blob(bufs).arrayBuffer();
+  }
+  async function parseGz(gz) {
+    const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
     return JSON.parse(await new Response(stream).text());
   }
 
@@ -70,21 +79,38 @@
   async function load() {
     let skipSaved = false;
     try { skipSaved = sessionStorage.getItem(SKIP_SAVED) === '1'; sessionStorage.removeItem(SKIP_SAVED); } catch { /* private mode */ }
-    const cached = skipSaved ? null : await cacheGet();
+    let cached = skipSaved ? null : await cacheGet();
+    if (cached && cached.manifest && cached.gz) {
+      let payload = null;
+      try { payload = await parseGz(cached.gz); } catch { payload = null; }
+      if (payload) {
+        manifest = cached.manifest;
+        cached = null;
+        fill(payload);
+        checking = true;
+        return;
+      }
+    }
     if (cached && cached.manifest && cached.payload) {
+      // A copy saved before 728 holds the parsed snapshot: draw it once, and
+      // checkSaved swaps it for the gzipped form (old copy is never re-cloned).
       manifest = cached.manifest;
       fill(cached.payload);
+      cached = null;
+      legacySaved = true;
       checking = true;
       return;
     }
+    cached = null;
     const m = await api('/api/manifest');
     manifest = m;
     pill('Downloading your data…');
-    const payload = await download(m);
-    fill(payload);
-    void cachePut({ manifest: m, payload });
+    const gz = await downloadGz(m);
+    void cachePut({ manifest: m, gz });
+    fill(await parseGz(gz));
   }
   let checking = false;
+  let legacySaved = false; // 728: the saved copy is a pre-728 parsed snapshot
   async function checkSaved() {
     let m = null;
     try { m = await api('/api/manifest'); } catch (e) {
@@ -92,11 +118,13 @@
       pill(`Offline · showing ${ago(manifest.exportedAt)}`, () => location.reload());
       return;
     }
-    if (m.id === manifest.id) return;
+    if (m.id === manifest.id && !legacySaved) return;
     pill('↻ Getting newer data…');
-    let payload = null;
-    try { payload = await download(m); } catch { pill('New data synced · tap to load', () => location.reload()); return; }
-    const saved = await cachePut({ manifest: m, payload });
+    let gz = null;
+    try { gz = await downloadGz(m); } catch { pill('New data synced · tap to load', () => location.reload()); return; }
+    // Only the small gzipped copy is saved; it is parsed on the next load.
+    const saved = await cachePut({ manifest: m, gz });
+    if (m.id === manifest.id) { if (saved == null) { try { sessionStorage.setItem(SKIP_SAVED, '1'); } catch { /* private mode */ } } pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow); return; }
     if (saved == null) { try { sessionStorage.setItem(SKIP_SAVED, '1'); } catch { /* private mode */ } }
     if (!touched) location.reload();
     else pill('↻ Fresh data · tap to load', () => location.reload());
