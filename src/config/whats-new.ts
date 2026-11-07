@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '727b', date: '2026-11-07', title: 'BetMGM in Add bet',
+    text: 'Add bet\'s book list now has BetMGM (MGM in the fight night tracker).',
+    where: '⋯ More › ＋ Add bet',
+    open: '#addBetBtn',
+  },
+  {
     id: '727', date: '2026-11-07', title: 'Point deducted bets (and Caesars) in Add bet',
     text: 'Add bet\'s Fight result list now has POINT DEDUCTED: a Yes/No bet on the referee taking a point from either fighter during the fight. Like GOES THE DISTANCE, it picks the fight, not a fighter. The settled data doesn\'t record deductions, so it stays ○ GRADE after the card and you tap it ✓ or ✗ in the Placed or Parlay Ledger. Caesars is in the book list too (CZR in the fight night tracker).',
     where: '⋯ More › ＋ Add bet',
