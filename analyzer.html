@@ -767,6 +767,15 @@ body {
   cursor: help; white-space: nowrap;
   color: var(--text-muted); background: color-mix(in srgb, var(--blue) 6%, transparent); border: 1px dashed color-mix(in srgb, var(--blue) 40%, transparent);
 }
+/* 714 — weak over: an FP/SS/TD over with a big-dog, line-over-last-5 or KO-win-last mark. Muted chrome blue, solid edge. */
+.bp-weakover {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 6px; border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 0.04em;
+  cursor: help; white-space: nowrap;
+  color: var(--blue); background: color-mix(in srgb, var(--blue) 9%, transparent); border: 1px solid color-mix(in srgb, var(--blue) 45%, transparent);
+}
+.hr-weak { font-size: 9.5px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ls-hl { font-style: normal; color: var(--gold); font-size: 8px; margin-left: 2px; text-shadow: 0 0 5px color-mix(in srgb, var(--gold) 60%, transparent); cursor: help; }
 /* 560 — history read: glass row with a lit top edge, a segmented-style track from the
    stat's base over rate to where this fighter's signals land, and slim signal tags.
@@ -43726,6 +43735,7 @@ body.bp-compact .best-pick-name > :is(.bp-top-pick, .bp-badge-extra, .bp-badge-m
 .best-picks-grid .best-pick-meta > .bp-timing                      { order: 4; }
 .best-picks-grid .best-pick-meta > .bp-highline                    { order: 4; }
 .best-picks-grid .best-pick-meta > .bp-thinover                    { order: 4; }
+.best-picks-grid .best-pick-meta > .bp-weakover                    { order: 4; }
 .best-picks-grid .best-pick-meta > .bp-price                       { order: 5; }
 .best-picks-grid .best-pick-meta > .bp-age                         { order: 6; }
 .best-picks-grid .best-pick-meta > .bp-you                         { order: 7; }
@@ -48812,7 +48822,7 @@ html::before {
 @media (max-width: 1599px) {
   .best-picks-grid .best-pick-row .best-pick-meta { column-gap: 2px; }
   .best-picks-grid .best-pick-row .best-pick-meta > :is(.best-pick-type, .best-pick-platform) { padding-left: 5px !important; padding-right: 5px !important; }
-  .best-picks-grid .best-pick-row .best-pick-meta > :is(.bp-edge, .bp-edge-suspect, .bp-thin, .bp-onlybook, .bp-placed, .bp-vintage, .bp-timing, .bp-highline, .bp-thinover, .bp-price, .bp-age, .bp-you) { padding-left: 3px; padding-right: 3px; }
+  .best-picks-grid .best-pick-row .best-pick-meta > :is(.bp-edge, .bp-edge-suspect, .bp-thin, .bp-onlybook, .bp-placed, .bp-vintage, .bp-timing, .bp-highline, .bp-thinover, .bp-weakover, .bp-price, .bp-age, .bp-you) { padding-left: 3px; padding-right: 3px; }
   .best-picks-grid .best-pick-row .best-pick-meta > .best-pick-type     { min-width: calc((var(--bpt-ch, 0) + 2) * (1ch + 0.08em) + 12px); }
   .best-picks-grid .best-pick-row .best-pick-meta > .best-pick-platform { min-width: calc(var(--bpp-ch, 0) * (1ch + 0.04em) + 12px); }
 }

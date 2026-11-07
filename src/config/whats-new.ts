@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '714', date: '2026-11-07', title: '⚠ WEAK OVER tag',
+    text: 'An FP, SS or TD over now wears ⚠ WEAK OVER when the fighter is a big underdog (35% or less to win), the line sits 10%+ above his last-5 average, or he won his last fight by KO. Overs like that hit 36% on your real 2026 lines against 46% without, 38% vs 45% on past fights since 2017 (every era), and 41% vs 59% on the board\'s own overs. Hover it to see which mark applies. The lean keeps its side, confidence and rank; the Chip Scorecard grades the tag after each card. R1 SS is left out (it didn\'t hold there).',
+    where: 'Best Picks rows, and the HISTORY READ box on each fight panel',
+  },
+  {
     id: '713', date: '2026-11-07', title: 'Correlation Atlas in the Parlay Lab',
     text: 'When your slip has two legs from the same fight, a 📚 HISTORY line now shows how often that pair both hit in the 150 past UFC fights most like this one (similar odds, weight class, rounds, height and reach gaps, and both fighters\' pace, damage taken, wrestling, control, finishing and fight length), blended with every fight with that kind of favourite, at lines the Time Machine rebuilt from real posted lines. Green means the legs move together, red means they work against each other. Example: both fighters\' SS unders hit together about 39-42% of the time in history and 48% on your 2026 lines, well above the 33% a 3x 2-pick needs; one fighter\'s SS over with the other\'s SS under hit only about 15-19%. It changes no price on the slip.',
     where: 'Parlay Lab › YOUR PARLAY (2+ legs from one fight)',

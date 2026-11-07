@@ -13851,11 +13851,15 @@ function historyReadHtml(f: AnalyzerFighter, stat: HistoryReadStat, lean: LeanRe
   const statLbl = EFFECTIVE_LEAN_STAT_LABEL[stat] || stat.toUpperCase();
   const chips = steps.map(s => `<span class="hr-chip ${w[s.k] > 0 ? 'up' : 'down'}" title="${HISTORY_READ_LABEL[s.k]}: ${statLbl} lines with this went ${w[s.k] > 0 ? 'over' : 'under'} more often since March">${HISTORY_READ_LABEL[s.k]} <b>${s.d > 0 ? '+' : ''}${s.d}</b></span>`).join('');
   const lo = Math.min(p0, pEnd), hi = Math.max(p0, pEnd);
+  // 714: name a weak over on the fight panel too (the lean keeps its side).
+  const weakWhy = dir === 'over' ? weakOverReasons(f, stat, line, null) : [];
+  const weakOverPanel = weakWhy.length ? `<div class="hr-weak" title="Overs with any of these hit 36% on real 2026 lines against 46% without, 38% vs 45% on past fights since 2017. The lean keeps its side."><span class="bp-weakover">⚠ WEAK OVER</span> ${weakWhy.join(' · ')}</div>` : '';
   const tip = `History read: ${statLbl} posted lines with none of these signals went over ${p0}% since March. Each signal that applies to this fighter moves that by what it was worth on settled lines, ending at ${pEnd}%. It tied the model when tested as a pick on its own, so read it as a check on the lean, not a pick.`;
   return `<div class="hr-read ${tag.cls}" title="${tip}">
       <div class="hr-head"><span class="hr-k">HISTORY READ</span><span class="hr-v">lines like this went over <b>${pEnd}%</b></span><span class="hr-tag">${tag.txt}</span></div>
       <div class="hr-track"><span class="hr-mid"></span><i class="hr-fill ${pEnd >= p0 ? 'up' : 'down'}" style="left:${lo}%;width:${hi - lo}%"></i><i class="hr-base" style="left:${p0}%" title="No signals: ${p0}% over"></i><i class="hr-end" style="left:${pEnd}%"></i></div>
       ${chips ? `<div class="hr-chips"><span class="hr-from" title="${statLbl} lines with none of these signals went over ${p0}%">no signals ${p0}%</span>${chips}</div>` : ''}
+      ${weakOverPanel}
     </div>`;
 }
 
@@ -16256,7 +16260,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${apexPickChipHtml(f, el._source || 'fp', String(el.lean || ''), line)}${thinOverChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}${scoutPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${apexPickChipHtml(f, el._source || 'fp', String(el.lean || ''), line)}${thinOverChip}${weakOverChipHtml(f, el, el._source, line, displayPlatform ?? getSourceActivePlatformKey(f, el._source))}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}${scoutPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -18683,6 +18687,43 @@ function eventCashBand(
     else unpriced++;
   }
   return { expect, lo: q(0.10), hi: q(0.90), ev: priced ? ev : null, priced, unpriced };
+}
+
+// 714 · WEAK OVER. An FP / SS / TD over that has any of three marks: a big underdog
+// (35% or less to win, no-vig), a line 10%+ above his last-5 average, or a KO win
+// last time. Overs with one of these hit 36% on every real 2026 line (n1,367) against
+// 46% without (n786), 38% vs 45% on rebuilt lines in every era since 2017, and 41.5%
+// vs 59% on the board's own overs (6 cards, 73 legs). R1 SS didn't hold, so it's out.
+// A tag only: the lean keeps its side, confidence and rank.
+const WEAK_OVER_DOG = 0.35;
+const WEAK_OVER_STATS = new Set(['fp', 'ss', 'td']);
+function weakOverReasons(f: AnalyzerFighter, stat: LeanSource | string | null | undefined, line: number | null | undefined, platform?: string | null): string[] {
+  if (!stat || !WEAK_OVER_STATS.has(String(stat)) || line == null || !Number.isFinite(Number(line))) return [];
+  const out: string[] = [];
+  const p = shadowWinChance(f, opponentEntryOf(f));
+  if (p != null && p <= WEAK_OVER_DOG) out.push(`Big underdog (${Math.round(p * 100)}% to win)`);
+  const h = [...(f.db?.history || [])]
+    .filter(x => Number.isFinite(Date.parse(String(x.date || ''))))
+    .sort((a, b) => Date.parse(String(b.date)) - Date.parse(String(a.date)));
+  const l5 = h.slice(0, 5);
+  if (l5.length >= 2) {
+    const book = String(platform || getSourceActivePlatformKey(f, stat as LeanSource) || 'pick6');
+    const fpBook = book === 'prizepicks' ? 'prizepicks' : (book === 'underdog' || book === 'betr') ? book : 'pick6';
+    const v = (x: FightResult): number => stat === 'ss' ? Number(x.sigStr) || 0
+      : stat === 'td' ? Number(x.td) || 0
+      : calcFPForPlatform(fpBook as Parameters<typeof calcFPForPlatform>[0], x.sigStr, x.totStr, x.ctrlSecs, x.timeSecs, x.kd, x.td, x.rev, x.sub, x.result === 'win', x.method, x.round);
+    const avg = l5.reduce((a, x) => a + v(x), 0) / l5.length;
+    if (Number(line) > avg * 1.1) out.push(`Line ${avg > 0 ? `${Math.round((Number(line) / avg - 1) * 100)}% ` : ''}above his last-${l5.length} average (${avg.toFixed(stat === 'td' ? 1 : 0)})`);
+  }
+  const last = h[0];
+  if (last && last.result === 'win' && /ko/i.test(String(last.method || ''))) out.push('KO win last time');
+  return out;
+}
+function weakOverChipHtml(f: AnalyzerFighter, lean: LeanResult | null | undefined, stat: LeanSource | string | null | undefined, line: number | null | undefined, platform?: string | null): string {
+  if (!lean || lean.lean !== 'over') return '';
+  const why = weakOverReasons(f, stat, line, platform);
+  if (!why.length) return '';
+  return `<span class="bp-weakover" title="Weak over: ${why.join('; ')}. Overs with any of these hit 36% on real 2026 lines against 46% without, 38% vs 45% on past fights since 2017, and 41% vs 59% on the board's own overs. The lean keeps its side.">⚠ WEAK OVER</span>`;
 }
 
 // 627 · THIN OVER. FP, SS and TD overs below 62 confidence that no shipped rule
