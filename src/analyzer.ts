@@ -54,6 +54,7 @@ import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services
 import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
+import { loadTmLines, tmFeatures, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
 import { versionLeague, type VlRow } from './services/version-league.js';
@@ -22880,6 +22881,9 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     bolTotalsByPair = Object.values((bol?.['fight_total_rounds_bol_v1'] as { fights?: Record<string, any> } | undefined)?.fights || {});
   } catch { bolTotalsByPair = []; }
 
+  // 719: the Time Machine line model (lazy-loaded; the predictor runs without it if it fails).
+  const tmReady = await loadTmLines().catch(() => false);
+  const tmCardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
   const headliner = findHeadlinerPair();
   for (const pair of upcomingCardPairs) {
     const isMainEvent = headliner != null && headliner.f1 === pair.f1 && headliner.f2 === pair.f2;
@@ -22937,6 +22941,24 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     const ml2 = resolveMoneylineFromMap(pair.f2);
     p1 = PropLinePredictorService.applyMoneylineShade(p1, ml1, ml2, f1DB?.history?.length ?? 0);
     p2 = PropLinePredictorService.applyMoneylineShade(p2, ml2, ml1, f2DB?.history?.length ?? 0);
+    // 719 · blend each line 50/50 with the Time Machine model, after the price shade and
+    // before the market anchor and the book calibration (which then de-bias the blend).
+    // SS / R1 SS / TD go in after the strike shape below; FP here. Fighters with no UFC
+    // fight keep the predictor's number (the debut split handles them).
+    const tmIw = (ml: number): number => PropLinePredictorService.impliedWinProb(ml);
+    const tmPw = (ml: number | null, oppMl: number | null): number | null =>
+      ml == null ? null : oppMl != null ? tmIw(ml) / (tmIw(ml) + tmIw(oppMl)) : tmIw(ml);
+    const tmF1 = tmReady ? tmFeatures(f1DB?.history, f2DB?.history, tmCardMs, rounds, tmPw(ml1, ml2)) : null;
+    const tmF2 = tmReady ? tmFeatures(f2DB?.history, f1DB?.history, tmCardMs, rounds, tmPw(ml2, ml1)) : null;
+    const tmBlend = (sp: StatPrediction | undefined, stat: TmStat, feats: Record<string, number> | null): StatPrediction | undefined => {
+      if (!sp || !feats || !Number.isFinite(sp.line)) return sp;
+      const tm = tmLine(stat, feats);
+      if (tm == null) return sp;
+      const line = sp.line * (1 - TM_BLEND) + tm * TM_BLEND;
+      return { ...sp, line, reasons: [...(sp.reasons || []), `Time Machine line model ${tm.toFixed(stat === 'TD' ? 2 : 1)}, blended ${Math.round(TM_BLEND * 100)}%: ${sp.line.toFixed(stat === 'TD' ? 2 : 1)} → ${line.toFixed(stat === 'TD' ? 2 : 1)}`] };
+    };
+    p1.fantasy = tmBlend(p1.fantasy, 'FP', tmF1) ?? p1.fantasy;
+    p2.fantasy = tmBlend(p2.fantasy, 'FP', tmF2) ?? p2.fantasy;
     // MODEL v31: pull the fantasy number toward the fair line before it is stored.
     // Done HERE rather than inside the predictor because this is where the posted
     // lines live, and done BEFORE the save so that Best Picks, EV and the parlay
@@ -22964,7 +22986,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     // below the posted line, and the two rows with the strongest historical OVER case
     // (Hooker 67%, Peek 100%) were pushed to the UNDER side.
     const anchorShift = (stat: string): number => (bookCal?.global?.[stat] ?? 0);
-    for (const [p, name, ml, oppMl] of [[p1, pair.f1, ml1, ml2], [p2, pair.f2, ml2, ml1]] as Array<[PropPrediction, string, number | null, number | null]>) {
+    for (const [p, name, ml, oppMl, tmF] of [[p1, pair.f1, ml1, ml2, tmF1], [p2, pair.f2, ml2, ml1, tmF2]] as Array<[PropPrediction, string, number | null, number | null, Record<string, number> | null]>) {
       const entry = allFighters.find(x => namesMatch(normalizeName(x.name) || '', normalizeName(name) || ''));
       p.ss = PropLinePredictorService.applyBookPrior(p.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS');
       p.td = PropLinePredictorService.applyBookPrior(p.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
@@ -22974,6 +22996,9 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
       p.ss = shaped.ss;
       p.ss_r1 = shaped.ss_r1;
       p.td = shaped.td;   // MODEL v71: TD gets the 5-round scale too
+      p.ss = tmBlend(p.ss, 'SS', tmF) ?? p.ss;   // 719
+      p.td = tmBlend(p.td, 'TD', tmF) ?? p.td;
+      if (p.ss_r1) p.ss_r1 = tmBlend(p.ss_r1, 'R1 SS', tmF);
       p.ss = PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6);
       p.td = PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5);
       if (p.ss_r1) p.ss_r1 = PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3);
