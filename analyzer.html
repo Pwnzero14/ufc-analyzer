@@ -54452,6 +54452,34 @@ html:not(.is-phone-web) :is(.pe-table, .sd-table, .fpx-table, .fpx-rc-body) { co
 .chs-row.r-watch .chs-read { color: var(--gold); box-shadow: inset 0 0 0 1px rgba(248,198,74,.35); }
 .chs-row.r-noise .chs-read { color: var(--text3); text-decoration: line-through; }
 .chs-row.r-thin { opacity: .62; }
+
+/* ═══ GLOW-UP 704 · BASE RATE BENCHMARK ════════════════════════════════════════
+   Archive › Scoreboards: the model against always-under (SIDE) and its unders
+   against every posted line (PICK), by stat and by card. Scrolls sideways inside
+   the section on a narrow screen. */
+.bb-wrap { margin: 0 2px; overflow-x: auto; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.bb-table { min-width: 900px; }
+.bb-ctable { min-width: 640px; }
+.bb-row, .bb-crow {
+  display: grid; gap: 10px; align-items: center; padding: 7px 12px;
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text2, #c9d3e6);
+  border-bottom: 1px solid rgba(255,255,255,.05); font-variant-numeric: tabular-nums;
+}
+.bb-row { grid-template-columns: 62px repeat(2, minmax(78px, 1fr)) minmax(76px, .9fr) repeat(3, minmax(78px, 1fr)) minmax(76px, .9fr) minmax(84px, 1fr) 46px; }
+.bb-crow { grid-template-columns: 64px repeat(2, minmax(78px, 1fr)) 52px repeat(2, minmax(78px, 1fr)) 52px; }
+.bb-row:last-child, .bb-crow:last-child { border-bottom: none; }
+.bb-hd { font-size: 8px; letter-spacing: .14em; color: var(--text3); padding-top: 8px; padding-bottom: 8px; background: rgba(255,255,255,.02); }
+.bb-row small, .bb-crow small { color: var(--text3); font-size: 9px; margin-left: 4px; }
+.bb-stat { color: var(--text1); font-weight: 800; letter-spacing: .06em; }
+.bb-all { background: rgba(248,198,74,.04); box-shadow: inset 0 1px 0 rgba(248,198,74,.25); }
+.bb-all .bb-stat { color: var(--gold); }
+.bb-edge { display: flex; align-items: baseline; gap: 5px; font-weight: 800; color: var(--text1); }
+.bb-edge i { font-style: normal; font-size: 8px; letter-spacing: .1em; color: var(--text3); font-weight: 700; }
+.bb-edge.pos { color: var(--green); } .bb-edge.neg { color: var(--red); }
+.bb-edge.r-ahead i { color: var(--green); } .bb-edge.r-behind i { color: var(--red); }
+.bb-edge.r-thin { opacity: .6; }
+.bb-crow .pos { color: var(--green); } .bb-crow .neg { color: var(--red); }
+.bb-sub { margin: 12px 4px 6px; font: 700 8px/1 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--text3); }
 </style>
 </head>
 <body>

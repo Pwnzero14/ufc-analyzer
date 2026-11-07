@@ -53,6 +53,7 @@ import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from '
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
 import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
+import { BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchScore, medianLine, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
 import { versionLeague, type VlRow } from './services/version-league.js';
 import { paceFadeIndex, PACE_FADE_CUT, PACE_FADE_FIGHTS } from './services/pace-fade.js';
@@ -20842,7 +20843,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
-  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
+  'base-bench': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
   'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -20856,7 +20857,7 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
   'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'why-tags': 'Why', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions', 'apex-unders': 'Apex Unders', 'chip-score': 'Chips',
+  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions', 'apex-unders': 'Apex Unders', 'chip-score': 'Chips', 'base-bench': 'Base Rate',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
   'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -20872,7 +20873,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
+  ['base-bench', 'Base Rate Benchmark', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -24956,6 +24957,114 @@ function chipScorecardHtml(
   };
 }
 
+/** 704 — the Base Rate Benchmark (Archive › Scoreboards, services/base-bench.ts): the
+ *  model's leans (the newest read per fighter and stat before each card, at its own
+ *  line) against always taking the under on the same legs, and its under leans against
+ *  every posted line's under on the same cards. FT counts once a fight. Display only. */
+function baseBenchHtml(
+  snapshots: Array<Record<string, any>>,
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+): { html: string; summary: string; n: number } {
+  const norm = (n: unknown): string => normalizeName(String(n || ''))?.toLowerCase() || '';
+  const { resultFor, cardDate } = makeLegGrader(rowsForEvent);
+  const isStat = (x: string): x is BenchStat => (BENCH_STATS as readonly string[]).includes(x);
+  const legs: BenchLeg[] = [];
+  const dates = new Map<string, string>();
+  const byEvent = new Map<string, Array<Record<string, any>>>();
+  for (const sn of snapshots) {
+    const ek = keyOf(String(sn?.event || ''));
+    if (ek) (byEvent.get(ek) || byEvent.set(ek, []).get(ek)!).push(sn);
+  }
+  for (const [ek, snaps] of byEvent) {
+    snaps.sort((a, b) => String(b?.capturedAt || '').localeCompare(String(a?.capturedAt || '')));
+    const seen = new Set<string>();
+    for (const sn of snaps) {
+      for (const p of (sn?.picks ?? []) as Array<Record<string, any>>) {
+        const fighter = norm(p?.fighter);
+        if (!fighter || !p?.leans || typeof p.leans !== 'object') continue;
+        const opp = norm(p?.opponent);
+        for (const [stat, l] of Object.entries(p.leans as Record<string, Record<string, any>>)) {
+          if (!isStat(stat)) continue;
+          const k = stat === 'ft' && opp ? `ft|${[fighter, opp].sort().join('|')}` : `${fighter}|${stat}`;
+          if (seen.has(k)) continue;
+          const line = finiteLineOrNaN(l?.line);
+          if (!Number.isFinite(line)) continue;
+          const res = resultFor(ek, fighter, stat, String(l?.platform || '').toLowerCase());
+          if (res == null) continue;
+          seen.add(k); // the newest graded read decides
+          if (res === line) continue;
+          const lean = l?.lean === 'over' || l?.lean === 'under' ? l.lean : 'none';
+          legs.push({ ek, stat, lean, line, res });
+        }
+      }
+    }
+    if (seen.size) dates.set(ek, cardDate(ek, String(snaps[0]?.capturedAt || '')));
+  }
+  // Every posted line on the same cards: the median across books, one per fighter and
+  // stat (FT once a fight), FP on the standard scoring (PrizePicks scores its own).
+  const TYPES: Record<BenchStat, string[]> = { fp: ['Fantasy'], ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ctrl: ['ctrl', 'Control'], ft: ['FightTime'] };
+  const nowTs = Date.now();
+  const lines: BenchLine[] = [];
+  for (const ek of dates.keys()) {
+    const rows = rowsForEvent(ek).filter(r => !r.dismissed && !(Date.parse(r.date) > nowTs));
+    for (const stat of BENCH_STATS) {
+      const groups = new Map<string, PropArchiveRecord[]>();
+      for (const r of rows) {
+        if (!TYPES[stat].includes(String(r.propType))) continue;
+        const f = norm(r.fighter);
+        if (!f) continue;
+        const k = stat === 'ft' && r.opponent ? [f, norm(r.opponent)].sort().join('|') : f;
+        (groups.get(k) || groups.set(k, []).get(k)!).push(r);
+      }
+      for (const g of groups.values()) {
+        const line = medianLine(g.map(r => Number(r.line)));
+        let res: number | null = null;
+        for (const t of TYPES[stat]) {
+          const m = g.find(r => String(r.propType) === t && Number.isFinite(Number(r.result)));
+          if (m) { const v = Number(m.result); res = (t === 'FightTime' || t === 'Control') && v > 25 ? v / 60 : v; break; }
+        }
+        if (!Number.isFinite(line) || res == null || res === line) continue;
+        lines.push({ ek, stat, line, res });
+      }
+    }
+  }
+  const leaned = legs.filter(l => l.lean !== 'none');
+  if (!leaned.length) return { html: '<div class="dke-empty">Graded once a card settles: the model\'s leans against taking the under on the same legs, and its under leans against every posted line.</div>', summary: 'nothing graded yet', n: 0 };
+  const { rows, byCard } = benchScore(legs, lines);
+  const all = rows[rows.length - 1];
+  const frac = (r: { h: number; n: number }): string => (r.n ? `${r.h}/${r.n}` : '—');
+  const pc = (r: { h: number; n: number }): string => (r.n ? `${Math.round(r.h / r.n * 100)}%` : '—');
+  const sgn = (v: number | null): string => (v == null ? '—' : `${v > 0 ? '+' : ''}${v}`);
+  const summary = `model ${pc(all.model)} · always-under ${pc(all.under)} on the same legs (${sgn(all.side)}) · its unders ${pc(all.unders)} vs every line ${pc(all.base)} (${sgn(all.pick)})`;
+  const cols: Array<[string, string, string]> = [
+    ['MODEL', frac(all.model), `${pc(all.model)} · ${all.cards} card${all.cards === 1 ? '' : 's'}`],
+    ['ALWAYS UNDER', frac(all.under), `${pc(all.under)} · the same legs`],
+    ['SIDE EDGE', sgn(all.side), 'pts · only its overs can make this'],
+    ['ITS UNDERS', frac(all.unders), pc(all.unders)],
+    ['EVERY LINE UNDER', frac(all.base), `${pc(all.base)} · every posted line`],
+    ['PICK EDGE', sgn(all.pick), 'pts · does it choose better unders?'],
+  ];
+  const head = cols.map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
+  const cell = (r: { h: number; n: number }): string => (r.n ? `${r.h}/${r.n} <small>${pc(r)}</small>` : '—');
+  const edge = (v: number | null, read: BenchRead): string => `<span class="bb-edge r-${read.toLowerCase()}${v == null ? '' : v > 0 ? ' pos' : v < 0 ? ' neg' : ''}" title="${read === 'THIN' ? `Under ${BENCH_MIN} legs` : read === 'LEVEL' ? 'Not clear yet' : read === 'AHEAD' ? 'Ahead, one-sided z ' + BENCH_Z : 'Behind, one-sided z ' + BENCH_Z}">${sgn(v)}<i>${read}</i></span>`;
+  const statRows = rows.map(r => `<div class="bb-row${r.stat === 'all' ? ' bb-all' : ''}"><span class="bb-stat">${BENCH_LABEL[r.stat]}</span><span>${cell(r.model)}</span><span>${cell(r.under)}</span>${edge(r.side, r.sideRead)}<span>${cell(r.overs)}</span><span>${cell(r.unders)}</span><span>${cell(r.base)}</span>${edge(r.pick, r.pickRead)}<span>${cell(r.none)}</span><span>${r.cards}</span></div>`).join('');
+  const day = (d: string): string => { const t = Date.parse(d + 'T12:00:00Z'); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : d; };
+  const cardRows = [...byCard.entries()].sort((a, b) => (dates.get(b[0]) || '').localeCompare(dates.get(a[0]) || '')).slice(0, 10).map(([ek, c]) => {
+    const side = c.model.n ? Math.round((c.model.h - c.under.h) / c.model.n * 100) : null;
+    const pick = c.unders.n && c.base.n ? Math.round((c.unders.h / c.unders.n - c.base.h / c.base.n) * 100) : null;
+    return `<div class="bb-crow"><span title="${ek.replace(/"/g, '&quot;')}">${day(dates.get(ek) || '')}</span><span>${cell(c.model)}</span><span>${cell(c.under)}</span><span class="${side == null ? '' : side > 0 ? 'pos' : side < 0 ? 'neg' : ''}">${sgn(side)}</span><span>${cell(c.unders)}</span><span>${cell(c.base)}</span><span class="${pick == null ? '' : pick > 0 ? 'pos' : pick < 0 ? 'neg' : ''}">${sgn(pick)}</span></div>`;
+  }).join('');
+  return {
+    summary, n: leaned.length,
+    html: `<div class="ssc-head">${head}</div>
+      <div class="bb-wrap"><div class="bb-table"><div class="bb-row bb-hd"><span>STAT</span><span>MODEL</span><span>ALWAYS UNDER</span><span>SIDE EDGE</span><span>ITS OVERS</span><span>ITS UNDERS</span><span>EVERY LINE UNDER</span><span>PICK EDGE</span><span>NO LEAN · UNDER</span><span>CARDS</span></div>${statRows}</div></div>
+      <div class="bb-sub">By card, newest first</div>
+      <div class="bb-wrap"><div class="bb-ctable"><div class="bb-crow bb-hd"><span>CARD</span><span>MODEL</span><span>ALWAYS UNDER</span><span>SIDE</span><span>ITS UNDERS</span><span>EVERY LINE</span><span>PICK</span></div>${cardRows}</div></div>
+      <div class="bt-foot">The newest read per fighter and stat before each card, graded at its own line (FT once a fight). SIDE: the model and "always under" agree on every under lean, so the gap comes only from its overs, which have to hit more than half the time to beat the under they replaced. PICK: its under leans against every posted line's under on the same cards (the median line across books, FP on the standard scoring), so it asks whether the model chooses better unders than the pile. NO LEAN · UNDER is how the legs it passed on went. AHEAD or BEHIND needs ${BENCH_MIN}+ legs and a one-sided z of ${BENCH_Z}. Display only: nothing here moves a lean.</div>`,
+  };
+}
+
 // ── 695b · ≡ SIGNAL STACK ──────────────────────────────────────────────────────
 // How many of the analyzer's independent reads side with the board's lean on each
 // stat: the Challengers (every one, not only the ⚑ checks that disagree), the line
@@ -27577,6 +27686,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
   })();
   // GLOW-UP 552e — ideas tested live, next to the shipped rules.
+  // GLOW-UP 704 — the model against the base rate.
+  const benchBoard = (() => {
+    try { return baseBenchHtml(aiSnapshots, rowsForEvent, eventDedupeKey); } catch { return { html: '', summary: '', n: 0 }; }
+  })();
   // GLOW-UP 703 — every Best Picks chip, graded.
   const chipBoard = await (async () => {
     try {
@@ -30196,6 +30309,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       </button>
       <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
+    ${benchBoard.html ? cSec('base-bench', '', '', 'Base Rate Benchmark', `<span style="font-size:10px;color:var(--text-muted)">${benchBoard.summary}</span>`, benchBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}
