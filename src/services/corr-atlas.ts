@@ -46,3 +46,47 @@ export function atlasPair(a: AtlasLeg, b: AtlasLeg, pA: number | null, nameOrder
   return (band ? hit(`c|${band}|${role}|${legKey(f)}|${legKey(d)}`) : null)
     ?? hit(`c|any|any|${legKey(f)}|${legKey(d)}`) ?? hit(`c|any|any|${legKey(d)}|${legKey(f)}`);
 }
+
+// ── Matchup matching (his 11-07 ask): the 150 past fights closest to this one on the odds,
+// weight class, rounds, height and reach gaps, and both fighters' pace, damage taken,
+// wrestling, control, finishing and fight length. Their both-hit rate is blended with the
+// favourite-band rate (50 fights' weight). Held out on 721 fights from 2025-26 it scored
+// slightly better than the band rates alone (Brier 0.1745 vs 0.1753).
+type FightsMod = { default: { mu: number[]; sd: number[]; w: number[]; fights: Array<Array<number | string | null>> } };
+let _fights: FightsMod['default'] | null = null;
+let _loading: Promise<boolean> | null = null;
+export function atlasFightsReady(): boolean { return !!_fights; }
+export function loadAtlasFights(): Promise<boolean> {
+  if (_fights) return Promise.resolve(false);
+  if (!_loading) _loading = import('../data/atlas-fights.js').then((m: FightsMod) => { _fights = m.default; return true; }).catch(() => false);
+  return _loading;
+}
+export const ATLAS_K = 150;
+const ATLAS_SHRINK = 50;
+export interface AtlasMatch { n: number; both: number; k: number; band: number | null }
+/** \`vec\` is the fight in favourite-first order (see the data file); legs name the
+ *  favourite (fav: true) or the underdog. */
+export function atlasMatch(vec: Array<number | null>, a: { stat: AtlasStat; dir: 'over' | 'under'; fav: boolean }, b: { stat: AtlasStat; dir: 'over' | 'under'; fav: boolean }, bandBoth: number | null): AtlasMatch | null {
+  const D = _fights;
+  if (!D) return null;
+  const nf = D.mu.length;
+  const z = (v: number | null, i: number): number => (v == null || !Number.isFinite(v) || !(D.sd[i] > 0) ? 0 : (v - D.mu[i]) / D.sd[i]) * D.w[i];
+  const q = vec.map(z);
+  const pa = (a.fav ? 0 : 4) + ORDER.indexOf(a.stat), pb = (b.fav ? 0 : 4) + ORDER.indexOf(b.stat);
+  const ca = a.dir[0], cb = b.dir[0];
+  const near: Array<[number, number]> = [];
+  for (let i = 0; i < D.fights.length; i++) {
+    const r = D.fights[i];
+    const legs = String(r[nf]);
+    if (legs[pa] === '-' || legs[pb] === '-') continue;
+    let d = 0;
+    for (let j = 0; j < nf; j++) { const t = z(r[j] as number | null, j) - q[j]; d += t * t; }
+    near.push([d, legs[pa] === ca && legs[pb] === cb ? 1 : 0]);
+  }
+  if (near.length < ATLAS_K) return null;
+  near.sort((x, y) => x[0] - y[0]);
+  const top = near.slice(0, ATLAS_K);
+  const hits = top.reduce((s, x) => s + x[1], 0);
+  const both = bandBoth == null ? hits / ATLAS_K : (hits + bandBoth * ATLAS_SHRINK) / (ATLAS_K + ATLAS_SHRINK);
+  return { n: ATLAS_K, both, k: hits, band: bandBoth };
+}

@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '713', date: '2026-11-07', title: 'Correlation Atlas in the Parlay Lab',
-    text: 'When your slip has two legs from the same fight, a 📚 HISTORY line now shows how often that pair both hit across about 14,800 UFC fights since 2007 (at lines the Time Machine rebuilt from real posted lines), next to how often they would if unrelated, for fights with a similar favourite. Green means the legs move together, red means they work against each other. Example: both fighters\' SS unders hit together about 39-42% of the time in history and 48% on your 2026 lines, well above the 33% a 3x 2-pick needs; one fighter\'s SS over with the other\'s SS under hit only about 15-19%. It changes no price on the slip.',
+    text: 'When your slip has two legs from the same fight, a 📚 HISTORY line now shows how often that pair both hit in the 150 past UFC fights most like this one (similar odds, weight class, rounds, height and reach gaps, and both fighters\' pace, damage taken, wrestling, control, finishing and fight length), blended with every fight with that kind of favourite, at lines the Time Machine rebuilt from real posted lines. Green means the legs move together, red means they work against each other. Example: both fighters\' SS unders hit together about 39-42% of the time in history and 48% on your 2026 lines, well above the 33% a 3x 2-pick needs; one fighter\'s SS over with the other\'s SS under hit only about 15-19%. It changes no price on the slip.',
     where: 'Parlay Lab › YOUR PARLAY (2+ legs from one fight)',
   },
   {
