@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '704', date: '2026-11-06', title: 'Base Rate Benchmark: the model against always-under',
+    text: 'On pick\'em lines the under is the default winner, so a hit rate alone says little. Archive › Scoreboards › Base Rate Benchmark grades the model against two plain bars, per stat and per card. SIDE: its leans against taking the under on the same legs. The two agree on every under lean, so only its overs can make a gap, and an over has to hit more than half the time to earn it. PICK: its under leans against every posted line\'s under on the same cards, which asks whether it chooses better unders than the pile. There\'s also how the legs it passed on went. The per-stat reads in the snapshots start on Sep 26, so it begins with six cards: the model picks clearly better unders than the lines (TD and R1 SS most), and its overs are where it gives ground (FP overs about 40%). It changes no lean.',
+    where: 'Archive › Scoreboards › Base Rate Benchmark',
+  },
+  {
     id: '703', date: '2026-11-06', title: 'Chip Scorecard: does each Best Picks chip point the right way?',
     text: 'The Best Picks rows carry a lot of chips: ▲ HIGH LINE, 🏟 APEX, ⚠ PROJ SAYS, ⚠ NEEDS ROUNDS, THIN OVER, ⬇ corr, 🎙 and 🔎 marks, ★ TOP PICK and more, about 35 in all. Most were never graded on their own. From now on each board saves which chips its rows showed, up to the first bell, and once the card settles Archive › Scoreboards › Chip Scorecard grades every chip against the legs that didn\'t wear it on the same side and stats. Each chip says which way it should point (a warning should mark legs that hit less), and the read is KEEP when it does, BACKWARDS when it points the wrong way, SIGNAL for an info chip that turns out to tell something, NOISE after 40+ legs with no gap (a drop candidate), else WATCH or THIN. The bar is strict because so many chips are tested at once. Logging starts with Saturday\'s card, so the first grades land Sunday. It changes no lean, rank or chip.',
     where: 'Archive › Scoreboards › Chip Scorecard',

@@ -3148,3 +3148,5 @@ html.is-phone-web .ssc-head { display: grid; grid-template-columns: repeat(2, mi
 html.is-phone-web .ssc-head .ssc-col { min-width: 0; padding: 8px 10px; }
 html.is-phone-web .ssc-head .ssc-col b { font-size: 18px; }
 html.is-phone-web .ssc-head .ssc-col i { white-space: normal; line-height: 1.35; }
+/* 704: a tile with a meter keeps room under its note, so a two-line note doesn't run into the bar. */
+html.is-phone-web .ssc-head .ssc-col:has(.ssc-meter) { padding-bottom: 18px; }
