@@ -427,6 +427,10 @@ export interface PropPrediction {
   /** GLOW-UP 564 — where DK should open SS / TD (services/line-forecast.ts), from
    *  the pre-line number before any market input. Absent before 564. */
   forecast?: { ss?: number | null; td?: number | null };
+  /** 720 — Time Machine line model projections for props the predictor has no number
+   *  for: Pick6 Control minutes and PrizePicks FP. Raw model output, no calibration. */
+  ctrl?: number | null;
+  ppFp?: number | null;
 }
 
 export interface PredictionEvent {

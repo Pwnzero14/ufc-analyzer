@@ -14,7 +14,7 @@
 import type { FightResult } from '../types/index.js';
 import { calcFPForPlatform, isFinish } from '../analyzer/fantasy-scoring.js';
 
-export type TmStat = 'SS' | 'R1 SS' | 'TD' | 'FP';
+export type TmStat = 'SS' | 'R1 SS' | 'TD' | 'FP' | 'FT' | 'CTRL' | 'PP FP';
 const WINDOWS: Array<['all' | 'l5' | 'l3', number | null]> = [['all', null], ['l5', 5], ['l3', 3]];
 const AGG = ['n', 'ss', 'sspm', 'abspm', 'tdp15', 'tdcp15', 'r1', 'mins', 'fin', 'ctrlpm', 'wins'] as const;
 export const TM_BASE_FEATURES: string[] = ['sched', 'nH', 'nO', 'h_days', 'o_days',
@@ -22,7 +22,12 @@ export const TM_BASE_FEATURES: string[] = ['sched', 'nH', 'nO', 'h_days', 'o_day
 export const TM_FP_FEATURES: string[] = [
   ...WINDOWS.flatMap(([w]) => [`fp_${w}_fps`, `fp_${w}_fpsn`]), ...WINDOWS.map(([w]) => `fp_${w}_finw`),
   'ofp_all_fps', 'ofp_l5_fps', 'ofp_all_finw'];
-export const tmFeatureNames = (stat: TmStat): string[] => stat === 'FP' ? [...TM_BASE_FEATURES, ...TM_FP_FEATURES] : TM_BASE_FEATURES;
+// 720: PrizePicks FP scoring (its own rulebook) for the PP FP model.
+export const TM_PP_FEATURES: string[] = [
+  ...WINDOWS.flatMap(([w]) => [`pp_${w}_fps`, `pp_${w}_fpsn`]), ...WINDOWS.map(([w]) => `fp_${w}_finw`),
+  'opp_all_fps', 'opp_l5_fps', 'ofp_all_finw'];
+export const tmFeatureNames = (stat: TmStat): string[] => stat === 'FP' ? [...TM_BASE_FEATURES, ...TM_FP_FEATURES]
+  : stat === 'PP FP' ? [...TM_BASE_FEATURES, ...TM_PP_FEATURES] : TM_BASE_FEATURES;
 
 const dayMs = (d: string | undefined): number => { const t = Date.parse(String(d || '')); return Number.isFinite(t) ? t : NaN; };
 const num = (v: unknown): number => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
@@ -49,11 +54,11 @@ function agg(H: FightResult[], into: Record<string, number>, p: string): void {
   into[`${p}_ctrlpm`] = H.reduce((a, x) => a + num(x.ctrlSecs), 0) / mins;
   into[`${p}_wins`] = H.filter(won).length / H.length;
 }
-const fp = (x: FightResult, w: boolean): number => calcFPForPlatform('pick6', x.sigStr, x.totStr, x.ctrlSecs, x.timeSecs, x.kd, x.td, x.rev, x.sub, w, x.method, x.round);
-function fpAgg(H: FightResult[], into: Record<string, number>, p: string, w: string, full: boolean): void {
+const fp = (x: FightResult, w: boolean, pp = false): number => calcFPForPlatform(pp ? 'prizepicks' : 'pick6', x.sigStr, x.totStr, x.ctrlSecs, x.timeSecs, x.kd, x.td, x.rev, x.sub, w, x.method, x.round);
+function fpAgg(H: FightResult[], into: Record<string, number>, p: string, w: string, full: boolean, pp = false): void {
   if (!H.length) return;
-  into[`${p}_${w}_fps`] = H.reduce((a, x) => a + fp(x, won(x)), 0) / H.length;
-  if (full) into[`${p}_${w}_fpsn`] = H.reduce((a, x) => a + fp(x, false), 0) / H.length;
+  into[`${p}_${w}_fps`] = H.reduce((a, x) => a + fp(x, won(x), pp), 0) / H.length;
+  if (full) into[`${p}_${w}_fpsn`] = H.reduce((a, x) => a + fp(x, false, pp), 0) / H.length;
   into[`${p}_${w}_finw`] = H.filter(x => won(x) && isFinish(x.method)).length / H.length;
 }
 /** Feature map for one fighter on a card. Missing values stay out (NaN in the vector). */
@@ -67,12 +72,17 @@ export function tmFeatures(me: FightResult[] | null | undefined, opp: FightResul
   }
   if (pWin != null && Number.isFinite(pWin)) { f.pwin = pWin; f.pfav = Math.abs(pWin - 0.5); }
   for (const [w, n] of WINDOWS) fpAgg(n ? H.slice(-n) : H, f, 'fp', w, true);
+  for (const [w, n] of WINDOWS) fpAgg(n ? H.slice(-n) : H, f, 'pp', w, true, true);
   if (O.length) {
     const oo: Record<string, number> = {};
     fpAgg(O, oo, 'x', 'all', false); fpAgg(O.slice(-5), oo, 'x', 'l5', false);
     if (oo.x_all_fps != null) f.ofp_all_fps = oo.x_all_fps;
     if (oo.x_l5_fps != null) f.ofp_l5_fps = oo.x_l5_fps;
     if (oo.x_all_finw != null) f.ofp_all_finw = oo.x_all_finw;
+    const op: Record<string, number> = {};
+    fpAgg(O, op, 'x', 'all', false, true); fpAgg(O.slice(-5), op, 'x', 'l5', false, true);
+    if (op.x_all_fps != null) f.opp_all_fps = op.x_all_fps;
+    if (op.x_l5_fps != null) f.opp_l5_fps = op.x_l5_fps;
   }
   return f;
 }

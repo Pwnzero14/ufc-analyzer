@@ -18551,17 +18551,19 @@ function statCellHtml(stat: string, statLabel: string, fighter: string, book: st
   const agree = side && side !== 'on' ? ((String(dir).toLowerCase() === 'over') === (side === 'above')) : null;
   const tip = `Model projection for ${prettyName(fighter)} ${statLabel}: ${shown}`
     + (side ? ` — ${side} the ${heldLine} you hold${agree === null ? '' : agree ? ', on your side of it' : ', against your side'}.` : '.')
-    + ' From the Prop Line Predictor for this card; the same number the Predictions panel shows. Only SS, TD, R1 SS and shared-scoring FP carry one.';
+    + ' From the Prop Line Predictor for this card; the same number the Predictions panel shows. Only SS, TD, R1 SS, FP, PrizePicks FP and Control carry one (the last two from the Time Machine line model).';
   return `<i class="bps-stat st-${stat} has-proj" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${shown}</small></i>`;
 }
 
 function projectionForLeg(fighter: string, stat: string, book: string | null | undefined): number | null {
   const st = String(stat || '').toLowerCase();
-  if (st === 'fp' && String(book || '').toLowerCase() === 'prizepicks') return null;
   const ev = currentPredictionEvent();
   if (!ev) return null;
   const pred = ev.predictions.find((p) => areSameFighter(p.fighter, fighter));
   if (!pred) return null;
+  // 720: PrizePicks FP and Control come from the Time Machine line model.
+  if (st === 'fp' && String(book || '').toLowerCase() === 'prizepicks') return typeof pred.ppFp === 'number' && Number.isFinite(pred.ppFp) ? pred.ppFp : null;
+  if (st === 'ctrl') return typeof pred.ctrl === 'number' && Number.isFinite(pred.ctrl) ? pred.ctrl : null;
   const sp = st === 'fp' ? pred.fantasy : st === 'ss' ? pred.ss : st === 'td' ? pred.td : st === 'ss_r1' ? pred.ss_r1 : undefined;
   const v = sp?.line;
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
@@ -22959,6 +22961,13 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     };
     p1.fantasy = tmBlend(p1.fantasy, 'FP', tmF1) ?? p1.fantasy;
     p2.fantasy = tmBlend(p2.fantasy, 'FP', tmF2) ?? p2.fantasy;
+    // 720 · projections for Pick6 Control (minutes) and PrizePicks FP, straight from the model.
+    for (const [p, F] of [[p1, tmF1], [p2, tmF2]] as Array<[PropPrediction, Record<string, number> | null]>) {
+      if (!F) continue;
+      const c = tmLine('CTRL', F), pp = tmLine('PP FP', F);
+      if (c != null) p.ctrl = Math.round(c * 100) / 100;
+      if (pp != null) p.ppFp = Math.round(pp * 10) / 10;
+    }
     // MODEL v31: pull the fantasy number toward the fair line before it is stored.
     // Done HERE rather than inside the predictor because this is where the posted
     // lines live, and done BEFORE the save so that Best Picks, EV and the parlay
@@ -25664,7 +25673,8 @@ function signalStack(f: AnalyzerFighter, calls: Array<{ title: string; d: Shadow
   const seen = new Set<string>();
   for (const c of calls) if (c.d.stat === stat && !seen.has(c.title)) { seen.add(c.title); add(`Challenger: ${c.title}`, c.d.side); }
   const leg = shadowLeanLeg(f, stat);
-  if (leg && stat !== 'ft') {
+  // 720: the new CTRL / PrizePicks FP projections are display only until they have a record.
+  if (leg && stat !== 'ft' && stat !== 'ctrl' && !(stat === 'fp' && String(leg.book || '').toLowerCase() === 'prizepicks')) {
     const pred = projectionForLeg(f.name, stat, leg.book);
     if (pred != null && leg.line > 0 && Math.abs(pred - leg.line) / leg.line >= STACK_PRED_GAP) add(`Line predictor ${pred.toFixed(1)} vs ${leg.line}`, pred > leg.line ? 'over' : 'under');
   }
