@@ -37,7 +37,6 @@ html.is-phone-web #debugToggleBtn,
 html.is-phone-web #manualEntryBtn,
 html.is-phone-web .qa-fix,
 html.is-phone-web #archiveRepairBtn,
-html.is-phone-web #predictorGenerateBtn,
 html.is-phone-web #predictorLearnBtn,
 html.is-phone-web #predictorDeleteBtn { display: none !important; }
 
@@ -3169,3 +3168,6 @@ html.is-phone-web .ssc-row > :nth-child(4) { grid-area: xtra; font-size: 10px; c
 html.is-phone-web .ssc-row > :nth-child(4):empty { display: none; }
 html.is-phone-web .ssc-row > :nth-child(5) { grid-area: res; align-self: center; }
 
+
+/* 721: ⚡ GENERATE ON LAPTOP and the laptop's last run under it. */
+html.is-phone-web .pred-gen-phone { flex-basis: 100%; margin-top: 6px; font-size: 11px; color: var(--text-dim, #9fb0c8); line-height: 1.35; }

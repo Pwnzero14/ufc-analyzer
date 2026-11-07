@@ -22758,6 +22758,7 @@ function predGenButtonLabel(): string {
 }
 
 function paintPredGenButtons(): void {
+  if (document.documentElement.classList.contains('is-phone-web')) return;   // 721: the phone's button asks the laptop
   const running = _predGenRun != null;
   document.querySelectorAll<HTMLButtonElement>('#predictorGenerateBtn').forEach(btn => {
     btn.disabled = running;
@@ -22769,6 +22770,50 @@ function paintPredGenButtons(): void {
 function setPredGenState(label: string, done = 0, total = 0): void {
   _predGenState = { label, done, total };
   paintPredGenButtons();
+}
+
+// 721 · GENERATE ON LAPTOP. The phone can't fetch UFCStats; its button asks the
+// laptop (outbox -> background -> this tab), and the run's progress goes to
+// phone_gen_pred_v1, which the next sync carries back to the phone.
+const PHONE_GEN_KEY = 'phone_gen_pred_v1';
+interface PhoneGenStatus { at: number; state: 'queued' | 'running' | 'done' | 'failed'; msg: string }
+let _phoneGenRun: Promise<void> | null = null;
+function runPredictionsForPhone(): Promise<void> {
+  if (document.documentElement.classList.contains('is-phone-web')) return Promise.resolve();
+  if (_phoneGenRun) return _phoneGenRun;
+  const put = (state: PhoneGenStatus['state'], msg: string): Promise<void> => storageSet({ [PHONE_GEN_KEY]: { at: Date.now(), state, msg } });
+  _phoneGenRun = (async () => {
+    await put('running', 'Waiting for the board to load on the laptop.');
+    await Promise.race([_firstDataLoad, new Promise<void>(r => setTimeout(r, 5 * 60_000))]);
+    const container = document.getElementById('cardContainer');
+    if (!container) { await put('failed', 'The analyzer board did not load on the laptop.'); return; }
+    if (!_predGenRun) { await put('running', 'Generating predictions on the laptop.'); startGeneratePredictions(container); }
+    const run = _predGenRun as Promise<void> | null;
+    if (run) await run;
+    const ev = currentPredictionEvent() ?? (await PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => [])).slice(-1)[0];
+    if (ev?.generatedAt && Date.now() - ev.generatedAt < 30 * 60_000) await put('done', `Done for ${ev.event}: ${ev.predictions.length} fighters.`);
+    else await put('failed', 'The run ended without new predictions. Open the analyzer on the laptop to see why.');
+  })().catch(async (e) => { await put('failed', `Stopped: ${e instanceof Error ? e.message : String(e)}`); })
+    .finally(() => { _phoneGenRun = null; });
+  return _phoneGenRun;
+}
+/** The phone's button: send the request and say what happened last time. */
+async function askLaptopPredictions(btn: HTMLButtonElement): Promise<void> {
+  btn.disabled = true;
+  const res = await runtimeSendMessage<{ queued?: boolean }>({ type: 'RUN_PREDICTIONS' });
+  btn.textContent = res?.queued ? '✓ SENT TO LAPTOP' : '✕ NOT SENT, TRY AGAIN';
+  showToast(res?.queued
+    ? '⚡ Sent. Your laptop starts Generate Predictions on its next sync (about 2 minutes) if Chrome is open there; the new lines reach the phone on the sync after it finishes (tap 📱 Sync now to hurry it).'
+    : 'Could not send it. Check your connection and try again.', 9000);
+  setTimeout(() => { btn.disabled = false; btn.textContent = PHONE_GEN_LABEL; }, 20_000);
+}
+const PHONE_GEN_LABEL = '⚡ GENERATE ON LAPTOP';
+async function phoneGenStatusLine(): Promise<string> {
+  const raw = await storageGet<Record<string, PhoneGenStatus | undefined>>([PHONE_GEN_KEY]).catch(() => ({} as Record<string, PhoneGenStatus | undefined>));
+  const s = raw[PHONE_GEN_KEY];
+  if (!s?.at) return '';
+  const when = new Date(s.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return `${s.state === 'done' ? '✓' : s.state === 'failed' ? '✕' : '⏳'} Laptop ${when}: ${s.msg}`;
 }
 
 function startGeneratePredictions(container: HTMLElement): void {
@@ -31910,10 +31955,22 @@ Save anyway?`)) return;
   // Predictor: Generate Predictions button
   // The run's state lives outside the panel (see startGeneratePredictions), so a
   // re-render mid-run redraws the button as busy instead of as a fresh one.
+  const onPhone = document.documentElement.classList.contains('is-phone-web');
   container.querySelectorAll<HTMLButtonElement>('#predictorGenerateBtn').forEach(btn => {
-    btn.addEventListener('click', () => startGeneratePredictions(container));
+    if (onPhone) {
+      // 721: on the phone the button asks the laptop to run it.
+      btn.textContent = PHONE_GEN_LABEL;
+      btn.addEventListener('click', () => void askLaptopPredictions(btn));
+      void phoneGenStatusLine().then((line) => {
+        if (!line || btn.parentElement?.querySelector('.pred-gen-phone')) return;
+        const s = document.createElement('div');
+        s.className = 'pred-gen-phone';
+        s.textContent = line;
+        btn.insertAdjacentElement('afterend', s);
+      });
+    } else btn.addEventListener('click', () => startGeneratePredictions(container));
   });
-  paintPredGenButtons();
+  if (!onPhone) paintPredGenButtons();
 
   // Predictor: Run Learning Cycle button
   container.querySelector<HTMLButtonElement>('#predictorLearnBtn')?.addEventListener('click', async (e) => {
@@ -43089,6 +43146,12 @@ function toWatchedStat(value: string | undefined): WatchedStatType {
 if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
   chrome.runtime.onMessage.addListener((msg: RuntimeAnalyzerMessage, _sender: unknown, sendResponse: (r?: unknown) => void) => {
     // 556f: the background hands the Card week autopilot to an open analyzer tab.
+    // 721: the phone asked the laptop to run Generate Predictions.
+    if (msg.type === 'GEN_PREDICTIONS') {
+      void runPredictionsForPhone();
+      sendResponse({ ok: true });
+      return;
+    }
     if (msg.type === 'CARD_WEEK_AUTO') {
       void runCardWeekAuto((msg as { by?: string }).by === 'phone' ? 'phone' : 'auto');
       sendResponse({ ok: true });
@@ -47569,6 +47632,10 @@ function bindCardWeekAuto(): void {
     showToast(on ? '🗓 Autopilot on: Card week runs by itself the morning after a card.' : '🗓 Autopilot off. Card week still runs when you press its button.');
   });
   const params = new URLSearchParams(location.search);
+  if (params.get('genpred') === 'phone') {
+    history.replaceState(null, '', location.pathname);
+    void runPredictionsForPhone();
+  }
   if (params.get('cardweek') === 'auto') {
     // Opened by the background to run it: drop the flag so a reload doesn't repeat it.
     history.replaceState(null, '', location.pathname);

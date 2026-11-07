@@ -6596,6 +6596,8 @@ initCloudSync();
 onPhoneMessage(async (msg) => {
   // 556f: ▶ RUN ON LAPTOP tapped in the phone's Card week window.
   if (msg.type === 'RUN_CARD_WEEK') { await cardWeekAutoCheck('phone'); return; }
+  // 721: ⚡ GENERATE ON LAPTOP tapped in the phone's Predictions panel.
+  if (msg.type === 'RUN_PREDICTIONS') { await runPredictionsForPhone(); return; }
   // 658: ⚡ GRADE NOW in the phone's Fight night window.
   if (msg.type === 'GRADE_LIVE') { await ensureLiveWatch('phone'); await liveReadThenGrade(true); return; }
   // 584: 📱 Sync now on the phone also reads waiting round spreads' scorecards
@@ -6660,6 +6662,21 @@ async function cardWeekAutoCheck(by: 'auto' | 'phone'): Promise<void> {
   }
   await chrome.tabs.create({ url: `${url}?cardweek=auto&by=${by}`, active: false });
   console.log(`[Card week] autopilot (${by}) opened an analyzer tab to run it`);
+}
+
+// 721: Generate Predictions asked for from the phone. It runs in the page, so it is
+// handed to an open analyzer tab, or one is opened in the background to run it. The
+// tab writes its progress to phone_gen_pred_v1, which syncs back to the phone.
+async function runPredictionsForPhone(): Promise<void> {
+  await chrome.storage.local.set({ phone_gen_pred_v1: { at: Date.now(), state: 'queued', msg: 'The laptop got the request and is opening the analyzer.' } });
+  const url = chrome.runtime.getURL('analyzer.html');
+  const tabs = (await chrome.tabs.query({})).filter(t => t.id != null && !t.discarded && !!t.url && t.url.startsWith(url));
+  for (const tab of tabs) {
+    try { await chrome.tabs.sendMessage(tab.id!, { type: 'GEN_PREDICTIONS' }); console.log('[Predictions] phone run handed to the open analyzer tab'); return; }
+    catch { /* not listening; try the next */ }
+  }
+  await chrome.tabs.create({ url: `${url}?genpred=phone`, active: false });
+  console.log('[Predictions] opened an analyzer tab to run the phone\'s Generate Predictions');
 }
 
 // Created once; re-creating it on every service-worker start would keep pushing
