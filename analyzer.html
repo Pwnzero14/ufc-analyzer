@@ -54655,6 +54655,54 @@ html.is-phone-web .pred-gen-phone[data-state="failed"] { color: var(--text2, #c9
 .proj-sc-cell.is-good { background: rgba(var(--g724-gold), .1); box-shadow: inset 0 0 0 1px rgba(var(--g724-gold), .35); text-shadow: 0 0 6px rgba(var(--g724-gold), .4); }
 .proj-sc-row.is-empty .proj-sc-wait { display: inline-flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .04em; }
 .proj-sc-row.is-empty .proj-sc-wait::after { content: ''; width: 110px; height: 5px; border-radius: 2px; background: repeating-linear-gradient(90deg, rgba(var(--g724-blue), .22) 0 9px, transparent 9px 11px); }
+
+/* === GLOW-UP 726 · COMPACT Best Picks rows line up =============================
+   11-07 (Abdi: "make sure it lines up"). In COMPACT the rows measured 82 / 73 /
+   63 / 64px: the #1 and #2 rows and the tier-high rows kept their own padding
+   (12/13px top or bottom, 16 vs 18px left, which also nudged the name, chip rail
+   and line box 2-4px sideways), and a chip rail on one line made its row 15px
+   shorter than one on two. Laptop COMPACT now gives every row the same padding,
+   the same two grid rows and the same height: the chip rail is a two-line box
+   whose last line sits on the name's line, and the reason gets its own line.
+   A rail longer than two lines scrolls inside its box (no chip is dropped).
+   Looks only. */
+body.bp-compact:not(.is-phone-web) .best-picks-grid .best-picks-section .best-pick-row:has(> .bp-main) {
+  box-sizing: border-box;
+  height: 64px !important;
+  min-height: 64px !important;
+  padding: 4px 18px 4px 18px !important;
+  grid-template-rows: 38px 16px !important;
+  row-gap: 2px !important;
+  align-content: center;
+  grid-template-columns: 26px 34px minmax(0, 1fr) minmax(0, 1fr) 140px !important;
+}
+/* The tier stripe is 2px (LOW), 3px (MED) or 4px (HIGH) wide; the padding gives
+   back the difference so rank, name, chips and line box start at the same x. */
+body.bp-compact:not(.is-phone-web) .best-picks-grid .best-picks-section .best-pick-row.tier-med:has(> .bp-main)  { padding-left: 17px !important; }
+body.bp-compact:not(.is-phone-web) .best-picks-grid .best-picks-section .best-pick-row.tier-high:has(> .bp-main) { padding-left: 16px !important; }
+body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-meta {
+  height: 38px; max-height: 38px;
+  align-self: end !important;
+  align-content: safe flex-end;
+  overflow-x: hidden; overflow-y: auto;
+  margin: 0 !important;
+}
+body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row > .bp-main > .best-pick-name {
+  align-self: end !important; margin: 0 0 1px !important;
+}
+body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row > .bp-main > .best-pick-reason {
+  align-self: center !important; margin: 0 !important;
+}
+body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row:has(> .bp-main) > :is(.best-pick-rank, .bp-avatar, .best-pick-line-wrap) {
+  align-self: center !important; margin-top: 0 !important; margin-bottom: 0 !important;
+}
+body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-line-wrap {
+  justify-self: stretch !important; width: auto !important; min-width: 0 !important; margin-left: 0 !important; margin-right: 0 !important;
+}
+body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row:has(> .bp-main) .bp-hero-stats {
+  justify-content: flex-start !important; margin: 0 !important;
+  align-self: stretch !important; width: auto !important;
+}
 </style>
 </head>
 <body>
