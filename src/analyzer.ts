@@ -24317,7 +24317,7 @@ function ruleScoreboardHtml(
 // hit rate that a coin would not reach 9 times in 10 (one-sided z of 1.28).
 const SHADOW_LOG_KEY = 'shadow_calls_v1';
 type ShadowSide = 'over' | 'under';
-type ShadowStat = 'fp' | 'ss' | 'td' | 'ft' | 'ctrl';
+type ShadowStat = 'fp' | 'ss' | 'ss_r1' | 'td' | 'ft' | 'ctrl';
 type ShadowCall = { k: string; id: string; event: string; ek: string; cardTs: number; fighter: string; stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null; at: number };
 type ShadowDraft = { stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null };
 interface ShadowChallengerSpec {
@@ -24348,6 +24348,16 @@ function shadowLeanLeg(f: AnalyzerFighter, stat: ShadowStat): { line: number; bo
   if (line == null || !Number.isFinite(line)) return null;
   const at = entries.filter(e => e.value === line);
   return { line, book: (at.find(e => e.platform === active) ?? at[0])?.platform ?? active ?? '' };
+}
+
+/** 710: the fighter's chance to win from the moneylines, vig removed when both sides
+ *  are posted (one side alone gives its raw implied chance). */
+function shadowWinChance(f: AnalyzerFighter, opp: AnalyzerFighter | null): number | null {
+  const imp = (ml: number): number | null => (!Number.isFinite(ml) || ml === 0 ? null : ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
+  const p = imp(Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
+  const q = imp(Number(opp?.moneyline ?? (f.opponent ? resolveMoneylineFromMap(f.opponent) : null)));
+  if (p == null) return null;
+  return q == null ? p : p / (p + q);
 }
 
 // ── 558 · HIGH-LINE UNDER ───────────────────────────────────────────────────
@@ -24420,21 +24430,6 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
         return leg ? [{ stat, ...leg, side: live === 'over' ? 'under' : 'over', live, conf: l?.conf ?? null }] : [];
       });
     } },
-  // 555d. Wrestlers' ground strikes count as SS and their takedowns and control as FP,
-  // which books seem to under-price. Too few graded legs to ship as a rule: the model's
-  // FP unders on wrestlers hit 4/13, but its board overs on them hit 4/13 too.
-  { id: 'wrestler-over', tag: 'FP/SS', title: 'Wrestler unders → over',
-    what: 'An FP or SS under on a fighter averaging 3+ takedowns per 15 is called over',
-    built: 55, builtNote: 'posted lines on wrestlers went over SS 55% (44/80) and FP 53% (39/74) over 25 cards, vs 40% and 38% for everyone',
-    calls: (f) => {
-      if (!(Number(f.db?.avgTD) >= 3)) return [];
-      return (['fp', 'ss'] as const).flatMap((stat): ShadowDraft[] => {
-        const l = leanForStat(f, stat);
-        if (!l || shadowSide(l) !== 'under') return [];
-        const leg = shadowLeanLeg(f, stat);
-        return leg ? [{ stat, ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
-      });
-    } },
   // 555e. Fights with a -250 or shorter favourite tend to end early, on both sides,
   // and SS lines don't price it. 12 cards of saved moneylines, so it stays a challenger.
   { id: 'lopsided-ss-under', tag: 'SS', title: 'Lopsided fight SS overs → under',
@@ -24461,19 +24456,8 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, stat);
       return [{ stat, book: hl.book, line: hl.line, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     }) },
-  // 555f. Two playbook checks that caught the model's SS unders on 6 cards of saved leans.
+  // 555f. A playbook check (its win-streak twin retired in 710) that caught the model's SS unders on 6 cards of saved leans.
   // Found on the same cards they were scored on, so they stay challengers.
-  { id: 'streak-ss-over', tag: 'SS', title: 'Win-streak SS unders → over',
-    what: 'An SS under on a fighter who won their last 3 UFC fights is called over',
-    built: 78, builtNote: 'the model\'s SS unders on fighters who won their last 3 hit 7 of 32 lines over 6 cards; those fighters went over SS 49% vs about 40%',
-    calls: (f) => {
-      const h = f.db?.history || [];
-      if (h.length < 3 || !h.slice(0, 3).every(x => x.result === 'win')) return [];
-      const l = leanForStat(f, 'ss');
-      if (!l || shadowSide(l) !== 'under') return [];
-      const leg = shadowLeanLeg(f, 'ss');
-      return leg ? [{ stat: 'ss', ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
-    } },
   { id: 'five-round-ss-over', tag: 'SS', title: '5-round SS unders → over',
     what: 'An SS under in a scheduled 5-round fight is called over',
     built: 74, builtNote: 'the model\'s SS unders in 5-round fights hit 5 of 19 lines over 6 cards; 5-round SS went over 55% (18/33) since March',
@@ -24642,18 +24626,80 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'ft');
       return [{ stat: 'ft', ...r.leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
-  // 697 (big idea 4, Style Matchup Map): of every style pairing (the striker / grappler /
-  // balanced tag on both fighters), only grappler vs grappler SS held in both halves.
-  // Ground strikes count as SS and two grapplers spend the fight scrambling for them.
-  { id: 'grappler-pair-ss-over', tag: 'SS', title: 'Grappler vs grappler SS unders → over',
-    what: 'An SS under on a grappler fighting another grappler (both tagged grappler) is called over',
-    built: 54, builtNote: 'SS lines in grappler vs grappler fights went over 48 of 80 and 44 of 74 in the two halves of 13 cards (60% and 59%, vs 48% and 38% for every SS line); the board leaned under on 63 of them and 34 went over',
+  // 710 (Time Machine, 11-07). Seven reads checked on ~14k rebuilt UFC lines since 2007
+  // with BestFightOdds closing moneylines, each against the base rate of the same years.
+  // They call their side on every fighter they fit, whatever the board leans, and earn a
+  // live record like the rest. Retired here on the same check, as luck: wrestler-over
+  // (555d), streak-ss-over (555f) and grappler-pair-ss-over (697).
+  { id: 'big-dog-ss-under', tag: 'SS', title: 'Big underdog → SS under',
+    what: 'A fighter the moneyline gives 29% or less (about +250 or longer, vig removed) is called under on SS',
+    built: 60, builtNote: 'Time Machine: big underdogs went under their rebuilt SS line 59.5% vs 52.5% for everyone in the same years; on real 2026 lines 73%',
     calls: (f, opp) => {
-      if (String(f.db?.style || '') !== 'grappler' || String(opp?.db?.style || '') !== 'grappler') return [];
-      const l = leanForStat(f, 'ss');
-      if (shadowSide(l) !== 'under') return [];
+      const p = shadowWinChance(f, opp);
+      if (p == null || p > 0.286) return [];
       const leg = shadowLeanLeg(f, 'ss');
-      return leg ? [{ stat: 'ss', ...leg, side: 'over', live: 'under', conf: l?.conf || 0 }] : [];
+      const l = leanForStat(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'big-fav-td-over', tag: 'TD', title: 'Big favourite → TD over',
+    what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) is called over on TD',
+    built: 35, builtNote: 'Time Machine: big favourites went over their rebuilt TD line 42.8% vs 34.4% for everyone (the under looked natural and was the wrong way); real 2026 lines 35% vs 31%. TD lines go under most of the time, so this one is judged against that',
+    calls: (f, opp) => {
+      const p = shadowWinChance(f, opp);
+      if (p == null || p < 0.714) return [];
+      const leg = shadowLeanLeg(f, 'td');
+      const l = leanForStat(f, 'td');
+      return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'short-reach-wrestler-td-over', tag: 'TD', title: 'Out-reached wrestler → TD over',
+    what: 'A fighter landing 1+ takedown per 15 minutes who gives up 4"+ of reach is called over on TD',
+    built: 40, builtNote: 'Time Machine: these fighters went over their rebuilt TD line 40.3% vs 34.4% for everyone in the same years',
+    calls: (f, opp) => {
+      const r = Number(f.db?.reachIn), or = Number(opp?.db?.reachIn);
+      if (!(r > 0 && or > 0 && or - r >= 4 && Number(f.db?.avgTD) >= 1)) return [];
+      const leg = shadowLeanLeg(f, 'td');
+      const l = leanForStat(f, 'td');
+      return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'td-intent-over', tag: 'TD', title: 'Keeps shooting, lands few → TD over',
+    what: 'A fighter attempting 5+ takedowns per 15 minutes but landing only 1 to 2.5 (3+ UFC fights) is called over on TD',
+    built: 39, builtNote: 'Time Machine: these fighters went over their rebuilt TD line 39.0% vs 34.4% for everyone in the same years',
+    calls: (f) => {
+      const td = Number(f.db?.avgTD), acc = Number(f.db?.tdAcc);
+      if ((f.db?.history?.length || 0) < 3 || !(acc > 0) || !(td >= 1 && td <= 2.5) || td / (acc / 100) < 5) return [];
+      const leg = shadowLeanLeg(f, 'td');
+      const l = leanForStat(f, 'td');
+      return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'shorter-ss-under', tag: 'SS', title: '3"+ shorter → SS under',
+    what: 'A fighter 3 or more inches shorter than the opponent is called under on SS',
+    built: 57, builtNote: 'Time Machine: these fighters went under their rebuilt SS line 57.4% vs 52.5% for everyone in the same years',
+    calls: (f, opp) => {
+      const h = Number(f.db?.heightIn), oh = Number(opp?.db?.heightIn);
+      if (!(h > 0 && oh > 0 && oh - h >= 3)) return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      const l = leanForStat(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'shorter-r1-under', tag: 'R1 SS', title: '3"+ shorter → R1 SS under',
+    what: 'A fighter 3 or more inches shorter than the opponent is called under on round 1 SS',
+    built: 62, builtNote: 'Time Machine: these fighters went under their rebuilt R1 SS line 61.8% vs 57.9% for everyone in the same years',
+    calls: (f, opp) => {
+      const h = Number(f.db?.heightIn), oh = Number(opp?.db?.heightIn);
+      if (!(h > 0 && oh > 0 && oh - h >= 3)) return [];
+      const leg = shadowLeanLeg(f, 'ss_r1');
+      const l = leanForStat(f, 'ss_r1');
+      return leg ? [{ stat: 'ss_r1', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'older-ss-under', tag: 'SS', title: '5+ years older → SS under',
+    what: 'A fighter 5 or more years older than the opponent is called under on SS',
+    built: 55, builtNote: 'Time Machine: these fighters went under their rebuilt SS line 55.1% vs 52.5% for everyone in the same years',
+    calls: (f, opp) => {
+      const b = Date.parse(String(f.db?.dob || '')), ob = Date.parse(String(opp?.db?.dob || ''));
+      if (!Number.isFinite(b) || !Number.isFinite(ob) || (ob - b) / (365.25 * 864e5) < 5) return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      const l = leanForStat(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
 ];
 
@@ -24885,8 +24931,8 @@ function betCheckSection(result: Record<string, unknown>, resolve: BcResolve, ev
 // The challengers built from the study loop's playbook checks, shown on the fighter
 // when one disagrees with a live lean, so the disagreement is seen while researching.
 // Display only: the lean keeps its side; each challenger grades itself in the Archive.
-const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence', 'pace-fade-ss-under', 'chin-low-ft-over', 'chin-high-ft-under', 'grappler-pair-ss-over']);
-const CHECK_SOURCE: Record<string, string> = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans', 'pace-fade-ss-under': 'the Pace Fade Index', 'chin-low-ft-over': 'the knockout-risk read', 'chin-high-ft-under': 'the knockout-risk read', 'grappler-pair-ss-over': 'the style matchup' };
+const PLAYBOOK_CHECK_IDS = new Set(['lopsided-ss-under', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence', 'pace-fade-ss-under', 'chin-low-ft-over', 'chin-high-ft-under']);
+const CHECK_SOURCE: Record<string, string> = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans', 'pace-fade-ss-under': 'the Pace Fade Index', 'chin-low-ft-over': 'the knockout-risk read', 'chin-high-ft-under': 'the knockout-risk read' };
 function playbookCheckChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
   const lines: string[] = [];
   for (const spec of SHADOW_CHALLENGERS) {
@@ -25248,7 +25294,7 @@ async function loadStackRecord(): Promise<void> {
     const raw = await storageGet<Record<string, unknown>>([SHADOW_LOG_KEY, ...(_archiveRowsMemo ? [] : [STORAGE_PROP_ARCHIVE_KEY])]);
     const calls = Array.isArray(raw[SHADOW_LOG_KEY]) ? raw[SHADOW_LOG_KEY] as ShadowCall[] : [];
     const rows = (_archiveRowsMemo ?? (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : [])) as PropArchiveRecord[];
-    const PT: Record<string, string> = { ss: 'SS', td: 'TD', fp: 'Fantasy', ft: 'FightTime' };
+    const PT: Record<string, string> = { ss: 'SS', ss_r1: 'SS_R1', td: 'TD', fp: 'Fantasy', ft: 'FightTime' };
     const res = new Map<string, number>();
     for (const r of rows) {
       const v = Number(r?.result);
@@ -25388,7 +25434,7 @@ function challengersHtml(
   const cardLabel = (ts: number): string => (Number.isFinite(ts) && ts > 0
     ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
     : '—');
-  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
+  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
 
   let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0;
