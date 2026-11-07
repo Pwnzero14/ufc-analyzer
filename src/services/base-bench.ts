@@ -88,3 +88,38 @@ export function medianLine(values: number[]): number {
   const m = Math.floor(v.length / 2);
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 }
+
+// ── PASS 709 · BASE-RATE ALARM ─────────────────────────────────────────────────
+// The benchmark lives in the Archive, so a stat going cold is easy to miss. The alarm
+// raises a stat whose leans did worse than "always under" on the same legs on each of
+// the newest ALARM_RUN graded cards. Only its overs can make that gap (the two agree on
+// every under lean), so a raised stat is one whose overs lost on both cards. A card
+// counts for a stat once it has ALARM_MIN_LEGS leaned legs there. Display only.
+export const ALARM_RUN = 2;
+export const ALARM_MIN_LEGS = 3;
+export interface AlarmCard { ek: string; date: string; model: Rec; under: Rec; overs: Rec }
+export interface BenchAlarm { stat: BenchStat; cards: AlarmCard[] }
+
+/** Stats whose leans trailed always-under on each of the newest ALARM_RUN graded cards
+ *  (the newest graded cards overall, so a stat with no recent leans can't raise). */
+export function benchAlarms(legs: BenchLeg[], dates: Map<string, string>, run = ALARM_RUN, minLegs = ALARM_MIN_LEGS): BenchAlarm[] {
+  const newest = [...new Set(legs.filter(l => l.lean !== 'none').map(l => l.ek))]
+    .sort((a, b) => (dates.get(b) || '').localeCompare(dates.get(a) || ''))
+    .slice(0, run);
+  if (newest.length < run) return [];
+  const out: BenchAlarm[] = [];
+  for (const stat of BENCH_STATS) {
+    const cards: AlarmCard[] = [];
+    for (const ek of newest) {
+      const L = legs.filter(l => l.ek === ek && l.stat === stat && l.lean !== 'none');
+      if (L.length < minLegs) break;
+      const ov = L.filter(l => l.lean === 'over');
+      const model = rec(L.filter(l => (l.lean === 'over' ? l.res > l.line : l.res < l.line)).length, L.length);
+      const under = rec(L.filter(l => l.res < l.line).length, L.length);
+      if (model.h >= under.h) break;
+      cards.push({ ek, date: dates.get(ek) || '', model, under, overs: rec(ov.filter(l => l.res > l.line).length, ov.length) });
+    }
+    if (cards.length === run) out.push({ stat, cards });
+  }
+  return out;
+}

@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '709', date: '2026-11-07', title: 'Base-rate alarm over Best Picks',
+    text: 'On pick\'em lines the under wins most of the time, so a stat can quietly do worse than just taking the under. When a stat\'s leans did worse than "always under" on the same legs on each of the last 2 graded cards, an amber ⚠ line now sits at the top of Best Picks with both cards\' numbers (its leans, always under, and how its overs went). The two agree on every under lean, so the gap is always that stat\'s overs losing: a hint to go lighter on those overs. It needs 3+ leans on that stat on each card and clears once a card brings it level. Today it shows R1 SS (5/9 vs 6/9 on Oct 31, 7/11 vs 8/11 on Oct 24). Hover a line for the details; the full table stays in Archive › Scoreboards › Base Rate Benchmark. It changes no lean.',
+    where: 'AI Best Picks, top (only while a stat trails)',
+  },
+  {
     id: '708', date: '2026-11-07', title: 'Sharper target strips: pairs, R1 SS, FP and SS stacks',
     text: 'Four strips under Best Picks now follow what held up on your past cards. ⛓ CORRELATED PAIRS shows only FP under + opponent FP over, and only in the two shapes that paid: the two FP lines within 10% of each other with the under on the higher line (both hit 25/44, 57%), or 10%+ apart with the under on the lower line (98/188, 52%). Other pairs hit about 28%. The SS and TD partner legs are gone, because they hit 24% and 19%, below the 33% a 3x two-pick needs. A card can show fewer pairs. ◇ R1 SS TARGETS ranks unders in 5-round fights first, with a 5R tag (unders replay 17/26 → 19/26), and any column whose record is no better than the plain rate for that stat is muted with a "no edge yet" note. Right now that is the R1 overs (11/24 against 46%). ◆ FP TARGETS no longer lists unders on big FP favourites, whose FP line is 25%+ above the opponent\'s at the same book (those went under 45%, against 59% for any FP line). ⇈ SS STACKS shows its live record from your logged cards next to the old replay numbers. It changes no lean.',
     where: 'AI Best Picks › ⛓ CORRELATED PAIRS, ◇ R1 SS TARGETS, ◆ FP TARGETS, ⇈ SS STACKS',
