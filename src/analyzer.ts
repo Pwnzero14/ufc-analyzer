@@ -1302,13 +1302,38 @@ let cancelledFightPairs: Array<{ f1: string; f2: string }> = [];
 const scheduledRoundsMap = new Map<string, number>();
 
 type UpcomingCardFighter = { f1: string; f2: string; scheduledRounds?: number; weightClass?: WeightClass };
-type UpcomingCard = { event?: string; date?: string; fighters?: UpcomingCardFighter[]; fetchedAt?: number; url?: string; location?: string };
+type UpcomingCard = { event?: string; date?: string; fighters?: UpcomingCardFighter[]; fetchedAt?: number; url?: string; location?: string; place?: string };
 type UpcomingCardResponse = { card?: UpcomingCard | null };
 
 // VENUE_DB / VenueFactorEntry / DEFAULT_VENUE / resolveVenueFactor extracted
 // to ./analyzer/venue-factors.ts — re-imported via the import block above.
 let currentVenueFactor: VenueFactorEntry = DEFAULT_VENUE;
 let currentVenueLabel: string = '';
+
+// ── GLOW-UP 702 · 🏟 APEX CAUTION (state) ─────────────────────────────────────
+// The chip and its Archive record live with the Playbook check chip (search
+// "702 · 🏟 APEX"); the card's venue is set here, when the card loads.
+/** Under rates on the books' own lines (one row per fighter, stat and card, the
+ *  median line across books), 8 Apex cards against 19 elsewhere, Apr–Oct 2026. */
+const APEX_UNDER_RATES: Record<'td' | 'ctrl' | 'ft', { apex: number; other: number; na: number; no: number }> = {
+  td: { apex: 63, other: 71, na: 139, no: 317 },
+  ctrl: { apex: 59, other: 68, na: 85, no: 222 },
+  ft: { apex: 48, other: 58, na: 109, no: 302 },
+};
+/** 2026's Las Vegas Fight Nights (every one at the Meta APEX), from UFCStats, for
+ *  cards loaded before the background read the place. Between these two dates a card
+ *  not listed was somewhere else; after them the place decides (apex_cards_v1). */
+const APEX_CARD_DATES = new Set(['2026-02-07', '2026-03-14', '2026-04-04', '2026-04-25', '2026-05-16', '2026-06-06', '2026-06-20', '2026-08-08', '2026-09-26', '2026-10-10', '2026-10-31', '2026-11-07']);
+const APEX_KNOWN_FROM = '2026-01-01';
+const APEX_KNOWN_THROUGH = '2026-11-07';
+const APEX_CARDS_KEY = 'apex_cards_v1';
+type ApexCardMark = { apex: boolean; place: string; event: string; at: number };
+/** Is the loaded card at the Apex: true / false, or null when nothing says. */
+let apexCardNow: boolean | null = null;
+let apexCardPlace = '';
+let _apexMarks: Record<string, ApexCardMark> = {};
+/** The Archive's last 🏟 Apex Unders record, for the chip's tooltip. */
+let _apexRecord: { a: { h: number; n: number }; o: { h: number; n: number } } | null = null;
 
 function buildEventDisplayName(event: string, fighters: Array<{ f1: string; f2: string; scheduledRounds?: number }> | undefined): string {
   if (/\bvs\.?\b/i.test(event)) return event;
@@ -1511,6 +1536,8 @@ function applyUpcomingCardContext(card: UpcomingCard | null): void {
     upcomingEventName = '';
     upcomingFirstBellTs = 0;
     scheduledRoundsMap.clear();
+    apexCardNow = null; // 702
+    apexCardPlace = '';
     return;
   }
 
@@ -1536,6 +1563,50 @@ function applyUpcomingCardContext(card: UpcomingCard | null): void {
   currentVenueFactor = venueResult.factor;
   currentVenueLabel = venueResult.label;
   debugLog(`Venue: "${currentVenueLabel}" alt=${currentVenueFactor.altitudeMeters}m cage=${currentVenueFactor.cageSizeFt}ft`);
+  // 702 — the 🏟 APEX chip's own read of the venue (display only; the model's venue
+  // factors above still get `location`, which stays unset: see background.ts).
+  apexCardPlace = String(card.place || '').trim();
+  const cardDay = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 ? localIsoDay(upcomingEventTs) : '';
+  apexCardNow = apexFromPlace(card.event || '', apexCardPlace) ?? (cardDay ? apexVenueForDay(cardDay) : null);
+  if (apexCardPlace && cardDay && apexCardNow != null) void markApexCard(cardDay, apexCardNow, apexCardPlace, card.event || '');
+}
+
+/** 702: a Las Vegas Fight Night is at the Meta APEX; numbered cards there go to the
+ *  arena, as do Noche UFC nights. null when the place isn't known. */
+function apexFromPlace(event: string, place: string): boolean | null {
+  if (!place) return null;
+  if (!/^las vegas\b/i.test(place)) return false;
+  return /^ufc fight night\b/i.test(event.trim()) && !/noche/i.test(event);
+}
+/** 702: the venue of the card on this day (YYYY-MM-DD): the place the background
+ *  read, else the 2026 list, else null. */
+function apexVenueForDay(day: string): boolean | null {
+  const d = day.slice(0, 10);
+  const m = _apexMarks[d];
+  if (m && typeof m.apex === 'boolean') return m.apex;
+  if (d >= APEX_KNOWN_FROM && d <= APEX_KNOWN_THROUGH) return APEX_CARD_DATES.has(d);
+  return null;
+}
+function localIsoDay(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+async function loadApexMarks(): Promise<Record<string, ApexCardMark>> {
+  try {
+    const raw = (await storageGet<Record<string, unknown>>([APEX_CARDS_KEY]))[APEX_CARDS_KEY];
+    _apexMarks = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, ApexCardMark>) : {};
+  } catch { /* keep what we had */ }
+  return _apexMarks;
+}
+/** 702: keep each card's venue, so the Archive can grade it after the card is gone.
+ *  The laptop writes it; the phone only reads. */
+async function markApexCard(day: string, apex: boolean, place: string, event: string): Promise<void> {
+  if (document.documentElement.classList.contains('is-phone-web')) return;
+  const cur = await loadApexMarks();
+  const was = cur[day];
+  if (was && was.apex === apex && was.place === place) return;
+  const next = { ...cur, [day]: { apex, place, event, at: Date.now() } };
+  try { await storageSet({ [APEX_CARDS_KEY]: next }); _apexMarks = next; } catch { /* the next load tries again */ }
 }
 
 /** 556k — the first fight's start time from the books (the background keeps it), if it is this card's. */
@@ -16073,7 +16144,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${thinOverChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}${scoutPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${apexPickChipHtml(f, el._source || 'fp', String(el.lean || ''), line)}${thinOverChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}${scoutPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -20738,7 +20809,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
-  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'version-league': 'Scoreboards',
+  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'version-league': 'Scoreboards',
   'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -20752,7 +20823,7 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
   'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'why-tags': 'Why', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions',
+  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions', 'apex-unders': 'Apex Unders',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
   'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -20768,7 +20839,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
+  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['version-league', 'Model Versions', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -24666,6 +24737,135 @@ function playbookCheckChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
   return `<span class="style-matchup-chip fi-chip fi-check" title="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">⚑ ${lines.length > 1 ? `${lines.length} CHECKS` : 'CHECK'}</span>`;
 }
 
+// ── 702 · 🏟 APEX CAUTION CHIP ──────────────────────────────────────────────
+// The Meta APEX cage is 25 ft across, the Octagon elsewhere 30. In UFCStats since
+// 2020, the same 446 fighters landed more takedowns (+0.38 per 15 min) and more
+// control (+5.8 points of fight time) there, and fewer strikes a minute (−0.52).
+// On the books' own lines the TD, CTRL and FT unders hit less on Apex cards
+// (APEX_UNDER_RATES), but the model's own TD unders held up (15 of 18), so this is
+// a caution, never a rule: a TD, CTRL or FT UNDER on an Apex card wears 🏟 APEX,
+// the lean keeps its side, and the Archive's 🏟 Apex Unders grades the flagged
+// unders against the same unders on other cards, card by card.
+type ApexStat = 'td' | 'ctrl' | 'ft';
+const APEX_STATS: readonly ApexStat[] = ['td', 'ctrl', 'ft'];
+const APEX_STAT_LABEL: Record<ApexStat, string> = { td: 'TD', ctrl: 'CTRL', ft: 'FT' };
+const APEX_MIN_LEGS = 30;
+/** The fighter's TD, CTRL and FT unders, when this card is at the Apex. */
+function apexUnderLegs(f: AnalyzerFighter): Array<{ stat: ApexStat; line: number | null }> {
+  if (apexCardNow !== true) return [];
+  const out: Array<{ stat: ApexStat; line: number | null }> = [];
+  for (const stat of APEX_STATS) {
+    const l = leanForStat(f, stat);
+    if (l?.lean !== 'under') continue;
+    const line = Number(l.line);
+    out.push({ stat, line: Number.isFinite(line) ? line : null });
+  }
+  return out;
+}
+function apexTip(legs: Array<{ stat: ApexStat; line: number | null }>): string {
+  const what = legs.map(l => `${APEX_STAT_LABEL[l.stat]} UNDER${l.line != null ? ` ${l.line}` : ''}`).join(' · ');
+  const rates = legs.map(l => { const r = APEX_UNDER_RATES[l.stat]; return `${APEX_STAT_LABEL[l.stat]} ${r.apex}% (${r.na} lines) against ${r.other}% elsewhere (${r.no})`; }).join('\n');
+  const pc = (r: { h: number; n: number }): string => (r.n ? `${r.h}/${r.n} (${Math.round(r.h / r.n * 100)}%)` : 'none yet');
+  const rec = _apexRecord ? `\n\nGraded so far: flagged unders ${pc(_apexRecord.a)}, the same unders on other cards ${pc(_apexRecord.o)}.` : '';
+  return `🏟 APEX · ${what}\n\nThis card is at the Meta APEX${apexCardPlace ? ` (${apexCardPlace})` : ''}, a 25 ft cage against 30 ft elsewhere: more takedowns and control, fewer strikes a minute, fights that run longer.\n\nUnders on the books' lines, 8 Apex cards against 19 others (Apr–Oct 2026):\n${rates}\n\nThe model's own TD unders held up there (15 of 18), so this is a caution, not a rule: the lean keeps its side. The Archive's 🏟 Apex Unders grades every flagged under.${rec}`;
+}
+const apexAttr = (t: string): string => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+/** On the fighter's chip row, beside ⚑ CHECK. */
+function apexChipHtml(f: AnalyzerFighter): string {
+  const legs = apexUnderLegs(f);
+  if (!legs.length) return '';
+  return `<span class="style-matchup-chip fi-chip fi-apex" title="${apexAttr(apexTip(legs))}">🏟 APEX${legs.length > 1 ? ` ·${legs.length}` : ''}</span>`;
+}
+/** On a Best Picks row, when the pick is one of those unders. */
+function apexPickChipHtml(f: AnalyzerFighter, source: string, lean: string, line: number | null | undefined): string {
+  if (apexCardNow !== true || lean !== 'under' || !(APEX_STATS as readonly string[]).includes(source)) return '';
+  const stat = source as ApexStat;
+  return `<span class="bp-apex" title="${apexAttr(apexTip([{ stat, line: Number.isFinite(Number(line)) ? Number(line) : null }]))}">🏟 APEX</span>`;
+}
+
+/** 702 — the chip's record: the model's TD, CTRL and FT unders (one read per fighter
+ *  and stat per card, the newest snapshot before it, graded at its own line) on Apex
+ *  cards against the same unders on other cards. FT is the fight's, so it counts once
+ *  a fight. A card whose venue isn't known is left out. */
+function apexUnderScorecardHtml(
+  snapshots: Array<Record<string, any>>,
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+): { html: string; summary: string; n: number } {
+  const norm = (n: unknown): string => normalizeName(String(n || ''))?.toLowerCase() || '';
+  const { gradeLeg, resultFor, cardDate } = makeLegGrader(rowsForEvent);
+  type G = { ek: string; date: string; event: string; apex: boolean; stat: ApexStat; fighter: string; line: number; res: number | null; hit: boolean };
+  const graded: G[] = [];
+  const byEvent = new Map<string, Array<Record<string, any>>>();
+  for (const s of snapshots) {
+    const ek = keyOf(String(s?.event || ''));
+    if (ek) (byEvent.get(ek) || byEvent.set(ek, []).get(ek)!).push(s);
+  }
+  for (const [ek, snaps] of byEvent) {
+    snaps.sort((a, b) => String(b?.capturedAt || '').localeCompare(String(a?.capturedAt || '')));
+    const date = cardDate(ek, String(snaps[0]?.capturedAt || ''));
+    const apex = apexVenueForDay(date);
+    if (apex == null) continue;
+    const seen = new Set<string>();
+    for (const s of snaps) {
+      for (const p of (s?.picks ?? []) as Array<Record<string, any>>) {
+        const fighter = norm(p?.fighter);
+        if (!fighter) continue;
+        const opp = norm(p?.opponent);
+        const reads: Array<[string, Record<string, any>]> = p?.leans && typeof p.leans === 'object'
+          ? Object.entries(p.leans as Record<string, Record<string, any>>)
+          : [[String(p?.source || 'fp'), { lean: p?.lean, line: p?.activeLine, platform: p?.activePlatform }]];
+        for (const [stat, l] of reads) {
+          if (stat !== 'td' && stat !== 'ctrl' && stat !== 'ft') continue;
+          const k = stat === 'ft' && opp ? `ft|${[fighter, opp].sort().join('|')}` : `${fighter}|${stat}`;
+          if (seen.has(k)) continue;
+          seen.add(k); // the newest read decides, under or not
+          if (String(l?.lean || '') !== 'under') continue;
+          const line = finiteLineOrNaN(l?.line);
+          const platform = String(l?.platform || '').toLowerCase();
+          const hit = gradeLeg(ek, fighter, stat, platform, 'under', line);
+          if (hit == null) { if (stat === 'ft') seen.delete(k); continue; }
+          graded.push({ ek, date, event: String(s?.event || ''), apex, stat, fighter: String(p?.fighter || ''), line, res: resultFor(ek, fighter, stat, platform), hit });
+        }
+      }
+    }
+  }
+  const rec = (xs: G[]): { h: number; n: number } => ({ h: xs.filter(g => g.hit).length, n: xs.length });
+  const A = graded.filter(g => g.apex), O = graded.filter(g => !g.apex);
+  const ra = rec(A), ro = rec(O);
+  _apexRecord = { a: ra, o: ro };
+  const frac = (r: { h: number; n: number }): string => (r.n ? `${r.h}/${r.n}` : '—');
+  const pct = (r: { h: number; n: number }): string => (r.n ? `${Math.round(r.h / r.n * 100)}%` : '—');
+  const cards = (xs: G[]): number => new Set(xs.map(g => g.ek)).size;
+  const summary = graded.length ? `flagged unders ${frac(ra)} ${pct(ra)} · same unders elsewhere ${frac(ro)} ${pct(ro)}` : 'nothing graded yet';
+  if (!graded.length) return { summary, n: 0, html: '<div class="dke-empty">The model\'s TD, CTRL and FT unders are graded here by venue once a card settles: the ones the 🏟 APEX chip flags against the same unders on other cards.</div>' };
+  // The read: thin under APEX_MIN_LEGS flagged legs; else a two-proportion test.
+  const pA = ra.n ? ra.h / ra.n : 0, pO = ro.n ? ro.h / ro.n : 0;
+  const pool = (ra.h + ro.h) / Math.max(1, ra.n + ro.n);
+  const se = Math.sqrt(pool * (1 - pool) * (1 / Math.max(1, ra.n) + 1 / Math.max(1, ro.n)));
+  const z = se > 0 ? (pA - pO) / se : 0;
+  const gap = Math.round((pA - pO) * 100);
+  const read = ra.n < APEX_MIN_LEGS ? ['THIN', `${ra.n} of ${APEX_MIN_LEGS} flagged legs`]
+    : z <= -1.28 ? ['HOLDING', `${-gap} pts below elsewhere`]
+    : gap >= 0 ? ['NOT SHOWING', `${gap ? `${gap} pts above` : 'level with'} elsewhere`]
+    : ['LEANS THAT WAY', `${-gap} pts below, not clear yet`];
+  const byStat = (st: ApexStat): string => `${frac(rec(A.filter(g => g.stat === st)))} · ${frac(rec(O.filter(g => g.stat === st)))}`;
+  const cols: Array<[string, string, string]> = [
+    ['🏟 FLAGGED UNDERS', frac(ra), `${pct(ra)} · ${cards(A)} Apex card${cards(A) === 1 ? '' : 's'}`],
+    ['SAME UNDERS ELSEWHERE', frac(ro), `${pct(ro)} · ${cards(O)} card${cards(O) === 1 ? '' : 's'} · the rate to compare`],
+    ['TD', byStat('td'), 'Apex · elsewhere'],
+    ['CTRL', byStat('ctrl'), 'Apex · elsewhere'],
+    ['FT', byStat('ft'), 'Apex · elsewhere'],
+    ['READ', read[0], read[1]],
+  ];
+  const colHtml = cols.map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
+  const sur = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
+  const day = (d: string): string => { const t = Date.parse(d + 'T12:00:00Z'); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : d; };
+  const num = (v: number | null, st: ApexStat): string => (v == null ? '?' : st === 'td' ? String(v) : `${v.toFixed(1)}m`);
+  const rows = A.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15).map(g => `<div class="ssc-row ${g.hit ? 'hit' : 'miss'}"><span class="ssc-rk">▼</span><span class="ssc-lab" title="${apexAttr(g.event)}">${sur(g.fighter)} ${APEX_STAT_LABEL[g.stat]} ${g.line}</span><span class="ssc-det">${day(g.date)} · ${num(g.res, g.stat)}</span><span></span><span class="${g.hit ? 'pos' : 'neg'}">${g.hit ? '✓ under' : '✗ went over'}</span></div>`).join('');
+  return { summary, n: graded.length, html: `<div class="ssc-head">${colHtml}</div><div class="ssc-list">${rows || '<div class="dke-empty">No Apex card has settled with a TD, CTRL or FT under yet; the columns above grade every card whose venue is known.</div>'}</div><div class="bt-foot">The model's TD, CTRL and FT unders, the newest read before each card, graded at their own line. A card counts as the Apex when the background read a Las Vegas Fight Night there, or from the 2026 list for cards before that. If the flagged unders keep hitting below the same unders elsewhere, the 🏟 APEX chip is earning its place; if they hit as well, it's noise and comes off. Display only: nothing here moves a lean.</div>` };
+}
+
 // ── 695b · ≡ SIGNAL STACK ──────────────────────────────────────────────────────
 // How many of the analyzer's independent reads side with the board's lean on each
 // stat: the Challengers (every one, not only the ⚑ checks that disagree), the line
@@ -27287,6 +27487,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
   })();
   // GLOW-UP 552e — ideas tested live, next to the shipped rules.
+  // GLOW-UP 702 — the 🏟 APEX chip's record: flagged unders against the same unders elsewhere.
+  const apexBoard = await (async () => {
+    try {
+      await loadApexMarks();
+      return apexUnderScorecardHtml(aiSnapshots, rowsForEvent, eventDedupeKey);
+    } catch { return { html: '', summary: '', n: 0 }; }
+  })();
   const challengerBoard = (() => {
     try {
       const log = Array.isArray(result[SHADOW_LOG_KEY]) ? (result[SHADOW_LOG_KEY] as ShadowCall[]) : [];
@@ -29899,6 +30106,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${(() => { const rs = reasonSectionHtml(); return cSec('reason-score', '', '', 'Reason Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${rs.summary} · which of the model's reasons actually call the side</span>`, rs.html, 'margin-bottom:12px'); })()}
     ${(() => { const st = stabilitySectionHtml(); return st.n ? cSec('lean-stability', '', '', 'Lean Stability', `<span style="font-size:10px;color:var(--text-muted)">${st.summary} · do leans that change sides hit worse?</span>`, st.html, 'margin-bottom:12px') : ''; })()}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
+    ${apexBoard.html ? cSec('apex-unders', '', '', '🏟 Apex Unders', `<span style="font-size:10px;color:var(--text-muted)">${apexBoard.summary} · TD, CTRL and FT unders by venue</span>`, apexBoard.html, 'margin-bottom:12px') : ''}
     ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
     ${versionLeagueHtml.n ? cSec('version-league', '', '', 'Model Versions', `<span style="font-size:10px;color:var(--text-muted)">${versionLeagueHtml.summary} · each model version's board on the cards it ran</span>`, versionLeagueHtml.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
@@ -38550,7 +38758,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}${physChipHtml(db, oppEntry?.db ?? null, oppEntry?.name ?? f.opponent ?? null)}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}${signalStackChipHtml(f, oppEntry ?? null)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}${apexChipHtml(f)}${signalStackChipHtml(f, oppEntry ?? null)}</div>
           ${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
           ${lineWatchChipsHtml(f)}

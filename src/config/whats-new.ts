@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '702', date: '2026-11-06', title: '🏟 APEX caution chip on TD, CTRL and FT unders',
+    text: 'Cards at the Meta APEX (25 ft cage, 30 ft elsewhere) see more takedowns and control and longer fights. On the books\' own lines from April to October, TD unders hit 63% there against 71% on other cards, CTRL 59% against 68% and FT 48% against 58%. So on an Apex card, a TD, CTRL or FT under now wears a coral 🏟 APEX chip on the fighter and on its Best Picks row, with those numbers in the hover. It is a caution, not a rule: the model\'s own TD unders held up there (15 of 18), so the lean keeps its side. The Archive\'s new 🏟 Apex Unders section grades every flagged under against the same unders on other cards, card by card, so you can see whether the chip earns its place. The background now reads each card\'s location, used for this chip only. Saturday\'s Cortes Acosta vs. Walker card is at the Apex. It changes no lean.',
+    where: 'Fighter chip row and Best Picks rows (Apex cards only); Archive › 🏟 Apex Unders',
+  },
+  {
     id: '701', date: '2026-11-06', title: 'UI glow-up 2: Scenario Dial on the phone, Dossier polish',
     text: 'A second sweep, mostly over what shipped today. On the phone the Scenario Dial was squeezed into each fighter\'s 162px column twice: one ending chip per line, the build list\'s chances on top of the leg names and the table cut to three columns. It now shows once across the open card, and its table lists both fighters\' lines under a name row. Lean panels on the phone show their whole read instead of a small box cut mid-line. In the Dossier, tonight\'s line sits beside the bars instead of on the newest bar\'s number, past events read "Moicano vs. Duncan" and books show full names, and the Tape keeps its numbers next to their labels. The Scenario Dial\'s round strip shows a dim dash for a round the script never reaches (it said 0.0), and the Fantasy Line Predictor\'s ending tables fit a narrow panel on the laptop. It changes no lean.',
     where: 'Open fight › 🎬 Scenario Dial; 🪪 Dossier; phone lean panels',

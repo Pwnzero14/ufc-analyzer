@@ -54403,6 +54403,25 @@ html:not(.is-phone-web) :is(.pe-table, .sd-table, .fpx-table, .fpx-rc-body) { co
   html:not(.is-phone-web) .fpx-rc-row { grid-template-columns: minmax(92px, 1.4fr) 38px repeat(5, minmax(40px, 1fr)); column-gap: 5px; padding-left: 6px; padding-right: 6px; }
   html:not(.is-phone-web) :is(.fpx-row > .fpx-need, .fpx-rc-row > .fpx-rc-v) { white-space: normal; min-width: 0; }
 }
+
+/* ═══ GLOW-UP 702 · 🏟 APEX CAUTION CHIP ═══════════════════════════════════════
+   A TD, CTRL or FT under on a Meta APEX card. Coral and dashed: a caution beside
+   the lean, not a pick (the gold ⚑ CHECK and ▲ HIGH LINE stay the louder chips). */
+.style-matchup-chip.fi-chip.fi-apex {
+  background: rgba(255,138,92,0.10); color: #ffb08a;
+  border: 1px dashed rgba(255,138,92,0.55); cursor: help;
+}
+.bp-apex {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 6px; border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 0.04em;
+  cursor: help; white-space: nowrap;
+  color: #ffb08a; background: rgba(255,138,92,0.10); border: 1px dashed rgba(255,138,92,0.55);
+}
+.best-picks-grid .best-pick-meta > .bp-apex { order: 4; }
+@media (max-width: 1599px) {
+  .best-picks-grid .best-pick-row .best-pick-meta > .bp-apex { padding-left: 3px; padding-right: 3px; }
+}
 </style>
 </head>
 <body>

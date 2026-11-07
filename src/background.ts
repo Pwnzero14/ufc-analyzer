@@ -5728,6 +5728,8 @@ interface UpcomingCardCache {
   fighters: UpcomingCardFighter[];
   fetchedAt: number;
   location?: string;
+  /** 702: "Las Vegas, Nevada, USA" — read by the 🏟 APEX chip only (see the parse). */
+  place?: string;
 }
 
 function parseEventDateMs(raw: string | null | undefined): number {
@@ -5928,10 +5930,17 @@ async function fetchUpcomingUFCCard(forceRefresh = false, opts: { skipFinished?:
     const evHtml = await ufcstatsFetchText(nextEvent.url);
     if (!evHtml) throw new Error('UFCStats event page fetch failed (challenge or network)');
 
-    // Parse venue location from event detail page
-    const locationMatch = evHtml.match(/Location:\s*([^<]+)/i);
-    const location = locationMatch?.[1]?.trim() || undefined;
-    if (location) console.log(`[UFC Card] Location: ${location}`);
+    // GLOW-UP 702 — where the card is. UFCStats writes it as
+    // `<i class="b-list__box-item-title">Location:</i> Las Vegas, Nevada, USA </li>`,
+    // and the old `/Location:\s*([^<]+)/` stopped at that `</i>`, so it never
+    // matched: `location` has been empty on every card, and the model's venue
+    // factors (altitude, cage size; resolveVenueFactor) have never run. Turning them
+    // on moves leans (a MODEL_VERSION change, waiting on his OK), so the place goes
+    // in its own field, `place`, which only the 🏟 APEX caution chip reads.
+    const placeLi = evHtml.match(/Location:([\s\S]{0,400}?)<\/li>/i);
+    const place = (placeLi?.[1] ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim() || undefined;
+    const location: string | undefined = undefined;
+    if (place) console.log(`[UFC Card] Location: ${place}`);
 
     const fighters: UpcomingCardFighter[] = [];
     const fightRows = [...evHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
@@ -5990,6 +5999,7 @@ async function fetchUpcomingUFCCard(forceRefresh = false, opts: { skipFinished?:
       fighters,
       fetchedAt: Date.now(),
       location,
+      place,
     };
     if (transient) return card;
     await StorageService.setUpcomingCard(card);
