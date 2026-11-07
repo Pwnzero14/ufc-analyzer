@@ -53,6 +53,7 @@ import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from '
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
 import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
+import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
 import { versionLeague, type VlRow } from './services/version-league.js';
 import { paceFadeIndex, PACE_FADE_CUT, PACE_FADE_FIGHTS } from './services/pace-fade.js';
 import { fightKoChance, CHIN_LOW_CUT, CHIN_HIGH_CUT, CHIN_MIN_FT_LINE } from './services/chin.js';
@@ -1332,6 +1333,10 @@ type ApexCardMark = { apex: boolean; place: string; event: string; at: number };
 let apexCardNow: boolean | null = null;
 let apexCardPlace = '';
 let _apexMarks: Record<string, ApexCardMark> = {};
+// ── GLOW-UP 703 · CHIP SCORECARD (state) ── the chips each Best Picks row carried
+// on its last render, by column; persistBpChipLog() saves them (services/chip-score.ts).
+let _bpChipRows: Record<'over' | 'under', ChipLogRow[]> = { over: [], under: [] };
+let _bpChipSig = '';
 /** The Archive's last 🏟 Apex Unders record, for the chip's tooltip. */
 let _apexRecord: { a: { h: number; n: number }; o: { h: number; n: number } } | null = null;
 
@@ -1566,7 +1571,7 @@ function applyUpcomingCardContext(card: UpcomingCard | null): void {
   // 702 — the 🏟 APEX chip's own read of the venue (display only; the model's venue
   // factors above still get `location`, which stays unset: see background.ts).
   apexCardPlace = String(card.place || '').trim();
-  const cardDay = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 ? localIsoDay(upcomingEventTs) : '';
+  const cardDay = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 ? localDay(upcomingEventTs) : '';
   apexCardNow = apexFromPlace(card.event || '', apexCardPlace) ?? (cardDay ? apexVenueForDay(cardDay) : null);
   if (apexCardPlace && cardDay && apexCardNow != null) void markApexCard(cardDay, apexCardNow, apexCardPlace, card.event || '');
 }
@@ -1586,10 +1591,6 @@ function apexVenueForDay(day: string): boolean | null {
   if (m && typeof m.apex === 'boolean') return m.apex;
   if (d >= APEX_KNOWN_FROM && d <= APEX_KNOWN_THROUGH) return APEX_CARD_DATES.has(d);
   return null;
-}
-function localIsoDay(ts: number): string {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 async function loadApexMarks(): Promise<Record<string, ApexCardMark>> {
   try {
@@ -15551,6 +15552,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     // this column, counted in characters (both chips are JetBrains Mono, so a
     // character count is a width) and handed to CSS as --bpt-ch / --bpp-ch.
     let bpTypeCh = 0, bpPlatCh = 0;
+    _bpChipRows[type] = []; // 703: this column's chips, as drawn below
     const rows = fighters.map((f, i) => {
       const el = getBestPickLeanForDir(f, type) || getBestPickLean(f);
       // For SS/TD/FT/CTRL: override the displayed line with the easiest one
@@ -16116,7 +16118,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       bpTypeCh = Math.max(bpTypeCh, bpStatTxt.length);
       bpPlatCh = Math.max(bpPlatCh, bpPlatShort.length);
       // GLOW-UP 466 — an empty fx layer carries the row's hover sweep. Display only.
-      return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
+      const bpRowHtml = `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
         <span class="bp-fx" aria-hidden="true"></span>
         <div class="best-pick-rank">#${i+1}</div>
         <div class="bp-avatar"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></div>
@@ -16160,6 +16162,11 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         </div>
         ${slateBtn}${copyBtn}
       </div>`;
+      // 703 — what this row showed, read off its own HTML, for the Chip Scorecard.
+      if (el.lean === 'over' || el.lean === 'under') {
+        _bpChipRows[type].push({ f: f.name, d: el.lean, s: el._source || 'fp', l: line ?? null, b: displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? null, c: chipIdsFromRowHtml(bpRowHtml) });
+      }
+      return bpRowHtml;
     }).join('');
     const avgConf = confVals.length ? Math.round(confVals.reduce((a, b) => a + b, 0) / confVals.length) : null;
     // GLOW-UP 161: tier tallies + avg confidence live in the section header
@@ -16623,6 +16630,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     ? (() => {
       const oversHtml = buildSection(displayOvers, 'over');
       const undersHtml = buildSection(displayUnders, 'under');
+      // 703 — log the chips the full board showed (no filter hiding rows, MODEL order, so ★ TOP PICK is the board's).
+      if (displayOvers.length === overs.length && displayUnders.length === unders.length && bestPicksSortMode === 'model') void persistBpChipLog();
       // GLOW-UP 488 — when every pick on the board has the same single
       // placeable book, the per-row "⚑ UD ONLY" chip says nothing its
       // neighbours don't and costs ~70px of each one-line rail. Say it once in
@@ -17270,6 +17279,30 @@ async function persistBestPicksSnapshot(overs: BestPicksSnapshotEntry[], unders:
     await storageSet({ [STORAGE_BEST_PICKS_SNAPSHOT_KEY]: merged });
   } catch (e) {
     debugLog(`snapshot save failed: ${(e as Error).message}`);
+  }
+}
+
+/** 703 — which chips each Best Picks row carried (bp_chip_log_v1, services/chip-score.ts):
+ *  one board per card, replaced on each render until the card starts, so the newest is
+ *  the board that stood at the first bell. The laptop writes; the phone only reads. An
+ *  unchanged board isn't rewritten. Logging only. */
+async function persistBpChipLog(): Promise<void> {
+  try {
+    if (document.documentElement.classList.contains('is-phone-web')) return;
+    const rows = [..._bpChipRows.over, ..._bpChipRows.under];
+    const eventName = (upcomingEventName || '').trim();
+    if (!rows.length || !eventName) return;
+    const cardDate = upcomingCardDay();
+    if (cardDate && cardHasStarted(cardDate, upcomingFirstBellTs)) return;
+    const key = `${eventName}|${cardDate}`;
+    const sig = `${key}#${chipRowsSig(rows)}`;
+    if (sig === _bpChipSig) return;
+    _bpChipSig = sig;
+    const entry: ChipLogEntry = { key, event: eventName, ...(cardDate ? { cardDate } : {}), date: new Date().toISOString(), v: MODEL_VERSION, rows };
+    const cur = (await storageGet<Record<string, unknown>>([CHIP_LOG_KEY]))[CHIP_LOG_KEY];
+    await storageSet({ [CHIP_LOG_KEY]: mergeChipLog(cur, entry) });
+  } catch (e) {
+    debugLog(`chip log save failed: ${(e as Error).message}`);
   }
 }
 
@@ -20809,7 +20842,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
-  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'version-league': 'Scoreboards',
+  'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
   'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -20823,7 +20856,7 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
   'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'why-tags': 'Why', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions', 'apex-unders': 'Apex Unders',
+  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions', 'apex-unders': 'Apex Unders', 'chip-score': 'Chips',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
   'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -20839,7 +20872,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['version-league', 'Model Versions', 'archive'],
+  ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -24866,6 +24899,63 @@ function apexUnderScorecardHtml(
   return { summary, n: graded.length, html: `<div class="ssc-head">${colHtml}</div><div class="ssc-list">${rows || '<div class="dke-empty">No Apex card has settled with a TD, CTRL or FT under yet; the columns above grade every card whose venue is known.</div>'}</div><div class="bt-foot">The model's TD, CTRL and FT unders, the newest read before each card, graded at their own line. A card counts as the Apex when the background read a Las Vegas Fight Night there, or from the 2026 list for cards before that. If the flagged unders keep hitting below the same unders elsewhere, the 🏟 APEX chip is earning its place; if they hit as well, it's noise and comes off. Display only: nothing here moves a lean.</div>` };
 }
 
+/** 703 — the Chip Scorecard (Archive › Scoreboards): every chip the Best Picks rows
+ *  carried before a card, graded once it settles, against legs on the same side and
+ *  stats without it. The newest board per card counts. Display only. */
+function chipScorecardHtml(
+  log: unknown,
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+): { html: string; summary: string; n: number } {
+  const entries = (Array.isArray(log) ? log : []).filter((e): e is ChipLogEntry => !!e && typeof e === 'object' && Array.isArray((e as ChipLogEntry).rows));
+  const { gradeLeg } = makeLegGrader(rowsForEvent);
+  const newest = new Map<string, ChipLogEntry>();
+  for (const e of entries) {
+    const ek = keyOf(String(e.event || ''));
+    if (!ek) continue;
+    const was = newest.get(ek);
+    if (!was || String(e.date || '') > String(was.date || '')) newest.set(ek, e);
+  }
+  const graded: ChipGraded[] = [];
+  for (const [ek, e] of newest) {
+    for (const row of e.rows) {
+      if (!row || (row.d !== 'over' && row.d !== 'under') || !Array.isArray(row.c)) continue;
+      const hit = gradeLeg(ek, String(row.f || ''), String(row.s || 'fp'), String(row.b || '').toLowerCase(), row.d, finiteLineOrNaN(row.l));
+      if (hit != null) graded.push({ ek, row, hit });
+    }
+  }
+  const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  if (!graded.length) {
+    const last = entries.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+    const msg = last
+      ? `Logging: ${newest.size} board${newest.size === 1 ? '' : 's'} saved, the latest for ${esc(last.event)} (${last.rows.length} rows). They're graded here once the card settles.`
+      : 'Every Best Picks board saves the chips its rows carried, until the first bell. Once a card settles, each chip is graded here against the legs that didn\'t wear it.';
+    return { html: `<div class="dke-empty">${msg}</div>`, summary: last ? `logging · ${newest.size} board${newest.size === 1 ? '' : 's'} saved` : 'logging from the next board', n: 0 };
+  }
+  const sc = scoreChips(graded);
+  const count = (r: ChipRead): number => sc.stats.filter(x => x.read === r).length;
+  const pc = (r: { h: number; n: number }): string => (r.n ? `${Math.round(r.h / r.n * 100)}%` : '—');
+  const keep = count('KEEP'), back = count('BACKWARDS'), signal = count('SIGNAL');
+  const summary = `${sc.cards} card${sc.cards === 1 ? '' : 's'} · ${sc.all.n} legs · ${keep} keep · ${back} backwards`;
+  const cols: Array<[string, string, string]> = [
+    ['BOARD LEGS', `${sc.all.h}/${sc.all.n}`, `${pc(sc.all)} · ${sc.cards} card${sc.cards === 1 ? '' : 's'} graded`],
+    ['KEEP', String(keep), 'the chip points the way it should'],
+    ['BACKWARDS', String(back), 'it points the wrong way'],
+    ['SIGNAL', String(signal), 'an info chip that tells something'],
+    ['WATCH · THIN', `${count('WATCH')} · ${count('THIN')}`, `not clear yet · under ${CHIP_MIN_LEGS} legs`],
+    ['NOISE', String(count('NOISE')), 'no gap after 40+ legs: a drop candidate'],
+  ];
+  const head = cols.map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
+  const should = (p: number): string => (p > 0 ? '<span class="chs-pol up" title="Should mark legs that hit more">▲ more</span>' : p < 0 ? '<span class="chs-pol dn" title="A warning: should mark legs that hit less">▼ less</span>' : '<span class="chs-pol" title="Information only">· info</span>');
+  const frac = (r: { h: number; n: number }): string => (r.n ? `${r.h}/${r.n} <small>${pc(r)}</small>` : '—');
+  const rows = sc.stats.map(x => `<div class="chs-row r-${x.read.toLowerCase()}"><span class="chs-chip" title="${esc(x.def.what)}">${x.def.label}<small>${esc(x.def.what)}</small></span>${should(x.def.pol)}<span>${frac(x.with)}</span><span>${frac(x.base)}</span><span class="chs-gap${x.gap == null ? '' : x.gap > 0 ? ' pos' : x.gap < 0 ? ' neg' : ''}">${x.gap == null ? '—' : `${x.gap > 0 ? '+' : ''}${x.gap}`}</span><span>${x.cards}</span><span class="chs-read" title="z ${x.z.toFixed(2)} · p ${x.p < 0.001 ? '<0.001' : x.p.toFixed(3)}">${x.read}</span></div>`).join('');
+  const unseen = sc.unseen.length ? ` Not seen on a graded board yet: ${sc.unseen.map(d => d.label).join(', ')}.` : '';
+  return {
+    summary, n: graded.length,
+    html: `<div class="ssc-head">${head}</div><div class="chs-wrap"><div class="chs-table"><div class="chs-row chs-hd"><span>CHIP</span><span>SHOULD</span><span>WITH IT</span><span>WITHOUT · same side &amp; stats</span><span>GAP</span><span>CARDS</span><span>READ</span></div>${rows}</div></div><div class="bt-foot">Each Best Picks board saves the chips its rows showed, until the first bell; the newest board per card is graded at the line and book the row showed. A chip is compared with the legs that didn't wear it on the same sides and stats it appeared on. A read needs ${CHIP_MIN_LEGS}+ legs each way, and the chips are judged together (Benjamini–Hochberg at ${Math.round(CHIP_FDR_Q * 100)}%, the Challengers' luck gate), because about 35 are tested at once and a lone bar would pass a few by luck. NOISE: 40+ legs and no gap. Display only: no chip, lean or rank changes from this.${unseen}</div>`,
+  };
+}
+
 // ── 695b · ≡ SIGNAL STACK ──────────────────────────────────────────────────────
 // How many of the analyzer's independent reads side with the board's lean on each
 // stat: the Challengers (every one, not only the ⚑ checks that disagree), the line
@@ -27487,6 +27577,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
   })();
   // GLOW-UP 552e — ideas tested live, next to the shipped rules.
+  // GLOW-UP 703 — every Best Picks chip, graded.
+  const chipBoard = await (async () => {
+    try {
+      const raw = (await storageGet<Record<string, unknown>>([CHIP_LOG_KEY]))[CHIP_LOG_KEY];
+      return chipScorecardHtml(raw, rowsForEvent, eventDedupeKey);
+    } catch { return { html: '', summary: '', n: 0 }; }
+  })();
   // GLOW-UP 702 — the 🏟 APEX chip's record: flagged unders against the same unders elsewhere.
   const apexBoard = await (async () => {
     try {
@@ -30106,6 +30203,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${(() => { const rs = reasonSectionHtml(); return cSec('reason-score', '', '', 'Reason Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${rs.summary} · which of the model's reasons actually call the side</span>`, rs.html, 'margin-bottom:12px'); })()}
     ${(() => { const st = stabilitySectionHtml(); return st.n ? cSec('lean-stability', '', '', 'Lean Stability', `<span style="font-size:10px;color:var(--text-muted)">${st.summary} · do leans that change sides hit worse?</span>`, st.html, 'margin-bottom:12px') : ''; })()}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
+    ${chipBoard.html ? cSec('chip-score', '', '', 'Chip Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${chipBoard.summary} · does each Best Picks chip point the right way?</span>`, chipBoard.html, 'margin-bottom:12px') : ''}
     ${apexBoard.html ? cSec('apex-unders', '', '', '🏟 Apex Unders', `<span style="font-size:10px;color:var(--text-muted)">${apexBoard.summary} · TD, CTRL and FT unders by venue</span>`, apexBoard.html, 'margin-bottom:12px') : ''}
     ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
     ${versionLeagueHtml.n ? cSec('version-league', '', '', 'Model Versions', `<span style="font-size:10px;color:var(--text-muted)">${versionLeagueHtml.summary} · each model version's board on the cards it ran</span>`, versionLeagueHtml.html, 'margin-bottom:12px') : ''}

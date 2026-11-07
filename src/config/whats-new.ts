@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '703', date: '2026-11-06', title: 'Chip Scorecard: does each Best Picks chip point the right way?',
+    text: 'The Best Picks rows carry a lot of chips: ▲ HIGH LINE, 🏟 APEX, ⚠ PROJ SAYS, ⚠ NEEDS ROUNDS, THIN OVER, ⬇ corr, 🎙 and 🔎 marks, ★ TOP PICK and more, about 35 in all. Most were never graded on their own. From now on each board saves which chips its rows showed, up to the first bell, and once the card settles Archive › Scoreboards › Chip Scorecard grades every chip against the legs that didn\'t wear it on the same side and stats. Each chip says which way it should point (a warning should mark legs that hit less), and the read is KEEP when it does, BACKWARDS when it points the wrong way, SIGNAL for an info chip that turns out to tell something, NOISE after 40+ legs with no gap (a drop candidate), else WATCH or THIN. The bar is strict because so many chips are tested at once. Logging starts with Saturday\'s card, so the first grades land Sunday. It changes no lean, rank or chip.',
+    where: 'Archive › Scoreboards › Chip Scorecard',
+  },
+  {
     id: '702', date: '2026-11-06', title: '🏟 APEX caution chip on TD, CTRL and FT unders',
     text: 'Cards at the Meta APEX (25 ft cage, 30 ft elsewhere) see more takedowns and control and longer fights. On the books\' own lines from April to October, TD unders hit 63% there against 71% on other cards, CTRL 59% against 68% and FT 48% against 58%. So on an Apex card, a TD, CTRL or FT under now wears a coral 🏟 APEX chip on the fighter and on its Best Picks row, with those numbers in the hover. It is a caution, not a rule: the model\'s own TD unders held up there (15 of 18), so the lean keeps its side. The Archive\'s new 🏟 Apex Unders section grades every flagged under against the same unders on other cards, card by card, so you can see whether the chip earns its place. The background now reads each card\'s location, used for this chip only. Saturday\'s Cortes Acosta vs. Walker card is at the Apex. It changes no lean.',
     where: 'Fighter chip row and Best Picks rows (Apex cards only); Archive › 🏟 Apex Unders',
