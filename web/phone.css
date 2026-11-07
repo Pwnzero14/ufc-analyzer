@@ -3171,3 +3171,13 @@ html.is-phone-web .ssc-row > :nth-child(5) { grid-area: res; align-self: center;
 
 /* 721: ⚡ GENERATE ON LAPTOP and the laptop's last run under it. */
 html.is-phone-web .pred-gen-phone { flex-basis: 100%; margin-top: 6px; font-size: 11px; color: var(--text-dim, #9fb0c8); line-height: 1.35; }
+
+/* GLOW-UP 724: Fight Theater on the phone. Four columns left the meter track
+   about 10px wide, so each row is two lines: name, number and result on top,
+   the full-width track under them. */
+html.is-phone-web .sd-theater .th-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name v p" "track track track"; row-gap: 4px; padding: 4px 0 6px; }
+html.is-phone-web .sd-theater .th-name { grid-area: name; }
+html.is-phone-web .sd-theater .th-track { grid-area: track; }
+html.is-phone-web .sd-theater .th-v { grid-area: v; }
+html.is-phone-web .sd-theater .th-p { grid-area: p; }
+html.is-phone-web .sd-theater .th-head { flex-wrap: wrap; }
