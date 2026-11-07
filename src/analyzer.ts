@@ -49844,7 +49844,7 @@ function bindWhatsNew(): void {
 // reads the summary the laptop sends after each live settle (/api/live), every
 // minute while it is open, and falls back to the synced copy.
 type PhoneBridge = { live?: () => Promise<unknown>; syncedAt?: () => string | null };
-const FN_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN', kalshi: 'KAL', betr_sportsbook: 'BTR SB', novig: 'NOV' };
+const FN_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN', kalshi: 'KAL', betr_sportsbook: 'BTR SB', novig: 'NOV', thescore: 'TSB' };
 let _fn: FightNightState | null = null;
 let _fnFromPhoneFeed = false;
 let _fnTimer: number | null = null;
@@ -50677,7 +50677,7 @@ async function downloadStorageBackup(): Promise<number> {
 // goes through the bet outbox (554), so the laptop saves it on its next pull.
 const ADD_BET_BOOKS: Array<[key: string, label: string]> = [
   ['draftkings_sportsbook', 'DraftKings'], ['pick6', 'Pick6'], ['underdog', 'Underdog'], ['prizepicks', 'PrizePicks'],
-  ['betr', 'Betr Fantasy'], ['betr_sportsbook', 'Betr Sportsbook'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['kalshi', 'Kalshi'], ['novig', 'Novig'], ['other', 'Other'],
+  ['betr', 'Betr Fantasy'], ['betr_sportsbook', 'Betr Sportsbook'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['kalshi', 'Kalshi'], ['novig', 'Novig'], ['thescore', 'theScore Bet'], ['other', 'Other'],
 ];
 // FT lines are minutes; KO, SUB and DEC are "wins by KO / SUB / decision" props,
 // so over 0.5. DEC (557) is a book's "by decision" or FanDuel's "by Points";
@@ -52840,7 +52840,7 @@ function initAnalyzerCore(): void {
       ['mybets', '🎟', 'My Bets', 'ledger placed parlays bankroll exposure'], ['calibration', '📈', 'Calibration', 'accuracy model'], ['archive', '🗂', 'Archive', 'results history'],
     ];
     const actions: Array<[string, string, string, string]> = [
-      ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi betr sportsbook novig'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
+      ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi betr sportsbook novig thescore'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
       ['breakdownsBtn', '🎙', 'Breakdowns', 'youtube analysts video notes predictions'],
       ['lineShopBtn', '🛒', 'Line Shop', 'odds value compare books'], ['reportCardBtn', '📊', 'Report card', 'event breakdown'],
       ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],
