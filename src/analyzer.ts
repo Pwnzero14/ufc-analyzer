@@ -11842,7 +11842,7 @@ function applyPromotionsToFighter(fighter: AnalyzerFighter, doc: BdNotes | null)
   if (ids.length) {
     const opp = fighter.opponent ? (_fighterByNorm?.get((normalizeName(fighter.opponent) || fighter.opponent).toLowerCase()) ?? null) : null;
     for (const spec of SHADOW_CHALLENGERS) {
-      if (!ids.includes(spec.id)) continue;
+      if (!ids.includes(spec.id) || spec.trackOnly) continue;
       let drafts: ShadowDraft[] = [];
       try { drafts = spec.calls(fighter, opp); } catch { drafts = []; }
       for (const d of drafts) add(d.stat, d.side, `⚑ ${spec.title}`, spec.id);
@@ -24209,7 +24209,7 @@ function ruleScoreboardHtml(
 // hit rate that a coin would not reach 9 times in 10 (one-sided z of 1.28).
 const SHADOW_LOG_KEY = 'shadow_calls_v1';
 type ShadowSide = 'over' | 'under';
-type ShadowStat = 'fp' | 'ss' | 'td' | 'ft';
+type ShadowStat = 'fp' | 'ss' | 'td' | 'ft' | 'ctrl';
 type ShadowCall = { k: string; id: string; event: string; ek: string; cardTs: number; fighter: string; stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null; at: number };
 type ShadowDraft = { stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null };
 interface ShadowChallengerSpec {
@@ -24220,6 +24220,9 @@ interface ShadowChallengerSpec {
   /** Hit % of the challenger's side in the record that suggested it. */
   built: number;
   builtNote: string;
+  /** 705: graded but never promoted. Its calls sit where the model has no lean, so a
+   *  promotion (which pushes an existing lean's confidence) would have nothing to move. */
+  trackOnly?: boolean;
   calls: (f: AnalyzerFighter, opp: AnalyzerFighter | null) => ShadowDraft[];
 }
 const SHADOW_MIN_LEGS = 12;
@@ -24487,6 +24490,28 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       if (!leg || !statUnderBookOffered(f, 'ss', leg.book)) return [];
       const l = leanForStat(f, 'ss');
       return [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
+  // 705 (Base Rate Benchmark, 704): where the model has no lean, the under still won on
+  // pick'em lines: SS 38/62, FT 24/38, CTRL 27/37 on the 6 cards with per-stat reads
+  // (09-26 to 10-31, before the first bell). R1 SS (34/62, 55%) is below the 2-pick
+  // breakeven and TD had 8 legs, so they're left out. The under goes at the highest line
+  // a book takes it at; FT is the fight's, so one call a fight. Track only (see trackOnly).
+  { id: 'nolean-under', tag: 'BASE', title: 'No lean → under (SS, FT, CTRL)',
+    what: 'Where the model has no lean on SS, fight time or control, take the under at the highest line a book takes it at',
+    built: 65, builtNote: 'on 6 cards (Sep 26 to Oct 31) the legs with no lean went under 89 of 137: SS 38/62, FT 24/38, CTRL 27/37',
+    trackOnly: true,
+    calls: (f, opp) => {
+      const key = (x: AnalyzerFighter): string => (normalizeName(x.name) || x.name).toLowerCase();
+      const out: ShadowDraft[] = [];
+      for (const stat of ['ss', 'ft', 'ctrl'] as const) {
+        if (shadowSide(leanForStat(f, stat))) continue;
+        if (stat === 'ft' && opp && key(opp) < key(f) && getSourceLineEntries(opp, 'ft').some(e => Number.isFinite(e.value))) continue;
+        const entries = getSourceLineEntries(f, stat).filter(e => Number.isFinite(e.value) && statUnderBookOffered(f, stat, e.platform));
+        if (!entries.length) continue;
+        const hi = Math.max(...entries.map(e => e.value));
+        out.push({ stat, book: entries.find(e => e.value === hi)!.platform, line: hi, side: 'under', live: null, conf: null });
+      }
+      return out;
     } },
   // 679 (audit A5): the fight's chance of a KO/TKO from both fighters' Damage Debt against
   // the other's KO power, services/chin.ts. Only on FT lines of 10+ minutes; shorter ones
@@ -25243,7 +25268,7 @@ function challengersHtml(
   const cardLabel = (ts: number): string => (Number.isFinite(ts) && ts > 0
     ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
     : '—');
-  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', td: 'TD', ft: 'FT' };
+  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
 
   let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0;
@@ -27717,7 +27742,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // in the model. A source that clears PROMO_MIN_N calls at PROMO_MIN_RATE can be
   // promoted; anything promoted (or the scout reads) can be taken out again.
   const promoBoard = ((): { html: string; summary: string } => {
-    type Cand = { id: string; icon: string; title: string; what: string; hit: number; n: number; extra: string; inModel: boolean; kind: 'challenger' | 'bd' | 'scout' };
+    type Cand = { id: string; icon: string; title: string; what: string; hit: number; n: number; extra: string; inModel: boolean; kind: 'challenger' | 'bd' | 'scout'; trackOnly?: boolean };
     const cands: Cand[] = [];
     let gate = new Set<string>(); // 685: the luck gate, as on the Challengers board
     try {
@@ -27735,7 +27760,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           all++; if (hit) allHit++;
           if (c.live !== c.side) { D++; if (hit) W++; }
         }
-        cands.push({ id: spec.id, icon: '⚑', title: spec.title, what: spec.what, hit: W, n: D, extra: `${allHit}/${all} every call`, inModel: promoOn(spec.id), kind: 'challenger' });
+        cands.push({ id: spec.id, icon: '⚑', title: spec.title, what: spec.what, hit: W, n: D, extra: `${allHit}/${all} every call`, inModel: promoOn(spec.id) && !spec.trackOnly, kind: 'challenger', ...(spec.trackOnly ? { trackOnly: true } : {}) });
       }
     } catch { /* no log yet */ }
     const bd = bdLeanRecord(result[BD_LEANS_KEY]);
@@ -27747,7 +27772,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const byRate = (c: Cand): boolean => c.n >= PROMO_MIN_N && c.hit / c.n >= PROMO_MIN_RATE;
     // 685: a Challenger also has to clear the luck gate across every Challenger.
     const lucky = (c: Cand): boolean => c.kind === 'challenger' && byRate(c) && !gate.has(c.id);
-    const ready = (c: Cand): boolean => byRate(c) && !lucky(c);
+    const ready = (c: Cand): boolean => byRate(c) && !lucky(c) && !c.trackOnly;
     // 653: the push each source makes now (sized by its record once it has NUDGE_MIN_N calls).
     for (const c of cands) {
       const sc = nudgeScale({ hit: c.hit, miss: c.n - c.hit });
@@ -27763,10 +27788,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       .map(({ c }) => {
         const r = ready(c);
         const autoOff = !c.inModel && _promos[c.id]?.auto === true && _promos[c.id]?.on === false;
-        const status = c.inModel ? (c.kind === 'scout' && !_promos['scout'] ? 'IN THE MODEL (v74)' : 'IN THE MODEL') : autoOff ? 'SWITCHED ITSELF OFF' : lucky(c) ? 'LUCKY?' : r ? 'READY' : c.n ? `${c.n}/${PROMO_MIN_N} CALLS` : 'NO RECORD YET';
+        const status = c.trackOnly ? 'TRACK ONLY' : c.inModel ? (c.kind === 'scout' && !_promos['scout'] ? 'IN THE MODEL (v74)' : 'IN THE MODEL') : autoOff ? 'SWITCHED ITSELF OFF' : lucky(c) ? 'LUCKY?' : r ? 'READY' : c.n ? `${c.n}/${PROMO_MIN_N} CALLS` : 'NO RECORD YET';
         const cls = c.inModel ? 'in' : r ? 'ready' : 'wait';
         const recTxt = `${c.hit}/${c.n}`;
-        const btn = phone ? '' : c.inModel
+        const btn = phone || c.trackOnly ? '' : c.inModel
           ? `<button type="button" class="promo-btn out" data-promo-id="${c.id}" data-promo-on="0" data-promo-rec="${recTxt}" title="Take it out of the model: it stops moving leans from the next refresh. Its record keeps counting.">TAKE OUT</button>`
           : r || (c.kind === 'scout')
             ? `<button type="button" class="promo-btn in" data-promo-id="${c.id}" data-promo-on="1" data-promo-rec="${recTxt}" title="Let it move the leans: +${PROMO_AGREE_CONF} confidence when it calls the lean’s side, −${PROMO_AGAINST_CONF} when it calls the other. Never flips a lean.">${c.kind === 'scout' ? 'PUT BACK' : 'PROMOTE'}</button>`
