@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '707', date: '2026-11-07', title: 'Best Picks: fight time shows once per fight',
+    text: 'Fight time is one bet per fight, but both fighters carry the line, so Best Overs could list the same FT OVER twice (Petroski #1 and Kondratavicius #2). Each column now keeps only the higher-ranked row for a fight\'s fight time, and the freed spot goes to the next pick. The board itself still shows both sides.',
+    where: 'AI Best Picks › Best Overs / Best Unders',
+  },
+  {
     id: '706', date: '2026-11-06', title: 'UI glow-up 3: scorecards on the phone, tidier Archive tables',
     text: 'A sweep over today\'s new Archive sections and the scorecards around them. On the phone, the scorecard rows (Apex Unders, FP Target, SS Stack) squeezed five laptop columns into one line, so a fighter and his line showed as a single letter; each row now reads as a small card with the detail under the name and the result on the right. On the laptop those lists hold to a readable width instead of spreading a row across the whole screen, and the Base Rate Benchmark\'s tables keep their columns together, with the SIDE and PICK EDGE tiles green or red by sign. The Challenger meters line up with their card\'s edges, the Promotion Board\'s intro lines up with its list, and the small ✓ / ✗ reason chips on Best Picks are a size bigger. It changes no lean.',
     where: 'Archive › Scoreboards (phone and laptop); Best Picks rows',

@@ -15019,6 +15019,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   //    going FP-OVER or FP-UNDER is contradictory.
   // Non-FP same-stat pairs (e.g. both SS-OVER) are allowed: positive
   // correlation in high-volume fights.
+  const BEST_PICK_FIGHT_LEVEL_SOURCES = new Set<string>(['ft']);
   const dedupeNegCorrelatedSameFight = (sorted: AnalyzerFighter[], dir: 'over'|'under', limit: number, minTarget = 0): AnalyzerFighter[] => {
     const fightHasFpPick = new Set<string>();
     for (const f of sorted) {
@@ -15031,6 +15032,10 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     const result: AnalyzerFighter[] = [];
     const fightFirstStat = new Map<string, string>();
     const fightFpSeen = new Set<string>();
+    // 707: fight-level props (fight time) are one bet per fight, carried on both
+    // fighters' rows. Show it once per fight per column (the higher-ranked row).
+    const fightSharedSeen = new Set<string>();
+    const sharedKey = (fk: string, src: string): string => (fk && BEST_PICK_FIGHT_LEVEL_SOURCES.has(src) ? fk + '|' + src : '');
     for (const f of sorted) {
       if (result.length >= limit) break;
       const oppName = (f.opponent || '').toLowerCase();
@@ -15044,6 +15049,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         if (!existing) fightFirstStat.set(fightKey, source);
         if (source === 'fp' && fightFpSeen.has(fightKey)) continue;
         if (source === 'fp') fightFpSeen.add(fightKey);
+        const sk = sharedKey(fightKey, source);
+        if (sk && fightSharedSeen.has(sk)) continue;
+        if (sk) fightSharedSeen.add(sk);
       }
       result.push(f);
     }
@@ -15065,6 +15073,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
           if (dir === 'over' ? avg2 <= line2 : avg2 >= line2) continue;
         }
         if (fk && src2 === 'fp' && fightFpSeen.has(fk)) continue;
+        const sk2 = sharedKey(fk, src2);
+        if (sk2 && fightSharedSeen.has(sk2)) continue;
         if (fk && fightHasFpPick.has(fk) && src2 !== 'fp') continue;
         const ex = fk ? fightFirstStat.get(fk) : undefined;
         if (ex && ex !== src2) continue;
@@ -15072,6 +15082,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         have.add(key);
         if (fk && src2 === 'fp') fightFpSeen.add(fk);
         if (fk && !fightFirstStat.has(fk)) fightFirstStat.set(fk, src2);
+        if (sk2) fightSharedSeen.add(sk2);
       }
     }
     return result;
