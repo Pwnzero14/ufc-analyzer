@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '710', date: '2026-11-07', title: 'Challengers: 7 new from the history check, 3 retired',
+    text: 'The Time Machine checked every Challenger against about 14,000 rebuilt UFC lines since 2007 with real closing moneylines. Seven reads that held up now run as Challengers on every card and earn their own live record: big underdogs (+250 or longer) SS under, big favourites (-250 or shorter) TD over, a wrestler giving up 4"+ of reach TD over, a fighter who shoots 5+ takedowns per 15 but lands only 1 to 2.5 TD over, a fighter 3"+ shorter SS under and R1 SS under, and a fighter 5+ years older SS under. Three that looked like luck on that check are switched off: Wrestler unders → over, Win-streak SS unders → over and Grappler vs grappler SS unders → over. The three TD overs are edges over how often TD overs usually hit (about 34%), so they can show LOSING at even money while still saying the TD under is weaker there. It changes no lean.',
+    where: 'Archive › Challengers, and the Promotion Board',
+  },
+  {
     id: '709', date: '2026-11-07', title: 'Base-rate alarm over Best Picks',
     text: 'On pick\'em lines the under wins most of the time, so a stat can quietly do worse than just taking the under. When a stat\'s leans did worse than "always under" on the same legs on each of the last 2 graded cards, an amber ⚠ line now sits at the top of Best Picks with both cards\' numbers (its leans, always under, and how its overs went). The two agree on every under lean, so the gap is always that stat\'s overs losing: a hint to go lighter on those overs. It needs 3+ leans on that stat on each card and clears once a card brings it level. Today it shows R1 SS (5/9 vs 6/9 on Oct 31, 7/11 vs 8/11 on Oct 24). Hover a line for the details; the full table stays in Archive › Scoreboards › Base Rate Benchmark. It changes no lean.',
     where: 'AI Best Picks, top (only while a stat trails)',
