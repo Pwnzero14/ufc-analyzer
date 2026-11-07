@@ -34,6 +34,7 @@ export const BP_CHIP_DEFS: ChipDef[] = [
   { id: 'highalt', label: '▲ higher elsewhere', re: /class="bp-highline is-alt"/, pol: 0, what: 'another book posts a higher line for this under' },
   { id: 'apex', label: '🏟 APEX', re: /class="bp-apex"/, pol: -1, what: 'a TD / CTRL / FT under on a Meta APEX card' },
   { id: 'thinover', label: 'THIN OVER', re: /class="bp-thinover"/, pol: -1, what: 'an FP / SS / TD over below the confidence floor' },
+  { id: 'weakover', label: '⚠ WEAK OVER', re: /class="bp-weakover"/, pol: -1, what: 'an FP / SS / TD over on a big dog, a line 10%+ above his last 5, or after a KO win' },
   { id: 'proj', label: '⚠ PROJ SAYS', re: /class="bp-proj-split/, pol: -1, what: "the pick's own projection sits on the other side of the line" },
   { id: 'rounds', label: '⚠ NEEDS ROUNDS', re: /class="bp-dur-split/, pol: -1, what: 'a volume over against a finisher' },
   { id: 'evsplit', label: 'LEAN ✓ · VALUE ✗', re: /class="bp-ev-split/, pol: -1, what: 'a Med or High tier pick priced at EV −3% or worse' },
