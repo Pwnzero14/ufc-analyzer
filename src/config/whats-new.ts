@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '718', date: '2026-11-07', title: '⚠ WEAK OVER gets style caveats',
+    text: 'The ⚠ WEAK OVER tag now skips the matchups where those overs hit about as often as any over. TD overs aren\'t tagged for a big underdog or a high line when the opponent gives up a lot of takedowns (1.5+ per 15 minutes), and not for a high line when he\'s the favourite. FP overs aren\'t tagged for a high line when he\'s the favourite or a grappler (those went over 42-51%), or for a KO win last time when the opponent is a finisher. Each caveat held in all three eras of past fights. With them, tagged TD overs hit 19% on your 2026 lines (was 26%) and FP overs 27% (was 37%). SS is unchanged. It changes no lean.',
+    where: 'Best Picks › ⚠ WEAK OVER, and the History read on fight panels',
+  },
+  {
     id: '717', date: '2026-11-07', title: '🎭 Fight Theater',
     text: 'The 🎬 Scenario Dial now has a FIGHT THEATER under its round-by-round strip. Tap ▶ PLAY and each fighter\'s SS, R1 SS and TD meters fill a round at a time toward his lowest posted line, on the same corrected scale as the 🎲 panel. At the final bell the right column lights green or red with the share of that script\'s 12,000 simulated fights that cleared the line. Pick another script (a KO, a decision, the distance) and play it again to see how the props win or lose that way. It changes no lean.',
     where: 'Open a fight › 🎬 SCENARIO DIAL › 🎭 FIGHT THEATER',
