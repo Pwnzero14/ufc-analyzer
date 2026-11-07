@@ -14179,7 +14179,9 @@ function baseAlarmStripHtml(): string {
   const day = (d: string): string => { const t = Date.parse(d + 'T12:00:00Z'); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : d; };
   const rows = _benchAlarms.map((a) => {
     const lbl = BENCH_LABEL[a.stat];
-    const cards = a.cards.map(c => `<span class="bra-card" title="${tpEsc(c.ek)}"><em>${day(c.date)}</em> leans&nbsp;<b>${c.model.h}/${c.model.n}</b> · always&nbsp;under&nbsp;<b>${c.under.h}/${c.under.n}</b>${c.overs.n ? ` · overs&nbsp;${c.overs.h}/${c.overs.n}` : ''}</span>`).join('');
+    // 724: two thin meters under each card (leans vs always under, same legs).
+    const fr = (x: { h: number; n: number }): string => (x.n ? x.h / x.n : 0).toFixed(3);
+    const cards = a.cards.map(c => `<span class="bra-card" title="${tpEsc(c.ek)}"><em>${day(c.date)}</em> leans&nbsp;<b>${c.model.h}/${c.model.n}</b> · always&nbsp;under&nbsp;<b>${c.under.h}/${c.under.n}</b>${c.overs.n ? ` · overs&nbsp;${c.overs.h}/${c.overs.n}` : ''}<span class="bra-m" aria-hidden="true"><i class="m" style="--v:${fr(c.model)}"></i><i class="u" style="--v:${fr(c.under)}"></i></span></span>`).join('');
     const tip = `${lbl} leans did worse than simply taking the under on the same legs on each of the last ${ALARM_RUN} graded cards. The two agree on every under lean, so the gap is its ${lbl} overs losing. Worth going lighter on ${lbl} overs until a card brings it level. Archive › Scoreboards › Base Rate Benchmark has the full table. Display only: no lean changes.`;
     return `<div class="bra-row" title="${tpEsc(tip)}"><span class="bra-k">⚠ ${lbl}</span><span class="bra-t">leans behind always-under ${ALARM_RUN} cards running</span>${cards}</div>`;
   }).join('');
@@ -18335,11 +18337,11 @@ function atlasSlipHtml(legs: ParlayLeg[], fighterFor: (l: ParlayLeg) => Analyzer
       const tip = m
         ? `In the ${ATLAS_K} past UFC fights closest to this one (odds, weight class, rounds, height and reach gaps, both fighters' pace, damage taken, wrestling, control, finishing and fight length), these two legs both hit ${m.k} times (${Math.round(m.k / ATLAS_K * 100)}%). Blended with all ${h.n.toLocaleString('en-US')} fights with this kind of favourite (${Math.round(h.both * 100)}%): ${Math.round(both * 100)}%, against ${Math.round(h.ind * 100)}% if the legs were unrelated.`
         : `In ${h.n.toLocaleString('en-US')} past UFC fights with this kind of favourite, these two legs both hit ${Math.round(h.both * 100)}% of the time at rebuilt lines, against ${Math.round(h.ind * 100)}% if they were unrelated (×${h.lift.toFixed(2)}).`;
-      chips.push(`<span class="psf-chip ${cls}" title="${tip}${same ? ' Pick\'em apps won\'t take one fighter twice; this is for sportsbook same-game parlays.' : ''}">${lab(A)} + ${lab(B)}<b>${Math.round(both * 100)}%</b><i>${m ? 'matchups' : 'favourite band'} · ${word}</i></span>`);
+      chips.push(`<span class="psf-chip ${cls}" title="${tip}${same ? ' Pick\'em apps won\'t take one fighter twice; this is for sportsbook same-game parlays.' : ''}">${lab(A)} + ${lab(B)}<b>${Math.round(both * 100)}%</b><span class="psf-bar" aria-hidden="true" style="--b:${Math.min(1, both).toFixed(3)};--i:${Math.min(1, h.ind).toFixed(3)}"></span><i>${m ? 'matchups' : 'favourite band'} · ${word}</i></span>`);
     }
   }
   if (!chips.length) return '';
-  return `<div class="psf-strip"><span class="psf-lab" title="Correlation Atlas: how often these same-fight pairs both hit across UFC fights since 2007 at lines the Time Machine rebuilt from real posted lines, from the 150 past matchups closest to this one blended with every fight with this kind of favourite. On your 2026 lines both fighters' SS unders hit together 48% of the time (332 fights). History only: the slip's prices don't use it.">📚 HISTORY</span>${chips.join('')}</div>`;
+  return `<div class="psf-strip psf-atlas"><span class="psf-lab" title="Correlation Atlas: how often these same-fight pairs both hit across UFC fights since 2007 at lines the Time Machine rebuilt from real posted lines, from the 150 past matchups closest to this one blended with every fight with this kind of favourite. On your 2026 lines both fighters' SS unders hit together 48% of the time (332 fights). History only: the slip's prices don't use it.">📚 HISTORY</span>${chips.join('')}</div>`;
 }
 
 // ── GLOW-UP 512 · SAME-FIGHT ENGINE CHECK ───────────────────────────────────
@@ -25963,9 +25965,14 @@ function challengersHtml(
     }
     const strip = chips.length ? chips.join('') : '<span class="rsb-card-empty">Card by card, once its calls settle</span>';
 
+    // 724: a trailing "(not …)" style caveat (716) reads as its own SKIPS pill.
+    const skipM = /\s*\((not [^()]+)\)\s*$/.exec(spec.what);
+    const whatHtml = skipM
+      ? `${spec.what.slice(0, skipM.index)}.<span class="rsb-skip" title="Style caveat: the idea skips these fights because it didn't hold there in past fights."><b>SKIPS</b>${skipM[1].replace(/^not\s+/, '')}</span>`
+      : `${spec.what}.`;
     return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status === 'lucky' ? 'behind' : status}">
         <div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">${statusLabel}</span></div>
-        <div class="rsb-what">${spec.what}.</div>
+        <div class="rsb-what">${whatHtml}</div>
         <div class="rsb-main"><div class="rsb-big" style="--p:${D ? pct(W, D) : 0}">${big}</div>${meter}</div>
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">BUILT ON</span><span class="rsb-v"><b class="is-gold">${spec.built}%</b></span><span class="rsb-note">${spec.builtNote}</span></div>
@@ -31968,6 +31975,7 @@ Save anyway?`)) return;
         if (!line || btn.parentElement?.querySelector('.pred-gen-phone')) return;
         const s = document.createElement('div');
         s.className = 'pred-gen-phone';
+        s.dataset.state = line.startsWith('✓') ? 'done' : line.startsWith('✕') ? 'failed' : 'running'; // 724: colour by state
         s.textContent = line;
         btn.insertAdjacentElement('afterend', s);
       });

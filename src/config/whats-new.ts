@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '724', date: '2026-11-07', title: '✨ UI glow-up 4: today\'s new features in the HUD look',
+    text: 'A pass over the features added today, looks only. The base-rate alarm over Best Picks is a bracketed amber bar, and each card in it shows two thin meters: its leans and always-under on the same legs. ⚠ WEAK OVER is hatched chrome blue so it stands apart from the book tags. The Parlay Lab\'s 📚 HISTORY line has a gold label and a meter on each pair (how often both hit, with a white tick at what they\'d do if unrelated). The Fight Theater has glass tracks with glowing fill heads and lit result pills, and on the phone each row is two lines so the meters are full width (they were about 10px wide). Challenger caveats from 716 read as a SKIPS pill under the description. The phone\'s ⚡ GENERATE ON LAPTOP status line is lit by state (gold done, blue running, grey failed). The Control and PrizePicks FP scorecard has the Report Card look. No lean, rank, line or confidence changes.',
+    where: 'Best Picks, Parlay Lab, 🎬 Scenario Dial, Archive › Challengers and Learning Summary, phone Predictions',
+  },
+  {
     id: '723', date: '2026-11-07', title: '🕰 Scorecard for the Control and PrizePicks FP projections',
     text: 'Prediction Accuracy now grades the 720 projections for Pick6 Control and PrizePicks FP after each card: how far each sat from the posted line, its miss against what happened next to the line\'s own miss (gold when the projection beat the line), and a side record (projection 10%+ under the line: how often it went under; 10%+ over: how often it went over). It fills in from tonight\'s card on. Nothing reads these projections yet; this is how we\'ll know when something should.',
     where: 'Archive › Predictions › Learning Summary › 🕰 CTRL & PP FP PROJECTIONS',
