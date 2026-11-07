@@ -55,6 +55,7 @@ import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnd
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
+import { projScorecardHtml } from './services/proj-scorecard.js';
 import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
 import { versionLeague, type VlRow } from './services/version-league.js';
@@ -24020,6 +24021,8 @@ function renderPredictionsHtml(
     }
   }
 
+  // 723: grade the 720 Control / PrizePicks FP projections against settled lines.
+  learnBody += projScorecardHtml(preds, archiveRows);
   const learnCount = latestLearn ? `${latestLearn.event}` : '';
 
   // ── MODEL v40 · scored against what books POSTED ────────────────────────────
