@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '715', date: '2026-11-07', title: 'Big favourite R1 SS over Challenger',
+    text: 'A new Challenger calls round 1 SS over for a fighter the moneyline gives 71% or more to win (about −250 or shorter). Big favourites went over their round 1 SS line 46% of the time in about 15 years of rebuilt lines against 42% for everyone, and 48% vs 44% on your real 2026 lines. It earns a live record from tonight\'s card and changes no lean.',
+    where: 'Archive › Challengers, and the Promotion Board',
+  },
+  {
     id: '714', date: '2026-11-07', title: '⚠ WEAK OVER tag',
     text: 'An FP, SS or TD over now wears ⚠ WEAK OVER when the fighter is a big underdog (35% or less to win), the line sits 10%+ above his last-5 average, or he won his last fight by KO. Overs like that hit 36% on your real 2026 lines against 46% without, 38% vs 45% on past fights since 2017 (every era), and 41% vs 59% on the board\'s own overs. Hover it to see which mark applies. The lean keeps its side, confidence and rank; the Chip Scorecard grades the tag after each card. R1 SS is left out (it didn\'t hold there).',
     where: 'Best Picks rows, and the HISTORY READ box on each fight panel',

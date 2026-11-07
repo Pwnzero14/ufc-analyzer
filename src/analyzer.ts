@@ -24787,6 +24787,16 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'td');
       return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
+  { id: 'big-fav-r1-over', tag: 'R1 SS', title: 'Big favourite → R1 SS over',
+    what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) is called over on round 1 SS',
+    built: 46, builtNote: 'Time Machine: big favourites went over their rebuilt R1 SS line 45.9% vs 42.1% for everyone; real 2026 lines 48% vs 44%. R1 SS lines go under most of the time, so this one is judged against that',
+    calls: (f, opp) => {
+      const p = shadowWinChance(f, opp);
+      if (p == null || p < 0.714) return [];
+      const leg = shadowLeanLeg(f, 'ss_r1');
+      const l = leanForStat(f, 'ss_r1');
+      return leg ? [{ stat: 'ss_r1', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
   { id: 'short-reach-wrestler-td-over', tag: 'TD', title: 'Out-reached wrestler → TD over',
     what: 'A fighter landing 1+ takedown per 15 minutes who gives up 4"+ of reach is called over on TD',
     built: 40, builtNote: 'Time Machine: these fighters went over their rebuilt TD line 40.3% vs 34.4% for everyone in the same years',
