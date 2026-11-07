@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '720', date: '2026-11-07', title: '🕰 Projections for Control and PrizePicks FP',
+    text: 'Generate Predictions now also projects Pick6 Control (minutes) and PrizePicks FP with the Time Machine line model, so those legs show a model number like SS and FP do. Tested forward on past cards (each card predicted only from earlier lines): Control missed the posted line by 0.94 min vs 1.20 for the average line and 1.30 for his last-5 control, PrizePicks FP by 5.6 vs 7.3 (only 100 PP lines so far, so treat it as thin). Fight Time was tested too and didn\'t beat a plain average of both fighters\' fight lengths, so it isn\'t shown. Display only: no lean, Challenger or Signal Stack reads these two yet.',
+    where: 'Ledger and slip rows on Control and PrizePicks FP legs',
+  },
+  {
     id: '719', date: '2026-11-07', title: '🕰 Predicted lines blend in the Time Machine model',
     text: 'Generate Predictions now blends every predicted SS, R1 SS, TD and FP line 50/50 with the Time Machine line model, a model trained on the lines books posted this year that reads both fighters\' last 5, last 3 and career numbers, rounds, layoffs and the win chance. Replayed on the 9 cards since September (each card predicted by a model trained only on earlier lines), the blend missed the posted line by less than the predictor alone on every stat and in both halves: SS 6.3 → 6.0 (DK 6.2 → 5.3), R1 SS 2.8 → 2.2, TD 0.44 → 0.40, FP 8.0 → 6.9. Each line\'s reasons say what the model said. Debuts keep the old number. Run Generate Predictions to get the new lines. The leans don\'t read predicted lines, so no lean changes; the two predictor Challengers, R1 SS / TD TARGETS and the Signal Stack do.',
     where: 'Predictions panel, and the projection on Best Picks rows',
