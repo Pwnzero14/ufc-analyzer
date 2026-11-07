@@ -3139,3 +3139,12 @@ html.is-phone-web .fighter-detail .detail-panel.lean-panel { max-height: none !i
   html.is-phone-web .sd-panel .sd-row.sd-grp { display: block; padding: 8px 8px 4px; font: 800 10px 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--gold, #f8c64a); background: rgba(248,198,74,.05); }
   html.is-phone-web .sd-panel .sd-row.sd-grp.b { color: #56c3ff; background: rgba(86,195,255,.05); }
 }
+
+/* ═══ GLOW-UP 703 · scorecard heads on the phone ═══════════════════════════════
+   The Archive scorecards' number tiles (.ssc-head: Chip Scorecard, Apex Unders, FP
+   Target, SS Stack...) sized to their notes and stacked one per line, six tiles
+   taking a screen and a half. Two to a row, notes wrapping. */
+html.is-phone-web .ssc-head { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html.is-phone-web .ssc-head .ssc-col { min-width: 0; padding: 8px 10px; }
+html.is-phone-web .ssc-head .ssc-col b { font-size: 18px; }
+html.is-phone-web .ssc-head .ssc-col i { white-space: normal; line-height: 1.35; }
