@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '716', date: '2026-11-07', title: 'Challengers get style caveats',
+    text: 'Nine Challengers now skip the fights where the matchup works against them, the way 715 does. Each caveat was kept only if leaving those fights out raised the hit rate in all three eras of past fights (2017-20, 2021-24, 2025-26) and didn\'t lower it on your 2026 lines. Big favourite TD over skips striking favourites (they went over only 20-33%) and finisher opponents. Out-reached wrestler TD over skips grappling opponents and strong takedown defence. Keeps shooting, lands few TD over skips strong takedown defence. 3″+ shorter SS under, older FP under, low non-win FP under and layoff FP under skip favourites (the win bonus props up FP). Layoff FP under also skips opponents who absorb 4.5+ SS a minute. 6′3″+ TD under skips tall grapplers. Out-grappled FP under skips finisher opponents. They change no lean.',
+    where: 'Archive › Challengers, and the Promotion Board',
+  },
+  {
     id: '715', date: '2026-11-07', title: 'Big favourite R1 SS over Challenger',
     text: 'A new Challenger calls round 1 SS over for a big favourite (71%+ to win, about −250 or shorter) who isn\'t a heavy grappler (under 2 takedowns per 15 and under 30 seconds of control a minute over his last 5) facing an opponent who absorbs 4+ SS a minute and isn\'t a heavy grappler himself (his takedowns can slow round 1), both over the last 5. In about 15 years of rebuilt lines these went over 50-52% in every era against 44% for everyone, and 53% vs 44% on your real 2026 lines; grappling favourites went over only 37-45%, so they\'re left out. It earns a live record from tonight\'s card and changes no lean.',
     where: 'Archive › Challengers, and the Promotion Board',
