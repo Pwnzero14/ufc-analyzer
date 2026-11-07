@@ -11,7 +11,7 @@
 // mid-build froze Chrome on "Error Loading Extension" on 11-07). The build goes
 // through scripts/build-safe.mjs, and a dist/ copy changed here is kept across the
 // pull instead of being put back to the old committed build. At the end it watches the
-// phone site's snapshot for a few minutes to confirm the extension came back on the
+// phone site's snapshot for a few minutes (asking the laptop for a push, 722b) to confirm the extension came back on the
 // new code. --no-check skips that wait.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -121,14 +121,31 @@ if (!noCheck && syncCfg && syncCfg.url && syncCfg.key) {
     if (!r.ok) throw new Error(`${p} answered ${r.status}`);
     return r;
   };
-  const WAIT_MS = 5 * 60_000;
+  // 722b: the laptop pushes a snapshot at most every 15 minutes, so just waiting
+  // reported "hasn't synced" while all was well. Ask for a push instead, the way the
+  // phone's 📱 Sync now does (a '__msg' PUSH_NOW the extension reads on its 2-minute
+  // pull): once after the reload has had time to happen, again later if the first
+  // answer still shows the old code (a reload waits while someone uses the analyzer).
+  const askPush = async () => {
+    const oid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    try {
+      await fetch(base + '/api/outbox', {
+        method: 'POST',
+        headers: { 'X-Sync-Key': syncCfg.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ oid, key: '__msg', ops: [{ msg: { type: 'PUSH_NOW' } }] }),
+      });
+    } catch { /* offline: the wait below says so */ }
+  };
+  const WAIT_MS = 7 * 60_000;
+  const ASK_AT = [75_000, 4 * 60_000];
   const t0 = Date.now();
   let seen = '';
   let result = 'timeout';
   let lastSync = 0;
-  console.log('\nChecking that the extension reloads on the new code (up to 5 minutes; --no-check skips this)...');
+  console.log('\nChecking that the extension reloads on the new code (up to 7 minutes; --no-check skips this)...');
   while (Date.now() - t0 < WAIT_MS) {
     await new Promise((res) => setTimeout(res, 20_000));
+    while (ASK_AT.length && Date.now() - t0 >= ASK_AT[0]) { ASK_AT.shift(); await askPush(); }
     try {
       const m = await (await get('/api/manifest')).json();
       lastSync = Date.parse(m.exportedAt) || 0;
