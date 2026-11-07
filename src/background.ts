@@ -7419,7 +7419,26 @@ const UPDATE_RELOAD_GAP_MS = 3 * 60_000;
 const UPDATE_RELOAD_ALARM = 'update_reload';
 const UPDATE_AUTO_KEY = 'update_auto_reload_v1';
 
+// 722: `npm run update` writes update-busy.json while it pulls and builds. A reload in
+// that window read a half-built dist/ and froze Chrome on "Error Loading Extension"
+// (11-07), so any reload waits until the file is gone. A file over 15 minutes old is
+// a run that died without cleaning up, and is ignored.
+const UPDATE_BUSY_MAX_MS = 15 * 60_000;
+async function updateBusy(): Promise<boolean> {
+  try {
+    const r = await fetch(chrome.runtime.getURL('update-busy.json'), { cache: 'no-store' });
+    if (!r.ok) return false;
+    const at = Number((await r.json())?.at) || 0;
+    return Date.now() - at < UPDATE_BUSY_MAX_MS;
+  } catch { return false; }
+}
+
 async function reloadExtension(why: 'update' | 'phone'): Promise<void> {
+  if (await updateBusy()) {
+    console.log('[Update] an update is building; reload held for 30 seconds');
+    void chrome.alarms.create(UPDATE_RELOAD_ALARM, { delayInMinutes: 0.5 });
+    return;
+  }
   const url = chrome.runtime.getURL('analyzer.html');
   const open = (await chrome.tabs.query({})).some(t => !!t.url && t.url.startsWith(url));
   const front = (await chrome.tabs.query({ active: true, lastFocusedWindow: true })).some(t => !!t.url && t.url.startsWith(url));
