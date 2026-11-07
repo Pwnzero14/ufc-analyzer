@@ -18523,7 +18523,7 @@ function currentPredictionEvent(): PredictionEvent | null {
 function outcomeBetHtml(stat: string, dir: string, statLabel: string, fighter: string): string {
   const label = shownOutcomeLabel(stat, String(statLabel || outcomeLabel(stat, null))).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const yes = String(dir).toUpperCase() === 'OVER';
-  const tip = `${prettyName(fighter)}: ${yes ? 'YES' : 'NO'} on ${label}${outcomeKind(stat)?.hand ? ' (graded by hand)' : ''}`.replace(/"/g, '&quot;');
+  const tip = `${prettyName(fighter)}: ${yes ? 'YES' : 'NO'} on ${label}${outcomeKind(stat)?.hand || stat === 'ptded' ? ' (graded by hand)' : ''}`.replace(/"/g, '&quot;');
   return `<b class="bps-dir ${yes ? 'ov' : 'un'}">${yes ? 'YES' : 'NO'}</b><i class="bps-stat st-outcome" title="${tip}">${label}</i>`;
 }
 function statCellHtml(stat: string, statLabel: string, fighter: string, book: string | null | undefined, heldLine: number | null | undefined, dir: string, live: boolean, actual?: number | null): string {
@@ -27078,7 +27078,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         lastFight = fk;
         const unit = r.source === 'ft' ? 'm' : '';
         const okP = outcomeKind(r.source);
-        const status = (okP && (okP.hand || l.outcome === 'pending')
+        const status = (okP && (okP.hand || r.source === 'ptded' || l.outcome === 'pending')
           // 557b: graded by hand, like a slip's outcome leg.
           ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="${'note' in l && l.note ? `${String(l.note).replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
           : (okP || mostProp(r.source)) && l.outcome !== 'pending'
@@ -27604,7 +27604,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // 557b: an outcome leg settle can't grade (a round spread, OTHER, a no
           // contest) or one graded by hand takes a tap: ○ → ✓ → ✗ → ○.
           // 692: a MOST leg that tied, or one already graded by hand, takes the same tap.
-          const st = ((ok && (ok.hand || x.outcome === 'pending' || x.l.result)) || (mostProp(x.l.stat) && (x.note || x.l.result))
+          const st = ((ok && (ok.hand || x.l.stat === 'ptded' || x.outcome === 'pending' || x.l.result)) || (mostProp(x.l.stat) && (x.note || x.l.result))
             ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
             : `<span class="plp-mini ${x.outcome}">${mark}</span>`)
             + (x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '');
@@ -49844,7 +49844,7 @@ function bindWhatsNew(): void {
 // reads the summary the laptop sends after each live settle (/api/live), every
 // minute while it is open, and falls back to the synced copy.
 type PhoneBridge = { live?: () => Promise<unknown>; syncedAt?: () => string | null };
-const FN_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN', kalshi: 'KAL', betr_sportsbook: 'BTR SB', novig: 'NOV', thescore: 'TSB' };
+const FN_BOOK_SHORT: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN', kalshi: 'KAL', betr_sportsbook: 'BTR SB', novig: 'NOV', thescore: 'TSB', caesars: 'CZR' };
 let _fn: FightNightState | null = null;
 let _fnFromPhoneFeed = false;
 let _fnTimer: number | null = null;
@@ -50677,7 +50677,7 @@ async function downloadStorageBackup(): Promise<number> {
 // goes through the bet outbox (554), so the laptop saves it on its next pull.
 const ADD_BET_BOOKS: Array<[key: string, label: string]> = [
   ['draftkings_sportsbook', 'DraftKings'], ['pick6', 'Pick6'], ['underdog', 'Underdog'], ['prizepicks', 'PrizePicks'],
-  ['betr', 'Betr Fantasy'], ['betr_sportsbook', 'Betr Sportsbook'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['kalshi', 'Kalshi'], ['novig', 'Novig'], ['thescore', 'theScore Bet'], ['other', 'Other'],
+  ['betr', 'Betr Fantasy'], ['betr_sportsbook', 'Betr Sportsbook'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['kalshi', 'Kalshi'], ['novig', 'Novig'], ['thescore', 'theScore Bet'], ['caesars', 'Caesars'], ['other', 'Other'],
 ];
 // FT lines are minutes; KO, SUB and DEC are "wins by KO / SUB / decision" props,
 // so over 0.5. DEC (557) is a book's "by decision" or FanDuel's "by Points";
@@ -52840,7 +52840,7 @@ function initAnalyzerCore(): void {
       ['mybets', '🎟', 'My Bets', 'ledger placed parlays bankroll exposure'], ['calibration', '📈', 'Calibration', 'accuracy model'], ['archive', '🗂', 'Archive', 'results history'],
     ];
     const actions: Array<[string, string, string, string]> = [
-      ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi betr sportsbook novig thescore'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
+      ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi betr sportsbook novig thescore caesars point deduction'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
       ['breakdownsBtn', '🎙', 'Breakdowns', 'youtube analysts video notes predictions'],
       ['lineShopBtn', '🛒', 'Line Shop', 'odds value compare books'], ['reportCardBtn', '📊', 'Report card', 'event breakdown'],
       ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],

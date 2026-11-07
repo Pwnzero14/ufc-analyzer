@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '727', date: '2026-11-07', title: 'Point deducted bets (and Caesars) in Add bet',
+    text: 'Add bet\'s Fight result list now has POINT DEDUCTED: a Yes/No bet on the referee taking a point from either fighter during the fight. Like GOES THE DISTANCE, it picks the fight, not a fighter. The settled data doesn\'t record deductions, so it stays ○ GRADE after the card and you tap it ✓ or ✗ in the Placed or Parlay Ledger. Caesars is in the book list too (CZR in the fight night tracker).',
+    where: '⋯ More › ＋ Add bet',
+    open: '#addBetBtn',
+  },
+  {
     id: '726', date: '2026-11-07', title: 'Best Picks rows line up in COMPACT',
     text: 'With ▤ COMPACT on, every row in Best Overs and Best Unders is now the same height (64px), on both sides. The #1 and #2 rows and the HIGH and MED rows had their own padding, so their names, chips and line boxes sat 2-4px off, and a chip row that wrapped made its row taller. Now the name, the chip row, the line box and WIN/EV each start at the same spot on every row; the chips sit in a two-line box ending on the name\'s line (a longer chip row scrolls inside it, nothing is dropped). Looks only: no lean, rank, line or confidence changes.',
     where: 'AI Best Picks (laptop, ▤ COMPACT on)',
