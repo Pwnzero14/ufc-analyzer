@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '723', date: '2026-11-07', title: '🕰 Scorecard for the Control and PrizePicks FP projections',
+    text: 'Prediction Accuracy now grades the 720 projections for Pick6 Control and PrizePicks FP after each card: how far each sat from the posted line, its miss against what happened next to the line\'s own miss (gold when the projection beat the line), and a side record (projection 10%+ under the line: how often it went under; 10%+ over: how often it went over). It fills in from tonight\'s card on. Nothing reads these projections yet; this is how we\'ll know when something should.',
+    where: 'Archive › Predictions › Learning Summary › 🕰 CTRL & PP FP PROJECTIONS',
+  },
+  {
     id: '722', date: '2026-11-07', title: '🛡 Updates can\'t freeze the extension any more',
     text: 'On 11-07 Chrome reloaded the extension while an update was still rebuilding it, hit half-written files and froze on "Error Loading Extension", so nothing fetched, synced or ran from the phone for hours. Now an update builds in a side folder and only swaps a finished, error-free build in, the extension waits to reload until the update is done, and the old committed build no longer lands on disk mid-update. At the end `npm run update` watches the phone site for up to 5 minutes and says whether the extension came back on the new code, is waiting for ↻ UPDATE READY, or isn\'t syncing at all (then Chrome needs a Retry or a reload at chrome://extensions).',
     where: 'Laptop: npm run update (and the automatic update)',
