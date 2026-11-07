@@ -34,6 +34,9 @@ web/.dev.vars
 
 # GLOW-UP 556c: written by npm run update, read by the extension
 update-stamp.json
+update-busy.json
+.dist-next/
+.dist-keep/
 
 # GLOW-UP 607: the laptop's auto-update (state, lock, launcher, task definition;
 # its log is covered by *.log)

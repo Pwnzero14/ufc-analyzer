@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '722', date: '2026-11-07', title: '🛡 Updates can\'t freeze the extension any more',
+    text: 'On 11-07 Chrome reloaded the extension while an update was still rebuilding it, hit half-written files and froze on "Error Loading Extension", so nothing fetched, synced or ran from the phone for hours. Now an update builds in a side folder and only swaps a finished, error-free build in, the extension waits to reload until the update is done, and the old committed build no longer lands on disk mid-update. At the end `npm run update` watches the phone site for up to 5 minutes and says whether the extension came back on the new code, is waiting for ↻ UPDATE READY, or isn\'t syncing at all (then Chrome needs a Retry or a reload at chrome://extensions).',
+    where: 'Laptop: npm run update (and the automatic update)',
+  },
+  {
     id: '721', date: '2026-11-07', title: '⚡ Generate Predictions from the phone',
     text: 'The phone\'s Predictions panel now has ⚡ GENERATE ON LAPTOP. Tap it and your laptop runs Generate Predictions on its next sync (about 2 minutes) as long as Chrome is open there: it uses the analyzer tab if one is open, or opens one in the background. The new lines reach the phone on the sync after the run (tap 📱 Sync now to hurry it), and the line under the button says how the laptop\'s last run went.',
     where: 'Phone › Archive › Predictions › ⚡ GENERATE ON LAPTOP',

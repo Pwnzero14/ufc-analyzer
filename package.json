@@ -3,7 +3,7 @@
   "version": "2.1.0",
   "description": "Auto-fetches UFC fantasy lines from Pick6 & Underdog, detects upcoming cards, and updates the analyzer automatically.",
   "scripts": {
-    "build": "tsc",
+    "build": "node scripts/build-safe.mjs",
     "watch": "tsc --watch",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "snapshot:analyzer": "node snapshot-analyzer.js",
