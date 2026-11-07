@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '711', date: '2026-11-07', title: 'Three FP Challengers from the history check',
+    text: 'The Time Machine now rebuilds FP lines too (Pick6, Underdog and Betr scoring, about 14,800 past fights). Three FP unders that beat the usual FP under rate (about 64%) now run as Challengers and earn a live record: big underdogs (+250 or longer) FP under (78% in history, 77% on 2026 lines), a fighter 5+ years older FP under (70%), and a fighter back after a year or more out FP under (67%). They call on a Pick6, Underdog or Betr line only, since PrizePicks scores FP on its own scale. It changes no lean.',
+    where: 'Archive › Challengers, and the Promotion Board',
+  },
+  {
     id: '710', date: '2026-11-07', title: 'Challengers: 7 new from the history check, 3 retired',
     text: 'The Time Machine checked every Challenger against about 14,000 rebuilt UFC lines since 2007 with real closing moneylines. Seven reads that held up now run as Challengers on every card and earn their own live record: big underdogs (+250 or longer) SS under, big favourites (-250 or shorter) TD over, a wrestler giving up 4"+ of reach TD over, a fighter who shoots 5+ takedowns per 15 but lands only 1 to 2.5 TD over, a fighter 3"+ shorter SS under and R1 SS under, and a fighter 5+ years older SS under. Three that looked like luck on that check are switched off: Wrestler unders → over, Win-streak SS unders → over and Grappler vs grappler SS unders → over. The three TD overs are edges over how often TD overs usually hit (about 34%), so they can show LOSING at even money while still saying the TD under is weaker there. It changes no lean.',
     where: 'Archive › Challengers, and the Promotion Board',
