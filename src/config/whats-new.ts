@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '713', date: '2026-11-07', title: 'Correlation Atlas in the Parlay Lab',
+    text: 'When your slip has two legs from the same fight, a 📚 HISTORY line now shows how often that pair both hit in the 150 past UFC fights most like this one (similar odds, weight class, rounds, height and reach gaps, and both fighters\' pace, damage taken, wrestling, control, finishing and fight length), blended with every fight with that kind of favourite, at lines the Time Machine rebuilt from real posted lines. Green means the legs move together, red means they work against each other. Example: both fighters\' SS unders hit together about 39-42% of the time in history and 48% on your 2026 lines, well above the 33% a 3x 2-pick needs; one fighter\'s SS over with the other\'s SS under hit only about 15-19%. It changes no price on the slip.',
+    where: 'Parlay Lab › YOUR PARLAY (2+ legs from one fight)',
+  },
+  {
     id: '712', date: '2026-11-07', title: 'Six Challengers found by the Rule Forge',
     text: 'The Rule Forge tried 2,846 rules on about 15 years of rebuilt lines, found them on 2007-2020 and kept only those that won again in 2021-24, 2025-26 and on real 2026 lines. Six now run as Challengers and earn a live record: opponent 6′3″ or taller (or a 77″+ reach) SS and R1 SS under; a fighter 6′3″+ TD under; out-grappled (opponent averages 16.5+ more seconds of control per minute) TD and FP under; out-wrestled (opponent lands 1.6+ more takedowns per 15) TD and SS under; a Pick6/UD/Betr FP line of 51.5 or lower under; and a fighter who scores little FP outside the win bonus FP under. It changes no lean.',
     where: 'Archive › Challengers, and the Promotion Board',

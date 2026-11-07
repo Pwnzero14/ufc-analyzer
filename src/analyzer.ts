@@ -53,6 +53,7 @@ import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from '
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
 import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
+import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
 import { versionLeague, type VlRow } from './services/version-league.js';
@@ -18201,6 +18202,69 @@ function buildRankedParlayLeg(
   };
 }
 
+/** 713: the Atlas matchup vector for a fight, favourite first: odds, weight class, rounds,
+ *  height and reach gaps, then each fighter's pace, damage taken, TD/15, control/min,
+ *  finish share and minutes per fight from his UFC history (as the offline data has it). */
+const ATLAS_WC: Record<string, number> = { womenStrawweight: -0.5, flyweight: 1, womenFlyweight: 0.5, bantamweight: 2, womenBantamweight: 1.5, featherweight: 3, womenFeatherweight: 2.5, lightweight: 4, welterweight: 5, middleweight: 6, lightHeavyweight: 7, heavyweight: 8 };
+function atlasSide(db: AnalyzerFighter['db'] | null | undefined): Array<number | null> {
+  const h = (db?.history || []).filter(x => Number(x.timeSecs) > 0);
+  if (!h.length) return [null, null, null, null, null, null];
+  const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+  const sum = (fn: (x: typeof h[number]) => number): number => h.reduce((a, x) => a + (Number(fn(x)) || 0), 0);
+  return [sum(x => Number(x.sigStr)) / mins, sum(x => Number(x.oppStats?.sigStr)) / mins, sum(x => Number(x.td)) / mins * 15, sum(x => Number(x.ctrlSecs)) / mins, h.filter(x => isFinish(x.method)).length / h.length, mins / h.length];
+}
+function atlasVector(fav: AnalyzerFighter, dog: AnalyzerFighter, pFav: number | null): Array<number | null> {
+  const key = (n: string): string => (normalizeName(n) || n);
+  const pair = upcomingCardPairs.find(p => p.f1 === key(fav.name) || p.f2 === key(fav.name));
+  const wc = pair?.weightClass ? ATLAS_WC[pair.weightClass] ?? null : null;
+  const rounds = scheduledRoundsMap.get(key(fav.name)) ?? 3;
+  const gap = (a: unknown, b: unknown): number | null => (Number(a) > 0 && Number(b) > 0 ? Number(a) - Number(b) : null);
+  return [pFav, wc, rounds, gap(fav.db?.heightIn, dog.db?.heightIn), gap(fav.db?.reachIn, dog.db?.reachIn), ...atlasSide(fav.db), ...atlasSide(dog.db)];
+}
+
+// ── 713 · CORRELATION ATLAS ──────────────────────────────────────────────────
+// Every pair of slip legs from one fight (one fighter twice, or both fighters), read
+// against ~14,800 past fights at Time Machine lines: how often both hit, and how often
+// they would if unrelated. History, not this card's numbers; it changes no price.
+function atlasSlipHtml(legs: ParlayLeg[], fighterFor: (l: ParlayLeg) => AnalyzerFighter | undefined): string {
+  const ok = (l: ParlayLeg): AtlasStat | null => {
+    if (l.stat === 'ss' || l.stat === 'ss_r1' || l.stat === 'td') return l.stat;
+    if (l.stat === 'fp' && !/prize|\bpp\b/i.test(`${l.bookKey ?? ''} ${l.platform ?? ''}`)) return 'fp';
+    return null;
+  };
+  const nm = (f: AnalyzerFighter): string => (normalizeName(f.name) || f.name).toLowerCase();
+  const items = legs.map(l => ({ l, f: fighterFor(l), st: ok(l) })).filter(x => x.f && x.st) as Array<{ l: ParlayLeg; f: AnalyzerFighter; st: AtlasStat }>;
+  const chips: string[] = [];
+  const lab = (x: { l: ParlayLeg; st: AtlasStat }): string => `${prettyName(x.l.fighter).split(' ').slice(-1)[0]} ${x.st === 'ss_r1' ? 'R1 SS' : x.st.toUpperCase()} ${x.l.direction === 'over' ? '▲' : '▼'}`;
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const A = items[i], B = items[j];
+      const same = nm(A.f) === nm(B.f);
+      const oppA = opponentEntryOf(A.f);
+      if (!same && !(oppA && nm(oppA) === nm(B.f))) continue;
+      const opp = same ? oppA : B.f;
+      const pA = shadowWinChance(A.f, opp);
+      const h = atlasPair({ stat: A.st, dir: A.l.direction, who: 0 }, { stat: B.st, dir: B.l.direction, who: same ? 0 : 1 }, pA, !opp || nm(A.f) <= nm(opp));
+      if (!h) continue;
+      // Matchup matching: the closest past fights to this one, blended with the band rate.
+      const aFav = pA == null ? nm(A.f) <= nm(opp ?? A.f) : pA >= 0.5;
+      const favF = aFav ? A.f : opp, dogF = aFav ? opp : A.f;
+      const m = favF && dogF ? atlasMatch(atlasVector(favF, dogF, pA == null ? null : Math.max(pA, 1 - pA)),
+        { stat: A.st, dir: A.l.direction, fav: aFav }, { stat: B.st, dir: B.l.direction, fav: same ? aFav : !aFav }, h.both) : null;
+      const both = m ? m.both : h.both;
+      const lift = h.ind > 0 ? both / h.ind : h.lift;
+      const cls = lift >= 1.08 ? 'with' : lift <= 0.92 ? 'against' : 'flat';
+      const word = cls === 'with' ? 'move together' : cls === 'against' ? 'work against each other' : 'barely linked';
+      const tip = m
+        ? `In the ${ATLAS_K} past UFC fights closest to this one (odds, weight class, rounds, height and reach gaps, both fighters' pace, damage taken, wrestling, control, finishing and fight length), these two legs both hit ${m.k} times (${Math.round(m.k / ATLAS_K * 100)}%). Blended with all ${h.n.toLocaleString('en-US')} fights with this kind of favourite (${Math.round(h.both * 100)}%): ${Math.round(both * 100)}%, against ${Math.round(h.ind * 100)}% if the legs were unrelated.`
+        : `In ${h.n.toLocaleString('en-US')} past UFC fights with this kind of favourite, these two legs both hit ${Math.round(h.both * 100)}% of the time at rebuilt lines, against ${Math.round(h.ind * 100)}% if they were unrelated (×${h.lift.toFixed(2)}).`;
+      chips.push(`<span class="psf-chip ${cls}" title="${tip}${same ? ' Pick\'em apps won\'t take one fighter twice; this is for sportsbook same-game parlays.' : ''}">${lab(A)} + ${lab(B)}<b>${Math.round(both * 100)}%</b><i>${m ? 'matchups' : 'favourite band'} · ${word}</i></span>`);
+    }
+  }
+  if (!chips.length) return '';
+  return `<div class="psf-strip"><span class="psf-lab" title="Correlation Atlas: how often these same-fight pairs both hit across UFC fights since 2007 at lines the Time Machine rebuilt from real posted lines, from the 150 past matchups closest to this one blended with every fight with this kind of favourite. On your 2026 lines both fighters' SS unders hit together 48% of the time (332 fights). History only: the slip's prices don't use it.">📚 HISTORY</span>${chips.join('')}</div>`;
+}
+
 // ── GLOW-UP 512 · SAME-FIGHT ENGINE CHECK ───────────────────────────────────
 // Pick'em apps won't take one fighter twice, but both fighters of ONE fight can
 // sit on a slip, and those legs are tied through the fight: its length, its one
@@ -18733,6 +18797,10 @@ function renderParlayLab(container: HTMLElement): void {
     if (changed && currentView === 'parlaylab') renderParlayLab(container);
   });
   void refreshSameFightRates().then((changed) => {
+    if (changed && currentView === 'parlaylab') renderParlayLab(container);
+  });
+  // 713: the Atlas matchup data loads on first use (about 0.6 MB).
+  if (!atlasFightsReady()) void loadAtlasFights().then((changed) => {
     if (changed && currentView === 'parlaylab') renderParlayLab(container);
   });
   // YOU n/m chip for a leg's stat + direction — informational only (house
@@ -20025,9 +20093,12 @@ function renderParlayLab(container: HTMLElement): void {
       }
     }
 
+    let atlasHtml = '';
+    try { atlasHtml = atlasSlipHtml(selectedLegs, fighterForLeg); } catch { /* history is optional */ }
     slipSummaryHtml = `<div class="parlay-slip-summary">
       ${deckHtml}
       ${sameFightHtml}
+      ${atlasHtml}
       ${ladderHtml}
       <div class="pss-strip">
         <span class="pss-weak" title="Lowest-confidence leg in the slip — the most likely one to sink it">WEAKEST <b>${prettyName(weakest.fighter)} ${weakest.stat === 'ss_r1' ? 'R1 SS' : weakest.stat.toUpperCase()} ${weakest.confidence}%</b><i class="pss-win" title="GLOW-UP 467: priced win % for this leg — what the combined % and EV use">win ${legWinPct(weakest)}%</i><button class="pss-weak-act" data-parlay-drop="${weakestKey}" title="Drop this leg from the slip">✕ drop</button>${swapPlan ? `<button class="pss-weak-act swap" data-parlay-swap="1" title="Swap it for ${swapPlan.toLabel.replace(/"/g, '&quot;')} — the highest-confidence available leg that doesn't conflict with the rest of your slip">⇄ swap</button>` : ''}</span>
