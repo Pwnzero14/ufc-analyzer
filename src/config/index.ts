@@ -365,6 +365,11 @@ export const NAME_ALIASES: Record<string, string> = {
   // Pick6 line, and a phantom PRELIM card carrying her Underdog SS and TD lines.
   'Ana Talita De Oliviera Alencar': 'Talita Alencar',
   'Ana Talita De Oliveira Alencar': 'Talita Alencar',
+  // 2026-11-07 (vs. Jonny Parsons): Betr lists him as "Jose Henrique" and UFCStats
+  // as "Jose Henrique Nascimento De Souza"; the card and the other books use "Jose
+  // Souza". His Betr SS line stuck Card week's settle as off the card.
+  'Jose Henrique': 'Jose Souza',
+  'Jose Henrique Nascimento De Souza': 'Jose Souza',
 };
 
 // GLOW-UP 556b — name fixes saved from the analyzer (✓ SAME FIGHTER on a name
