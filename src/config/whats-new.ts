@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '736', date: '2026-11-08', title: 'Main event and co-main R1 SS unders are now tracked',
+    text: 'A new Challenger takes the round 1 SS under for both fighters in the main event and the co-main and grades itself each card. On 28 cards of posted R1 SS lines, unders hit 63% in main events and 71% in co-mains against 49% on the prelims, in both halves of the archive. SS, TD, FP, fight time and control showed no such slot effect. Track only: nothing on the board changes.',
+    where: 'Archive › Scoreboards › Challengers',
+  },
+  {
     id: '735', date: '2026-11-08', title: 'Fight night recap glow-up',
     text: 'The Night Recap in 📺 Fight night gets the HUD look: corner brackets and lit top edges on the money tiles, a hit-rate ring on LEGS, a lit divider between BEST FIGHT and COSTLIEST, glass strips for ONE AWAY and the takeaways, lit meter cells in Legs by stat and glass rows for near misses. Same rows, same order, same colours. Looks only, on laptop and phone.',
     where: '⋯ More › 📺 Fight night',

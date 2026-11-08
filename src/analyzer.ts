@@ -1633,6 +1633,21 @@ async function loadCardFirstBell(card: UpcomingCard): Promise<void> {
 // reliably "prelims first, main event last" for upcoming events, so we identify
 // the main event by matching "X vs Y" in the event name against upcomingCardPairs.
 // Returns null if no title is set, the regex doesn't match, or no pair lines up.
+// 736: 'main' when the fighter is in the event-title headliner pair, 'co-main' when he's
+// in the card's second pair and the card lists the headliner first (UFCStats' upcoming
+// order isn't always main-first, so a positional co-main is only trusted then).
+function topTwoFightSlot(f: AnalyzerFighter): 'main' | 'co-main' | null {
+  const hp = findHeadlinerPair();
+  if (!hp || upcomingCardPairs.length < 2) return null;
+  const n = normalizeName(f.name) || f.name;
+  const inPair = (p: { f1: string; f2: string }): boolean =>
+    n === p.f1 || n === p.f2 || strictCardNameMatch(n, p.f1) || strictCardNameMatch(n, p.f2);
+  if (inPair(hp)) return 'main';
+  const first = upcomingCardPairs[0];
+  if (!(first.f1 === hp.f1 && first.f2 === hp.f2) && !(first.f1 === hp.f2 && first.f2 === hp.f1)) return null;
+  return inPair(upcomingCardPairs[1]) ? 'co-main' : null;
+}
+
 function findHeadlinerPair(): { f1: string; f2: string } | null {
   if (!upcomingCardPairs.length) return null;
   const title = upcomingEventName || inferredEventNameFromLines;
@@ -25065,6 +25080,21 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const leg = shadowLeanLeg(f, 'ss_r1');
       const l = leanForStat(f, 'ss_r1');
       return leg ? [{ stat: 'ss_r1', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  // 736: the top two fights' R1 SS lines run high. On 28 cards (Apr to Nov) of posted
+  // R1 SS lines matched to UFCStats bout order, unders hit 63% in main events (121
+  // lines, 54 fighters) and 71% in co-mains (116, 45) against 49% on prelims, both
+  // halves alike; SS, TD, FP, FT and CTRL showed no such slot effect. Track only.
+  { id: 'top-two-r1-under', tag: 'R1 SS', title: 'Main event or co-main → R1 SS under',
+    what: 'Round 1 SS under for both fighters in the main event (from the event title) and the co-main (the card\'s second fight, only when the card lists the main event first)',
+    built: 67, builtNote: 'R1 SS unders hit 63% in main events (121 lines) and 71% in co-mains (116) on 28 cards, against 49% on prelims (433), and held in both halves (62/63%, 69/71%)',
+    trackOnly: true,
+    calls: (f) => {
+      if (!topTwoFightSlot(f)) return [];
+      const leg = shadowLeanLeg(f, 'ss_r1');
+      if (!leg || !statUnderBookOffered(f, 'ss_r1', leg.book)) return [];
+      const l = leanForStat(f, 'ss_r1');
+      return [{ stat: 'ss_r1', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
   { id: 'older-ss-under', tag: 'SS', title: '5+ years older → SS under',
     what: 'A fighter 5 or more years older than the opponent is called under on SS',
