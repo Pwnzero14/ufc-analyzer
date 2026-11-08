@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '729', date: '2026-11-08', title: 'Fight night grades faster',
+    text: 'On card night your laptop now checks UFCStats every minute (was 2) and always reads a fresh copy of the fight pages, so a quick finish grades about a minute after UFCStats posts it. A graded fight also sends your full sync to the phone right away, and the laptop picks up ⚡ GRADE NOW within a minute. The Fight night footer no longer says "no live update" while your laptop is syncing.',
+    where: '📺 Fight night',
+  },
+  {
     id: '727b', date: '2026-11-07', title: 'BetMGM in Add bet',
     text: 'Add bet\'s book list now has BetMGM (MGM in the fight night tracker).',
     where: '⋯ More › ＋ Add bet',
