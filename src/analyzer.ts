@@ -24222,6 +24222,8 @@ const RULE_MIN_LEGS = 10;
 type RuleLeg = { ek: string; date: string; hit: boolean };
 const RSB_PROP_TYPES: Record<string, string[]> = {
   ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'], kd: ['KD'], ko: ['KO'], sub: ['SUB'],
+  // 733: body and leg strikes, from the per-fighter UFCStats result rows the settle writes.
+  ss_body: ['ss_body', 'ss body'], ss_leg: ['ss_leg', 'ss leg'],
 };
 
 /** The settled-leg grader the Rule Scoreboard and the Challengers board share:
@@ -24600,7 +24602,7 @@ function ruleScoreboardHtml(
 // hit rate that a coin would not reach 9 times in 10 (one-sided z of 1.28).
 const SHADOW_LOG_KEY = 'shadow_calls_v1';
 type ShadowSide = 'over' | 'under';
-type ShadowStat = 'fp' | 'ss' | 'ss_r1' | 'td' | 'ft' | 'ctrl';
+type ShadowStat = 'fp' | 'ss' | 'ss_r1' | 'td' | 'ft' | 'ctrl' | 'ss_body' | 'ss_leg';
 type ShadowCall = { k: string; id: string; event: string; ek: string; cardTs: number; fighter: string; stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null; at: number };
 type ShadowDraft = { stat: ShadowStat; book: string; line: number; side: ShadowSide; live: ShadowSide | null; conf: number | null };
 interface ShadowChallengerSpec {
@@ -24623,7 +24625,7 @@ function shadowSide(l: LeanResult | null | undefined): ShadowSide | null {
 }
 /** The line a stat's lean was made at and a book posting it. SS and TD leans carry
  *  their own line (TD keeps the best of the posted lines); FP uses the active one. */
-function shadowLeanLeg(f: AnalyzerFighter, stat: ShadowStat): { line: number; book: string } | null {
+function shadowLeanLeg(f: AnalyzerFighter, stat: Exclude<ShadowStat, 'ss_body' | 'ss_leg'>): { line: number; book: string } | null {
   const entries = getSourceLineEntries(f, stat);
   const active = getSourceActivePlatformKey(f, stat);
   const own = Number(leanForStat(f, stat)?.line);
@@ -24904,6 +24906,28 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       if (!leg || !statUnderBookOffered(f, 'ss', leg.book)) return [];
       const l = leanForStat(f, 'ss');
       return [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
+  // 733: body and leg strike props (PrizePicks, sometimes Underdog) have no lean. Their
+  // lines sit near each fighter's median and finishes drag results under: on the 74
+  // posted lines since June (9 cards) leg went under 29/39 and body 21/35, while a lean
+  // from his last 6 fights lost to that (leg overs 5/22, body 9/19). Track only.
+  { id: 'leg-under', tag: 'LEG', title: 'Leg strikes → under',
+    what: 'Take the under on every posted leg strike line (PrizePicks first, else Underdog)',
+    built: 74, builtNote: '29 of 39 posted leg lines went under on 9 cards (Jun to Nov); a lean from his last 6 fights did worse (overs 5 of 22)',
+    trackOnly: true,
+    calls: (f) => {
+      const pp = Number(f.line_pp_ss_leg), ud = Number(f.line_ud_ss_leg);
+      const leg = pp > 0 ? { line: pp, book: 'prizepicks' } : ud > 0 ? { line: ud, book: 'underdog' } : null;
+      return leg ? [{ stat: 'ss_leg', ...leg, side: 'under', live: null, conf: null }] : [];
+    } },
+  { id: 'body-under', tag: 'BODY', title: 'Body strikes → under',
+    what: 'Take the under on every posted body strike line (PrizePicks first, else Underdog)',
+    built: 60, builtNote: '21 of 35 posted body lines went under on 9 cards (Jun to Nov); a lean from his last 6 fights did worse (overs 9 of 19)',
+    trackOnly: true,
+    calls: (f) => {
+      const pp = Number(f.line_pp_ss_body), ud = Number(f.line_ud_ss_body);
+      const leg = pp > 0 ? { line: pp, book: 'prizepicks' } : ud > 0 ? { line: ud, book: 'underdog' } : null;
+      return leg ? [{ stat: 'ss_body', ...leg, side: 'under', live: null, conf: null }] : [];
     } },
   // 705 (Base Rate Benchmark, 704): where the model has no lean, the under still won on
   // pick'em lines: SS 38/62, FT 24/38, CTRL 27/37 on the 6 cards with per-stat reads
@@ -25742,9 +25766,10 @@ function baseBenchHtml(
 // Challenger calls (shadow_calls_v1, which carry the board's side) graded against the
 // archive, split by "a Challenger agreed" and "a Challenger went against". Display only.
 type StackSrc = { name: string; side: ShadowSide; agree: boolean };
-const STACK_STATS: ShadowStat[] = ['ss', 'td', 'fp', 'ft'];
+type LeanShadowStat = Exclude<ShadowStat, 'ss_body' | 'ss_leg'>;
+const STACK_STATS: LeanShadowStat[] = ['ss', 'td', 'fp', 'ft'];
 const STACK_PRED_GAP = 0.08; // predictor number 8%+ off the line counts as a side
-function signalStack(f: AnalyzerFighter, calls: Array<{ title: string; d: ShadowDraft }>, stat: ShadowStat): { side: ShadowSide; srcs: StackSrc[] } | null {
+function signalStack(f: AnalyzerFighter, calls: Array<{ title: string; d: ShadowDraft }>, stat: LeanShadowStat): { side: ShadowSide; srcs: StackSrc[] } | null {
   const side = shadowSide(leanForStat(f, stat));
   if (!side) return null;
   const srcs: StackSrc[] = [];
@@ -25913,7 +25938,7 @@ function challengersHtml(
   const cardLabel = (ts: number): string => (Number.isFinite(ts) && ts > 0
     ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
     : '—');
-  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
+  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', ss_body: 'BODY', ss_leg: 'LEG' };
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
 
   let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0;

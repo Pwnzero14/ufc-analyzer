@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '733', date: '2026-11-08', title: 'Body and leg strike unders are now tracked',
+    text: 'Two new Challengers take the under on every posted body and leg strike line (PrizePicks first, else Underdog) and grade themselves each card. On the 74 lines since June, leg went under 29 of 39 and body 21 of 35, and a lean from each fighter\'s last 6 fights did worse, so these stay track only: nothing on the board changes.',
+    where: 'Archive › Scoreboards › Challengers',
+  },
+  {
     id: '732', date: '2026-11-08', title: 'See how each predicted line was built, and where the model reads each division',
     text: 'Predictions rows have a ≋ BUILD button (or tap any stat number): it opens a strip per stat showing each stage of the predictor, from pace × minutes through style and form, how books priced him, win chance and rounds, the Time Machine blend, the market anchor and the book calibration, with the posted line marked, so you can see which stage opens the gap. Lines fill in from your next Generate Predictions. New in Scoreboards: the Division Heat Grid, the model\'s graded leans by weight class and stat, gold where it reads a division better than usual and chrome blue where worse.',
     where: 'Archive › Predictions (≋ BUILD) · Archive › Scoreboards › Division Heat Grid',
