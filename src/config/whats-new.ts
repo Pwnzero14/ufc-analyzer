@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '735', date: '2026-11-08', title: 'Fight night recap glow-up',
+    text: 'The Night Recap in 📺 Fight night gets the HUD look: corner brackets and lit top edges on the money tiles, a hit-rate ring on LEGS, a lit divider between BEST FIGHT and COSTLIEST, glass strips for ONE AWAY and the takeaways, lit meter cells in Legs by stat and glass rows for near misses. Same rows, same order, same colours. Looks only, on laptop and phone.',
+    where: '⋯ More › 📺 Fight night',
+  },
+  {
     id: '734', date: '2026-11-08', title: 'Predicted TD lines sit closer to the books',
     text: 'The line predictor\'s takedown number now lets the opponent\'s TD defence take more off (70%, was 50%) and drops the +15% grappler and +5% vs-striker boosts, which double-counted what a fighter\'s own takedown rate already carries. Replayed on your last 9 cards, the average miss against the posted TD line fell from 0.40 to 0.33 after book calibration. The OFF FORECAST TD chip was refit for the new numbers. Board leans don\'t read this line, so they don\'t change; run Generate Predictions to see the new TD lines.',
     where: 'Archive › Predictions (TD column, ≋ BUILD)',
