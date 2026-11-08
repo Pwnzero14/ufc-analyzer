@@ -54666,7 +54666,7 @@ html.is-phone-web .pred-gen-phone[data-state="failed"] { color: var(--text2, #c9
    whose last line sits on the name's line, and the reason gets its own line.
    A rail longer than two lines scrolls inside its box (no chip is dropped).
    Looks only. */
-body.bp-compact:not(.is-phone-web) .best-picks-grid .best-picks-section .best-pick-row:has(> .bp-main) {
+html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-picks-section .best-pick-row:has(> .bp-main) {
   box-sizing: border-box;
   height: 64px !important;
   min-height: 64px !important;
@@ -54678,28 +54678,28 @@ body.bp-compact:not(.is-phone-web) .best-picks-grid .best-picks-section .best-pi
 }
 /* The tier stripe is 2px (LOW), 3px (MED) or 4px (HIGH) wide; the padding gives
    back the difference so rank, name, chips and line box start at the same x. */
-body.bp-compact:not(.is-phone-web) .best-picks-grid .best-picks-section .best-pick-row.tier-med:has(> .bp-main)  { padding-left: 17px !important; }
-body.bp-compact:not(.is-phone-web) .best-picks-grid .best-picks-section .best-pick-row.tier-high:has(> .bp-main) { padding-left: 16px !important; }
-body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-meta {
+html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-picks-section .best-pick-row.tier-med:has(> .bp-main)  { padding-left: 17px !important; }
+html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-picks-section .best-pick-row.tier-high:has(> .bp-main) { padding-left: 16px !important; }
+html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-meta {
   height: 38px; max-height: 38px;
   align-self: end !important;
   align-content: safe flex-end;
   overflow-x: hidden; overflow-y: auto;
   margin: 0 !important;
 }
-body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row > .bp-main > .best-pick-name {
+html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row > .bp-main > .best-pick-name {
   align-self: end !important; margin: 0 0 1px !important;
 }
-body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row > .bp-main > .best-pick-reason {
+html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row > .bp-main > .best-pick-reason {
   align-self: center !important; margin: 0 !important;
 }
-body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row:has(> .bp-main) > :is(.best-pick-rank, .bp-avatar, .best-pick-line-wrap) {
+html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .bp-main) > :is(.best-pick-rank, .bp-avatar, .best-pick-line-wrap) {
   align-self: center !important; margin-top: 0 !important; margin-bottom: 0 !important;
 }
-body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-line-wrap {
+html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .bp-main) > .best-pick-line-wrap {
   justify-self: stretch !important; width: auto !important; min-width: 0 !important; margin-left: 0 !important; margin-right: 0 !important;
 }
-body.bp-compact:not(.is-phone-web) .best-picks-grid .best-pick-row:has(> .bp-main) .bp-hero-stats {
+html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .bp-main) .bp-hero-stats {
   justify-content: flex-start !important; margin: 0 !important;
   align-self: stretch !important; width: auto !important;
 }
