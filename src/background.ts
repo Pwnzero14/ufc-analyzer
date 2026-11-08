@@ -273,6 +273,14 @@ async function initializeBetrLines() {
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log(`[UFC BG] Message received from ${sender.url?.substring(0, 80) || 'unknown'}: type=${request.type}`);
   
+  // 730 — a Card week step finished on a run the phone or autopilot started: send
+  // the snapshot to the phone now (at most every 2 minutes) instead of at the next
+  // 15-minute push, so the phone's Card week window sees each step.
+  if (request.type === 'PHONE_PUSH') {
+    void requestPhonePush(String(request.why || 'page'));
+    sendResponse({ ok: true });
+    return;
+  }
   // 639 — write the last card's recap now (the Breakdowns window's ↻ link).
   if (request.type === 'RECAP_RUN') {
     void recapPass(true);
@@ -6675,6 +6683,8 @@ async function cardWeekAutoCheck(by: 'auto' | 'phone'): Promise<void> {
   const same = !!finished && status.key === finished.key;
   const tries = (same ? status.tries || 0 : 0) + (by === 'auto' ? 1 : 0);
   await chrome.storage.local.set({ [CARD_WEEK_AUTO_KEY]: { ...(same ? status : {}), key: finished?.key, event: finished?.event, at: Date.now(), outcome: 'run', msg: '', by, tries } });
+  // 730: tell the phone at once that the laptop has it.
+  if (by === 'phone') void requestPhonePush('card week started');
   const url = chrome.runtime.getURL('analyzer.html');
   const tabs = (await chrome.tabs.query({})).filter(t => t.id != null && !t.discarded && !!t.url && t.url.startsWith(url));
   for (const tab of tabs) {

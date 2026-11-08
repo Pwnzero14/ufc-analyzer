@@ -47394,6 +47394,13 @@ async function openCardWeek(): Promise<void> {
   document.getElementById('cardWeekModal')?.classList.remove('is-hidden');
   if (_cardWeekRun) { paintCardWeek(); return; }
   await loadCardWeekView();
+  // 730: on the phone, while the laptop is still running it, watch for its next step.
+  if (document.documentElement.classList.contains('is-phone-web')) {
+    const { status } = await readCardWeekAuto();
+    if (status.outcome === 'run' && status.at && Date.now() - status.at < 2 * 3_600_000) {
+      (window as unknown as { __ufcPhone?: { watchFresh?: (label: string) => void } }).__ufcPhone?.watchFresh?.('🗓 Card week update · tap to load');
+    }
+  }
 }
 
 async function cardWeekStepRun(id: CardWeekStep, fin: CardWeekCard, next: CardWeekCard | null, setNote: (note: string) => void): Promise<CardWeekResult> {
@@ -47513,6 +47520,8 @@ function runCardWeek(): void {
       state.done[s.id] = { at: Date.now(), note: r.note };
       await storageSet({ [CARD_WEEK_KEY]: state });
       _cw.rows[s.id] = { st: 'done', note: r.note };
+      // 730: a run from the phone or the autopilot shows each step on the phone soon after.
+      if (_cwAutoRun) void runtimeSendMessage({ type: 'PHONE_PUSH', why: `card week ${s.id}` });
     }
     _cw.canRun = false;
     _cw.msg = `✓ ${cardWeekShort(finished)} is wrapped up${next ? ` and ${cardWeekShort(next)} has predictions` : ''}.`;
@@ -47582,6 +47591,7 @@ function runCardWeekAuto(by: 'auto' | 'phone'): Promise<void> {
       const card = _cw.finished;
       await storageSet({ [CARD_WEEK_AUTO_KEY]: { ...status, step: undefined, note: undefined, key: card?.key, event: card?.event, ...patch, at: Date.now(), by } });
       void paintCardWeekAuto();
+      void runtimeSendMessage({ type: 'PHONE_PUSH', why: 'card week result' }); // 730
     };
     await loadCardWeekView();
     if (!_cw.finished) { await save({ outcome: 'wait', msg: 'UFCStats has no finished card from the last two weeks.' }); return; }
@@ -47631,9 +47641,11 @@ function whenFree(fn: () => void): void {
 async function askLaptopCardWeek(): Promise<void> {
   const res = await runtimeSendMessage<{ queued?: boolean }>({ type: 'RUN_CARD_WEEK' });
   _cw.msg = res?.queued
-    ? '✓ Sent. Your laptop starts Card week on its next sync, within about 2 minutes, if Chrome is open there.'
+    ? '✓ Sent. Your laptop starts Card week within about a minute if Chrome is open there, and sends each step back as it finishes: tap the pill at the top to load it.'
     : 'Could not send it. Check your connection and try again.';
   paintCardWeek();
+  // 730: watch for the laptop's answer and offer it on the pill.
+  if (res?.queued) (window as unknown as { __ufcPhone?: { watchFresh?: (label: string) => void } }).__ufcPhone?.watchFresh?.('🗓 Card week update · tap to load');
 }
 
 function bindCardWeekAuto(): void {
@@ -47646,6 +47658,11 @@ function bindCardWeekAuto(): void {
   if (params.get('genpred') === 'phone') {
     history.replaceState(null, '', location.pathname);
     void runPredictionsForPhone();
+  }
+  // 730: the phone's "Card week update · tap to load" reloads straight back into the window.
+  if (params.get('open') === 'cardweek') {
+    history.replaceState(null, '', location.pathname);
+    void _firstDataLoad.then(() => setTimeout(() => void openCardWeek(), 300));
   }
   if (params.get('cardweek') === 'auto') {
     // Opened by the background to run it: drop the flag so a reload doesn't repeat it.
