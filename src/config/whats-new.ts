@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '730', date: '2026-11-08', title: 'Card week from your phone reports back faster',
+    text: 'When you tap ▶ RUN ON LAPTOP, the laptop now sends your phone a fresh copy as soon as it picks the run up and again after each step (at most every 2 minutes), instead of at the next 15-minute sync. The phone watches for it: the pill at the top says "🗓 Card week update · tap to load", and a tap reopens Card week with the new steps ticked.',
+    where: '⋯ More › 🗓 Card week',
+  },
+  {
     id: '729', date: '2026-11-08', title: 'Fight night grades faster',
     text: 'On card night your laptop now checks UFCStats every minute (was 2) and always reads a fresh copy of the fight pages, so a quick finish grades about a minute after UFCStats posts it. A graded fight also sends your full sync to the phone right away, and the laptop picks up ⚡ GRADE NOW within a minute. The Fight night footer no longer says "no live update" while your laptop is syncing.',
     where: '📺 Fight night',

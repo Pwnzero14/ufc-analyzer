@@ -265,6 +265,26 @@
     setTimeout(tick, 20000);
   }
 
+  // 730: a run handed to the laptop (Card week) sends a fresh copy after each step.
+  // Check every 15 seconds for 15 minutes; when one lands, the pill offers it and a
+  // tap reloads straight back into the Card week window.
+  let watching = 0;
+  function watchFresh(label) {
+    if (!manifest) return;
+    const run = ++watching;
+    const until = Date.now() + 15 * 60000;
+    if (!asking) pill('🗓 Waiting on your laptop…');
+    const tick = async () => {
+      if (run !== watching) return;
+      let now = null;
+      try { now = await api('/api/manifest'); } catch { /* try again next tick */ }
+      if (now && now.id !== manifest.id) { asking = false; pill(label || '↻ Fresh data · tap to load', () => { location.href = `${location.pathname}?open=cardweek`; }); return; }
+      if (Date.now() > until) { if (!asking) pill('📱 Laptop didn’t answer · tap to retry', syncNow); return; }
+      setTimeout(tick, 15000);
+    };
+    setTimeout(tick, 15000);
+  }
+
   // GLOW-UP 556h: the fight night window reads the laptop's live summary, and
   // compares it with the time of the snapshot on screen.
   window.__ufcPhone = {
@@ -273,6 +293,8 @@
     // 612: the analyzer's Line Watch panel offers the alerts sheet while they're off.
     pushState: () => pushState(),
     openAlerts: () => openAlerts(),
+    // 730: Card week asked the laptop to run: watch for each fresh copy it sends.
+    watchFresh: (label) => watchFresh(label),
     // 616: the laptop's latest breakdown notes, status and leans (sent within ~20
     // seconds of changing), laid over the snapshot when newer. True when they changed.
     freshBreakdowns: () => freshBreakdowns(),
