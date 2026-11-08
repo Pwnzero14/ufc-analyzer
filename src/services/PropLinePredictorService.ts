@@ -59,6 +59,19 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+/** 732 · line-breakdown steps: the line after each named stage, dropping stages that
+ *  moved it by less than 0.05. Read by the Predictions board's breakdown bar. */
+function stepsOf(...pairs: Array<[string, number]>): Array<{ k: string; v: number }> {
+  const out: Array<{ k: string; v: number }> = [];
+  for (const [k, v] of pairs) {
+    if (!Number.isFinite(v)) continue;
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.v - v) < 0.05) continue;
+    out.push({ k, v: Math.round(v * 100) / 100 });
+  }
+  return out;
+}
+
 function round1(v: number): number {
   return Math.round(v * 2) / 2; // round to nearest 0.5
 }
@@ -1014,6 +1027,9 @@ export class PropLinePredictorService {
     // Core formula — pace modifier is per-weight-class so flyweight error doesn't drift heavyweight calibration
     const ssMod = getMod(weights.ss_pace_modifier, weightClass);
     let predicted = (fighterRate * (1 - SS_OPP_RATE_WEIGHT) + oppRate * SS_OPP_RATE_WEIGHT) * expectedMin * ssMod;
+    // 732: the first piece of the line-breakdown bar (pace x minutes).
+    const ssBasePace = (fighterRate * (1 - SS_OPP_RATE_WEIGHT) + oppRate * SS_OPP_RATE_WEIGHT) * ssMod;
+    const ssBase = predicted;
 
     // Style adjustments
     if (fighterDB.style === 'striker') {
@@ -1049,7 +1065,10 @@ export class PropLinePredictorService {
       : fighterRate * (avgHistMin > 0 ? avgHistMin : expectedMin);
     const lean = predicted > ownNorm ? 'over' : 'under';
 
-    return { line, lean, confidence: Math.round(confidence), reasons };
+    return {
+      line, lean, confidence: Math.round(confidence), reasons,
+      steps: stepsOf([`Pace ${ssBasePace.toFixed(2)}/min × ${expectedMin.toFixed(1)} min`, ssBase], ['Style & form', line]),
+    };
   }
 
   // ── TD Prediction ───────────────────────────────────────────────────
@@ -1099,6 +1118,7 @@ export class PropLinePredictorService {
     // cannot overshoot, and handles sample size natively: a debut is pulled all the way
     // to the mean, a twelve-fight veteran barely moves.
     let predicted = (rawPrior * priorN + R1_SS_LEAGUE_MEAN * R1_SS_SHRINK_K) / (priorN + R1_SS_SHRINK_K);
+    const r1Base = predicted;   // 732
     if (priorN) {
       reasons.push(`R1 SS prior ${rawPrior.toFixed(1)} over ${priorN} fight${priorN === 1 ? '' : 's'} → ${predicted.toFixed(1)} (shrunk toward league ${R1_SS_LEAGUE_MEAN}, K=${R1_SS_SHRINK_K})`);
     } else {
@@ -1150,7 +1170,10 @@ export class PropLinePredictorService {
       35, 82,
     );
     const lean = predicted > rawPrior ? 'over' : 'under';
-    return { line, lean, confidence: Math.round(conf), reasons, sampleSize: priorN };
+    return {
+      line, lean, confidence: Math.round(conf), reasons, sampleSize: priorN,
+      steps: stepsOf([priorN ? `R1 average ${rawPrior.toFixed(1)}, regressed` : 'League R1 average', r1Base], ['Opponent, pace & form', line]),
+    };
   }
 
   static predictTD(
@@ -1180,6 +1203,7 @@ export class PropLinePredictorService {
     // Core formula: attempts * success rate adjusted for opponent — per-class TD modifier
     const tdMod = getMod(weights.td_attempt_modifier, weightClass);
     let predicted = tdPerFight * (1 - oppTdDef * 0.5) * durationModifier * tdMod;
+    const tdBase = predicted;   // 732
 
     // Style adjustments
     if (fighterDB.style === 'grappler') {
@@ -1206,8 +1230,9 @@ export class PropLinePredictorService {
 
     const line = round1(clamp(predicted, 0.5, 20));
     const lean = predicted > tdPerFight ? 'over' : 'under';
+    const tdSteps = stepsOf([`${tdPerFight.toFixed(2)} TD/fight vs ${Math.round(oppTdDef * 100)}% TDD × length`, tdBase], ['Style & form', line]);
 
-    return { line, lean, confidence: Math.round(confidence), reasons };
+    return { line, lean, confidence: Math.round(confidence), reasons, steps: tdSteps };
   }
 
   // ── Calculate Betr FP for a single historical fight ──────────────────
@@ -1522,7 +1547,23 @@ export class PropLinePredictorService {
     const fantasy = this.predictFantasy(fighterDB, opponentDB, scheduledRounds, weights, trend, ss.line, td.line, weightClass, bookPriorFP);
     const ss_r1 = this.predictSSR1(fighterDB, opponentDB, scheduledRounds, weights, trend, weightClass, marketExpectedMin);
 
-    return { fighter, opponent, scheduledRounds, modelVersion: MODEL_VERSION, weightClass: weightClass ?? undefined, ss, td, fantasy, ss_r1 };
+    // 732: every stat starts its breakdown here (FP as one "Model" piece).
+    const seed = (sp: StatPrediction): StatPrediction => (sp.steps?.length ? sp : { ...sp, steps: stepsOf(['Model', sp.line]) });
+    return { fighter, opponent, scheduledRounds, modelVersion: MODEL_VERSION, weightClass: weightClass ?? undefined, ss: seed(ss), td: seed(td), fantasy: seed(fantasy), ss_r1: ss_r1 ? seed(ss_r1) : ss_r1 };
+  }
+
+  /** 732 · add a named stage to a stat's line breakdown (skipped when it moved the line < 0.05). */
+  static stamp<T extends StatPrediction | undefined>(sp: T, k: string): T {
+    if (!sp || !Number.isFinite(sp.line)) return sp;
+    const st = sp.steps ?? [];
+    const last = st[st.length - 1];
+    if (last && Math.abs(last.v - sp.line) < 0.05) return sp;
+    return { ...sp, steps: [...st, { k, v: Math.round(sp.line * 100) / 100 }] };
+  }
+
+  /** 732 · stamp all four stats of a prediction. */
+  static stampAll(p: PropPrediction, k: string): PropPrediction {
+    return { ...p, ss: this.stamp(p.ss, k), td: this.stamp(p.td, k), fantasy: this.stamp(p.fantasy, k), ss_r1: this.stamp(p.ss_r1, k) };
   }
 
   // ── Learning Cycle ──────────────────────────────────────────────────
@@ -1803,10 +1844,10 @@ export class PropLinePredictorService {
     };
     return {
       ...pred,
-      ss: apply(pred.ss, 'SS'),
-      td: apply(pred.td, 'TD'),
-      fantasy: apply(pred.fantasy, 'FP'),
-      ss_r1: pred.ss_r1 ? apply(pred.ss_r1, 'R1 SS') : undefined,
+      ss: this.stamp(apply(pred.ss, 'SS'), 'Book calibration'),
+      td: this.stamp(apply(pred.td, 'TD'), 'Book calibration'),
+      fantasy: this.stamp(apply(pred.fantasy, 'FP'), 'Book calibration'),
+      ss_r1: pred.ss_r1 ? this.stamp(apply(pred.ss_r1, 'R1 SS'), 'Book calibration') : undefined,
     };
   }
 

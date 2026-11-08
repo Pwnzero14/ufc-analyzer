@@ -17,7 +17,7 @@ export const BENCH_STATS: readonly BenchStat[] = ['fp', 'ss', 'ss_r1', 'td', 'ct
 export const BENCH_LABEL: Record<BenchStat | 'all', string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ctrl: 'CTRL', ft: 'FT', all: 'ALL' };
 
 /** A model read graded at its own line (lean 'none': the model had no side). */
-export interface BenchLeg { ek: string; stat: BenchStat; lean: 'over' | 'under' | 'none'; line: number; res: number }
+export interface BenchLeg { ek: string; stat: BenchStat; lean: 'over' | 'under' | 'none'; line: number; res: number; /** 732: normalised fighter name */ f?: string }
 /** A posted line on a graded card: the median across books, and the result. */
 export interface BenchLine { ek: string; stat: BenchStat; line: number; res: number }
 export interface Rec { h: number; n: number }

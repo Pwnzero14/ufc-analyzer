@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '732', date: '2026-11-08', title: 'See how each predicted line was built, and where the model reads each division',
+    text: 'Predictions rows have a ≋ BUILD button (or tap any stat number): it opens a strip per stat showing each stage of the predictor, from pace × minutes through style and form, how books priced him, win chance and rounds, the Time Machine blend, the market anchor and the book calibration, with the posted line marked, so you can see which stage opens the gap. Lines fill in from your next Generate Predictions. New in Scoreboards: the Division Heat Grid, the model\'s graded leans by weight class and stat, gold where it reads a division better than usual and chrome blue where worse.',
+    where: 'Archive › Predictions (≋ BUILD) · Archive › Scoreboards › Division Heat Grid',
+  },
+  {
     id: '731', date: '2026-11-08', title: 'Point deducted bets grade themselves',
     text: 'After the card your laptop reads the fight\'s official ufc.com scorecard (the same reader that grades round spreads) and grades POINT DEDUCTED legs from it: the Point Deductions box under the cards and each judge\'s Point Deduct. column. It works on finishes too. A tap of ✓/✗ still wins, and a card that doesn\'t read stays for your tap.',
     where: 'Placed Ledger · Parlay Ledger',
