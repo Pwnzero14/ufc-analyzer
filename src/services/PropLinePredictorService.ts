@@ -1202,18 +1202,15 @@ export class PropLinePredictorService {
 
     // Core formula: attempts * success rate adjusted for opponent — per-class TD modifier
     const tdMod = getMod(weights.td_attempt_modifier, weightClass);
-    let predicted = tdPerFight * (1 - oppTdDef * 0.5) * durationModifier * tdMod;
+    // 734 (Predictor Constant Lab): the opponent's TD defence takes 70% of the
+    // attempts off, not 50%, and the grappler (+15%) / vs-striker (+5%) boosts are
+    // gone. Replayed on 9 cards (138 posted TD lines, each card held out), the
+    // average miss after book calibration fell 0.40 -> 0.33 and was lower on 6 of
+    // 8 cards; the boosts double-counted what tdPerFight already carries.
+    const TD_DEF_FACTOR = 0.7;
+    let predicted = tdPerFight * (1 - oppTdDef * TD_DEF_FACTOR) * durationModifier * tdMod;
     const tdBase = predicted;   // 732
 
-    // Style adjustments
-    if (fighterDB.style === 'grappler') {
-      predicted *= 1.15;
-      reasons.push('Grappler style (+15%)');
-    }
-    if (opponentDB?.style === 'striker') {
-      predicted *= 1.05;
-      reasons.push('vs Striker (+5% TD opp)');
-    }
 
     // Apply learned trend
     if (trend && Math.abs(trend.td_trend) > 0.1) {
@@ -1230,7 +1227,7 @@ export class PropLinePredictorService {
 
     const line = round1(clamp(predicted, 0.5, 20));
     const lean = predicted > tdPerFight ? 'over' : 'under';
-    const tdSteps = stepsOf([`${tdPerFight.toFixed(2)} TD/fight vs ${Math.round(oppTdDef * 100)}% TDD × length`, tdBase], ['Style & form', line]);
+    const tdSteps = stepsOf([`${tdPerFight.toFixed(2)} TD/fight vs ${Math.round(oppTdDef * 100)}% TDD × length`, tdBase], ['Form', line]);
 
     return { line, lean, confidence: Math.round(confidence), reasons, steps: tdSteps };
   }

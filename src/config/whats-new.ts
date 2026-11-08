@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '734', date: '2026-11-08', title: 'Predicted TD lines sit closer to the books',
+    text: 'The line predictor\'s takedown number now lets the opponent\'s TD defence take more off (70%, was 50%) and drops the +15% grappler and +5% vs-striker boosts, which double-counted what a fighter\'s own takedown rate already carries. Replayed on your last 9 cards, the average miss against the posted TD line fell from 0.40 to 0.33 after book calibration. The OFF FORECAST TD chip was refit for the new numbers. Board leans don\'t read this line, so they don\'t change; run Generate Predictions to see the new TD lines.',
+    where: 'Archive › Predictions (TD column, ≋ BUILD)',
+  },
+  {
     id: '733', date: '2026-11-08', title: 'Body and leg strike unders are now tracked',
     text: 'Two new Challengers take the under on every posted body and leg strike line (PrizePicks first, else Underdog) and grade themselves each card. On the 74 lines since June, leg went under 29 of 39 and body 21 of 35, and a lean from each fighter\'s last 6 fights did worse, so these stay track only: nothing on the board changes.',
     where: 'Archive › Scoreboards › Challengers',
