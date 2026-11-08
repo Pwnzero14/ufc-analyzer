@@ -18,6 +18,31 @@
   const ready = new Promise((r) => { readyResolve = r; });
   document.documentElement.classList.add('is-phone-web');
 
+  // ── 728c: crash-loop guard ──
+  // The page reopens on the last tab and the fights you had open (556l). If
+  // that screen is what made Safari kill the tab (out of memory), every reload
+  // reopened it and died again: "A problem repeatedly occurred". A flag is set
+  // while the page starts and for 20 s after each tab change; a load that finds
+  // it still set (the last one died) skips the saved place and opens on the
+  // Board, and says so.
+  const GUARD_LS = 'ufc_phone_guard_v1';
+  let crashedLast = false;
+  try {
+    crashedLast = !!localStorage.getItem(GUARD_LS);
+    if (crashedLast) localStorage.removeItem('ufc_last_place_v1');
+  } catch { /* private mode */ }
+  let guardTimer = 0;
+  const armGuard = () => {
+    try { localStorage.setItem(GUARD_LS, String(Date.now())); } catch { return; }
+    clearTimeout(guardTimer);
+    guardTimer = setTimeout(() => { try { localStorage.removeItem(GUARD_LS); } catch { /* private mode */ } }, 20000);
+  };
+  armGuard();
+  addEventListener('click', (ev) => {
+    const t = ev.target;
+    if (t && t.closest && t.closest('#phoneTabBar button, #phoneDataSheet button, #phoneBoardSeg button, .tab-btn, #fightNightBtn')) armGuard();
+  }, { capture: true, passive: true });
+
   // ── tiny IndexedDB cache: one record holding the last snapshot ──
   const idb = (mode, fn) => new Promise((res, rej) => {
     const open = indexedDB.open(DB, 1);
@@ -189,7 +214,11 @@
         break;
       }
     }
-    if (manifest) { await overlayOutbox(); pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow); }
+    if (manifest) {
+      await overlayOutbox();
+      if (crashedLast) pill('Reopened on the Board (the last screen crashed) · tap to sync', syncNow);
+      else pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow);
+    }
     readyResolve();
     if (checking) void checkSaved();
     void flushBets();
