@@ -29,11 +29,14 @@ export const FORECAST_FIT: Record<ForecastStat, ForecastFit> = {
     w: [2.6591, 2.4497, -2.9067, 1.6857, 1.5682, -0.5591, -2.2353],
     n: 154, cards: 10, offN: 132, offUnder: 84,
   },
+  // 734: refit on the 11-08 backup (9 cards) for the new TD formula. The new
+  // pre-line number already sits 0.29 from DK's opener (was 0.37); a book 15%+
+  // above the held-out forecast went under 61/88 (69%, was 62/96 on the old formula).
   TD: {
-    mu: [0.0008, 0.17, 0.14, 2.0526, 0.0467, 1.1367],
-    sd: [0.1934, 0.0922, 0.347, 0.8188, 0.2109, 1.1149],
-    w: [-0.1367, 0.0937, -0.103, 0.0675, 0.1069, 0.1258, -0.4974],
-    n: 150, cards: 10, offN: 110, offUnder: 80,
+    mu: [0.0036, 0.1637, 0.1466, 2.1956, 0.0172, 0.8491],
+    sd: [0.1895, 0.0957, 0.3537, 0.7314, 0.1302, 0.6167],
+    w: [0.1595, 0.1066, -0.0967, 0.066, 0.0752, 0.0768, 0.0173],
+    n: 116, cards: 9, offN: 88, offUnder: 61,
   },
 };
 
