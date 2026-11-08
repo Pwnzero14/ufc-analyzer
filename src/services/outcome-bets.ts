@@ -71,9 +71,9 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
   { key: 'fsdec', label: 'FIGHT S/M-DEC', says: () => 'fight is won by split or majority decision (either fighter)', fight: true },
   { key: 'fudec', label: 'FIGHT U-DEC', says: () => 'fight is won by unanimous decision (either fighter)', fight: true },
   // 727: a point taken by the referee at any time in the fight (either fighter).
-  // Neither UFCStats nor the scorecard reader records deductions, so settle
-  // leaves it pending and you grade it ✓/✗ in the ledger.
-  { key: 'ptded', label: 'POINT DEDUCTED', says: () => 'a point is deducted during the fight (either fighter); you grade it ✓/✗ after', fight: true },
+  // UFCStats doesn't record deductions; 731 reads them from the fight's official
+  // scorecard (its Point Deduct. columns) into PTD rows, and a ✓/✗ tap still wins.
+  { key: 'ptded', label: 'POINT DEDUCTED', says: () => 'a point is deducted during the fight (either fighter); graded from the official scorecard after the card, or by your ✓/✗', fight: true },
   { key: 'rsprd', label: 'RND SPREAD', says: p => `wins ${p === '…' ? 'the round' : `R${p}`} inside the distance, or covers the spread on the judges' cards for it`, picks: ROUND_ONE, spread: true },
   { key: 'hand', label: 'OTHER', says: () => 'type the bet as the book words it; you grade it ✓/✗ in the ledger', hand: true },
 ];
@@ -211,7 +211,14 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
   if (manual === 'hit' || manual === 'miss') return { outcome: manual, actual: null };
   const k = outcomeKind(stat);
   if (!k || k.hand) return { outcome: 'pending', actual: null };
-  if (stat === 'ptded') return { outcome: 'pending', actual: null, note: 'point deductions aren\'t in the settled data: grade it ✓/✗ by hand' };
+  // 731: the PTD row comes from the fight's official scorecard (its Point Deduct.
+  // columns), read after the card like round spreads.
+  if (stat === 'ptded') {
+    const ptd = get('PTD');
+    if (ptd == null) return { outcome: 'pending', actual: null, note: 'waiting on the official scorecard (read from ufc.com after the card); you can grade it ✓/✗ by hand' };
+    const hit = String(dir).toUpperCase() === 'UNDER' ? ptd !== 1 : ptd === 1;
+    return { outcome: hit ? 'hit' : 'miss', actual: null };
+  }
   const win = get('WIN');
   const mth = get('MTH');
   if (mth === MTH.NC) return { outcome: 'pending', actual: null };

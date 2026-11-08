@@ -44,6 +44,8 @@ export interface SpreadFight {
   won: number | null;
   decision: boolean;
   rounds: number[];
+  /** 731: a POINT DEDUCTED leg on this fight waits for its PTD row. */
+  ptded?: boolean;
 }
 
 export interface ScorecardTry {
@@ -64,16 +66,19 @@ const isFinish = (m: number | null): boolean => m === MTH.KO || m === MTH.SUB ||
  *  reached (no RND row) wait for it; a round that never started or ended in a
  *  finish grades without scorecards. */
 export function spreadFights(placed: unknown, parlays: unknown, archive: Row[], now = Date.now()): Map<string, SpreadFight[]> {
+  // 731: round 0 marks a POINT DEDUCTED leg (fight-level, either fighter).
   const legs: Array<{ who: string; round: number }> = [];
   const recent = (t: unknown): boolean => { const n = finite(t); return n == null || now - n < 21 * 86_400_000; };
   const evs = (o: unknown): unknown[] => (o && typeof o === 'object' ? Object.values(o as Record<string, unknown>) : []);
   for (const ev of evs(placed)) for (const r of evs(ev) as Array<Record<string, unknown>>) {
     if (r && r['source'] === 'rsprd' && !r['outcome'] && recent(r['placedAt'])) legs.push({ who: String(r['name'] || ''), round: Number(r['pick']) });
+    if (r && r['source'] === 'ptded' && !r['outcome'] && recent(r['placedAt'])) legs.push({ who: String(r['name'] || ''), round: 0 });
   }
   for (const ev of evs(parlays)) for (const p of (Array.isArray(ev) ? ev : []) as Array<Record<string, unknown>>) {
     if (!p || !recent(p['placedAt'])) continue;
     for (const l of (Array.isArray(p['legs']) ? p['legs'] : []) as Array<Record<string, unknown>>) {
       if (l && l['stat'] === 'rsprd' && !l['result']) legs.push({ who: String(l['fighter'] || ''), round: Number(l['pick']) });
+      if (l && l['stat'] === 'ptded' && !l['result']) legs.push({ who: String(l['fighter'] || ''), round: 0 });
     }
   }
   const out = new Map<string, SpreadFight[]>();
@@ -83,7 +88,7 @@ export function spreadFights(placed: unknown, parlays: unknown, archive: Row[], 
   const rnd = new Map<string, Row>();
   for (const r of archive) {
     const pt = String(r.propType || '');
-    if (pt !== 'RND' && pt !== 'MTH' && pt !== 'WIN' && pt !== 'FightTime' && !pt.startsWith('RSD')) continue;
+    if (pt !== 'RND' && pt !== 'MTH' && pt !== 'WIN' && pt !== 'FightTime' && pt !== 'PTD' && !pt.startsWith('RSD')) continue;
     const ts = Date.parse(String(r.date || ''));
     if (!Number.isFinite(ts) || now - ts > 10 * 86_400_000 || finite(r.result) == null) continue;
     const who = fnNormName(r.fighter);
@@ -94,18 +99,20 @@ export function spreadFights(placed: unknown, parlays: unknown, archive: Row[], 
   for (const leg of legs) {
     const who = fnNormName(leg.who);
     const r = rnd.get(who);
-    if (!r || !(leg.round >= 1)) continue;
+    if (!r || !(leg.round >= 0)) continue;
     const ev = String(r.event || '');
     const get = (pt: string): number | null => finite(rows.get(`${who}|${ev.toLowerCase()}|${pt}`)?.result);
     const ended = roundEnded(pt => (pt === 'RND' ? finite(r.result) : get(pt))) ?? Number(r.result), mth = get('MTH');
-    if (leg.round > ended || (leg.round === ended && isFinish(mth)) || get(`RSD${leg.round}`) != null) continue;
+    if (leg.round === 0) { if (get('PTD') != null) continue; }
+    else if (leg.round > ended || (leg.round === ended && isFinish(mth)) || get(`RSD${leg.round}`) != null) continue;
     const list = out.get(ev) || [];
     let f = list.find(x => fnNormName(x.fighter) === who || fnNormName(x.opponent) === who);
     if (!f) {
       f = { fighter: String(r.fighter), opponent: String(r.opponent || ''), event: ev, date: String(r.date), won: get('WIN'), decision: isDecision(mth), rounds: [] };
       list.push(f);
     }
-    if (!f.rounds.includes(leg.round)) f.rounds.push(leg.round);
+    if (leg.round === 0) f.ptded = true;
+    else if (!f.rounds.includes(leg.round)) f.rounds.push(leg.round);
     out.set(ev, list);
   }
   return out;
@@ -217,7 +224,43 @@ export interface SpreadRow { fighter: string; opponent: string; event: string; d
 
 /** RSD rows for one fight from its scorecard, both fighters, every round all
  *  three judges scored. Returns why not when it can't. */
+/** 731: whether the referee took a point, from the cards' Point Deduct. columns
+ *  (a judge crosses out the round score, writes the new one and marks the point
+ *  there). 1 when any judge's card has one, 0 when all three cards read with
+ *  every scored round's deduction cells empty, null when that can't be told. */
+export function deductionFromCard(read: ScorecardRead): number | null {
+  if (read.judges.length !== 3) return null;
+  // The box under the cards names it ("R2 Brown 1pt Other"), even after an R1
+  // finish whose rounds are blank; the Point Deduct. columns mark it per round.
+  if (read.deductionNote === true || read.judges.some(j => j.deducted.some(Boolean))) return 1;
+  // An empty box is enough on its own; without it, every judge's card must have
+  // read at least one round to vouch for its empty cells.
+  if (read.deductionNote === false) return 0;
+  if (read.judges.some(j => !j.red.some(x => x != null) && !j.blue.some(x => x != null))) return null;
+  return 0;
+}
+
 export function rowsFromCard(f: SpreadFight, read: ScorecardRead, fighterRed: boolean | null): { rows: SpreadRow[]; note: string } {
+  const who = `${f.fighter} vs ${f.opponent}`;
+  // 731: the point deduction is the fight's, whichever corner is which.
+  const ptdRows: SpreadRow[] = [];
+  let ptdNote = '';
+  if (f.ptded) {
+    const ptd = deductionFromCard(read);
+    if (ptd == null) ptdNote = '; point deduction didn\'t read, left for a tap';
+    else {
+      ptdRows.push({ fighter: f.fighter, opponent: f.opponent, event: f.event, date: f.date, propType: 'PTD', result: ptd });
+      ptdRows.push({ fighter: f.opponent, opponent: f.fighter, event: f.event, date: f.date, propType: 'PTD', result: ptd });
+      ptdNote = ptd ? '; a point was deducted' : '; no point deducted';
+    }
+    // Only the deduction was asked: done, whatever the rounds say.
+    if (!f.rounds.length) return { rows: ptdRows, note: `${who}${ptdNote.replace(/^;/, ':')}` };
+  }
+  const spread = rowsFromCardSpread(f, read, fighterRed);
+  return { rows: [...ptdRows, ...spread.rows], note: spread.note + ptdNote };
+}
+
+function rowsFromCardSpread(f: SpreadFight, read: ScorecardRead, fighterRed: boolean | null): { rows: SpreadRow[]; note: string } {
   const who = `${f.fighter} vs ${f.opponent}`;
   if (read.problems.length && read.margins.every(m => m == null)) return { rows: [], note: `${who}: scorecard didn't read (${read.problems[0]})` };
   // On a decision the cards' winner must be the fighter settle says won.

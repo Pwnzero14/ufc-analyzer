@@ -6518,7 +6518,7 @@ async function readRoundSpreadScorecards(force: boolean): Promise<{ wrote: numbe
   try { applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]); } catch { /* built-in map only */ }
   const archive = Array.isArray(raw.prop_archive_v1) ? raw.prop_archive_v1 as PropArchiveRecord[] : [];
   const byEvent = spreadFights(raw.best_picks_placed_v1, raw.parlay_placed_v1, archive);
-  if (!byEvent.size) return { wrote: 0, notes: ['no round spread leg is waiting on the judges'] };
+  if (!byEvent.size) return { wrote: 0, notes: ['no round spread or point deducted leg is waiting on the scorecards'] };
   const now = Date.now();
   const state: ScorecardsState = { ...((raw[SCORECARDS_KEY] as ScorecardsState | undefined) || {}) };
   const text = async (url: string): Promise<string> => {
@@ -6556,7 +6556,7 @@ async function readRoundSpreadScorecards(force: boolean): Promise<{ wrote: numbe
   let wrote = 0;
   if (rows.length) {
     await PropArchiveService.mutate((fresh) => {
-      const have = new Set(fresh.filter(r => String(r.propType || '').startsWith('RSD'))
+      const have = new Set(fresh.filter(r => String(r.propType || '').startsWith('RSD') || r.propType === 'PTD')
         .map(r => `${fnNormName(r.fighter)}|${String(r.event || '').toLowerCase()}|${r.propType}`));
       for (const r of rows) {
         const k = `${fnNormName(r.fighter)}|${r.event.toLowerCase()}|${r.propType}`;

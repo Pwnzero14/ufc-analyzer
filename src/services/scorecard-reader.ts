@@ -44,6 +44,10 @@ export interface ScorecardRead {
   /** Per round (index 0 = R1): red's summed score minus blue's, when all three
    *  judges scored it and every check passed; null otherwise. */
   margins: Array<number | null>;
+  /** 731: the "POINT DEDUCTIONS" box under the first judge's card: true when a
+   *  line is written under its label ("R2 Brown 1pt Other"), false when it's
+   *  empty, null when the label wasn't found. */
+  deductionNote: boolean | null;
   problems: string[];
 }
 
@@ -284,8 +288,27 @@ function readJudge(j: number, b: Comp, glyphs: Comp[], g: Float32Array, lab: Int
   return card;
 }
 
+/** 731: the "POINT DEDUCTIONS" box sits under the first judge's card, left of
+ *  the second card ("NOTES" is under that one, RESULT under the third). Its
+ *  label is the first line of text there; anything on a line below it is a
+ *  deduction written in. */
+function deductionNoteOf(boxes: Comp[], comps: Comp[], boxSet: Set<number>, height: number): boolean | null {
+  const below = Math.max(...boxes.map(b => b.y1));
+  const left = boxes[0].x0 - 4, right = boxes[1].x0 - 4;
+  const ink = comps.filter(c => !boxSet.has(c.id) && c.y0 > below + 2 && c.x0 >= left && c.x1 < right && c.h >= 4 && c.h <= 18 && c.w <= 40 && c.n >= 4);
+  if (!ink.length) return null;
+  const labelTop = Math.min(...ink.map(c => c.y0));
+  // The label: the marks on the first line, a word's worth of letters at least.
+  const label = ink.filter(c => c.y0 <= labelTop + 4);
+  if (label.length < 6) return null;
+  const labelBottom = Math.max(...label.map(c => c.y1));
+  // A written line starts a little under the label and within the box's depth.
+  const lines = ink.filter(c => c.y0 > labelBottom + 3 && c.y0 < labelBottom + Math.max(40, height * 0.08));
+  return lines.length >= 2;
+}
+
 export function readScorecard(px: ArrayLike<number>, width: number, height: number): ScorecardRead {
-  const out: ScorecardRead = { rounds: 0, judges: [], margins: [], problems: [] };
+  const out: ScorecardRead = { rounds: 0, judges: [], margins: [], deductionNote: null, problems: [] };
   const g = grayOf(px, width, height);
   const { comps, lab } = components(g, width, height);
   const boxes = comps.filter(c => c.w > width * 0.2 && c.h > height * 0.3).sort((a, b) => a.x0 - b.x0);
@@ -309,6 +332,7 @@ export function readScorecard(px: ArrayLike<number>, width: number, height: numb
     out.judges.push(card);
   }
   for (const c of out.judges) out.problems.push(...c.problems);
+  out.deductionNote = deductionNoteOf(boxes, comps, boxSet, height);
   for (let r = 0; r < out.rounds; r++) {
     let m = 0, ok = out.judges.length === 3;
     for (const c of out.judges) {

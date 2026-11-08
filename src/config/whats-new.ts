@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '731', date: '2026-11-08', title: 'Point deducted bets grade themselves',
+    text: 'After the card your laptop reads the fight\'s official ufc.com scorecard (the same reader that grades round spreads) and grades POINT DEDUCTED legs from it: the Point Deductions box under the cards and each judge\'s Point Deduct. column. It works on finishes too. A tap of ✓/✗ still wins, and a card that doesn\'t read stays for your tap.',
+    where: 'Placed Ledger · Parlay Ledger',
+  },
+  {
     id: '730', date: '2026-11-08', title: 'Card week from your phone reports back faster',
     text: 'When you tap ▶ RUN ON LAPTOP, the laptop now sends your phone a fresh copy as soon as it picks the run up and again after each step (at most every 2 minutes), instead of at the next 15-minute sync. The phone watches for it: the pill at the top says "🗓 Card week update · tap to load", and a tap reopens Card week with the new steps ticked.',
     where: '⋯ More › 🗓 Card week',
