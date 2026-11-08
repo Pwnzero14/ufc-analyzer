@@ -50260,15 +50260,15 @@ function fnRecapHtml(r: FnRecap): string {
   return `<div class="fn-sect"><span>NIGHT RECAP</span><i>every fight has a result</i></div>
     ${betsHtml}
     <div class="fn-board fn-recap">
-      <div class="fn-tile"><span>LEGS</span><b>${r.hits}<s>-${r.misses}</s></b><em>${rate}% hit</em></div>
+      <div class="fn-tile fn-legs-tile"><span>LEGS</span><b>${r.hits}<s>-${r.misses}</s></b><em>${rate}% hit</em><i class="fn-ring" style="--p:${rate}" aria-hidden="true"><s>${rate}</s></i></div>
       <div class="fn-tile"><span>BEST BET</span><b class="${r.best ? 'pos' : ''}">${r.best ? fnMoney(r.best.net) : '—'}</b><em>${r.best ? esc(r.best.what) : 'no winning bet with a stake'}</em></div>
       <div class="fn-tile"><span>WORST BET</span><b class="${r.worst ? 'neg' : ''}">${r.worst ? fnMoney(r.worst.net) : '—'}</b><em>${r.worst ? esc(r.worst.what) : 'no losing bet with a stake'}</em></div>
     </div>
     ${fightsHtml}
-    ${r.oneAway ? `<div class="fn-next"><u class="fn-st dead">ONE AWAY</u> ${r.oneAway} slip${r.oneAway === 1 ? '' : 's'} lost by a single leg${r.oneAwayPay ? ` (${fnMoney(r.oneAwayPay, false)} ${r.oneAway === 1 ? 'it' : 'they'} would have paid)` : ''}</div>` : ''}
+    ${r.oneAway ? `<div class="fn-next fn-oneaway"><u class="fn-st dead">ONE AWAY</u> ${r.oneAway} slip${r.oneAway === 1 ? '' : 's'} lost by a single leg${r.oneAwayPay ? ` (${fnMoney(r.oneAwayPay, false)} ${r.oneAway === 1 ? 'it' : 'they'} would have paid)` : ''}</div>` : ''}
     ${tkHtml}
     ${gridHtml}
-    ${near ? `<div class="fn-sub-sect">NEAR MISSES <i>lost by 2 strikes, 1 takedown, 3 points or a minute or less · saved for the weekly study</i></div><div class="fn-legs fn-off">${near}</div>` : ''}`;
+    ${near ? `<div class="fn-sub-sect">NEAR MISSES <i>lost by 2 strikes, 1 takedown, 3 points or a minute or less · saved for the weekly study</i></div><div class="fn-legs fn-off fn-near-list">${near}</div>` : ''}`;
 }
 
 function fnBoutHtml(b: FnBout, next: number | null, live: boolean, shift = 0): string {

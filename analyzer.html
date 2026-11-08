@@ -54777,6 +54777,92 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
 .dvg-tot { margin-top: 3px; padding-top: 5px; border-top: 1px solid rgba(248,198,74,.35); }
 .dvg-cell.is-tot { box-shadow: inset 0 1px 0 rgba(248,198,74,.45); }
 .dvg-cell.is-tot b { color: #f8c64a; }
+/* === GLOW-UP 735 · 📺 Fight night recap in the HUD look ==========================
+   Looks only: same rows, same order, same colours (gold most, chrome blue second,
+   green/red only for money and over/under). Corner brackets on the tiles, lit top
+   edges, lit-line section labels, glass strips for ONE AWAY and the takeaways,
+   a hit-rate ring on LEGS and lit meter cells. No new motion. */
+#fightNightBody .fn-board .fn-tile::after,
+#fightNightBody .fn-gr-box::after {
+  content: ''; position: absolute; inset: 4px; pointer-events: none; border-radius: 4px;
+  background:
+    linear-gradient(var(--gold), var(--gold)) top left / 9px 1px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) top left / 1px 9px no-repeat,
+    linear-gradient(rgba(86,195,255,0.7), rgba(86,195,255,0.7)) bottom right / 9px 1px no-repeat,
+    linear-gradient(rgba(86,195,255,0.7), rgba(86,195,255,0.7)) bottom right / 1px 9px no-repeat;
+  opacity: 0.55;
+}
+#fightNightBody .fn-board .fn-tile {
+  border-color: rgba(86,195,255,0.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 6px 18px rgba(0,0,0,0.22);
+}
+#fightNightBody .fn-board .fn-tile::before { left: 4%; right: 4%; background: linear-gradient(90deg, transparent, rgba(86,195,255,0.6), transparent); box-shadow: 0 0 8px rgba(86,195,255,0.35); }
+#fightNightBody .fn-bet.is-total::before { background: linear-gradient(90deg, transparent, rgba(248,198,74,0.95), transparent); box-shadow: 0 0 10px rgba(248,198,74,0.5); }
+#fightNightBody .fn-bet.is-total::after { opacity: 0.9; }
+#fightNightBody .fn-bet.is-total { background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 7%, rgba(28,38,62,0.62)), rgba(14,20,36,0.62) 55%); }
+#fightNightBody .fn-tile > b.neg { text-shadow: 0 0 12px rgba(255,90,90,0.28); }
+#fightNightBody .fn-bet-net b.pos { text-shadow: 0 0 10px rgba(32,223,143,0.28); }
+#fightNightBody .fn-bet-net b.neg { text-shadow: 0 0 10px rgba(255,90,90,0.25); }
+#fightNightBody .fn-bet-net { border-top-color: rgba(86,195,255,0.1); }
+/* Lit-line sub labels, like the NIGHT RECAP line. */
+#fightNightBody .fn-sub-sect { margin-top: 14px; text-shadow: 0 0 8px rgba(248,198,74,0.35); }
+#fightNightBody .fn-sub-sect i { text-shadow: none; }
+#fightNightBody .fn-sub-sect:not(:has(i)) { display: flex; align-items: center; gap: 8px; }
+#fightNightBody .fn-sub-sect:not(:has(i))::after { content: ''; flex: 1; align-self: center; height: 1px; min-width: 40px; background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 45%, transparent), transparent); }
+#fightNightBody .fn-sect span { text-shadow: 0 0 10px rgba(248,198,74,0.4); }
+/* LEGS: hit-rate ring. */
+#fightNightBody .fn-legs-tile { padding-right: 52px; }
+.fn-ring {
+  position: absolute; top: 50%; right: 12px; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%;
+  background: conic-gradient(var(--gold) calc(var(--p, 0) * 1%), rgba(255,255,255,0.08) 0);
+  -webkit-mask: radial-gradient(circle, transparent 13px, #000 14px); mask: radial-gradient(circle, transparent 13px, #000 14px);
+  filter: drop-shadow(0 0 5px rgba(248,198,74,0.45));
+}
+.fn-ring s { display: none; }
+/* BEST FIGHT / COSTLIEST: lit divider between the two rows, glowing money. */
+#fightNightBody .fn-recap-fights { box-shadow: 0 0 18px rgba(248,198,74,0.08), inset 0 1px 0 rgba(248,198,74,0.18); }
+#fightNightBody .fn-recap-fights .fn-up-row + .fn-up-row { padding-top: 6px; border-top: 1px solid transparent; border-image: linear-gradient(90deg, rgba(248,198,74,0.3), rgba(86,195,255,0.15), transparent) 1; }
+#fightNightBody .fn-recap-fights .fn-last-net.pos { text-shadow: 0 0 10px rgba(32,223,143,0.35); }
+#fightNightBody .fn-recap-fights .fn-last-net.neg { text-shadow: 0 0 10px rgba(255,90,90,0.3); }
+/* ONE AWAY: a glass strip with a red edge. */
+#fightNightBody .fn-oneaway {
+  position: relative; overflow: hidden; padding: 8px 12px 8px 14px; border-radius: 8px; line-height: 1.35;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--red) 8%, transparent), rgba(14,20,36,0.62) 55%);
+  border: 1px solid color-mix(in srgb, var(--red) 24%, transparent);
+}
+#fightNightBody .fn-oneaway::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--red); box-shadow: 0 0 10px rgba(255,90,90,0.5); }
+#fightNightBody .fn-oneaway .fn-st { flex-shrink: 0; }
+/* TAKEAWAYS: glass panel with a lit top edge and faint grid. */
+#fightNightBody .fn-tk {
+  position: relative; overflow: hidden; gap: 5px; padding: 9px 12px; border-radius: 8px;
+  border: 1px solid rgba(86,195,255,0.1);
+  background-image: linear-gradient(rgba(86,195,255,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(86,195,255,.03) 1px, transparent 1px), linear-gradient(180deg, rgba(28,38,62,0.55), rgba(14,20,36,0.55));
+  background-size: 18px 18px, 18px 18px, auto;
+}
+#fightNightBody .fn-tk::after { content: ''; position: absolute; top: 0; left: 6%; right: 6%; height: 1px; background: linear-gradient(90deg, transparent, rgba(248,198,74,0.55), transparent); }
+#fightNightBody .fn-tk li { padding-left: 16px; }
+#fightNightBody .fn-tk li + li { padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.04); }
+#fightNightBody .fn-tk li + li::before { top: 11px; }
+/* LEGS BY STAT / BY BOOK: lit header line, taller lit meter cells. */
+#fightNightBody .fn-gr-box { border-color: rgba(86,195,255,0.12); }
+#fightNightBody .fn-gr-box::before { background: linear-gradient(90deg, transparent, rgba(86,195,255,0.6), transparent); box-shadow: 0 0 8px rgba(86,195,255,0.35); }
+#fightNightBody .fn-gr-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; text-shadow: 0 0 8px rgba(86,195,255,0.4); }
+#fightNightBody .fn-gr-head i { margin-left: 0; text-shadow: none; }
+#fightNightBody .fn-gr-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(86,195,255,0.35), transparent); }
+#fightNightBody .fn-gr { min-height: 21px; }
+#fightNightBody .fn-gr + .fn-gr { border-top: 1px solid rgba(255,255,255,0.03); }
+#fightNightBody .fn-seg10 i { height: 7px; background: rgba(255,255,255,0.06); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); }
+#fightNightBody .fn-seg10 i.on { background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 70%, #fff), var(--gold) 45%); }
+#fightNightBody .fn-seg10.ov i.on { background: linear-gradient(180deg, color-mix(in srgb, var(--green) 70%, #fff), var(--green) 45%); }
+#fightNightBody .fn-seg10.un i.on { background: linear-gradient(180deg, color-mix(in srgb, var(--red) 70%, #fff), var(--red) 45%); }
+#fightNightBody .fn-gr > b.pos { text-shadow: 0 0 8px rgba(32,223,143,0.3); }
+/* NEAR MISSES: glass rows. */
+#fightNightBody .fn-near-list { gap: 2px; }
+#fightNightBody .fn-near-list .fn-near { padding: 4px 8px; border-radius: 5px; background: linear-gradient(90deg, rgba(28,38,62,0.45), rgba(14,20,36,0.2)); border-left: 2px solid rgba(86,195,255,0.25); }
+@media (max-width: 560px) {
+  #fightNightBody .fn-legs-tile { padding-right: 40px; }
+  .fn-ring { right: 8px; width: 28px; height: 28px; margin-top: -14px; -webkit-mask: radial-gradient(circle, transparent 10px, #000 11px); mask: radial-gradient(circle, transparent 10px, #000 11px); }
+}
 </style>
 </head>
 <body>
