@@ -12,7 +12,7 @@ import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_AL
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { parsePhysicals } from './services/fighter-facts.js';
 import { fightPageFinal } from './services/fight-page.js';
-import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns } from './services/cloud-sync.js';
+import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns, requestPhonePush } from './services/cloud-sync.js';
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import type { FnAlertMark } from './services/phone-alerts.js';
 import type { FightNightState } from './services/fight-night.js';
@@ -764,7 +764,14 @@ const LIVE_SETTLE_HOURS = 28;
 // GLOW-UP 580a: between the 5-minute live settles, a lighter tick every 2 minutes
 // reads only the fight on now (UFCStats' posted rounds) and sends the tracker to
 // the phone when it changed. It runs while the live settle does.
+// 729: every minute now (one event page and a fight page or two), so a quick
+// finish grades about a minute after UFCStats posts it.
 const LIVE_PACE_ALARM = 'ufc_live_pace';
+const LIVE_PACE_MIN = 1;
+/** 729: (re)arms the pace tick, also when an older 2-minute one is still set. */
+function armLivePace(delayMin = LIVE_PACE_MIN): void {
+  chrome.alarms.get(LIVE_PACE_ALARM, (a) => { if (!a || a.periodInMinutes !== LIVE_PACE_MIN) chrome.alarms.create(LIVE_PACE_ALARM, { delayInMinutes: delayMin, periodInMinutes: LIVE_PACE_MIN }); });
+}
 const LINE_REFRESH_ALARM      = 'ufc_line_refresh';
 
 function parseCtrlTime(ctrl: string): number {
@@ -6231,8 +6238,10 @@ async function updatePendingBadge(): Promise<void> {
   }
 }
 
-async function runSettle(): Promise<void> {
-  const { settled, errors } = await fetchAndSettleFromUFCStats();
+async function runSettle(): Promise<{ busy?: true; settled: number }> {
+  const res = await fetchAndSettleFromUFCStats();
+  if (res.busy) return { busy: true, settled: 0 };
+  const { settled, errors } = res;
   if (settled > 0) {
     console.log(`[UFC Settle] Settled ${settled} record(s)`);
     notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled });
@@ -6245,6 +6254,7 @@ async function runSettle(): Promise<void> {
     notifyAnalyzerTabs({ type: 'ARCHIVE_SETTLED', settled: changed });
   }
   void updatePendingBadge();
+  return { settled: settled + changed };
 }
 
 // Fire when the scheduled post-event or live alarm triggers
@@ -6293,11 +6303,14 @@ chrome.alarms.onAlarm.addListener((alarm) => {
         chrome.alarms.clear(LIVE_PACE_ALARM);
         console.log('[UFC Settle] Live alarm window ended — alarm cleared');
       } else {
-        chrome.alarms.get(LIVE_PACE_ALARM, (a) => { if (!a) chrome.alarms.create(LIVE_PACE_ALARM, { delayInMinutes: 2, periodInMinutes: 2 }); });
+        armLivePace();
       }
     });
     void raw; // suppress unused var
-    runSettle().catch(e => console.error('[UFC Settle] Live settle error:', e)).finally(() => { void liveReadThenGrade(); void roundSpreadScorecards().catch(() => {}); });
+    runSettle()
+      .then(r => { if (r.settled > 0) void requestPhonePush('live settle'); }) // 729
+      .catch(e => console.error('[UFC Settle] Live settle error:', e))
+      .finally(() => { void liveReadThenGrade(); void roundSpreadScorecards().catch(() => {}); });
     return;
   }
 
@@ -6390,8 +6403,18 @@ async function liveReadThenGrade(force = false): Promise<void> {
   if ((fresh || force) && Date.now() - _liveGradeAt > 45_000) {
     _liveGradeAt = Date.now();
     if (fresh) console.log('[Live pace] a fight has its result on UFCStats; grading now');
-    await runSettle().catch(e => console.error('[UFC Settle] Live grade error:', e));
+    // 729: the 5-minute settle often lands on the same minute. Its read may have
+    // come before the result posted, so wait for it and grade again rather than
+    // skip ("already running") and leave the fight for the next 5-minute pass.
+    let r = await runSettle().catch(e => { console.error('[UFC Settle] Live grade error:', e); return null; });
+    for (let i = 0; r?.busy && i < 6; i++) {
+      await new Promise(res => setTimeout(res, 10_000));
+      r = await runSettle().catch(e => { console.error('[UFC Settle] Live grade error:', e); return null; });
+    }
     if (force) await readLiveRounds().catch(() => false);
+    // 729: a fight just graded: the phone's full copy (ledgers, slips) follows now,
+    // not at the next 15-minute push.
+    if ((r?.settled ?? 0) > 0) { await pushFightNight(true); void requestPhonePush('live grade'); return; }
   }
   await pushFightNight(force);
 }
@@ -6413,7 +6436,8 @@ async function ensureLiveWatch(why: string): Promise<boolean> {
     if (!card || !Number.isFinite(eventTs) || now < eventTs || now >= eventTs + LIVE_SETTLE_HOURS * 3_600_000) return false;
     let back = false;
     if (!(await chrome.alarms.get(LIVE_SETTLE_ALARM))) { chrome.alarms.create(LIVE_SETTLE_ALARM, { delayInMinutes: 1, periodInMinutes: 5 }); back = true; }
-    if (!(await chrome.alarms.get(LIVE_PACE_ALARM))) chrome.alarms.create(LIVE_PACE_ALARM, { delayInMinutes: 2, periodInMinutes: 2 });
+    const pace = await chrome.alarms.get(LIVE_PACE_ALARM);
+    if (!pace || pace.periodInMinutes !== LIVE_PACE_MIN) chrome.alarms.create(LIVE_PACE_ALARM, { delayInMinutes: LIVE_PACE_MIN, periodInMinutes: LIVE_PACE_MIN });
     const post = eventTs + 28 * 3_600_000;
     if (post > now && !(await chrome.alarms.get(POST_EVENT_SETTLE_ALARM))) chrome.alarms.create(POST_EVENT_SETTLE_ALARM, { when: post });
     if (back) console.log(`[UFC Settle] live grading was off (${why}); back on for "${card.event}"`);

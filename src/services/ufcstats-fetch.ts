@@ -106,7 +106,10 @@ export async function ufcstatsFetchText(url: string, init?: RequestInit): Promis
 
       let res: Response;
       try {
-        res = await fetch(url, { ...(init || {}), credentials: 'include' });
+        // 729: event and fight pages change all card night; never take Chrome's
+        // cached copy of one (a stale page kept a just-finished fight ungraded).
+        const live = /\/(event|fight)-details\//i.test(url);
+        res = await fetch(url, { ...(live ? { cache: 'no-store' as RequestCache } : {}), ...(init || {}), credentials: 'include' });
       } catch {
         continue; // network blip — back off and retry
       }

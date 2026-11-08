@@ -50265,19 +50265,23 @@ function fnFootText(st: FightNightState, phase: FnPhase): { text: string; warn: 
   const ago = (ms: number): string => `${fnAgo(ms)}${ms < 60_000 ? '' : ' ago'}`;
   if (fnIsPhone()) {
     const fed = _fnFromPhoneFeed ? st.at : 0;
-    if (_fnAsked > fed && now - _fnAsked < 6 * 60_000) return { text: `⚡ Asked your laptop to grade ${ago(now - _fnAsked)}. It answers on its next sync, within about 2 minutes.`, warn: false };
+    if (_fnAsked > fed && now - _fnAsked < 6 * 60_000) return { text: `⚡ Asked your laptop to grade ${ago(now - _fnAsked)}. It answers on its next sync, within about a minute.`, warn: false };
+    // 729: the full sync can be newer than the live summary; that is still the
+    // laptop checking, so say how recent it is rather than "no live update".
+    const synced = Date.parse(fnPhone()?.syncedAt?.() || '') || 0;
+    if (!_fnFromPhoneFeed && liveNow && synced && now - synced < 15 * 60_000) return { text: `From your laptop's sync ${ago(now - synced)}. Each fight grades about a minute after UFCStats posts its result.`, warn: false };
     if (!_fnFromPhoneFeed) return liveNow
       ? { text: 'No live update from your laptop yet; this is your last sync. ⚡ GRADE NOW asks it to check (Chrome has to be open there).', warn: true }
       : { text: 'From your last sync. Live grading comes from your laptop on card day, if Chrome is open there.', warn: false };
     const age = now - st.at;
     if (!liveNow) return { text: `From your laptop ${ago(age)}.`, warn: false };
     if (age > 15 * 60_000) return { text: `Your laptop last checked ${ago(age)}, longer than it should. It may be asleep, or Chrome is closed there. ⚡ GRADE NOW asks it to check.`, warn: true };
-    return { text: `Laptop checked ${ago(age)}. Each fight grades about 2 minutes after UFCStats posts its result.`, warn: false };
+    return { text: `Laptop checked ${ago(age)}. Each fight grades about a minute after UFCStats posts its result.`, warn: false };
   }
-  if (!liveNow) return { text: phase === 'over' ? 'Every fight has a result.' : 'On card day each fight grades about 2 minutes after UFCStats posts its result.', warn: false };
+  if (!liveNow) return { text: phase === 'over' ? 'Every fight has a result.' : 'On card day each fight grades about a minute after UFCStats posts its result.', warn: false };
   if (_fnWatch && _fnWatch.next == null) return { text: "Live grading isn't running (an update can stop it; it comes back within a minute). ⚡ GRADE NOW turns it on now.", warn: true };
   const next = _fnWatch?.next ? ` Next full check ${fnClock(_fnWatch.next).slice(1)}.` : '';
-  return { text: `Live grading is on: each fight grades about 2 minutes after UFCStats posts its result, with a full check every 5 minutes.${next}`, warn: false };
+  return { text: `Live grading is on: each fight grades about a minute after UFCStats posts its result, with a full check every 5 minutes.${next}`, warn: false };
 }
 
 function paintFightNight(): void {
@@ -50407,7 +50411,7 @@ function bindFightNight(): void {
   document.getElementById('fightNightClose')?.addEventListener('click', close);
   document.getElementById('fightNightRefresh')?.addEventListener('click', () => { void refreshFightNight().then(paintFightNight); });
   // 658: ⚡ GRADE NOW. The laptop checks UFCStats at once and answers when it's done;
-  // the phone's request goes to the laptop on its next sync (within about 2 minutes).
+  // the phone's request goes to the laptop on its next sync (729: within about a minute).
   document.getElementById('fightNightGrade')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
     if (btn.disabled) return;
@@ -50417,7 +50421,7 @@ function bindFightNight(): void {
     const res = await runtimeSendMessage<{ ok?: boolean; queued?: boolean; restored?: boolean }>({ type: 'GRADE_LIVE' });
     btn.disabled = false;
     btn.textContent = label;
-    if (res?.queued) { _fnAsked = Date.now(); showToast('⚡ Sent. Your laptop grades on its next sync, within about 2 minutes, if Chrome is open there.', 6000); }
+    if (res?.queued) { _fnAsked = Date.now(); showToast('⚡ Sent. Your laptop grades on its next sync, within about a minute, if Chrome is open there.', 6000); }
     else if (res?.ok) showToast(res.restored ? '⚡ Graded. Live grading had stopped after an update and is back on.' : '⚡ Checked UFCStats. Every fight with a result is graded.', 5000);
     else showToast('Couldn’t reach the grader. Try again in a moment.', 5000);
     await refreshFightNight();

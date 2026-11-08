@@ -37,7 +37,11 @@ const MIN_GAP_MIN = 15;
 // phone can say how recently the laptop checked.
 const LIVE_BEAT_MIN = 10;
 const PULL_ALARM = 'cloud_sync_pull';
-const PULL_EVERY_MIN = 2;
+// 729: every minute (was 2), so ⚡ GRADE NOW and the phone's other taps reach the
+// laptop sooner. One small KV read a minute, far under the free reads.
+const PULL_EVERY_MIN = 1;
+// 729: a fight graded live pushes the full snapshot at once, but never closer than this.
+const LIVE_PUSH_GAP_MIN = 2;
 // 615: breakdown_links_v1 (YouTube breakdown links per card) merges item by item like the ledgers.
 const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1', 'breakdown_links_v1']);
 // 614: phone_alert_prefs_v1, the phone alerts sheet's Fight night live switch.
@@ -226,6 +230,17 @@ async function pushOnce(): Promise<void> {
   }
 }
 
+/** 729: a fight just graded on card night: push the full snapshot now (its ledgers
+ *  and slips) instead of at the next 15-minute push, at most every LIVE_PUSH_GAP_MIN. */
+export async function requestPhonePush(why: string): Promise<void> {
+  if (!(await loadConfig())) return;
+  const { lastPushTs = 0 } = await getState();
+  const sinceMin = (Date.now() - lastPushTs) / 60000;
+  await new Promise<boolean>((res) => chrome.alarms.clear(ALARM, res));
+  if (sinceMin >= LIVE_PUSH_GAP_MIN) { console.log(`[Phone sync] pushing now (${why})`); await push(); }
+  else chrome.alarms.create(ALARM, { delayInMinutes: Math.max(0.5, LIVE_PUSH_GAP_MIN - sinceMin) });
+}
+
 /** 556h: the fight night tracker's summary for the phone (one small KV value). */
 export async function pushLive(state: { at: number }, force = false): Promise<void> {
   const cfg = await loadConfig();
@@ -301,7 +316,7 @@ export function initCloudSync(): void {
   });
   void loadConfig().then((cfg) => {
     if (!cfg) return;
-    chrome.alarms.get(PULL_ALARM, (a) => { if (!a) chrome.alarms.create(PULL_ALARM, { periodInMinutes: PULL_EVERY_MIN }); });
+    chrome.alarms.get(PULL_ALARM, (a) => { if (!a || a.periodInMinutes !== PULL_EVERY_MIN) chrome.alarms.create(PULL_ALARM, { periodInMinutes: PULL_EVERY_MIN }); });
     void pull();
   });
   // First run after setup: push what is already there.
