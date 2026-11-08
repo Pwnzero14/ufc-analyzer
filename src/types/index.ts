@@ -407,6 +407,10 @@ export interface StatPrediction {
    *  line. Present only when the +/-15 cap actually bit, so the UI can mark the
    *  row and show what the model wanted to say. See applyMarketAnchor. */
   anchoredFrom?: number;
+  /** 732 - the line after each named stage of the predictor (first entry = the base
+   *  number), for the Predictions board's breakdown bar. Missing on boards generated
+   *  before pass 732. */
+  steps?: Array<{ k: string; v: number }>;
 }
 
 export interface PropPrediction {

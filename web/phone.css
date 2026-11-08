@@ -3181,3 +3181,7 @@ html.is-phone-web .sd-theater .th-track { grid-area: track; }
 html.is-phone-web .sd-theater .th-v { grid-area: v; }
 html.is-phone-web .sd-theater .th-p { grid-area: p; }
 html.is-phone-web .sd-theater .th-head { flex-wrap: wrap; }
+
+/* 732 · line breakdown under a Predictions row: stays in view while the row swipes, one stat per strip */
+html.is-phone-web .pred-row > .pbd { position: sticky; left: 0; width: calc(100vw - 44px); max-width: 600px; z-index: 3; }
+html.is-phone-web .pbd-grid { grid-template-columns: 1fr; }

@@ -94,6 +94,8 @@ import type { StabDay, StabRecord, StabRec } from './services/lean-stability.js'
 import { ruleMatches } from './services/rule-test.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
+import { lineBreakdownHtml } from './services/line-breakdown.js';
+import { divisionGridHtml } from './services/division-grid.js';
 import {
   _newsCache,
   _newsAlertFighters,
@@ -21149,7 +21151,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
-  'base-bench': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
+  'base-bench': 'Scoreboards', 'division-grid': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
   'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -21163,7 +21165,7 @@ const DATA_SECTION_LABELS: Record<string, string> = {
   'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
   'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'why-tags': 'Why', 'same-fight-score': 'Same-Fight',
   'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions', 'apex-unders': 'Apex Unders', 'chip-score': 'Chips', 'base-bench': 'Base Rate',
+  calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions', 'apex-unders': 'Apex Unders', 'chip-score': 'Chips', 'base-bench': 'Base Rate', 'division-grid': 'Divisions',
   'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
   'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -21179,7 +21181,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['base-bench', 'Base Rate Benchmark', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
+  ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -22989,8 +22991,8 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     // row further from the posted number than the cap allows.
     const ml1 = resolveMoneylineFromMap(pair.f1);
     const ml2 = resolveMoneylineFromMap(pair.f2);
-    p1 = PropLinePredictorService.applyMoneylineShade(p1, ml1, ml2, f1DB?.history?.length ?? 0);
-    p2 = PropLinePredictorService.applyMoneylineShade(p2, ml2, ml1, f2DB?.history?.length ?? 0);
+    p1 = PropLinePredictorService.stampAll(PropLinePredictorService.applyMoneylineShade(p1, ml1, ml2, f1DB?.history?.length ?? 0), 'Moneyline shade');
+    p2 = PropLinePredictorService.stampAll(PropLinePredictorService.applyMoneylineShade(p2, ml2, ml1, f2DB?.history?.length ?? 0), 'Moneyline shade');
     // 719 · blend each line 50/50 with the Time Machine model, after the price shade and
     // before the market anchor and the book calibration (which then de-bias the blend).
     // SS / R1 SS / TD go in after the strike shape below; FP here. Fighters with no UFC
@@ -23005,7 +23007,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
       const tm = tmLine(stat, feats);
       if (tm == null) return sp;
       const line = sp.line * (1 - TM_BLEND) + tm * TM_BLEND;
-      return { ...sp, line, reasons: [...(sp.reasons || []), `Time Machine line model ${tm.toFixed(stat === 'TD' ? 2 : 1)}, blended ${Math.round(TM_BLEND * 100)}%: ${sp.line.toFixed(stat === 'TD' ? 2 : 1)} → ${line.toFixed(stat === 'TD' ? 2 : 1)}`] };
+      return { ...sp, line, steps: [...(sp.steps ?? []), ...(Math.abs(line - sp.line) >= 0.05 ? [{ k: `Time Machine blend (${tm.toFixed(stat === 'TD' ? 2 : 1)})`, v: Math.round(line * 100) / 100 }] : [])], reasons: [...(sp.reasons || []), `Time Machine line model ${tm.toFixed(stat === 'TD' ? 2 : 1)}, blended ${Math.round(TM_BLEND * 100)}%: ${sp.line.toFixed(stat === 'TD' ? 2 : 1)} → ${line.toFixed(stat === 'TD' ? 2 : 1)}`] };
     };
     p1.fantasy = tmBlend(p1.fantasy, 'FP', tmF1) ?? p1.fantasy;
     p2.fantasy = tmBlend(p2.fantasy, 'FP', tmF2) ?? p2.fantasy;
@@ -23021,8 +23023,8 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     // lines live, and done BEFORE the save so that Best Picks, EV and the parlay
     // maths all read the anchored number — a cap that only trimmed the display
     // would leave the manufactured edge running underneath it.
-    p1.fantasy = PropLinePredictorService.applyMarketAnchor(p1.fantasy, postedFp(pair.f1), fpShift);
-    p2.fantasy = PropLinePredictorService.applyMarketAnchor(p2.fantasy, postedFp(pair.f2), fpShift);
+    p1.fantasy = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchor(p1.fantasy, postedFp(pair.f1), fpShift), 'Market anchor');
+    p2.fantasy = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchor(p2.fantasy, postedFp(pair.f2), fpShift), 'Market anchor');
 
     // ── MODEL v43 · SUGGESTION 2 — SS and TD get what FP has had since v22 ────────
     // The book prior (how books have priced THIS fighter historically) and the market
@@ -23045,27 +23047,27 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     const anchorShift = (stat: string): number => (bookCal?.global?.[stat] ?? 0);
     for (const [p, name, ml, oppMl, tmF] of [[p1, pair.f1, ml1, ml2, tmF1], [p2, pair.f2, ml2, ml1, tmF2]] as Array<[PropPrediction, string, number | null, number | null, Record<string, number> | null]>) {
       const entry = allFighters.find(x => namesMatch(normalizeName(x.name) || '', normalizeName(name) || ''));
-      p.ss = PropLinePredictorService.applyBookPrior(p.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS');
-      p.td = PropLinePredictorService.applyBookPrior(p.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
-      if (p.ss_r1) p.ss_r1 = PropLinePredictorService.applyBookPrior(p.ss_r1, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS_R1']), 'R1 SS');
+      p.ss = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS'), 'How books priced him');
+      p.td = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD'), 'How books priced him');
+      if (p.ss_r1) p.ss_r1 = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.ss_r1, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS_R1']), 'R1 SS'), 'How books priced him');
       // MODEL v60: price and fight length on SS / R1 SS, before the anchor bounds them.
       const shaped = PropLinePredictorService.applyStrikeShape(p, ml, oppMl, rounds);
-      p.ss = shaped.ss;
-      p.ss_r1 = shaped.ss_r1;
-      p.td = shaped.td;   // MODEL v71: TD gets the 5-round scale too
+      p.ss = PropLinePredictorService.stamp(shaped.ss, 'Win chance & rounds');
+      p.ss_r1 = PropLinePredictorService.stamp(shaped.ss_r1, 'Win chance & rounds');
+      p.td = PropLinePredictorService.stamp(shaped.td, 'Win chance & rounds');   // MODEL v71: TD gets the 5-round scale too
       p.ss = tmBlend(p.ss, 'SS', tmF) ?? p.ss;   // 719
       p.td = tmBlend(p.td, 'TD', tmF) ?? p.td;
       if (p.ss_r1) p.ss_r1 = tmBlend(p.ss_r1, 'R1 SS', tmF);
-      p.ss = PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6);
-      p.td = PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5);
-      if (p.ss_r1) p.ss_r1 = PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3);
+      p.ss = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6), 'Market anchor');
+      p.td = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5), 'Market anchor');
+      if (p.ss_r1) p.ss_r1 = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3), 'Market anchor');
     }
 
     // ── MODEL v43 · SUGGESTION 4 — debut-vs-debut fights were perfect mirrors ─────
     // Applied LAST so it separates the final numbers rather than being washed out by
     // the anchor above. Only fires when the fighter has no history at all (SS / R1 SS).
-    p1 = PropLinePredictorService.applyDebutMoneylineSplit(p1, ml1, !!(f1DB?.history?.length));
-    p2 = PropLinePredictorService.applyDebutMoneylineSplit(p2, ml2, !!(f2DB?.history?.length));
+    p1 = PropLinePredictorService.stampAll(PropLinePredictorService.applyDebutMoneylineSplit(p1, ml1, !!(f1DB?.history?.length)), 'Debut split');
+    p2 = PropLinePredictorService.stampAll(PropLinePredictorService.applyDebutMoneylineSplit(p2, ml2, !!(f2DB?.history?.length)), 'Debut split');
 
     // ── GLOW-UP 564 — where DK should open (services/line-forecast.ts) ─────────────
     // Built from the pre-line number exactly as dev/replay_lines.js builds it, the
@@ -23561,13 +23563,18 @@ function renderPredictionsHtml(
       // 169, so the gesture transfers rather than being a second thing to learn.
       const fightKey = [p.fighter.toLowerCase(), (p.opponent || '').toLowerCase()].sort().join('|');
       return `<div class="pred-row pr-${p.fantasy.lean}" data-jump="${p.fighter}" data-fightkey="${fightKey.replace(/"/g, '&quot;')}" title="Open fighter card">
-        <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}</div></div></div>
+        <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}<button type="button" class="pbd-btn" title="How these lines were built: each stage of the predictor, with the posted line marked">≋ BUILD</button></div></div></div>
         ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line) + heldChip('ss'), '', splitMark('ss', p.ss.line, p.ss.lean), confTag(p.ss.confidence, 'SS'))}
         ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line) + heldChip('ss_r1'), '', splitMark('ss_r1', r1.line, r1.lean), confTag(r1.confidence, 'R1 SS')) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
         ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line) + heldChip('td'), '', splitMark('td', p.td.line, p.td.lean), confTag(p.td.confidence, 'TD'))}
         ${statCell('FP', String(p.fantasy.line), fpColor, fpArrow, ' pcell-fp' + (p.fantasy.anchoredFrom != null ? ' is-anchored' : ''), bookCell(p.fighter, 'fp', p.fantasy.line) + heldChip('fp'), thinCls, splitMark('fp', p.fantasy.line, p.fantasy.lean) + anchorMark(p.fantasy))}
         <div class="pconf pconf-${confTier}${confCapped ? ' is-capped' : ''}" title="${confTip.replace(/"/g, '&quot;')}"><span class="pcell-lab">CONF</span><span class="pconf-gauge">${confCells}</span><span class="pconf-n">${confWidth}<b>%</b></span></div>
         <div class="prail">${reasons}</div>
+        ${lineBreakdownHtml(prettyName(p.fighter), ([['SS', p.ss, 'ss', 1], ['R1 SS', r1 ?? undefined, 'ss_r1', 1], ['TD', p.td, 'td', 2], ['FP', p.fantasy, 'fp', 1]] as Array<[string, StatPrediction | undefined, PredBookSrc, number]>).map(([lab, sp, src, digits]) => {
+          const f = predByName.get((normalizeName(p.fighter) || p.fighter).toLowerCase());
+          const k = f ? getSourceActivePlatformKey(f, src) : null;
+          return { lab, sp, book: bookLineOf(p.fighter, src), bookTag: k ? platformKeyShort(k) : 'BK', digits };
+        }))}
       </div>`;
     }).join('');
 
@@ -25621,13 +25628,35 @@ function benchLegs(
           seen.add(k); // the newest graded read decides
           if (res === line) continue;
           const lean = l?.lean === 'over' || l?.lean === 'under' ? l.lean : 'none';
-          legs.push({ ek, stat, lean, line, res });
+          legs.push({ ek, stat, lean, line, res, f: fighter });
         }
       }
     }
     if (seen.size) dates.set(ek, cardDate(ek, String(snaps[0]?.capturedAt || '')));
   }
   return { legs, dates };
+}
+
+/** 732 — Division Heat Grid (Archive › Scoreboards, services/division-grid.ts): the
+ *  same graded leans as the Base Rate Benchmark, split by weight class and stat. A
+ *  fighter's class comes from the saved prediction boards (prop_predictions_v1 and the
+ *  learning log), newest first. Display only. */
+function divisionGridSectionHtml(
+  snapshots: Array<Record<string, any>>,
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+  predEvents: unknown[],
+): { html: string; summary: string; n: number } {
+  const norm = (n: unknown): string => normalizeName(String(n || ''))?.toLowerCase() || '';
+  const wc = new Map<string, string>();
+  const evs = (predEvents.filter(e => e && typeof e === 'object') as Array<{ date?: string; predictions?: Array<{ fighter?: string; weightClass?: string }> }>)
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  for (const e of evs) for (const p of e.predictions || []) {
+    const k = norm(p?.fighter);
+    if (k && p?.weightClass && !wc.has(k)) wc.set(k, String(p.weightClass));
+  }
+  const { legs } = benchLegs(snapshots, rowsForEvent, keyOf);
+  return divisionGridHtml(legs, (f: string) => wc.get(f) ?? null);
 }
 
 /** 704 — the Base Rate Benchmark (Archive › Scoreboards, services/base-bench.ts): the
@@ -28336,6 +28365,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const benchBoard = (() => {
     try { return baseBenchHtml(aiSnapshots, rowsForEvent, eventDedupeKey); } catch { return { html: '', summary: '', n: 0 }; }
   })();
+  // 732 — the same graded leans by weight class and stat.
+  const divBoard = await (async () => {
+    try {
+      const raw = await storageGet<Record<string, unknown>>(['prop_predictions_v1', 'prop_predictor_learning_log_v1']);
+      const evs = [raw['prop_predictions_v1'], raw['prop_predictor_learning_log_v1']].flatMap(v => (Array.isArray(v) ? v : []));
+      return divisionGridSectionHtml(aiSnapshots, rowsForEvent, eventDedupeKey, evs);
+    } catch { return { html: '', summary: '', n: 0 }; }
+  })();
   // GLOW-UP 703 — every Best Picks chip, graded.
   const chipBoard = await (async () => {
     try {
@@ -30956,6 +30993,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
     ${benchBoard.html ? cSec('base-bench', '', '', 'Base Rate Benchmark', `<span style="font-size:10px;color:var(--text-muted)">${benchBoard.summary}</span>`, benchBoard.html, 'margin-bottom:12px') : ''}
+    ${divBoard.html ? cSec('division-grid', '', '', 'Division Heat Grid', `<span style="font-size:10px;color:var(--text-muted)">${divBoard.summary}</span>`, divBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}
@@ -31936,7 +31974,17 @@ Save anyway?`)) return;
   });
 
   container.querySelectorAll<HTMLElement>('.pred-row[data-jump]').forEach(el => {
-    el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
+    el.addEventListener('click', (ev) => {
+      const t = ev.target as HTMLElement;
+      // 732: ≋ BUILD (or a stat value) opens the row's line breakdown instead of the card.
+      if (t.closest('.pbd')) return;
+      if (t.closest('.pbd-btn, .pcell-val')) {
+        const pbd = el.querySelector<HTMLElement>('.pbd');
+        if (pbd) { pbd.hidden = !pbd.hidden; el.classList.toggle('pbd-open', !pbd.hidden); }
+        return;
+      }
+      jumpToFighterCard(el.dataset['jump'] || '');
+    });
   });
 
   // GLOW-UP 264: hovering a prediction row lights its opponent's row. Same
