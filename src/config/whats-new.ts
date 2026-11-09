@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '737', date: '2026-11-09', title: 'The probability engine\'s R1 SS side is now a Challenger',
+    text: 'A new Challenger takes the 🎲 probability engine\'s round 1 SS side at the board\'s R1 line when the engine is confident (62%+ either way once calibrated) and grades itself each card. Tested card by card on 621 settled R1 SS lines, those calls hit 100 of 150 (66.7%) against 55.7% for always-under, in both halves of the archive. The engine\'s FP and SS sides lost the same test, so they stay display only. It only grades until you promote it: nothing on the board changes.',
+    where: 'Archive › Scoreboards › Challengers',
+  },
+  {
     id: '736', date: '2026-11-08', title: 'Main event and co-main R1 SS unders are now tracked',
     text: 'A new Challenger takes the round 1 SS under for both fighters in the main event and the co-main and grades itself each card. On 28 cards of posted R1 SS lines, unders hit 63% in main events and 71% in co-mains against 49% on the prelims, in both halves of the archive. SS, TD, FP, fight time and control showed no such slot effect. Track only: nothing on the board changes.',
     where: 'Archive › Scoreboards › Challengers',
