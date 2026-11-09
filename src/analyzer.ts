@@ -24716,6 +24716,22 @@ function highLineUnder(f: AnalyzerFighter, stat: 'ss' | 'ss_r1' | 'td'): { book:
   return { book: (top.find(e => e.platform === 'pick6') ?? top[0]).platform, line: hi, low };
 }
 
+// 737: raw-chance cut-offs for the pe-r1-side Challenger (62% / 38% after its Platt fit).
+const PE_R1_HI = 0.747;
+const PE_R1_LO = 0.348;
+const _peR1Memo = new Map<string, { at: number; rows: PeRow[] | null }>();
+/** The engine's R1 SS row at a line (rows memoized 5 minutes per fight, no FP sim). */
+function peR1Row(f: AnalyzerFighter, opp: AnalyzerFighter | null, line: number): PeRow | null {
+  const k = `${f.name}|${opp?.name ?? ''}|${f.db?.history?.length ?? 0}|${f.line_ud_ss_r1 ?? ''}|${f.line_pp_ss_r1 ?? ''}|${f.line_dk_ss_r1 ?? ''}`;
+  let hit = _peR1Memo.get(k);
+  if (!hit || Date.now() - hit.at > 5 * 60000) {
+    let rows: PeRow[] | null = null;
+    try { rows = engineModel(f, opp, false)?.rows ?? null; } catch { rows = null; }
+    hit = { at: Date.now(), rows };
+    _peR1Memo.set(k, hit);
+  }
+  return hit.rows?.find(x => x.market === 'R1 SS' && Math.abs(x.line - line) < 1e-9) ?? null;
+}
 const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
   { id: 'td-dk05', tag: 'TD', title: 'TD 1.5 under when DK posts 0.5',
     what: 'When DraftKings posts only 0.5 takedowns, take the under at 1.5 on Underdog or PrizePicks',
@@ -25210,6 +25226,24 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const out: ShadowDraft[] = [];
       { const leg = shadowStdFpLeg(f); const l = leanForStat(f, 'fp'); if (leg) out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }); }
       return out;
+    } },
+  // 737 (promotion map P3b): the 🎲 probability engine's own round 1 SS chance, before
+  // its calibration, as a side. Platt-fitted on 621 settled R1 SS lines (28 cards):
+  // q = sigmoid(−0.130 + 0.573·logit(raw)), so q ≥ 62% is raw ≥ PE_R1_HI and q ≤ 38%
+  // is raw ≤ PE_R1_LO. Held out by card it called 100/150 (66.7%) vs 55.7% for the
+  // base under, 59.5% and 69.4% in the two halves, overs 7/9.
+  { id: 'pe-r1-side', tag: 'R1 SS', title: 'Probability engine\'s R1 SS side',
+    what: `The 🎲 probability engine's raw round 1 SS chance at the board's R1 line: over when it gives ${Math.round(PE_R1_HI * 100)}%+, under at ${Math.round(PE_R1_LO * 100)}% or less (62% either way once calibrated)`,
+    built: 67, builtNote: 'held out card by card on 621 settled R1 SS lines (28 cards, Apr–Nov 2026): 100 of 150 calls hit (66.7%) against 55.7% for always-under, 59.5% and 69.4% in the two halves; overs 7 of 9. Its FP and SS sides lost in the same test, so only R1 is used',
+    calls: (f, opp) => {
+      const leg = shadowLeanLeg(f, 'ss_r1');
+      if (!leg) return [];
+      const row = peR1Row(f, opp, leg.line);
+      if (!row) return [];
+      const raw = row.raw ?? row.pOver;
+      if (!(raw >= PE_R1_HI || raw <= PE_R1_LO)) return [];
+      const l = leanForStat(f, 'ss_r1');
+      return [{ stat: 'ss_r1', ...leg, side: raw >= PE_R1_HI ? 'over' : 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
 ];
 
