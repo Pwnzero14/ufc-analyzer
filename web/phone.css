@@ -3185,3 +3185,22 @@ html.is-phone-web .sd-theater .th-head { flex-wrap: wrap; }
 /* 732 · line breakdown under a Predictions row: stays in view while the row swipes, one stat per strip */
 html.is-phone-web .pred-row > .pbd { position: sticky; left: 0; width: calc(100vw - 44px); max-width: 600px; z-index: 3; }
 html.is-phone-web .pbd-grid { grid-template-columns: 1fr; }
+
+/* ═══ GLOW-UP 738 · phone pass ═════════════════════════════════════════════════
+   1  Post-card digest: the "killers" chips are one long line each and ran off
+      the right edge of the card (the payout was cut). They wrap inside it now.
+   2  MY SLATE bar on Picks took three lines (the warning chip and the chevron
+      each fell to a line of their own) and covered a third of the screen. Two
+      lines: what's in it, then books and actions.
+   3  Section rails (Bets, Data, Calibration): the ALL / NONE buttons took half
+      the rail, leaving room for one and a half section chips. Icon-only here. */
+/* 1 */
+html.is-phone-web .dg-kchip { white-space: normal; max-width: 100%; overflow-wrap: anywhere; line-height: 1.5; }
+html.is-phone-web .dg-killers { min-width: 0; }
+/* 2 */
+html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-warn { order: 3; flex: 1 1 56px !important; max-width: max-content; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-chevron { order: 3 !important; margin-left: auto; }
+/* 3 */
+html.is-phone-web .data-subnav .dsn-action { font-size: 0 !important; padding: 0 !important; width: 36px; justify-content: center; }
+html.is-phone-web .data-subnav .dsn-action::first-letter { font-size: 15px; }
+

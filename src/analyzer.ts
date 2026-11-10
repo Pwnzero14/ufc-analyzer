@@ -33463,14 +33463,14 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       return `<div style="width:8px;height:8px;border-radius:50%;background:${col};opacity:${b.total < 3 ? 0.4 : 0.85}" title="${b.rangeLabel}: ${actual}% actual (${b.hits}/${b.total})"></div>`;
     }).join('');
     const rateColor = overallRate >= 55 ? 'var(--green)' : overallRate >= 45 ? 'var(--amber)' : 'var(--red)';
-    return `<div style="display:flex;align-items:center;gap:6px;padding:3px 0">
-      <span style="font-size:10px;font-weight:700;min-width:18px;color:var(--text)">${label}</span>
-      <div style="display:flex;gap:3px;align-items:center">${dots}</div>
-      <span style="font-size:10px;color:${rateColor};margin-left:auto">${totalHits}/${totalN} (${overallRate}%)</span>
+    return `<div class="cps-row" style="display:flex;align-items:center;gap:6px;padding:3px 0">
+      <span class="cps-stat" style="font-size:10px;font-weight:700;min-width:18px;color:var(--text)">${label}</span>
+      <div class="cps-dots" style="display:flex;gap:3px;align-items:center">${dots}</div>
+      <span class="cps-rate" style="font-size:10px;color:${rateColor};margin-left:auto">${totalHits}/${totalN} (${overallRate}%)</span>
     </div>`;
   }).filter(Boolean).join('');
 
-  const curveBody = curveHtml + (statMiniHtml ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(125,145,190,0.1)">
+  const curveBody = curveHtml + (statMiniHtml ? `<div class="cps" style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(125,145,190,0.1)">
     <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Per-Stat Calibration</div>
     ${statMiniHtml}
   </div>` : '');

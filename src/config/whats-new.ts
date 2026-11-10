@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '738', date: '2026-11-10', title: 'UI glow-up 4: fixes from a sweep of every tab',
+    text: 'A check of every tab on the laptop and the phone. Parlay Lab: the lit line no longer runs through "SLIP standing by". Best Overs and Best Unders: at laptop widths the header readouts broke inside themselves ("avg" over "55%"); they stay whole now. Correlated pairs: the "both %" chip sits at the right of its row instead of dropping to a third line. Calibration: the per-stat block is padded and its rate sits next to its dots. Text that was under 8px is now 8px. On the phone: the digest\'s killer chips wrap inside the card instead of running off the right edge, the MY SLATE bar on Picks takes two lines instead of three, and the ALL / NONE buttons on the section rails are icons so more section chips fit. It changes no lean.',
+    where: 'Parlay Lab, Best Picks, Calibration, My Bets digest (phone), section rails (phone)',
+  },
+  {
     id: '737', date: '2026-11-09', title: 'The probability engine\'s R1 SS side is now a Challenger',
     text: 'A new Challenger takes the 🎲 probability engine\'s round 1 SS side at the board\'s R1 line when the engine is confident (62%+ either way once calibrated) and grades itself each card. Tested card by card on 621 settled R1 SS lines, those calls hit 100 of 150 (66.7%) against 55.7% for always-under, in both halves of the archive. The engine\'s FP and SS sides lost the same test, so they stay display only. It only grades until you promote it: nothing on the board changes.',
     where: 'Archive › Scoreboards › Challengers',
