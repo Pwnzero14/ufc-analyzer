@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '739', date: '2026-11-10', title: 'Shorter fighter cards on the Board',
+    text: 'On the laptop, the chips under a fighter\'s name used to stack in one narrow column while the space beside them stayed empty. They now run side by side across the card, under the name and the stat tiles. Nothing was removed: every chip, pill and line is still there. A fight is about a third shorter (roughly 555px to 370px at 1400px wide), so you see more of the card per screen and an open fight\'s details start sooner. The phone is unchanged. It changes no lean.',
+    where: 'Board (laptop)',
+  },
+  {
     id: '738', date: '2026-11-10', title: 'UI glow-up 4: fixes from a sweep of every tab',
     text: 'A check of every tab on the laptop and the phone. Parlay Lab: the lit line no longer runs through "SLIP standing by". Best Overs and Best Unders: at laptop widths the header readouts broke inside themselves ("avg" over "55%"); they stay whole now. Correlated pairs: the "both %" chip sits at the right of its row instead of dropping to a third line. Calibration: the per-stat block is padded and its rate sits next to its dots. Text that was under 8px is now 8px. On the phone: the digest\'s killer chips wrap inside the card instead of running off the right edge, the MY SLATE bar on Picks takes two lines instead of three, and the ALL / NONE buttons on the section rails are icons so more section chips fit. It changes no lean.',
     where: 'Parlay Lab, Best Picks, Calibration, My Bets digest (phone), section rails (phone)',

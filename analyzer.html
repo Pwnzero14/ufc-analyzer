@@ -54892,6 +54892,38 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
 /* 5 */
 .dg-grp small.grp-tok { font-size: 8px; }
 :is(.bp-samefight, .bp-dur-split, .bp-proj-split, .bp-proj-split b, .plq-label, .plq-chip i, .pe-unproven, .sbk-tag, .mau-g, .hist-synth .sy-label) { font-size: 8px; }
+/* ═══ GLOW-UP 739 · FIGHTER CARD LAYOUT ═══════════════════════════════════════
+   The chips under a fighter's name stacked in the one narrow name column while
+   the space beside them (under the stat tiles and the lean) stayed empty, so a
+   fight ran about 640px tall at 1400px. The name block (.fi-head) keeps its place
+   beside the tiles; everything under it (.fi-wide) is its own row across the
+   whole card, where the chips flow side by side. Subgrid keeps both in the
+   card's own columns and rows, so the first row is as tall as the tallest of
+   name block, tiles and lean. Laptop only: the phone's card is a different grid
+   and keeps the flat list (analyzer.ts renders no wrappers there). */
+@media (min-width: 1101px) {
+  /* The card's tracks can add up to more than the card at the narrowest laptop
+     widths (the lean cell already ran past the edge there); the chip row holds to
+     the card itself (100cqw), so its chips wrap instead of following the tracks out. */
+  html:not(.is-phone-web) .fight-pair .fighter-main { align-items: start; container-type: inline-size; }
+  html:not(.is-phone-web) .fight-pair .fighter-main > .fighter-info {
+    grid-row: 1 / span 2; grid-column: 1 / -1;
+    display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; gap: inherit;
+  }
+  html:not(.is-phone-web) .fight-pair .fighter-main > .fighter-info > .fighter-avatar-wrap { grid-row: 1; grid-column: 1; align-self: start; justify-self: start; }
+  html:not(.is-phone-web) .fight-pair .fighter-main > .fighter-info > div:not(.fighter-avatar-wrap) {
+    grid-row: 1 / span 2; grid-column: 1 / -1;
+    display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; gap: inherit;
+  }
+  html:not(.is-phone-web) .fight-pair .fi-head { grid-row: 1; grid-column: 1; min-width: 0; padding-left: 43px; }
+  html:not(.is-phone-web) .fight-pair .fi-wide {
+    grid-row: 2; grid-column: 1 / -1; min-width: 0; max-width: 100cqw;
+    display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px;
+  }
+  html:not(.is-phone-web) .fight-pair .fi-wide:empty { display: none; }
+  html:not(.is-phone-web) .fight-pair .fi-wide > * { margin-top: 0 !important; margin-bottom: 0 !important; width: auto; max-width: 100%; flex: 0 1 auto; }
+  html:not(.is-phone-web) .fight-pair .fighter-main > .platform-lines { grid-row: 3; }
+}
 </style>
 </head>
 <body>
