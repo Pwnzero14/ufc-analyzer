@@ -54863,6 +54863,35 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   #fightNightBody .fn-legs-tile { padding-right: 40px; }
   .fn-ring { right: 8px; width: 28px; height: 28px; margin-top: -14px; -webkit-mask: radial-gradient(circle, transparent 10px, #000 11px); mask: radial-gradient(circle, transparent 10px, #000 11px); }
 }
+/* ═══ GLOW-UP 738 · UI GLOW-UP PASS 4 ═════════════════════════════════════════
+   From a sweep of every tab at 1400px, 1920px and the phone.
+   1  Parlay Lab title card: the lit rule ran through the readout's own words
+      ("SLIP standing by" read as struck out). The words now sit on a solid
+      patch above the rule.
+   2  Best Overs / Best Unders header at laptop widths: each readout broke inside
+      itself ("avg" over "55%"). Readouts stay whole and the group wraps as a row.
+   3  Correlated pairs: the "both 53%" chip dropped to a third line under the
+      row's text; it sits at the row's right, centred.
+   4  Calibration › per-stat block ran edge to edge in the section with the rate
+      a screen away from its dots; padded, mono, held to a readable width.
+   5  Text under 8px brought up to 8px (digest tokens were 6.25px). */
+/* 1 */
+.plh-readout::before, .plh-readout::after { z-index: 0; }
+.plh-readout > span { z-index: 1; background: var(--bg2); padding: 2px 14px; border-radius: 6px; }
+/* 2 */
+.best-picks-grid .bph-stats { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; min-width: 0; }
+.best-picks-grid .bph-stats > * { white-space: nowrap; }
+/* 3 */
+.cfp-leg { position: relative; padding-right: 86px; }
+.cfp-leg > .ssk-lean { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; }
+/* 4 */
+.cps { padding: 8px 14px 10px; max-width: 560px; font-family: 'JetBrains Mono', monospace; }
+.cps .cps-row { gap: 10px !important; }
+.cps .cps-stat { min-width: 26px !important; letter-spacing: .06em; }
+.cps .cps-rate { font-variant-numeric: tabular-nums; }
+/* 5 */
+.dg-grp small.grp-tok { font-size: 8px; }
+:is(.bp-samefight, .bp-dur-split, .bp-proj-split, .bp-proj-split b, .plq-label, .plq-chip i, .pe-unproven, .sbk-tag, .mau-g, .hist-synth .sy-label) { font-size: 8px; }
 </style>
 </head>
 <body>
