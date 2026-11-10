@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '739', date: '2026-11-10', title: 'Shorter fighter cards on the Board',
-    text: 'On the laptop, the chips under a fighter\'s name used to stack in one narrow column while the space beside them stayed empty. They now run side by side across the card, under the name and the stat tiles. Nothing was removed: every chip, pill and line is still there. A fight is about a third shorter (roughly 555px to 365px at 1400px wide), so you see more of the card per screen and an open fight\'s details start sooner. The phone is unchanged. It changes no lean.',
+    text: 'On the laptop, the chips under a fighter\'s name used to stack in one narrow column while the space beside them stayed empty. They now run side by side across the card, under the name and the stat tiles. Nothing was removed: every chip, pill and line is still there. A fight is about a third shorter (roughly 555px to 370px at 1400px wide), so you see more of the card per screen and an open fight\'s details start sooner. The phone is unchanged. It changes no lean.',
     where: 'Board (laptop)',
   },
   {
