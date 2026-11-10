@@ -54924,6 +54924,110 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   html:not(.is-phone-web) .fight-pair .fi-wide > * { margin-top: 0 !important; margin-bottom: 0 !important; width: auto; max-width: 100%; flex: 0 1 auto; }
   html:not(.is-phone-web) .fight-pair .fighter-main > .platform-lines { grid-row: 3; }
 }
+/* ═══ GLOW-UP 740 · LOCKS, REBUILT AS A VAULT RACK ════════════════════════════
+   The five locks were five full-width rows with their content bunched on the
+   left half. Each lock is now a card in a rack of five: a slot number, the
+   fighter, a confidence dial (a ring filled to the lean's confidence, --c), the
+   prop as a readout, and the receipts under it. The card's edge and dial take the
+   side's colour (green over, red under); #1 gets the gold frame. Same content,
+   same click (opens the fight). Under 1200px, and on the phone, they stay rows
+   with the new skin. */
+.lk-strip {
+  padding: 14px 14px 12px; border-radius: 14px; overflow: hidden;
+  border-color: rgba(248,198,74,.22);
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(248,198,74,.09), transparent 46%),
+    radial-gradient(90% 80% at 100% 100%, rgba(86,195,255,.07), transparent 50%),
+    linear-gradient(rgba(86,195,255,.035) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(86,195,255,.035) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(180deg, rgba(14,21,40,.94), rgba(8,12,24,.94));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 0 0 1px rgba(0,0,0,.4), 0 18px 40px -22px rgba(248,198,74,.35);
+}
+.lk-head { position: relative; margin-bottom: 12px; padding-bottom: 10px; }
+.lk-head::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, var(--gold), rgba(248,198,74,.25) 22%, rgba(86,195,255,.25) 70%, transparent);
+  box-shadow: 0 0 8px rgba(248,198,74,.35);
+}
+.lk-title { font-size: 19px; letter-spacing: .16em; background: linear-gradient(180deg, #fff3cf, var(--gold) 55%, var(--gold2)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 0 10px rgba(248,198,74,.4)); }
+.lk-ev { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 9px; border: 1px solid rgba(86,195,255,.22); border-radius: 3px; background: rgba(86,195,255,.05); letter-spacing: .14em; color: #a9c4ee; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.lk-rec { align-items: center; padding: 4px 10px; border: 1px solid rgba(248,198,74,.2); border-radius: 8px; background: rgba(248,198,74,.04); letter-spacing: .08em; }
+.lk-cards i { width: 5px; border-radius: 1px; }
+
+.lk-grid { display: grid; gap: 8px; }
+.lk-row {
+  --side: 255,91,120; position: relative; isolation: isolate; margin-top: 0;
+  border: 1px solid rgba(var(--side), .22); border-radius: 10px;
+  background:
+    linear-gradient(180deg, rgba(var(--side), .07), transparent 38%),
+    linear-gradient(180deg, rgba(24,34,62,.92), rgba(12,18,34,.94));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 3px 0 0 rgba(var(--side), .85), -6px 0 18px -10px rgba(var(--side), .9);
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+.lk-row.is-ov { --side: 32,223,143; }
+.lk-row:hover { transform: translateY(-2px); border-color: rgba(var(--side), .6); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 3px 0 0 rgb(var(--side)), 0 10px 26px -12px rgba(var(--side), .7); }
+.lk-row.is-top { border-color: rgba(248,198,74,.5); }
+.lk-rank em { font-style: normal; }
+.lk-line { font-family: 'Space Grotesk', sans-serif; font-weight: 700; color: #fff; }
+.lk-prop .ov, .lk-prop .un { letter-spacing: .08em; }
+.lk-meter i.on { background: rgb(var(--side)); box-shadow: 0 0 5px rgba(var(--side), .6); }
+.lk-like span { border-color: rgba(160,190,255,.16); background: rgba(160,190,255,.04); border-radius: 3px; }
+.lk-like span.h { border-color: rgba(248,198,74,.3); color: #e8dcb4; }
+.lk-like span.m { opacity: .7; }
+.lk-k b { padding: 0 5px; border-radius: 3px; background: rgba(248,198,74,.1); box-shadow: inset 0 0 0 1px rgba(248,198,74,.3); }
+.lk-k b.weak, .lk-k b.thin { background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.lk-foot { margin-top: 10px; opacity: .8; }
+
+@media (min-width: 1200px) {
+  .lk-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .lk-row {
+    grid-template-columns: 62px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "w w" "cw p" "x x" "res res";
+    gap: 10px 12px; align-items: center; padding: 14px 14px 12px 16px; overflow: hidden;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  }
+  /* the slot number: a large outlined numeral behind the card's top corner */
+  .lk-rank { position: absolute; top: 4px; right: 18px; z-index: -1; text-align: right; pointer-events: none; }
+  .lk-rank em {
+    display: block; font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 56px; line-height: 1;
+    color: transparent; -webkit-text-stroke: 1px rgba(var(--side), .4); opacity: .75;
+  }
+  .lk-row.is-top .lk-rank em { -webkit-text-stroke-color: rgba(248,198,74,.7); filter: drop-shadow(0 0 10px rgba(248,198,74,.35)); }
+  .lk-rank small { pointer-events: auto; margin-top: -2px; font-size: 9px; letter-spacing: .08em; color: var(--text2); }
+  .lk-who { grid-area: w; padding-right: 54px; }
+  .lk-who b { font-family: 'Space Grotesk', sans-serif; font-size: 15px; letter-spacing: .01em; }
+  .lk-who span { display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* the confidence dial */
+  .lk-cw { grid-area: cw; position: relative; width: 62px; height: 62px; display: grid; place-items: center; }
+  .lk-cw::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 180deg, rgb(var(--side)) calc(var(--c) * 1%), rgba(160,190,255,.12) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+    filter: drop-shadow(0 0 6px rgba(var(--side), .55));
+  }
+  .lk-cw::after {
+    content: ""; position: absolute; inset: 9px; border-radius: 50%;
+    background: repeating-conic-gradient(rgba(160,190,255,.22) 0 1.5deg, transparent 1.5deg 18deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  }
+  .lk-conf { font-size: 7.5px; letter-spacing: .14em; text-align: center; line-height: 1.1; color: var(--text3); display: flex; flex-direction: column-reverse; align-items: center; }
+  .lk-conf b { font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 700; color: #fff; text-shadow: 0 0 10px rgba(var(--side), .6); }
+  .lk-meter { display: none; }
+  .lk-prop { grid-area: p; white-space: normal; line-height: 1.15; }
+  .lk-prop .ov, .lk-prop .un { display: block; font-size: 10.5px; }
+  .lk-line { display: inline-block; margin-top: 2px; font-size: 26px; line-height: 1; text-shadow: 0 0 14px rgba(var(--side), .35); }
+  .lk-prop > span:last-child { display: inline-block; margin-left: 7px; padding: 1px 6px; border-radius: 3px; background: rgba(160,190,255,.07); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; vertical-align: 5px; }
+  .lk-rcpt { grid-area: x; padding-top: 9px; border-top: 1px dashed rgba(160,190,255,.16); align-self: start; }
+  .lk-k { font-size: 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .lk-like { margin-top: 6px; gap: 4px; }
+  .lk-res { grid-area: res; align-self: end; text-align: left; font-size: 12px; }
+  .lk-res:empty { display: none; }
+  .lk-res.hit, .lk-res.miss { padding: 5px 9px; border-radius: 5px; background: rgba(248,198,74,.08); box-shadow: inset 0 0 0 1px rgba(248,198,74,.3); }
+  .lk-res.miss { background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+}
+@media (prefers-reduced-motion: reduce) { .lk-row { transition: none; } .lk-row:hover { transform: none; } }
 </style>
 </head>
 <body>
