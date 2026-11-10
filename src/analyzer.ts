@@ -39753,6 +39753,10 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     return provChain(steps);
   })();
 
+  // GLOW-UP 739 — on the laptop the name block and the chips under it are two boxes
+  // (.fi-head beside the stat tiles, .fi-wide across the card under them), so the chips
+  // stop stacking in one narrow column. The phone keeps the flat list its grid is built on.
+  const fiSplit = !document.documentElement.classList.contains('is-phone-web');
   const row = document.createElement('div') as HTMLDivElement;
   const rowRoleClass = isDog ? ' role-dog' : ' role-fav';
   const rowConfTier = displayConf >= 72 ? ' conf-tier-high' : displayConf >= 58 ? ' conf-tier-med' : displayConf > 0 ? ' conf-tier-low' : '';
@@ -39763,11 +39767,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       <div class="fighter-info">
         <div class="fighter-avatar-wrap" title="Head-to-head vs ${prettyName(f.opponent || 'opponent')}"><div class="fighter-avatar"><span class="fighter-avatar-flag">${db.country || '🏴'}</span><img class="fighter-avatar-img" alt="" /></div><span class="fighter-avatar-country">${db.country || ''}</span></div>
         <div>
-          <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
+          ${fiSplit ? '<div class="fi-head">' : ''}<div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}${physChipHtml(db, oppEntry?.db ?? null, oppEntry?.name ?? f.opponent ?? null)}
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}${apexChipHtml(f)}${signalStackChipHtml(f, oppEntry ?? null)}</div>
-          ${sameFighterPromptHtml(f)}
+          ${fiSplit ? '</div><div class="fi-wide">' : ''}${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
           ${lineWatchChipsHtml(f)}
           ${breakdownChipHtml(f)}
@@ -39780,7 +39784,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           ${sosChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
-          ${oppProfileHtml}
+          ${oppProfileHtml}${fiSplit ? '</div>' : ''}
         </div>
       </div>
       <div class="platform-lines">
