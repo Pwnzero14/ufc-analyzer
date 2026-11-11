@@ -48,12 +48,33 @@ export interface OutcomeKind {
   hand?: boolean;
   /** Takes a points line beside the round (a round point spread). */
   spread?: boolean;
+  /** 751: the pick list's prompt and what a missing pick is called ("total rounds"). */
+  pickHint?: string;
 }
 
 const ROUND_ONE: Array<[string, string]> = [['1', 'R1'], ['2', 'R2'], ['3', 'R3'], ['4', 'R4'], ['5', 'R5']];
 const ROUND_SETS: Array<[string, string]> = [
   ...ROUND_ONE, ['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['1,2,3', 'R1-R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'],
 ];
+// 751: "To Win Fight and Total Rounds" (Fanatics' "Winner + Total Rounds"): the
+// fighter wins AND the fight's length is under / over a Total Rounds point. X.5
+// rounds is X full rounds and half the next, so 0.5 is 2:30 of R1, 1.5 is 2:30 of
+// R2 (7:30 in), and so on; a decision counts as the full scheduled length.
+const WIN_ROUNDS_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
+const WIN_ROUNDS: Array<[string, string]> = WIN_ROUNDS_LINES.flatMap(n => [[`u${n}`, `Under ${n}`], [`o${n}`, `Over ${n}`]] as Array<[string, string]>);
+/** A WIN + ROUNDS pick ("u0.5", "o2.5") as its side and Total Rounds point. */
+export function winRoundsPick(pick: string | null | undefined): { under: boolean; line: number; mins: number; mark: string } | null {
+  const m = /^([uo])(\d+(?:\.5))$/i.exec(String(pick || '').trim());
+  if (!m) return null;
+  const line = Number(m[2]);
+  if (!(line > 0)) return null;
+  return { under: m[1].toLowerCase() === 'u', line, mins: line * 5, mark: `2:30 of R${Math.floor(line) + 1}` };
+}
+const winRoundsSays = (p: string): string => {
+  const w = winRoundsPick(p);
+  if (!w) return 'wins, and the fight is under / over a Total Rounds point';
+  return w.under ? `wins, and the fight ends before ${w.mark} (under ${w.line} rounds)` : `wins, and the fight reaches ${w.mark} (over ${w.line} rounds; a decision counts)`;
+};
 const pickText = (pick: string): string => pick.split(',').map(p => (p === 'D' ? 'by decision' : `R${p}`)).join(' or ');
 
 export const OUTCOME_KINDS: OutcomeKind[] = [
@@ -66,6 +87,7 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
     picks: [['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'], ['3,D', 'R3 or DEC'], ['5,D', 'R5 or DEC'], ['4,5,D', 'R4, R5 or DEC'], ['1,2,3', 'R1-R3']] },
   { key: 'kornd', label: 'KO + RND', says: p => `wins by KO/TKO in ${pickText(p)}`, picks: ROUND_SETS },
   { key: 'subrnd', label: 'SUB + RND', says: p => `wins by submission in ${pickText(p)}`, picks: ROUND_SETS },
+  { key: 'wrnd', label: 'WIN + RNDS', says: winRoundsSays, picks: WIN_ROUNDS, pickHint: 'total rounds' },
   { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
   { key: 'gtd', label: 'GOES THE DISTANCE', says: () => 'the fight goes the distance, whoever wins (a draw counts)', fight: true },
   { key: 'fsdec', label: 'FIGHT S/M-DEC', says: () => 'fight is won by split or majority decision (either fighter)', fight: true },
@@ -249,7 +271,17 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
       if (stat === 'itd') yes = mth === MTH.KO || mth === MTH.SUB;
       else if (stat === 'udec') yes = mth === MTH.UDEC;
       else if (stat === 'sdec') yes = mth === MTH.SDEC || mth === MTH.MDEC;
-      else if (stat === 'g60') {
+      else if (stat === 'wrnd') {
+        // 751: he won; now the length. Settle's FightTime row is the minutes the fight ran
+        // (a decision is the full 15 or 25). Ending exactly on the half-round mark is left
+        // to a hand grade: books word that edge differently.
+        const w = winRoundsPick(pick);
+        let ft = get('FightTime');
+        if (!w || ft == null) return { outcome: 'pending', actual: null };
+        if (ft > 25) ft /= 60;
+        if (Math.abs(ft - w.mins) < 0.5 / 60) return { outcome: 'pending', actual: null, note: `ended exactly at ${w.mark}; books differ on that edge, so grade it ✓/✗ by hand` };
+        yes = w.under ? ft < w.mins : ft > w.mins;
+      } else if (stat === 'g60') {
         let ft = get('FightTime');
         if (ft == null) return { outcome: 'pending', actual: null };
         if (ft > 25) ft /= 60;

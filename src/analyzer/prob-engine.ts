@@ -317,7 +317,7 @@ export type JointLeg = { who: 0 | 1; stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' |
  *  win, a win inside the distance / by decision / by KO or SUB, in a set of rounds
  *  (0 = the decision), inside 60 seconds, the fight going the distance, or him
  *  out-landing (SS) / out-wrestling (TD) the other man. */
-export type JointRes = { kind: 'win' | 'itd' | 'dec' | 'ko' | 'sub' | 'g60' | 'gtd' | 'most_ss' | 'most_td'; rounds?: number[] };
+export type JointRes = { kind: 'win' | 'itd' | 'dec' | 'ko' | 'sub' | 'g60' | 'gtd' | 'most_ss' | 'most_td'; rounds?: number[]; /** 751: the fight's minutes must be under `tMax` / over `tMin` (win + total rounds). */ tMax?: number; tMin?: number };
 type JointOpts = { d: LenDist; r: [FighterRates, FighterRates]; pWinA: number; koShare: [number, number]; hw?: [number, number]; fin?: { boost?: number; koTd?: number; subSs?: number };
   /** 694: a fixed table of endings (winner, method, round; DEC = the full length)
    *  to draw from instead of length × win chance × KO share, so the Scenario dial
@@ -381,7 +381,7 @@ function drawJointFight(opts: JointOpts, rnd: () => number, cum: number[], c: nu
   return { t, dec: pt.dec, winner, method, round, st };
 }
 function jointResValue(r: JointRes, who: 0 | 1, f: SimFight): number {
-  const won = f.winner === who, inR = !r.rounds || r.rounds.includes(f.dec ? 0 : f.round);
+  const won = f.winner === who, inR = (!r.rounds || r.rounds.includes(f.dec ? 0 : f.round)) && (r.tMax == null || f.t < r.tMax) && (r.tMin == null || f.t > r.tMin);
   const o = f.st[1 - who], m = f.st[who];
   const v = r.kind === 'win' ? won && inR
     : r.kind === 'itd' ? won && !f.dec && inR

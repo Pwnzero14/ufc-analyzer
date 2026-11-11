@@ -117,6 +117,12 @@ export function legNeeds(leg: ExpLegIn): ExpNeed[] {
       if (pick === 'D') len('long');
       else if (ROUND_PICK.test(pick)) len('short');
       break;
+    case 'wrnd':
+      // 751: win + total rounds. An under needs a finish; an over says little about length.
+      if (!over) break;
+      win(me);
+      if (/^u/i.test(pick)) len('short');
+      break;
     case 'rsprd':
       if (over) win(me); break;
     default: break;

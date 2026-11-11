@@ -56335,6 +56335,10 @@ html body .modal-overlay :is(.tix-bar, .tix-bout) { box-shadow: inset 0 2px 0 rg
 html body .modal-overlay .tix-event { border-radius: 0 8px 0 8px !important; }
 /* status chips under the tabs */
 html body .status-strip .ss-chip { border-radius: 0 9px 0 9px !important; }
+
+/* GLOW-UP 751: on the phone a slip's result legs (WIN + RNDS Under 0.5, KO + RND R1 or R2)
+   wrap instead of cutting off, so the side and the line stay readable. */
+html.is-phone-web .plc-bet > .bps-stat.st-outcome { white-space: normal !important; text-overflow: clip !important; overflow: visible !important; height: auto !important; line-height: 1.25 !important; padding-top: 2px; padding-bottom: 2px; }
 </style>
 </head>
 <body>
