@@ -53876,7 +53876,8 @@ if (savedPrefs?.theme) {
     const t = e.target as Element | null;
     if (!t || typeof t.closest !== 'function') return;
     // the card itself, and (742) the console panel under the pointer in an open fight
-    const hit = [t.closest('.fight-pair > .fighter-row'), t.closest('.fighter-detail .pe-panel, .fighter-detail .lean-panel, .fighter-detail .fvl-panel')].filter(Boolean) as HTMLElement[];
+    // 745: an open card is thousands of elements; its glare is not drawn, so it is not tracked either
+    const hit = [t.closest('.fight-pair > .fighter-row:not(.expanded)'), t.closest('.fighter-detail .pe-panel, .fighter-detail .lean-panel, .fighter-detail .fvl-panel')].filter(Boolean) as HTMLElement[];
     const tilt = t.closest('.fighter-detail .lean-panel, .fighter-detail .fpx-card') as HTMLElement | null;
     if (!hit.length && !tilt) return;
     const x = e.clientX, y = e.clientY;
@@ -53896,4 +53897,28 @@ if (savedPrefs?.theme) {
       }
     });
   }, { passive: true });
+})();
+
+// GLOW-UP 745: the holo loops (turning rings, scan lines, the VS pulse) run only on fights that
+// are on screen. Every fight on the card used to animate all the time, which the browser paid
+// for on each frame of a scroll. A fight gets .fc-live while it is in or near the viewport; the
+// CSS holds the loops still without it. Checked after a scroll settles and on a slow timer, since
+// the board rebuilds its rows.
+(() => {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  let timer = 0;
+  const sync = (): void => {
+    timer = 0;
+    const vh = window.innerHeight || 0;
+    document.querySelectorAll<HTMLElement>('.fight-pair').forEach((p) => {
+      const r = p.getBoundingClientRect();
+      const on = r.bottom > -120 && r.top < vh + 120;
+      if (on !== p.classList.contains('fc-live')) p.classList.toggle('fc-live', on);
+    });
+  };
+  const kick = (): void => { if (!timer) timer = window.setTimeout(sync, 120); };
+  window.addEventListener('scroll', kick, { passive: true });
+  window.addEventListener('resize', kick, { passive: true });
+  window.setInterval(kick, 1500);
+  kick();
 })();
