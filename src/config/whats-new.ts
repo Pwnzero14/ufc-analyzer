@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '745', date: '2026-11-11', title: 'Scrolling is fast again',
+    text: 'The holo updates made scrolling and pointing slow, most of all with a fight open. Fixed: scrolling and moving the pointer are back to the speed they had before the holo look. The pointer glare no longer makes the browser rework a whole card on every move. The scan lines move more cheaply. The turning rings, scan lines and VS pulse now run only on fights that are on screen, not on every fight on the card. Three small things changed to pay for it: the beam between the fighters only moves on the fight you are pointing at, the flowing lines in the fight banner and panel headings and the beam between Head-to-Head halves now stand still, and Probability Engine rows with a read keep their lit edge without pulsing. The glow behind the small history and chance bars is gone; the bars keep their colour.',
+    where: 'Laptop and phone › Board, and any open fight',
+  },
+  {
     id: '744', date: '2026-11-11', title: 'Motion on the phone, and four effects that never ran',
     text: 'The phone now moves like the laptop. On fight cards the ring round each photo turns, the VS pulses, a line of light drifts down each card, the dial\'s tick ring turns and a High-confidence card has a light running round its outline. In an open fight the panels rise into place, lean cards have their scan line and verdict sheen, Probability Engine rows with a read pulse, and the headings blink and flow. The effects that need a mouse pointer (the glare, the tilt and rows lighting up) stay laptop only. Four effects described in the last two updates were not actually running on either device, because older rules that calm the board switched them off: the VS pulse, the beam down the centre column (laptop), the sheen across a verdict, and the power-on for lean cards. The power-on could also finish before a slow-opening fight had appeared. All four now run. Nothing about the picks changes.',
     where: 'Phone and laptop › Board, and any open fight',

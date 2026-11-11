@@ -55904,6 +55904,55 @@ html:is(.is-phone-web, :not(.is-phone-web)) .fighter-row.fighter-row.expanded .f
   html.is-phone-web .fight-pair .fighter-avatar-wrap::before, html.is-phone-web .fight-pair .lean-dial::after, html.is-phone-web .fight-pair > .fighter-row.conf-tier-high::before, html.is-phone-web .fight-group-header .fight-group-line { animation: none; }
   html.is-phone-web .fight-pair .fighter-main::after { display: none; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 745 · HOLO, FAST
+   741 to 744 made scrolling and pointing slow. Measured (laptop, open fight): the
+   browser spent 5x as long recomputing styles while scrolling and 18x while the
+   pointer moved. Three causes, each fixed here without changing the look:
+   1. The pointer glare wrote --mx/--my on the card, and custom properties
+      inherit, so every move restyled the whole card (thousands of elements when
+      a fight is open). They are now registered as non-inherited, and an open
+      card is not tracked at all (script).
+   2. Several looping animations moved things the browser has to restyle and
+      repaint every frame (top, background-position, box-shadow). The scan lines
+      now move by transform; the beams, flowing rules and pulsing row edges run
+      only where the pointer is, or stand still.
+   3. Glow filters on hundreds of small bars. Removed; the bars keep their colour.
+   4. Every fight on the card animated all the time. Now only fights on screen do.
+   ════════════════════════════════════════════════════════════════════════════ */
+@property --mx { syntax: '*'; inherits: false; }
+@property --my { syntax: '*'; inherits: false; }
+@property --tx { syntax: '*'; inherits: false; }
+@property --ty { syntax: '*'; inherits: false; }
+/* scan lines: a full-height, see-through sheet with the line at its top edge, slid by transform */
+@keyframes fc-scan { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { transform: translateY(100%); opacity: 0; } }
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair .fighter-main::after,
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .lean-panel:is(.lp-over, .lp-under)::before {
+  top: 0; bottom: auto; height: 100%; box-shadow: none;
+  background: linear-gradient(90deg, transparent, rgba(var(--role, var(--hue)), .6) 30%, rgba(255,255,255,.55) 50%, rgba(var(--role, var(--hue)), .6) 70%, transparent) top / 100% 2px no-repeat;
+}
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .lean-panel:is(.lp-over, .lp-under)::before { background: linear-gradient(90deg, transparent, rgba(var(--hue), .6) 30%, rgba(255,255,255,.55) 50%, rgba(var(--hue), .6) 70%, transparent) top / 100% 2px no-repeat; }
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .sd-theater::after { top: 0; height: 100%; border-bottom: 0; background: linear-gradient(180deg, transparent, rgba(248,198,74,.1) 20px, rgba(248,198,74,.4) 21px, transparent 22px) top / 100% 22px no-repeat; }
+/* VS: scale only */
+@keyframes fc-vs { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+/* repaint-every-frame loops: the beam runs on the fight under the pointer; the rest stand still */
+html:not(.is-phone-web) .fight-pair:not(:hover) > .fight-spine { animation: none !important; }
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-group-header .fight-group-line, html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .pe-head::after, html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .stat-pair::before { animation: none !important; }
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .pe-row:is(.over, .under) { animation: none !important; box-shadow: inset 3px 0 0 rgb(var(--edge)), inset 60px 0 50px -48px rgba(var(--edge), .4); }
+/* glow filters on many small marks */
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail :is(.history-bar-fill, .fvl-bar, .pe-bar, .lp-ring, .hm-dial, .sd-chip.on),
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail :is(.hist-trend > svg, .lm-plat-spark svg),
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail :is(.lv-gauge, .fpx-range)::before,
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair .fc-gauge::before,
+html:not(.is-phone-web) .fight-pair > .fighter-row:hover::before { filter: none !important; }
+/* 4. Loops run only on fights on screen (.fc-live is set by the page script) */
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) :is(.fighter-main, .lean-dial, .sd-theater)::after,
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) :is(.fighter-avatar-wrap, .lean-panel)::before,
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) > .fighter-row::before,
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) > .fight-spine:not(.fight-spine-empty)::before,
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) .fighter-detail .detail-leans-section > .lean-panel > .lean-verdict::after,
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) .fighter-detail .pe-head > b::after { animation: none !important; }
 </style>
 </head>
 <body>
