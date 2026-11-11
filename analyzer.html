@@ -56216,7 +56216,7 @@ html.is-phone-web :is(.rsb-k, .rsb-v b) { font-family: 'JetBrains Mono', ui-mono
 @media (max-width: 760px) { .rsb-meter { height: 52px !important; } }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   GLOW-UP 746 · ONE LANGUAGE, EASIER TO READ
+   GLOW-UP 750 · ONE LANGUAGE, EASIER TO READ
    From a full UI review (data-dense dashboard rules: 4.5:1 text contrast, one
    consistent style). Two findings, two fixes:
    1. The dim text colour sat at about 3.7:1 on the dark ground, under the 4.5:1
@@ -56275,7 +56275,7 @@ html body :is(.best-pick-conf, .plc-bar) { transform: skewX(-22deg); border-radi
 /* the smallest labels in these two views come up to a readable size */
 html body :is(.bpc-chip, .bpc-btn, .parlay-leg-vs, .parlay-leg-plat, .parlay-leg-ev, .plc-win, .parlay-leg-stat) { font-size: 9.5px !important; }
 
-/* ── 746 · second layer: the rest of Best Picks, My Bets, and the phone ──
+/* ── 750 · second layer: the rest of Best Picks, My Bets, and the phone ──
    (:not(#_) adds weight without naming anything, so these shapes also win on the phone, whose
    own rules round every panel with !important.) */
 html:not(#_):not(#__) body :is(.best-picks-section, .parlay-pool, .parlay-builder, .parlay-suggest-card, .synergy-pair-card, .parlay-lab-header, .bp-ss-stacks, .apl, .dg, .vsb-chart, .vsb-regret, .vsb-table) {
@@ -56315,6 +56315,26 @@ html body :is(.bc-row, .plp-parlay, .ssk-fight):hover { background-color: rgba(v
 html body .apl-tile :is(b, strong, .apl-num), html body .lk-rec b { font-family: 'Orbitron', 'Space Grotesk', sans-serif !important; font-weight: 700; }
 html body :is(.sr-strip, .bp-controls, .bra-strip, .data-subnav, .a464-bar, .plg-breakdown, .plm-strip, .plp-exposure, .ssk-leg) { border-radius: 0 8px 0 8px !important; }
 html body :is(.data-subnav button, .dsn-chip, .bp-controls button, .sr-strip > span, .sr-strip > b) { border-radius: 0 6px 0 6px !important; }
+
+/* ── 750 · third layer: tabs, windows, and the Tape ── */
+/* the main tabs as angled plates (the shape is on the button, so the Data menu still opens freely) */
+html:not(#_):not(#__) body .view-tabs .tab-btn { border-radius: 0 !important; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); padding-left: 16px; padding-right: 16px; transition: filter 140ms ease; }
+html body .view-tabs .tab-btn:hover { filter: brightness(1.35); }
+html body .view-tabs .tab-btn { font-family: 'Orbitron', 'Space Grotesk', sans-serif !important; font-weight: 700; letter-spacing: .1em; }
+/* every window: cut corners, a gold rule, the title in the display face */
+html:not(#_):not(#__) body .modal-overlay > :is(.modal-box, .modal-content, .modal, div):first-child {
+  border-radius: 0 !important;
+  clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+  box-shadow: inset 0 2px 0 rgba(248,198,74,.85), inset 0 0 0 1px rgba(248,198,74,.22) !important;
+}
+html body .modal-overlay .modal-title { font-family: 'Orbitron', 'Space Grotesk', sans-serif !important; font-weight: 700; letter-spacing: .12em; }
+html body .modal-overlay .modal-close-btn { border-radius: 0 6px 0 6px !important; }
+/* the Tape */
+html:not(#_):not(#__) body .modal-overlay :is(.tix-bar, .tix-bout, .tix-tbl) { border-radius: 0 !important; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+html body .modal-overlay :is(.tix-bar, .tix-bout) { box-shadow: inset 0 2px 0 rgba(86,195,255,.8), inset 0 0 0 1px rgba(86,195,255,.2) !important; }
+html body .modal-overlay .tix-event { border-radius: 0 8px 0 8px !important; }
+/* status chips under the tabs */
+html body .status-strip .ss-chip { border-radius: 0 9px 0 9px !important; }
 </style>
 </head>
 <body>
