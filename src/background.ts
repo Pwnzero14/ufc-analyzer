@@ -2139,7 +2139,7 @@ async function archivePlatformPropLines(
       if (!key.startsWith('line_')) continue;
       const line = Number(rawVal);
       if (!Number.isFinite(line) || line <= 0) continue;
-      records.push({
+      const rec: PropArchiveRecord = {
         fighter,
         opponent,
         event: archiveEventName,
@@ -2148,7 +2148,16 @@ async function archivePlatformPropLines(
         propType: toArchivePropTypeFromLineKey(key, platform),
         line,
         result: Number.NaN,
-      });
+      };
+      // PASS 747: keep Underdog's per-side multipliers with the line (ss, td, ft).
+      if (platform === 'underdog') {
+        const stat = key.slice(5); // line_ss -> ss
+        const om = Number((f as any)[`ud_${stat}_over_mult`]);
+        const um = Number((f as any)[`ud_${stat}_under_mult`]);
+        if (Number.isFinite(om) && om > 0) rec.overMult = om;
+        if (Number.isFinite(um) && um > 0) rec.underMult = um;
+      }
+      records.push(rec);
     }
   }
 

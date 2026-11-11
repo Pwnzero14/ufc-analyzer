@@ -372,6 +372,14 @@ export interface PropArchiveRecord {
   // First line observed for this record (opening). Captured on first insert; never overwritten.
   // Paired with `line` (closing / latest) to compute market CLV = line - openLine.
   openLine?: number;
+  /**
+   * PASS 747: Underdog's per-side payout multipliers for this line (latest fetch;
+   * 1 = standard, 0.83 / 1.08 = priced). UD pays less on the side it thinks is
+   * likelier, so these are a free read of the book's own lean. Logged only, so a
+   * later test can ask whether the discounted side hits more often. UD rows only.
+   */
+  overMult?: number;
+  underMult?: number;
   result: number;
   /**
    * TRUE when `result` was SYNTHESISED by the ✕ DISMISS button rather than

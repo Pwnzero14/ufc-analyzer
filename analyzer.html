@@ -53897,6 +53897,9 @@ html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair 
 .lw-chip.lw-k-scratch { animation: lw-pulse 2.4s ease-in-out infinite; }
 @keyframes lw-pulse { 0%, 100% { box-shadow: 0 0 0 rgba(255,91,120,0); } 50% { box-shadow: 0 0 12px rgba(255,91,120,.45); } }
 @media (prefers-reduced-motion: reduce) { .lw-chip.lw-k-scratch { animation: none; } }
+/* 748: scratch risk on Best Picks rows and Parlay Lab slip legs */
+.lw-chip.sr-chip { font-size: 8.5px; padding: 2px 6px; margin-left: 4px; vertical-align: middle; flex: none; }
+.lw-chip.sr-shaky { --k: 248, 198, 74; }
 /* "Same fighter?" on a stray card */
 .sf-prompt {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 6px; padding: 7px 8px 7px 10px; border-radius: 8px;
@@ -55958,6 +55961,259 @@ html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) > .fighter
 html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) > .fight-spine:not(.fight-spine-empty)::before,
 html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) .fighter-detail .detail-leans-section > .lean-panel > .lean-verdict::after,
 html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair:not(.fc-live) .fighter-detail .pe-head > b::after { animation: none !important; }
+/* ═══ GLOW-UP 749 · RULE SCOREBOARD + CHALLENGERS AS HOLO CONSOLES ═══════════════
+   Layered on 571 (and its level 2), keeping every row, its order and each card's
+   status colour (--st-rgb: blue on track, gold behind, red failing, grey early).
+   The 741/742 language: a cut-corner console with a lit outline and corner cuts in
+   the status colour, scanlines and an aurora; the hit-rate ring inside a turning
+   hexagon; Orbitron titles and numerals; a slanted meter whose fill ends in a lit
+   head; cut-corner readout rows with a status energy bar; cut-corner day chips and
+   verdict plate. Laptop and phone share it; the hexagon only turns on the laptop
+   and never with reduced motion. Display only. */
+@keyframes g749-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.rsb-card {
+  --cut: 18px; border: 0 !important; border-radius: 0 !important;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  background:
+    linear-gradient(135deg, transparent 12px, rgba(var(--st-rgb), .95) 12px, rgba(var(--st-rgb), .95) 14px, transparent 14px) top left / 44px 44px no-repeat,
+    linear-gradient(315deg, transparent 12px, rgba(var(--st-rgb), .6) 12px, rgba(var(--st-rgb), .6) 14px, transparent 14px) bottom right / 44px 44px no-repeat,
+    repeating-linear-gradient(135deg, rgba(var(--st-rgb), .6) 0 1.5px, transparent 1.5px 6px) top 6px right 26px / 84px 5px no-repeat,
+    radial-gradient(520px 220px at 0% 0%, rgba(var(--st-rgb), .24), transparent 62%),
+    radial-gradient(420px 220px at 100% 100%, rgba(255, 170, 60, .08), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(160, 200, 255, .03) 0 1px, transparent 1px 4px),
+    linear-gradient(135deg, rgba(22, 32, 60, .97), rgba(7, 10, 22, .98) 60%, rgba(12, 18, 38, .98)) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--st-rgb), .32), inset 0 0 60px -26px rgba(var(--st-rgb), .85) !important;
+}
+.rsb-card:hover { box-shadow: inset 0 0 0 1px rgba(var(--st-rgb), .6), inset 0 0 70px -22px rgba(var(--st-rgb), 1) !important; }
+.rsb-card::before {
+  left: var(--cut) !important; right: 0; height: 2px !important;
+  background: linear-gradient(90deg, rgb(var(--st-rgb)), rgba(var(--st-rgb), .25) 50%, rgba(255, 170, 60, .7)) !important;
+  box-shadow: 0 0 14px rgba(var(--st-rgb), .9) !important;
+}
+.rsb-card::after { top: 30px !important; bottom: 30px !important; width: 3px !important; border-radius: 0 !important; transform: skewY(-14deg); }
+/* header */
+.rsb-top { border-bottom: 0 !important; background: linear-gradient(90deg, rgba(var(--st-rgb), .5), rgba(var(--st-rgb), 0) 70%) 0 100% / 100% 1px no-repeat; }
+.rsb-title {
+  font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-weight: 800 !important; font-size: 12px !important; letter-spacing: .16em !important;
+  background: linear-gradient(90deg, #fff 0, #eaf6ff 45%, rgb(var(--st-rgb)) 130%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 9px rgba(var(--st-rgb), .55)); text-shadow: none !important;
+}
+.rsb-ver { clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px) !important; font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; letter-spacing: .08em; }
+.rsb-status {
+  clip-path: none !important; border-radius: 0 8px 0 8px !important; font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-weight: 700 !important;
+  padding: 5px 10px !important; color: #fff !important; border-color: rgba(var(--st-rgb), .8) !important;
+  background: linear-gradient(135deg, rgba(var(--st-rgb), .45), rgba(var(--st-rgb), .12)) !important;
+  box-shadow: 0 0 16px -2px rgba(var(--st-rgb), .9), inset 0 0 10px rgba(var(--st-rgb), .35) !important;
+  text-shadow: 0 0 8px rgba(var(--st-rgb), 1) !important;
+}
+.rsb-status::before { background: rgb(var(--st-rgb)) !important; box-shadow: 0 0 8px 1px rgba(var(--st-rgb), 1) !important; border-radius: 0 !important; transform: rotate(45deg); animation: g749-blink 2.4s ease-in-out infinite; }
+.rsb-card.st-wait .rsb-status, .rsb-card.st-early .rsb-status { color: rgba(220, 230, 250, .85) !important; background: linear-gradient(135deg, rgba(var(--st-rgb), .2), rgba(var(--st-rgb), .05)) !important; box-shadow: none !important; text-shadow: none !important; }
+.rsb-card.st-wait .rsb-status::before, .rsb-card.st-early .rsb-status::before { animation: none; }
+/* the hit-rate ring inside a turning hexagon */
+.rsb-big b { isolation: isolate; font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-weight: 900 !important; color: #fff !important;
+  text-shadow: 0 0 14px rgba(var(--st-rgb), 1), 0 0 2px #fff !important; overflow: visible; }
+.rsb-big { position: relative; }
+@property --g749-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes g749-orbit { to { --g749-a: 360deg; } }
+.rsb-big::before, .rsb-big::after {
+  content: "" !important; position: absolute; top: 50% !important; pointer-events: none; z-index: 0;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; -webkit-mask: none !important; mask: none !important;
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+}
+/* the lit hexagon frame, its light running round (laptop) */
+.rsb-big::before {
+  left: -6px !important; width: 94px !important; height: 94px !important; margin-top: -47px !important;
+  background: conic-gradient(from var(--g749-a), rgb(var(--st-rgb)), rgba(var(--st-rgb), .15) 25%, rgba(255, 170, 60, .75) 50%, rgba(var(--st-rgb), .15) 75%, rgb(var(--st-rgb))) !important;
+  filter: drop-shadow(0 0 6px rgba(var(--st-rgb), .8));
+}
+/* its dark inner plate */
+.rsb-big::after {
+  left: -3.5px !important; width: 89px !important; height: 89px !important; margin-top: -44.5px !important;
+  background: radial-gradient(circle at 50% 40%, rgba(var(--st-rgb), .16), rgba(6, 9, 20, .96) 70%) !important;
+}
+.rsb-big > b, .rsb-big > em { position: relative; z-index: 1; }
+.rsb-big > b { margin-left: 3px; }
+@media (min-width: 1101px) and (prefers-reduced-motion: no-preference) {
+  html:not(.is-phone-web) .rsb-big::before { animation: g749-orbit 9s linear infinite; }
+}
+@media (max-width: 760px) {
+  .rsb-big::before { left: -6px !important; width: 80px !important; height: 80px !important; margin-top: -40px !important; }
+  .rsb-big::after { left: -3.5px !important; width: 75px !important; height: 75px !important; margin-top: -37.5px !important; }
+}
+.rsb-big b.is-none ~ em, .rsb-big em { color: rgba(214, 228, 255, .85) !important; }
+/* a slanted meter whose fill ends in a lit head */
+.rsb-track { transform: skewX(-22deg); height: 12px !important; background: linear-gradient(180deg, rgba(var(--st-rgb), .16), rgba(160, 200, 255, .05)) !important; }
+.rsb-track i { position: relative; background: linear-gradient(90deg, rgba(var(--st-rgb), .35), rgb(var(--st-rgb)) 88%, #fff) !important; box-shadow: 0 0 16px rgba(var(--st-rgb), 1) !important; }
+.rsb-tick.is-promise em { border-radius: 0 5px 0 5px !important; font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; }
+/* readout rows: cut-corner modules with a status energy bar */
+.rsb-row {
+  border: 0 !important; border-radius: 0 !important;
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  background:
+    linear-gradient(90deg, rgba(var(--st-rgb), .16), rgba(255, 255, 255, .02) 45%, rgba(255, 255, 255, .035)) !important;
+  box-shadow: inset 0 0 0 1px rgba(160, 200, 255, .11) !important;
+}
+.rsb-row::before { left: 9px !important; right: 0 !important; background: linear-gradient(90deg, rgba(var(--st-rgb), .7), transparent 60%) !important; }
+.rsb-k { font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-weight: 700 !important; letter-spacing: .14em !important; color: #dbe8ff !important; }
+.rsb-k::before { width: 3px !important; height: 12px !important; border-radius: 0 !important; transform: skewX(-18deg); background: rgb(var(--st-rgb)) !important; box-shadow: 0 0 8px rgba(var(--st-rgb), 1) !important; }
+.rsb-row:first-child .rsb-k::before { background: #f8c64a !important; box-shadow: 0 0 8px rgba(248, 198, 74, 1) !important; }
+.rsb-v b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-weight: 800 !important; }
+/* day chips and the verdict plate */
+.rsb-card-chip { border-radius: 0 !important; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+.rsb-card-chip b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; letter-spacing: .08em; }
+.rsb-dots i.is-hit { box-shadow: 0 0 6px rgba(0, 232, 122, .9); }
+.rsb-dots i.is-miss { box-shadow: 0 0 6px rgba(255, 91, 120, .7); }
+.rsb-verdict {
+  border: 0 !important; border-radius: 0 !important;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  background: linear-gradient(90deg, rgba(var(--st-rgb), .3), rgba(var(--st-rgb), .05) 75%) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--st-rgb), .45), inset 0 0 26px -10px rgba(var(--st-rgb), .9) !important;
+  color: #f2f7ff !important;
+}
+/* phone: Orbitron runs wide, so labels and values keep the mono face there */
+html.is-phone-web .rsb-title { font-size: 11px !important; letter-spacing: .1em !important; }
+html.is-phone-web :is(.rsb-k, .rsb-v b) { font-family: 'JetBrains Mono', ui-monospace, monospace !important; letter-spacing: .08em !important; }
+/* the intro strip: a thin holo console */
+.rsb-intro {
+  border: 0 !important; border-radius: 0 !important;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  background:
+    linear-gradient(90deg, rgba(248, 198, 74, .9), rgba(248, 198, 74, 0) 55%) 12px 0 / 100% 2px no-repeat,
+    repeating-linear-gradient(0deg, rgba(160, 200, 255, .03) 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, rgba(248, 198, 74, .14), rgba(86, 195, 255, .06) 45%, rgba(10, 14, 28, .6)) !important;
+  box-shadow: inset 0 0 0 1px rgba(248, 198, 74, .25) !important;
+}
+/* 749 v5 (light hierarchy): light hierarchy, not new hues. Same family as the fight cards:
+   ink navy base, lifted glass, chrome blue (#56c3ff), gold (#f8c64a), ice text.
+   One bold thing per card: the result (hexagon + lit meter). Everything else
+   steps back so the numbers carry the colour. */
+.rsb-card.st-early, .rsb-card.st-wait { --st-rgb: 86, 150, 230; }
+.rsb-card {
+  background:
+    linear-gradient(90deg, rgba(var(--st-rgb), .95), rgba(86, 195, 255, .55) 45%, rgba(248, 198, 74, .55) 100%) var(--cut) 0 / calc(100% - var(--cut)) 2px no-repeat,
+    radial-gradient(560px 260px at 0% 0%, rgba(var(--st-rgb), .20), transparent 62%),
+    radial-gradient(520px 300px at 100% 0%, rgba(86, 195, 255, .10), transparent 60%),
+    linear-gradient(180deg, rgba(18, 28, 56, .98), rgba(6, 10, 22, .99) 70%) !important;
+  box-shadow: inset 0 0 0 1px rgba(120, 170, 255, .16), inset 0 0 50px -30px rgba(var(--st-rgb), .9) !important;
+}
+.rsb-card::before { display: none !important; }
+.rsb-card:hover { box-shadow: inset 0 0 0 1px rgba(120, 170, 255, .32), inset 0 0 60px -26px rgba(var(--st-rgb), 1) !important; }
+.rsb-top { background: none !important; }
+.rsb-what { color: #b4c4e4 !important; }
+/* the result stage: one lifted glass panel that holds the hexagon and meter */
+.rsb-main {
+  position: relative; padding: 10px 14px 10px 12px !important; margin: 4px 0 10px !important;
+  background: radial-gradient(240px 120px at 60px 50%, rgba(var(--st-rgb), .22), transparent 70%), linear-gradient(180deg, rgba(40, 60, 110, .38), rgba(14, 22, 44, .55)) !important;
+  box-shadow: inset 0 1px 0 rgba(140, 190, 255, .28), inset 0 0 0 1px rgba(120, 170, 255, .12) !important;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.rsb-main > :not(.rsb-big):not(.rsb-meter) { color: #e6eeff !important; }
+.rsb-big::before { background: conic-gradient(from var(--g749-a), rgb(var(--st-rgb)), rgba(86, 195, 255, .35) 30%, rgba(248, 198, 74, .9) 50%, rgba(86, 195, 255, .35) 70%, rgb(var(--st-rgb))) !important; }
+/* meter: a lit glass rail instead of a dark hatched bar */
+.rsb-track { background: linear-gradient(180deg, rgba(150, 190, 255, .20), rgba(80, 120, 200, .10)) !important; box-shadow: inset 0 0 0 1px rgba(140, 190, 255, .25) !important; }
+.rsb-track i { background: linear-gradient(90deg, rgba(86, 195, 255, .45), #56c3ff 70%, #eaf6ff) !important; box-shadow: 0 0 14px rgba(86, 195, 255, .9) !important; }
+.st-behind .rsb-track i, .st-fail .rsb-track i { background: linear-gradient(90deg, rgba(var(--st-rgb), .35), rgb(var(--st-rgb)) 75%, #fff4d0) !important; box-shadow: 0 0 14px rgba(var(--st-rgb), .9) !important; }
+.rsb-tick.is-floor em { color: #9fb2d6 !important; }
+/* readout rows: quiet. Labels step back, numbers come forward */
+.rsb-row {
+  background: linear-gradient(90deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015)) !important;
+  box-shadow: inset 0 0 0 1px rgba(140, 180, 255, .09) !important;
+}
+.rsb-row::before { display: none !important; }
+.rsb-k { color: #8ea6d0 !important; font-weight: 600 !important; }
+.rsb-k::before { background: #56c3ff !important; box-shadow: 0 0 6px rgba(86, 195, 255, .8) !important; }
+.rsb-note { color: #a9b9da !important; }
+.rsb-v { color: #c9d6f0 !important; }
+.rsb-v b { color: #f2f7ff !important; }
+.rsb-v b.is-live { color: #7fd4ff !important; text-shadow: 0 0 10px rgba(86, 195, 255, .7) !important; }
+.rsb-v em { color: #93a6cc !important; }
+/* PROMISED is the reference line: the one warm row */
+.rsb-row:first-child { background: linear-gradient(90deg, rgba(248, 198, 74, .16), rgba(248, 198, 74, .03) 55%, rgba(255, 255, 255, .015)) !important; box-shadow: inset 0 0 0 1px rgba(248, 198, 74, .22), inset 2px 0 0 #f8c64a !important; }
+.rsb-row:first-child .rsb-k { color: #f3d58a !important; }
+.rsb-v b.is-gold { color: #ffd76a !important; text-shadow: 0 0 10px rgba(248, 198, 74, .6) !important; }
+/* verdict: status colour, clean plate */
+.rsb-verdict { background: linear-gradient(90deg, rgba(var(--st-rgb), .26), rgba(var(--st-rgb), .04) 80%) !important; box-shadow: inset 2px 0 0 rgb(var(--st-rgb)), inset 0 0 0 1px rgba(var(--st-rgb), .3) !important; }
+.rsb-card.st-wait .rsb-verdict, .rsb-card.st-early .rsb-verdict { color: #d6e2fa !important; }
+.rsb-status { box-shadow: 0 0 12px -2px rgba(var(--st-rgb), .8) !important; }
+.rsb-card.st-wait .rsb-status, .rsb-card.st-early .rsb-status { color: #cfe6ff !important; border-color: rgba(86, 150, 230, .6) !important; }
+.rsb-intro { background: linear-gradient(90deg, rgba(248, 198, 74, .9), rgba(86, 195, 255, .6) 50%, transparent) 12px 0 / 100% 2px no-repeat, linear-gradient(180deg, rgba(18, 28, 56, .95), rgba(8, 12, 26, .95)) !important; box-shadow: inset 0 0 0 1px rgba(120, 170, 255, .16) !important; }
+.rsb-intro > span:not(.rsb-live) { color: #c6d4ef !important; }
+/* 749 v6 on top of v5: a header plate, a brighter gauge with lit beams, bigger
+   numbers, corner brackets, glass day chips and a stronger verdict. Same colours. */
+.rsb-card {
+  background:
+    linear-gradient(90deg, rgba(var(--st-rgb), .95), rgba(86, 195, 255, .55) 45%, rgba(248, 198, 74, .55) 100%) var(--cut) 0 / calc(100% - var(--cut)) 2px no-repeat,
+    linear-gradient(#56c3ff, #56c3ff) right 10px top 10px / 16px 1.5px no-repeat,
+    linear-gradient(#56c3ff, #56c3ff) right 10px top 10px / 1.5px 16px no-repeat,
+    linear-gradient(rgba(86, 195, 255, .7), rgba(86, 195, 255, .7)) left 10px bottom 10px / 16px 1.5px no-repeat,
+    linear-gradient(rgba(86, 195, 255, .7), rgba(86, 195, 255, .7)) left 10px bottom 10px / 1.5px 16px no-repeat,
+    radial-gradient(560px 260px at 0% 0%, rgba(var(--st-rgb), .22), transparent 62%),
+    radial-gradient(520px 300px at 100% 0%, rgba(86, 195, 255, .10), transparent 60%),
+    radial-gradient(600px 200px at 50% 100%, rgba(248, 198, 74, .05), transparent 70%),
+    linear-gradient(180deg, rgba(18, 28, 56, .98), rgba(6, 10, 22, .99) 70%) !important;
+}
+/* header plate */
+.rsb-top {
+  margin: -2px -4px 2px !important; padding: 8px 10px !important;
+  background: linear-gradient(90deg, rgba(var(--st-rgb), .26), rgba(86, 195, 255, .07) 55%, transparent) !important;
+  box-shadow: inset 0 -1px 0 rgba(var(--st-rgb), .55), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+}
+.rsb-title { font-size: 13px !important; }
+/* the gauge: brighter rail, full-height beams for the two marks */
+.rsb-track { height: 14px !important; background: linear-gradient(180deg, rgba(170, 205, 255, .30), rgba(90, 130, 210, .14)) !important; }
+.rsb-tick::before { height: 26px !important; }
+.rsb-tick.is-floor::before { background: linear-gradient(180deg, rgba(234, 246, 255, .9), rgba(234, 246, 255, .15)) !important; box-shadow: 0 0 6px rgba(234, 246, 255, .6) !important; }
+.rsb-tick.is-promise::before { width: 2px !important; background: linear-gradient(180deg, #ffe08a, rgba(248, 198, 74, .2)) !important; box-shadow: 0 0 10px rgba(248, 198, 74, 1) !important; }
+.rsb-tick.is-promise em { font-size: 10.5px !important; padding: 3px 6px !important; color: #1a1305 !important; background: linear-gradient(180deg, #ffe08a, #f8c64a) !important; border-color: #ffe08a !important; text-shadow: none !important; box-shadow: 0 0 12px rgba(248, 198, 74, .7) !important; }
+.rsb-tick.is-floor em { font-size: 10px !important; color: #c3d2ee !important; }
+/* the hexagon: a stronger lit core */
+.rsb-big::after { background: radial-gradient(circle at 50% 38%, rgba(var(--st-rgb), .38), rgba(14, 22, 46, .96) 62%, rgba(6, 9, 20, .98)) !important; }
+.rsb-big b { font-size: 34px !important; text-shadow: 0 0 18px rgba(var(--st-rgb), 1), 0 0 3px #fff !important; }
+/* bigger numbers in the readout rows */
+.rsb-v b { font-size: 15px !important; }
+.rsb-v b.is-live { font-size: 16px !important; }
+.rsb-v b.is-gold { font-size: 16px !important; }
+.rsb-row { padding-block: 9px !important; }
+/* day chips: glass plates with a status rim */
+.rsb-card-chip { background: linear-gradient(180deg, rgba(60, 90, 150, .35), rgba(14, 22, 44, .7)) !important; box-shadow: inset 0 1px 0 rgba(150, 200, 255, .35), inset 0 0 0 1px rgba(120, 170, 255, .2) !important; border: 0 !important; }
+.rsb-card-chip.is-on { box-shadow: inset 0 1px 0 rgba(86, 195, 255, .7), inset 0 0 0 1px rgba(86, 195, 255, .45) !important; }
+.rsb-card-chip.is-low { box-shadow: inset 0 1px 0 rgba(255, 91, 120, .55), inset 0 0 0 1px rgba(255, 91, 120, .35) !important; }
+/* the verdict: the card's last word, a bit louder */
+.rsb-verdict { font-size: 13px !important; font-weight: 700 !important; padding-block: 10px !important; background: linear-gradient(90deg, rgba(var(--st-rgb), .34), rgba(var(--st-rgb), .06) 80%) !important; box-shadow: inset 3px 0 0 rgb(var(--st-rgb)), inset 0 0 0 1px rgba(var(--st-rgb), .4), inset 0 0 24px -8px rgba(var(--st-rgb), .7) !important; }
+@media (max-width: 760px) { .rsb-big b { font-size: 26px !important; } .rsb-title { font-size: 11px !important; } }
+/* 749 v7 on top of v6: the zone each rule has to clear, a taller gauge, a hex-grid
+   field behind the result, and rows that light when you point at them. */
+/* the result stage gets a faint hex grid, the hexagon's own shape */
+.rsb-main {
+  background:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='48.5' viewBox='0 0 28 48.5'><path d='M14 0l14 8.08v16.17L14 32.33 0 24.25V8.08z M14 32.33V48.5' fill='none' stroke='%2356c3ff' stroke-opacity='.18' stroke-width='1'/></svg>") 0 0 / 28px 48.5px,
+    radial-gradient(260px 130px at 60px 50%, rgba(var(--st-rgb), .26), transparent 70%),
+    linear-gradient(180deg, rgba(40, 60, 110, .40), rgba(14, 22, 44, .58)) !important;
+}
+/* a taller gauge */
+.rsb-meter { height: 56px !important; }
+.rsb-track { height: 18px !important; bottom: 16px !important; }
+.rsb-meter::before { height: 26px !important; bottom: 12px !important; }
+.rsb-tick { bottom: 12px !important; }
+.rsb-tick::before { height: 32px !important; }
+.rsb-tick.is-floor em { top: 26px !important; }
+.rsb-tick.is-promise em { bottom: 34px !important; }
+/* the zone to clear: from the old side (or old price) up to the promise */
+.rsb-meter::after {
+  content: ""; position: absolute; z-index: 1; pointer-events: none; bottom: 16px; height: 18px;
+  left: calc(min(var(--fl, 50), var(--pr, 50)) * 1%); width: calc(max(var(--pr, 50) - var(--fl, 50), var(--fl, 50) - var(--pr, 50)) * 1%);
+  transform: skewX(-22deg);
+  background: repeating-linear-gradient(135deg, rgba(248, 198, 74, .30) 0 2px, transparent 2px 6px), linear-gradient(90deg, rgba(248, 198, 74, .06), rgba(248, 198, 74, .22));
+  box-shadow: inset 0 1px 0 rgba(255, 224, 138, .7), inset 0 -1px 0 rgba(255, 224, 138, .5);
+}
+/* rows light up under the pointer (answers the person, nothing moves on its own) */
+.rsb-row { transition: background-color .15s, box-shadow .15s, filter .15s !important; }
+.rsb-row:hover { filter: brightness(1.18); box-shadow: inset 0 0 0 1px rgba(86, 195, 255, .35), inset 2px 0 0 #56c3ff !important; }
+.rsb-row:first-child:hover { box-shadow: inset 0 0 0 1px rgba(248, 198, 74, .45), inset 2px 0 0 #f8c64a !important; }
+/* status pill: the live states glow, the early ones stay calm */
+.rsb-card.st-on .rsb-status, .rsb-card.st-behind .rsb-status, .rsb-card.st-fail .rsb-status { box-shadow: 0 0 18px -1px rgba(var(--st-rgb), 1), inset 0 0 12px rgba(var(--st-rgb), .45) !important; }
+@media (max-width: 760px) { .rsb-meter { height: 52px !important; } }
 </style>
 </head>
 <body>

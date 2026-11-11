@@ -3,7 +3,7 @@
 //   FIXTURE=rulescore VIEW=archive node dev/bp-fixture/shot.js out.png "" 1707
 const dots = (hits, miss, more = 0) => `<span class="rsb-dots">${'<i class="is-hit"></i>'.repeat(hits)}${'<i class="is-miss"></i>'.repeat(miss)}${more ? `<s>+${more}</s>` : ''}</span>`;
 const pend = (n) => `<span class="rsb-dots">${'<i class="is-pend"></i>'.repeat(n)}</span>`;
-const meter = (fill, floor, floorLbl, promise) => `<div class="rsb-meter"><div class="rsb-track"><i style="width:${fill}%"></i></div><span class="rsb-tick is-floor" style="left:${floor}%"><em>${floorLbl}</em></span><span class="rsb-tick is-promise" style="left:${promise}%"><em>${promise}</em></span></div>`;
+const meter = (fill, floor, floorLbl, promise) => `<div class="rsb-meter" style="--fl:${floor};--pr:${promise}"><div class="rsb-track"><i style="width:${fill}%"></i></div><span class="rsb-tick is-floor" style="left:${floor}%"><em>${floorLbl}</em></span><span class="rsb-tick is-promise" style="left:${promise}%"><em>${promise}</em></span></div>`;
 const row = (k, v, note) => `<div class="rsb-row"><span class="rsb-k">${k}</span><span class="rsb-v">${v}</span><span class="rsb-note">${note}</span></div>`;
 const card = ({ st, ver, title, label, what, big, m, rows, strip, verdict }) => `<div class="rsb-card st-${st}">
   <div class="rsb-top"><span class="rsb-ver">${ver}</span><span class="rsb-title">${title}</span><span class="rsb-status">${label}</span></div>

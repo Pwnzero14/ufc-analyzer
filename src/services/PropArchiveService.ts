@@ -120,6 +120,12 @@ function normalizeRecord(record: PropArchiveRecord): PropArchiveRecord | null {
     const openLine = Number(record.openLine);
     if (Number.isFinite(openLine)) normalized.openLine = openLine;
   }
+  // PASS 747: UD payout multipliers. Absent on a write = keep what the row had
+  // (the merge spreads the old row first).
+  for (const k of ['overMult', 'underMult'] as const) {
+    const v = Number(record[k]);
+    if (record[k] != null && Number.isFinite(v) && v > 0) normalized[k] = v;
+  }
   return normalized;
 }
 

@@ -16,6 +16,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '749', date: '2026-11-11', title: 'Rule Scoreboard and Challengers, rebuilt as holo consoles',
+    text: 'The Archive\'s Rule Scoreboard and Challengers cards now use the holo look from the fight cards. Each card is a cut-corner console lit in its own status colour (blue on track, gold behind, red failing; early and waiting rules sit in a softer blue, not grey). The result, the hexagon and meter, sits on its own lit glass panel so it leads each card; row labels step back so the numbers stand out (live numbers in glowing blue, the promise in gold), PROMISED is the one gold row, and the small text is brighter. Each title sits on a lit header plate, the meter\'s two marks are full-height beams (white for the side to beat, gold for the promise on a solid gold tag), the numbers are bigger, and chrome corner brackets, glass day chips and a bolder verdict finish each card. The meter also shows the zone each rule has to clear: a gold striped band from the old side (50, or v55\'s 52) up to the promise, so you can see at a glance whether the fill has passed it. Rows light up when you point at them. The hit-rate ring sits inside a lit hexagon whose light runs round it on the laptop. Titles and numbers use the fight-card display face, the meter is slanted with a lit head, and the rows, day chips and verdict are cut-corner plates. Every row, number and colour is where it was.',
+    where: 'Archive › Rule Scoreboard · Challengers',
+  },
+  {
+    id: '748', date: '2026-11-11', title: 'Fights that may be off are flagged on your picks',
+    text: 'Best Picks rows and Parlay Lab slip legs now warn when a fight looks shaky, for either fighter in it. ⚠ AT RISK (red) means every book pulled one corner\'s lines, so the fight may be off. ⚠ SHAKY (gold) means two or more books pulled some lines in that fight, which often comes before a late change. One void shrinks a pick\'em slip, so check the fight before building around it. Hover the chip to see which books pulled what. It reads the same Line Watch the fighter cards already use.',
+    where: 'Best Picks rows · Parlay Lab › YOUR PARLAY',
+  },
+  {
     id: '746', date: '2026-11-11', title: 'Place a Parlay Lab slip as a bonus bet',
     text: 'YOUR PARLAY now has a BONUS tick between the stake and TO WIN boxes, the same choice Add bet gives you. Tick it when a bonus bet pays for the slip, type the TO WIN the book shows, and hit PLACE PARLAY. The slip saves with no stake (the ledger shows it as bonus), so nothing counts as risked and the whole payout counts as profit if it cashes.',
     where: 'Parlay Lab › YOUR PARLAY',

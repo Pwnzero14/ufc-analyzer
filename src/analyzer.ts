@@ -16351,7 +16351,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         <span class="bp-fx" aria-hidden="true"></span>
         <div class="best-pick-rank">#${i+1}</div>
         <div class="bp-avatar"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></div>
-        <div class="bp-main"><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${comebackBadgeHtml(f.db?.history)}${(() => {
+        <div class="bp-main"><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${scratchRiskChipHtml(f.name, f.opponent)}${comebackBadgeHtml(f.db?.history)}${(() => {
           // ── GLOW-UP 309c · the badge stack was 74% of the row ────────────────
           // MEASURED at 100% zoom on the live board: nameLine averaged 84px of a
           // 114px row and wrapped on 16 of 16 rows. The earlier reading that said
@@ -19927,7 +19927,7 @@ function renderParlayLab(container: HTMLElement): void {
         const clip = parlayLegClip(l, lf);
         return `<div class="parlay-slip-leg${l.offBoard ? ' off-board' : ''}">
           <span class="parlay-slip-remove" data-parlay-remove="${key}" title="Remove leg">✕</span>
-          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${offTag}
+          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${offTag}
           <span class="parlay-leg-dir ${l.direction}">${l.direction.toUpperCase()}</span>
           <span class="parlay-leg-stat src-${l.stat}">${l.stat === 'ss_r1' ? 'R1 SS' : l.stat.toUpperCase()}</span>
           <span class="parlay-leg-line">${l.line}</span>
@@ -24572,7 +24572,7 @@ function ruleScoreboardHtml(
       ? `<b>${L.p}<i>%</i></b><em>${L.h} of ${L.n} ${flipRule ? `${off ? 'legs on its side' : 'flipped legs'} hit${L.n - L.h ? ` · the old side would have hit ${L.n - L.h}` : ''}` : 'placed legs hit'}</em>`
       : `<b class="is-none">--<i>%</i></b><em>no settled ${flipRule ? 'flipped legs' : 'v63 slips'} yet</em>`;
     const fillW = L.n ? L.p : 0;
-    const meter = `<div class="rsb-meter" title="0 to 100%. Gold tick: what it promised (${r.promise}%). White tick: ${flipRule ? 'the 50% line where the old side would win as often' : 'v55’s ~52% price'}.">
+    const meter = `<div class="rsb-meter" style="--fl:${flipRule ? 50 : 52};--pr:${r.promise}" title="0 to 100%. Gold tick: what it promised (${r.promise}%). White tick: ${flipRule ? 'the 50% line where the old side would win as often' : 'v55’s ~52% price'}.">
         <div class="rsb-track"><i style="width:${fillW}%"></i></div>
         <span class="rsb-tick is-floor" style="left:${flipRule ? 50 : 52}%"><em>${flipRule ? 'OLD SIDE 50' : 'v55 52'}</em></span>
         <span class="rsb-tick is-promise" style="left:${r.promise}%"><em>${r.promise}</em></span>
@@ -26090,7 +26090,7 @@ function challengersHtml(
     const big = D
       ? `<b>${pct(W, D)}<i>%</i></b><em>${W} of ${D} legs hit where it differs from the live lean${D - W ? ` · the live lean would have hit ${D - W}` : ''}</em>`
       : `<b class="is-none">--<i>%</i></b><em>no settled legs where it differs from the live lean yet</em>`;
-    const meter = `<div class="rsb-meter" title="0 to 100%. Gold tick: its record before it was added (${spec.built}%). White tick: the 50% line where the live lean wins as often.">
+    const meter = `<div class="rsb-meter" style="--fl:50;--pr:${spec.built}" title="0 to 100%. Gold tick: its record before it was added (${spec.built}%). White tick: the 50% line where the live lean wins as often.">
         <div class="rsb-track"><i style="width:${D ? pct(W, D) : 0}%"></i></div>
         <span class="rsb-tick is-floor" style="left:50%"><em>LIVE 50</em></span>
         <span class="rsb-tick is-promise" style="left:${spec.built}%"><em>${spec.built}</em></span>
@@ -44890,6 +44890,39 @@ function toastNewLineWatch(): void {
   const top = [...recent].sort((a, b) => rank(b) - rank(a) || b.at - a.at)[0];
   const held = lwHeldNote(top, lwBoardFighter(top.f));
   showToast(`📡 Line Watch: ${describeLineWatchEvent(top)}${held && held.tone !== 'info' ? ` · ${held.text}` : ''}${recent.length > 1 ? ` · +${recent.length - 1} more in Line Watch` : ''}`, 8000);
+}
+
+// PASS 748 — scratch risk on slip legs. Line Watch already flags pulled lines on the
+// fighter card; a slip leg needs the same warning, and for BOTH corners (if the
+// opponent's lines are all gone, this leg's fight is just as likely off). One void
+// shrinks a pick'em slip, so the chip warns before a fight is built around.
+//   FIGHT AT RISK  every book pulled every line for either corner
+//   SHAKY          2+ books pulled some of either corner's lines (one book trimming
+//                  a stat is routine, so one book alone doesn't count)
+function scratchRiskChipHtml(fighter: string, opponent: string | null | undefined): string {
+  const st = _lineWatch;
+  if (!st) return '';
+  const corners = [fighter, opponent].filter((n): n is string => !!n && n !== '?');
+  const allGone: string[] = [];
+  const pulls: string[] = [];
+  const books = new Set<string>();
+  for (const name of corners) {
+    const key = lwKeyFor(name);
+    if (!key) continue;
+    const mine = Object.values(st.keys).filter(k => k.f === key);
+    const gone = mine.filter(k => k.gone);
+    if (mine.length && gone.length === mine.length) allGone.push(prettyName(name));
+    for (const k of gone) { books.add(k.b); pulls.push(`${LW_BOOK_LABEL[k.b]} pulled ${prettyName(name)} ${LW_STAT_LABEL[k.s]} ${k.line} (${lwAgo(k.gone)})`); }
+  }
+  if (allGone.length) {
+    const tip = `Every book pulled ${allGone.join(' and ')}'s lines. The fight may be off: check before building a slip on it.\n${pulls.join('\n')}`;
+    return `<span class="lw-chip lw-k-scratch sr-chip" title="${lwEsc(tip)}">⚠ AT RISK</span>`;
+  }
+  if (books.size >= 2) {
+    const tip = `${books.size} books pulled lines in this fight. Often a late change or a fight in doubt: one void shrinks a pick'em slip.\n${pulls.join('\n')}`;
+    return `<span class="lw-chip sr-chip sr-shaky" title="${lwEsc(tip)}">⚠ SHAKY</span>`;
+  }
+  return '';
 }
 
 /** The fighter card's Line Watch chips: lines down now, and the latest price alert. */
