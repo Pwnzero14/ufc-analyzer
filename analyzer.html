@@ -55339,7 +55339,7 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
    cut-corner consoles with a lit outline in their own colour, display numerals,
    slanted meters and a glare that follows the pointer. Display only.
    ════════════════════════════════════════════════════════════════════════════ */
-.sd-spec, .lf-meter, .fpx-range { display: none; }
+.sd-spec, .lf-meter, .fpx-range, .sd-hist, .lv-gauge { display: none; }
 @keyframes hx-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @media (min-width: 1101px) {
   /* ── the console shell ── */
@@ -55601,6 +55601,29 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   /* lean cards and predictor cards lean toward the pointer (--tx/--ty come from the page script) */
   html:not(.is-phone-web) .fighter-detail :is(.lean-panel, .fpx-card) { transition: transform 200ms ease; transform-origin: 50% 50%; }
   html:not(.is-phone-web) .fighter-detail :is(.lean-panel, .fpx-card):hover { transform: perspective(1100px) rotateX(calc(var(--ty, 0) * -1.3deg)) rotateY(calc(var(--tx, 0) * 1.3deg)); }
+}
+/* ── 742 · fifth layer: when it ends, and the verdict's edge ── */
+@media (min-width: 1101px) {
+  html:not(.is-phone-web) .fighter-detail .sd-story > .sd-hist { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; align-items: end; height: 66px; flex: 1 0 100%; width: 100%; margin-top: 8px; padding: 14px 0 15px; box-sizing: border-box; }
+  html:not(.is-phone-web) .fighter-detail .sd-hist > i {
+    position: relative; height: max(3px, calc(var(--h) * 100%)); font-style: normal;
+    background: linear-gradient(0deg, rgba(168,130,255,.2), rgba(168,130,255,.95)); box-shadow: 0 0 12px -3px rgba(168,130,255,.9);
+    clip-path: polygon(0 5px, 5px 0, 100% 0, 100% 100%, 0 100%);
+  }
+  html:not(.is-phone-web) .fighter-detail .sd-hist > i.dec { background: linear-gradient(0deg, rgba(248,198,74,.2), rgba(248,198,74,.95)); box-shadow: 0 0 12px -3px rgba(248,198,74,.9); }
+  html:not(.is-phone-web) .fighter-detail .sd-hist { clip-path: none; }
+  html:not(.is-phone-web) .fighter-detail .sd-hist > i > em, html:not(.is-phone-web) .fighter-detail .sd-hist > i > b { position: absolute; left: 0; right: 0; text-align: center; font: 700 8.5px/1 'Orbitron', 'JetBrains Mono', sans-serif; font-style: normal; letter-spacing: .05em; }
+  html:not(.is-phone-web) .fighter-detail .sd-hist > i > em { bottom: calc(100% + 3px); color: rgba(226,234,250,.95); }
+  html:not(.is-phone-web) .fighter-detail .sd-hist > i > b { top: calc(100% + 4px); color: rgba(150,170,205,.8); }
+  /* labels sit outside the bars, so the bars' own cut is drawn with a mask instead of a clip */
+  html:not(.is-phone-web) .fighter-detail .sd-hist > i { clip-path: none; border-radius: 0; -webkit-mask: none; }
+  html:not(.is-phone-web) .fighter-detail .sd-hist > i::before { content: ""; position: absolute; left: 0; top: 0; border-style: solid; border-width: 5px 5px 0 0; border-color: rgb(9,13,28) transparent transparent transparent; }
+
+  html:not(.is-phone-web) .fighter-detail .lean-verdict > .lv-gauge { display: block; position: relative; height: 5px; margin: 9px 0 1px; background: repeating-linear-gradient(90deg, rgba(160,190,255,.26) 0 2px, transparent 2px 5px); }
+  html:not(.is-phone-web) .fighter-detail .lv-gauge > u { position: absolute; top: -3px; bottom: -3px; left: calc(50% - 1px); width: 2px; background: rgba(226,236,255,.95); }
+  html:not(.is-phone-web) .fighter-detail .lv-gauge::before { content: ""; position: absolute; top: 0; bottom: 0; width: calc(var(--e) * 1%); }
+  html:not(.is-phone-web) .fighter-detail .lv-gauge.pos::before { left: 50%; background: repeating-linear-gradient(90deg, #00e87a 0 2px, transparent 2px 5px); filter: drop-shadow(0 0 4px rgba(0,232,122,.9)); }
+  html:not(.is-phone-web) .fighter-detail .lv-gauge.neg::before { right: 50%; background: repeating-linear-gradient(90deg, #ff5b78 0 2px, transparent 2px 5px); filter: drop-shadow(0 0 4px rgba(255,91,120,.9)); }
 }
 @media (prefers-reduced-motion: reduce) {
   html:not(.is-phone-web) .fighter-detail .pe-head > b::after, html:not(.is-phone-web) .fighter-detail .pe-head::after { animation: none; }

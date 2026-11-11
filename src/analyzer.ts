@@ -9428,7 +9428,11 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
       : [...cur.endRound.slice(1).map((p, i) => ({ p, r: i + 1 })).filter(x => x.p >= 0.01).map(x => `R${x.r} <b>${pct(x.p)}</b>`), ...(cur.endRound[0] >= 0.01 ? [`decision <b>${pct(cur.endRound[0])}</b>`] : []), `avg <b>${clock(cur.minutes)}</b>`].join(' · ');
     const sideTxt = (x: AnalyzerFighter, s: ScenarioOut['side'][number]): string =>
       `<span class="sd-who"><b>${ctEsc(sur(x))}</b> ${Math.round(s.ss)} SS · R1 ${Math.round(s.ssR1)} · ${s.td.toFixed(1)} TD · ${clock(s.ctrlMin)} CTRL${s.kd >= 0.15 ? ` · ${s.kd.toFixed(1)} KD` : ''}</span>`;
-    const story = `<div class="sd-story"><span class="sd-ends">${key === 'all' ? 'ends' : 'this script'} · ${ends}</span>${sideTxt(S.A, cur.side[0])}${sideTxt(S.B, cur.side[1])}</div>`;
+    // 742: when it ends, as columns: one per round, then the decision (laptop)
+    const erCols = key === 'dist' ? [] : [...cur.endRound.slice(1).map((p, i) => ({ p, l: `R${i + 1}` })), { p: cur.endRound[0], l: 'DEC' }].filter(x => Number.isFinite(x.p));
+    const erMax = Math.max(0.01, ...erCols.map(x => x.p));
+    const erHist = erCols.length > 1 ? `<div class="sd-hist" aria-hidden="true">${erCols.map(x => `<i class="${x.l === 'DEC' ? 'dec' : ''}" style="--h:${(x.p / erMax).toFixed(3)}"><em>${pct(x.p)}</em><b>${x.l}</b></i>`).join('')}</div>` : '';
+    const story = `<div class="sd-story"><span class="sd-ends">${key === 'all' ? 'ends' : 'this script'} · ${ends}</span>${sideTxt(S.A, cur.side[0])}${sideTxt(S.B, cur.side[1])}${erHist}</div>`;
     // 700: round by round: each fighter's SS and TD per round in this script
     // (a round the fight never reaches counts 0, so later rounds read lower in a finish script).
     const nR = cur.side[0].ssByR?.length ?? 0;
@@ -40037,7 +40041,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     const i = verdict.indexOf(' — ');
     const head = i > 0 ? verdict.slice(0, i) : verdict;
     const rest = i > 0 ? verdict.slice(i + 3) : '';
-    return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}</div>`;
+    // 742: the projection's edge against the line, read from the call itself ("42.5 (proj 39.1)")
+    const m = /(\d+(?:\.\d+)?)m?\s*\((?:proj|avg)\s*(\d+(?:\.\d+)?)/.exec(head);
+    const ln = m ? Number(m[1]) : 0, pj = m ? Number(m[2]) : 0;
+    const gauge = m && ln > 0 && Number.isFinite(pj) ? `<i class="lv-gauge ${pj >= ln ? 'pos' : 'neg'}" style="--e:${Math.min(50, Math.round((Math.abs(pj - ln) / ln) * 100))}" title="Projection ${pj} against the line ${ln}" aria-hidden="true"><u></u></i>` : '';
+    return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}${gauge}</div>`;
   };
   // GLOW-UP 572 — data-fk names the fight tab(s) a lean panel belongs to.
   const lpPanel = (state: 'over' | 'under' | 'none', fk = ''): string => `detail-panel lean-panel lp-${state}"${fk ? ` data-fk="${fk}` : ''}`;
