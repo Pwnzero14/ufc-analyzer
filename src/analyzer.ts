@@ -14244,16 +14244,16 @@ function locksStripHtml(fighters: AnalyzerFighter[], data: { r: LockReceipts; li
     const resTxt = res != null && res !== x.line
       ? (() => { const hit = x.dir === 'over' ? res > x.line : res < x.line; const sec = Math.round(res * 60); const v = x.stat === 'ft' ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : String(Math.round(res * 10) / 10); return `<div class="lk-res ${hit ? 'hit' : 'miss'}" title="Result: ${v} against ${x.line}">${v} ${hit ? '✓' : '✗'}</div>`; })()
       : '<div class="lk-res"></div>';
-    return `<div class="lk-row" data-jump="${esc(f.name)}" title="Open ${esc(prettyName(f.name))}'s fight">
-      <div class="lk-rank">${i + 1}${slot && slot.n ? `<small title="Lock #${i + 1} on past cards: ${slot.hit} of ${slot.n} hit">${slot.hit}–${slot.n - slot.hit}</small>` : ''}</div>
+    return `<div class="lk-row is-${x.dir === 'over' ? 'ov' : 'un'}${i === 0 ? ' is-top' : ''}" style="--c:${Math.max(0, Math.min(100, Math.round(x.conf)))}" data-jump="${esc(f.name)}" title="Open ${esc(prettyName(f.name))}'s fight">
+      <div class="lk-rank"><em>${i + 1}</em>${slot && slot.n ? `<small title="Lock #${i + 1} on past cards: ${slot.hit} of ${slot.n} hit">${slot.hit}–${slot.n - slot.hit}</small>` : ''}</div>
       <div class="lk-who"><b>${esc(prettyName(f.name))}</b><span>vs ${esc(prettyName(x.opp))}${ml != null && Number.isFinite(ml) ? ` · ${fmtOdds(ml)}` : ''}</span></div>
-      <div class="lk-prop"><span class="${x.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${x.dir.toUpperCase()}</span> ${x.line}<span>${esc(bookLbl)}</span></div>
+      <div class="lk-prop"><span class="${x.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${x.dir.toUpperCase()}</span> <b class="lk-line">${x.line}</b><span>${esc(bookLbl)}</span></div>
       <div class="lk-cw"><div class="lk-conf">CONF <b>${Math.round(x.conf)}</b></div><div class="lk-meter">${meter}</div></div>
       <div class="lk-rcpt"><div class="lk-k">${statLbl} ${x.dir} · conf ${band} ${kindTxt}</div>${chips ? `<div class="lk-like">${chips}</div>` : ''}</div>
       ${resTxt}
     </div>`;
   }).join('');
-  return `<section class="lk-strip" aria-label="Locks">${head}${rowsHtml}<div class="lk-foot">The ${LOCK_COUNT} most confident leans a book will take, one per fight. Small number under each rank: that slot's record. Gold record: leans of that stat, side and confidence have won more than lost on past cards; grey: they haven't. Chips: the last locks on the same prop and side.</div></section>`;
+  return `<section class="lk-strip" aria-label="Locks">${head}<div class="lk-grid">${rowsHtml}</div><div class="lk-foot">The ${LOCK_COUNT} most confident leans a book will take, one per fight. Small number under each rank: that slot's record. Gold record: leans of that stat, side and confidence have won more than lost on past cards; grey: they haven't. Chips: the last locks on the same prop and side.</div></section>`;
 }
 
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
