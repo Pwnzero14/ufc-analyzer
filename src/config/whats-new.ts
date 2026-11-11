@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '741', date: '2026-11-10', title: 'Fight cards, restyled to match the Locks',
+    text: 'The fight cards on the Board (laptop) get the same look as the new Locks. Each card has a deeper surface with a glowing left edge in the fighter\'s colour, teal for the favourite and orange for the underdog, and lifts slightly when you hover it. The card now reads as three zones: the read at the top (name, projection tiles, lean), the signal chips under a lit line, and the book lines in a recessed tray across the bottom. The projection number is larger and lit, the tiles have a coloured top edge, the lean badge is bigger with a glow in its side\'s colour, and the VS in the centre column is a glowing ring. Nothing was added or removed, and the phone is unchanged. It changes no lean.',
+    where: 'Board (laptop)',
+  },
+  {
     id: '740', date: '2026-11-10', title: 'Locks, rebuilt as a rack of cards',
     text: 'The five locks were five full-width rows with everything bunched on the left. On the laptop each lock is now a card in a row of five: the fighter and matchup, a confidence dial that fills to the lean\'s confidence, the prop with its line in large type, and the record and recent results under it. The card\'s edge and dial are green for an over and red for an under, and the slot number sits in the corner in gold with that slot\'s record. Clicking a card still opens the fight. On narrow windows and the phone the locks stay as rows with the new look. Same picks, same numbers: it changes no lean.',
     where: 'Best Picks › Locks',

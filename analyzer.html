@@ -55027,6 +55027,81 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   .lk-res.miss { background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
 }
 @media (prefers-reduced-motion: reduce) { .lk-row { transition: none; } .lk-row:hover { transform: none; } }
+/* ═══ GLOW-UP 741 · FIGHT CARDS ════════════════════════════════════════════════
+   The Board's fight cards, in the same language as the Locks rack (740). Laptop
+   only; the phone's card is its own layout and is untouched.
+   1  Shell: a deeper surface with a corner glow and a lit left edge in the
+      fighter's colour (teal favourite, orange underdog), and a lift on hover.
+   2  Three zones instead of one flat field: the read (name, tiles, lean), the
+      signal rail (chips, under a lit rule), and the line dock (book lines in a
+      recessed tray across the card's foot).
+   3  Tiles and lean: the projection number is larger and lit, tiles get a top
+      accent, the lean badge is larger with a glow in its side's colour.
+   4  Spine: a lit beam runs through the centre column, VS as a ring. */
+@media (min-width: 1101px) {
+  /* 1 · shell */
+  html:not(.is-phone-web) .fight-pair > .fighter-row {
+    --role: 44,212,208; position: relative; border-radius: 16px;
+    border: 1px solid rgba(var(--role), .22); border-left: 3px solid rgba(var(--role), .9);
+    background:
+      radial-gradient(520px 220px at 0% 0%, rgba(var(--role), .13), transparent 62%),
+      radial-gradient(420px 200px at 100% 100%, rgba(86,195,255,.06), transparent 60%),
+      linear-gradient(rgba(140,180,255,.028) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(90deg, rgba(140,180,255,.028) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(180deg, rgba(19,27,50,.96), rgba(9,13,26,.97));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), -10px 0 26px -16px rgba(var(--role), .95), 0 14px 34px -18px rgba(0,0,0,.8);
+    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  }
+  html:not(.is-phone-web) .fight-pair > .fighter-row.role-dog { --role: 255,138,61; }
+  html:not(.is-phone-web) .fight-pair > .fighter-row:not(.expanded):hover {
+    transform: translateY(-2px); border-color: rgba(var(--role), .5);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.1), -10px 0 30px -14px rgb(var(--role)), 0 20px 40px -18px rgba(0,0,0,.85);
+  }
+  html:not(.is-phone-web) .fight-pair .fighter-main { padding: 12px 16px 0; row-gap: 10px; }
+  html:not(.is-phone-web) .fight-pair .fighter-name { font-size: 18px; }
+  html:not(.is-phone-web) .fight-pair .fighter-avatar { box-shadow: 0 0 0 2px rgba(var(--role), .55), 0 0 16px rgba(var(--role), .4); border-radius: 50%; }
+
+  /* 2 · signal rail and line dock */
+  html:not(.is-phone-web) .fight-pair .fi-wide { position: relative; padding-top: 10px; }
+  html:not(.is-phone-web) .fight-pair .fi-wide::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+    background: linear-gradient(90deg, rgba(var(--role), .7), rgba(var(--role), .15) 30%, rgba(140,180,255,.1) 70%, transparent);
+  }
+  html:not(.is-phone-web) .fight-pair .fighter-main > .platform-lines {
+    margin: 0 -16px; padding: 8px 16px 10px;
+    background: linear-gradient(180deg, rgba(4,7,16,.62), rgba(4,7,16,.4));
+    border-top: 1px solid rgba(140,180,255,.1);
+    box-shadow: inset 0 10px 14px -12px rgba(0,0,0,.9);
+  }
+
+  /* 3 · tiles and lean */
+  html:not(.is-phone-web) .fight-pair .stat-card {
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.015)), rgba(10,15,30,.7);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 6px 16px -10px rgba(0,0,0,.9);
+  }
+  html:not(.is-phone-web) .fight-pair .stat-card-fp { border-color: rgba(248,198,74,.42); box-shadow: inset 0 2px 0 rgba(248,198,74,.75), inset 0 1px 0 rgba(255,255,255,.1), 0 0 22px -10px rgba(248,198,74,.55), 0 6px 16px -10px rgba(0,0,0,.9); }
+  html:not(.is-phone-web) .fight-pair .stat-card-ss { border-color: rgba(86,195,255,.26); box-shadow: inset 0 2px 0 rgba(86,195,255,.6), inset 0 1px 0 rgba(255,255,255,.1), 0 6px 16px -10px rgba(0,0,0,.9); }
+  html:not(.is-phone-web) .fight-pair .stat-card-fp .stat-card-num { font-size: 26px; line-height: 1; background: linear-gradient(180deg, #fff, #ffe9a8); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 10px rgba(248,198,74,.35)); }
+  html:not(.is-phone-web) .fight-pair .lean-badge { padding: 7px 14px; font-size: 12.5px; letter-spacing: .06em; border-radius: 9px; }
+  html:not(.is-phone-web) .fight-pair .lean-badge.lean-over { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 20px -6px rgba(0,232,122,.55); border-color: rgba(0,232,122,.5); }
+  html:not(.is-phone-web) .fight-pair .lean-badge.lean-under { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 20px -6px rgba(255,91,120,.55); border-color: rgba(255,91,120,.5); }
+
+  /* 4 · spine */
+  html:not(.is-phone-web) .fight-pair > .fight-spine {
+    background:
+      linear-gradient(180deg, transparent, rgba(248,198,74,.45) 18%, rgba(86,195,255,.35) 82%, transparent) center / 1px 100% no-repeat;
+  }
+  html:not(.is-phone-web) .fight-pair > .fight-spine > * { position: relative; background-color: #0a0f1e; }
+  html:not(.is-phone-web) .fight-pair > .fight-spine::before {
+    display: grid; place-items: center; width: 38px; height: 38px; margin-inline: auto; padding: 0; border-radius: 50%;
+    border: 1px solid rgba(248,198,74,.6); background: radial-gradient(circle, rgba(248,198,74,.18), #0a0f1e 70%);
+    box-shadow: 0 0 18px -4px rgba(248,198,74,.6), inset 0 0 10px rgba(248,198,74,.15);
+    font-size: 11px; letter-spacing: .1em; color: var(--gold);
+  }
+}
+@media (min-width: 1101px) and (max-width: 1540px) { html:not(.is-phone-web) .fight-pair .stat-card-fp .stat-card-num { font-size: 21px; } }
+@media (prefers-reduced-motion: reduce) { html:not(.is-phone-web) .fight-pair > .fighter-row { transition: none; } html:not(.is-phone-web) .fight-pair > .fighter-row:hover { transform: none; } }
 </style>
 </head>
 <body>
