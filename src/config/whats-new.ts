@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '749', date: '2026-11-11', title: 'Rule Scoreboard and Challengers, rebuilt as holo consoles',
+    text: 'The Archive\'s Rule Scoreboard and Challengers cards now use the holo look from the fight cards. Each card is a cut-corner console lit in its own status colour (blue on track, gold behind, red failing, grey early), with that colour in its outline, corner cuts and aurora. The hit-rate ring sits inside a lit hexagon whose light runs round it on the laptop. Titles and numbers use the fight-card display face, the meter is slanted with a lit head, and the rows, day chips and verdict are cut-corner plates. The all-navy look is gone: cards are violet-to-navy glass warmed with gold and amber, EARLY rules glow violet, and each readout row has its own accent (gold for what it promised, violet for all leans, blue for the last 10 cards). Every row and number is where it was.',
+    where: 'Archive › Rule Scoreboard · Challengers',
+  },
+  {
     id: '748', date: '2026-11-11', title: 'Fights that may be off are flagged on your picks',
     text: 'Best Picks rows and Parlay Lab slip legs now warn when a fight looks shaky, for either fighter in it. ⚠ AT RISK (red) means every book pulled one corner\'s lines, so the fight may be off. ⚠ SHAKY (gold) means two or more books pulled some lines in that fight, which often comes before a late change. One void shrinks a pick\'em slip, so check the fight before building around it. Hover the chip to see which books pulled what. It reads the same Line Watch the fighter cards already use.',
     where: 'Best Picks rows · Parlay Lab › YOUR PARLAY',
