@@ -961,6 +961,8 @@ async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | nul
     if (!allowRepeat && list.some(p => sigOf(p.legs || []) === sig)) return 'dup';
     const rec: PlacedParlay = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, placedAt: Date.now(), legs: legs.map(stampLeg), modelVersion: MODEL_VERSION };
     if (Number.isFinite(Number(stake)) && Number(stake) > 0) rec.stake = Number(stake);
+    // 746: a bonus-bet slip saves stake 0 (as Add bet does) when it has a payout.
+    else if (stake === 0 && Number(payout) > 0) rec.stake = 0;
     if (Number.isFinite(Number(payout)) && Number(payout) > 0) rec.payout = Number(payout);
     if (sameFight && sameFight.length) rec.sameFight = sameFight;
     list.unshift(rec);
@@ -17763,6 +17765,9 @@ const parlaySelectedLegs: Set<string> = new Set(); // "fighter|stat|dir" keys
 // on a successful save; a duplicate rejection keeps them for the retry.
 let _parlayStake: number | null = null;
 let _parlayPayout: number | null = null;
+// 746: the slip is funded by a bonus bet (same as Add bet's Bonus bet): saved
+// with stake 0, so nothing counts as risked and the whole TO WIN is profit.
+let _parlayBonus = false;
 
 // GLOW-UP 177 (Parlay Lab level 1): pool command strip — view-only sort/
 // filter over the AVAILABLE LEGS pool. Session-scoped (resets on reload):
@@ -19991,7 +19996,7 @@ function renderParlayLab(container: HTMLElement): void {
   // board re-renders on a timer and on every line refresh; a bare input would be
   // wiped mid-entry and the slip would save with no stake.
   const stakeInputs = selectedPairs.length >= 2
-    ? `<span class="parlay-stake-wrap"><label class="parlay-stake-lab" title="What you actually risked on this slip. Leave blank to record the slip without money tracking.">$<input type="number" class="parlay-stake-in" data-parlay-stake="1" min="0" step="any" placeholder="stake" value="${_parlayStake ?? ''}" /></label><label class="parlay-stake-lab" title="The slip's TO WIN figure — the TOTAL RETURN if it cashes, exactly as the book shows it ($150 at 2.7x reads $405, not $255). Profit on a cash is payout minus stake.">→<input type="number" class="parlay-stake-in" data-parlay-payout="1" min="0" step="any" placeholder="to win" value="${_parlayPayout ?? ''}" /></label></span>`
+    ? `<span class="parlay-stake-wrap"><label class="parlay-stake-lab" title="What you actually risked on this slip. Leave blank to record the slip without money tracking.">$<input type="number" class="parlay-stake-in" data-parlay-stake="1" min="0" step="any" placeholder="${_parlayBonus ? 'bonus' : 'stake'}" value="${_parlayBonus ? '' : (_parlayStake ?? '')}"${_parlayBonus ? ' disabled' : ''} /></label><label class="parlay-bonus-lab${_parlayBonus ? ' on' : ''}" title="Tick when a bonus bet (free bet) pays for this slip. It saves with no stake, like Add bet's Bonus bet: nothing of yours is risked, and TO WIN (what the book pays you, the bonus itself not returned) is all profit."><input type="checkbox" data-parlay-bonus="1"${_parlayBonus ? ' checked' : ''} /> BONUS</label><label class="parlay-stake-lab" title="The slip's TO WIN figure — the TOTAL RETURN if it cashes, exactly as the book shows it ($150 at 2.7x reads $405, not $255). Profit on a cash is payout minus stake.">→<input type="number" class="parlay-stake-in" data-parlay-payout="1" min="0" step="any" placeholder="to win" value="${_parlayPayout ?? ''}" /></label></span>`
     : '';
   const placeParlayBtn = selectedPairs.length >= 2
     ? `${stakeInputs}<button class="parlay-place-slip" data-parlay-place="1" title="Save this slip to your Parlay Ledger (Data view) for this event — records what you actually entered, graded against results after the event. Stake and TO WIN are saved with it when filled.">● PLACE PARLAY</button>`
@@ -20059,7 +20064,7 @@ function renderParlayLab(container: HTMLElement): void {
         byFight.set(fk, cur);
       }
     }
-    const stake = _parlayStake && _parlayStake > 0 ? _parlayStake : 0;
+    const stake = !_parlayBonus && _parlayStake && _parlayStake > 0 ? _parlayStake : 0;
     const newTotal = pendingStake + stake;
     const seenNow = new Set<string>();
     const chips: string[] = [];
@@ -20847,23 +20852,27 @@ function renderParlayLab(container: HTMLElement): void {
       } catch { sfSnap = []; }
       const original = btn.textContent || '';
       btn.classList.add('placed');
+      const bonus = _parlayBonus;
+      if (bonus && !(_parlayPayout && _parlayPayout > 0)) { showToast('Bonus bet: add the TO WIN amount the book shows first.'); return; }
+      const stakeNow = bonus ? 0 : _parlayStake;
+      const moneyTxt = bonus ? `bonus → $${_parlayPayout}` : _parlayStake ? `$${_parlayStake}${_parlayPayout ? ` → $${_parlayPayout}` : ''}` : '';
       const place = (repeat: boolean): Promise<'placed' | 'dup' | 'err'> =>
-        persistPlacedParlay(legs, _parlayStake, _parlayPayout, sfSnap, repeat).then((res) => {
+        persistPlacedParlay(legs, stakeNow, _parlayPayout, sfSnap, repeat).then((res) => {
           if (res !== 'dup' || repeat) return res;
           // GLOW-UP 553: the same slip is already in the ledger. A double-down is a
           // real second entry, so offer to log it as its own slip.
-          const money = _parlayStake ? ` ($${_parlayStake}${_parlayPayout ? ` → $${_parlayPayout}` : ''})` : '';
+          const money = moneyTxt ? ` (${moneyTxt})` : '';
           return confirm(`This exact slip is already in your Parlay Ledger.\n\nDid you enter it again (double down)? OK logs this${money} as a second entry, and both settle on their own. Cancel leaves the ledger as is.`)
             ? place(true) : res;
         });
       void place(false).then((res) => {
         btn.textContent = res === 'placed' ? '✓ PLACED' : res === 'dup' ? '✓ ALREADY PLACED' : '✕ FAILED';
         if (res === 'placed') {
-          const money = _parlayStake ? ` · $${_parlayStake}${_parlayPayout ? ` → $${_parlayPayout}` : ''}` : '';
+          const money = moneyTxt ? ` · ${moneyTxt}` : '';
           showToast(`✓ Parlay saved to your Parlay Ledger (Data view)${money}`);
           // Clear only on a real save, so a duplicate rejection does not silently
           // discard numbers the user still needs for the retry.
-          _parlayStake = null; _parlayPayout = null;
+          _parlayStake = null; _parlayPayout = null; _parlayBonus = false;
           // The slip just placed is now part of the card's exposure: refresh the
           // preview's source and redraw once the button's feedback has shown.
           void refreshPlacedParlaysForEvent().then((changed) => {
@@ -20873,6 +20882,12 @@ function renderParlayLab(container: HTMLElement): void {
         setTimeout(() => { btn.textContent = original; btn.classList.remove('placed'); }, 1600);
       });
     });
+  });
+
+  // 746: BONUS tick. Redraw the lab so the stake box and exposure preview follow.
+  container.querySelectorAll<HTMLInputElement>('input[data-parlay-bonus]').forEach(inp => {
+    inp.addEventListener('click', (e) => e.stopPropagation());
+    inp.addEventListener('change', () => { _parlayBonus = inp.checked; renderParlayLab(container); });
   });
 
   container.querySelectorAll<HTMLInputElement>('input[data-parlay-stake], input[data-parlay-payout]').forEach(inp => {
