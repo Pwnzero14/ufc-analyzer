@@ -39836,6 +39836,12 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
             <span class="stat-card-meta">${avgFPPercentileLabel}${projFP!=null&&!normDisplayFP?`<span class="opp-allows-badge" title="Opponent allows ${oppAvgFPAllowed} FP avg">(${oppAvgFPAllowed})</span>`:''}${mlAdjShift!=null&&Math.abs(mlAdjShift)>=3&&!normDisplayFP&&!projFP?`<span class="ml-adj-badge ${mlAdjShift>0?'pos':'neg'}">${mlAdjShift>0?'+':''}${mlAdjShift.toFixed(1)}</span>`:''}${trendChip(fpTrend,`${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</span>
           </div>
           ${fpProvHtml}
+          ${(() => { /* 741: where the projection sits between his worst and best game */
+            const v = normDisplayFP ?? projFP ?? mlAdjFP ?? platformAvgFP;
+            if (hasNoHistory || v == null || db.fpFloor == null || db.fpCeiling == null || !(db.fpCeiling > db.fpFloor)) return '';
+            const pos = Math.max(0, Math.min(100, Math.round(((Number(v) - db.fpFloor) / (db.fpCeiling - db.fpFloor)) * 100)));
+            return `<div class="fc-gauge fc-range" style="--p:${pos}" aria-hidden="true"><i></i></div>`;
+          })()}
           ${db.fpFloor!=null?`<div class="stat-card-foot">${fpFloor}–${fpCeiling}</div>`:''}
         </div>
         <div class="stat-card stat-card-ss">
@@ -39852,6 +39858,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
             <span class="stat-row-label">line</span>
             <span class="stat-row-val">${primarySSLine!=null?primarySSLine.toFixed(1):'...'}</span>
           </div>
+          ${ssDelta != null && primarySSLine != null && primarySSLine > 0 ? `<div class="fc-gauge fc-edge ${ssDelta >= 0 ? 'pos' : 'neg'}" style="--e:${Math.min(50, Math.round((Math.abs(ssDelta) / primarySSLine) * 100))}" aria-hidden="true"><i></i></div>` : ''}
           <div class="stat-delta-block ${ssDeltaClass}" title="${normDisplaySS!=null?`Delta = Norm SS (${finalDisplaySS!.toFixed(1)}) minus SS line.`:projSS!=null?`Delta = Proj SS (${projSS.toFixed(1)}) minus SS line.`:'Delta = Avg SS minus SS line. Positive favors over, negative favors under.'}">
             <span class="stat-delta-val">${ssDeltaText}</span>
             ${normDisplayTD!=null?`<span class="stat-delta-td" title="${projTD!=null?`Proj TD opp-adj: (avg ${avgTDraw} + opp allows ${oppAvgTDAllowed}) ÷ 2 = ${projTD}, normalized: ${normDisplayTD}`:`TD normalized: ${avgTDraw} × ${roundNormFactor.toFixed(2)} = ${normDisplayTD}`}">${projTD!=null?'P':'A'}TD ${normDisplayTD}</span>`:projTD!=null&&!normDisplayTD?`<span class="stat-delta-td" title="Proj TD: (avg ${avgTDraw} + opp allows ${oppAvgTDAllowed}) ÷ 2 = ${projTD}">PTD ${projTD}</span>`:''}
