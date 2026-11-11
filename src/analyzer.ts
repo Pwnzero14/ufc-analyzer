@@ -40409,6 +40409,10 @@ function expandRowDetailPanel(row: HTMLElement): void {
   // each of those ~200 writes made Chrome restyle the whole fight again. The
   // fill waits until the rest of the panel is in, so it runs on light frames.
   detail.classList.remove('fill-go');
+  // 742: the consoles power on once when the fight is opened (CSS does the motion). The class
+  // comes off again so a later re-render of the panel doesn't replay it.
+  detail.classList.add('hx-boot');
+  window.setTimeout(() => detail.classList.remove('hx-boot'), 1600);
   const fill = (): void => { if (row.classList.contains('expanded')) detail.classList.add('fill-go'); };
   afterNextPaint(() => {
     if (!grid) { fill(); return; }
