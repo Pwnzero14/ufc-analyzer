@@ -39859,6 +39859,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         </div>
       </div>
       <div class="lean-cell">
+        ${confPct > 0 ? `<div class="lean-dial ${leanClass}" style="--c:${Math.max(0, Math.min(100, Math.round(Number(displayConf) || 0)))}" aria-hidden="true"><b>${Math.round(Number(displayConf) || 0)}</b><i>CONF</i></div>` : ''}
         <div class="lean-badge ${leanClass}" style="${leanGradStyle}" title="${lean.verdict}">${leanText}${confInlineLabel}</div>
         ${confPct > 0 ? `<div class="confidence-meter" title="Confidence${displayGrade}: ${confPct}%${recalConf != null && recalConf !== confPct ? ' (recal: ' + recalConf + '%)' : ''}"><div class="confidence-fill" data-fill-width="${displayConf}%" style="width:0%; background: rgb(${roleRGB}); color: rgb(${roleRGB});"></div></div>` : ''}
         ${(() => {
