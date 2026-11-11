@@ -31,6 +31,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'Parlay Lab › YOUR PARLAY',
   },
   {
+    id: '746', date: '2026-11-11', title: 'Easier to read, and Best Picks and Parlay Lab match the board',
+    text: 'From a full review of every screen. Two changes. First, the dim grey used for small labels and secondary text was too faint against the dark background: it is now a lighter blue-grey everywhere, so that text is easier to read (it now meets the usual 4.5 to 1 contrast guideline; about a quarter of the text on each screen was under it). Second, AI Best Picks and Parlay Lab now wear the same look as the board: panels with cut corners and a lit rule in their own colour (green overs, red unders, gold for your parlay, violet for synergy pairs), hexagon photos, squared tags, slanted confidence bars, headings in the display face, and a coloured rail on each row by confidence. A few of the smallest labels in those two views are slightly larger. Nothing here moves or glows, so it costs no speed. On the phone the colours, rails and photos carry over; the phone keeps its rounder panels. Nothing about the picks changes.',
+    where: 'Everywhere (text colour) · AI Best Picks · Parlay Lab',
+  },
+  {
     id: '745', date: '2026-11-11', title: 'Scrolling is fast again',
     text: 'The holo updates made scrolling and pointing slow, most of all with a fight open. Fixed: scrolling and moving the pointer are back to the speed they had before the holo look. The pointer glare no longer makes the browser rework a whole card on every move. The scan lines move more cheaply. The turning rings, scan lines and VS pulse now run only on fights that are on screen, not on every fight on the card. Three small things changed to pay for it: the beam between the fighters only moves on the fight you are pointing at, the flowing lines in the fight banner and panel headings and the beam between Head-to-Head halves now stand still, and Probability Engine rows with a read keep their lit edge without pulsing. The glow behind the small history and chance bars is gone; the bars keep their colour.',
     where: 'Laptop and phone › Board, and any open fight',

@@ -56214,6 +56214,66 @@ html.is-phone-web :is(.rsb-k, .rsb-v b) { font-family: 'JetBrains Mono', ui-mono
 /* status pill: the live states glow, the early ones stay calm */
 .rsb-card.st-on .rsb-status, .rsb-card.st-behind .rsb-status, .rsb-card.st-fail .rsb-status { box-shadow: 0 0 18px -1px rgba(var(--st-rgb), 1), inset 0 0 12px rgba(var(--st-rgb), .45) !important; }
 @media (max-width: 760px) { .rsb-meter { height: 52px !important; } }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 746 · ONE LANGUAGE, EASIER TO READ
+   From a full UI review (data-dense dashboard rules: 4.5:1 text contrast, one
+   consistent style). Two findings, two fixes:
+   1. The dim text colour sat at about 3.7:1 on the dark ground, under the 4.5:1
+      floor, on roughly a quarter of all text. --text3 / --text-muted are lifted.
+   2. The board and open fights wear the holo look; AI Best Picks and Parlay Lab
+      still had the older rounded cards. They take the same language here: cut
+      corners, a lit rule in the panel's colour, hexagon photos, squared tags,
+      slanted meters, display-face headings. Static: no loops, no filters.
+   ════════════════════════════════════════════════════════════════════════════ */
+:root { --text3: #8494b8; --text-muted: #8494b8; }
+
+html body :is(.best-picks-section, .parlay-pool, .parlay-builder, .parlay-suggest-card, .synergy-pair-card, .ssk-card, .parlay-lab-header) {
+  --hx: 86,195,255; --cut: 14px;
+  border-radius: 0 !important; border-color: rgba(var(--hx), .22) !important;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  background-image:
+    linear-gradient(135deg, transparent 9.4px, rgba(var(--hx), .85) 9.4px, rgba(var(--hx), .85) 11px, transparent 11px),
+    linear-gradient(315deg, transparent 9.4px, rgba(var(--hx), .45) 9.4px, rgba(var(--hx), .45) 11px, transparent 11px),
+    repeating-linear-gradient(135deg, rgba(var(--hx), .45) 0 1.5px, transparent 1.5px 6px),
+    linear-gradient(90deg, rgba(var(--hx), .9), rgba(var(--hx), 0) 60%),
+    radial-gradient(520px 200px at 0% 0%, rgba(var(--hx), .1), transparent 62%) !important;
+  background-size: 40px 40px, 40px 40px, 72px 4px, 100% 2px, 100% 100% !important;
+  background-position: top left, bottom right, top 4px right 22px, 14px 0, 0 0 !important;
+  background-repeat: no-repeat !important;
+}
+html body .best-picks-section.over { --hx: 0,232,122; }
+html body .best-picks-section.under { --hx: 255,91,120; }
+html body :is(.parlay-builder, .ssk-card, .parlay-lab-header) { --hx: 248,198,74; }
+html body .parlay-suggest-card { --hx: 0,232,122; --cut: 11px; }
+html body .synergy-pair-card { --hx: 168,130,255; --cut: 11px; }
+html body .ssk-card { --cut: 11px; }
+
+/* headings in the display face */
+html body :is(.best-picks-title, .parlay-pool-title, .parlay-builder-title, .parlay-suggest-title, .synergy-pairs-title, .parlay-lab-header h1, .parlay-lab-header h2, .parlay-lab-title) { font-family: 'Orbitron', 'Space Grotesk', sans-serif !important; font-weight: 700; letter-spacing: .14em; }
+
+/* rows: cut corners, a rail in the tier's colour, a quiet highlight when pointed at */
+html body :is(.best-pick-row, .parlay-leg-row) {
+  --rail: 120,150,205; border-radius: 0 !important;
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  box-shadow: inset 3px 0 0 rgb(var(--rail)), inset 46px 0 40px -38px rgba(var(--rail), .35) !important;
+  transition: background-color 140ms ease;
+}
+html body :is(.best-pick-row.tier-high, .parlay-leg-row.conf-high) { --rail: 0,232,122; }
+html body :is(.best-pick-row.tier-med, .parlay-leg-row.conf-med) { --rail: 248,198,74; }
+html body .best-pick-row.under.tier-high { --rail: 255,91,120; }
+html body :is(.best-pick-row, .parlay-leg-row):hover { background-color: rgba(var(--rail), .07) !important; }
+html body .best-pick-row > .bp-fx { border-radius: 0 !important; }
+
+/* photos, ranks, tags, meters */
+html body .bp-avatar { border-radius: 0 !important; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+html body .best-pick-rank { border-radius: 0 !important; font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-weight: 700; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+html body :is(.best-pick-meta > span, .parlay-leg-dir, .parlay-leg-stat, .parlay-leg-plat, .parlay-leg-vs, .parlay-leg-line, .plq-chip, .plq-btn, .bpc-chip, .bpc-btn, .parlay-count-pill, .best-picks-count, .bps-tally, .bph-move, .bph-avgd, .bp-slate-toggle, .bp-copy, .plq-controls, .parlay-slip-empty, .psg-core, .parlay-offboard-head) { border-radius: 0 6px 0 6px !important; }
+html body .parlay-leg-line { font-family: 'Orbitron', 'Space Grotesk', sans-serif !important; font-weight: 700; }
+html body :is(.best-pick-conf, .plc-bar) { transform: skewX(-22deg); border-radius: 0 !important; }
+
+/* the smallest labels in these two views come up to a readable size */
+html body :is(.bpc-chip, .bpc-btn, .parlay-leg-vs, .parlay-leg-plat, .parlay-leg-ev, .plc-win, .parlay-leg-stat) { font-size: 9.5px !important; }
 </style>
 </head>
 <body>
