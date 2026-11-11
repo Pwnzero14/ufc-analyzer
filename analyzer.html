@@ -54929,7 +54929,7 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
    left half. Each lock is now a card in a rack of five: a slot number, the
    fighter, a confidence dial (a ring filled to the lean's confidence, --c), the
    prop as a readout, and the receipts under it. The card's edge and dial take the
-   side's colour (green over, red under); #1 gets the gold frame. Same content,
+   side's colour (green over, red under); every slot number is gold. Same content,
    same click (opens the fight). Under 1200px, and on the phone, they stay rows
    with the new skin. */
 .lk-strip {
@@ -54966,7 +54966,6 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
 }
 .lk-row.is-ov { --side: 32,223,143; }
 .lk-row:hover { transform: translateY(-2px); border-color: rgba(var(--side), .6); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 3px 0 0 rgb(var(--side)), 0 10px 26px -12px rgba(var(--side), .7); }
-.lk-row.is-top { border-color: rgba(248,198,74,.5); }
 .lk-rank em { font-style: normal; }
 .lk-line { font-family: 'Space Grotesk', sans-serif; font-weight: 700; color: #fff; }
 .lk-prop .ov, .lk-prop .un { letter-spacing: .08em; }
@@ -54990,9 +54989,9 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   .lk-rank { position: absolute; top: 4px; right: 18px; z-index: -1; text-align: right; pointer-events: none; }
   .lk-rank em {
     display: block; font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 56px; line-height: 1;
-    color: transparent; -webkit-text-stroke: 1px rgba(var(--side), .4); opacity: .75;
+    color: transparent; -webkit-text-stroke: 1px rgba(248,198,74,.7); opacity: .75;
+    filter: drop-shadow(0 0 10px rgba(248,198,74,.35));
   }
-  .lk-row.is-top .lk-rank em { -webkit-text-stroke-color: rgba(248,198,74,.7); filter: drop-shadow(0 0 10px rgba(248,198,74,.35)); }
   .lk-rank small { pointer-events: auto; margin-top: -2px; font-size: 9px; letter-spacing: .08em; color: var(--text2); }
   .lk-who { grid-area: w; padding-right: 54px; }
   .lk-who b { font-family: 'Space Grotesk', sans-serif; font-size: 15px; letter-spacing: .01em; }
