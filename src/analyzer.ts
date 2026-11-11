@@ -38671,7 +38671,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         const l5Cls = l5Overs / 5 >= 0.6 ? 'over' : l5Overs / 5 <= 0.4 ? 'under' : 'mixed';
         l5HTML = `<span class="hm-rate hm-l5 ${l5Cls}" title="Hit rate over the 5 most recent fights — when this disagrees with the career rate, the profile is shifting">L5 ${l5Overs}/5</span>`;
       }
-      metaHTML = `<div class="hist-meta"><span class="hm-rate ${chipCls}">${overs}/${values.length} over line</span>${l5HTML}<span class="hm-track" title="${ratePct}% of fights cleared the line"><i style="width:${ratePct}%"></i></span><span class="hm-avg">avg ${fmtVal(avg)}</span>${wlHTML}</div>`;
+      metaHTML = `<div class="hist-meta"><i class="hm-dial ${chipCls}" style="--p:${ratePct}" title="${ratePct}% of fights cleared the line" aria-hidden="true"><b>${ratePct}</b></i><span class="hm-rate ${chipCls}">${overs}/${values.length} over line</span>${l5HTML}<span class="hm-track" title="${ratePct}% of fights cleared the line"><i style="width:${ratePct}%"></i></span><span class="hm-avg">avg ${fmtVal(avg)}</span>${wlHTML}</div>`;
     } else if (wlHTML) {
       // No line posted for this stat, so no hit-rate row — but the win/loss split
       // still says something, and previously the whole meta header vanished.
