@@ -9428,7 +9428,11 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
       : [...cur.endRound.slice(1).map((p, i) => ({ p, r: i + 1 })).filter(x => x.p >= 0.01).map(x => `R${x.r} <b>${pct(x.p)}</b>`), ...(cur.endRound[0] >= 0.01 ? [`decision <b>${pct(cur.endRound[0])}</b>`] : []), `avg <b>${clock(cur.minutes)}</b>`].join(' · ');
     const sideTxt = (x: AnalyzerFighter, s: ScenarioOut['side'][number]): string =>
       `<span class="sd-who"><b>${ctEsc(sur(x))}</b> ${Math.round(s.ss)} SS · R1 ${Math.round(s.ssR1)} · ${s.td.toFixed(1)} TD · ${clock(s.ctrlMin)} CTRL${s.kd >= 0.15 ? ` · ${s.kd.toFixed(1)} KD` : ''}</span>`;
-    const story = `<div class="sd-story"><span class="sd-ends">${key === 'all' ? 'ends' : 'this script'} · ${ends}</span>${sideTxt(S.A, cur.side[0])}${sideTxt(S.B, cur.side[1])}</div>`;
+    // 742: when it ends, as columns: one per round, then the decision (laptop)
+    const erCols = key === 'dist' ? [] : [...cur.endRound.slice(1).map((p, i) => ({ p, l: `R${i + 1}` })), { p: cur.endRound[0], l: 'DEC' }].filter(x => Number.isFinite(x.p));
+    const erMax = Math.max(0.01, ...erCols.map(x => x.p));
+    const erHist = erCols.length > 1 ? `<div class="sd-hist" aria-hidden="true">${erCols.map(x => `<i class="${x.l === 'DEC' ? 'dec' : ''}" style="--h:${(x.p / erMax).toFixed(3)}"><em>${pct(x.p)}</em><b>${x.l}</b></i>`).join('')}</div>` : '';
+    const story = `<div class="sd-story"><span class="sd-ends">${key === 'all' ? 'ends' : 'this script'} · ${ends}</span>${sideTxt(S.A, cur.side[0])}${sideTxt(S.B, cur.side[1])}${erHist}</div>`;
     // 700: round by round: each fighter's SS and TD per round in this script
     // (a round the fight never reaches counts 0, so later rounds read lower in a finish script).
     const nR = cur.side[0].ssByR?.length ?? 0;
@@ -9564,6 +9568,13 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
     }
     return `<div class="pe-panel sd-panel" data-scf="${ctEsc(fk)}" data-scw="${w}">
       <div class="pe-head"><b>🎬 SCENARIO DIAL</b><em>pick how it ends</em><span class="pe-src" title="Same joint simulation the 🎲 engine and Parlay Lab use: one length, one winner, one method and tied paces per fight, ${SD_N.toLocaleString()} fights. How it ends comes from ${S.src}, the same table as the fantasy predictor.">${SD_N.toLocaleString()} simulated fights · ~${S.minutes.toFixed(1)} min expected · endings: ${S.src}</span></div>
+      ${(() => { /* 742: how the fight ends, as one bar (laptop) */
+        const ks: ScenarioKey[] = ['a-ko', 'a-sub', 'a-dec', 'b-dec', 'b-sub', 'b-ko'];
+        const segs = ks.map(k => ({ k, p: S.sc.get(k)?.p ?? 0 })).filter(x => x.p > 0.004);
+        const tot = segs.reduce((t, x) => t + x.p, 0);
+        if (segs.length < 2 || !(tot > 0)) return '';
+        return `<div class="sd-spec" aria-hidden="true">${segs.map(x => { const w = Math.round((x.p / tot) * 1000) / 10; const how = x.k.slice(2).toUpperCase(); return `<i class="${x.k.startsWith('a-') ? 'sd-a' : 'sd-b'} sp-${x.k.slice(2)}" style="--w:${w}" title="${label[x.k]}: ${pct(x.p)}">${w >= 22 ? `${label[x.k]} ${pct(x.p)}` : w >= 9 ? `${how} ${pct(x.p)}` : ''}</i>`; }).join('')}</div>`;
+      })()}
       <div class="sd-chips" role="group" aria-label="Fight script">${chips}</div>
       ${story}
       ${roundsHtml}
@@ -9607,6 +9618,12 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
     return `<div class="fpx-card">
       <div class="fpx-card-h"><b>${label}</b><span>${pl === 'pp' ? 'SS 0.5 · no CTRL · sub att 4 · win 50/40/30/20/10' : 'SS 0.4 · non-sig 0.2 · CTRL · win 90/70/45/40/30'}</span></div>
       <div class="fpx-fair" title="The middle of 4,000 simulated fights at the paces his prop lines imply${sim ? ` (middle 80%: ${f1(sim.p10)}–${f1(sim.p90)})` : ''}"><em>LINE FROM HIS PROPS</em><strong>${f1(fair)}</strong>${books || '<i class="fpx-none">no FP line posted</i>'}</div>
+      ${(() => { /* 742: loss, line and win along his range (laptop) */
+        const top = Number(s.ceiling);
+        if (!(top > 0)) return '';
+        const at = (v: number): number => Math.max(0, Math.min(100, Math.round((Number(v) / top) * 1000) / 10));
+        return `<div class="fpx-range" style="--l:${at(s.loss)};--f:${at(fair)};--w:${at(s.win)}" aria-hidden="true"><i class="rl"></i><i class="rw"></i><i class="rf"></i></div>`;
+      })()}
       <div class="fpx-split">
         <span class="fpx-w" title="Average fantasy score over every way he wins, weighted by how likely each one is${ps ? `. ${pct(1 - ps.pOverWin)} of his simulated wins still score under ${post[0].book} ${ps.line}: slow decisions and quiet finishes` : ''}"><em>IN A WIN</em><b>${f1(s.win)}</b>${ps ? `<i class="fpx-odd">${pct(1 - ps.pOverWin)} of wins under</i>` : ''}</span>
         <span class="fpx-l" title="Average fantasy score over every way he loses${ps ? `. ${pct(ps.pOverLoss)} of his simulated losses still score over ${post[0].book} ${ps.line}: busy decision losses` : ''}"><em>IN A LOSS</em><b>${f1(s.loss)}</b>${ps ? `<i class="fpx-odd">${pct(ps.pOverLoss)} of losses over</i>` : ''}</span>
@@ -9664,7 +9681,7 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
     return `<span class="fpx-need${n.gap > 0 ? ' ok' : !n.reach ? ' no' : ''}" title="${e && e.n ? `${pct(e.pOver)} of simulated fights that end this way clear the line (middle 80%: ${f1(e.p10)}–${f1(e.p90)} FP). ` : ''}What this ending needs on average to clear the posted line, at its other stats: ${tip}. SS is his total; TD is extra takedowns at the SS shown.">${txt}</span>`;
   };
   const row = (s: FpxScenario): string => `<div class="fpx-row ${s.won ? 'w' : 'l'}${s === top ? ' top' : ''}" data-fpx-load="${s.key}" title="Load this ending into WHAT IF. Ends around minute ${f1(s.t)}.">
-      <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p">${pct(s.p)}</span>
+      <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p" style="--p:${Math.max(0, Math.min(100, Math.round((Number(s.p) || 0) * 100)))}">${pct(s.p)}</span>
       <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
       ${fpCell(s.fp.ud, udLine, udPost[0], s.key)}${fpCell(s.fp.pp, ppLine, ppPost[0], s.key)}${needCell(s)}</div>`;
   const tR = Array.from({ length: res.rounds }, (_, k) => res.scenarios.find(s => s.won && s.method === 'KO/TKO' && s.round === k + 1)?.t ?? k * 5 + 2.5);
@@ -13839,7 +13856,11 @@ function buildLeanFactorBlock(reasons: LeanReason[] | undefined, leanDir: string
   // single line behind a disclosure that costs a click to read.
   if (factors.length < 2) return `<div class="lean-reason">${proseRows}</div>`;
   const chips = factors.map(r => factorChipHtml(r, leanDir, chipClass)).join('');
-  return `<div class="lean-factors">${chips}</div>
+  // 742: the same factors as a row of pips, for and against (laptop, leans with a side)
+  const pols = leanDir === 'over' || leanDir === 'under' ? factors.map(r => factorPolarity(r.icon, leanDir)) : [];
+  const nSup = pols.filter(x => x === 'sup').length;
+  const meter = pols.length ? `<span class="lf-meter" title="${nSup} of ${pols.length} factors support this lean" aria-hidden="true">${pols.slice().sort((x, y) => (x === 'sup' ? 0 : x === 'neu' ? 1 : 2) - (y === 'sup' ? 0 : y === 'neu' ? 1 : 2)).map(x => `<i class="${x}"></i>`).join('')}<b>${nSup}/${pols.length}</b></span>` : '';
+  return `<div class="lean-factors">${chips}${meter}</div>
     <details class="lean-prose"><summary>Full rationale · ${all.length} point${all.length === 1 ? '' : 's'}</summary><div class="lean-reason">${proseRows}</div></details>`;
 }
 
@@ -38650,7 +38671,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         const l5Cls = l5Overs / 5 >= 0.6 ? 'over' : l5Overs / 5 <= 0.4 ? 'under' : 'mixed';
         l5HTML = `<span class="hm-rate hm-l5 ${l5Cls}" title="Hit rate over the 5 most recent fights — when this disagrees with the career rate, the profile is shifting">L5 ${l5Overs}/5</span>`;
       }
-      metaHTML = `<div class="hist-meta"><span class="hm-rate ${chipCls}">${overs}/${values.length} over line</span>${l5HTML}<span class="hm-track" title="${ratePct}% of fights cleared the line"><i style="width:${ratePct}%"></i></span><span class="hm-avg">avg ${fmtVal(avg)}</span>${wlHTML}</div>`;
+      metaHTML = `<div class="hist-meta"><i class="hm-dial ${chipCls}" style="--p:${ratePct}" title="${ratePct}% of fights cleared the line" aria-hidden="true"><b>${ratePct}</b></i><span class="hm-rate ${chipCls}">${overs}/${values.length} over line</span>${l5HTML}<span class="hm-track" title="${ratePct}% of fights cleared the line"><i style="width:${ratePct}%"></i></span><span class="hm-avg">avg ${fmtVal(avg)}</span>${wlHTML}</div>`;
     } else if (wlHTML) {
       // No line posted for this stat, so no hit-rate row — but the win/loss split
       // still says something, and previously the whole meta header vanished.
@@ -40020,7 +40041,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     const i = verdict.indexOf(' — ');
     const head = i > 0 ? verdict.slice(0, i) : verdict;
     const rest = i > 0 ? verdict.slice(i + 3) : '';
-    return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}</div>`;
+    // 742: the projection's edge against the line, read from the call itself ("42.5 (proj 39.1)")
+    const m = /(\d+(?:\.\d+)?)m?\s*\((?:proj|avg)\s*(\d+(?:\.\d+)?)/.exec(head);
+    const ln = m ? Number(m[1]) : 0, pj = m ? Number(m[2]) : 0;
+    const gauge = m && ln > 0 && Number.isFinite(pj) ? `<i class="lv-gauge ${pj >= ln ? 'pos' : 'neg'}" style="--e:${Math.min(50, Math.round((Math.abs(pj - ln) / ln) * 100))}" title="Projection ${pj} against the line ${ln}" aria-hidden="true"><u></u></i>` : '';
+    return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}${gauge}</div>`;
   };
   // GLOW-UP 572 — data-fk names the fight tab(s) a lean panel belongs to.
   const lpPanel = (state: 'over' | 'under' | 'none', fk = ''): string => `detail-panel lean-panel lp-${state}"${fk ? ` data-fk="${fk}` : ''}`;
@@ -40409,6 +40434,10 @@ function expandRowDetailPanel(row: HTMLElement): void {
   // each of those ~200 writes made Chrome restyle the whole fight again. The
   // fill waits until the rest of the panel is in, so it runs on light frames.
   detail.classList.remove('fill-go');
+  // 742: the consoles power on once when the fight is opened (CSS does the motion). The class
+  // comes off again so a later re-render of the panel doesn't replay it.
+  detail.classList.add('hx-boot');
+  window.setTimeout(() => detail.classList.remove('hx-boot'), 1600);
   const fill = (): void => { if (row.classList.contains('expanded')) detail.classList.add('fill-go'); };
   afterNextPaint(() => {
     if (!grid) { fill(); return; }
@@ -53843,14 +53872,26 @@ if (savedPrefs?.theme) {
   document.addEventListener('pointermove', (e) => {
     if (raf) return;
     const t = e.target as Element | null;
-    const row = t && typeof t.closest === 'function' ? (t.closest('.fight-pair > .fighter-row') as HTMLElement | null) : null;
-    if (!row) return;
+    if (!t || typeof t.closest !== 'function') return;
+    // the card itself, and (742) the console panel under the pointer in an open fight
+    const hit = [t.closest('.fight-pair > .fighter-row'), t.closest('.fighter-detail .pe-panel, .fighter-detail .lean-panel, .fighter-detail .fvl-panel')].filter(Boolean) as HTMLElement[];
+    const tilt = t.closest('.fighter-detail .lean-panel, .fighter-detail .fpx-card') as HTMLElement | null;
+    if (!hit.length && !tilt) return;
     const x = e.clientX, y = e.clientY;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      const r = row.getBoundingClientRect();
-      row.style.setProperty('--mx', `${Math.round(x - r.left)}px`);
-      row.style.setProperty('--my', `${Math.round(y - r.top)}px`);
+      for (const el of hit) {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', `${Math.round(x - r.left)}px`);
+        el.style.setProperty('--my', `${Math.round(y - r.top + el.scrollTop)}px`);
+      }
+      if (tilt) {
+        const r = tilt.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          tilt.style.setProperty('--tx', String(Math.round(((x - r.left) / r.width - 0.5) * 200) / 100));
+          tilt.style.setProperty('--ty', String(Math.round(((y - r.top) / r.height - 0.5) * 200) / 100));
+        }
+      }
     });
   }, { passive: true });
 })();
