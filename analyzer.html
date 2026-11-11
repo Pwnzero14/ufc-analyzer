@@ -55330,6 +55330,150 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   html:not(.is-phone-web) .fight-pair > .fighter-row.conf-tier-high::before { animation: none; }
   html:not(.is-phone-web) .fight-group-header .fight-group-line { animation: none; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 742 · THE OPEN FIGHT AS HOLO CONSOLES (laptop)
+   The Leans view of an open fight, in the language of the 741 fight cards: the
+   lean cards, Form vs Line, the Probability Engine, the Scenario Dial and the
+   Fantasy Line Predictor (Decision History, Ending Report Card, What If) become
+   cut-corner consoles with a lit outline in their own colour, display numerals,
+   slanted meters and a glare that follows the pointer. Display only.
+   ════════════════════════════════════════════════════════════════════════════ */
+@keyframes hx-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (min-width: 1101px) {
+  /* ── the console shell ── */
+  html:not(.is-phone-web) .fighter-detail :is(.pe-panel, .fvl-panel, .lean-panel) {
+    --hue: 86,195,255; --cut: 16px;
+    border: 0; border-radius: 0;
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+    background:
+      linear-gradient(135deg, transparent 10.8px, rgba(var(--hue), .85) 10.8px, rgba(var(--hue), .85) 12.4px, transparent 12.4px) top left / 40px 40px no-repeat,
+      linear-gradient(315deg, transparent 10.8px, rgba(var(--hue), .5) 10.8px, rgba(var(--hue), .5) 12.4px, transparent 12.4px) bottom right / 40px 40px no-repeat,
+      linear-gradient(90deg, rgba(var(--hue), .95), rgba(var(--hue), 0) 62%) 16px 0 / 100% 2px no-repeat,
+      radial-gradient(460px 190px at 0% 0%, rgba(var(--hue), .15), transparent 62%),
+      repeating-linear-gradient(0deg, rgba(160,200,255,.026) 0 1px, transparent 1px 4px),
+      linear-gradient(135deg, rgba(20,29,54,.97), rgba(7,10,22,.98) 60%, rgba(11,17,35,.98));
+    box-shadow: inset 0 0 0 1px rgba(var(--hue), .26);
+  }
+  html:not(.is-phone-web) .fighter-detail .pe-panel.sd-panel { --hue: 168,130,255; }
+  html:not(.is-phone-web) .fighter-detail .pe-panel.fpx-panel { --hue: 248,198,74; }
+  html:not(.is-phone-web) .fighter-detail .fvl-panel { --hue: 44,212,208; }
+  html:not(.is-phone-web) .fighter-detail .lean-panel.lp-over { --hue: 0,232,122; }
+  html:not(.is-phone-web) .fighter-detail .lean-panel.lp-under { --hue: 255,91,120; }
+  html:not(.is-phone-web) .fighter-detail .lean-panel.lp-none { --hue: 120,150,205; }
+  /* the lean cards set their look with !important, so they are restated here: the confidence
+     meter along the top edge stays, the corner brackets give way to the cut corners */
+  html:not(.is-phone-web) .fighter-row .fighter-detail .detail-leans-section > .detail-panel.lean-panel {
+    border: 0 !important; border-radius: 0 !important;
+    background:
+      linear-gradient(90deg, rgb(var(--hue)), rgba(var(--hue), .35)) 16px 0 / calc(var(--lp-conf, 0) * 1% - 16px) 2px no-repeat,
+      linear-gradient(135deg, transparent 10.8px, rgba(var(--hue), .85) 10.8px, rgba(var(--hue), .85) 12.4px, transparent 12.4px) top left / 40px 40px no-repeat,
+      linear-gradient(315deg, transparent 10.8px, rgba(var(--hue), .5) 10.8px, rgba(var(--hue), .5) 12.4px, transparent 12.4px) bottom right / 40px 40px no-repeat,
+      radial-gradient(460px 190px at 0% 0%, rgba(var(--hue), .16), transparent 62%),
+      repeating-linear-gradient(0deg, rgba(160,200,255,.026) 0 1px, transparent 1px 4px),
+      linear-gradient(135deg, rgba(20,29,54,.97), rgba(7,10,22,.98) 60%, rgba(11,17,35,.98)) !important;
+    box-shadow: inset 0 0 0 1px rgba(var(--hue), .3), inset 0 0 46px -22px rgba(var(--hue), .6) !important;
+  }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .lp-fx { border-radius: 0; }
+  /* a glare that follows the pointer (--mx/--my come from the page script) */
+  html:not(.is-phone-web) .fighter-detail :is(.pe-panel, .fvl-panel, .lean-panel)::after {
+    content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 220ms ease;
+    background:
+      radial-gradient(140px circle at var(--mx, 50%) var(--my, 0px), rgba(255,255,255,.07), transparent 70%),
+      radial-gradient(380px circle at var(--mx, 50%) var(--my, 0px), rgba(var(--hue), .13), transparent 70%);
+  }
+  html:not(.is-phone-web) .fighter-detail :is(.pe-panel, .fvl-panel, .lean-panel):hover::after { opacity: 1; }
+
+  /* ── headings ── */
+  html:not(.is-phone-web) .fighter-detail .detail-section-head { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; letter-spacing: .2em; text-shadow: 0 0 14px rgba(248,198,74,.45); }
+  html:not(.is-phone-web) .fighter-detail .detail-section-head .lp-count :is(b, i) { border-radius: 0 6px 0 6px; font-family: 'JetBrains Mono', monospace; letter-spacing: .08em; }
+  html:not(.is-phone-web) .fighter-detail .pe-head > b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; font-size: 11.5px; letter-spacing: .18em; color: rgb(var(--hue)); text-shadow: 0 0 14px rgba(var(--hue), .6); display: inline-flex; align-items: center; gap: 8px; }
+  html:not(.is-phone-web) .fighter-detail .pe-head > b::after { content: ""; width: 6px; height: 6px; flex: 0 0 auto; background: rgb(var(--hue)); box-shadow: 0 0 9px 1px rgba(var(--hue), .9); transform: rotate(45deg); animation: hx-blink 2.4s ease-in-out infinite; }
+  html:not(.is-phone-web) .fighter-detail .pe-head::after { background: linear-gradient(90deg, rgba(var(--hue), .1), rgba(255,255,255,.7) 50%, rgba(var(--hue), .1)) 0 0 / 200% 100%; animation: fc-flow 6s linear infinite; opacity: .7; }
+  html:not(.is-phone-web) .fighter-detail :is(.fvl-title, .th-head > b, .sd-bets-h > b, .fpx-dh-h > b, .fpx-rc > summary > b, .fpx-bl, .fpx-card-h > b, .hr-k) { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; letter-spacing: .16em; }
+
+  /* ── lean cards ── */
+  html:not(.is-phone-web) .fighter-detail .lean-panel .lp-name { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 800; font-size: 12px; letter-spacing: .2em; }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .lp-dir { border-radius: 0 8px 0 8px !important; font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; letter-spacing: .1em; box-shadow: 0 0 14px -4px rgba(var(--hue), .9), inset 0 0 12px -6px rgba(var(--hue), .9); }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .lp-ring { zoom: 1.3; filter: drop-shadow(0 0 5px rgba(var(--hue), .9)); }
+  html:not(.is-phone-web) .fighter-detail .lean-panel :is(.lp-book, .lean-factor, .place-chip, .side-pick-btn) { border-radius: 0 6px 0 6px; }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .hr-read { border-radius: 0; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); background-color: rgba(6,10,22,.6); }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .hr-read :is(.hr-tag, .hr-chip, .hr-from) { border-radius: 0 5px 0 5px; }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .hr-track { transform: skewX(-22deg); }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .lean-verdict {
+    border-radius: 0 !important; clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+    box-shadow: inset 0 0 0 1px rgba(var(--hue), .4), inset 0 0 26px -10px rgba(var(--hue), .7) !important;
+  }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .lean-prose > summary { letter-spacing: .14em; }
+
+  /* ── form vs line ── */
+  html:not(.is-phone-web) .fighter-detail .fvl-panel .fvl-bar.over { filter: drop-shadow(0 0 6px rgba(0,232,122,.45)); }
+  html:not(.is-phone-web) .fighter-detail .fvl-panel .fvl-bar.under { filter: drop-shadow(0 0 6px rgba(255,91,120,.45)); }
+  html:not(.is-phone-web) .fighter-detail .fvl-panel .fvl-stat > b { font-family: 'Orbitron', sans-serif; font-weight: 700; letter-spacing: .08em; }
+  html:not(.is-phone-web) .fighter-detail .fvl-panel .fvl-hits { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; }
+  html:not(.is-phone-web) .fighter-detail .fvl-panel .fvl-lean { border-radius: 0 6px 0 6px; }
+  html:not(.is-phone-web) .fighter-detail .fvl-panel .fvl-row { transition: background-color 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .fvl-panel .fvl-row:hover { background-color: rgba(var(--hue), .05); }
+
+  /* ── probability engine ── */
+  html:not(.is-phone-web) .fighter-detail .pe-counts > span, html:not(.is-phone-web) .fighter-detail .dke-chip { border-radius: 0 9px 0 9px; box-shadow: inset 0 0 0 1px rgba(var(--hue), .22); }
+  html:not(.is-phone-web) .fighter-detail .pe-row:not(.head), html:not(.is-phone-web) .fighter-detail .sd-row:not(.head), html:not(.is-phone-web) .fighter-detail .sd-bet, html:not(.is-phone-web) .fighter-detail .fpx-row:not(.head), html:not(.is-phone-web) .fighter-detail .fpx-rc-row:not(.head) { transition: background-color 140ms ease, box-shadow 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .pe-row:not(.head):hover, html:not(.is-phone-web) .fighter-detail .sd-row:not(.head):hover, html:not(.is-phone-web) .fighter-detail .sd-bet:hover, html:not(.is-phone-web) .fighter-detail .fpx-row:not(.head):hover, html:not(.is-phone-web) .fighter-detail .fpx-rc-row:not(.head):hover { background-color: rgba(var(--hue), .075); box-shadow: inset 2px 0 0 rgb(var(--hue)); }
+  html:not(.is-phone-web) .fighter-detail :is(.pe-row, .sd-row, .fpx-row, .fpx-rc-row).head { letter-spacing: .14em; }
+  html:not(.is-phone-web) .fighter-detail .pe-row .pe-mk, html:not(.is-phone-web) .fighter-detail .sd-row .sd-mk { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; letter-spacing: .06em; }
+  html:not(.is-phone-web) .fighter-detail .pe-row .pe-ln > b, html:not(.is-phone-web) .fighter-detail .pe-row .pe-p, html:not(.is-phone-web) .fighter-detail .sd-row .sd-p, html:not(.is-phone-web) .fighter-detail .sd-bet .sd-p { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; font-size: 10px; }
+  html:not(.is-phone-web) .fighter-detail .pe-row .pe-bar { transform: skewX(-22deg); filter: drop-shadow(0 0 5px rgba(120,200,255,.35)); }
+  html:not(.is-phone-web) .fighter-detail .pe-row .pe-read > em, html:not(.is-phone-web) .fighter-detail .pe-row .pe-arr { border-radius: 0 5px 0 5px; }
+  /* the long how-it-works notes fold to two lines until pointed at */
+  html:not(.is-phone-web) .fighter-detail .pe-foot { max-height: 2.7em; overflow: hidden; cursor: help; -webkit-mask: linear-gradient(#000 35%, transparent); mask: linear-gradient(#000 35%, transparent); transition: max-height 380ms ease 220ms; }
+  html:not(.is-phone-web) .fighter-detail .pe-foot:hover { max-height: 60em; -webkit-mask: none; mask: none; }
+
+  /* ── scenario dial ── */
+  html:not(.is-phone-web) .fighter-detail .sd-chip { border-radius: 0; padding: 5px 15px; clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%); transition: filter 140ms ease, transform 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .sd-chip:hover { filter: brightness(1.35); transform: translateY(-1px); }
+  html:not(.is-phone-web) .fighter-detail .sd-chip > b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; letter-spacing: .08em; }
+  html:not(.is-phone-web) .fighter-detail .sd-chip.on { box-shadow: inset 0 0 14px -4px rgba(248,198,74,.9); filter: drop-shadow(0 0 6px rgba(248,198,74,.5)); }
+  html:not(.is-phone-web) .fighter-detail .sd-story { border-radius: 0; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); background-color: rgba(6,10,22,.55); }
+  html:not(.is-phone-web) .fighter-detail .sd-rounds { border-radius: 0; clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); }
+  html:not(.is-phone-web) .fighter-detail .sd-rounds .sd-rc { border-radius: 0; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+  html:not(.is-phone-web) .fighter-detail .sd-rounds .sd-rc > b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; font-size: 11.5px; }
+  html:not(.is-phone-web) .fighter-detail .sd-rounds :is(.sd-rh, .sd-rn) { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; letter-spacing: .1em; }
+  html:not(.is-phone-web) .fighter-detail .sd-theater { border-radius: 0; clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px); box-shadow: inset 0 0 0 1px rgba(248,198,74,.22), inset 0 0 40px -18px rgba(248,198,74,.5); }
+  html:not(.is-phone-web) .fighter-detail .sd-theater .th-play { border-radius: 0; padding: 4px 14px; font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; letter-spacing: .12em; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); box-shadow: inset 0 0 12px -3px rgba(248,198,74,.9); transition: filter 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .sd-theater .th-play:hover { filter: brightness(1.4) drop-shadow(0 0 8px rgba(248,198,74,.7)); }
+  html:not(.is-phone-web) .fighter-detail .sd-theater .th-track { transform: skewX(-22deg); }
+  html:not(.is-phone-web) .fighter-detail .sd-theater .th-v { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; }
+  html:not(.is-phone-web) .fighter-detail .sd-bets { border-radius: 0; clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px); box-shadow: inset 0 0 0 1px rgba(var(--hue), .22); }
+  html:not(.is-phone-web) .fighter-detail .sd-bets .sd-bleg { border-radius: 0 5px 0 5px; }
+  html:not(.is-phone-web) .fighter-detail .sd-row .sd-bar { border-radius: 0; transform: skewX(-22deg); }
+
+  /* ── fantasy line predictor, decision history, report card, what if ── */
+  html:not(.is-phone-web) .fighter-detail .fpx-card { border-radius: 0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); box-shadow: inset 0 0 0 1px rgba(var(--hue), .24), inset 0 0 44px -20px rgba(var(--hue), .55); }
+  html:not(.is-phone-web) .fighter-detail .fpx-card .fpx-fair > strong { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 800; font-size: 30px; letter-spacing: .01em; text-shadow: 0 0 20px rgba(248,198,74,.55); }
+  html:not(.is-phone-web) .fighter-detail .fpx-card .fpx-split > span { border-radius: 0; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); box-shadow: inset 0 0 0 1px rgba(140,180,255,.14); }
+  html:not(.is-phone-web) .fighter-detail .fpx-card .fpx-split > span > b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; }
+  html:not(.is-phone-web) .fighter-detail .fpx-like { border-radius: 0; clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px); transition: filter 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .fpx-like:hover { filter: brightness(1.3); }
+  html:not(.is-phone-web) .fighter-detail .fpx-like > b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; letter-spacing: .04em; }
+  html:not(.is-phone-web) .fighter-detail .fpx-end > i { border-radius: 0 4px 0 4px; }
+  html:not(.is-phone-web) .fighter-detail .fpx-row.top { box-shadow: inset 2px 0 0 rgb(var(--hue)), inset 40px 0 40px -34px rgba(var(--hue), .5); }
+  html:not(.is-phone-web) .fighter-detail :is(.fpx-dh, .fpx-rc, .fpx-build, .fpx-table) { border-radius: 0; clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px); background-color: rgba(6,10,22,.55); box-shadow: inset 0 0 0 1px rgba(var(--hue), .2); }
+  html:not(.is-phone-web) .fighter-detail .fpx-dh-h > b, html:not(.is-phone-web) .fighter-detail .fpx-rc > summary > b { color: rgb(var(--hue)); text-shadow: 0 0 12px rgba(var(--hue), .5); }
+  html:not(.is-phone-web) .fighter-detail .fpx-dh .fpx-dh-c { border-radius: 0 6px 0 6px; padding: 2px 8px; box-shadow: inset 0 0 0 1px rgba(140,180,255,.16); transition: box-shadow 140ms ease, background-color 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .fpx-dh .fpx-dh-c:hover { background-color: rgba(var(--hue), .09); box-shadow: inset 0 0 0 1px rgba(var(--hue), .55); }
+  html:not(.is-phone-web) .fighter-detail .fpx-dh .fpx-dh-c > b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; font-size: 9px; }
+  html:not(.is-phone-web) .fighter-detail .fpx-dh .fpx-dh-row + .fpx-dh-row { box-shadow: inset 0 1px 0 rgba(var(--hue), .16); }
+  html:not(.is-phone-web) .fighter-detail .fpx-rc > summary { cursor: pointer; transition: background-color 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .fpx-rc > summary:hover { background-color: rgba(var(--hue), .08); }
+  html:not(.is-phone-web) .fighter-detail .fpx-rc[open] > summary { box-shadow: inset 0 -1px 0 rgba(var(--hue), .28); }
+  html:not(.is-phone-web) .fighter-detail .fpx-build :is(select, input[type="number"]) { border-radius: 0 6px 0 6px; border-color: rgba(var(--hue), .38); transition: box-shadow 140ms ease, border-color 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .fpx-build :is(select, input[type="number"]):focus { outline: 0; border-color: rgb(var(--hue)); box-shadow: 0 0 0 2px rgba(var(--hue), .22), 0 0 14px -2px rgba(var(--hue), .8); }
+  html:not(.is-phone-web) .fighter-detail .fpx-build .fpx-bl { color: rgb(var(--hue)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(.is-phone-web) .fighter-detail .pe-head > b::after, html:not(.is-phone-web) .fighter-detail .pe-head::after { animation: none; }
+  html:not(.is-phone-web) .fighter-detail .pe-foot { transition: none; }
+}
 </style>
 </head>
 <body>

@@ -53843,14 +53843,18 @@ if (savedPrefs?.theme) {
   document.addEventListener('pointermove', (e) => {
     if (raf) return;
     const t = e.target as Element | null;
-    const row = t && typeof t.closest === 'function' ? (t.closest('.fight-pair > .fighter-row') as HTMLElement | null) : null;
-    if (!row) return;
+    if (!t || typeof t.closest !== 'function') return;
+    // the card itself, and (742) the console panel under the pointer in an open fight
+    const hit = [t.closest('.fight-pair > .fighter-row'), t.closest('.fighter-detail .pe-panel, .fighter-detail .lean-panel, .fighter-detail .fvl-panel')].filter(Boolean) as HTMLElement[];
+    if (!hit.length) return;
     const x = e.clientX, y = e.clientY;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      const r = row.getBoundingClientRect();
-      row.style.setProperty('--mx', `${Math.round(x - r.left)}px`);
-      row.style.setProperty('--my', `${Math.round(y - r.top)}px`);
+      for (const el of hit) {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', `${Math.round(x - r.left)}px`);
+        el.style.setProperty('--my', `${Math.round(y - r.top + el.scrollTop)}px`);
+      }
     });
   }, { passive: true });
 })();
