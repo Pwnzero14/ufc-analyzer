@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '749', date: '2026-11-11', title: 'Rule Scoreboard and Challengers, rebuilt as holo consoles',
-    text: 'The Archive\'s Rule Scoreboard and Challengers cards now use the holo look from the fight cards. Each card is a cut-corner console lit in its own status colour (blue on track, gold behind, red failing, grey early), with that colour in its outline, corner cuts and aurora. The hit-rate ring sits inside a lit hexagon whose light runs round it on the laptop. Titles and numbers use the fight-card display face, the meter is slanted with a lit head, and the rows, day chips and verdict are cut-corner plates. The all-navy look is gone: cards are violet-to-navy glass warmed with gold and amber, EARLY rules glow violet, and each readout row has its own accent (gold for what it promised, violet for all leans, blue for the last 10 cards). Every row and number is where it was.',
+    text: 'The Archive\'s Rule Scoreboard and Challengers cards now use the holo look from the fight cards. Each card is a cut-corner console lit in its own status colour (blue on track, gold behind, red failing, grey early), with that colour in its outline, corner cuts and aurora. The hit-rate ring sits inside a lit hexagon whose light runs round it on the laptop. Titles and numbers use the fight-card display face, the meter is slanted with a lit head, and the rows, day chips and verdict are cut-corner plates. Every row, number and colour is where it was.',
     where: 'Archive › Rule Scoreboard · Challengers',
   },
   {

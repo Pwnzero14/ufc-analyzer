@@ -56083,39 +56083,6 @@ html.is-phone-web :is(.rsb-k, .rsb-v b) { font-family: 'JetBrains Mono', ui-mono
     linear-gradient(90deg, rgba(248, 198, 74, .14), rgba(86, 195, 255, .06) 45%, rgba(10, 14, 28, .6)) !important;
   box-shadow: inset 0 0 0 1px rgba(248, 198, 74, .25) !important;
 }
-/* 749 palette: break the all-navy look. Warm violet-to-navy glass, early = violet,
-   each readout row its own accent (gold / violet / chrome blue), warm intro. */
-.rsb-card.st-early { --st: #a882ff; --st-rgb: 168, 130, 255; }
-.rsb-card.st-wait  { --st: #8fa3c8; --st-rgb: 143, 163, 200; }
-.rsb-card {
-  background:
-    linear-gradient(135deg, transparent 12px, rgba(var(--st-rgb), .95) 12px, rgba(var(--st-rgb), .95) 14px, transparent 14px) top left / 44px 44px no-repeat,
-    linear-gradient(315deg, transparent 12px, rgba(248, 198, 74, .8) 12px, rgba(248, 198, 74, .8) 14px, transparent 14px) bottom right / 44px 44px no-repeat,
-    repeating-linear-gradient(135deg, rgba(248, 198, 74, .7) 0 1.5px, transparent 1.5px 6px) top 6px right 26px / 84px 5px no-repeat,
-    radial-gradient(560px 260px at 0% 0%, rgba(var(--st-rgb), .34), transparent 64%),
-    radial-gradient(520px 260px at 100% 100%, rgba(248, 150, 60, .16), transparent 64%),
-    radial-gradient(420px 200px at 100% 0%, rgba(190, 90, 200, .14), transparent 62%),
-    linear-gradient(135deg, #2a2150 0%, #161a3a 45%, #1c1630 75%, #2b1d22 100%) !important;
-  box-shadow: inset 0 0 0 1px rgba(var(--st-rgb), .4), inset 0 0 60px -26px rgba(var(--st-rgb), .9) !important;
-}
-.rsb-card::before { background: linear-gradient(90deg, rgb(var(--st-rgb)), #f8c64a 60%, #ff8a3d) !important; box-shadow: 0 0 14px rgba(248, 198, 74, .7) !important; }
-.rsb-what { color: #c9c3e6 !important; }
-.rsb-big em { color: #e2dcff !important; }
-/* rows: gold, violet, chrome blue */
-.rsb-row { --rw: 248, 198, 74; background: linear-gradient(90deg, rgba(var(--rw), .24), rgba(var(--rw), .06) 55%, rgba(255, 255, 255, .03)) !important; box-shadow: inset 0 0 0 1px rgba(var(--rw), .28) !important; }
-.rsb-row:nth-child(2) { --rw: 168, 130, 255; }
-.rsb-row:nth-child(3) { --rw: 86, 195, 255; }
-.rsb-row::before { background: linear-gradient(90deg, rgba(var(--rw), .9), transparent 60%) !important; }
-.rsb-row .rsb-k::before, .rsb-row:first-child .rsb-k::before { background: rgb(var(--rw)) !important; box-shadow: 0 0 8px rgba(var(--rw), 1) !important; }
-.rsb-row .rsb-v b { color: #fff !important; text-shadow: 0 0 10px rgba(var(--rw), .9) !important; }
-.rsb-row .rsb-v b.is-gold { color: #ffe08a !important; }
-.rsb-note { color: #b9b2d8 !important; }
-/* meter: gold into the status colour */
-.rsb-track { background: linear-gradient(90deg, rgba(248, 198, 74, .14), rgba(var(--st-rgb), .14)) !important; }
-.rsb-track i { background: linear-gradient(90deg, #f8c64a, rgb(var(--st-rgb)) 80%, #fff) !important; box-shadow: 0 0 16px rgba(var(--st-rgb), 1) !important; }
-/* verdict and intro: warm */
-.rsb-verdict { background: linear-gradient(90deg, rgba(var(--st-rgb), .38), rgba(248, 150, 60, .12) 80%) !important; }
-.rsb-intro { background: linear-gradient(90deg, #f8c64a, rgba(248, 198, 74, 0) 55%) 12px 0 / 100% 2px no-repeat, linear-gradient(90deg, rgba(248, 198, 74, .22), rgba(168, 130, 255, .14) 50%, rgba(255, 138, 61, .12)) !important; box-shadow: inset 0 0 0 1px rgba(248, 198, 74, .35) !important; }
 </style>
 </head>
 <body>
