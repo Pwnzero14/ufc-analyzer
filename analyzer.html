@@ -55339,6 +55339,7 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
    cut-corner consoles with a lit outline in their own colour, display numerals,
    slanted meters and a glare that follows the pointer. Display only.
    ════════════════════════════════════════════════════════════════════════════ */
+.sd-spec, .lf-meter, .fpx-range { display: none; }
 @keyframes hx-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @media (min-width: 1101px) {
   /* ── the console shell ── */
@@ -55568,12 +55569,46 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   html:not(.is-phone-web) .fighter-detail :is(.hist-trend, .panel-meta, .ct-read, .line-timeline-stat) { border-radius: 0; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
   html:not(.is-phone-web) .fighter-detail :is(.stat-trend-chip, .hs-chip, .hist-synth, .ma-subhead-tag, .lm-open-badge, .pm-book, .hm-wl) { border-radius: 0 6px 0 6px; }
 }
+/* ── 742 · fourth layer: three small gauges, and a tilt ── */
+@media (min-width: 1101px) {
+  /* scenario dial: how the fight ends, as one bar (his endings from the left, the opponent's from the right) */
+  html:not(.is-phone-web) .fighter-detail .sd-spec { display: flex; gap: 2px; height: 20px; margin: 2px 0 10px; transform: skewX(-22deg); }
+  html:not(.is-phone-web) .fighter-detail .sd-spec > i {
+    flex: 0 0 calc(var(--w) * 1% - 2px); min-width: 3px; display: grid; place-items: center; overflow: hidden; white-space: nowrap;
+    font: 700 8.5px/1 'Orbitron', 'JetBrains Mono', sans-serif; font-style: normal; letter-spacing: .04em; color: rgba(6,10,22,.92);
+    --sc: 248,198,74; background: rgb(var(--sc)); box-shadow: 0 0 10px -2px rgba(var(--sc), .8); transition: filter 140ms ease;
+  }
+  html:not(.is-phone-web) .fighter-detail .sd-spec > i.sd-b { --sc: 86,195,255; }
+  html:not(.is-phone-web) .fighter-detail .sd-spec > i.sp-sub { background: rgba(var(--sc), .68); }
+  html:not(.is-phone-web) .fighter-detail .sd-spec > i.sp-dec { background: rgba(var(--sc), .4); color: rgba(240,246,255,.95); }
+  html:not(.is-phone-web) .fighter-detail .sd-spec > i:hover { filter: brightness(1.3); }
+
+  /* lean cards: the factors as pips, for (lit) and against (red) */
+  html:not(.is-phone-web) .fighter-detail .lean-factors > .lf-meter { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding-left: 8px; }
+  html:not(.is-phone-web) .fighter-detail .lf-meter > i { width: 9px; height: 9px; transform: skewX(-22deg); background: rgba(150,170,205,.22); }
+  html:not(.is-phone-web) .fighter-detail .lf-meter > i.sup { background: #00e87a; box-shadow: 0 0 7px rgba(0,232,122,.85); }
+  html:not(.is-phone-web) .fighter-detail .lf-meter > i.opp { background: #ff5b78; box-shadow: 0 0 7px rgba(255,91,120,.7); }
+  html:not(.is-phone-web) .fighter-detail .lf-meter > b { margin-left: 4px; font: 700 9px/1 'Orbitron', 'JetBrains Mono', sans-serif; letter-spacing: .06em; color: rgba(214,226,246,.85); }
+
+  /* predictor: his loss, his line and his win along the range to his ceiling */
+  html:not(.is-phone-web) .fighter-detail .fpx-card .fpx-range { display: block; position: relative; height: 6px; margin: 9px 2px 11px; background: repeating-linear-gradient(90deg, rgba(160,190,255,.24) 0 2px, transparent 2px 5px); }
+  html:not(.is-phone-web) .fighter-detail .fpx-range::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--l) * 1%); width: calc((var(--w) - var(--l)) * 1%); background: linear-gradient(90deg, rgba(86,195,255,.75), rgba(0,232,122,.8)); filter: drop-shadow(0 0 5px rgba(120,220,200,.6)); }
+  html:not(.is-phone-web) .fighter-detail .fpx-range > i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; }
+  html:not(.is-phone-web) .fighter-detail .fpx-range > .rl { left: calc(var(--l) * 1%); background: #56c3ff; box-shadow: 0 0 7px #56c3ff; }
+  html:not(.is-phone-web) .fighter-detail .fpx-range > .rw { left: calc(var(--w) * 1%); background: #00e87a; box-shadow: 0 0 7px #00e87a; }
+  html:not(.is-phone-web) .fighter-detail .fpx-range > .rf { left: calc(var(--f) * 1%); top: -5px; bottom: -5px; width: 3px; background: #fff; box-shadow: 0 0 10px 1px #ffd66b; }
+
+  /* lean cards and predictor cards lean toward the pointer (--tx/--ty come from the page script) */
+  html:not(.is-phone-web) .fighter-detail :is(.lean-panel, .fpx-card) { transition: transform 200ms ease; transform-origin: 50% 50%; }
+  html:not(.is-phone-web) .fighter-detail :is(.lean-panel, .fpx-card):hover { transform: perspective(1100px) rotateX(calc(var(--ty, 0) * -1.3deg)) rotateY(calc(var(--tx, 0) * 1.3deg)); }
+}
 @media (prefers-reduced-motion: reduce) {
   html:not(.is-phone-web) .fighter-detail .pe-head > b::after, html:not(.is-phone-web) .fighter-detail .pe-head::after { animation: none; }
   html:not(.is-phone-web) .fighter-detail .pe-foot { transition: none; }
   html:not(.is-phone-web) .fighter-detail .lean-panel::before, html:not(.is-phone-web) .fighter-detail .lean-verdict::after, html:not(.is-phone-web) .fighter-detail .sd-theater::after { display: none; }
   html:not(.is-phone-web) .fighter-detail .pe-row:is(.over, .under) { animation: none; }
   html:not(.is-phone-web) .fighter-detail.hx-boot .detail-grid > *, html:not(.is-phone-web) .fighter-detail.hx-boot .detail-leans-section > * { animation: none; }
+  html:not(.is-phone-web) .fighter-detail :is(.lean-panel, .fpx-card):hover { transform: none; }
 }
 </style>
 </head>

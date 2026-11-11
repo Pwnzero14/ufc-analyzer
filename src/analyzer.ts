@@ -9564,6 +9564,13 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
     }
     return `<div class="pe-panel sd-panel" data-scf="${ctEsc(fk)}" data-scw="${w}">
       <div class="pe-head"><b>🎬 SCENARIO DIAL</b><em>pick how it ends</em><span class="pe-src" title="Same joint simulation the 🎲 engine and Parlay Lab use: one length, one winner, one method and tied paces per fight, ${SD_N.toLocaleString()} fights. How it ends comes from ${S.src}, the same table as the fantasy predictor.">${SD_N.toLocaleString()} simulated fights · ~${S.minutes.toFixed(1)} min expected · endings: ${S.src}</span></div>
+      ${(() => { /* 742: how the fight ends, as one bar (laptop) */
+        const ks: ScenarioKey[] = ['a-ko', 'a-sub', 'a-dec', 'b-dec', 'b-sub', 'b-ko'];
+        const segs = ks.map(k => ({ k, p: S.sc.get(k)?.p ?? 0 })).filter(x => x.p > 0.004);
+        const tot = segs.reduce((t, x) => t + x.p, 0);
+        if (segs.length < 2 || !(tot > 0)) return '';
+        return `<div class="sd-spec" aria-hidden="true">${segs.map(x => { const w = Math.round((x.p / tot) * 1000) / 10; const how = x.k.slice(2).toUpperCase(); return `<i class="${x.k.startsWith('a-') ? 'sd-a' : 'sd-b'} sp-${x.k.slice(2)}" style="--w:${w}" title="${label[x.k]}: ${pct(x.p)}">${w >= 22 ? `${label[x.k]} ${pct(x.p)}` : w >= 9 ? `${how} ${pct(x.p)}` : ''}</i>`; }).join('')}</div>`;
+      })()}
       <div class="sd-chips" role="group" aria-label="Fight script">${chips}</div>
       ${story}
       ${roundsHtml}
@@ -9607,6 +9614,12 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
     return `<div class="fpx-card">
       <div class="fpx-card-h"><b>${label}</b><span>${pl === 'pp' ? 'SS 0.5 · no CTRL · sub att 4 · win 50/40/30/20/10' : 'SS 0.4 · non-sig 0.2 · CTRL · win 90/70/45/40/30'}</span></div>
       <div class="fpx-fair" title="The middle of 4,000 simulated fights at the paces his prop lines imply${sim ? ` (middle 80%: ${f1(sim.p10)}–${f1(sim.p90)})` : ''}"><em>LINE FROM HIS PROPS</em><strong>${f1(fair)}</strong>${books || '<i class="fpx-none">no FP line posted</i>'}</div>
+      ${(() => { /* 742: loss, line and win along his range (laptop) */
+        const top = Number(s.ceiling);
+        if (!(top > 0)) return '';
+        const at = (v: number): number => Math.max(0, Math.min(100, Math.round((Number(v) / top) * 1000) / 10));
+        return `<div class="fpx-range" style="--l:${at(s.loss)};--f:${at(fair)};--w:${at(s.win)}" aria-hidden="true"><i class="rl"></i><i class="rw"></i><i class="rf"></i></div>`;
+      })()}
       <div class="fpx-split">
         <span class="fpx-w" title="Average fantasy score over every way he wins, weighted by how likely each one is${ps ? `. ${pct(1 - ps.pOverWin)} of his simulated wins still score under ${post[0].book} ${ps.line}: slow decisions and quiet finishes` : ''}"><em>IN A WIN</em><b>${f1(s.win)}</b>${ps ? `<i class="fpx-odd">${pct(1 - ps.pOverWin)} of wins under</i>` : ''}</span>
         <span class="fpx-l" title="Average fantasy score over every way he loses${ps ? `. ${pct(ps.pOverLoss)} of his simulated losses still score over ${post[0].book} ${ps.line}: busy decision losses` : ''}"><em>IN A LOSS</em><b>${f1(s.loss)}</b>${ps ? `<i class="fpx-odd">${pct(ps.pOverLoss)} of losses over</i>` : ''}</span>
@@ -13839,7 +13852,11 @@ function buildLeanFactorBlock(reasons: LeanReason[] | undefined, leanDir: string
   // single line behind a disclosure that costs a click to read.
   if (factors.length < 2) return `<div class="lean-reason">${proseRows}</div>`;
   const chips = factors.map(r => factorChipHtml(r, leanDir, chipClass)).join('');
-  return `<div class="lean-factors">${chips}</div>
+  // 742: the same factors as a row of pips, for and against (laptop, leans with a side)
+  const pols = leanDir === 'over' || leanDir === 'under' ? factors.map(r => factorPolarity(r.icon, leanDir)) : [];
+  const nSup = pols.filter(x => x === 'sup').length;
+  const meter = pols.length ? `<span class="lf-meter" title="${nSup} of ${pols.length} factors support this lean" aria-hidden="true">${pols.slice().sort((x, y) => (x === 'sup' ? 0 : x === 'neu' ? 1 : 2) - (y === 'sup' ? 0 : y === 'neu' ? 1 : 2)).map(x => `<i class="${x}"></i>`).join('')}<b>${nSup}/${pols.length}</b></span>` : '';
+  return `<div class="lean-factors">${chips}${meter}</div>
     <details class="lean-prose"><summary>Full rationale · ${all.length} point${all.length === 1 ? '' : 's'}</summary><div class="lean-reason">${proseRows}</div></details>`;
 }
 
@@ -53850,7 +53867,8 @@ if (savedPrefs?.theme) {
     if (!t || typeof t.closest !== 'function') return;
     // the card itself, and (742) the console panel under the pointer in an open fight
     const hit = [t.closest('.fight-pair > .fighter-row'), t.closest('.fighter-detail .pe-panel, .fighter-detail .lean-panel, .fighter-detail .fvl-panel')].filter(Boolean) as HTMLElement[];
-    if (!hit.length) return;
+    const tilt = t.closest('.fighter-detail .lean-panel, .fighter-detail .fpx-card') as HTMLElement | null;
+    if (!hit.length && !tilt) return;
     const x = e.clientX, y = e.clientY;
     raf = requestAnimationFrame(() => {
       raf = 0;
@@ -53858,6 +53876,13 @@ if (savedPrefs?.theme) {
         const r = el.getBoundingClientRect();
         el.style.setProperty('--mx', `${Math.round(x - r.left)}px`);
         el.style.setProperty('--my', `${Math.round(y - r.top + el.scrollTop)}px`);
+      }
+      if (tilt) {
+        const r = tilt.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          tilt.style.setProperty('--tx', String(Math.round(((x - r.left) / r.width - 0.5) * 200) / 100));
+          tilt.style.setProperty('--ty', String(Math.round(((y - r.top) / r.height - 0.5) * 200) / 100));
+        }
       }
     });
   }, { passive: true });
