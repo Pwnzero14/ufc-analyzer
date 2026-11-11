@@ -56274,6 +56274,47 @@ html body :is(.best-pick-conf, .plc-bar) { transform: skewX(-22deg); border-radi
 
 /* the smallest labels in these two views come up to a readable size */
 html body :is(.bpc-chip, .bpc-btn, .parlay-leg-vs, .parlay-leg-plat, .parlay-leg-ev, .plc-win, .parlay-leg-stat) { font-size: 9.5px !important; }
+
+/* ── 746 · second layer: the rest of Best Picks, My Bets, and the phone ──
+   (:not(#_) adds weight without naming anything, so these shapes also win on the phone, whose
+   own rules round every panel with !important.) */
+html:not(#_):not(#__) body :is(.best-picks-section, .parlay-pool, .parlay-builder, .parlay-suggest-card, .synergy-pair-card, .parlay-lab-header, .bp-ss-stacks, .apl, .dg, .vsb-chart, .vsb-regret, .vsb-table) {
+  border-radius: 0 !important;
+  clip-path: polygon(var(--cut, 14px) 0, 100% 0, 100% calc(100% - var(--cut, 14px)), calc(100% - var(--cut, 14px)) 100%, 0 100%, 0 var(--cut, 14px));
+}
+html:not(#_):not(#__) body :is(.best-pick-row, .parlay-leg-row, .ssk-fight, .apl-tile, .bc-row, .plp-parlay, .plg-event, .lk-rec, .bra-card) {
+  border-radius: 0 !important;
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+}
+html:not(#_):not(#__) body .bp-avatar { border-radius: 0 !important; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+
+/* panels new to this layer take a colour and the lit corner */
+html body :is(.bp-ss-stacks, .apl, .dg, .vsb-chart, .vsb-regret, .vsb-table) {
+  --hx: 248,198,74; border-color: rgba(var(--hx), .22) !important;
+  background-image:
+    linear-gradient(135deg, transparent 9.4px, rgba(var(--hx), .85) 9.4px, rgba(var(--hx), .85) 11px, transparent 11px),
+    linear-gradient(315deg, transparent 9.4px, rgba(var(--hx), .45) 9.4px, rgba(var(--hx), .45) 11px, transparent 11px),
+    linear-gradient(90deg, rgba(var(--hx), .9), rgba(var(--hx), 0) 60%),
+    radial-gradient(520px 200px at 0% 0%, rgba(var(--hx), .08), transparent 62%) !important;
+  background-size: 40px 40px, 40px 40px, 100% 2px, 100% 100% !important;
+  background-position: top left, bottom right, 14px 0, 0 0 !important;
+  background-repeat: no-repeat !important;
+}
+html body .bp-ss-stacks.bp-fp-targets, html body .dg, html body .vsb-chart { --hx: 86,195,255; }
+html body .bp-ss-stacks.bp-cfp, html body .vsb-table { --hx: 168,130,255; }
+html body .apl { --hx: 44,212,208; }
+
+/* rows and tiles: a rail in their own state's colour */
+html body :is(.ssk-fight, .apl-tile, .bc-row, .plp-parlay) { --rail: 120,150,205; box-shadow: inset 3px 0 0 rgb(var(--rail)), inset 46px 0 40px -40px rgba(var(--rail), .3) !important; transition: background-color 140ms ease; }
+html body :is(.ssk-fight.strong, .apl-tile.pos, .bc-row.bc-green, .plp-parlay.won, .plp-parlay.is-won) { --rail: 0,232,122; }
+html body :is(.apl-tile.mid, .bc-row.bc-amber) { --rail: 248,198,74; }
+html body :is(.ssk-fight.bet-against, .apl-tile.neg, .bc-row.bc-red, .plp-parlay.lost, .plp-parlay.is-lost) { --rail: 255,91,120; }
+html body :is(.bc-row, .plp-parlay, .ssk-fight):hover { background-color: rgba(var(--rail), .06) !important; }
+
+/* numbers and tags */
+html body .apl-tile :is(b, strong, .apl-num), html body .lk-rec b { font-family: 'Orbitron', 'Space Grotesk', sans-serif !important; font-weight: 700; }
+html body :is(.sr-strip, .bp-controls, .bra-strip, .data-subnav, .a464-bar, .plg-breakdown, .plm-strip, .plp-exposure, .ssk-leg) { border-radius: 0 8px 0 8px !important; }
+html body :is(.data-subnav button, .dsn-chip, .bp-controls button, .sr-strip > span, .sr-strip > b) { border-radius: 0 6px 0 6px !important; }
 </style>
 </head>
 <body>
