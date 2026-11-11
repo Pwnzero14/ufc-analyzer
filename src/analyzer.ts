@@ -9664,7 +9664,7 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
     return `<span class="fpx-need${n.gap > 0 ? ' ok' : !n.reach ? ' no' : ''}" title="${e && e.n ? `${pct(e.pOver)} of simulated fights that end this way clear the line (middle 80%: ${f1(e.p10)}–${f1(e.p90)} FP). ` : ''}What this ending needs on average to clear the posted line, at its other stats: ${tip}. SS is his total; TD is extra takedowns at the SS shown.">${txt}</span>`;
   };
   const row = (s: FpxScenario): string => `<div class="fpx-row ${s.won ? 'w' : 'l'}${s === top ? ' top' : ''}" data-fpx-load="${s.key}" title="Load this ending into WHAT IF. Ends around minute ${f1(s.t)}.">
-      <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p">${pct(s.p)}</span>
+      <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p" style="--p:${Math.max(0, Math.min(100, Math.round((Number(s.p) || 0) * 100)))}">${pct(s.p)}</span>
       <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
       ${fpCell(s.fp.ud, udLine, udPost[0], s.key)}${fpCell(s.fp.pp, ppLine, ppPost[0], s.key)}${needCell(s)}</div>`;
   const tR = Array.from({ length: res.rounds }, (_, k) => res.scenarios.find(s => s.won && s.method === 'KO/TKO' && s.round === k + 1)?.t ?? k * 5 + 2.5);

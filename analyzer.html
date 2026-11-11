@@ -55349,6 +55349,7 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
     background:
       linear-gradient(135deg, transparent 10.8px, rgba(var(--hue), .85) 10.8px, rgba(var(--hue), .85) 12.4px, transparent 12.4px) top left / 40px 40px no-repeat,
       linear-gradient(315deg, transparent 10.8px, rgba(var(--hue), .5) 10.8px, rgba(var(--hue), .5) 12.4px, transparent 12.4px) bottom right / 40px 40px no-repeat,
+      repeating-linear-gradient(135deg, rgba(var(--hue), .5) 0 1.5px, transparent 1.5px 6px) top 4px right 22px / 72px 4px no-repeat,
       linear-gradient(90deg, rgba(var(--hue), .95), rgba(var(--hue), 0) 62%) 16px 0 / 100% 2px no-repeat,
       radial-gradient(460px 190px at 0% 0%, rgba(var(--hue), .15), transparent 62%),
       repeating-linear-gradient(0deg, rgba(160,200,255,.026) 0 1px, transparent 1px 4px),
@@ -55369,6 +55370,7 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
       linear-gradient(90deg, rgb(var(--hue)), rgba(var(--hue), .35)) 16px 0 / calc(var(--lp-conf, 0) * 1% - 16px) 2px no-repeat,
       linear-gradient(135deg, transparent 10.8px, rgba(var(--hue), .85) 10.8px, rgba(var(--hue), .85) 12.4px, transparent 12.4px) top left / 40px 40px no-repeat,
       linear-gradient(315deg, transparent 10.8px, rgba(var(--hue), .5) 10.8px, rgba(var(--hue), .5) 12.4px, transparent 12.4px) bottom right / 40px 40px no-repeat,
+      repeating-linear-gradient(135deg, rgba(var(--hue), .5) 0 1.5px, transparent 1.5px 6px) top 4px right 22px / 72px 4px no-repeat,
       radial-gradient(460px 190px at 0% 0%, rgba(var(--hue), .16), transparent 62%),
       repeating-linear-gradient(0deg, rgba(160,200,255,.026) 0 1px, transparent 1px 4px),
       linear-gradient(135deg, rgba(20,29,54,.97), rgba(7,10,22,.98) 60%, rgba(11,17,35,.98)) !important;
@@ -55470,9 +55472,67 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   html:not(.is-phone-web) .fighter-detail .fpx-build :is(select, input[type="number"]):focus { outline: 0; border-color: rgb(var(--hue)); box-shadow: 0 0 0 2px rgba(var(--hue), .22), 0 0 14px -2px rgba(var(--hue), .8); }
   html:not(.is-phone-web) .fighter-detail .fpx-build .fpx-bl { color: rgb(var(--hue)); }
 }
+/* ── 742 · second layer ── */
+@keyframes hx-sheen { 0%, 55% { transform: translateX(-120%) skewX(-22deg); } 100% { transform: translateX(520%) skewX(-22deg); } }
+@keyframes hx-edge { 0%, 100% { box-shadow: inset 3px 0 0 rgb(var(--edge)), inset 60px 0 50px -46px rgba(var(--edge), .55); } 50% { box-shadow: inset 3px 0 0 rgb(var(--edge)), inset 60px 0 50px -52px rgba(var(--edge), .2); } }
+@media (min-width: 1101px) {
+  /* lean cards with a side: a slow scan line, and a sheen across the verdict */
+  html:not(.is-phone-web) .fighter-detail .lean-panel:is(.lp-over, .lp-under)::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: 2; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent, rgba(var(--hue), .6) 30%, rgba(255,255,255,.5) 50%, rgba(var(--hue), .6) 70%, transparent);
+    box-shadow: 0 0 10px rgba(var(--hue), .6); animation: fc-scan 8s linear infinite;
+  }
+  html:not(.is-phone-web) .fighter-detail .lean-panel.lp-under::before { animation-delay: -4s; }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .lean-verdict:is(.over, .under)::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 22%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.13), transparent); animation: hx-sheen 6s ease-in-out infinite;
+  }
+  html:not(.is-phone-web) .fighter-detail .lean-panel .lean-verdict .lp-vhead { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; font-size: 11.5px; letter-spacing: .07em; }
+
+  /* engine: rows with a read pulse along their edge; the chance leads in display numerals */
+  html:not(.is-phone-web) .fighter-detail .pe-row.over { --edge: 0,232,122; }
+  html:not(.is-phone-web) .fighter-detail .pe-row.under { --edge: 255,91,120; }
+  html:not(.is-phone-web) .fighter-detail .pe-row:is(.over, .under) { animation: hx-edge 2.8s ease-in-out infinite; }
+  html:not(.is-phone-web) .fighter-detail .pe-row .pe-mean { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-weight: 700; font-size: 10.5px; }
+
+  /* fight theater as a screen */
+  html:not(.is-phone-web) .fighter-detail .sd-theater::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22px; pointer-events: none; opacity: 0;
+    background: linear-gradient(180deg, transparent, rgba(248,198,74,.09)); border-bottom: 1px solid rgba(248,198,74,.35);
+    animation: fc-scan 5.5s linear infinite;
+  }
+  html:not(.is-phone-web) .fighter-detail .sd-theater .th-line { box-shadow: 0 0 8px 1px rgba(255,255,255,.75); }
+  html:not(.is-phone-web) .fighter-detail .sd-theater .th-row { transition: background-color 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .sd-theater .th-row:hover { background-color: rgba(248,198,74,.06); }
+  html:not(.is-phone-web) .fighter-detail .sd-rounds .sd-rc { transition: filter 140ms ease, transform 140ms ease; }
+  html:not(.is-phone-web) .fighter-detail .sd-rounds .sd-rc:hover { filter: brightness(1.4); transform: translateY(-1px); }
+
+  /* predictor: each ending's chance drawn as a bar under the number */
+  html:not(.is-phone-web) .fighter-detail .fpx-row .fpx-p[style] { background: linear-gradient(90deg, rgb(var(--hue)), rgba(var(--hue), .25)) right bottom / min(100%, calc(var(--p) * 5%)) 2px no-repeat; padding-bottom: 3px; }
+  html:not(.is-phone-web) .fighter-detail .fpx-row.l .fpx-p[style] { background-image: linear-gradient(90deg, #56c3ff, rgba(86,195,255,.25)); }
+
+  /* the rest of the open fight follows: every panel loses its round corners */
+  html:not(.is-phone-web) .fighter-detail .detail-grid > :is(.stat-pair, .ct-wrap, .panel-pair, .detail-panel:not(.lean-panel)) {
+    border-radius: 0 !important;
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  }
+
+  /* centre column of an open fight: matchup, common opponents and trends as modules */
+  html:not(.is-phone-web) .fight-pair:has(.fighter-row.expanded) > .fight-spine .fight-spine-filled > .spine-section {
+    padding: 9px 8px 10px; border: 0; background: rgba(8,12,26,.9); box-shadow: inset 0 0 0 1px rgba(140,180,255,.16), inset 0 2px 0 -1px rgba(86,195,255,.5);
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  }
+  /* the fight's tab bar: angled plates */
+  html:not(.is-phone-web) .fight-pair > .fight-hub .fhub-tabs > button { border-radius: 0; padding-left: 13px; padding-right: 13px; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: filter 140ms ease; }
+  html:not(.is-phone-web) .fight-pair > .fight-hub .fhub-tabs > button:hover { filter: brightness(1.4); }
+  html:not(.is-phone-web) .fight-pair > .fight-hub .fhub-tabs > button.on { box-shadow: inset 0 0 14px -4px rgba(248,198,74,.9); }
+  html:not(.is-phone-web) .fight-pair > .fight-hub .fhub-names > b { font-family: 'Orbitron', 'Space Grotesk', sans-serif; font-weight: 700; letter-spacing: .06em; }
+}
 @media (prefers-reduced-motion: reduce) {
   html:not(.is-phone-web) .fighter-detail .pe-head > b::after, html:not(.is-phone-web) .fighter-detail .pe-head::after { animation: none; }
   html:not(.is-phone-web) .fighter-detail .pe-foot { transition: none; }
+  html:not(.is-phone-web) .fighter-detail .lean-panel::before, html:not(.is-phone-web) .fighter-detail .lean-verdict::after, html:not(.is-phone-web) .fighter-detail .sd-theater::after { display: none; }
+  html:not(.is-phone-web) .fighter-detail .pe-row:is(.over, .under) { animation: none; }
 }
 </style>
 </head>
