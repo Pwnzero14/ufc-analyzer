@@ -55534,17 +55534,17 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
 @keyframes hx-boot { 0% { opacity: 0; transform: translateY(16px) scaleY(.96); filter: brightness(2.4) saturate(1.5); } 60% { opacity: 1; filter: brightness(1.5); } 100% { opacity: 1; transform: none; filter: none; } }
 @media all {
   /* power-on: when a fight is opened its consoles rise in one after another */
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-grid > *,
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-leans-section > :is(.fvl-panel, .lean-panel) { animation: hx-boot 520ms cubic-bezier(.2,.8,.2,1) both; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-grid > .detail-leans-section { animation: none; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-leans-section > :nth-child(3) { animation-delay: 60ms; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-leans-section > :nth-child(4) { animation-delay: 120ms; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-leans-section > :nth-child(5) { animation-delay: 180ms; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-leans-section > :nth-child(6) { animation-delay: 240ms; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-leans-section > :nth-child(n+7) { animation-delay: 300ms; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-grid > :nth-child(3) { animation-delay: 200ms; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-grid > :nth-child(4) { animation-delay: 280ms; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-grid > :nth-child(n+5) { animation-delay: 360ms; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-grid > *,
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-leans-section > :is(.fvl-panel, .lean-panel) { animation: hx-boot 520ms cubic-bezier(.2,.8,.2,1) both; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-grid > .detail-leans-section { animation: none; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-leans-section > :nth-child(3) { animation-delay: 60ms; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-leans-section > :nth-child(4) { animation-delay: 120ms; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-leans-section > :nth-child(5) { animation-delay: 180ms; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-leans-section > :nth-child(6) { animation-delay: 240ms; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-leans-section > :nth-child(n+7) { animation-delay: 300ms; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-grid > :nth-child(3) { animation-delay: 200ms; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-grid > :nth-child(4) { animation-delay: 280ms; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-grid > :nth-child(n+5) { animation-delay: 360ms; }
 
   /* lean cards with a side: the confidence ring becomes a dial with a cap on its arc */
   html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .lean-panel:is(.lp-over, .lp-under) .lp-ring { zoom: 1.75; }
@@ -55718,7 +55718,7 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .pe-foot { transition: none; }
   html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .lean-panel::before, html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .lean-verdict::after, html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .sd-theater::after { display: none; }
   html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .pe-row:is(.over, .under) { animation: none; }
-  html:not(.is-phone-web) .fighter-detail.hx-boot .detail-grid > *, html:not(.is-phone-web) .fighter-detail.hx-boot .detail-leans-section > * { animation: none; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-grid > *, html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail.hx-boot .detail-leans-section > * { animation: none; }
   html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail :is(.lean-panel, .fpx-card):hover { transform: none; }
   html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .stat-pair::before { animation: none !important; }
 }
@@ -55739,11 +55739,7 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
 html.is-phone-web .fighter-detail :is(.pe-panel, .fvl-panel, .lean-panel)::after { display: none; }
 html.is-phone-web .fighter-detail :is(.lean-panel, .fpx-card):hover { transform: none; }
 html.is-phone-web .fighter-detail .pe-foot { max-height: none; overflow: visible; -webkit-mask: none; mask: none; cursor: auto; }
-/* the phone keeps the look and drops the motion (battery on fight night) */
-html.is-phone-web .fighter-detail .lean-panel:is(.lp-over, .lp-under)::before, html.is-phone-web .fighter-detail .lean-verdict::after, html.is-phone-web .fighter-detail .sd-theater::after { display: none !important; }
-html.is-phone-web .fighter-detail .pe-head > b::after, html.is-phone-web .fighter-detail .pe-head::after { animation: none !important; }
-html.is-phone-web .fighter-detail .pe-row:is(.over, .under) { animation: none !important; box-shadow: inset 3px 0 0 rgb(var(--edge)), inset 60px 0 50px -46px rgba(var(--edge), .4); }
-
+/* 744: the phone has the motion too (see the block at the end) */
 /* ── fight cards ── */
 html.is-phone-web .fight-pair > .fighter-row {
   --role: 44,212,208; --aura: 86,140,255; --cut: 14px; position: relative; isolation: isolate;
@@ -55851,6 +55847,63 @@ html.is-phone-web .fight-pair > .fight-spine::before { font-family: 'Orbitron', 
 html.is-phone-web .fight-pair > .fight-spine :is(.fight-spine-rounds, .fight-spine-ft-value) { font-family: 'Orbitron', 'Space Grotesk', sans-serif !important; }
 html.is-phone-web .fight-pair > .fight-spine .fight-spine-ft { border-radius: 0 !important; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
 html.is-phone-web .fight-group-header .fight-badge { border-radius: 0 !important; font-family: 'Orbitron', sans-serif !important; font-weight: 700; letter-spacing: .2em; clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%); padding-left: 18px; padding-right: 18px; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 744 · MOTION ON THE PHONE
+   743 gave the phone the holo look and left it still. This turns the motion on:
+   the open-fight consoles animate as on the laptop (their rules already match the
+   phone; 743's off-switches are removed and the power-on now covers it), and the
+   phone's fight cards get the turning portrait ring, the pulsing VS, the scan
+   line, the dial's tick ring and the light round High-confidence cards.
+   Pointer effects (glare, tilt, hover) stay off: a touch screen has no pointer.
+   ════════════════════════════════════════════════════════════════════════════ */
+html.is-phone-web .fight-pair .fighter-avatar-wrap::before { animation: fc-spin 9s linear infinite; }
+html.is-phone-web .fight-pair .lean-dial::after { animation: fc-spin 40s linear infinite; }
+html.is-phone-web .fight-pair .fighter-main { position: relative; }
+html.is-phone-web .fight-pair .fighter-main::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: 2; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(var(--role), .55) 30%, rgba(255,255,255,.5) 50%, rgba(var(--role), .55) 70%, transparent);
+  box-shadow: 0 0 10px rgba(var(--role), .6); opacity: 0;
+  animation: fc-scan 14s linear infinite;
+}
+html.is-phone-web .fight-pair > .fighter-row.role-dog .fighter-main::after { animation-delay: -7s; }
+html.is-phone-web .fight-pair > .fighter-row.expanded .fighter-main::after { display: none; }
+html.is-phone-web .fight-pair > .fighter-row.conf-tier-high::before {
+  padding: 2px;
+  background: conic-gradient(from var(--fc-a), rgba(var(--role), .55) 0deg, rgba(var(--role), .55) 250deg, rgb(var(--aura)) 300deg, #fff 330deg, rgb(var(--aura)) 345deg, rgba(var(--role), .55) 360deg);
+  animation: fc-orbit 4.5s linear infinite;
+  filter: drop-shadow(0 0 5px rgba(var(--aura), .7));
+}
+html.is-phone-web .fight-group-header .fight-group-line {
+  height: 1px; background: linear-gradient(90deg, transparent, rgba(86,195,255,.15) 20%, rgba(255,255,255,.75) 50%, rgba(86,195,255,.15) 80%, transparent) 0 0 / 200% 100%, rgba(120,160,255,.14);
+  animation: fc-flow 5s linear infinite;
+}
+/* ── 744 · four effects from 741 and 742 that never ran ──
+   Older rules that calm the board ("chrome motion stops", "one motion moment") use !important,
+   which also beats an animation's own values. Found by recording frames; each is restated here. */
+@keyframes fc-vs { 0%, 100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.12); filter: brightness(1.5); } }
+/* 1 · VS pulses (it animated a box-shadow that an older rule pins to none) */
+html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair > .fight-spine:not(.fight-spine-empty)::before { animation: fc-vs 2.8s ease-in-out infinite !important; }
+/* 2 · the beam down the spine (laptop) */
+@media (min-width: 1101px) { html:not(.is-phone-web) .fight-pair > .fight-spine { animation: fc-beam 3.6s linear infinite !important; } }
+/* 3 · the sheen across a lean's verdict (its ::after was hidden by an older rule) */
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .detail-leans-section > .lean-panel > .lean-verdict:is(.over, .under)::after { display: block !important; }
+/* 4 · the power-on reaches the lean cards and Form vs Line */
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-row.fighter-row.expanded .fighter-detail.hx-boot .detail-leans-section > :is(.fvl-panel, .lean-panel) { animation: hx-boot 520ms cubic-bezier(.2,.8,.2,1) both !important; }
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-row.fighter-row.expanded .fighter-detail.hx-boot .detail-leans-section > :is(.fvl-panel, .lean-panel):nth-child(3) { animation-delay: 60ms !important; }
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-row.fighter-row.expanded .fighter-detail.hx-boot .detail-leans-section > :is(.fvl-panel, .lean-panel):nth-child(4) { animation-delay: 120ms !important; }
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-row.fighter-row.expanded .fighter-detail.hx-boot .detail-leans-section > :is(.fvl-panel, .lean-panel):nth-child(5) { animation-delay: 180ms !important; }
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-row.fighter-row.expanded .fighter-detail.hx-boot .detail-leans-section > :is(.fvl-panel, .lean-panel):nth-child(6) { animation-delay: 240ms !important; }
+html:is(.is-phone-web, :not(.is-phone-web)) .fighter-row.fighter-row.expanded .fighter-detail.hx-boot .detail-leans-section > :is(.fvl-panel, .lean-panel):nth-child(n+7) { animation-delay: 300ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:is(.is-phone-web, :not(.is-phone-web)) .fight-pair > .fight-spine:not(.fight-spine-empty)::before, html:not(.is-phone-web) .fight-pair > .fight-spine { animation: none !important; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-detail .detail-leans-section > .lean-panel > .lean-verdict:is(.over, .under)::after { display: none !important; }
+  html:is(.is-phone-web, :not(.is-phone-web)) .fighter-row.fighter-row.expanded .fighter-detail.hx-boot .detail-leans-section > :is(.fvl-panel, .lean-panel) { animation: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.is-phone-web .fight-pair .fighter-avatar-wrap::before, html.is-phone-web .fight-pair .lean-dial::after, html.is-phone-web .fight-pair > .fighter-row.conf-tier-high::before, html.is-phone-web .fight-group-header .fight-group-line { animation: none; }
+  html.is-phone-web .fight-pair .fighter-main::after { display: none; }
+}
 </style>
 </head>
 <body>

@@ -40437,9 +40437,11 @@ function expandRowDetailPanel(row: HTMLElement): void {
   // 742: the consoles power on once when the fight is opened (CSS does the motion). The class
   // comes off again so a later re-render of the panel doesn't replay it.
   detail.classList.add('hx-boot');
-  window.setTimeout(() => detail.classList.remove('hx-boot'), 1600);
   const fill = (): void => { if (row.classList.contains('expanded')) detail.classList.add('fill-go'); };
   afterNextPaint(() => {
+    // 744: the clock for the power-on starts once the panel is on screen. Started before, a slow
+    // open used the whole 1.6s building the panel and the class came off before anything showed.
+    window.setTimeout(() => detail.classList.remove('hx-boot'), 1600);
     if (!grid) { fill(); return; }
     if (!row.classList.contains('expanded')) return;
     grid.classList.remove('dg-staged');
