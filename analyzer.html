@@ -29168,6 +29168,11 @@ body.bp-compact .best-pick-meta > * { flex: 0 0 auto; }
 /* Chrome renders spinners on number inputs that steal half the width here. */
 .parlay-stake-in::-webkit-outer-spin-button,
 .parlay-stake-in::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* 746: BONUS tick between stake and TO WIN (a bonus bet funds the slip). */
+.parlay-bonus-lab { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 800; letter-spacing: .06em; color: var(--text3); cursor: pointer; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.10); }
+.parlay-bonus-lab input { margin: 0; width: 11px; height: 11px; accent-color: #f5c451; cursor: pointer; }
+.parlay-bonus-lab.on { color: #f5c451; border-color: rgba(245,196,81,0.45); box-shadow: 0 0 8px rgba(245,196,81,0.18); }
+.parlay-stake-in:disabled { opacity: .55; }
 
 .plp-remove {
   flex: none;

@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '746', date: '2026-11-11', title: 'Place a Parlay Lab slip as a bonus bet',
+    text: 'YOUR PARLAY now has a BONUS tick between the stake and TO WIN boxes, the same choice Add bet gives you. Tick it when a bonus bet pays for the slip, type the TO WIN the book shows, and hit PLACE PARLAY. The slip saves with no stake (the ledger shows it as bonus), so nothing counts as risked and the whole payout counts as profit if it cashes.',
+    where: 'Parlay Lab › YOUR PARLAY',
+  },
+  {
     id: '745', date: '2026-11-11', title: 'Scrolling is fast again',
     text: 'The holo updates made scrolling and pointing slow, most of all with a fight open. Fixed: scrolling and moving the pointer are back to the speed they had before the holo look. The pointer glare no longer makes the browser rework a whole card on every move. The scan lines move more cheaply. The turning rings, scan lines and VS pulse now run only on fights that are on screen, not on every fight on the card. Three small things changed to pay for it: the beam between the fighters only moves on the fight you are pointing at, the flowing lines in the fight banner and panel headings and the beam between Head-to-Head halves now stand still, and Probability Engine rows with a read keep their lit edge without pulsing. The glow behind the small history and chance bars is gone; the bars keep their colour.',
     where: 'Laptop and phone › Board, and any open fight',
