@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '744', date: '2026-11-11', title: 'Motion on the phone, and four effects that never ran',
+    text: 'The phone now moves like the laptop. On fight cards the ring round each photo turns, the VS pulses, a line of light drifts down each card, the dial\'s tick ring turns and a High-confidence card has a light running round its outline. In an open fight the panels rise into place, lean cards have their scan line and verdict sheen, Probability Engine rows with a read pulse, and the headings blink and flow. The effects that need a mouse pointer (the glare, the tilt and rows lighting up) stay laptop only. Four effects described in the last two updates were not actually running on either device, because older rules that calm the board switched them off: the VS pulse, the beam down the centre column (laptop), the sheen across a verdict, and the power-on for lean cards. The power-on could also finish before a slow-opening fight had appeared. All four now run. Nothing about the picks changes.',
+    where: 'Phone and laptop › Board, and any open fight',
+  },
+  {
     id: '743', date: '2026-11-11', title: 'The phone gets the holo look',
     text: 'The phone now matches the laptop. Fight cards are angular panels with a lit outline in the fighter\'s colour (teal favourite, orange underdog), a hexagon photo, the name in the display face, cut-corner projection tiles with their two gauges, and the confidence dial above the lean. Open a fight and every panel is a console in its own colour: lean cards with their dial, factor pips and verdict bar, Form vs Line, the Probability Engine, the Scenario Dial with its endings bar and round columns, the Fantasy Line Predictor with its range bar, the Stat Head-to-Head with its hit-rate dial, and the rest. The phone keeps the look but not the motion, to save battery on fight night: no scan lines, pulses or power-on, and the how-it-works notes stay open because there is no pointer to hover with. Same numbers and same leans.',
     where: 'Phone › Board, and any open fight',
