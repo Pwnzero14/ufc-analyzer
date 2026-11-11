@@ -24572,7 +24572,7 @@ function ruleScoreboardHtml(
       ? `<b>${L.p}<i>%</i></b><em>${L.h} of ${L.n} ${flipRule ? `${off ? 'legs on its side' : 'flipped legs'} hit${L.n - L.h ? ` · the old side would have hit ${L.n - L.h}` : ''}` : 'placed legs hit'}</em>`
       : `<b class="is-none">--<i>%</i></b><em>no settled ${flipRule ? 'flipped legs' : 'v63 slips'} yet</em>`;
     const fillW = L.n ? L.p : 0;
-    const meter = `<div class="rsb-meter" title="0 to 100%. Gold tick: what it promised (${r.promise}%). White tick: ${flipRule ? 'the 50% line where the old side would win as often' : 'v55’s ~52% price'}.">
+    const meter = `<div class="rsb-meter" style="--fl:${flipRule ? 50 : 52};--pr:${r.promise}" title="0 to 100%. Gold tick: what it promised (${r.promise}%). White tick: ${flipRule ? 'the 50% line where the old side would win as often' : 'v55’s ~52% price'}.">
         <div class="rsb-track"><i style="width:${fillW}%"></i></div>
         <span class="rsb-tick is-floor" style="left:${flipRule ? 50 : 52}%"><em>${flipRule ? 'OLD SIDE 50' : 'v55 52'}</em></span>
         <span class="rsb-tick is-promise" style="left:${r.promise}%"><em>${r.promise}</em></span>
@@ -26090,7 +26090,7 @@ function challengersHtml(
     const big = D
       ? `<b>${pct(W, D)}<i>%</i></b><em>${W} of ${D} legs hit where it differs from the live lean${D - W ? ` · the live lean would have hit ${D - W}` : ''}</em>`
       : `<b class="is-none">--<i>%</i></b><em>no settled legs where it differs from the live lean yet</em>`;
-    const meter = `<div class="rsb-meter" title="0 to 100%. Gold tick: its record before it was added (${spec.built}%). White tick: the 50% line where the live lean wins as often.">
+    const meter = `<div class="rsb-meter" style="--fl:50;--pr:${spec.built}" title="0 to 100%. Gold tick: its record before it was added (${spec.built}%). White tick: the 50% line where the live lean wins as often.">
         <div class="rsb-track"><i style="width:${D ? pct(W, D) : 0}%"></i></div>
         <span class="rsb-tick is-floor" style="left:50%"><em>LIVE 50</em></span>
         <span class="rsb-tick is-promise" style="left:${spec.built}%"><em>${spec.built}</em></span>
