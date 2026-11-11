@@ -53834,3 +53834,23 @@ const savedPrefs = readAnalyzerPreferences();
 if (savedPrefs?.theme) {
   document.documentElement.className = savedPrefs.theme;
 }
+
+// GLOW-UP 741: a glare that follows the pointer across a fight card (laptop board).
+// It only sets two CSS variables on the card under the pointer; the look is in the CSS.
+(() => {
+  if (typeof document === 'undefined') return;
+  let raf = 0;
+  document.addEventListener('pointermove', (e) => {
+    if (raf) return;
+    const t = e.target as Element | null;
+    const row = t && typeof t.closest === 'function' ? (t.closest('.fight-pair > .fighter-row') as HTMLElement | null) : null;
+    if (!row) return;
+    const x = e.clientX, y = e.clientY;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const r = row.getBoundingClientRect();
+      row.style.setProperty('--mx', `${Math.round(x - r.left)}px`);
+      row.style.setProperty('--my', `${Math.round(y - r.top)}px`);
+    });
+  }, { passive: true });
+})();

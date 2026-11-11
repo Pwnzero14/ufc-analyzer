@@ -55041,6 +55041,8 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
    · Signals sit under a lit rule; the book lines sit in a recessed dock.
    · Spine: an energy beam with a pulsing VS core. */
 .lean-dial, .fc-gauge { display: none; }
+@property --fc-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes fc-orbit { to { --fc-a: 360deg; } }
 @keyframes fc-scan { 0% { top: 0; opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
 @keyframes fc-flow { to { background-position: 200% 0; } }
 @keyframes fc-spin { to { transform: rotate(360deg); } }
@@ -55069,13 +55071,14 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
             mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     transition: filter 200ms ease;
   }
-  /* a light sweep across the panel on hover */
+  /* a glare that follows the pointer (--mx/--my are set by the page script) */
   html:not(.is-phone-web) .fight-pair > .fighter-row::after {
-    content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 34%; z-index: 2; pointer-events: none;
-    background: linear-gradient(100deg, transparent, rgba(var(--role), .10) 45%, rgba(255,255,255,.10) 50%, rgba(var(--role), .10) 55%, transparent);
-    transform: skewX(-18deg); opacity: 0;
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 220ms ease;
+    background:
+      radial-gradient(150px circle at var(--mx, 50%) var(--my, 0px), rgba(255,255,255,.085), transparent 70%),
+      radial-gradient(420px circle at var(--mx, 50%) var(--my, 0px), rgba(var(--role), .15), transparent 70%);
   }
-  html:not(.is-phone-web) .fight-pair > .fighter-row:not(.expanded):hover::after { opacity: 1; left: 120%; transition: left 900ms ease, opacity 150ms ease; }
+  html:not(.is-phone-web) .fight-pair > .fighter-row:hover::after { opacity: 1; }
   html:not(.is-phone-web) .fight-pair > .fighter-row:hover::before { filter: brightness(1.5) drop-shadow(0 0 6px rgba(var(--role), .8)); }
   html:not(.is-phone-web) .fight-pair .fighter-main { padding: 16px 18px 0 20px; row-gap: 12px; column-gap: 12px; }
 
@@ -55261,6 +55264,53 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
     animation: fc-flow 5s linear infinite;
   }
 }
+/* ── 741 · third layer: lean aura, prime runner, dial cap, tale of the tape ── */
+@media (min-width: 1101px) {
+  /* the far corner glows in the lean's colour */
+  html:not(.is-phone-web) .fight-pair > .fighter-row { --aura: 86,140,255; }
+  html:not(.is-phone-web) .fight-pair > .fighter-row:has(.lean-cell > .lean-badge.lean-over) { --aura: 0,232,122; }
+  html:not(.is-phone-web) .fight-pair > .fighter-row:has(.lean-cell > .lean-badge.lean-under) { --aura: 255,91,120; }
+  html:not(.is-phone-web) .fight-pair > .fighter-row:has(.lean-cell > .lean-badge.lean-push) { --aura: 248,198,74; }
+  html:not(.is-phone-web) .fight-pair > .fighter-row {
+    background:
+      radial-gradient(460px 240px at 0% 0%, rgba(var(--role), .22), transparent 60%),
+      radial-gradient(520px 200px at 100% 0%, rgba(var(--aura), .13), transparent 64%),
+      repeating-linear-gradient(0deg, rgba(160,200,255,.028) 0 1px, transparent 1px 4px),
+      linear-gradient(135deg, rgba(22,32,60,.97), rgba(7,10,22,.98) 55%, rgba(12,18,38,.98));
+  }
+  /* High-confidence cards: a light runs round the outline */
+  html:not(.is-phone-web) .fight-pair > .fighter-row.conf-tier-high::before {
+    padding: 2px;
+    background: conic-gradient(from var(--fc-a), rgba(var(--role), .55) 0deg, rgba(var(--role), .55) 250deg, rgb(var(--aura)) 300deg, #fff 330deg, rgb(var(--aura)) 345deg, rgba(var(--role), .55) 360deg);
+    animation: fc-orbit 4.5s linear infinite;
+    filter: drop-shadow(0 0 5px rgba(var(--aura), .7));
+  }
+  html:not(.is-phone-web) .fight-pair > .fighter-row.conf-tier-high .lean-dial::before { filter: drop-shadow(0 0 12px rgba(var(--side), .95)); }
+
+  /* dial: a bright cap at the end of the arc */
+  html:not(.is-phone-web) .fight-pair .lean-dial > b::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 50% 3.5px, #fff 0 2.6px, rgba(var(--side), .9) 3.2px, transparent 5.5px);
+    transform: rotate(calc(180deg + var(--c) * 3.6deg));
+  }
+
+  /* tale of the tape: the matchup bars show in the spine of a closed fight too */
+  html:not(.is-phone-web) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine > .fight-spine-filled { display: flex; flex-direction: column; width: 100%; margin-top: 8px; background-color: transparent; }
+  html:not(.is-phone-web) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine > .fight-spine-filled > :not(.spine-section),
+  html:not(.is-phone-web) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine > .fight-spine-filled > .spine-section ~ .spine-section { display: none; }
+  html:not(.is-phone-web) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine .spine-section { padding: 8px 6px 9px; background: rgba(8,12,26,.92); box-shadow: inset 0 0 0 1px rgba(140,180,255,.14); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+  html:not(.is-phone-web) .fight-pair > .fight-spine .spine-section-head { font-family: 'Orbitron', sans-serif; letter-spacing: .2em; }
+  html:not(.is-phone-web) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine :is(.spine-val-a, .spine-val-b) { font-size: 10.5px; }
+  html:not(.is-phone-web) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine .spine-row-label { font-size: 8px; letter-spacing: 0; }
+  html:not(.is-phone-web) .fight-pair > .fight-spine :is(.spine-val-a, .spine-val-b) { font-family: 'Orbitron', 'Space Grotesk', sans-serif; }
+  /* the ghost index sits behind, so it never adds height */
+  html:not(.is-phone-web) .fight-pair > .fight-spine { position: relative; }
+  html:not(.is-phone-web) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine { padding-bottom: 34px; }
+  html:not(.is-phone-web) .fight-pair > .fight-spine::after { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; padding: 0; text-align: center; z-index: 0; font-size: 22px; letter-spacing: .12em; }
+  html:not(.is-phone-web) .fight-pair:has(.fighter-row.expanded) > .fight-spine::after { display: none; }
+  html:not(.is-phone-web) .fight-pair > .fight-spine:has(> .fight-spine-ctrl, > .fight-spine-corr, > .fight-spine-top-edge)::after { display: none; }
+  html:not(.is-phone-web) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine:has(> .fight-spine-ctrl, > .fight-spine-corr, > .fight-spine-top-edge) { padding-bottom: 10px; }
+}
 @media (min-width: 1101px) and (max-width: 1540px) {
   html:not(.is-phone-web) .fight-pair .stat-card-fp .stat-card-num { font-size: 19px; }
   html:not(.is-phone-web) .fight-pair .fighter-name { font-size: 13.5px; letter-spacing: .07em; }
@@ -55277,8 +55327,8 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
   html:not(.is-phone-web) .fight-pair .fighter-avatar-wrap::before, html:not(.is-phone-web) .fight-pair .lean-dial::after,
   html:not(.is-phone-web) .fight-pair > .fight-spine, html:not(.is-phone-web) .fight-pair > .fight-spine::before { animation: none; }
   html:not(.is-phone-web) .fight-pair .fighter-main::after { display: none; }
+  html:not(.is-phone-web) .fight-pair > .fighter-row.conf-tier-high::before { animation: none; }
   html:not(.is-phone-web) .fight-group-header .fight-group-line { animation: none; }
-  html:not(.is-phone-web) .fight-pair > .fighter-row::after { display: none; }
 }
 </style>
 </head>
