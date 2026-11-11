@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '748', date: '2026-11-11', title: 'Fights that may be off are flagged on your picks',
+    text: 'Best Picks rows and Parlay Lab slip legs now warn when a fight looks shaky, for either fighter in it. ⚠ AT RISK (red) means every book pulled one corner\'s lines, so the fight may be off. ⚠ SHAKY (gold) means two or more books pulled some lines in that fight, which often comes before a late change. One void shrinks a pick\'em slip, so check the fight before building around it. Hover the chip to see which books pulled what. It reads the same Line Watch the fighter cards already use.',
+    where: 'Best Picks rows · Parlay Lab › YOUR PARLAY',
+  },
+  {
     id: '746', date: '2026-11-11', title: 'Place a Parlay Lab slip as a bonus bet',
     text: 'YOUR PARLAY now has a BONUS tick between the stake and TO WIN boxes, the same choice Add bet gives you. Tick it when a bonus bet pays for the slip, type the TO WIN the book shows, and hit PLACE PARLAY. The slip saves with no stake (the ledger shows it as bonus), so nothing counts as risked and the whole payout counts as profit if it cashes.',
     where: 'Parlay Lab › YOUR PARLAY',
