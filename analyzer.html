@@ -56138,6 +56138,50 @@ html.is-phone-web :is(.rsb-k, .rsb-v b) { font-family: 'JetBrains Mono', ui-mono
 .rsb-card.st-wait .rsb-status, .rsb-card.st-early .rsb-status { color: #cfe6ff !important; border-color: rgba(86, 150, 230, .6) !important; }
 .rsb-intro { background: linear-gradient(90deg, rgba(248, 198, 74, .9), rgba(86, 195, 255, .6) 50%, transparent) 12px 0 / 100% 2px no-repeat, linear-gradient(180deg, rgba(18, 28, 56, .95), rgba(8, 12, 26, .95)) !important; box-shadow: inset 0 0 0 1px rgba(120, 170, 255, .16) !important; }
 .rsb-intro > span:not(.rsb-live) { color: #c6d4ef !important; }
+/* 749 v6 on top of v5: a header plate, a brighter gauge with lit beams, bigger
+   numbers, corner brackets, glass day chips and a stronger verdict. Same colours. */
+.rsb-card {
+  background:
+    linear-gradient(90deg, rgba(var(--st-rgb), .95), rgba(86, 195, 255, .55) 45%, rgba(248, 198, 74, .55) 100%) var(--cut) 0 / calc(100% - var(--cut)) 2px no-repeat,
+    linear-gradient(#56c3ff, #56c3ff) right 10px top 10px / 16px 1.5px no-repeat,
+    linear-gradient(#56c3ff, #56c3ff) right 10px top 10px / 1.5px 16px no-repeat,
+    linear-gradient(rgba(86, 195, 255, .7), rgba(86, 195, 255, .7)) left 10px bottom 10px / 16px 1.5px no-repeat,
+    linear-gradient(rgba(86, 195, 255, .7), rgba(86, 195, 255, .7)) left 10px bottom 10px / 1.5px 16px no-repeat,
+    radial-gradient(560px 260px at 0% 0%, rgba(var(--st-rgb), .22), transparent 62%),
+    radial-gradient(520px 300px at 100% 0%, rgba(86, 195, 255, .10), transparent 60%),
+    radial-gradient(600px 200px at 50% 100%, rgba(248, 198, 74, .05), transparent 70%),
+    linear-gradient(180deg, rgba(18, 28, 56, .98), rgba(6, 10, 22, .99) 70%) !important;
+}
+/* header plate */
+.rsb-top {
+  margin: -2px -4px 2px !important; padding: 8px 10px !important;
+  background: linear-gradient(90deg, rgba(var(--st-rgb), .26), rgba(86, 195, 255, .07) 55%, transparent) !important;
+  box-shadow: inset 0 -1px 0 rgba(var(--st-rgb), .55), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+}
+.rsb-title { font-size: 13px !important; }
+/* the gauge: brighter rail, full-height beams for the two marks */
+.rsb-track { height: 14px !important; background: linear-gradient(180deg, rgba(170, 205, 255, .30), rgba(90, 130, 210, .14)) !important; }
+.rsb-tick::before { height: 26px !important; }
+.rsb-tick.is-floor::before { background: linear-gradient(180deg, rgba(234, 246, 255, .9), rgba(234, 246, 255, .15)) !important; box-shadow: 0 0 6px rgba(234, 246, 255, .6) !important; }
+.rsb-tick.is-promise::before { width: 2px !important; background: linear-gradient(180deg, #ffe08a, rgba(248, 198, 74, .2)) !important; box-shadow: 0 0 10px rgba(248, 198, 74, 1) !important; }
+.rsb-tick.is-promise em { font-size: 10.5px !important; padding: 3px 6px !important; color: #1a1305 !important; background: linear-gradient(180deg, #ffe08a, #f8c64a) !important; border-color: #ffe08a !important; text-shadow: none !important; box-shadow: 0 0 12px rgba(248, 198, 74, .7) !important; }
+.rsb-tick.is-floor em { font-size: 10px !important; color: #c3d2ee !important; }
+/* the hexagon: a stronger lit core */
+.rsb-big::after { background: radial-gradient(circle at 50% 38%, rgba(var(--st-rgb), .38), rgba(14, 22, 46, .96) 62%, rgba(6, 9, 20, .98)) !important; }
+.rsb-big b { font-size: 34px !important; text-shadow: 0 0 18px rgba(var(--st-rgb), 1), 0 0 3px #fff !important; }
+/* bigger numbers in the readout rows */
+.rsb-v b { font-size: 15px !important; }
+.rsb-v b.is-live { font-size: 16px !important; }
+.rsb-v b.is-gold { font-size: 16px !important; }
+.rsb-row { padding-block: 9px !important; }
+/* day chips: glass plates with a status rim */
+.rsb-card-chip { background: linear-gradient(180deg, rgba(60, 90, 150, .35), rgba(14, 22, 44, .7)) !important; box-shadow: inset 0 1px 0 rgba(150, 200, 255, .35), inset 0 0 0 1px rgba(120, 170, 255, .2) !important; border: 0 !important; }
+.rsb-card-chip.is-on { box-shadow: inset 0 1px 0 rgba(86, 195, 255, .7), inset 0 0 0 1px rgba(86, 195, 255, .45) !important; }
+.rsb-card-chip.is-low { box-shadow: inset 0 1px 0 rgba(255, 91, 120, .55), inset 0 0 0 1px rgba(255, 91, 120, .35) !important; }
+/* the verdict: the card's last word, a bit louder */
+.rsb-verdict { font-size: 13px !important; font-weight: 700 !important; padding-block: 10px !important; background: linear-gradient(90deg, rgba(var(--st-rgb), .34), rgba(var(--st-rgb), .06) 80%) !important; box-shadow: inset 3px 0 0 rgb(var(--st-rgb)), inset 0 0 0 1px rgba(var(--st-rgb), .4), inset 0 0 24px -8px rgba(var(--st-rgb), .7) !important; }
+@media (max-width: 760px) { .rsb-big b { font-size: 26px !important; } .rsb-title { font-size: 11px !important; } }
 </style>
 </head>
 <body>
