@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '766b', date: '2026-11-12', title: '100% Agreed drops Pick6 FP unders on underdogs',
+    text: 'Pick6 has no FP under on an underdog, so the ≡ 100% AGREED list no longer shows those. An FP under moves to another book that takes it, and if none does it stays off (named on one line under the list). Other stats are unchanged.',
+    where: 'Best Picks › ≡ 100% Agreed',
+  },
+  {
     id: '766', date: '2026-11-12', title: '100% Agreed: every prop where all the reads side with the lean',
     text: 'A new ≡ 100% AGREED section in Best Picks, under 🎟 Trust Slips. It lists every prop where all of the analyzer\'s other reads (the Challengers, the line predictor, the scout reads and the breakdowns) side with the board\'s lean, with at least two of them: the ≡ chips on the fight cards that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. Hover a row to see who agrees, tap it to open the fight. Each card\'s list is saved before the prelims and graded after, so the section builds its own record.',
     where: 'Best Picks › ≡ 100% Agreed (under Trust Slips)',
