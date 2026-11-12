@@ -382,6 +382,15 @@ export interface PropArchiveRecord {
    */
   overMult?: number;
   underMult?: number;
+  /**
+   * PASS 762 (Price Truth): DraftKings' American odds on each side of this line at the
+   * latest fetch (e.g. -150 / +120). The price is the book's own read of which side
+   * wins, where the pick'em books hang the same line flat. Logged only, so
+   * dev/price_truth_diag.mjs can grade "follow the priced side" once cards settle.
+   * DraftKings rows only.
+   */
+  overOdds?: number;
+  underOdds?: number;
   result: number;
   /**
    * TRUE when `result` was SYNTHESISED by the ✕ DISMISS button rather than
