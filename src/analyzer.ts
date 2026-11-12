@@ -33449,26 +33449,27 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     ? Math.round(calibBuckets.reduce((s, b) => s + b.hits, 0) / calibTotalSamples * 100) : 0;
   const eventCount = eventCalibMap.size;
 
-  const heroHtml = `<div class="calib-hero">
-    <div class="calib-score-ring" style="--calib-pct:${scorePct};--calib-color:${scoreColor}">
-      <div class="calib-score-inner">
-        <div class="calib-score-num" style="color:${scoreColor}">${calibScore ?? '—'}</div>
-        <div class="calib-score-label">Calibration</div>
-      </div>
+  // GLOW-UP 755: the hero as a holo console (a dial, the verdict, three readouts).
+  const hitColor = overallHitRate >= 55 ? 'var(--green)' : overallHitRate >= 45 ? 'var(--amber)' : 'var(--red)';
+  const heroHtml = `<div class="calib-hero cx-hero" style="--cx:${scoreColor}">
+    <div class="cx-dial" style="--c:${scorePct}" title="Calibration score: how closely the confidence a pick showed matched how often picks like it hit (100 is perfect)">
+      <b>${calibScore ?? '—'}</b><i>CALIBRATION</i>
     </div>
-    <div class="calib-summary">
-      <div class="calib-summary-title">Confidence Calibration</div>
-      <div class="calib-summary-text">
-        ${scoreVerdict}<br>
-        <span style="color:var(--text-muted)">${calibTotalSamples} picks resolved across ${eventCount} event${eventCount === 1 ? '' : 's'} · Overall hit rate: <span style="color:${overallHitRate >= 55 ? 'var(--green)' : overallHitRate >= 45 ? 'var(--amber)' : 'var(--red)'};font-weight:700">${overallHitRate}%</span></span>
-      </div>
+    <div class="cx-head">
+      <div class="cx-kicker">Confidence calibration</div>
+      <div class="cx-verdict">${scoreVerdict}</div>
+    </div>
+    <div class="cx-tiles">
+      <div class="cx-tile"><span>Picks graded</span><b>${calibTotalSamples}</b></div>
+      <div class="cx-tile"><span>Cards</span><b>${eventCount}</b></div>
+      <div class="cx-tile" style="--cx:${hitColor}"><span>Hit rate</span><b>${overallHitRate}%</b></div>
     </div>
   </div>`;
 
   // ═══════════════════════════════════════════════════════════════════════════
   // SECTION 2: Calibration Curve (bar chart — same visual as archive)
   // ═══════════════════════════════════════════════════════════════════════════
-  const maxBarH = 90;
+  const maxBarH = 132;
   const activeBuckets = calibBuckets.filter(b => b.total > 0);
   const curveBarHtml = calibBuckets.map(b => {
     if (b.total === 0) return '';
@@ -33671,10 +33672,11 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
 
   let trendHtml = '';
   if (eventCalibArr.length >= 2) {
-    const svgW = 400;
-    const svgH = 80;
-    const padL = 4;
-    const padR = 4;
+    // 755: a wide plot (it used to be a 400-wide drawing centred in a 1380px panel)
+    const svgW = 1100;
+    const svgH = 150;
+    const padL = 26;
+    const padR = 26;
     const plotW = svgW - padL - padR;
 
     // Compute running calibration score per event (cumulative Brier)
@@ -33723,7 +33725,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
 
     // Reference lines at 25, 50, 75
     const refLines = [25, 50, 75].map(val => {
-      const ry = svgH - 8 - (val / 100) * (svgH - 20);
+      const ry = svgH - 6 - (val / 100) * (svgH - 16); // 755: the same scale the points use (it was a few px off)
       return `<line x1="${padL}" y1="${ry.toFixed(1)}" x2="${svgW - padR}" y2="${ry.toFixed(1)}" stroke="rgba(125,145,190,0.10)" stroke-dasharray="3,4"/>
         <text x="${padL + 2}" y="${ry - 3}" fill="rgba(125,145,190,0.25)" font-size="7" font-family="'JetBrains Mono',monospace">${val}</text>`;
     }).join('');
@@ -33759,7 +33761,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
           </div>
         </div>
       </div>
-      <div class="calib-trend-chart" style="height:130px">
+      <div class="calib-trend-chart">
         <svg class="calib-trend-svg" viewBox="0 0 ${svgW} ${svgH}" preserveAspectRatio="xMidYMid meet">
           <defs>
             <linearGradient id="calibTrendGrad" x1="0" y1="0" x2="0" y2="1">

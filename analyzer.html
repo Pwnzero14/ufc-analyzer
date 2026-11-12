@@ -56623,6 +56623,150 @@ html.is-phone-web.is-phone-web .lean-triage:not(.lean-compact) > .lean-view-row.
 @media (prefers-reduced-motion: reduce) {
   .lean-triage > .lean-view-row.fc-live :is(.fighter-avatar-wrap::before, .lean-dial::after), .lean-triage > .lean-view-row.conf-tier-high.fc-live::before { animation: none; }
 }
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 755 · CALIBRATION AS A HOLO CONSOLE
+   The Calibration tab was the last full screen in the older rounded look: a
+   round score ring in a soft card, a short bar chart, a trend line drawn 400px
+   wide in the middle of a 1380px panel, and a table with rows 50px tall.
+   · Hero: a cut-corner console with the score on the board's confidence dial,
+     the verdict, and three readouts (picks graded, cards, hit rate).
+   · Curve: taller bars on a ruled plot; the predicted mark is a ghost frame,
+     the actual bar is lit in its colour with a bright cap; bucket labels in the
+     display face; the breakeven line is labelled.
+   · Per-stat strip: cells instead of dots, one per confidence bucket.
+   · Diagnosis: alert plates with a severity rail and a large badge.
+   · Trend: a full-width plot; the event cards are cut plates.
+   · Recalibration: compact rows, the delta as a chip.
+   Nothing loops. Display only: no number changes.
+   ════════════════════════════════════════════════════════════════════════════ */
+#cardContainer.cc-calib .cx-hero {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px 28px;
+  margin: 0 0 18px; padding: 22px 28px 22px 26px; border: 0; border-radius: 0; isolation: isolate;
+  clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+  background:
+    radial-gradient(520px 260px at 0% 0%, color-mix(in srgb, var(--cx) 22%, transparent), transparent 62%),
+    radial-gradient(520px 240px at 100% 100%, rgba(86,140,255,.12), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(160,200,255,.028) 0 1px, transparent 1px 4px),
+    linear-gradient(135deg, rgba(22,32,60,.97), rgba(7,10,22,.98) 55%, rgba(12,18,38,.98));
+  box-shadow: none;
+}
+#cardContainer.cc-calib .cx-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; padding: 1.5px;
+  clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+  background: linear-gradient(115deg, var(--cx) 0, color-mix(in srgb, var(--cx) 50%, transparent) 10%, rgba(120,160,255,.14) 32%, rgba(120,160,255,.14) 72%, rgba(86,195,255,.65) 94%, #7fd4ff 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+#cardContainer.cc-calib .cx-hero::after {
+  content: ""; position: absolute; right: 0; top: 0; width: 260px; height: 110px; z-index: 0; pointer-events: none; opacity: .5;
+  background: radial-gradient(color-mix(in srgb, var(--cx) 60%, transparent) 1px, transparent 1.6px) 0 0 / 9px 9px;
+  -webkit-mask: radial-gradient(farthest-side at 100% 0, #000, transparent); mask: radial-gradient(farthest-side at 100% 0, #000, transparent);
+}
+#cardContainer.cc-calib .cx-hero > * { position: relative; z-index: 1; }
+#cardContainer.cc-calib .cx-dial { position: relative; display: grid; place-items: center; align-content: center; width: 128px; height: 128px; border-radius: 50%; }
+#cardContainer.cc-calib .cx-dial::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 180deg, var(--cx) calc(var(--c) * 1%), rgba(160,190,255,.13) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--cx) 70%, transparent));
+}
+#cardContainer.cc-calib .cx-dial::after {
+  content: ""; position: absolute; inset: 15px; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(160,190,255,.34) 0 1.5deg, transparent 1.5deg 12deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+}
+#cardContainer.cc-calib .cx-dial b { font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 38px; line-height: 1; color: #fff; text-shadow: 0 0 18px color-mix(in srgb, var(--cx) 80%, transparent); }
+#cardContainer.cc-calib .cx-dial b::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 50% 5px, #fff 0 3.4px, var(--cx) 4.2px, transparent 7px); transform: rotate(calc(180deg + var(--c) * 3.6deg)); }
+#cardContainer.cc-calib .cx-dial i { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 8px; letter-spacing: .22em; color: var(--text2); margin-top: 5px; }
+#cardContainer.cc-calib .cx-kicker { font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 10.5px; letter-spacing: .28em; text-transform: uppercase; color: var(--cx); }
+#cardContainer.cc-calib .cx-verdict { margin-top: 8px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; line-height: 1.25; color: #f4f7ff; text-wrap: balance; max-width: 30ch; }
+#cardContainer.cc-calib .cx-tiles { display: flex; gap: 10px; flex-wrap: wrap; }
+#cardContainer.cc-calib .cx-tile {
+  min-width: 124px; padding: 11px 14px 12px; display: grid; gap: 6px;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.012) 60%), rgba(6,10,22,.82);
+  box-shadow: inset 0 2px 0 var(--cx, rgba(86,195,255,.75)), inset 0 0 0 1px rgba(140,180,255,.16);
+}
+#cardContainer.cc-calib .cx-tiles > .cx-tile:not([style]) { --cx: rgba(86,195,255,.8); }
+#cardContainer.cc-calib .cx-tile span { font-family: 'Orbitron', sans-serif; font-size: 8px; letter-spacing: .2em; text-transform: uppercase; color: var(--text2); }
+#cardContainer.cc-calib .cx-tile b { font-family: 'Orbitron', 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; line-height: 1; color: #fff; }
+#cardContainer.cc-calib .cx-tile[style] b { color: var(--cx); text-shadow: 0 0 14px color-mix(in srgb, var(--cx) 55%, transparent); }
+@media (max-width: 900px) {
+  #cardContainer.cc-calib .cx-hero { grid-template-columns: auto minmax(0, 1fr); padding: 18px 16px; gap: 16px; }
+  #cardContainer.cc-calib .cx-tiles { grid-column: 1 / -1; }
+  #cardContainer.cc-calib .cx-tile { flex: 1 1 96px; min-width: 0; }
+  #cardContainer.cc-calib .cx-dial { width: 104px; height: 104px; }
+  #cardContainer.cc-calib .cx-dial b { font-size: 30px; }
+  #cardContainer.cc-calib .cx-verdict { font-size: 17px; }
+}
+html.is-phone-web #cardContainer.cc-calib .cx-hero.cx-hero { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+html.is-phone-web #cardContainer.cc-calib .cx-dial i { font-size: 6.5px; letter-spacing: .12em; }
+html.is-phone-web #cardContainer.cc-calib .cx-dial::after { inset: 13px; }
+/* ── curve ── */
+#cardContainer.cc-calib .section-body > .bp-flex-end:has(> .calib-col) {
+  gap: 0 !important; padding: 26px 10px 0 !important; margin-top: 4px;
+  background: linear-gradient(180deg, rgba(2,4,12,.5), rgba(2,4,12,.15));
+  box-shadow: inset 0 0 0 1px rgba(140,180,255,.1);
+}
+#cardContainer.cc-calib .calib-col { gap: 4px !important; }
+#cardContainer.cc-calib .calib-col + .calib-col { box-shadow: inset 1px 0 0 rgba(140,180,255,.07); }
+#cardContainer.cc-calib .calib-col-plot { background: repeating-linear-gradient(0deg, rgba(140,180,255,.085) 0 1px, transparent 1px 33px); }
+#cardContainer.cc-calib .calib-col-diff { font-family: 'Orbitron', sans-serif !important; font-size: 10.5px !important; letter-spacing: .04em; margin-bottom: 4px; }
+#cardContainer.cc-calib .calib-pred { width: 46% !important; border-radius: 0 !important; background: repeating-linear-gradient(135deg, rgba(160,190,255,.09) 0 4px, transparent 4px 8px) !important; border: 1px dashed rgba(170,195,255,.5) !important; border-bottom: 0 !important; }
+#cardContainer.cc-calib .calib-act {
+  width: 34% !important; border-radius: 0 !important; opacity: 1 !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--act-c) 100%, #fff 0%), color-mix(in srgb, var(--act-c) 38%, transparent)) !important;
+  box-shadow: inset 0 3px 0 #fff, 0 0 18px -4px var(--act-c) !important;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+#cardContainer.cc-calib .calib-act[style*="opacity:0.45"] { opacity: .5 !important; }
+#cardContainer.cc-calib .calib-col > div:nth-child(3) { font-family: 'Orbitron', 'Space Grotesk', sans-serif; font-size: 15px !important; font-weight: 700; color: #fff !important; margin-top: 6px; }
+#cardContainer.cc-calib .calib-col > div:nth-child(4) { font-family: 'JetBrains Mono', monospace; font-size: 10px !important; color: var(--text2) !important; }
+#cardContainer.cc-calib .calib-col > div:nth-child(5) { font-family: 'JetBrains Mono', monospace; font-size: 9px !important; opacity: 1 !important; color: var(--text3) !important; padding-bottom: 10px; }
+#cardContainer.cc-calib .calib-be { box-shadow: 0 0 8px rgba(248,198,74,.5); }
+#cardContainer.cc-calib .calib-col:first-child .calib-be::after { content: "BREAKEVEN"; position: absolute; left: 6px; bottom: 3px; font: 700 7.5px/1 'Orbitron', sans-serif; letter-spacing: .18em; color: var(--gold); white-space: nowrap; }
+/* per-stat strip: cells, not dots */
+#cardContainer.cc-calib .cps { max-width: 760px; }
+#cardContainer.cc-calib .cps > div:first-child { font-family: 'Orbitron', sans-serif; font-size: 8.5px !important; letter-spacing: .22em !important; color: var(--text2) !important; margin-bottom: 8px !important; }
+#cardContainer.cc-calib .cps-row { gap: 12px !important; padding: 4px 0 !important; }
+#cardContainer.cc-calib .cps-stat { font-family: 'Orbitron', sans-serif; font-size: 11px !important; min-width: 26px !important; letter-spacing: .08em; }
+#cardContainer.cc-calib .cps-dots { gap: 3px !important; flex: 1 1 auto; }
+#cardContainer.cc-calib .cps-dots > div { flex: 1 1 0; width: auto !important; height: 12px !important; border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%); }
+#cardContainer.cc-calib .cps-rate { font-family: 'JetBrains Mono', monospace; font-size: 11px !important; min-width: 118px; text-align: right; margin-left: 0 !important; }
+/* ── diagnosis: alert plates ── */
+#cardContainer.cc-calib .calib-diag-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+#cardContainer.cc-calib .calib-diag-grid .calib-diag-card.calib-diag-card {
+  position: relative; border: 0 !important; border-radius: 0 !important; padding: 16px 18px 16px 22px; transform: none !important;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--diag-color) 16%, transparent), transparent 46%), rgba(8,12,26,.92) !important;
+  box-shadow: inset 4px 0 0 var(--diag-color), inset 0 0 0 1px color-mix(in srgb, var(--diag-color) 30%, transparent) !important;
+}
+#cardContainer.cc-calib .calib-diag-card .calib-diag-badge {
+  position: static; float: right; margin: -2px 0 8px 12px; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+  font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 24px !important; line-height: 1; letter-spacing: 0; color: var(--diag-color) !important; text-shadow: 0 0 16px color-mix(in srgb, var(--diag-color) 55%, transparent);
+}
+#cardContainer.cc-calib .calib-diag-card .calib-diag-title { font-family: 'Space Grotesk', sans-serif; font-size: 14.5px; font-weight: 700; line-height: 1.3; color: #f4f7ff; padding-right: 0; }
+#cardContainer.cc-calib .calib-diag-card .calib-diag-body { clear: both; margin-top: 8px; font-size: 12px; line-height: 1.55; color: var(--text2); }
+#cardContainer.cc-calib .calib-diag-card .calib-diag-action { margin-top: 10px; padding-top: 9px; border-top: 1px solid color-mix(in srgb, var(--diag-color) 28%, transparent); font-size: 11.5px; line-height: 1.5; color: #dce8ff; }
+/* ── trend ── */
+#cardContainer.cc-calib .calib-trend-chart { height: auto !important; margin: 10px 0 14px; padding: 6px 0; background: linear-gradient(180deg, rgba(2,4,12,.5), rgba(2,4,12,.15)); box-shadow: inset 0 0 0 1px rgba(140,180,255,.1); }
+#cardContainer.cc-calib .calib-trend-svg { display: block; width: 100%; height: auto; }
+#cardContainer.cc-calib :is(.calib-trend-chart, .calib-trend-header) { border-radius: 0 !important; }
+#cardContainer.cc-calib .calib-trend-current-score { font-family: 'Orbitron', sans-serif; font-weight: 800; }
+#cardContainer.cc-calib .calib-event-card { border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+#cardContainer.cc-calib .calib-event-card-rate > span:first-child { font-family: 'Orbitron', 'Space Grotesk', sans-serif; }
+#cardContainer.cc-calib .calib-event-card-bar, #cardContainer.cc-calib .calib-event-card-fill { border-radius: 0 !important; }
+/* ── recalibration table ── */
+#cardContainer.cc-calib .calib-recal-table th { font-family: 'Orbitron', sans-serif; font-size: 8.5px; letter-spacing: .2em; color: var(--text2); padding: 9px 10px; border-bottom: 1px solid rgba(86,195,255,.35); }
+#cardContainer.cc-calib .calib-recal-table td { padding: 7px 10px !important; height: auto !important; font-family: 'JetBrains Mono', monospace; font-size: 12px; vertical-align: middle; }
+#cardContainer.cc-calib .calib-recal-table td br { display: none; }
+#cardContainer.cc-calib .calib-recal-table td br + span { margin-left: 10px; }
+#cardContainer.cc-calib .calib-recal-table tbody tr:nth-child(odd) { background: rgba(140,180,255,.035); }
+#cardContainer.cc-calib .calib-recal-table td:first-child { font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 11.5px; letter-spacing: .04em; color: #f4f7ff; }
+#cardContainer.cc-calib .calib-recal-adjusted { font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 13px; }
+#cardContainer.cc-calib .calib-recal-delta { display: inline-block; min-width: 44px; padding: 3px 8px; font-weight: 700; background: color-mix(in srgb, currentColor 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); border-radius: 0 6px 0 6px; }
 </style>
 </head>
 <body>
