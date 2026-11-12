@@ -57,7 +57,7 @@ import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } fr
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
-import { buildTrustSlips, tsRecord, tsBreakEven, TS_SIZES, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
+import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
 import { projScorecardHtml } from './services/proj-scorecard.js';
 import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
@@ -14482,12 +14482,17 @@ const TRUST_SLIPS_KEY = 'trust_slips_v1';
 const TRUST_SLIPS_MAX = 40;
 let _tsCache: { sig: string; log: TsLog; rec: TsRecord } | null = null;
 
-/** Every lean placeable on each pick'em book at that book's own line, with its TRUST. */
+/** Every lean placeable on each pick'em book at that book's own line, with its TRUST.
+ *  765b: a fight Line Watch has AT RISK is left out (named in `skipped`); a SHAKY one is flagged. */
+let _tsSkipped: string[] = [];
 function trustSlipLegs(fighters: AnalyzerFighter[]): Partial<Record<PickemBook, TsLeg[]>> {
   ensureLeanTrust();
   const out: Partial<Record<PickemBook, TsLeg[]>> = {};
+  _tsSkipped = [];
   if (!leanTrustReady()) return out;
   for (const f of fighters) {
+    const risk = fightScratchRisk(f.name, f.opponent);
+    if (risk?.level === 'risk') { const m = f.opponent ? `${surnameOf(f.name)} vs ${surnameOf(f.opponent)}` : prettyName(f.name); const alt = f.opponent ? `${surnameOf(f.opponent)} vs ${surnameOf(f.name)}` : ''; if (!_tsSkipped.includes(m) && !_tsSkipped.includes(alt)) _tsSkipped.push(m); continue; }
     for (const st of ['ss_r1', 'td', 'fp'] as const) {
       const l = leanForStat(f, st);
       const dir = l?.lean;
@@ -14499,11 +14504,20 @@ function trustSlipLegs(fighters: AnalyzerFighter[]): Partial<Record<PickemBook, 
         const trust = leanTrustPct(f, st, dir, line, bk);
         if (trust == null) continue;
         const mult = bk === 'underdog' ? (udSideMult(f, st, dir) ?? 1) : 1;
-        (out[bk] ||= []).push({ fighter: f.name, opp: f.opponent || '', stat: st, dir, line, book: bk, trust, mult });
+        (out[bk] ||= []).push({ fighter: f.name, opp: f.opponent || '', stat: st, dir, line, book: bk, trust, mult, ...(risk?.level === 'shaky' ? { shaky: true } : {}) });
       }
     }
   }
   return out;
+}
+
+/** 765b: the best TRUST leg on `book` from a fight not in `fights` (slip fight keys) and not
+ *  shaky or at risk, for the Parlay Lab scratch swap. */
+function scratchSwapFor(book: PickemBook, fights: Set<string>): (TsLeg & { p: number }) | null {
+  const nm = (x: string): string => (normalizeName(x) || x).toLowerCase();
+  const key = (a: string, b: string): string => [nm(a), nm(b)].sort().join('|');
+  const legs = (trustSlipLegs(allFighters)[book] || []).filter(l => !l.shaky && !fights.has(key(l.fighter, l.opp || '?')));
+  return rankTsLegs(legs)[0] ?? null;
 }
 
 /** Past cards' saved entries and their record, re-read only when results or the card change. */
@@ -14552,7 +14566,7 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
       const statLbl = EFFECTIVE_LEAN_STAT_LABEL[l.stat] || l.stat.toUpperCase();
       const multTxt = Math.abs(l.mult - 1) > 0.005 ? `<em class="ts-mult" title="Underdog pays ${Math.round(l.mult * 100) / 100}x on this side">×${Math.round(l.mult * 100) / 100}</em>` : '';
       return `<div class="ts-leg is-${l.dir === 'over' ? 'ov' : 'un'}" data-jump="${esc(l.fighter)}" title="Open ${esc(prettyName(l.fighter))}'s fight. TRUST ${Math.round(l.trust)}% (the learned confidence); counted here as a ${pct(l.p)} chance, since TRUST runs a little high at the top.">
-        <i class="ts-n">${i + 1}</i><b class="ts-who">${esc(prettyName(l.fighter))}</b>
+        <i class="ts-n">${i + 1}</i><b class="ts-who">${esc(prettyName(l.fighter))}${l.shaky ? scratchRiskChipHtml(l.fighter, l.opp) : ''}</b>
         <span class="ts-prop"><span class="${l.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${l.dir === 'over' ? 'OVER' : 'UNDER'}</span> <b>${l.line}</b>${multTxt}</span>
         <span class="ts-tr">TRUST <b>${Math.round(l.trust)}</b></span>
       </div>`;
@@ -14563,9 +14577,14 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
       const tip = `Legs 1 to ${s.n} as a ${bookLbl} ${s.n}-pick${s.flex ? ' Flex' : ''} paying ${s.label}: every leg hits about ${pct(s.pAll)} of the time${be != null ? `, and each leg needs ${(be * 100).toFixed(1)}% to break even` : ''}. Expected ${evTxt(s.ev)} per entry over many cards.${srcTxt}${s.n === b.usual ? ' Your usual size on this book.' : ''}`;
       return `<span class="ts-size${s.n === b.best ? ' is-best' : ''}${s.ev < 0 ? ' is-neg' : ''}${s.n === b.usual ? ' is-usual' : ''}" title="${esc(tip)}"><em>${s.n}-PICK${s.flex ? ' FLEX' : ''}</em><b>${s.source === 'assumed' ? '≈' : ''}${esc(s.label.split(' · ')[0]!)}</b><span>${pct(s.pAll)} cash</span><strong>${evTxt(s.ev)}</strong></span>`;
     }).join('');
-    return `<div class="ts-book"><div class="ts-bh"><span class="ts-bk">${esc(bookLbl.toUpperCase())}</span>${b.best ? `<span class="ts-best" title="The size with the best expected return on this book">BEST ${b.best}-PICK</span>` : '<span class="ts-best is-none" title="No size on this book returns more than it costs at these chances">NO EDGE</span>'}</div><div class="ts-legs">${legs}</div><div class="ts-sizes">${sizes}</div></div>`;
+    // 765b: a shaky leg in the list gets the best safe leg past it as a swap.
+    const shaky = b.legs.find(l => l.shaky);
+    const swapHtml = shaky && b.bench
+      ? (() => { const x = b.bench!; const st = EFFECTIVE_LEAN_STAT_LABEL[x.stat] || x.stat.toUpperCase(); return `<div class="ts-swap" data-jump="${esc(x.fighter)}" title="Books are pulling lines in ${esc(prettyName(shaky.fighter))}'s fight. If it falls through, this is the best leg on ${esc(bookLbl)} from a fight that isn't shaky. Tap to open its fight."><em>⇄ SWAP IN</em><b>${esc(prettyName(x.fighter))}</b><span class="ts-swp ${x.dir === 'over' ? 'ov' : 'un'}">${st} ${x.dir === 'over' ? 'OVER' : 'UNDER'} ${x.line}</span><span class="ts-tr">TRUST <b>${Math.round(x.trust)}</b></span><small>for ${esc(surnameOf(shaky.fighter))}</small></div>`; })()
+      : '';
+    return `<div class="ts-book"><div class="ts-bh"><span class="ts-bk">${esc(bookLbl.toUpperCase())}</span>${b.best ? `<span class="ts-best" title="The size with the best expected return on this book">BEST ${b.best}-PICK</span>` : '<span class="ts-best is-none" title="No size on this book returns more than it costs at these chances">NO EDGE</span>'}</div><div class="ts-legs">${legs}</div>${swapHtml}<div class="ts-sizes">${sizes}</div></div>`;
   }).join('');
-  return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">🎟 TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div><div class="lk-foot">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. The lean's own side only; check the line in the book before you enter.</div></section>`;
+  return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">🎟 TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div>${_tsSkipped.length ? `<div class="ts-skip" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. The next legs moved up.">⚠ LEFT OUT, LINES PULLED: ${_tsSkipped.map(esc).join(' · ')}</div>` : ''}<div class="lk-foot">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. A fight whose lines every book pulled is left out; one where books are pulling some lines gets ⚠ SHAKY and a leg to swap in. The lean's own side only; check the line in the book before you enter.</div></section>`;
 }
 
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
@@ -17296,7 +17315,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   });
 
   // Click a pick (or a lock) to jump to that fighter's card
-  container.querySelectorAll<HTMLElement>('.lk-row[data-jump], .ts-leg[data-jump]').forEach(el => {
+  container.querySelectorAll<HTMLElement>('.lk-row[data-jump], .ts-leg[data-jump], .ts-swap[data-jump]').forEach(el => {
     el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
   });
   container.querySelectorAll<HTMLElement>('.best-pick-row[data-jump]').forEach(el => {
@@ -20229,7 +20248,7 @@ function renderParlayLab(container: HTMLElement): void {
         const clip = parlayLegClip(l, lf);
         return `<div class="parlay-slip-leg${l.offBoard ? ' off-board' : ''}">
           <span class="parlay-slip-remove" data-parlay-remove="${key}" title="Remove leg">✕</span>
-          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${offTag}
+          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
           <span class="parlay-leg-dir ${l.direction}">${l.direction.toUpperCase()}</span>
           <span class="parlay-leg-stat src-${l.stat}">${l.stat === 'ss_r1' ? 'R1 SS' : l.stat.toUpperCase()}</span>
           <span class="parlay-leg-line">${l.line}</span>
@@ -20237,6 +20256,17 @@ function renderParlayLab(container: HTMLElement): void {
           ${parlayYouTag(l.stat, l.direction)}
           <button class="parlay-slip-copy" data-parlay-clip="${clip.replace(/"/g, '&quot;')}" title="Copy slip line: ${clip.replace(/"/g, '&quot;')}">⧉</button>
         </div>`;
+  };
+
+  // 765b: the fights already in the slip, so a scratch swap never doubles one up.
+  const slipFights = new Set(selectedPairs.map(p => slipFightKey(p.leg)));
+  const scratchSwapBtnHtml = (l: ParlayLeg, pk: string | null | undefined, key: string): string => {
+    if (!pk || !isPickemBook(pk) || !fightScratchRisk(l.fighter, l.opponent)) return '';
+    const x = scratchSwapFor(pk, slipFights);
+    if (!x) return '';
+    const st = EFFECTIVE_LEAN_STAT_LABEL[x.stat] || x.stat.toUpperCase();
+    const label = `${prettyName(x.fighter)} ${st} ${x.dir.toUpperCase()} ${x.line}`;
+    return `<button class="parlay-scratch-swap" data-scratch-from="${key.replace(/"/g, '&quot;')}" data-scratch-to="${parlayLegKey(x.fighter, x.stat as LeanSource, x.dir, pk).replace(/"/g, '&quot;')}" data-scratch-label="${label.replace(/"/g, '&quot;')}" title="Books are pulling lines in this fight. Swap this leg for ${label.replace(/"/g, '&quot;')} on ${PL_BOOK_NAME[pk] || pk} (TRUST ${Math.round(x.trust)}), the best leg there by learned confidence from a fight that isn't in your slip or at risk.">⇄ ${tpEsc(surnameOf(x.fighter))} ${st}</button>`;
   };
 
   const slipRows = (() => {
@@ -21032,6 +21062,18 @@ function renderParlayLab(container: HTMLElement): void {
       const key = btn.dataset['parlayDrop'];
       if (!key) return;
       parlaySelectedLegs.delete(key);
+      renderParlayLab(container);
+    });
+  });
+  // 765b: scratch swap on a slip leg whose fight is at risk or shaky.
+  container.querySelectorAll<HTMLElement>('[data-scratch-from]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const from = btn.dataset['scratchFrom'], to = btn.dataset['scratchTo'];
+      if (!from || !to) return;
+      parlaySelectedLegs.delete(from);
+      parlaySelectedLegs.add(to);
+      showToast(`⇄ Swapped in ${btn.dataset['scratchLabel'] || 'the next leg'}`);
       renderParlayLab(container);
     });
   });
@@ -45259,8 +45301,17 @@ function toastNewLineWatch(): void {
 //   SHAKY          2+ books pulled some of either corner's lines (one book trimming
 //                  a stat is routine, so one book alone doesn't count)
 function scratchRiskChipHtml(fighter: string, opponent: string | null | undefined): string {
+  const r = fightScratchRisk(fighter, opponent);
+  if (!r) return '';
+  return r.level === 'risk'
+    ? `<span class="lw-chip lw-k-scratch sr-chip" title="${lwEsc(r.tip)}">⚠ AT RISK</span>`
+    : `<span class="lw-chip sr-chip sr-shaky" title="${lwEsc(r.tip)}">⚠ SHAKY</span>`;
+}
+/** 748's rule as data (765b reuses it for the scratch swap): 'risk' when every book
+ *  pulled every line for either corner, 'shaky' when 2+ books pulled some. */
+function fightScratchRisk(fighter: string, opponent: string | null | undefined): { level: 'risk' | 'shaky'; tip: string } | null {
   const st = _lineWatch;
-  if (!st) return '';
+  if (!st) return null;
   const corners = [fighter, opponent].filter((n): n is string => !!n && n !== '?');
   const allGone: string[] = [];
   const pulls: string[] = [];
@@ -45273,15 +45324,9 @@ function scratchRiskChipHtml(fighter: string, opponent: string | null | undefine
     if (mine.length && gone.length === mine.length) allGone.push(prettyName(name));
     for (const k of gone) { books.add(k.b); pulls.push(`${LW_BOOK_LABEL[k.b]} pulled ${prettyName(name)} ${LW_STAT_LABEL[k.s]} ${k.line} (${lwAgo(k.gone)})`); }
   }
-  if (allGone.length) {
-    const tip = `Every book pulled ${allGone.join(' and ')}'s lines. The fight may be off: check before building a slip on it.\n${pulls.join('\n')}`;
-    return `<span class="lw-chip lw-k-scratch sr-chip" title="${lwEsc(tip)}">⚠ AT RISK</span>`;
-  }
-  if (books.size >= 2) {
-    const tip = `${books.size} books pulled lines in this fight. Often a late change or a fight in doubt: one void shrinks a pick'em slip.\n${pulls.join('\n')}`;
-    return `<span class="lw-chip sr-chip sr-shaky" title="${lwEsc(tip)}">⚠ SHAKY</span>`;
-  }
-  return '';
+  if (allGone.length) return { level: 'risk', tip: `Every book pulled ${allGone.join(' and ')}'s lines. The fight may be off: check before building a slip on it.\n${pulls.join('\n')}` };
+  if (books.size >= 2) return { level: 'shaky', tip: `${books.size} books pulled lines in this fight. Often a late change or a fight in doubt: one void shrinks a pick'em slip.\n${pulls.join('\n')}` };
+  return null;
 }
 
 /** The fighter card's Line Watch chips: lines down now, and the latest price alert. */

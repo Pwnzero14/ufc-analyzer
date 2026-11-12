@@ -55086,11 +55086,34 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
 .ts-size.is-best strong { color: var(--gold); }
 .ts-size.is-neg { opacity: .55; }
 .ts-size.is-neg strong { color: var(--text3); }
+.ts-who .sr-chip { margin-left: 6px; vertical-align: 1px; }
+/* 765b: scratch swap. The swap-in leg sits under the list on a dashed gold rail;
+   the left-out fights are one amber line under the cards. */
+.ts-swap {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; gap: 4px 8px;
+  margin-top: 6px; padding: 6px 8px; border: 1px dashed rgba(248,198,74,.45); border-radius: 6px;
+  background: rgba(248,198,74,.05); cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 11px;
+}
+.ts-swap:hover { background: rgba(248,198,74,.1); }
+.ts-swap em { font-style: normal; font-size: 9px; letter-spacing: .12em; color: var(--gold); }
+.ts-swap b { min-width: 0; font-family: 'Space Grotesk', sans-serif; font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-swap .ov { color: var(--green); } .ts-swap .un { color: var(--red); }
+.ts-swap .ts-tr b { font-family: 'JetBrains Mono', monospace; color: var(--gold); text-shadow: none; }
+.ts-swap small { grid-column: 1 / -1; font-size: 9.5px; color: var(--text3); }
+.ts-skip { margin-top: 8px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .06em; color: var(--gold); }
+.parlay-scratch-swap {
+  margin-left: 4px; padding: 1px 6px; border: 1px dashed rgba(248,198,74,.55); border-radius: 4px;
+  background: rgba(248,198,74,.07); color: var(--gold); font: 600 9.5px 'JetBrains Mono', monospace; letter-spacing: .04em; white-space: nowrap; cursor: pointer;
+}
+.parlay-scratch-swap:hover { background: rgba(248,198,74,.16); }
+.parlay-scratch-swap:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 @media (max-width: 640px) {
   .ts-grid { grid-template-columns: 1fr; }
   .ts-rec { margin-left: 0; }
   .ts-leg { grid-template-columns: 16px minmax(0,1fr) auto; grid-template-areas: "n w t" "n p p"; row-gap: 2px; }
   .ts-n { grid-area: n; } .ts-who { grid-area: w; } .ts-tr { grid-area: t; } .ts-prop { grid-area: p; }
+  .ts-swap { grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "e b t" "e p p" "s s s"; }
+  .ts-swap em { grid-area: e; align-self: start; padding-top: 2px; } .ts-swap b { grid-area: b; } .ts-swap .ts-tr { grid-area: t; } .ts-swap .ts-swp { grid-area: p; } .ts-swap small { grid-area: s; }
 }
 /* ═══ GLOW-UP 741 · FIGHT CARDS AS HOLO PANELS ════════════════════════════════
    The Board's fight cards rebuilt as angular HUD panels. Laptop only; the phone's

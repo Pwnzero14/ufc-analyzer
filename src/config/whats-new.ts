@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '765b', date: '2026-11-12', title: 'Scratch swap: a safe leg ready when a fight looks shaky',
+    text: 'When the books start pulling lines in a fight, the slips now help you fix it before lock. In 🎟 TRUST SLIPS, a fight where every book pulled every line for one corner (the ⚠ AT RISK fights) is left out, so the next leg moves up, and the strip names the fights it left out. A fight where two or more books pulled some lines keeps its leg with a ⚠ SHAKY chip, and under the list a dashed ⇄ SWAP IN row offers the best leg on that book from a fight that isn\'t shaky. In Parlay Lab, a slip leg on a pick\'em book with ⚠ AT RISK or ⚠ SHAKY gets a gold ⇄ button naming the swap: tap it and that leg is replaced by the best leg on the same book by TRUST, from a fight that isn\'t already in your slip and isn\'t at risk. Only R1 SS, TD and FP legs have TRUST, so the swap only offers those, and it never changes a lean\'s side.',
+    where: 'Best Picks › 🎟 Trust Slips · Parlay Lab › your slip',
+  },
+  {
     id: '765', date: '2026-11-12', title: 'Trust Slips: ready pick\'em entries from the learned confidence',
     text: 'Under the 🔒 Locks in Best Picks there is now a 🎟 TRUST SLIPS strip with one card per pick\'em book (Pick6, Underdog, PrizePicks, Betr). Each card lists the legs that TRUST, the learned confidence behind the locks, rates highest on that book\'s own lines, one leg per fight so no two legs ride on the same bout. Under them are the 2-, 3- and 4-pick entries those legs make (a 2-pick is legs 1 and 2, a 3-pick legs 1 to 3), each with what it pays, how often every leg should hit, and the expected return. Gold marks the best size on that book and ·YOU marks the size you play most there. Underdog\'s own multipliers (×0.86, ×1.16) count in the payout. TRUST runs a little high at the top, so the chances use it pulled slightly toward 50%. Only R1 SS, TD and FP have TRUST (PrizePicks FP is on another scale), and a leg is always the lean\'s own side. The entries as they stood before the prelims are saved and graded after the card, so the strip\'s record (legs, and how many 2- and 3-picks cashed) starts after UFC 334. Tap a leg to open its fight. Display only: no lean changes.',
     where: 'Best Picks › 🎟 Trust Slips (under the Locks)',

@@ -11,6 +11,11 @@
 // as independent (same-fight legs are where pick'em entries pull against each other).
 // It never changes a lean's side: a leg is the lean's own side on that book's line.
 //
+// 765b · Scratch swap: a fight where every book pulled a corner's lines (Line Watch's
+// AT RISK) is left out, so the next leg moves up; a SHAKY fight (2+ books pulled some
+// lines) keeps its leg, flagged, with the best safe leg past the shown ones offered as
+// the swap.
+//
 // Pure: the analyzer hands in the legs and the payout profile.
 
 import { legBreakEven, type PayoutTables, type PayoutTier, type PickemBook, type PickemProfile } from './pickem-ev.js';
@@ -22,6 +27,8 @@ export interface TsLeg {
   trust: number;
   /** Underdog's own multiplier for the side (0.83x, 1.08x); 1 elsewhere. */
   mult: number;
+  /** 765b: two or more books pulled lines in this fight (Line Watch's SHAKY). */
+  shaky?: boolean;
 }
 export interface TsSize {
   n: number;
@@ -46,6 +53,8 @@ export interface TsBook {
   usual: number;
   /** The size with the best expected profit. */
   best: number | null;
+  /** 765b: the best leg past the shown ones whose fight isn't shaky, to swap in for a shaky leg. */
+  bench: (TsLeg & { p: number }) | null;
 }
 
 /** Legs under this TRUST aren't offered. */
@@ -135,7 +144,8 @@ export function buildTrustSlips(legsByBook: Partial<Record<PickemBook, TsLeg[]>>
     }
     if (!sizes.length) continue;
     const best = sizes.reduce<TsSize | null>((a, s) => (!a || s.ev > a.ev ? s : a), null);
-    out.push({ book: bk, legs: legs.slice(0, Math.max(...TS_SIZES)), sizes, usual: profile[bk]?.legs ?? 2, best: best && best.ev > 0 ? best.n : null });
+    const top = Math.max(...TS_SIZES);
+    out.push({ book: bk, legs: legs.slice(0, top), sizes, usual: profile[bk]?.legs ?? 2, best: best && best.ev > 0 ? best.n : null, bench: legs.slice(top).find(l => !l.shaky) ?? null });
   }
   return out.sort((a, b) => Math.max(...b.sizes.map(s => s.ev)) - Math.max(...a.sizes.map(s => s.ev)));
 }
