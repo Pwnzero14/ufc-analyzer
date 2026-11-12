@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '754', date: '2026-11-11', title: 'Add Bet takes "Either Fighter to Win in the First 60 Seconds"',
-    text: 'Add Bet has a new fight bet: FIGHT GONE IN 60, the market books list as "Either Fighter to Win in the First 60 Seconds" under Gone in 60 Seconds. Choose FIGHT GONE IN 60 on a leg and the fighter box turns into a list of the card's fights; pick the fight and the leg covers both fighters. It grades itself after the card: a KO, TKO or submission at or before 1:00 of round 1 wins, whoever lands it; anything later loses. GONE IN 60 (one named fighter to win inside 60 seconds) was already there, so a slip with one of each can now be entered. It works in slips and same game parlays, shows in My Bets and on the fight night tracker, and counts toward Exposure as a bet on a short fight.',
+    text: 'Add Bet has a new fight bet: FIGHT GONE IN 60, the market books list as "Either Fighter to Win in the First 60 Seconds" under Gone in 60 Seconds. Choose FIGHT GONE IN 60 on a leg and the fighter box turns into a list of the fights on the card; pick the fight and the leg covers both fighters. It grades itself after the card: a KO, TKO or submission at or before 1:00 of round 1 wins, whoever lands it; anything later loses. GONE IN 60 (one named fighter to win inside 60 seconds) was already there, so a slip with one of each can now be entered. It works in slips and same game parlays, shows in My Bets and on the fight night tracker, and counts toward Exposure as a bet on a short fight.',
     where: 'More › ＋ Add bet › leg › FIGHT GONE IN 60',
   },
   {
