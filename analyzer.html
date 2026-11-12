@@ -56858,6 +56858,12 @@ html.is-phone-web #cardContainer.cc-calib .cx-dial::after { inset: 13px; }
 #breakdownsModal .bd-s.bd-over .bd-sk { box-shadow: inset 0 0 0 1px rgba(0,232,122,.5); }
 #breakdownsModal .bd-s.bd-under .bd-sk { box-shadow: inset 0 0 0 1px rgba(255,91,120,.5); }
 #breakdownsModal .bd-line { margin: 2px -16px -14px; padding: 9px 16px 11px 22px; background: repeating-linear-gradient(135deg, rgba(140,180,255,.035) 0 6px, transparent 6px 12px), rgba(2,4,12,.6); box-shadow: inset 0 1px 0 rgba(140,180,255,.14); }
+/* GLOW-UP 757: the rounds chip sets a fight's rounds (not on the main event) */
+.fight-spine-rounds.is-settable { cursor: pointer; text-decoration: underline dotted rgba(248,198,74,.55); text-underline-offset: 3px; }
+.fight-spine-rounds.is-settable:hover { filter: brightness(1.3); }
+.fight-spine-rounds.is-settable:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fight-spine-rounds.is-set { color: #06101c !important; background: var(--gold) !important; -webkit-text-fill-color: #06101c; }
+.fight-spine-rounds i { font-style: normal; margin-left: 3px; font-size: .85em; }
 </style>
 </head>
 <body>

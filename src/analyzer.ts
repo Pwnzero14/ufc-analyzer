@@ -14,6 +14,7 @@ import type { SlipSizeRecord } from './services/slip-size.js';
 import type { CardDayMove } from './services/card-day.js';
 import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec, sideHasNoEdge, R1_5R_UNDER_BOOST } from './services/stat-targets.js';
 import type { TargetStat, StatTarget, TargetRecord } from './services/stat-targets.js';
+import { ROUNDS_OVERRIDE_KEY, applyRoundsOverrides, setRoundsOverride, type RoundsBy, type RoundsOverrides } from './services/rounds-override.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor, SC_LEANS_KEY, scoutLeansWithLines, scoutRecord, scoutEffect, scoutConfPair } from './services/breakdowns.js';
 import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore, BdScout } from './services/breakdowns.js';
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup, tapeLeanRead, tapeStandRatio } from './services/tape-index.js';
@@ -1309,8 +1310,11 @@ let cancelledFighterNames = new Set<string>();
 let cancelledFightPairs: Array<{ f1: string; f2: string }> = [];
 // Maps normalized fighter name → scheduled rounds (3 or 5) from upcoming card scrape
 const scheduledRoundsMap = new Map<string, number>();
+// 757: rounds known rather than guessed (a title fight on UFCStats, or his own choice).
+const trustedRoundsMap = new Map<string, 3 | 5>();
+const trustedRoundsBy = new Map<string, RoundsBy>();
 
-type UpcomingCardFighter = { f1: string; f2: string; scheduledRounds?: number; weightClass?: WeightClass };
+type UpcomingCardFighter = { f1: string; f2: string; scheduledRounds?: number; roundsBy?: RoundsBy; weightClass?: WeightClass };
 type UpcomingCard = { event?: string; date?: string; fighters?: UpcomingCardFighter[]; fetchedAt?: number; url?: string; location?: string; place?: string };
 type UpcomingCardResponse = { card?: UpcomingCard | null };
 
@@ -1549,12 +1553,16 @@ function applyUpcomingCardContext(card: UpcomingCard | null): void {
     upcomingEventName = '';
     upcomingFirstBellTs = 0;
     scheduledRoundsMap.clear();
+    trustedRoundsMap.clear();
+    trustedRoundsBy.clear();
     apexCardNow = null; // 702
     apexCardPlace = '';
     return;
   }
 
   scheduledRoundsMap.clear();
+  trustedRoundsMap.clear();
+  trustedRoundsBy.clear();
   upcomingCardPairs = (card.fighters || [])
     .map((fight) => {
       const f1 = normalizeName(fight.f1);
@@ -1563,12 +1571,15 @@ function applyUpcomingCardContext(card: UpcomingCard | null): void {
       const rounds = fight.scheduledRounds ?? 3;
       scheduledRoundsMap.set(f1, rounds);
       scheduledRoundsMap.set(f2, rounds);
+      if (fight.roundsBy && (rounds === 3 || rounds === 5)) { trustedRoundsMap.set(f1, rounds); trustedRoundsMap.set(f2, rounds); trustedRoundsBy.set(f1, fight.roundsBy); trustedRoundsBy.set(f2, fight.roundsBy); }
       const pair: { f1: string; f2: string; weightClass?: WeightClass } = { f1, f2 };
       if (fight.weightClass) pair.weightClass = fight.weightClass;
       return pair;
     })
     .filter((p): p is { f1: string; f2: string; weightClass?: WeightClass } => p != null);
   upcomingEventName = buildEventDisplayName(card.event || '', card.fighters);
+  upcomingCardEventRaw = card.event || ''; // 757: the key his rounds choices are kept under
+  upcomingCardFightsRaw = (card.fighters || []).map(f => ({ f1: f.f1, f2: f.f2 }));
   upcomingEventTs = parseEventDateMs(card.date || '');
   void loadCardFirstBell(card);
   // Resolve venue/altitude/cage factors from location
@@ -1695,14 +1706,57 @@ function findHeadlinerPair(): { f1: string; f2: string } | null {
 // run would otherwise put the stored card (the one that just finished) back.
 let _predGenCard: UpcomingCard | null = null;
 
+let _roundsOverrides: RoundsOverrides | null = null;
+let upcomingCardEventRaw = '';
+let upcomingCardFightsRaw: Array<{ f1: string; f2: string }> = [];
+
+/** 757: he sets a fight's scheduled rounds (the 3R / 5R chip on its fight card). Kept per
+ *  card, written onto the stored card too so the fight night tracker and breakdowns/card.json
+ *  read it, and put back after every scrape. */
+async function setFightRounds(a: string, b: string, rounds: 3 | 5): Promise<void> {
+  const head = findHeadlinerPair();
+  const na = normalizeName(a), nb = normalizeName(b);
+  if (head && na && nb && [head.f1, head.f2].includes(na) && [head.f1, head.f2].includes(nb)) { showToast('The main event is always 5 rounds.'); return; }
+  if (!upcomingCardEventRaw) { showToast('No upcoming card loaded yet, so rounds can\'t be set.'); return; }
+  // The card's own spelling, so the choice survives a rename on the books.
+  const onCard = upcomingCardFightsRaw.find(f => (areSameFighter(f.f1, a) && areSameFighter(f.f2, b)) || (areSameFighter(f.f1, b) && areSameFighter(f.f2, a)));
+  const [c1, c2] = onCard ? [onCard.f1, onCard.f2] : [a, b];
+  const raw = await storageGet<Record<string, any>>([ROUNDS_OVERRIDE_KEY, 'upcoming_ufc_card']);
+  const ov = setRoundsOverride(raw[ROUNDS_OVERRIDE_KEY] as RoundsOverrides | undefined, upcomingCardEventRaw, c1, c2, rounds);
+  const writes: Record<string, unknown> = { [ROUNDS_OVERRIDE_KEY]: ov };
+  const stored = raw['upcoming_ufc_card'] as UpcomingCard | undefined;
+  if (stored && stored.event === upcomingCardEventRaw) writes['upcoming_ufc_card'] = applyRoundsOverrides(stored, ov);
+  await storageSet(writes);
+  _roundsOverrides = ov;
+  _leanCache = null;
+  showToast(`${surnameOf(a)} vs ${surnameOf(b)}: ${rounds} rounds. The leans and fight times re-read it now.`);
+  requestDataReload();
+}
+if (typeof document !== 'undefined') {
+  // Capture phase: the chip sits inside the fight spine, whose own click opens head-to-head.
+  const onRoundsChip = (e: Event): void => {
+    const chip = (e.target as Element | null)?.closest?.('.fight-spine-rounds.is-settable') as HTMLElement | null;
+    if (!chip) return;
+    if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); e.stopPropagation();
+    const now = Number(chip.dataset.rounds) === 5 ? 5 : 3;
+    void setFightRounds(chip.dataset.ra || '', chip.dataset.rb || '', now === 5 ? 3 : 5);
+  };
+  document.addEventListener('click', onRoundsChip, true);
+  document.addEventListener('keydown', onRoundsChip, true);
+}
+
 async function syncUpcomingCardContext(forceRefresh = false, skipFinished = false): Promise<UpcomingCard | null> {
   if (typeof chrome === 'undefined' || !chrome.runtime) return null;
   if (_predGenCard) { applyUpcomingCardContext(_predGenCard); return _predGenCard; }
   const resp = await runtimeSendMessage<UpcomingCardResponse>({ type: 'GET_UPCOMING_CARD', forceRefresh, skipFinished });
-  const cached = await storageGet<Record<string, UpcomingCard | null>>(['upcoming_ufc_card']);
+  const cached = await storageGet<Record<string, any>>(['upcoming_ufc_card', ROUNDS_OVERRIDE_KEY]);
   const runtimeCard = isUsableUpcomingCard(resp?.card) ? resp!.card! : null;
-  const cachedCard = isUsableUpcomingCard(cached['upcoming_ufc_card']) ? cached['upcoming_ufc_card'] : null;
-  const card = runtimeCard || cachedCard || null;
+  const cachedCard = isUsableUpcomingCard(cached['upcoming_ufc_card']) ? cached['upcoming_ufc_card'] as UpcomingCard : null;
+  // 757: his rounds choices for this card, whichever copy of the card won.
+  _roundsOverrides = (cached[ROUNDS_OVERRIDE_KEY] as RoundsOverrides | undefined) ?? null;
+  const picked = runtimeCard || cachedCard || null;
+  const card = picked ? applyRoundsOverrides(picked, _roundsOverrides) : null;
   if (!card) {
     applyUpcomingCardContext(null);
     await storageRemove(['upcoming_ufc_card']);
@@ -4124,7 +4178,7 @@ function getConfidenceGrade(confidence: number): 'A'|'B'|'C'|'D'|'F' {
 
 function getScheduledRoundsContext(
   fighterName: string
-): { rounds: 3 | 5 | null; source: 'card' | 'inferred_main_event' | 'inferred_co_main' | 'unknown' } {
+): { rounds: 3 | 5 | null; source: 'card' | 'title' | 'override' | 'inferred_main_event' | 'inferred_co_main' | 'unknown' } {
   const normalizedName = normalizeName(fighterName);
   if (!normalizedName) return { rounds: null, source: 'unknown' };
 
@@ -4132,6 +4186,12 @@ function getScheduledRoundsContext(
   if (headliner && (headliner.f1 === normalizedName || headliner.f2 === normalizedName)) {
     return { rounds: 5, source: 'inferred_main_event' };
   }
+
+  // MODEL v83 (GLOW-UP 757): rounds the card knows rather than guesses: a title fight
+  // (UFCStats' belt icon) or his own 3R / 5R choice on the fight card. These win over
+  // the book-line reads below.
+  const known = trustedRoundsMap.get(normalizedName);
+  if (known) return { rounds: known, source: trustedRoundsBy.get(normalizedName) === 'override' ? 'override' : 'title' };
 
   // MODEL v66 — a co-main title fight is 5R too. A 3R fight lasts at most 15
   // minutes, so a fight-time line above 15 on any book for either fighter means
@@ -4141,6 +4201,11 @@ function getScheduledRoundsContext(
   const opp = f?.opponent ? allFighters.find((x) => areSameFighter(x.name, String(f.opponent))) : null;
   const ftLines = [f, opp].flatMap((x) => (x ? [x.line_ud_ft, x.line_pp_ft, x.line_p6_ft, x.line_betr_ft, x.line_dk_ft] : []));
   if (ftLines.some((v) => typeof v === 'number' && Number.isFinite(v) && v > 15)) {
+    return { rounds: 5, source: 'inferred_co_main' };
+  }
+  // 757: a Total Rounds line above 3 (DK or BetOnline) only exists for a five-round
+  // fight. The fight cards and predictions already read it; now the leans do too.
+  if (totalsSayFiveRounds(fighterName, opp?.name ?? (f?.opponent ? String(f.opponent) : null))) {
     return { rounds: 5, source: 'inferred_co_main' };
   }
 
@@ -5551,7 +5616,7 @@ function calcEnhancedFPConfidence(
       : 'form volatile';
   const roundText = roundContext.rounds == null
     ? 'rounds unknown'
-    : `${roundContext.rounds}R ${roundContext.source === 'card' ? 'confirmed' : 'inferred'}`;
+    : `${roundContext.rounds}R ${roundContext.source === 'override' ? 'set by you' : roundContext.source === 'card' || roundContext.source === 'title' ? 'confirmed' : 'inferred'}`;
   const rivalryText = rivalry.consensusLean === 'push'
     ? 'rivalry split'
     : rivalry.strongDissent
@@ -23009,9 +23074,10 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     const isMainEvent = headliner != null && headliner.f1 === pair.f1 && headliner.f2 === pair.f2;
     // 551b: the same scheduled-rounds read the board and leans use, so a co-main title
     // fight the board knows is 5R isn't projected as 3R here.
-    let rounds = getScheduledRoundsContext(pair.f1).rounds ?? (isMainEvent ? 5 : 3);
-    // 551c: a Total Rounds line above 3 only exists for a five-round fight.
-    if (rounds === 3 && totalsSayFiveRounds(pair.f1, pair.f2)) rounds = 5;
+    const pairRc = getScheduledRoundsContext(pair.f1);
+    let rounds = pairRc.rounds ?? (isMainEvent ? 5 : 3);
+    // 551c: a Total Rounds line above 3 only exists for a five-round fight (757: unless he set it).
+    if (rounds === 3 && pairRc.source !== 'override' && totalsSayFiveRounds(pair.f1, pair.f2)) rounds = 5;
 
     // Loaded (and retried) above.
     const f1Stats = statsByName.get(pair.f1) ?? null;
@@ -35024,7 +35090,9 @@ function buildFights(activeFighters: AnalyzerFighter[]): FightPair[] {
     const isMain = fightIsMainEvent(a, b);
     // 551d: the same scheduled-rounds read the leans and predictions use, so a co-main
     // title fight (a fight-time line above 15, or a Total Rounds line above 3) shows 5R here too.
-    const rounds: 3 | 5 = isMain || getScheduledRoundsContext(a.name).rounds === 5 || totalsSayFiveRounds(a.name, b?.name ?? null) ? 5 : 3;
+    // 757: a title fight or his own choice is final; otherwise the books' Total Rounds can still say 5.
+    const rc = getScheduledRoundsContext(a.name);
+    const rounds: 3 | 5 = isMain || rc.rounds === 5 || (rc.source !== 'override' && rc.source !== 'title' && totalsSayFiveRounds(a.name, b?.name ?? null)) ? 5 : 3;
     const topEdge = !!topEdgeName && (a.name === topEdgeName || b?.name === topEdgeName);
     out.push({
       fighterA: a,
@@ -35639,7 +35707,14 @@ function buildFightSpine(fight: FightPair): HTMLDivElement {
     spine.addEventListener('click', () => renderH2HModal(fight.fighterA, fb));
   }
 
-  const roundsChip = `<span class="fight-spine-rounds" title="Scheduled rounds">${fight.rounds}R</span>`;
+  // 757: the chip sets the fight's rounds when the card has them wrong (main event excluded).
+  const rq = (x: string): string => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const rCtx = getScheduledRoundsContext(fight.fighterA.name);
+  const rWhy = rCtx.source === 'override' ? 'set by you' : rCtx.source === 'title' ? 'a title fight' : rCtx.source === 'inferred_main_event' ? 'the main event' : rCtx.source === 'inferred_co_main' ? 'the books price five rounds' : 'the usual three';
+  const rSettable = !!fight.fighterB && !isPlaceholderFighter(fight.fighterA) && !isPlaceholderFighter(fight.fighterB) && rCtx.source !== 'inferred_main_event';
+  const roundsChip = rSettable
+    ? `<span class="fight-spine-rounds is-settable${rCtx.source === 'override' ? ' is-set' : ''}" role="button" tabindex="0" data-rounds="${fight.rounds}" data-ra="${rq(fight.fighterA.name)}" data-rb="${rq(fight.fighterB!.name)}" title="Scheduled rounds: ${fight.rounds} (${rWhy}). Tap to make it ${fight.rounds === 5 ? 3 : 5} if that's wrong.">${fight.rounds}R${rCtx.source === 'override' ? '<i>✓</i>' : ''}</span>`
+    : `<span class="fight-spine-rounds" title="Scheduled rounds: ${fight.rounds} (${rWhy})">${fight.rounds}R</span>`;
   const weightChip = weightClassChip(fight.weightClass);
 
   let ftBlock = '';
@@ -38840,8 +38915,9 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const _isMainEventFighter = _normFighterName != null && _headliner != null &&
     (_headliner.f1 === _normFighterName || _headliner.f2 === _normFighterName);
   // 551d: co-main title fights are 5R too, read the same way as the fight spine and predictions.
-  const isFiveRound = _isMainEventFighter || getScheduledRoundsContext(f.name).rounds === 5
-    || totalsSayFiveRounds(f.name, oppEntry?.name ?? f.opponent ?? null);
+  const _rc757 = getScheduledRoundsContext(f.name);
+  const isFiveRound = _isMainEventFighter || _rc757.rounds === 5
+    || (_rc757.source !== 'override' && totalsSayFiveRounds(f.name, oppEntry?.name ?? f.opponent ?? null));
   // Expected average actual fight durations (accounting for all finish rates in that format)
   const FIVE_ROUND_MINS  = 15.0;
   const THREE_ROUND_MINS = 9.0;

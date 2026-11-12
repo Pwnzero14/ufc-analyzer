@@ -314,6 +314,8 @@ export interface UFCFight {
   f1: string;
   f2: string;
   scheduledRounds?: number;
+  /** 757: set when the rounds are known (a title fight, or his own choice), not guessed. */
+  roundsBy?: 'title' | 'override';
   weightClass?: WeightClass;
 }
 

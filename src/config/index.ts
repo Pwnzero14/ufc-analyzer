@@ -976,7 +976,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      takes it). Held out a card at a time (6 cards, 125 fighters): 61.6% -> 64.8%,
 //      15 headlines moved (8 -> 12 hits). Gate: THIN (no leg changes side). The FP over
 //      stays on the board; Best Picks unchanged.
-export const MODEL_VERSION = 82;
+//  v83 (2026-11-11) Title fights are five rounds (pass 757). Only the main event counted
+//      as 5R unless the books posted a fight-time line above 15; UFC 334's co-main title
+//      fight (Harrison vs. Nunes) read 3R everywhere. Now a title fight on UFCStats (the
+//      belt icon) is 5R, he can set any fight's rounds on its fight card (kept per card),
+//      and a Total Rounds line above 3 counts for the leans as it already did for the
+//      fight cards. Leans move only on a fight whose rounds change.
+export const MODEL_VERSION = 83;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
