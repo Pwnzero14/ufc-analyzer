@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '769', date: '2026-11-12', title: 'Fight card FP and SS tiles show the predicted lines',
+    text: 'The PROJ FP and SS boxes on each fighter card ran their own older math and disagreed with Archive › Forecast › Predictions. That math averaged his number with what the opponent "allows", which is mostly what losers scored against the opponent (no win bonus), so anyone facing a fighter with a good record was cut about in half (Borralho and Belgaroui both read about 33 FP on 72.5 and 68.5 lines). A fight-length factor then shrank decision fighters in 3-round fights and blew up quick finishers in 5 rounds (Hokit 137 FP). The boxes now show the Prop Line Predictor\'s numbers, the same ones as Predictions: PRED FP, pred SS, the SS gap to the line and PTD. Before Generate Predictions has run for a card they show his plain average and say AVG. Display only: no lean used the old numbers.',
+    where: 'All Fighters › each fighter card',
+  },
+  {
     id: '768', date: '2026-11-12', title: 'My Placed Ledger and My Parlay Ledger in the board look',
     text: 'The two ledgers had the board shell but their working parts were still the older flat chips. The facet rails (Selection, By Book, By Stat, By Side, By Timing, Middles) are plated rows with a lit label, and every cell carries a meter of its hit rate: green or red once it sits 1.5 standard errors from your overall rate, gold when it is flat. The All / Hits / Misses / Pending switch is a cut bar. A card head is a plate with a gold rail when open and a blue one when collapsed. Each placed leg has a rail on its left edge in the colour of its result, so a run of misses reads down the column without reading the chips. A parlay slip is a plate with its leg count on a badge coloured by outcome, its money as a gold readout, and a green, red or gold rail for cashed, busted or pending. Phone layouts for both. Display only, no numbers change.',
     where: 'My Bets › My Placed Ledger · My Parlay Ledger',

@@ -2796,8 +2796,14 @@ function offForecastBadgeHtml(f: AnalyzerFighter): string {
 // background load must not rebuild it, so the chip sits in a slot that the
 // first load fills in place.
 let _ofcLoading = false;
+// 769: each board row's PROJ FP / SS tiles, rebuilt once the predictions load.
+const _statsMiniFill = new Map<string, () => string>();
 function fillOffForecastSlots(): void {
   _forecastMemo = null;
+  document.querySelectorAll<HTMLElement>('.stats-mini[data-smini]').forEach((el) => {
+    const fill = _statsMiniFill.get(el.dataset['smini'] || '');
+    if (fill) el.innerHTML = fill();
+  });
   document.querySelectorAll<HTMLElement>('.ofc-slot[data-ofc]').forEach((slot) => {
     const f = allFighters.find((x) => x.name === slot.dataset['ofc']);
     if (f) slot.innerHTML = offForecastBadgeHtml(f);
@@ -40317,26 +40323,86 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const provChain = (parts: string[]): string => parts.length >= 2
     ? `<div class="stat-prov">${parts.map((p, i) => `${i > 0 ? '<span class="stat-prov-arrow">→</span>' : ''}<span class="stat-prov-step">${p}</span>`).join('')}</div>`
     : '';
-  const fpProvHtml = (() => {
-    if (!db.loaded || (projFP == null && normDisplayFP == null)) return '';
-    const steps: string[] = [];
-    if (platformAvgFP != null) steps.push(`avg ${platformAvgFP.toFixed(1)}`);
-    if (mlAdjFP != null && platformAvgFP != null && Math.abs(mlAdjFP - platformAvgFP) >= 0.5) steps.push(`ML ${mlAdjFP.toFixed(1)}`);
-    if (projFP != null && oppAvgFPAllowed != null) steps.push(`opp ${oppAvgFPAllowed}`);
-    if (normDisplayFP != null) steps.push(`×${roundNormFactor.toFixed(2)}`);
-    const finalFP = normDisplayFP ?? projFP ?? mlAdjFP ?? platformAvgFP;
-    if (finalFP != null) steps.push(`= ${finalFP.toFixed(1)}`);
-    return provChain(steps);
-  })();
-  const ssProvHtml = (() => {
-    if (!db.loaded || (projSS == null && normDisplaySS == null)) return '';
-    const steps: string[] = [];
-    if (avgSS != null) steps.push(`avg ${avgSS.toFixed(1)}`);
-    if (projSS != null && oppAvgSSAllowed != null) steps.push(`opp ${oppAvgSSAllowed}`);
-    if (normDisplaySS != null) steps.push(`×${roundNormFactor.toFixed(2)}`);
-    if (finalDisplaySS != null) steps.push(`= ${finalDisplaySS.toFixed(1)}`);
-    return provChain(steps);
-  })();
+
+  // 769 — the PROJ FP / SS tiles show the Prop Line Predictor's numbers, the same ones
+  // Archive › Forecast › Predictions lists (Generate Predictions). The tiles used to run
+  // their own older math: (ML-adjusted avg + what the opponent ALLOWS) ÷ 2 × a fight-length
+  // factor. "Allows" is what the opponent's past opponents scored on him, mostly in their
+  // losses (no win bonus), so anyone facing a fighter with a good record was cut roughly in
+  // half (Borralho vs Belgaroui both read ~33 FP on 72.5 / 68.5 lines). The length factor
+  // then shrank every 3-round decision fighter (expected 9 min) and blew up quick finishers
+  // in 5 rounds (Hokit 76 × 1.80 = 137, KO bonus included). Display only: no lean reads these.
+  // Before the predictions load (cold open) or before Generate Predictions has run for this
+  // card, the tiles fall back to the plain average and say so; fillOffForecastSlots refills them.
+  const statsMiniInner = (): string => {
+    const plFP = projectionForLeg(f.name, 'fp', 'pick6');
+    const plSS = projectionForLeg(f.name, 'ss', null);
+    const plTD = projectionForLeg(f.name, 'td', null);
+    const predMv = currentPredictionEvent()?.predictions.find((p) => areSameFighter(p.fighter, f.name))?.modelVersion;
+    const predTag = `Prop Line Predictor${predMv ? ` (MODEL v${predMv})` : ''}`;
+    const predSrc = `Same number as Archive › Forecast › Predictions (Generate Predictions). It is where the ${predTag} expects the books to set this line: his rates against this opponent, the moneyline, the scheduled rounds and the fight-length markets.`;
+    const fpBase = mlAdjFP ?? platformAvgFP;
+    const fpShown = plFP ?? fpBase;
+    const fpTip = plFP != null
+      ? `Predicted FP line ${plFP.toFixed(1)}. ${predSrc}${platformAvgFP != null ? ` His average: ${platformAvgFP.toFixed(1)}.` : ''}`
+      : mlAdjFP != null
+        ? `No predicted line yet (run Generate Predictions for this card). Showing his average weighted by the moneyline: ${mlAdjFP.toFixed(1)}. Raw average: ${platformAvgFP != null ? platformAvgFP.toFixed(1) : '—'}.`
+        : 'No predicted line yet (run Generate Predictions for this card). Showing his fantasy points average from UFCStats history.';
+    const fpSteps: string[] = [];
+    if (platformAvgFP != null) fpSteps.push(`avg ${platformAvgFP.toFixed(1)}`);
+    if (plFP == null && mlAdjFP != null && platformAvgFP != null && Math.abs(mlAdjFP - platformAvgFP) >= 0.5) fpSteps.push(`ML ${mlAdjFP.toFixed(1)}`);
+    if (plFP != null) fpSteps.push(`line ${plFP.toFixed(1)}`);
+    const fpProv = db.loaded ? provChain(fpSteps) : '';
+    const ssShown = plSS ?? avgSS;
+    const ssDeltaV = (ssShown != null && primarySSLine != null && (plSS != null || !hasNoHistory)) ? ssShown - primarySSLine : null;
+    const ssDeltaTxt = ssDeltaV == null ? '—' : `${ssDeltaV > 0 ? '+' : ''}${ssDeltaV.toFixed(1)}`;
+    const ssDeltaCls = ssDeltaV == null ? '' : ssDeltaV >= 0 ? 'delta-plus' : 'delta-minus';
+    const ssSteps: string[] = [];
+    if (avgSS != null) ssSteps.push(`avg ${avgSS.toFixed(1)}`);
+    if (plSS != null) ssSteps.push(`line ${plSS.toFixed(1)}`);
+    const ssProv = db.loaded ? provChain(ssSteps) : '';
+    const tdShown = plTD ?? avgTDraw;
+    return `
+        <div class="stat-card stat-card-fp" title="${fpTip.replace(/"/g, '&quot;')}">
+          <div class="stat-card-head">
+            <span class="stat-card-label">${plFP!=null?'Pred FP':'Avg FP'}</span>
+            ${plFP!=null&&isFiveRound?'<span class="round-norm-tag">5R</span>':''}
+          </div>
+          <div class="stat-card-big">
+            <span class="stat-card-num${hasNoHistory&&plFP==null?' stat-nodata':''}">${hasNoHistory&&plFP==null?'—':fpShown!=null?fpShown.toFixed(1):'...'}</span>
+            <span class="stat-card-meta">${avgFPPercentileLabel}${plFP==null&&mlAdjShift!=null&&Math.abs(mlAdjShift)>=3?`<span class="ml-adj-badge ${mlAdjShift>0?'pos':'neg'}">${mlAdjShift>0?'+':''}${mlAdjShift.toFixed(1)}</span>`:''}${trendChip(fpTrend,`${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</span>
+          </div>
+          ${fpProv}
+          ${(() => { /* 741: where the projection sits between his worst and best game */
+            const v = fpShown;
+            if ((hasNoHistory && plFP == null) || v == null || db.fpFloor == null || db.fpCeiling == null || !(db.fpCeiling > db.fpFloor)) return '';
+            const pos = Math.max(0, Math.min(100, Math.round(((Number(v) - db.fpFloor) / (db.fpCeiling - db.fpFloor)) * 100)));
+            return `<div class="fc-gauge fc-range" style="--p:${pos}" aria-hidden="true"><i></i></div>`;
+          })()}
+          ${db.fpFloor!=null?`<div class="stat-card-foot">${fpFloor}–${fpCeiling}</div>`:''}
+        </div>
+        <div class="stat-card stat-card-ss">
+          <div class="stat-card-head">
+            <span class="stat-card-label">SS</span>
+            ${plSS!=null&&isFiveRound?'<span class="round-norm-tag">5R</span>':''}
+          </div>
+          <div class="stat-row" title="${(plSS!=null?`Predicted SS line ${plSS.toFixed(1)}. ${predSrc}${avgSS!=null?` His average: ${avgSS.toFixed(1)}.`:''}${ssSpreadTip?' | '+ssSpreadTip:''}`:`No predicted line yet (run Generate Predictions for this card). Average significant strikes landed per fight.${ssSpreadTip?' | '+ssSpreadTip:''}`).replace(/"/g, '&quot;')}">
+            <span class="stat-row-label">${plSS!=null?'pred':'avg'}</span>
+            <span class="stat-row-val${hasNoHistory&&plSS==null?' stat-nodata':''}">${hasNoHistory&&plSS==null?'—':ssShown!=null?ssShown.toFixed(1):'...'}${hasNoHistory?'':ssSpreadLabel?`<span class="ss-spread-inline" style="color:${ssSpreadColor}" title="${ssSpreadTip}">${ssSpreadLabel}</span>`:''}${trendChip(ssTrend,`SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</span>
+          </div>
+          ${ssProv}
+          <div class="stat-row" title="Current active platform SS betting line">
+            <span class="stat-row-label">line</span>
+            <span class="stat-row-val">${primarySSLine!=null?primarySSLine.toFixed(1):'...'}</span>
+          </div>
+          ${ssDeltaV != null && primarySSLine != null && primarySSLine > 0 ? `<div class="fc-gauge fc-edge ${ssDeltaV >= 0 ? 'pos' : 'neg'}" style="--e:${Math.min(50, Math.round((Math.abs(ssDeltaV) / primarySSLine) * 100))}" aria-hidden="true"><i></i></div>` : ''}
+          <div class="stat-delta-block ${ssDeltaCls}" title="${plSS!=null?`Predicted SS line (${plSS.toFixed(1)}) minus the book's SS line.`:'Average SS minus the SS line. Positive favours over, negative favours under.'}">
+            <span class="stat-delta-val">${ssDeltaTxt}</span>
+            ${(plTD!=null||!hasNoHistory)&&tdShown!=null?`<span class="stat-delta-td" title="${plTD!=null?`Predicted TD line ${plTD} (Prop Line Predictor, same as Predictions)`:`Average takedowns per fight ${tdShown}`}">${plTD!=null?'P':'A'}TD ${tdShown}</span>`:''}
+          </div>
+        </div>`;
+  };
+  _statsMiniFill.set(f.name, statsMiniInner);
 
   // GLOW-UP 739 — on the laptop the name block and the chips under it are two boxes
   // (.fi-head beside the stat tiles, .fi-wide across the card under them), so the chips
@@ -40410,45 +40476,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? '<div class="line-value-empty">Waiting on lines</div>' : '<div class="line-value-empty">No visible source lines</div>')}
         <!-- Removed spikeEvent and odds badge UI -->
       </div>
-      <div class="stats-mini">
-        <div class="stat-card stat-card-fp" title="${normDisplayFP!=null?`Round-normalized (${roundNormTag}): ${(projFP??mlAdjFP??platformAvgFP??0).toFixed(1)} × ${roundNormFactor.toFixed(2)} = ${normDisplayFP}. Hist avg fight: ${histAvgMins}m, expected: ${isFiveRound?FIVE_ROUND_MINS:THREE_ROUND_MINS}m.`:projFP!=null?`Opp-adjusted projection: (your avg ${baseAvgFP!.toFixed(1)} + opp allows ${oppAvgFPAllowed!.toFixed(1)}) ÷ 2 = ${projFP.toFixed(1)}. Based on ${oppFPAllowedSamples.length} opp fights.`:mlAdjFP!=null?`ML-adjusted: ${mlAdjFP.toFixed(1)} FP (win/loss FP weighted by ${f.moneyline!=null?(f.moneyline<0?f.moneyline:'+'+f.moneyline):'-'} implied win prob). Raw avg: ${platformAvgFP!=null?platformAvgFP.toFixed(1):'—'}`:'Recent fantasy points average from UFCStats history'}">
-          <div class="stat-card-head">
-            <span class="stat-card-label">${projFP!=null?'Proj FP':'Avg FP'}</span>
-            ${roundNormTag?`<span class="round-norm-tag">${roundNormTag}</span>`:''}
-          </div>
-          <div class="stat-card-big">
-            <span class="stat-card-num${hasNoHistory?' stat-nodata':''}">${hasNoHistory?'—':normDisplayFP!=null?normDisplayFP.toFixed(1):projFP!=null?projFP.toFixed(1):mlAdjFP!=null?mlAdjFP.toFixed(1):(platformAvgFP!=null?platformAvgFP.toFixed(1):'...')}</span>
-            <span class="stat-card-meta">${avgFPPercentileLabel}${projFP!=null&&!normDisplayFP?`<span class="opp-allows-badge" title="Opponent allows ${oppAvgFPAllowed} FP avg">(${oppAvgFPAllowed})</span>`:''}${mlAdjShift!=null&&Math.abs(mlAdjShift)>=3&&!normDisplayFP&&!projFP?`<span class="ml-adj-badge ${mlAdjShift>0?'pos':'neg'}">${mlAdjShift>0?'+':''}${mlAdjShift.toFixed(1)}</span>`:''}${trendChip(fpTrend,`${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</span>
-          </div>
-          ${fpProvHtml}
-          ${(() => { /* 741: where the projection sits between his worst and best game */
-            const v = normDisplayFP ?? projFP ?? mlAdjFP ?? platformAvgFP;
-            if (hasNoHistory || v == null || db.fpFloor == null || db.fpCeiling == null || !(db.fpCeiling > db.fpFloor)) return '';
-            const pos = Math.max(0, Math.min(100, Math.round(((Number(v) - db.fpFloor) / (db.fpCeiling - db.fpFloor)) * 100)));
-            return `<div class="fc-gauge fc-range" style="--p:${pos}" aria-hidden="true"><i></i></div>`;
-          })()}
-          ${db.fpFloor!=null?`<div class="stat-card-foot">${fpFloor}–${fpCeiling}</div>`:''}
-        </div>
-        <div class="stat-card stat-card-ss">
-          <div class="stat-card-head">
-            <span class="stat-card-label">SS</span>
-            ${roundNormTag?`<span class="round-norm-tag">${roundNormTag}</span>`:''}
-          </div>
-          <div class="stat-row" title="${normDisplaySS!=null?`Round-normalized (${roundNormTag}): ${displaySS!.toFixed(1)} × ${roundNormFactor.toFixed(2)} = ${normDisplaySS}.`:projSS!=null?`Opp-adjusted projection: (your avg ${avgSS!.toFixed(1)} + opp allows ${oppAvgSSAllowed!.toFixed(1)}) ÷ 2 = ${projSS.toFixed(1)}.${ssSpreadTip?' | '+ssSpreadTip:''}`:ssSpreadTip||'Average significant strikes landed per fight'}">
-            <span class="stat-row-label">${projSS!=null?'proj':'avg'}</span>
-            <span class="stat-row-val${hasNoHistory?' stat-nodata':''}">${hasNoHistory?'—':finalDisplaySS!=null?finalDisplaySS.toFixed(1):'...'}${hasNoHistory?'':ssSpreadLabel?`<span class="ss-spread-inline" style="color:${ssSpreadColor}" title="${ssSpreadTip}">${roundNormFactor!==1.0?`±${(parseFloat(ssSpreadLabel.slice(1))*roundNormFactor).toFixed(1)}`:ssSpreadLabel}</span>`:''}${projSS!=null&&!normDisplaySS?`<span class="opp-allows-badge" title="Opponent allows ${oppAvgSSAllowed} SS avg">(${oppAvgSSAllowed})</span>`:''}${trendChip(ssTrend,`SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</span>
-          </div>
-          ${ssProvHtml}
-          <div class="stat-row" title="Current active platform SS betting line">
-            <span class="stat-row-label">line</span>
-            <span class="stat-row-val">${primarySSLine!=null?primarySSLine.toFixed(1):'...'}</span>
-          </div>
-          ${ssDelta != null && primarySSLine != null && primarySSLine > 0 ? `<div class="fc-gauge fc-edge ${ssDelta >= 0 ? 'pos' : 'neg'}" style="--e:${Math.min(50, Math.round((Math.abs(ssDelta) / primarySSLine) * 100))}" aria-hidden="true"><i></i></div>` : ''}
-          <div class="stat-delta-block ${ssDeltaClass}" title="${normDisplaySS!=null?`Delta = Norm SS (${finalDisplaySS!.toFixed(1)}) minus SS line.`:projSS!=null?`Delta = Proj SS (${projSS.toFixed(1)}) minus SS line.`:'Delta = Avg SS minus SS line. Positive favors over, negative favors under.'}">
-            <span class="stat-delta-val">${ssDeltaText}</span>
-            ${normDisplayTD!=null?`<span class="stat-delta-td" title="${projTD!=null?`Proj TD opp-adj: (avg ${avgTDraw} + opp allows ${oppAvgTDAllowed}) ÷ 2 = ${projTD}, normalized: ${normDisplayTD}`:`TD normalized: ${avgTDraw} × ${roundNormFactor.toFixed(2)} = ${normDisplayTD}`}">${projTD!=null?'P':'A'}TD ${normDisplayTD}</span>`:projTD!=null&&!normDisplayTD?`<span class="stat-delta-td" title="Proj TD: (avg ${avgTDraw} + opp allows ${oppAvgTDAllowed}) ÷ 2 = ${projTD}">PTD ${projTD}</span>`:''}
-          </div>
-        </div>
+      <div class="stats-mini" data-smini="${f.name.replace(/"/g, '&quot;')}">${statsMiniInner()}
       </div>
       <div class="lean-cell">
         ${confPct > 0 ? `<div class="lean-dial ${leanClass}" style="--c:${Math.max(0, Math.min(100, Math.round(Number(displayConf) || 0)))}" aria-hidden="true"><b>${Math.round(Number(displayConf) || 0)}</b><i>CONF</i></div>` : ''}
