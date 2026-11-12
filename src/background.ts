@@ -16,6 +16,7 @@ import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdown
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import type { FnAlertMark } from './services/phone-alerts.js';
 import type { FightNightState } from './services/fight-night.js';
+import { ROUNDS_OVERRIDE_KEY, isTitleRow, applyRoundsOverrides, type RoundsBy, type RoundsOverrides } from './services/rounds-override.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
 import type { BdLink, BdStatus, BdStatuses, BdCard, BdMeta, BdNotes, BdLeanStore } from './services/breakdowns.js';
 import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans, bdGradeNeed, SC_LEANS_KEY, scoutLeansWithLines } from './services/breakdowns.js';
@@ -5718,6 +5719,8 @@ interface UpcomingCardFighter {
   f1: string;
   f2: string;
   scheduledRounds?: number;
+  /** 757: known rather than guessed (services/rounds-override.ts). */
+  roundsBy?: RoundsBy;
   weightClass?: WeightClass;
 }
 
@@ -5989,7 +5992,10 @@ async function fetchUpcomingUFCCard(forceRefresh = false, opts: { skipFinished?:
         }
         if (clean === '5') scheduledRounds = 5;
       }
-      fighters.push({ f1, f2, scheduledRounds, weightClass: weightClass ?? undefined });
+      // 757: a title fight is five rounds wherever it sits on the card.
+      const title = isTitleRow(row);
+      if (title) scheduledRounds = 5;
+      fighters.push({ f1, f2, scheduledRounds, weightClass: weightClass ?? undefined, ...(title ? { roundsBy: 'title' as RoundsBy } : {}) });
     }
 
     // UFCStats upcoming event pages don't expose the scheduled-round count in a
@@ -6016,7 +6022,7 @@ async function fetchUpcomingUFCCard(forceRefresh = false, opts: { skipFinished?:
       if (mainEvent) mainEvent.scheduledRounds = 5;
     }
 
-    const card: UpcomingCardCache = {
+    let card: UpcomingCardCache = {
       event: nextEvent.name,
       date: nextEvent.date,
       url: nextEvent.url,
@@ -6025,6 +6031,11 @@ async function fetchUpcomingUFCCard(forceRefresh = false, opts: { skipFinished?:
       location,
       place,
     };
+    // 757: his own rounds choices for this card survive the scrape.
+    try {
+      const ov = (await chrome.storage.local.get([ROUNDS_OVERRIDE_KEY]))[ROUNDS_OVERRIDE_KEY] as RoundsOverrides | undefined;
+      card = applyRoundsOverrides(card, ov);
+    } catch { /* no storage: keep the scrape */ }
     if (transient) return card;
     await StorageService.setUpcomingCard(card);
     schedulePostEventAlarm(card);
