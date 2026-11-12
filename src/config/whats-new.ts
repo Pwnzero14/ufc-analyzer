@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '755', date: '2026-11-11', title: 'Calibration, rebuilt as a console',
+    text: 'After a pass over every screen, Calibration was the one still in the older rounded look, so it is rebuilt to match the board. The top is now a console: the calibration score on the same dial the fight cards use, the verdict in plain words, and three readouts (picks graded, cards, hit rate). The curve is taller and easier to read: each confidence range shows the predicted mark as a dashed frame and the actual hit rate as a lit bar, on a ruled plot with the breakeven line labelled. The per-stat strip is a row of cells, one per confidence range, instead of small dots. Diagnosis findings are alert plates with the size of the gap in large type. The trend chart now fills the panel (it was drawn small in the middle) and its guide lines sit on the same scale as the points, which they missed by a few pixels before. The recalibration table has compact rows with the change shown as a chip. The phone has the same look. No number changed.',
+    where: 'Data › Calibration',
+  },
+  {
     id: '754', date: '2026-11-11', title: 'Add Bet takes "Either Fighter to Win in the First 60 Seconds"',
     text: 'Add Bet has a new fight bet: FIGHT GONE IN 60, the market books list as "Either Fighter to Win in the First 60 Seconds" under Gone in 60 Seconds. Choose FIGHT GONE IN 60 on a leg and the fighter box turns into a list of the fights on the card; pick the fight and the leg covers both fighters. It grades itself after the card: a KO, TKO or submission at or before 1:00 of round 1 wins, whoever lands it; anything later loses. GONE IN 60 (one named fighter to win inside 60 seconds) was already there, so a slip with one of each can now be entered. It works in slips and same game parlays, shows in My Bets and on the fight night tracker, and counts toward Exposure as a bet on a short fight.',
     where: 'More › ＋ Add bet › leg › FIGHT GONE IN 60',
