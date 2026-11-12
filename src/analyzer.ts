@@ -54556,7 +54556,8 @@ if (savedPrefs?.theme) {
 // reads the cell's own text after the Archive paints and stores nothing.
 (() => {
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
-  const SEL = '.vl-row:not(.head) > span, .stab-row:not(.head) > span, .mine-row:not(.head) > span, .promo-r';
+  // 768: the ledgers' facet cells (BY BOOK, BY STAT, BY SIDE, BY TIMING) take the meter too.
+  const SEL = '.vl-row:not(.head) > span, .stab-row:not(.head) > span, .mine-row:not(.head) > span, .promo-r, .plg-bd-cell';
   let timer = 0;
   const paint = (): void => {
     timer = 0;

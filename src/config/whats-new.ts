@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '768', date: '2026-11-12', title: 'My Placed Ledger and My Parlay Ledger in the board look',
+    text: 'The two ledgers had the board shell but their working parts were still the older flat chips. The facet rails (Selection, By Book, By Stat, By Side, By Timing, Middles) are plated rows with a lit label, and every cell carries a meter of its hit rate: green or red once it sits 1.5 standard errors from your overall rate, gold when it is flat. The All / Hits / Misses / Pending switch is a cut bar. A card head is a plate with a gold rail when open and a blue one when collapsed. Each placed leg has a rail on its left edge in the colour of its result, so a run of misses reads down the column without reading the chips. A parlay slip is a plate with its leg count on a badge coloured by outcome, its money as a gold readout, and a green, red or gold rail for cashed, busted or pending. Phone layouts for both. Display only, no numbers change.',
+    where: 'My Bets › My Placed Ledger · My Parlay Ledger',
+  },
+  {
     id: '767', date: '2026-11-12', title: 'Trust Slips, Trust Check and 100% Agreed in the board look',
     text: 'A pass over the newest sections. The three under the Locks shipped plainer than the Locks above them. Trust Slips: each book is now a ticket with a perforated stub, each leg a cut row with its number on a green or red rail for the side, a meter under every TRUST number, and the size tiles as readouts whose cash chance is a bar along the bottom, the best size lit gold. Trust Check: each TRUST band is a readout with a track. The promised rate is a white tick on it, and the real rate fills toward the tick once cards are graded, green when it holds up and red when it needs retraining. Before the first graded card the three bands show with their promised rates. 100% Agreed: the count is a gold badge with one lit cell per read, so 6 of 6 reads as more than 3 of 3 at a glance. The explainer under each section is a ruled brief, the record chip waits as a readout until the first graded card, and Trust Check has a title plate like the strips above it. Phone layouts for all three. Display only, nothing changes in what they pick.',
     where: 'Best Picks › Trust Slips · Trust Check · 100% Agreed',
