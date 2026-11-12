@@ -40308,10 +40308,19 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     if (odb.style) chips.push(`<span class="opp-chip opp-chip-style">${odb.style}</span>`);
     if (odb.avgTimeMins != null) chips.push(`<span class="opp-chip" title="Opponent average fight time — durability (a long average means they don't get finished early, so the fight goes rounds)">⏱ ${odb.avgTimeMins.toFixed(1)}m</span>`);
     const allows: string[] = [];
-    if (oppAvgFPAllowed != null) allows.push(`FP ${oppAvgFPAllowed}`);
+    // 769b: one FP average mixed two different fights. What his opponents score when he
+    // beats them (no win bonus) and when they beat him are far apart, so show both.
+    const fpWhen = (oppWon: boolean): { avg: number; n: number } | null => {
+      const v = (odb.oppHistory ?? []).filter(h => { const r = (h as { result?: string }).result; return (r === 'win' || r === 'loss') && (r === 'win') === oppWon; }).map(h => h.fp)
+        .filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0);
+      return v.length ? { avg: parseFloat((v.reduce((a, x) => a + x, 0) / v.length).toFixed(1)), n: v.length } : null;
+    };
+    const fpInWins = fpWhen(false), fpInLosses = fpWhen(true);
+    const oppShort = prettyName(oppName || 'opp').split(' ').slice(-1)[0];
+    if (fpInWins || fpInLosses) allows.push(`FP ${fpInWins ? `${fpInWins.avg} when ${oppShort} wins` : ''}${fpInWins && fpInLosses ? ' / ' : ''}${fpInLosses ? `${fpInLosses.avg} when ${oppShort} loses (${fpInLosses.n})` : ''}`);
     if (oppAvgSSAllowed != null) allows.push(`SS ${oppAvgSSAllowed}`);
     if (oppR1Allowed != null) allows.push(`R1 ${oppR1Allowed}`);
-    if (allows.length) chips.push(`<span class="opp-chip opp-chip-allows" title="Fantasy/strike output this opponent has historically ALLOWED (last 5) — the projection's opponent term">allows ${allows.join(' · ')}</span>`);
+    if (allows.length) chips.push(`<span class="opp-chip opp-chip-allows" title="What past opponents did against this fighter. FP is split by result because the two are different fights: the first number is what opponents scored when he beat them (no win bonus), the second what they scored when they beat him, with how many such fights in brackets. SS and R1 are strikes landed on him per fight. Context only: the predicted line already accounts for the opponent.">allows ${allows.join(' · ')}</span>`);
     if (odb.tdDef != null) chips.push(`<span class="opp-chip" title="Opponent takedown defense %">TD-def ${Math.round(odb.tdDef)}%</span>`);
     if (!chips.length) return '';
     return `<div class="opp-profile-strip"><span class="opp-profile-vs" title="Opponent">vs ${prettyName(oppName || 'opp')}</span>${chips.join('')}</div>`;
