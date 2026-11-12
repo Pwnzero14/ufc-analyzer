@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '753', date: '2026-11-11', title: 'Lean Over and Lean Under, rebuilt as a ranked rack',
+    text: 'The two lean lists were the last board views in the old rounded rows. Each fighter is now a bay in the same look as the fight cards: a cut-corner panel lit green for an over or red for an under, the rank as a large number down the left edge, the hexagon photo, and the confidence dial beside the lean. New in the middle of each bay is THE PLAY: the side, the line, the stat and the book to take it at, in large type, so you can read the bet without hunting for it. The chips run in one row across the bay and the book lines sit in a strip along the bottom with the pick\'s line lit gold. SLIM ROWS is now really slim: one line per fighter (rank, name, form, the play, EV, the lean), so a whole list fits on one screen; before, the chips stacked each slim row as tall as a full one. The phone has the same look. Nothing about the leans, ranks or numbers changed.',
+    where: 'Board › ▲ Lean Over / ▼ Lean Under',
+  },
+  {
     id: '752', date: '2026-11-11', title: 'A fighter\'s card can lead with his TD under instead of a weak FP over',
     text: 'Lean audit, 13 graded cards. The lean on a fighter\'s card was the weak spot: when it was an FP over it hit 7 of 23 on the cards that save every stat, while TD unders hit about 8 in 10. So when the model has him FP over and TD under, and TD unders like his have the better record (15+ graded, and a book takes the under), his card now leads with the TD under and says why. His FP over stays on the board and in Best Picks, nothing is dropped and no lean changes side. Tested a card at a time on 6 cards: 77 right became 81 of 125, with 15 leans moved (8 right before, 12 after). That is a small sample, so the Rule Scoreboard keeps grading it. Model v82.',
     where: 'Board › fighter card › lean',
