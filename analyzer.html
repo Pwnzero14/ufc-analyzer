@@ -57116,6 +57116,137 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
 .fight-spine-rounds.is-settable:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .fight-spine-rounds.is-set { color: #06101c !important; background: var(--gold) !important; -webkit-text-fill-color: #06101c; }
 .fight-spine-rounds i { font-style: normal; margin-left: 3px; font-size: .85em; }
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 760 · THE WORKING WINDOWS
+   A second pass over every screen. Three places were still plain:
+   · Add Bet: a small form of grey boxes. Now a slip console: card and book as a
+     lit bar, each leg a cut plate with its number large on a rail and the side as
+     a green or red switch, and under the stake and payout the price reads back
+     (odds, profit, how often it must win) so a mistyped number shows before saving.
+   · The ⋯ More menu: a grey dropdown. Now a cut panel with lit rows, a rail on the
+     row under the pointer and plated group labels.
+   · Archive › Calibration Curve: flat solid bars and 8px dots, while the Calibration
+     tab got the ruled plot in 755. Same treatment here: taller ruled plot, ghost
+     frame for predicted, lit bar for actual, cells for the per-stat strip.
+   Nothing loops. Display only (the price readout stores nothing).
+   ════════════════════════════════════════════════════════════════════════════ */
+/* ── Add Bet ── */
+#addBetModal .addbet-modal-box { max-width: 700px; }
+#addBetModal .ab-top {
+  margin-top: 16px; padding: 12px 14px; gap: 12px;
+  background: linear-gradient(100deg, rgba(248,198,74,.12), rgba(86,195,255,.05) 55%, transparent), rgba(6,10,22,.7);
+  box-shadow: inset 3px 0 0 var(--gold), inset 0 0 0 1px rgba(140,180,255,.14);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+#addBetModal .ab-field > span { font-family: 'Orbitron', sans-serif; font-size: 8px; letter-spacing: .2em; color: var(--text2); }
+#addBetModal .addbet-modal-box select,
+#addBetModal .addbet-modal-box input:not([type="checkbox"]) {
+  border-radius: 0 7px 0 7px; background-color: rgba(4,7,16,.9); border: 1px solid rgba(140,180,255,.24); color: #f4f7ff;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.5);
+}
+#addBetModal .addbet-modal-box select:focus,
+#addBetModal .addbet-modal-box input:not([type="checkbox"]):focus { border-color: var(--gold); box-shadow: inset 0 2px 6px rgba(0,0,0,.5), 0 0 0 2px rgba(248,198,74,.22); outline: 0; }
+#addBetModal .ab-sect { margin-top: 18px; font-family: 'Orbitron', sans-serif; letter-spacing: .24em; }
+#addBetModal .ab-sect > span { color: var(--gold); }
+#addBetModal .ab-legs { gap: 8px; margin-top: 10px; }
+#addBetModal .ab-leg {
+  border: 0; border-radius: 0; padding: 10px 10px 10px 0; column-gap: 8px;
+  background: linear-gradient(100deg, rgba(86,195,255,.07), transparent 50%), rgba(8,12,26,.9);
+  box-shadow: inset 0 0 0 1px rgba(140,180,255,.16);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+#addBetModal .ab-leg::before { display: none; }
+#addBetModal .ab-leg::after { width: 34px; background: linear-gradient(180deg, rgba(248,198,74,.3), rgba(248,198,74,.05)); box-shadow: inset -1px 0 0 rgba(248,198,74,.45); z-index: 0; }
+#addBetModal .ab-leg > * { position: relative; z-index: 1; }
+#addBetModal .ab-leg > .ab-n { width: 34px; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 17px; line-height: 1; color: #ffe08a; text-shadow: 0 0 12px rgba(248,198,74,.6); }
+@media (min-width: 561px) {
+  #addBetModal .ab-leg { grid-template-columns: 34px minmax(120px, 1fr) 92px 96px 76px 24px; }
+  #addBetModal .ab-leg.is-outcome { grid-template-columns: 34px minmax(110px, 1fr) 128px 76px 120px 24px; }
+  #addBetModal .ab-leg.is-outcome.no-pick { grid-template-columns: 34px minmax(110px, 1fr) 216px 76px 24px; }
+  #addBetModal .ab-leg.is-most { grid-template-columns: 34px minmax(110px, 1fr) 104px 96px 52px 24px; }
+}
+@media (max-width: 560px) {
+  #addBetModal .ab-leg { grid-template-columns: 30px 1fr 1fr 1fr 24px; padding-right: 8px; }
+  #addBetModal .ab-leg.is-outcome { grid-template-columns: 30px 1.4fr 1fr 24px; }
+  #addBetModal .ab-leg.is-outcome.no-pick { grid-template-columns: 30px 1.75fr 0.8fr 24px; }
+  #addBetModal .ab-leg::after, #addBetModal .ab-leg > .ab-n { width: 30px; }
+}
+#addBetModal .ab-dir {
+  border-radius: 0; font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 10px; letter-spacing: .12em; padding: 8px 6px; border: 0;
+  color: #06101c; background: linear-gradient(180deg, #5cf2a6, #00c268); box-shadow: 0 0 12px -2px rgba(0,232,122,.6);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+#addBetModal .ab-dir[data-dir="UNDER"], #addBetModal .ab-dir[data-dir="NO"] { color: #fff; background: linear-gradient(180deg, #ff7d95, #e03558); box-shadow: 0 0 12px -2px rgba(255,91,120,.6); }
+#addBetModal .ab-dir:hover { filter: brightness(1.15); }
+#addBetModal .ab-dir:disabled { color: var(--text3); background: rgba(140,160,200,.12); box-shadow: none; }
+#addBetModal .ab-line, #addBetModal #addBetStake, #addBetModal #addBetPayout { font-family: 'Orbitron', 'JetBrains Mono', monospace; font-weight: 700; }
+#addBetModal .ab-note { padding-top: 2px; font-family: 'JetBrains Mono', monospace; color: #9fd4ff; }
+#addBetModal .ab-addleg { border-radius: 0 7px 0 7px; padding: 7px 14px; font-family: 'Orbitron', sans-serif; letter-spacing: .14em; border: 1px dashed rgba(86,195,255,.55); background: rgba(86,195,255,.06); color: #9fd4ff; margin-top: 10px; }
+#addBetModal .ab-addleg:hover { background: rgba(86,195,255,.16); border-style: solid; }
+#addBetModal .why-chip { border-radius: 0 6px 0 6px; padding: 5px 10px; }
+#addBetModal .ab-money { margin-top: 10px; }
+#addBetModal #addBetStake, #addBetModal #addBetPayout { font-size: 17px; padding: 9px 12px; height: auto; }
+#addBetModal .ab-price {
+  display: grid; grid-template-columns: auto 1fr 1fr; align-items: stretch; gap: 0; margin-top: 12px;
+  background: linear-gradient(100deg, rgba(248,198,74,.16), rgba(248,198,74,.03) 45%, transparent), rgba(6,10,22,.85);
+  box-shadow: inset 0 0 0 1px rgba(248,198,74,.35), inset 0 2px 0 var(--gold);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+#addBetModal .ab-price[hidden] { display: none; }
+#addBetModal .ab-price > span { display: grid; align-content: center; gap: 4px; padding: 10px 16px; min-width: 0; }
+#addBetModal .ab-price > span + span { box-shadow: inset 1px 0 0 rgba(248,198,74,.22); }
+#addBetModal .ab-price i { font-style: normal; font-family: 'Orbitron', sans-serif; font-size: 7.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--text2); }
+#addBetModal .ab-price b { font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 18px; line-height: 1; color: #fff; }
+#addBetModal .ab-price .abp-odds b { font-size: 24px; color: #ffe08a; text-shadow: 0 0 14px rgba(248,198,74,.6); }
+#addBetModal .ab-price u { text-decoration: none; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text3); }
+#addBetModal .cw-foot { margin-top: 14px; }
+#addBetModal #addBetSaveBtn { border-radius: 0; padding: 10px 20px; font-family: 'Orbitron', sans-serif; font-weight: 800; letter-spacing: .14em; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+@media (max-width: 640px) {
+  #addBetModal .ab-price { grid-template-columns: 1fr 1fr; }
+  #addBetModal .ab-price .abp-odds { grid-column: 1 / -1; box-shadow: inset 0 -1px 0 rgba(248,198,74,.22); }
+  #addBetModal .ab-price > span + span { box-shadow: none; }
+  #addBetModal .ab-leg > .ab-n { font-size: 14px; }
+}
+/* ── ⋯ More menu ── */
+.header-overflow-panel.header-overflow-panel {
+  min-width: 204px; padding: 8px 6px 10px; gap: 1px; border: 0; border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  background: repeating-linear-gradient(0deg, rgba(160,200,255,.022) 0 1px, transparent 1px 4px), linear-gradient(160deg, rgba(22,32,60,.99), rgba(7,10,22,.99));
+  box-shadow: inset 0 2px 0 var(--gold), inset 0 0 0 1px rgba(140,180,255,.2);
+  filter: drop-shadow(0 14px 28px rgba(0,0,0,.7));
+}
+.header-overflow-panel .overflow-item { position: relative; border-radius: 0; padding: 8px 12px 8px 14px; gap: 9px; font-size: 10.5px; letter-spacing: .1em; color: #c9d6f2; }
+.header-overflow-panel .overflow-item::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; background: var(--gold); transform: scaleY(0); transition: transform 140ms ease; }
+.header-overflow-panel .overflow-item:hover, .header-overflow-panel .overflow-item:focus-visible { background: linear-gradient(90deg, rgba(248,198,74,.16), transparent 80%); color: #fff; outline: 0; }
+.header-overflow-panel .overflow-item:hover::before, .header-overflow-panel .overflow-item:focus-visible::before { transform: scaleY(1); }
+.header-overflow-panel .overflow-sep { display: flex; align-items: center; gap: 8px; margin: 8px 0 3px; padding: 0 12px 0 14px; height: auto; border: 0; font-family: 'Orbitron', sans-serif; font-size: 7.5px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; color: var(--gold); }
+.header-overflow-panel .overflow-sep::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(248,198,74,.5), transparent); }
+.header-overflow-panel .overflow-item-danger { border-top: 0; margin-top: 8px; padding-top: 8px; box-shadow: inset 0 1px 0 rgba(255,91,120,.3); }
+.header-overflow-panel .overflow-item-danger::before { background: var(--red); }
+.header-overflow-panel .overflow-item-danger:hover { background: linear-gradient(90deg, rgba(255,91,120,.2), transparent 80%); }
+/* ── Archive › Calibration Curve ── */
+#cardContainer .cal-chart { gap: 0; padding: 26px 10px 0; margin-top: 6px; align-items: flex-end; background: linear-gradient(180deg, rgba(2,4,12,.5), rgba(2,4,12,.15)); box-shadow: inset 0 0 0 1px rgba(140,180,255,.1); }
+#cardContainer .cal-col { gap: 4px; padding-bottom: 10px; }
+#cardContainer .cal-col + .cal-col { box-shadow: inset 1px 0 0 rgba(140,180,255,.07); }
+#cardContainer .cal-track { width: 100%; background: repeating-linear-gradient(0deg, rgba(140,180,255,.085) 0 1px, transparent 1px 33px); }
+#cardContainer .cal-diff { font-family: 'Orbitron', sans-serif; font-size: 10.5px; }
+#cardContainer .cal-pred { left: 27%; right: 27%; border-radius: 0; border: 1px dashed rgba(170,195,255,.5); border-bottom: 0; background: repeating-linear-gradient(135deg, rgba(160,190,255,.09) 0 4px, transparent 4px 8px); }
+#cardContainer .cal-actual { left: 33%; right: 33%; border-radius: 0; box-shadow: inset 0 3px 0 #fff; clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); }
+#cardContainer .cal-actual-good { background: linear-gradient(180deg, #2ee89a, rgba(23,184,119,.38)); }
+#cardContainer .cal-actual-warn { background: linear-gradient(180deg, #f8c64a, rgba(217,155,31,.38)); }
+#cardContainer .cal-actual-bad { background: linear-gradient(180deg, #ff8098, rgba(224,74,106,.38)); }
+#cardContainer .cal-be { box-shadow: 0 0 8px rgba(248,198,74,.5); }
+#cardContainer .cal-col:first-child .cal-be::after { content: "BREAKEVEN"; position: absolute; left: 6px; bottom: 3px; font: 700 7.5px/1 'Orbitron', sans-serif; letter-spacing: .18em; color: var(--gold); white-space: nowrap; }
+#cardContainer .cal-rate { font-family: 'Orbitron', 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 700; color: #fff; margin-top: 6px; }
+#cardContainer .cal-range, #cardContainer .cal-n { font-family: 'JetBrains Mono', monospace; }
+#cardContainer .cal-score { font-family: 'Orbitron', sans-serif; font-weight: 800; }
+#cardContainer .cal-stat-head { font-family: 'Orbitron', sans-serif; font-size: 8.5px; letter-spacing: .22em; color: var(--text2); }
+#cardContainer .cal-stat-row { gap: 12px; max-width: 760px; }
+#cardContainer .cal-stat-label { font-family: 'Orbitron', sans-serif; letter-spacing: .08em; min-width: 26px; }
+#cardContainer .cal-dots { display: flex; gap: 3px; flex: 1 1 auto; }
+#cardContainer .cal-dot { flex: 1 1 0; width: auto; height: 12px; border-radius: 0; clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%); }
+#cardContainer .cal-stat-rate { font-family: 'JetBrains Mono', monospace; min-width: 118px; text-align: right; }
+#cardContainer .cal-bcell { border-radius: 0 7px 0 7px; }
 </style>
 </head>
 <body>
@@ -57588,6 +57719,7 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
       <label class="ab-field"><span>TO WIN $ <em>(total back)</em></span><input id="addBetPayout" inputmode="decimal" placeholder="250"></label>
       <label class="ab-free"><input type="checkbox" id="addBetFree"> Bonus bet</label>
     </div>
+    <div class="ab-price" id="addBetPrice" hidden></div>
     <div class="cw-foot">
       <span class="cw-msg" id="addBetMsg"></span>
       <button class="cw-run" id="addBetSaveBtn" type="button">✓ SAVE BET</button>

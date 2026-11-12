@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '760', date: '2026-11-12', title: 'Add Bet reads your price back, and three plain windows join the board look',
+    text: 'A pass over every screen to find the ones still in the older plain look. Three were. Add Bet is rebuilt as a slip: the card and book sit in a lit bar, each leg is a cut plate with its number on a gold rail, and the side is a switch that is green for OVER or YES and red for UNDER or NO. New: once you type the stake and the total back, a readout under them shows the odds that works out to, the profit, and how often the slip has to win to break even, so a mistyped payout shows before you save. Nothing extra is stored. The More menu is now a cut panel with a gold rail on the row under the pointer and a labelled upkeep group. In the Archive, the Model calibration curve matches the Calibration tab: a taller ruled plot, a dashed frame for what the model predicted, a lit bar for what happened, the breakeven line named, and the per-stat strip drawn as cells you can read across. No change to the model.',
+    where: 'Add Bet · More menu · Data › Archive › Model › Calibration',
+  },
+  {
     id: '758', date: '2026-11-12', title: 'Phone jump rails you can see swipe, and the Recalibration table on one screen',
     text: 'On the phone, the jump rail at the top of My Bets, the Archive and Calibration hid most of its chips behind the two action buttons with nothing to say more existed. The screen\'s own name has left the rail (the tab bar already says it), the chips are cut plates that snap as you swipe, the one you are reading is solid in its group colour and the rail slides to keep it in view, a lit chevron sits at the rail\'s edge until you reach the end, and the two action buttons are smaller. The Recalibration table in Calibration had GRADE and N cut off at the phone edge; all six columns now fit on one screen, with the raw rate under each recalibrated number. The digest\'s tool buttons also ran past the right edge on the phone, which let the whole page scroll sideways; they wrap now.',
     where: 'Phone · My Bets · Archive · Calibration',
