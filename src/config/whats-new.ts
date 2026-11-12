@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '754', date: '2026-11-11', title: 'Add Bet takes "Either Fighter to Win in the First 60 Seconds"',
+    text: 'Add Bet has a new fight bet: FIGHT GONE IN 60, the market books list as "Either Fighter to Win in the First 60 Seconds" under Gone in 60 Seconds. Choose FIGHT GONE IN 60 on a leg and the fighter box turns into a list of the card's fights; pick the fight and the leg covers both fighters. It grades itself after the card: a KO, TKO or submission at or before 1:00 of round 1 wins, whoever lands it; anything later loses. GONE IN 60 (one named fighter to win inside 60 seconds) was already there, so a slip with one of each can now be entered. It works in slips and same game parlays, shows in My Bets and on the fight night tracker, and counts toward Exposure as a bet on a short fight.',
+    where: 'More › ＋ Add bet › leg › FIGHT GONE IN 60',
+  },
+  {
     id: '753', date: '2026-11-11', title: 'Lean Over and Lean Under, rebuilt as a ranked rack',
     text: 'The two lean lists were the last board views in the old rounded rows. Each fighter is now a bay in the same look as the fight cards: a cut-corner panel lit green for an over or red for an under, the rank as a large number down the left edge, the hexagon photo, and the confidence dial beside the lean. New in the middle of each bay is THE PLAY: the side, the line, the stat and the book to take it at, in large type, so you can read the bet without hunting for it. The chips run in one row across the bay and the book lines sit in a strip along the bottom with the pick\'s line lit gold. SLIM ROWS is now really slim: one line per fighter (rank, name, form, the play, EV, the lean), so a whole list fits on one screen; before, the chips stacked each slim row as tall as a full one. The phone has the same look. Nothing about the leans, ranks or numbers changed.',
     where: 'Board › ▲ Lean Over / ▼ Lean Under',

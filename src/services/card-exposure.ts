@@ -111,6 +111,8 @@ export function legNeeds(leg: ExpLegIn): ExpNeed[] {
       if (over) len('long'); break;
     case 'gtd':
       len(over ? 'long' : 'short'); break;
+    case 'fg60':
+      if (over) len('short'); break;
     case 'rnd': case 'altrnd':
       if (!over) break;
       win(me);
