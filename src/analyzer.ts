@@ -21380,6 +21380,8 @@ function buildDataSubNav(container: HTMLElement): void {
       <button class="dsn-action" data-dsn-action="collapse" type="button" title="Collapse every section">⊟ NONE</button>
     </div>`;
   container.prepend(nav);
+  // GLOW-UP 758 — the rail's "more" chevron (phone) goes once the rail is scrolled to its end, or when it never overflows.
+  { const rail = nav.querySelector<HTMLElement>('.dsn-rail'); if (rail) { let t = 0; const atEnd = () => { t = 0; nav.classList.toggle('dsn-end', rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4); }; rail.addEventListener('scroll', () => { if (!t) t = requestAnimationFrame(atEnd); }, { passive: true }); requestAnimationFrame(atEnd); } }
 
   const sectionById = (id: string) =>
     sections.find(s => s.dataset.sectionId === id) || null;
@@ -21509,6 +21511,8 @@ function buildDataSubNav(container: HTMLElement): void {
     if (activeId === lastActive) return;
     lastActive = activeId;
     for (const chip of chips) chip.classList.toggle('active', chip.dataset.target === activeId);
+    // GLOW-UP 758 — on the phone the rail scrolls so the active chip is in view (the rail only, never the page).
+    if (document.documentElement.classList.contains('is-phone-web')) { const rail = nav.querySelector<HTMLElement>('.dsn-rail'); const on = chips.find(c => c.dataset.target === activeId); if (rail && on && rail.scrollWidth > rail.clientWidth) rail.scrollTo({ left: Math.max(0, on.offsetLeft - rail.clientWidth / 2 + on.offsetWidth / 2), behavior: 'smooth' }); }
   };
   _dataSubNavScrollHandler = () => {
     if (scheduled) return;
