@@ -2,7 +2,7 @@
 // Don't edit by hand: the weekly study loop regenerates it.
 import type { FanIntel } from './fan-intel.js';
 
-export const FAN_INTEL_UPDATED = '2026-11-05';
+export const FAN_INTEL_UPDATED = '2026-11-12';
 export const FAN_INTEL: Record<string, FanIntel> = {
  "aaron pico": {
   "name": "Aaron Pico",
@@ -243,6 +243,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 50,
   "fights": 16
  },
+ "amanda nunes": {
+  "name": "Amanda Nunes",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "declining",
+  "note": "38 and back after 1,252 days; still the power, but rust and age are real questions.",
+  "date": "2026-11-12"
+ },
  "andre fili": {
   "name": "Andre Fili",
   "tags": [
@@ -264,9 +273,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "tags": [],
   "dist": null,
   "fights": null,
-  "arc": "declining",
-  "note": "Three KO losses in his last four.",
-  "date": "2026-11-05"
+  "arc": "improving",
+  "note": "Ended a three-fight skid by KO'ing Kondratavicius in R2 as a +230 underdog.",
+  "date": "2026-11-12"
  },
  "andrey pulyaev": {
   "name": "Andrey Pulyaev",
@@ -418,7 +427,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "high volume"
   ],
   "dist": 0,
-  "fights": 3
+  "fights": 3,
+  "arc": "improving",
+  "note": "3-0 in the UFC, all submissions.",
+  "date": "2026-11-12"
  },
  "bill ray goff": {
   "name": "Bill Ray Goff",
@@ -428,6 +440,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 25,
   "fights": 4
+ },
+ "billy elekana": {
+  "name": "Billy Elekana",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Lost a 15-minute fight to Fernando; his subs never came.",
+  "date": "2026-11-12"
  },
  "billy quarantillo": {
   "name": "Billy Quarantillo",
@@ -580,6 +601,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 17,
   "fights": 6
  },
+ "caio borralho": {
+  "name": "Caio Borralho",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Never finished, decision grinder (8/11 to the cards), one takedown in his last five.",
+  "date": "2026-11-12"
+ },
  "cam rowston": {
   "name": "Cam Rowston",
   "tags": [
@@ -641,6 +671,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 53,
   "fights": 17
  },
+ "charles radtke": {
+  "name": "Charles Radtke",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Control wrestler with low output, 5-2 in the UFC.",
+  "date": "2026-11-12"
+ },
  "chase hooper": {
   "name": "Chase Hooper",
   "tags": [
@@ -666,6 +705,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 42,
   "fights": 12
+ },
+ "chris duncan": {
+  "name": "Chris Duncan",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Subbed by Moicano in April; pressure and front headlocks.",
+  "date": "2026-11-12"
  },
  "chris padilla": {
   "name": "Chris Padilla",
@@ -699,7 +747,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "5R tested (3/3 to 25)"
   ],
   "dist": 36,
-  "fights": 14
+  "fights": 14,
+  "arc": "peaking",
+  "note": "KO'd Pereira in June; 3/3 to 25 minutes in five-rounders and gets better late.",
+  "date": "2026-11-12"
  },
  "cody durden": {
   "name": "Cody Durden",
@@ -883,8 +934,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": null,
   "fights": null,
   "arc": "declining",
-  "note": "About 40 (assumed), 7 UFC losses, but still durable and busy (5.6 per minute).",
-  "date": "2026-11-05"
+  "note": "Finished in about a minute at 40, his first stoppage by strikes.",
+  "date": "2026-11-12"
  },
  "david martinez": {
   "name": "David Martinez",
@@ -1037,6 +1088,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 64,
   "fights": 14
  },
+ "drew dober": {
+  "name": "Drew Dober",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "declining",
+  "note": "KO'd three times since 2023, still dangerous with the left hand.",
+  "date": "2026-11-12"
+ },
  "dricus du plessis": {
   "name": "Dricus Du Plessis",
   "tags": [
@@ -1118,6 +1178,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 67,
   "fights": 6
  },
+ "elijah smith": {
+  "name": "Elijah Smith",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "improving",
+  "note": "Finished the never-stopped-by-strikes Grant in about a minute; 5-0 in the UFC.",
+  "date": "2026-11-12"
+ },
  "elise reed": {
   "name": "Elise Reed",
   "tags": [
@@ -1179,6 +1248,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 50,
   "fights": 10
+ },
+ "evan elder": {
+  "name": "Evan Elder",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Back after 566 days.",
+  "date": "2026-11-12"
  },
  "fares ziam": {
   "name": "Fares Ziam",
@@ -1252,6 +1330,24 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 71,
   "fights": 7
+ },
+ "gabriel lorenco": {
+  "name": "Gabriel Lorenco",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Out-landed Petersen (53) but was KO'd late in R3.",
+  "date": "2026-11-12"
+ },
+ "gabriella fernandes": {
+  "name": "Gabriella Fernandes",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Kept Silva standing for 15 minutes.",
+  "date": "2026-11-12"
  },
  "gaston bolanos": {
   "name": "Gaston Bolanos",
@@ -1573,6 +1669,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 52,
   "fights": 21
  },
+ "jared gordon": {
+  "name": "Jared Gordon",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "declining",
+  "note": "Two straight stoppage losses, five KO losses overall.",
+  "date": "2026-11-12"
+ },
  "jasmine jasudavicius": {
   "name": "Jasmine Jasudavicius",
   "tags": [
@@ -1656,6 +1761,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 33,
   "fights": 6
  },
+ "jim miller": {
+  "name": "Jim Miller",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "43, still subbing people (Gordon in May).",
+  "date": "2026-11-12"
+ },
  "jj aldrich": {
   "name": "Jj Aldrich",
   "tags": [
@@ -1726,24 +1840,33 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 28,
   "fights": 18,
-  "arc": "plateauing",
-  "note": "Moved to heavyweight and KO'd Parkin in October; still 4 KO losses on his record.",
-  "date": "2026-11-05"
+  "arc": "improving",
+  "note": "KO'd the never-finished Cortes Acosta in R3 of a main event, his second straight KO at heavyweight.",
+  "date": "2026-11-12"
  },
  "jonny parsons": {
   "name": "Jonny Parsons",
   "tags": [],
   "dist": null,
   "fights": null,
-  "arc": "plateauing",
-  "note": "Back after 1,203 days, 2-0 in the UFC.",
-  "date": "2026-11-05"
+  "arc": "declining",
+  "note": "KO'd in R1 after a 1,203-day layoff.",
+  "date": "2026-11-12"
  },
  "joosang yoo": {
   "name": "Joosang Yoo",
   "tags": [],
   "dist": 33,
   "fights": 3
+ },
+ "jose delano": {
+  "name": "Jose Delano",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Landed 86 but was taken down 4 times by Magomedov.",
+  "date": "2026-11-12"
  },
  "jose delgado": {
   "name": "Jose Delgado",
@@ -1762,6 +1885,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 75,
   "fights": 4
+ },
+ "jose souza": {
+  "name": "Jose Souza",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "improving",
+  "note": "KO'd Parsons in R1 (4.27 min).",
+  "date": "2026-11-12"
  },
  "joseph morales": {
   "name": "Joseph Morales",
@@ -1783,7 +1915,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "high volume"
   ],
   "dist": 20,
-  "fights": 5
+  "fights": 5,
+  "arc": "improving",
+  "note": "5-0 in the UFC, 4 KOs (Derrick Lewis last); has never been past 15 minutes.",
+  "date": "2026-11-12"
  },
  "joshua van": {
   "name": "Joshua Van",
@@ -1895,6 +2030,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 70,
   "fights": 20
  },
+ "karine silva": {
+  "name": "Karine Silva",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "No takedowns against Fernandes; her wrestling fades after R1.",
+  "date": "2026-11-12"
+ },
  "karol rosa": {
   "name": "Karol Rosa",
   "tags": [
@@ -1922,6 +2066,24 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 40,
   "fights": 5
  },
+ "kayla harrison": {
+  "name": "Kayla Harrison",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Champion back after 524 days and neck surgery; dominant control, untested since.",
+  "date": "2026-11-12"
+ },
+ "keiichiro nakamura": {
+  "name": "Keiichiro Nakamura",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Went 15 with Schmid, who landed 71; power hasn't turned into finishes against durable opponents.",
+  "date": "2026-11-12"
+ },
  "kennedy nzechukwu": {
   "name": "Kennedy Nzechukwu",
   "tags": [
@@ -1947,6 +2109,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 63,
   "fights": 8
+ },
+ "kevin holland": {
+  "name": "Kevin Holland",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "declining",
+  "note": "12 UFC losses, 6 finishes; won a decision over Randy Brown in April.",
+  "date": "2026-11-12"
  },
  "khaos williams": {
   "name": "Khaos Williams",
@@ -2102,6 +2273,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "note": "Won a low-output decision over Yana (15 sig strikes, 5 TDs). Control, not damage.",
   "date": "2026-11-05"
  },
+ "lucas fernando": {
+  "name": "Lucas Fernando",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "improving",
+  "note": "Went 15 minutes for the first time and landed 64.",
+  "date": "2026-11-12"
+ },
  "lucia szabova": {
   "name": "Lucia Szabova",
   "tags": [],
@@ -2145,6 +2325,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 65,
   "fights": 17
+ },
+ "macy chiasson": {
+  "name": "Macy Chiasson",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "declining",
+  "note": "Three straight decision losses with low output.",
+  "date": "2026-11-12"
  },
  "magomed ankalaev": {
   "name": "Magomed Ankalaev",
@@ -2209,6 +2398,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 14,
   "fights": 7
  },
+ "mantas kondratavicius": {
+  "name": "Mantas Kondratavicius",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "First pro loss in a while, KO'd in R2 by Petroski after a fast start.",
+  "date": "2026-11-12"
+ },
  "manuel torres": {
   "name": "Manuel Torres",
   "tags": [
@@ -2249,6 +2447,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 0,
   "fights": 3
+ },
+ "marcos degli": {
+  "name": "Marcos Degli",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "No takedowns on Raposo in 15 minutes.",
+  "date": "2026-11-12"
  },
  "marcus mcghee": {
   "name": "Marcus McGhee",
@@ -2412,6 +2619,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": 40,
   "fights": 5
  },
+ "melquizael costa": {
+  "name": "Melquizael Costa",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "plateauing",
+  "note": "Moving up after a decision loss to Allen.",
+  "date": "2026-11-12"
+ },
  "melsik baghdasaryan": {
   "name": "Melsik Baghdasaryan",
   "tags": [],
@@ -2556,7 +2772,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "low volume"
   ],
   "dist": 80,
-  "fights": 5
+  "fights": 5,
+  "arc": "plateauing",
+  "note": "Landed 71 against Degli over 15, far above his usual output.",
+  "date": "2026-11-12"
  },
  "modestas bukauskas": {
   "name": "Modestas Bukauskas",
@@ -2606,6 +2825,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 44,
   "fights": 9
+ },
+ "murtazali magomedov": {
+  "name": "Murtazali Magomedov",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "improving",
+  "note": "4 takedowns and 15 minutes against Delano: first time to the cards, still unbeaten (assumed win).",
+  "date": "2026-11-12"
  },
  "muslim salikhov": {
   "name": "Muslim Salikhov",
@@ -2747,6 +2975,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 18,
   "fights": 22
+ },
+ "nina milosevic": {
+  "name": "Nina Milosevic",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "improving",
+  "note": "2-0 with a R2 KO of Cachoeira.",
+  "date": "2026-11-12"
  },
  "noah gugnon": {
   "name": "Noah Gugnon",
@@ -2904,8 +3141,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": null,
   "fights": null,
   "arc": "declining",
-  "note": "Lost 3 straight, two by sub; 9 UFC losses.",
-  "date": "2026-11-05"
+  "note": "Stopped in R2 by Milosevic: four straight losses.",
+  "date": "2026-11-12"
  },
  "punahele soriano": {
   "name": "Punahele Soriano",
@@ -3262,7 +3499,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "decision winner"
   ],
   "dist": 100,
-  "fights": 4
+  "fights": 4,
+  "arc": "improving",
+  "note": "Ground Turman out for 15 minutes with 6 takedowns.",
+  "date": "2026-11-12"
  },
  "serghei spivac": {
   "name": "Serghei Spivac",
@@ -3321,6 +3561,15 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 75,
   "fights": 4
+ },
+ "stephen thompson": {
+  "name": "Stephen Thompson",
+  "tags": [],
+  "dist": null,
+  "fights": null,
+  "arc": "declining",
+  "note": "43, three straight losses, back after 489 days.",
+  "date": "2026-11-12"
  },
  "steve erceg": {
   "name": "Steve Erceg",
@@ -3432,8 +3681,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": null,
   "fights": null,
   "arc": "plateauing",
-  "note": "Back to winning with a sub of Godinez after the title loss to Weili.",
-  "date": "2026-11-05"
+  "note": "Couldn't land a takedown on Jandiroba (0 on 2.5); the wrestling edge vanishes against elite grapplers.",
+  "date": "2026-11-12"
  },
  "terrance mckinney": {
   "name": "Terrance Mckinney",
@@ -3447,7 +3696,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "high volume"
   ],
   "dist": 0,
-  "fights": 15
+  "fights": 15,
+  "arc": "plateauing",
+  "note": "12 of 14 UFC fights end in R1, wins and losses alike.",
+  "date": "2026-11-12"
  },
  "theodor berggren": {
   "name": "Theodor Berggren",
@@ -3464,7 +3716,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "chin concerns"
   ],
   "dist": 50,
-  "fights": 8
+  "fights": 8,
+  "arc": "improving",
+  "note": "KO'd Lorenco late in R3, after two KO losses of his own.",
+  "date": "2026-11-12"
  },
  "tim elliott": {
   "name": "Tim Elliott",
@@ -3567,7 +3822,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "high volume"
   ],
   "dist": 0,
-  "fights": 11
+  "fights": 11,
+  "arc": "plateauing",
+  "note": "Never been to a decision; KO'd Rodriguez in August after the Soriano KO loss.",
+  "date": "2026-11-12"
  },
  "valter walker": {
   "name": "Valter Walker",
@@ -3618,8 +3876,8 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   "dist": null,
   "fights": null,
   "arc": "plateauing",
-  "note": "Decision fighter who loses only to the elite grapplers (Dern twice).",
-  "date": "2026-11-05"
+  "note": "Kept Suarez from taking her down for 15 minutes; still a decision fighter.",
+  "date": "2026-11-12"
  },
  "vitor petrino": {
   "name": "Vitor Petrino",
@@ -3637,9 +3895,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 60,
   "fights": 15,
-  "arc": "plateauing",
-  "note": "Never finished, but lost decisions to Volkov and Blaydes in 2026: a gatekeeper to the top 5 for now.",
-  "date": "2026-11-05"
+  "arc": "declining",
+  "note": "First finish loss (KO'd by Walker in R3) after decision losses to Volkov and Blaydes: three straight losses.",
+  "date": "2026-11-12"
  },
  "wang cong": {
   "name": "Wang Cong",
@@ -3657,9 +3915,9 @@ export const FAN_INTEL: Record<string, FanIntel> = {
   ],
   "dist": 56,
   "fights": 9,
-  "arc": "declining",
-  "note": "Back after 1,070 days on a 3-fight skid.",
-  "date": "2026-11-05"
+  "arc": "plateauing",
+  "note": "Lasted 15 minutes after a 1,070-day layoff and landed 36; lost, but more durable than his record suggested.",
+  "date": "2026-11-12"
  },
  "wes schultz": {
   "name": "Wes Schultz",
@@ -3724,7 +3982,10 @@ export const FAN_INTEL: Record<string, FanIntel> = {
    "high volume"
   ],
   "dist": 20,
-  "fights": 5
+  "fights": 5,
+  "arc": "improving",
+  "note": "4 KOs in 4 UFC wins, the latest in September.",
+  "date": "2026-11-12"
  },
  "zach reese": {
   "name": "Zach Reese",
