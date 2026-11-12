@@ -970,7 +970,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      50%) and called it the opponent's. Own TDD had no link to his TD line: overs 29% /
 //      30% / 34% by band vs 31% on 427 lines. The opponent's real TDD stays in the
 //      matchup edge. Leans move only where that 0.5 decided the side or the tier.
-export const MODEL_VERSION = 81;
+//  v82 (2026-11-11) A TD under can lead an FP over (pass 752, lean audit). v79 kept the
+//      headline on FP's side; FP overs were the weakest headline left (7/23). A TD under
+//      now leads an FP over when its WIN % cell beats FP's (15+ graded leans, a book
+//      takes it). Held out a card at a time (6 cards, 125 fighters): 61.6% -> 64.8%,
+//      15 headlines moved (8 -> 12 hits). Gate: THIN (no leg changes side). The FP over
+//      stays on the board; Best Picks unchanged.
+export const MODEL_VERSION = 82;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
