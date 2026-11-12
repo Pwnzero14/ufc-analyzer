@@ -29674,7 +29674,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // Build calibration curve HTML
   const calibActiveBuckets = calibBuckets.filter(b => b.total > 0);
   const calibCurveHtml = calibActiveBuckets.length >= 2 ? (() => {
-    const maxBarH = 96;
+    const maxBarH = 132; // 760: the same height as the Calibration tab's curve
     // GLOW-UP 605 — your usual slip's per-leg breakeven, the same goalpost the KPI meter uses.
     const goal = pickemGoalpost(_pickemProfile);
     const BREAKEVEN_PCT = goal.pct;
@@ -51172,7 +51172,34 @@ function paintAddBetGames(): void {
   }
   paintAddBetGamesSum();
 }
+/** GLOW-UP 760: the slip's price, read back as he types the stake and the payout: the
+ *  American odds they work out to, the profit, and how often the bet has to win to break
+ *  even. A check on the two numbers before saving; nothing is stored from it. */
+function paintAddBetPrice(): void {
+  const el = document.getElementById('addBetPrice');
+  if (!el) return;
+  const num = (id: string): number => Number(String((document.getElementById(id) as HTMLInputElement | null)?.value ?? '').replace(/[\s$,]/g, ''));
+  const stake = num('addBetStake'), pay = num('addBetPayout');
+  const free = !!(document.getElementById('addBetFree') as HTMLInputElement | null)?.checked;
+  // A bonus bet's stake isn't returned, so the whole payout is profit.
+  const profit = free ? pay : pay - stake;
+  if (!(stake > 0) || !(pay > 0) || !(profit > 0)) { el.hidden = true; el.innerHTML = ''; return; }
+  const dec = 1 + profit / stake;
+  const american = dec >= 2 ? `+${Math.round((dec - 1) * 100).toLocaleString('en-US')}` : `−${Math.round(100 / (dec - 1)).toLocaleString('en-US')}`;
+  const be = 100 / dec;
+  el.hidden = false;
+  el.innerHTML = `<span class="abp-odds"><i>Odds</i><b>${american}</b></span>`
+    + `<span class="abp-cell"><i>Profit</i><b>$${profit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></span>`
+    + `<span class="abp-cell"><i>Must win</i><b>${be >= 10 ? be.toFixed(0) : be.toFixed(1)}%</b><u>of the time to break even</u></span>`;
+}
+if (typeof document !== 'undefined') {
+  const onAbMoney = (e: Event): void => { if ((e.target as Element | null)?.closest?.('#addBetModal .ab-money')) paintAddBetPrice(); };
+  document.addEventListener('input', onAbMoney);
+  document.addEventListener('change', onAbMoney);
+}
+
 function paintAddBetGamesSum(): void {
+  paintAddBetPrice();
   const el = document.getElementById('addBetGamesSum');
   if (!el) return;
   const { games } = addBetGames(_ab.cards[_ab.card]);
