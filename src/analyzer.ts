@@ -33318,7 +33318,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   for (const pt of CALIB_STAT_TYPES) calibByType[pt] = makeBuckets();
 
   // Per-event calibration (for temporal trend)
-  type EventCalib = { event: string; date: number; hits: number; total: number; brierSum: number };
+  type EventCalib = { event: string; date: number; hits: number; total: number; brierSum: number; /** 756: [hits, total] per confidence bucket, for the trend */ bk: Array<[number, number]> };
   const eventCalibMap = new Map<string, EventCalib>();
 
   // Over/under breakdown
@@ -33375,7 +33375,8 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       const eventName = String(snap?.event || 'Unknown');
       // 676: the card's day; eventDate is the day the snapshot was saved.
       const eventDate = Date.parse(String(snap?.cardDate || snapCardDaysCal.get(snapEventKey) || snap?.eventDate || snap?.capturedAt || ''));
-      const ec = eventCalibMap.get(snapEventKey) || { event: eventName, date: Number.isFinite(eventDate) ? eventDate : 0, hits: 0, total: 0, brierSum: 0 };
+      const ec = eventCalibMap.get(snapEventKey) || { event: eventName, date: Number.isFinite(eventDate) ? eventDate : 0, hits: 0, total: 0, brierSum: 0, bk: calibBuckets.map(() => [0, 0] as [number, number]) };
+      ec.bk[bi][1]++; if (isHit) ec.bk[bi][0]++;
       ec.total++;
       if (isHit) ec.hits++;
       const predicted = conf / 100;
@@ -33679,17 +33680,29 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     const padR = 26;
     const plotW = svgW - padL - padR;
 
-    // Compute running calibration score per event (cumulative Brier)
-    let cumBrierSum = 0;
-    let cumBrierN = 0;
+    // 756: the running score is the SAME score the top of the page shows (how far each
+    // confidence range's hit rate sits from its confidence), worked out on every pick graded
+    // up to that card. It used to be a per-pick Brier score, which sits near 50 whatever the
+    // model does (a single win or loss is always about half a point from a 50-70% call), so
+    // the line was flat and its "current" disagreed with the top score.
+    const cum: Array<[number, number]> = calibBuckets.map(() => [0, 0] as [number, number]);
+    const scoreNow = (): number | null => {
+      let sum = 0, n = 0;
+      calibBuckets.forEach((b, k) => { const [h, t] = cum[k]; if (t < 2) return; sum += ((b.midpoint / 100) - (h / t)) ** 2; n++; });
+      return n > 0 ? Math.round((1 - Math.sqrt(sum / n)) * 100) : null;
+    };
+    const plotted = new Set(eventCalibArr);
+    const scoreAt = new Map<EventCalib, number>();
+    for (const e of Array.from(eventCalibMap.values()).sort((x, y) => x.date - y.date)) {
+      e.bk.forEach(([h, t], k) => { cum[k][0] += h; cum[k][1] += t; });
+      const sc = scoreNow();
+      if (plotted.has(e) && sc != null) scoreAt.set(e, sc);
+    }
     const trendPoints: Array<{ x: number; y: number; label: string; rate: number; n: number; brierScore: number }> = [];
     for (let i = 0; i < eventCalibArr.length; i++) {
       const e = eventCalibArr[i];
       const hitRate = Math.round((e.hits / e.total) * 100);
-      cumBrierSum += e.brierSum;
-      cumBrierN += e.total;
-      const avgBrier = cumBrierSum / cumBrierN;
-      const calScore = Math.round((1 - Math.sqrt(avgBrier)) * 100);
+      const calScore = scoreAt.get(e) ?? calibScore ?? 0;
       const x = padL + (i / Math.max(1, eventCalibArr.length - 1)) * plotW;
       const y = svgH - 6 - (calScore / 100) * (svgH - 16);
       trendPoints.push({ x, y, label: e.event.replace(/UFC\s*(Fight Night|on ESPN):?\s*/i, '').trim(), rate: hitRate, n: e.total, brierScore: calScore });
