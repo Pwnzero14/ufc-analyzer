@@ -166,10 +166,10 @@ interface ModelRivalryResult {
   strongDissent: ModelRivalryOpinion | null;
 }
 /** GLOW-UP 544g — model rules that flip a lean's side, graded live by the Rule Scoreboard. */
-type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td';
+type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td' | 'v85';
 /** The side each rule flips TO. A later pass (weight-miss) can flip a lean back; the
  *  snapshot only keeps the tag while the lean still sits on the rule's side. */
-const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under' };
+const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under' };
 /** GLOW-UP 552f · MODEL v69 — flip rules that have switched themselves off (RULE SWITCH,
  *  under the Rule Scoreboard). Read from storage before the first lean is built; empty
  *  means every rule is on. */
@@ -11937,7 +11937,57 @@ function _getOppPace(fighter: AnalyzerFighter): { oppPaceHigh: boolean; oppPaceT
 type WeightMissShadow = { conf: number; avg: number | undefined; lean: 'over' | 'under' | 'push' | 'none'; reasonsLen: number };
 // 629: what the scout pass changed, so the next pass can undo it first.
 interface ScoutShadow { conf: number; reasonsLen: number; after: number; reasonsAfter: number }
-type LeanWithShadow = LeanResult & { _wmKey?: string; _wmOrig?: WeightMissShadow; _scOrig?: ScoutShadow; _prOrig?: ScoutShadow };
+// v85: what the learned-confidence check changed on the FP lean, so the next pass can undo it first.
+interface TrustVetoShadow { lean: LeanResult['lean']; conf: number; rule: ModelRuleId | undefined; ruleShadow: ModelRuleId | undefined; reason: LeanReason }
+type LeanWithShadow = LeanResult & { _wmKey?: string; _wmOrig?: WeightMissShadow; _scOrig?: ScoutShadow; _prOrig?: ScoutShadow; _tvOrig?: TrustVetoShadow };
+
+// ── MODEL v85 · an FP over the learned model rates 65%+ under is called under ──────────
+// The learned confidence (761, services/lean-trust.ts) was shipped to order the Locks
+// only, because as a side picker over every line it just ties always-under. But where it
+// is sure, it is right: on 28 real cards it had never seen its 65-70% sides hit 65%, 70-80
+// 72% and 80%+ 78%. FP is the board's weakest stat (114 of 236, 48%, on 13 graded cards)
+// and its overs are the weak half (35 of 81). The FP overs it rates 65%+ under hit 5 of
+// 24 on those cards, so the under went 19 of 24 (11 of 13 cards with one had the under
+// ahead or level); FP leans 114 -> 128 of 236, every graded leg 276 -> 290 of 476. Four
+// of the 24 were v62's flips to the over (1 of 4). TD overs it rated the same way hit 3
+// of 5 and R1 SS overs 0 of 4: too few, so they keep their side. The model in the app is
+// trained through 11-07 and has seen those 13 cards' fights (on rebuilt lines), so this
+// record is optimistic; its bands on those cards (65-70: 65%, 70-80: 76%) sit close to
+// the unseen-card ones, and the rule switch below grades it live and turns it off at
+// 50% or less over 20 legs. Not a removal: the fighter keeps an FP pick, and 57 of 236
+// FP leans stay overs. PrizePicks FP lines and debutants are untouched (the model does
+// not speak there).
+const TRUST_VETO_AT = 65;
+const TRUST_VETO_CONF = 62;
+function undoTrustVeto(fighter: AnalyzerFighter): void {
+  const lean = fighter.lean as LeanWithShadow | null | undefined;
+  const o = lean?._tvOrig;
+  if (!lean || !o) return;
+  lean.lean = o.lean; lean.conf = o.conf; lean.rule = o.rule; lean.ruleShadow = o.ruleShadow;
+  if (lean.reasons) { const i = lean.reasons.indexOf(o.reason); if (i >= 0) lean.reasons.splice(i, 1); }
+  delete lean._tvOrig;
+}
+function applyTrustVetoToFighter(fighter: AnalyzerFighter): void {
+  const lean = fighter.lean as LeanWithShadow | null | undefined;
+  if (!lean || lean.lean !== 'over' || lean._tvOrig) return;
+  const line = getSourceActiveLine(fighter, 'fp');
+  const book = getSourceActivePlatformKey(fighter, 'fp');
+  const under = leanTrustPct(fighter, 'fp', 'under', line, book);
+  if (under == null || under < TRUST_VETO_AT) return;
+  const off = _rulesOff.has('v85');
+  const reason: LeanReason = off
+    ? { icon: 'neu', text: `The learned model gives the under ${under}% on ${line}, but the v85 check is switched off: its unders stopped beating the over on recent cards` }
+    : { icon: 'neg', text: `Under, not over: the learned model gives the under ${under}% on ${line}. FP overs it rated 65%+ under have hit 5 of 24 (model v85)` };
+  lean._tvOrig = { lean: lean.lean, conf: lean.conf, rule: lean.rule, ruleShadow: lean.ruleShadow, reason };
+  if (!lean.reasons) lean.reasons = [];
+  if (off) { lean.ruleShadow = 'v85'; lean.reasons.push(reason); return; }
+  lean.lean = 'under';
+  lean.conf = TRUST_VETO_CONF;
+  lean.rule = 'v85';
+  lean.ruleShadow = undefined;
+  lean.reasons.unshift(reason);
+}
+
 
 function applyWeightMissToFighter(fighter: AnalyzerFighter): void {
   const sig = _weightMissSignals.get(fighter.name.toLowerCase());
@@ -12438,6 +12488,8 @@ function primeCaches(): void {
     const norm = (normalizeName(f.name) || f.name).toLowerCase();
     _fighterByNorm.set(norm, f);
   }
+  // v85: take the learned-confidence check off first, so the passes below see the leans they left.
+  for (const f of allFighters) undoTrustVeto(f);
   // 643: UFC.com's official weigh-ins into the miss signals first (idempotent).
   applyOfficialWeighIns();
   // Apply weight-miss adjustments to all sub-leans (mutates in place; idempotent).
@@ -12447,6 +12499,9 @@ function primeCaches(): void {
   for (const f of allFighters) applyScoutToFighter(f, promoOn('scout') ? scDoc : null); // 649: unless switched off
   // 649: then whatever he has promoted on the promotion board (same shape; never flips a lean).
   for (const f of allFighters) applyPromotionsToFighter(f, scDoc);
+  // v85: last, an FP over the learned model rates 65%+ under is called under (waits for the trees to load; the load repaints).
+  ensureLeanTrust();
+  for (const f of allFighters) applyTrustVetoToFighter(f);
   // Compute effective leans now that sub-leans are adjusted.
   _leanCache = new Map();
   for (const f of allFighters) {
@@ -14161,7 +14216,8 @@ let _trustLoadAsked = false;
 function ensureLeanTrust(): void {
   if (_trustLoadAsked) return;
   _trustLoadAsked = true;
-  void loadLeanTrust().then((ok) => { if (ok && allFighters.length) renderFighters(); }).catch(() => { /* locks keep the old order */ });
+  // v85: prime at once, so no lean snapshot is taken between the load and the repaint with the check still off.
+  void loadLeanTrust().then((ok) => { if (ok && allFighters.length) { primeCaches(); renderFighters(); } }).catch(() => { /* leans and locks keep their own order */ });
 }
 /** The record features the model reads for this fighter on the upcoming card. */
 function leanTrustFeats(f: AnalyzerFighter): Record<string, number> | null {
@@ -17696,6 +17752,9 @@ async function persistAiLeanSnapshot(fighters: AnalyzerFighter[]): Promise<void>
     // Awaiting makes the stored value deterministic; it early-returns once populated.
     await initRecalibrationMap();
     const recalReady = isRecalibrationReady();
+    // v85: the learned-confidence check changes FP sides, so the trees load and the leans
+    // are primed before they are read; a save at page load used to run ahead of both.
+    if (await loadLeanTrust()) primeCaches();
 
     const picks = fighters
       .map((f) => {
@@ -24411,6 +24470,9 @@ const RULE_SCOREBOARD: RuleScoreSpec[] = [
   { id: 'v62', version: 62, stat: 'fp', title: 'FP unders on favourites → over',
     what: 'An FP under on a −120 to −249 favourite below 62 confidence is called over',
     promise: 79, promiseNote: 'the over hit 19 of 24 on the 14 cards it was built on', replay: [53.1, 58.4], keepAt: 65, floor: 50 },
+  { id: 'v85', version: 85, stat: 'fp', title: 'FP overs the learned model rates 65%+ under → under',
+    what: 'An FP over is called under when the learned confidence (761) gives the under 65% or more on that line',
+    promise: 68, promiseNote: 'the learned model\'s 65%+ sides hit 65-78% on 28 unseen cards; these overs hit 5 of 24 on 13 cards', replay: [48.3, 54.2], keepAt: 60, floor: 50 },
   { id: 'v63', version: 63, stat: null, title: 'Parlay legs priced at 56%',
     what: 'Parlay Lab prices every leg 55–57%; v55 priced them about 52%',
     promise: 56, promiseNote: 'legs should hit about the price v63 puts on them', keepAt: 54, floor: 50 },
@@ -24525,7 +24587,7 @@ const RULE_SWITCH_KEY = 'rule_switch_v1';
 const RULE_SWITCH_CARDS = 10;
 const RULE_SWITCH_MIN_LEGS = 20;
 const RULE_SWITCH_ON_AT = 55;
-const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td'];
+const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85'];
 type RuleSwitchRow = { on: boolean; changedAt: string | null; h: number; n: number; cards: number };
 type RuleSwitchState = { at: string; rules: Partial<Record<ModelRuleId, RuleSwitchRow>> };
 let _ruleSwitchLoad: Promise<void> | null = null;
@@ -24566,7 +24628,7 @@ function decideRuleSwitch(prev: RuleSwitchRow | undefined, rec: { h: number; n: 
   }
   return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
-const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip' };
+const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check' };
 /** Re-checks every flip rule on its settled record; saves the result, and toasts and
  *  rebuilds the leans when one switches. Runs when the analyzer first reads the
  *  settled record and on every Archive render (so a settle there is picked up). A
