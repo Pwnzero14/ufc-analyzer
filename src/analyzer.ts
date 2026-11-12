@@ -11667,23 +11667,38 @@ const HEADLINE_MIN_N = 15;
 const HEADLINE_ALTS: Array<[LeanSource, string, (f: AnalyzerFighter) => LeanResult | null | undefined]> = [
   ['ss', ' (SS)', f => f.lean_ss], ['td', ' (TD)', f => f.lean_td], ['ft', ' (FT)', f => f.lean_ft],
 ];
-function headlineByRecord(f: AnalyzerFighter, dir: 'over' | 'under', placeable: (src: string) => boolean): EffectiveLean | null {
+// ── MODEL v82 · a TD under can lead an FP over ─────────────────────────────
+// v79 only let a stat on FP's own side lead. But the weakest headline left is the FP
+// over (23 of them, 7 hits, on the 6 cards that save every stat's lean), and many of
+// those fighters carry a TD under with the best record on the board. So a TD under
+// may lead an FP over on the same test (its WIN % cell beats FP's, 15+ graded leans,
+// a book takes the under). Held out a card at a time on those 6 cards (125 fighters):
+// 77 -> 81 hits (61.6% -> 64.8%), 15 headlines moved (8 hits before, 12 after), 3 cards
+// better, 2 the same, 1 worse. Thin, and the gate says so. SS unders were tried in the
+// same seat and went 2 of 5, so only TD crosses. The FP over stays on the board and in
+// Best Picks: this moves the fighter card's lean, never a side.
+function headlineByRecord(f: AnalyzerFighter, dir: 'over' | 'under', placeable: (src: string, side: 'over' | 'under') => boolean): EffectiveLean | null {
   if (!_winCells || !f.lean) return null;
   const fpPct = winCellPct(f.lean.conf, 'fp', dir);
   if (fpPct == null) return null;
-  let best: { l: LeanResult; src: LeanSource; label: string; pct: number } | null = null;
+  let best: { l: LeanResult; src: LeanSource; label: string; pct: number; side: 'over' | 'under' } | null = null;
   for (const [src, label, get] of HEADLINE_ALTS) {
     const l = get(f);
-    if (!l || l.lean !== dir) continue;
-    if ((_winCells.sideN.get(`${src}|${dir}`) || 0) < HEADLINE_MIN_N) continue;
-    const pct = winCellPct(l.conf, src, dir);
+    if (!l) continue;
+    const cross = dir === 'over' && src === 'td' && l.lean === 'under';
+    if (l.lean !== dir && !cross) continue;
+    const side: 'over' | 'under' = cross ? 'under' : dir;
+    if ((_winCells.sideN.get(`${src}|${side}`) || 0) < HEADLINE_MIN_N) continue;
+    const pct = winCellPct(l.conf, src, side);
     if (pct == null || pct <= (best?.pct ?? fpPct)) continue;
-    if (!placeable(src)) continue;
-    best = { l, src, label, pct };
+    if (!placeable(src, side)) continue;
+    best = { l, src, label, pct, side };
   }
   if (!best) return null;
   const stat = best.src.toUpperCase();
-  const why = { icon: 'pos' as const, text: `Leads with ${stat}: ${stat} ${dir}s like this have hit ${Math.round(best.pct)}%, FP ${dir}s like this ${Math.round(fpPct)}% (model v79)` };
+  const why = best.side === dir
+    ? { icon: 'pos' as const, text: `Leads with ${stat}: ${stat} ${dir}s like this have hit ${Math.round(best.pct)}%, FP ${dir}s like this ${Math.round(fpPct)}% (model v79)` }
+    : { icon: 'pos' as const, text: `Leads with ${stat} under: ${stat} unders like this have hit ${Math.round(best.pct)}%, FP overs like this ${Math.round(fpPct)}%. His FP over is still on the board (model v82)` };
   return { ...best.l, reasons: [why, ...(best.l.reasons || [])], _source: best.src, _label: best.label };
 }
 
@@ -11708,7 +11723,7 @@ function _computeEffectiveLean(f: AnalyzerFighter): EffectiveLean {
     // placeable FP under declared dead and fell through to a sub-lean. A dog's FP
     // under is blocked on exactly Pick6 and Betr; Underdog and PrizePicks post it.
     if (fpDir === 'push' || _pl('fp')) {
-      const lead = fpDir === 'push' ? null : headlineByRecord(f, fpDir, _pl);
+      const lead = fpDir === 'push' ? null : headlineByRecord(f, fpDir, (src, side) => leanBestBook(f, src, side).book != null);
       if (lead) return lead;
       return { ...f.lean, _source: 'fp', _label: '' };
     }

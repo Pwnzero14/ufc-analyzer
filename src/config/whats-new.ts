@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '752', date: '2026-11-11', title: 'A fighter\'s card can lead with his TD under instead of a weak FP over',
+    text: 'Lean audit, 13 graded cards. The lean on a fighter\'s card was the weak spot: when it was an FP over it hit 7 of 23 on the cards that save every stat, while TD unders hit about 8 in 10. So when the model has him FP over and TD under, and TD unders like his have the better record (15+ graded, and a book takes the under), his card now leads with the TD under and says why. His FP over stays on the board and in Best Picks, nothing is dropped and no lean changes side. Tested a card at a time on 6 cards: 77 right became 81 of 125, with 15 leans moved (8 right before, 12 after). That is a small sample, so the Rule Scoreboard keeps grading it. Model v82.',
+    where: 'Board › fighter card › lean',
+  },
+  {
     id: '751', date: '2026-11-11', title: 'Add Bet takes "To Win Fight and Total Rounds"',
     text: 'Add Bet has a new bet type under Fight result: WIN + RNDS, the sportsbook market called "To Win Fight and Total Rounds" (Fanatics) or "Winner + Total Rounds". Pick the fighter, choose WIN + RNDS, then pick the total rounds from the list: Under or Over 0.5, 1.5, 2.5, 3.5 or 4.5. The line under the leg says what it needs, for example "wins, and the fight ends before 2:30 of R1". It grades itself after the card: the fighter has to win, and the fight has to end before the half-round mark for an Under or reach it for an Over (0.5 is 2:30 of round 1, 1.5 is 2:30 of round 2, and so on; a decision counts as the full fight, so it is an Over). A loss is a miss. A draw, a no contest, or a fight that ends exactly on the half-round mark is left for you to grade ✓/✗, since books treat those differently. It works in slips and same game parlays like any other leg, shows in My Bets and on the fight night tracker, and counts toward Exposure as a bet on that fighter (an Under also as a bet on a finish). On the phone, long result labels on slip legs now wrap instead of being cut off.',
     where: 'More › ＋ Add bet › leg › WIN + RNDS',
