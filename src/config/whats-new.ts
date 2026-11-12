@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '765c', date: '2026-11-12', title: 'Trust Check: is the learned confidence keeping its word?',
+    text: 'A new 🧭 TRUST CHECK line sits under 🎟 Trust Slips in Best Picks. Every lean saved since 11-12 carries its TRUST, and once a card is graded each lean is checked on the line its TRUST was read at. The line shows each band (80+, 70-79, under 70) with its record so far, a small bar per card, and the hit rate the test promised on 28 unseen cards (78%, 72% and about 57%). If a band\'s last three cards fall more than 10 points short on 12 or more legs, it turns into ⚠ RETRAIN. It fills in after UFC 334 is graded. From then on, the Thursday study loop also refits TRUST on the newest fights and lines after each card and opens a pull request with the model gate\'s result, so nothing changes until you merge it.',
+    where: 'Best Picks › 🧭 Trust Check (under Trust Slips)',
+  },
+  {
     id: '765b', date: '2026-11-12', title: 'Scratch swap: a safe leg ready when a fight looks shaky',
     text: 'When the books start pulling lines in a fight, the slips now help you fix it before lock. In 🎟 TRUST SLIPS, a fight where every book pulled every line for one corner (the ⚠ AT RISK fights) is left out, so the next leg moves up, and the strip names the fights it left out. A fight where two or more books pulled some lines keeps its leg with a ⚠ SHAKY chip, and under the list a dashed ⇄ SWAP IN row offers the best leg on that book from a fight that isn\'t shaky. In Parlay Lab, a slip leg on a pick\'em book with ⚠ AT RISK or ⚠ SHAKY gets a gold ⇄ button naming the swap: tap it and that leg is replaced by the best leg on the same book by TRUST, from a fight that isn\'t already in your slip and isn\'t at risk. Only R1 SS, TD and FP legs have TRUST, so the swap only offers those, and it never changes a lean\'s side.',
     where: 'Best Picks › 🎟 Trust Slips · Parlay Lab › your slip',
