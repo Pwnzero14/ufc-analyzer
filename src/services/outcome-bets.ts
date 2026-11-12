@@ -89,6 +89,8 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
   { key: 'subrnd', label: 'SUB + RND', says: p => `wins by submission in ${pickText(p)}`, picks: ROUND_SETS },
   { key: 'wrnd', label: 'WIN + RNDS', says: winRoundsSays, picks: WIN_ROUNDS, pickHint: 'total rounds' },
   { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
+  // 754: the fight-level Gone in 60 Seconds ("Either Fighter to Win in the First 60 Seconds").
+  { key: 'fg60', label: 'FIGHT GONE IN 60', says: () => 'either fighter wins in the first 60 seconds', fight: true },
   { key: 'gtd', label: 'GOES THE DISTANCE', says: () => 'the fight goes the distance, whoever wins (a draw counts)', fight: true },
   { key: 'fsdec', label: 'FIGHT S/M-DEC', says: () => 'fight is won by split or majority decision (either fighter)', fight: true },
   { key: 'fudec', label: 'FIGHT U-DEC', says: () => 'fight is won by unanimous decision (either fighter)', fight: true },
@@ -248,6 +250,14 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
   if (k.fight) {
     if (mth == null || win == null) return { outcome: 'pending', actual: null };
     // 557h: going the distance is any decision, a draw included.
+    if (stat === 'fg60') {
+      // 754: a finish at or before 1:00 of round 1, whoever lands it. Settle's FightTime row is
+      // the minutes the fight ran (some rows carry seconds).
+      let ft = get('FightTime');
+      if (ft == null) return { outcome: 'pending', actual: null };
+      if (ft > 25) ft /= 60;
+      yes = (mth === MTH.KO || mth === MTH.SUB) && ft * 60 <= 60;
+    } else
     yes = stat === 'gtd' ? isDec(mth) : win !== 0.5 && (stat === 'fudec' ? mth === MTH.UDEC : mth === MTH.SDEC || mth === MTH.MDEC);
   } else {
     if (win == null) return { outcome: 'pending', actual: null };

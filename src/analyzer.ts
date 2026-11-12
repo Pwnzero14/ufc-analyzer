@@ -9210,6 +9210,7 @@ function sdBetLeg(l: { stat: string; dir: 'OVER' | 'UNDER'; line: number | null;
     case 'ko': return res({ kind: 'ko' });
     case 'sub': return res({ kind: 'sub' });
     case 'g60': return res({ kind: 'g60' });
+    case 'fg60': return res({ kind: 'fg60' });
     case 'gtd': return res({ kind: 'gtd' });
     case 'ss_most': return res({ kind: 'most_ss' });
     case 'td_most': return res({ kind: 'most_td' });
@@ -50317,7 +50318,7 @@ function fnRootHtml(b: FnBout): string {
     if (mostProp(l.stat)) winners.add(`${sur(l.fighter)} (most ${mostProp(l.stat)!.base.toUpperCase()})`);
     const toDec = (yes && (l.stat === 'gtd' || l.stat === 'fudec' || l.stat === 'fsdec' || l.stat === 'udec' || l.stat === 'sdec' || (l.stat === 'rnd' && l.pick === 'D')))
       || (!yes && (l.stat === 'itd' || l.stat === 'g60')) || (l.stat === 'ft' && yes);
-    const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D') || (l.stat === 'wrnd' && /^u/i.test(String(l.pick || '')))))
+    const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'fg60' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D') || (l.stat === 'wrnd' && /^u/i.test(String(l.pick || '')))))
       || (!yes && l.stat === 'gtd') || (l.stat === 'ft' && !yes);
     if (toDec) long.push(what);
     if (finish) short.push(what);
