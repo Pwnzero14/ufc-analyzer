@@ -2159,7 +2159,7 @@ async function archivePlatformPropLines(
         if (Number.isFinite(um) && um > 0) rec.underMult = um;
       }
       // PASS 762 (Price Truth): keep DraftKings' price on each side with the line
-      // (ss, ss_r1, td, ft, ctrl). American odds, so anything inside ±100 is not a price.
+      // (ss, ss_r1, td, ft; DraftKings posts no control prop). American odds, so anything inside ±100 is not a price.
       if (platform === 'draftkings_sportsbook') {
         const stat = key.slice(5); // line_ss -> ss
         const oo = Number((f as any)[`${stat}_over_odds`]);
