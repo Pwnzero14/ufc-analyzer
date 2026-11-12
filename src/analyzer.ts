@@ -52,10 +52,11 @@ import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_W
 import type { WeightMissSignal, ManualWeightMissMap } from './analyzer/weight-miss.js';
 import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from './services/weigh-ins.js';
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
-import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
+import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
+import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { projScorecardHtml } from './services/proj-scorecard.js';
 import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
@@ -14148,7 +14149,57 @@ type LockLiveRes = (fighter: string, stat: string, book: string) => number | nul
 let _lockCache: { sig: string; r: LockReceipts; live: LockLiveRes } | null = null;
 
 /** Every placeable lean on the live card, at the line a book will take it on. */
+// ── 761 · LEARNED CONFIDENCE (services/lean-trust.ts) ────────────────────────
+// The chance a lean's side hits, from a model trained on ~40-70 thousand rebuilt past
+// lines per stat. It never picks a side (it only ties "always under" there); it ORDERS
+// leans: on 28 real cards the legs it rated 80%+ hit 78% and those under 60 about 54%,
+// while the hand-set confidence barely sorted (top third 68%, bottom third 65% on the
+// board's own leans). R1 SS, TD and FP only; SS did not sort and FT / CTRL have no model.
+let _trustFeatCache: { sig: string; m: Map<string, Record<string, number> | null> } = { sig: '', m: new Map() };
+let _trustLoadAsked = false;
+/** Loads the trees once; the first load repaints so the locks pick up the new order. */
+function ensureLeanTrust(): void {
+  if (_trustLoadAsked) return;
+  _trustLoadAsked = true;
+  void loadLeanTrust().then((ok) => { if (ok && allFighters.length) renderFighters(); }).catch(() => { /* locks keep the old order */ });
+}
+/** The record features the model reads for this fighter on the upcoming card. */
+function leanTrustFeats(f: AnalyzerFighter): Record<string, number> | null {
+  const sig = `${upcomingEventName}|${upcomingEventTs}|${allFighters.length}`;
+  if (_trustFeatCache.sig !== sig) _trustFeatCache = { sig, m: new Map() };
+  const opp = f.opponent ? allFighters.find(x => areSameFighter(x.name, String(f.opponent))) : null;
+  const ml = f.moneyline ?? resolveMoneylineFromMap(f.name);
+  const oml = opp ? (opp.moneyline ?? resolveMoneylineFromMap(opp.name)) : null;
+  const hist = f.db?.history, ohist = opp?.db?.history;
+  const k = `${f.name}|${hist?.length ?? -1}|${ohist?.length ?? -1}|${ml ?? ''}|${oml ?? ''}`;
+  if (_trustFeatCache.m.has(k)) return _trustFeatCache.m.get(k) ?? null;
+  let feats: Record<string, number> | null = null;
+  if (Array.isArray(hist) && hist.length) {
+    const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+    const iw = (m: number): number => PropLinePredictorService.impliedWinProb(m);
+    const okMl = (m: number | null | undefined): m is number => m != null && Number.isFinite(m) && m !== 0;
+    const pw = okMl(ml) ? (okMl(oml) ? iw(ml) / (iw(ml) + iw(oml)) : iw(ml)) : null;
+    feats = tmFeatures(hist, ohist, cardMs, getScheduledRoundsContext(f.name).rounds ?? 3, pw);
+  }
+  _trustFeatCache.m.set(k, feats);
+  return feats;
+}
+/** The learned chance (percent) that this lean's side hits on this line, or null when
+ *  the model can't speak (not loaded, SS / FT / CTRL, a PrizePicks FP line, a debut). */
+function leanTrustPct(f: AnalyzerFighter, stat: string, dir: string, line: number | null, book: string | null): number | null {
+  if (!isTrustStat(stat) || line == null || !leanTrustReady()) return null;
+  try { return trustSidePct(stat, dir, leanTrustFeats(f), line, book); } catch { return null; }
+}
+/** What a lean is ranked by among the locks: the learned confidence where there is one,
+ *  else the stat-and-side WIN % (v68), else the raw confidence. All three read as a
+ *  chance to hit, so they sit on one scale. */
+function lockScoreFor(stat: string, dir: 'over' | 'under', conf: number, trust: number | null): number {
+  if (trust != null) return trust;
+  return getRecalibratedConfidence(conf, stat as LeanSource, dir) ?? conf;
+}
+
 function liveLockCands(fighters: AnalyzerFighter[]): Array<LockCand & { f: AnalyzerFighter }> {
+  ensureLeanTrust();
   const out: Array<LockCand & { f: AnalyzerFighter }> = [];
   for (const f of fighters) {
     for (const st of SNAPSHOT_LEAN_STATS) {
@@ -14171,7 +14222,8 @@ function liveLockCands(fighters: AnalyzerFighter[]): Array<LockCand & { f: Analy
         book = best?.bk ?? null; line = best?.ln ?? null;
       }
       if (!ok(book, line) || book == null || line == null) continue;
-      out.push({ fighter: f.name, opp: f.opponent || '', stat: st, dir, line, book, conf, f });
+      const trust = leanTrustPct(f, st, dir, line, book);
+      out.push({ fighter: f.name, opp: f.opponent || '', stat: st, dir, line, book, conf, score: lockScoreFor(st, dir, conf, trust), trust, f });
     }
   }
   return out;
@@ -14243,7 +14295,10 @@ async function loadLockReceipts(rows: PropArchiveRecord[]): Promise<{ r: LockRec
           if (hit == null) continue;
           const conf = Number(l?.conf) || 0;
           graded.push({ stat, dir, conf, hit });
-          cands.push({ fighter, opp: String(pk?.opponent || ''), stat, dir, line, book, conf, hit });
+          // 761: leans saved since the learned confidence carry the number the locks were ranked by.
+          const lk = Number(l?.lk);
+          const tr = Number(l?.trust);
+          cands.push({ fighter, opp: String(pk?.opponent || ''), stat, dir, line, book, conf, hit, ...(Number.isFinite(lk) && lk > 0 ? { score: lk } : {}), ...(Number.isFinite(tr) && tr > 0 ? { trust: tr } : {}) });
         }
       }
     }
@@ -14338,7 +14393,7 @@ function locksStripHtml(fighters: AnalyzerFighter[], data: { r: LockReceipts; li
     const ml = f.moneyline ?? resolveMoneylineFromMap(f.name);
     const statLbl = EFFECTIVE_LEAN_STAT_LABEL[x.stat] || x.stat.toUpperCase();
     const bookLbl = LEAN_BOOK_LABEL[x.book] || x.book;
-    const on = Math.max(0, Math.min(10, Math.round(x.conf / 10)));
+    const on = Math.max(0, Math.min(10, Math.round((x.trust != null ? x.trust : x.conf) / 10)));
     const meter = Array.from({ length: 10 }, (_, k) => `<i${k < on ? ' class="on"' : ''}></i>`).join('');
     const band = lockConfBand(x.conf);
     const kindTxt = kind
@@ -14353,12 +14408,12 @@ function locksStripHtml(fighters: AnalyzerFighter[], data: { r: LockReceipts; li
       <div class="lk-rank"><em>${i + 1}</em>${slot && slot.n ? `<small title="Lock #${i + 1} on past cards: ${slot.hit} of ${slot.n} hit">${slot.hit}–${slot.n - slot.hit}</small>` : ''}</div>
       <div class="lk-who"><b>${esc(prettyName(f.name))}</b><span>vs ${esc(prettyName(x.opp))}${ml != null && Number.isFinite(ml) ? ` · ${fmtOdds(ml)}` : ''}</span></div>
       <div class="lk-prop"><span class="${x.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${x.dir.toUpperCase()}</span> <b class="lk-line">${x.line}</b><span>${esc(bookLbl)}</span></div>
-      <div class="lk-cw"><div class="lk-conf">CONF <b>${Math.round(x.conf)}</b></div><div class="lk-meter">${meter}</div></div>
+      <div class="lk-cw"><div class="lk-conf" title="${x.trust != null ? `Learned confidence: a model trained on tens of thousands of past lines gives this side a ${Math.round(x.trust)}% chance. Legs it rated 80%+ hit 78% on 28 real cards, 70-80 hit 72%. The lean's own confidence is ${Math.round(x.conf)}.` : `No learned confidence for this stat or line, so the lock is ranked by the hit rate of leans on this stat and side (${Math.round(lockRank(x))}%). The lean's own confidence is ${Math.round(x.conf)}.`}">${x.trust != null ? 'TRUST' : 'CONF'} <b>${Math.round(x.trust != null ? x.trust : x.conf)}</b></div><div class="lk-meter">${meter}</div></div>
       <div class="lk-rcpt"><div class="lk-k">${statLbl} ${x.dir} · conf ${band} ${kindTxt}</div>${chips ? `<div class="lk-like">${chips}</div>` : ''}</div>
       ${resTxt}
     </div>`;
   }).join('');
-  return `<section class="lk-strip" aria-label="Locks">${head}<div class="lk-grid">${rowsHtml}</div><div class="lk-foot">The ${LOCK_COUNT} most confident leans a book will take, one per fight. Small number under each rank: that slot's record. Gold record: leans of that stat, side and confidence have won more than lost on past cards; grey: they haven't. Chips: the last locks on the same prop and side.</div></section>`;
+  return `<section class="lk-strip" aria-label="Locks">${head}<div class="lk-grid">${rowsHtml}</div><div class="lk-foot">The ${LOCK_COUNT} leans most likely to hit that a book will take, one per fight. TRUST is the learned confidence (R1 SS, TD, FP); other stats rank by their stat-and-side hit rate. Small number under each rank: that slot's record. Gold record: leans of that stat, side and confidence have won more than lost on past cards; grey: they haven't. Chips: the last locks on the same prop and side.</div></section>`;
 }
 
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
@@ -17735,7 +17790,12 @@ async function persistAiLeanSnapshot(fighters: AnalyzerFighter[]): Promise<void>
             const rule = l.rule && MODEL_RULE_SIDE[l.rule] === l.lean ? l.rule : undefined;
             // 552f — a switched-off rule's call: the lean still sits on the side it would have flipped.
             const ruleShadow = l.ruleShadow && (l.lean === 'over' || l.lean === 'under') && MODEL_RULE_SIDE[l.ruleShadow] !== l.lean ? l.ruleShadow : undefined;
-            return [[st, { lean: l.lean, conf: l.conf || 0, line: getSourceActiveLine(f, st), platform: getSourceActivePlatformKey(f, st), ...(rule ? { rule } : {}), ...(ruleShadow ? { ruleShadow } : {}) }]];
+            // 761: the learned confidence and the lock rank, as they stood at this read.
+            const snapLine = getSourceActiveLine(f, st);
+            const snapBook = getSourceActivePlatformKey(f, st);
+            const snapTrust = l.lean === 'over' || l.lean === 'under' ? leanTrustPct(f, st, l.lean, snapLine, snapBook) : null;
+            const snapLk = l.lean === 'over' || l.lean === 'under' ? lockScoreFor(st, l.lean, l.conf || 0, snapTrust) : null;
+            return [[st, { lean: l.lean, conf: l.conf || 0, line: snapLine, platform: snapBook, ...(rule ? { rule } : {}), ...(ruleShadow ? { ruleShadow } : {}), ...(snapTrust != null ? { trust: snapTrust } : {}), ...(snapLk != null && leanTrustReady() ? { lk: Math.round(snapLk) } : {}) }]];
           })),
         };
       })

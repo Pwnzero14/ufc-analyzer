@@ -982,7 +982,16 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      belt icon) is 5R, he can set any fight's rounds on its fight card (kept per card),
 //      and a Total Rounds line above 3 counts for the leans as it already did for the
 //      fight cards. Leans move only on a fight whose rounds change.
-export const MODEL_VERSION = 83;
+//  v84 (2026-11-12) Learned confidence orders the 🔒 Locks (pass 761). A model per stat
+//      (R1 SS, TD, FP), trained on 40-70 thousand rebuilt past lines, gives each lean's
+//      side a chance to hit. Scored on 28 real cards it had never seen (1,944 legs) it
+//      only ties always-under as a side picker (60%), so no lean changes side; as a
+//      confidence it sorts (80%+ hit 78%, 70-80 72%, under 60 about 54%; the board's own
+//      leans, 7 cards: top third 80%, bottom 49%, against 68% and 65% by the hand-set
+//      confidence). Locks now rank by it where it speaks and by the stat-and-side WIN %
+//      elsewhere. Top 5 a card on those 7 cards: 30/35 against 26/35. Gate: THIN (no
+//      leg changes side).
+export const MODEL_VERSION = 84;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

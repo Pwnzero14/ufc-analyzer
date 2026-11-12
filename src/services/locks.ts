@@ -17,7 +17,17 @@ export type LockSide = 'over' | 'under';
 export const LOCK_COUNT = 5;
 
 /** One lean that could be a lock: placeable at `book` on `line`. */
-export interface LockCand { fighter: string; opp: string; stat: string; dir: LockSide; line: number; book: string; conf: number }
+export interface LockCand {
+  fighter: string; opp: string; stat: string; dir: LockSide; line: number; book: string; conf: number;
+  /** 761: what the locks are ordered by, a chance to hit in percent: the learned
+   *  confidence where the model speaks (R1 SS, TD, FP), else the stat-and-side WIN %.
+   *  Absent on leans saved before 761, which keep the raw confidence order. */
+  score?: number;
+  /** 761: the learned confidence alone (percent), when the model spoke. */
+  trust?: number | null;
+}
+/** 761: the number a lock is ranked by. */
+export const lockRank = (c: LockCand): number => (c.score != null && Number.isFinite(c.score) ? c.score : c.conf);
 /** A lock on a past card, with its result (null = void or not graded). */
 export interface LockLeg extends LockCand { hit: boolean | null }
 export interface LockCard { key: string; event: string; date: string; locks: LockLeg[] }
@@ -36,11 +46,11 @@ export interface LockReceipts {
 
 const sortedPair = (a: string, b: string): string => [a, b].map(s => String(s || '').toLowerCase().trim()).sort().join('|');
 
-/** The top `n` by confidence, one per fight (two locks never ride on one bout). */
+/** The top `n` by rank (761: learned confidence where there is one), one per fight (two locks never ride on one bout). */
 export function pickLocks<T extends LockCand>(cands: T[], n = LOCK_COUNT): T[] {
   const seen = new Set<string>();
   const out: T[] = [];
-  for (const c of cands.slice().sort((a, b) => b.conf - a.conf)) {
+  for (const c of cands.slice().sort((a, b) => lockRank(b) - lockRank(a) || b.conf - a.conf)) {
     const k = sortedPair(c.fighter, c.opp || c.fighter);
     if (seen.has(k)) continue;
     seen.add(k);
