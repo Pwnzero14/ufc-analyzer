@@ -40,7 +40,7 @@ import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
 import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS } from './services/pickem-ev.js';
-import type { PickemProfile, SlipLike } from './services/pickem-ev.js';
+import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
 import type { LwState, LwEvent, LwBook, LwStat } from './services/line-watch.js';
@@ -57,6 +57,7 @@ import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } fr
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
+import { buildTrustSlips, tsRecord, tsBreakEven, TS_SIZES, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
 import { projScorecardHtml } from './services/proj-scorecard.js';
 import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
@@ -14472,6 +14473,101 @@ function locksStripHtml(fighters: AnalyzerFighter[], data: { r: LockReceipts; li
   return `<section class="lk-strip" aria-label="Locks">${head}<div class="lk-grid">${rowsHtml}</div><div class="lk-foot">The ${LOCK_COUNT} leans most likely to hit that a book will take, one per fight. TRUST is the learned confidence (R1 SS, TD, FP); other stats rank by their stat-and-side hit rate. Small number under each rank: that slot's record. Gold record: leans of that stat, side and confidence have won more than lost on past cards; grey: they haven't. Chips: the last locks on the same prop and side.</div></section>`;
 }
 
+// PASS 765 — 🎟 TRUST SLIPS (services/trust-slips.ts): for each pick'em book, the legs
+// the learned confidence (761) rates highest, one per fight, as a 2-, 3- and 4-pick
+// entry with what each pays and how often it should cash. The lean's own side only.
+// The entries as they stood before the prelims are saved (trust_slips_v1) and graded
+// after the card, so the strip carries its own record. Display only: no lean changes.
+const TRUST_SLIPS_KEY = 'trust_slips_v1';
+const TRUST_SLIPS_MAX = 40;
+let _tsCache: { sig: string; log: TsLog; rec: TsRecord } | null = null;
+
+/** Every lean placeable on each pick'em book at that book's own line, with its TRUST. */
+function trustSlipLegs(fighters: AnalyzerFighter[]): Partial<Record<PickemBook, TsLeg[]>> {
+  ensureLeanTrust();
+  const out: Partial<Record<PickemBook, TsLeg[]>> = {};
+  if (!leanTrustReady()) return out;
+  for (const f of fighters) {
+    for (const st of ['ss_r1', 'td', 'fp'] as const) {
+      const l = leanForStat(f, st);
+      const dir = l?.lean;
+      if (!l || (dir !== 'over' && dir !== 'under') || !(Number(l.conf) > 0)) continue;
+      for (const [bk] of LEAN_STAT_FIELDS[st] || []) {
+        if (!isPickemBook(bk)) continue;
+        const line = lineForBook(f, st, bk);
+        if (line == null || !Number.isFinite(line) || !lsPlaceable(f, st, dir, bk)) continue;
+        const trust = leanTrustPct(f, st, dir, line, bk);
+        if (trust == null) continue;
+        const mult = bk === 'underdog' ? (udSideMult(f, st, dir) ?? 1) : 1;
+        (out[bk] ||= []).push({ fighter: f.name, opp: f.opponent || '', stat: st, dir, line, book: bk, trust, mult });
+      }
+    }
+  }
+  return out;
+}
+
+/** Past cards' saved entries and their record, re-read only when results or the card change. */
+async function loadTrustSlipRecord(rows: PropArchiveRecord[]): Promise<{ log: TsLog; rec: TsRecord } | null> {
+  const curEk = upcomingEventName ? ruleSwitchEventKey(upcomingEventName) : '';
+  const settledN = rows.reduce((n, r) => n + (Number.isFinite(Number(r.result)) ? 1 : 0), 0);
+  const sig = `${rows.length}|${settledN}|${curEk}`;
+  if (_tsCache && _tsCache.sig === sig) return { log: _tsCache.log, rec: _tsCache.rec };
+  const p = await storageGet<Record<string, unknown>>([TRUST_SLIPS_KEY]);
+  const log: TsLog = p[TRUST_SLIPS_KEY] && typeof p[TRUST_SLIPS_KEY] === 'object' ? { ...(p[TRUST_SLIPS_KEY] as TsLog) } : {};
+  const { gradeLeg } = makeLegGrader(makeRowsByEvent(rows, ruleSwitchEventKey));
+  const rec = tsRecord(log, curEk, (ek, l, bk) => gradeLeg(ek, l.f, l.s, bk, l.d, l.l));
+  _tsCache = { sig, log, rec };
+  return { log, rec };
+}
+
+/** Saves the live card's entries while it is still before the prelims (laptop only). */
+function saveTrustSlips(books: TsBook[], data: { log: TsLog } | null): void {
+  if (!data || fnIsPhone() || !upcomingEventName || !books.length) return;
+  const day = upcomingEventTs > 0 ? new Date(upcomingEventTs).toISOString().slice(0, 10) : '';
+  const cutoff = day ? lockCutoffMs(day) : null;
+  if (cutoff == null || Date.now() > cutoff) return;
+  const ek = ruleSwitchEventKey(upcomingEventName);
+  const card: TsLogCard = { event: upcomingEventName, date: day, books: {} };
+  for (const b of books) card.books[b.book] = b.legs.map(l => ({ f: l.fighter, o: l.opp, s: l.stat, d: l.dir, l: l.line, t: Math.round(l.trust), m: Math.round(l.mult * 100) / 100 }));
+  if (JSON.stringify(data.log[ek] || null) === JSON.stringify(card)) return;
+  data.log[ek] = card;
+  const keep = Object.entries(data.log).sort((a, b) => String(b[1]?.date || '').localeCompare(String(a[1]?.date || ''))).slice(0, TRUST_SLIPS_MAX);
+  void storageSet({ [TRUST_SLIPS_KEY]: Object.fromEntries(keep) }).catch(() => {});
+}
+
+function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; rec: TsRecord } | null): string {
+  const books = buildTrustSlips(trustSlipLegs(fighters), _pickemProfile, PICKEM_PAYOUTS);
+  try { saveTrustSlips(books, data); } catch { /* the record just skips this card */ }
+  if (!books.length) return '';
+  const esc = tpEsc;
+  const pct = (x: number): string => `${Math.round(x * 100)}%`;
+  const evTxt = (ev: number): string => `${ev >= 0 ? '+' : '−'}${Math.abs(Math.round(ev * 100))}%`;
+  const rec = data?.rec;
+  const recTxt = rec && rec.legs.n
+    ? `<span class="ts-rec" title="The entries as they stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, every book, graded on their lines. A 2-pick is each book's first two legs, a 3-pick its first three.">LEGS <b>${rec.legs.hit}–${rec.legs.n - rec.legs.hit}</b> · ${TS_SIZES.map(n => { const c = rec.bySize[n]!; return c.n ? `${n}-PICK <b>${c.cashed}/${c.n}</b>` : ''; }).filter(Boolean).join(' · ')}</span>`
+    : '<span class="ts-rec">The record starts once a card with saved entries is graded.</span>';
+  const cards = books.map(b => {
+    const bookLbl = LEAN_BOOK_LABEL[b.book] || b.book;
+    const legs = b.legs.map((l, i) => {
+      const statLbl = EFFECTIVE_LEAN_STAT_LABEL[l.stat] || l.stat.toUpperCase();
+      const multTxt = Math.abs(l.mult - 1) > 0.005 ? `<em class="ts-mult" title="Underdog pays ${Math.round(l.mult * 100) / 100}x on this side">×${Math.round(l.mult * 100) / 100}</em>` : '';
+      return `<div class="ts-leg is-${l.dir === 'over' ? 'ov' : 'un'}" data-jump="${esc(l.fighter)}" title="Open ${esc(prettyName(l.fighter))}'s fight. TRUST ${Math.round(l.trust)}% (the learned confidence); counted here as a ${pct(l.p)} chance, since TRUST runs a little high at the top.">
+        <i class="ts-n">${i + 1}</i><b class="ts-who">${esc(prettyName(l.fighter))}</b>
+        <span class="ts-prop"><span class="${l.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${l.dir === 'over' ? 'OVER' : 'UNDER'}</span> <b>${l.line}</b>${multTxt}</span>
+        <span class="ts-tr">TRUST <b>${Math.round(l.trust)}</b></span>
+      </div>`;
+    }).join('');
+    const sizes = b.sizes.map(s => {
+      const be = tsBreakEven(s.tier, s.n);
+      const srcTxt = s.source === 'assumed' ? ` ${bookLbl}'s payouts aren't confirmed, so this uses the lower of Underdog's and PrizePicks Power's, an estimate.` : s.source === 'yours' ? ` ${s.label} is what your own ${bookLbl} ${s.n}-picks paid.` : '';
+      const tip = `Legs 1 to ${s.n} as a ${bookLbl} ${s.n}-pick${s.flex ? ' Flex' : ''} paying ${s.label}: every leg hits about ${pct(s.pAll)} of the time${be != null ? `, and each leg needs ${(be * 100).toFixed(1)}% to break even` : ''}. Expected ${evTxt(s.ev)} per entry over many cards.${srcTxt}${s.n === b.usual ? ' Your usual size on this book.' : ''}`;
+      return `<span class="ts-size${s.n === b.best ? ' is-best' : ''}${s.ev < 0 ? ' is-neg' : ''}${s.n === b.usual ? ' is-usual' : ''}" title="${esc(tip)}"><em>${s.n}-PICK${s.flex ? ' FLEX' : ''}</em><b>${s.source === 'assumed' ? '≈' : ''}${esc(s.label.split(' · ')[0]!)}</b><span>${pct(s.pAll)} cash</span><strong>${evTxt(s.ev)}</strong></span>`;
+    }).join('');
+    return `<div class="ts-book"><div class="ts-bh"><span class="ts-bk">${esc(bookLbl.toUpperCase())}</span>${b.best ? `<span class="ts-best" title="The size with the best expected return on this book">BEST ${b.best}-PICK</span>` : '<span class="ts-best is-none" title="No size on this book returns more than it costs at these chances">NO EDGE</span>'}</div><div class="ts-legs">${legs}</div><div class="ts-sizes">${sizes}</div></div>`;
+  }).join('');
+  return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">🎟 TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div><div class="lk-foot">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. The lean's own side only; check the line in the book before you enter.</div></section>`;
+}
+
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   return (async () => {
   const mySeq = renderSeq;
@@ -14493,6 +14589,10 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   let lockData: { r: LockReceipts; live: LockLiveRes } | null = null;
   try { lockData = await loadLockReceipts(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : []); } catch { lockData = null; }
   if (mySeq !== bestPicksRenderSeq) return;
+  // 765: the 🎟 TRUST SLIPS strip's saved entries and record.
+  let tsData: { log: TsLog; rec: TsRecord } | null = null;
+  try { tsData = await loadTrustSlipRecord(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : []); } catch { tsData = null; }
+  if (mySeq !== bestPicksRenderSeq) return;
   // 681: the STAT RECORD strip reads the WIN % rows; on a cold load wait for their first fit.
   if (!_winRows.length) {
     if (!_recalInitOnce) _recalInitOnce = initRecalibrationMap().catch(() => {});
@@ -14501,6 +14601,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   }
   const locksHtml = (() => { try { return baseAlarmStripHtml(); } catch { return ''; } })()
     + (() => { try { return locksStripHtml(allFighters, lockData); } catch { return ''; } })()
+    + (() => { try { return trustSlipsStripHtml(allFighters, tsData); } catch { return ''; } })()
     + (() => { try { return statRecordStripHtml(); } catch { return ''; } })();
   // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
   {
@@ -17195,7 +17296,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   });
 
   // Click a pick (or a lock) to jump to that fighter's card
-  container.querySelectorAll<HTMLElement>('.lk-row[data-jump]').forEach(el => {
+  container.querySelectorAll<HTMLElement>('.lk-row[data-jump], .ts-leg[data-jump]').forEach(el => {
     el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
   });
   container.querySelectorAll<HTMLElement>('.best-pick-row[data-jump]').forEach(el => {
