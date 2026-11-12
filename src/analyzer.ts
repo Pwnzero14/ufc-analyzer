@@ -53941,7 +53941,7 @@ if (savedPrefs?.theme) {
     if (!t || typeof t.closest !== 'function') return;
     // the card itself, and (742) the console panel under the pointer in an open fight
     // 745: an open card is thousands of elements; its glare is not drawn, so it is not tracked either
-    const hit = [t.closest('.fight-pair > .fighter-row:not(.expanded)'), t.closest('.fighter-detail .pe-panel, .fighter-detail .lean-panel, .fighter-detail .fvl-panel')].filter(Boolean) as HTMLElement[];
+    const hit = [t.closest('.fight-pair > .fighter-row:not(.expanded), .lean-triage > .lean-view-row:not(.expanded)'), t.closest('.fighter-detail .pe-panel, .fighter-detail .lean-panel, .fighter-detail .fvl-panel')].filter(Boolean) as HTMLElement[];
     const tilt = t.closest('.fighter-detail .lean-panel, .fighter-detail .fpx-card') as HTMLElement | null;
     if (!hit.length && !tilt) return;
     const x = e.clientX, y = e.clientY;
@@ -53974,7 +53974,7 @@ if (savedPrefs?.theme) {
   const sync = (): void => {
     timer = 0;
     const vh = window.innerHeight || 0;
-    document.querySelectorAll<HTMLElement>('.fight-pair').forEach((p) => {
+    document.querySelectorAll<HTMLElement>('.fight-pair, .lean-triage > .lean-view-row').forEach((p) => {
       const r = p.getBoundingClientRect();
       const on = r.bottom > -120 && r.top < vh + 120;
       if (on !== p.classList.contains('fc-live')) p.classList.toggle('fc-live', on);
