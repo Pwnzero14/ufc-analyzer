@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '761', date: '2026-11-12', title: 'Locks are now ranked by a learned confidence',
+    text: 'The hand-set confidence on a lean barely told good leans from bad ones: on the board\'s own leans over 7 cards its top third hit 68% and its bottom third 65%. So a model was trained on tens of thousands of past UFC lines to answer one question: how likely is this side to hit on this line? It does not pick sides (there it only ties always-under), but it sorts them: on 28 real cards it had never seen, the legs it rated 80%+ hit 78%, 70 to 80 hit 72%, and under 60 about 54%. The 🔒 Locks now rank by that number for R1 SS, TD and FP (shown as TRUST on the lock), and by the stat-and-side hit rate for the other stats. On the last 7 cards the top five by TRUST went 30 of 35 against 26 of 35 for the old order. No lean changes side. Expect more unders among the locks: the model rarely trusts an over.',
+    where: 'Best Picks › 🔒 Locks',
+  },
+  {
     id: '760', date: '2026-11-12', title: 'Add Bet reads your price back, and three plain windows join the board look',
     text: 'A pass over every screen to find the ones still in the older plain look. Three were. Add Bet is rebuilt as a slip: the card and book sit in a lit bar, each leg is a cut plate with its number on a gold rail, and the side is a switch that is green for OVER or YES and red for UNDER or NO. New: once you type the stake and the total back, a readout under them shows the odds that works out to, the profit, and how often the slip has to win to break even, so a mistyped payout shows before you save. Nothing extra is stored. The More menu is now a cut panel with a gold rail on the row under the pointer and a labelled upkeep group. In the Archive, the Model calibration curve matches the Calibration tab: a taller ruled plot, a dashed frame for what the model predicted, a lit bar for what happened, the breakeven line named, and the per-stat strip drawn as cells you can read across. No change to the model.',
     where: 'Add Bet · More menu · Data › Archive › Model › Calibration',
