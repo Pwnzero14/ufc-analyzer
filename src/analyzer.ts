@@ -14624,9 +14624,11 @@ function trustCheckStripHtml(): string {
 const FULL_AGREE_KEY = 'full_agree_v1';
 let _faCache: { sig: string; log: FaLog; rec: FaRecord } | null = null;
 
+let _faOffBook: string[] = [];
 function fullAgreePicks(fighters: AnalyzerFighter[]): FaPick[] {
   ensureLeanTrust();
   const out: FaPick[] = [];
+  _faOffBook = [];
   const ftSeen = new Set<string>();
   const nm = (x: string): string => (normalizeName(x) || x).toLowerCase();
   for (const f of fighters) {
@@ -14637,7 +14639,18 @@ function fullAgreePicks(fighters: AnalyzerFighter[]): FaPick[] {
       if (!isFullAgree(s.srcs)) continue;
       // Fight time is one prop per fight: list it once.
       if (st === 'ft') { const k = [nm(f.name), nm(f.opponent || '?')].sort().join('|'); if (ftSeen.has(k)) continue; ftSeen.add(k); }
-      const leg = shadowLeanLeg(f, st);
+      // 766b: only a side the book takes (Pick6 has no FP under on underdogs, and TD under
+      // only where Less is confirmed). If the lean's book doesn't take it, use another book
+      // that does (same scale first, PrizePicks FP last); if none does, the prop stays off.
+      let leg = shadowLeanLeg(f, st);
+      if (leg && !lsPlaceable(f, st, s.side, leg.book)) {
+        const alts = getSourceLineEntries(f, st as LeanSource)
+          .filter(e => Number.isFinite(e.value) && e.value > 0 && lsPlaceable(f, st, s.side, e.platform))
+          .sort((a, b) => Number(st === 'fp' && a.platform === 'prizepicks') - Number(st === 'fp' && b.platform === 'prizepicks')
+            || (s.side === 'under' ? b.value - a.value : a.value - b.value));
+        leg = alts[0] ? { line: alts[0].value, book: alts[0].platform } : null;
+        if (!leg) { _faOffBook.push(`${surnameOf(f.name)} ${EFFECTIVE_LEAN_STAT_LABEL[st] || st.toUpperCase()} ${s.side.toUpperCase()}`); continue; }
+      }
       const conf = Number(leanForStat(f, st)?.conf) || 0;
       const trust = leg ? leanTrustPct(f, st, s.side, leg.line, leg.book) : null;
       out.push({ fighter: f.name, opp: f.opponent || '', stat: st, side: s.side, line: leg?.line ?? null, book: leg?.book ?? '', srcs: s.srcs, conf, trust });
@@ -14701,10 +14714,11 @@ function fullAgreeStripHtml(fighters: AnalyzerFighter[], data: { log: FaLog; rec
       ${tail}
     </div>`;
   }).join('');
+  const offTxt = _faOffBook.length ? `<div class="ts-skip fa-off" title="Every read agrees on these, but no book posting them takes that side (for example Pick6 has no FP under on an underdog), so they're left off.">LEFT OFF, NO BOOK TAKES THAT SIDE: ${_faOffBook.map(esc).join(' · ')}</div>` : '';
   const body = picks.length
-    ? `<div class="fa-grid">${rowsHtml}</div>`
-    : '<div class="fa-empty">No prop has every read agreeing with the lean right now. It fills in as lines, scout reads and breakdowns come in.</div>';
-  return `<section class="lk-strip ts-strip fa-strip" aria-label="100% agreed"><div class="lk-head"><span class="lk-title">≡ 100% AGREED</span><span class="lk-ev">EVERY READ SIDES WITH THE LEAN · ${picks.length} PROP${picks.length === 1 ? '' : 'S'}</span>${recTxt}</div>${body}<div class="lk-foot">The props where every one of the analyzer's other reads (the Challengers, the line predictor, the scout reads and the breakdowns) sides with the board's lean, with at least ${FA_MIN_SRCS} of them: the fight cards' ≡ chips that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. A prop with only one read, or with one read against, stays off. Hover a row for who agrees; tap it to open the fight. Check the line in the book before you bet.</div></section>`;
+    ? `<div class="fa-grid">${rowsHtml}</div>${offTxt}`
+    : `<div class="fa-empty">No prop has every read agreeing with the lean right now. It fills in as lines, scout reads and breakdowns come in.</div>${offTxt}`;
+  return `<section class="lk-strip ts-strip fa-strip" aria-label="100% agreed"><div class="lk-head"><span class="lk-title">≡ 100% AGREED</span><span class="lk-ev">EVERY READ SIDES WITH THE LEAN · ${picks.length} PROP${picks.length === 1 ? '' : 'S'}</span>${recTxt}</div>${body}<div class="lk-foot">The props where every one of the analyzer's other reads (the Challengers, the line predictor, the scout reads and the breakdowns) sides with the board's lean, with at least ${FA_MIN_SRCS} of them: the fight cards' ≡ chips that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. A prop with only one read, or with one read against, stays off, and so does a side no book takes (Pick6 has no FP under on underdogs). Hover a row for who agrees; tap it to open the fight. Check the line in the book before you bet.</div></section>`;
 }
 
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
