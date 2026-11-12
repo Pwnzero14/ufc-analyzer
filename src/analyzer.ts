@@ -57,6 +57,7 @@ import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } fr
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
+import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
 import { projScorecardHtml } from './services/proj-scorecard.js';
 import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
@@ -14615,6 +14616,97 @@ function trustCheckStripHtml(): string {
   return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">${chk.cards} CARD${chk.cards === 1 ? '' : 'S'} SINCE 11-12</span>${cells}</section>`;
 }
 
+// PASS 766 — ≡ 100% AGREED (services/full-agree.ts): every prop where all of the analyzer's
+// other reads (695b's signal stack: the Challengers, the line predictor, the scout reads, the
+// breakdowns) side with the board's lean, two reads at least: the fight-card chips that show
+// 3/3 or 4/4, gathered in one list. The list as it stood before the prelims is saved
+// (full_agree_v1) and graded after the card, so it carries its own record. Display only.
+const FULL_AGREE_KEY = 'full_agree_v1';
+let _faCache: { sig: string; log: FaLog; rec: FaRecord } | null = null;
+
+function fullAgreePicks(fighters: AnalyzerFighter[]): FaPick[] {
+  ensureLeanTrust();
+  const out: FaPick[] = [];
+  const ftSeen = new Set<string>();
+  const nm = (x: string): string => (normalizeName(x) || x).toLowerCase();
+  for (const f of fighters) {
+    if (!f.db?.loaded) continue;
+    let stacks: ReturnType<typeof signalStacksFor> = [];
+    try { stacks = signalStacksFor(f, opponentEntryOf(f)); } catch { stacks = []; }
+    for (const { st, s } of stacks) {
+      if (!isFullAgree(s.srcs)) continue;
+      // Fight time is one prop per fight: list it once.
+      if (st === 'ft') { const k = [nm(f.name), nm(f.opponent || '?')].sort().join('|'); if (ftSeen.has(k)) continue; ftSeen.add(k); }
+      const leg = shadowLeanLeg(f, st);
+      const conf = Number(leanForStat(f, st)?.conf) || 0;
+      const trust = leg ? leanTrustPct(f, st, s.side, leg.line, leg.book) : null;
+      out.push({ fighter: f.name, opp: f.opponent || '', stat: st, side: s.side, line: leg?.line ?? null, book: leg?.book ?? '', srcs: s.srcs, conf, trust });
+    }
+  }
+  return rankFaPicks(out);
+}
+
+/** Past cards' saved lists and their record, re-read only when results or the card change. */
+async function loadFullAgreeRecord(rows: PropArchiveRecord[]): Promise<{ log: FaLog; rec: FaRecord } | null> {
+  const curEk = upcomingEventName ? ruleSwitchEventKey(upcomingEventName) : '';
+  const settledN = rows.reduce((n, r) => n + (Number.isFinite(Number(r.result)) ? 1 : 0), 0);
+  const sig = `${rows.length}|${settledN}|${curEk}`;
+  if (_faCache && _faCache.sig === sig) return { log: _faCache.log, rec: _faCache.rec };
+  const p = await storageGet<Record<string, unknown>>([FULL_AGREE_KEY]);
+  const log: FaLog = p[FULL_AGREE_KEY] && typeof p[FULL_AGREE_KEY] === 'object' ? { ...(p[FULL_AGREE_KEY] as FaLog) } : {};
+  const { gradeLeg } = makeLegGrader(makeRowsByEvent(rows, ruleSwitchEventKey));
+  const rec = faRecord(log, curEk, (ek, l) => gradeLeg(ek, l.f, l.s, l.b, l.d, l.l));
+  _faCache = { sig, log, rec };
+  return { log, rec };
+}
+
+/** Saves the live card's list while it is still before the prelims (laptop only). */
+function saveFullAgree(picks: FaPick[], data: { log: FaLog } | null): void {
+  if (!data || fnIsPhone() || !upcomingEventName) return;
+  const day = upcomingEventTs > 0 ? new Date(upcomingEventTs).toISOString().slice(0, 10) : '';
+  const cutoff = day ? lockCutoffMs(day) : null;
+  if (cutoff == null || Date.now() > cutoff) return;
+  const legs: FaLogLeg[] = picks.filter(p => p.line != null).map(p => ({ f: p.fighter, o: p.opp, s: p.stat, d: p.side, l: p.line as number, b: p.book, n: p.srcs.length }));
+  if (!legs.length) return;
+  const ek = ruleSwitchEventKey(upcomingEventName);
+  const card: FaLogCard = { event: upcomingEventName, date: day, legs };
+  if (JSON.stringify(data.log[ek] || null) === JSON.stringify(card)) return;
+  data.log[ek] = card;
+  const keep = Object.entries(data.log).sort((a, b) => String(b[1]?.date || '').localeCompare(String(a[1]?.date || ''))).slice(0, FA_LOG_MAX);
+  void storageSet({ [FULL_AGREE_KEY]: Object.fromEntries(keep) }).catch(() => {});
+}
+
+function fullAgreeStripHtml(fighters: AnalyzerFighter[], data: { log: FaLog; rec: FaRecord } | null): string {
+  const picks = fullAgreePicks(fighters);
+  try { saveFullAgree(picks, data); } catch { /* the record just skips this card */ }
+  const esc = tpEsc;
+  const rec = data?.rec;
+  const pct = (c: FaCount): string => `${Math.round(c.hit / Math.max(1, c.n) * 100)}%`;
+  const stk = _stackRec;
+  const proxy = stk && stk.agreeN ? ` Until then, the closest past check: on logged Challenger calls, when Challengers agreed with the board and none went against it, the board hit ${stk.agreeHit} of ${stk.agreeN}.` : '';
+  const recTxt = rec && rec.all.n
+    ? `<span class="ts-rec" title="The list as it stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, graded on the lean's line. By number of reads: ${(['2', '3', '4+'] as const).map(k => `${k} reads ${rec.byN[k].hit}/${rec.byN[k].n}`).join(', ')}.">RECORD <b>${rec.all.hit}–${rec.all.n - rec.all.hit}</b> · ${pct(rec.all)}${(['3', '4+'] as const).map(k => rec.byN[k].n ? ` · ${k} READS <b>${rec.byN[k].hit}/${rec.byN[k].n}</b>` : '').join('')}</span>`
+    : `<span class="ts-rec" title="Each card's list is saved before the prelims and graded after the card.${esc(proxy)}">The record starts once a card with a saved list is graded.</span>`;
+  const rowsHtml = picks.map(p => {
+    const statLbl = EFFECTIVE_LEAN_STAT_LABEL[p.stat] || p.stat.toUpperCase();
+    const bookLbl = p.book ? (LEAN_BOOK_LABEL[p.book] || p.book) : '';
+    const cells = p.srcs.map(() => '<i class="stk-a"></i>').join('');
+    const reads = p.srcs.map(x => `  ✓ ${x.name} says ${x.side.toUpperCase()}`).join('\n');
+    const tip = `${prettyName(p.fighter)} ${statLbl} ${p.side.toUpperCase()}${p.line != null ? ` ${p.line}${bookLbl ? ` (${bookLbl})` : ''}` : ''}: all ${p.srcs.length} of the analyzer's other reads side with the board's lean.\n${reads}${p.trust != null ? `\nTRUST ${Math.round(p.trust)}% (the learned confidence).` : ''}\nTap to open the fight.`;
+    const tail = p.trust != null ? `<span class="ts-tr">TRUST <b>${Math.round(p.trust)}</b></span>` : `<span class="ts-tr">CONF <b>${Math.round(p.conf)}</b></span>`;
+    return `<div class="ts-leg fa-row is-${p.side === 'over' ? 'ov' : 'un'}${p.srcs.length >= 4 ? ' is-deep' : ''}" data-jump="${esc(p.fighter)}" title="${esc(tip)}">
+      <span class="fa-n"><b>${p.srcs.length}</b>/${p.srcs.length}<span class="stk-cells">${cells}</span></span>
+      <b class="ts-who">${esc(prettyName(p.fighter))}${scratchRiskChipHtml(p.fighter, p.opp)}</b>
+      <span class="ts-prop"><span class="${p.side === 'over' ? 'ov' : 'un'}">${statLbl} ${p.side === 'over' ? 'OVER' : 'UNDER'}</span>${p.line != null ? ` <b>${p.line}</b>` : ''}${bookLbl ? ` <em class="fa-bk">${esc(bookLbl)}</em>` : ''}</span>
+      ${tail}
+    </div>`;
+  }).join('');
+  const body = picks.length
+    ? `<div class="fa-grid">${rowsHtml}</div>`
+    : '<div class="fa-empty">No prop has every read agreeing with the lean right now. It fills in as lines, scout reads and breakdowns come in.</div>';
+  return `<section class="lk-strip ts-strip fa-strip" aria-label="100% agreed"><div class="lk-head"><span class="lk-title">≡ 100% AGREED</span><span class="lk-ev">EVERY READ SIDES WITH THE LEAN · ${picks.length} PROP${picks.length === 1 ? '' : 'S'}</span>${recTxt}</div>${body}<div class="lk-foot">The props where every one of the analyzer's other reads (the Challengers, the line predictor, the scout reads and the breakdowns) sides with the board's lean, with at least ${FA_MIN_SRCS} of them: the fight cards' ≡ chips that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. A prop with only one read, or with one read against, stays off. Hover a row for who agrees; tap it to open the fight. Check the line in the book before you bet.</div></section>`;
+}
+
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   return (async () => {
   const mySeq = renderSeq;
@@ -14640,6 +14732,11 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   let tsData: { log: TsLog; rec: TsRecord } | null = null;
   try { tsData = await loadTrustSlipRecord(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : []); } catch { tsData = null; }
   if (mySeq !== bestPicksRenderSeq) return;
+  // 766: the ≡ 100% AGREED list's saved cards and record.
+  let faData: { log: FaLog; rec: FaRecord } | null = null;
+  try { faData = await loadFullAgreeRecord(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? (archivePayload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : []); } catch { faData = null; }
+  if (mySeq !== bestPicksRenderSeq) return;
+  if (!_stackRec) void loadStackRecord();
   // 681: the STAT RECORD strip reads the WIN % rows; on a cold load wait for their first fit.
   if (!_winRows.length) {
     if (!_recalInitOnce) _recalInitOnce = initRecalibrationMap().catch(() => {});
@@ -14649,6 +14746,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   const locksHtml = (() => { try { return baseAlarmStripHtml(); } catch { return ''; } })()
     + (() => { try { return locksStripHtml(allFighters, lockData); } catch { return ''; } })()
     + (() => { try { return trustSlipsStripHtml(allFighters, tsData); } catch { return ''; } })()
+    + (() => { try { return fullAgreeStripHtml(allFighters, faData); } catch { return ''; } })()
     + (() => { try { return trustCheckStripHtml(); } catch { return ''; } })()
     + (() => { try { return statRecordStripHtml(); } catch { return ''; } })();
   // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
@@ -26320,9 +26418,9 @@ function stackRecText(): string {
   const pct = (h: number, n: number): string => (n ? `${h}/${n} (${Math.round((h / n) * 100)}%)` : 'none yet');
   return `\n\nRecord on ${r.cards} graded card${r.cards === 1 ? '' : 's'} of logged Challenger calls: when a Challenger agreed with the board, the board hit ${pct(r.agreeHit, r.agreeN)}; when one went against it, the board hit ${pct(r.againstHit, r.againstN)}. Still thin: it grows every card.`;
 }
-function signalStackChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
-  if (!f.db?.loaded) return '';
-  if (!_stackRec) void loadStackRecord();
+/** Every stat's signal stack for one fighter (766: the Best Picks ≡ 100% AGREED list reads it too). */
+function signalStacksFor(f: AnalyzerFighter, opp: AnalyzerFighter | null): Array<{ st: LeanShadowStat; s: { side: ShadowSide; srcs: StackSrc[] } }> {
+  if (!f.db?.loaded) return [];
   // Every Challenger runs once per fighter, then each stat takes its own calls.
   const calls: Array<{ title: string; d: ShadowDraft }> = [];
   for (const spec of SHADOW_CHALLENGERS) {
@@ -26330,7 +26428,12 @@ function signalStackChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
     try { drafts = spec.calls(f, opp); } catch { drafts = []; }
     for (const d of drafts) calls.push({ title: spec.title, d });
   }
-  const stacks = STACK_STATS.map(st => ({ st, s: signalStack(f, calls, st) })).filter(x => x.s && x.s.srcs.length) as Array<{ st: ShadowStat; s: { side: ShadowSide; srcs: StackSrc[] } }>;
+  return STACK_STATS.map(st => ({ st, s: signalStack(f, calls, st) })).filter(x => x.s && x.s.srcs.length) as Array<{ st: LeanShadowStat; s: { side: ShadowSide; srcs: StackSrc[] } }>;
+}
+function signalStackChipHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): string {
+  if (!f.db?.loaded) return '';
+  if (!_stackRec) void loadStackRecord();
+  const stacks = signalStacksFor(f, opp);
   if (!stacks.length) return '';
   stacks.sort((a, b) => b.s.srcs.length - a.s.srcs.length || b.s.srcs.filter(x => x.agree).length - a.s.srcs.filter(x => x.agree).length);
   const top = stacks[0];

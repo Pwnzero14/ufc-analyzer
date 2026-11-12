@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '766', date: '2026-11-12', title: '100% Agreed: every prop where all the reads side with the lean',
+    text: 'A new ≡ 100% AGREED section in Best Picks, under 🎟 Trust Slips. It lists every prop where all of the analyzer\'s other reads (the Challengers, the line predictor, the scout reads and the breakdowns) side with the board\'s lean, with at least two of them: the ≡ chips on the fight cards that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. Hover a row to see who agrees, tap it to open the fight. Each card\'s list is saved before the prelims and graded after, so the section builds its own record.',
+    where: 'Best Picks › ≡ 100% Agreed (under Trust Slips)',
+  },
+  {
     id: '765c', date: '2026-11-12', title: 'Trust Check: is the learned confidence keeping its word?',
     text: 'A new 🧭 TRUST CHECK line sits under 🎟 Trust Slips in Best Picks. Every lean saved since 11-12 carries its TRUST, and once a card is graded each lean is checked on the line its TRUST was read at. The line shows each band (80+, 70-79, under 70) with its record so far, a small bar per card, and the hit rate the test promised on 28 unseen cards (78%, 72% and about 57%). If a band\'s last three cards fall more than 10 points short on 12 or more legs, it turns into ⚠ RETRAIN. It fills in after UFC 334 is graded. From then on, the Thursday study loop also refits TRUST on the newest fights and lines after each card and opens a pull request with the model gate\'s result, so nothing changes until you merge it.',
     where: 'Best Picks › 🧭 Trust Check (under Trust Slips)',
