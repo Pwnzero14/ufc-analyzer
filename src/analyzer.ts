@@ -14567,7 +14567,7 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
   const rec = data?.rec;
   const recTxt = rec && rec.legs.n
     ? `<span class="ts-rec" title="The entries as they stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, every book, graded on their lines. A 2-pick is each book's first two legs, a 3-pick its first three.">LEGS <b>${rec.legs.hit}–${rec.legs.n - rec.legs.hit}</b> · ${TS_SIZES.map(n => { const c = rec.bySize[n]!; return c.n ? `${n}-PICK <b>${c.cashed}/${c.n}</b>` : ''; }).filter(Boolean).join(' · ')}</span>`
-    : '<span class="ts-rec">The record starts once a card with saved entries is graded.</span>';
+    : '<span class="ts-rec is-wait" title="Each card\'s entries are saved before the prelims and graded after the card."><b>—</b> RECORD · STARTS AFTER THE NEXT GRADED CARD</span>';
   const cards = books.map(b => {
     const bookLbl = LEAN_BOOK_LABEL[b.book] || b.book;
     const legs = b.legs.map((l, i) => {
@@ -14701,7 +14701,7 @@ function fullAgreeStripHtml(fighters: AnalyzerFighter[], data: { log: FaLog; rec
   const proxy = stk && stk.agreeN ? ` Until then, the closest past check: on logged Challenger calls, when Challengers agreed with the board and none went against it, the board hit ${stk.agreeHit} of ${stk.agreeN}.` : '';
   const recTxt = rec && rec.all.n
     ? `<span class="ts-rec" title="The list as it stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, graded on the lean's line. By number of reads: ${(['2', '3', '4+'] as const).map(k => `${k} reads ${rec.byN[k].hit}/${rec.byN[k].n}`).join(', ')}.">RECORD <b>${rec.all.hit}–${rec.all.n - rec.all.hit}</b> · ${pct(rec.all)}${(['3', '4+'] as const).map(k => rec.byN[k].n ? ` · ${k} READS <b>${rec.byN[k].hit}/${rec.byN[k].n}</b>` : '').join('')}</span>`
-    : `<span class="ts-rec" title="Each card's list is saved before the prelims and graded after the card.${esc(proxy)}">The record starts once a card with a saved list is graded.</span>`;
+    : `<span class="ts-rec is-wait" title="Each card's list is saved before the prelims and graded after the card.${esc(proxy)}"><b>—</b> RECORD · STARTS AFTER THE NEXT GRADED CARD</span>`;
   const rowsHtml = picks.map(p => {
     const statLbl = EFFECTIVE_LEAN_STAT_LABEL[p.stat] || p.stat.toUpperCase();
     const bookLbl = p.book ? (LEAN_BOOK_LABEL[p.book] || p.book) : '';
