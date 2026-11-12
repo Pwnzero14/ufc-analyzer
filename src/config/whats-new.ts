@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '767', date: '2026-11-12', title: 'Trust Slips, Trust Check and 100% Agreed in the board look',
+    text: 'A pass over the newest sections. The three under the Locks shipped plainer than the Locks above them. Trust Slips: each book is now a ticket with a perforated stub, each leg a cut row with its number on a green or red rail for the side, a meter under every TRUST number, and the size tiles as readouts whose cash chance is a bar along the bottom, the best size lit gold. Trust Check: each TRUST band is a readout with a track. The promised rate is a white tick on it, and the real rate fills toward the tick once cards are graded, green when it holds up and red when it needs retraining. Before the first graded card the three bands show with their promised rates. 100% Agreed: the count is a gold badge with one lit cell per read, so 6 of 6 reads as more than 3 of 3 at a glance. The explainer under each section is a ruled brief, the record chip waits as a readout until the first graded card, and Trust Check has a title plate like the strips above it. Phone layouts for all three. Display only, nothing changes in what they pick.',
+    where: 'Best Picks › Trust Slips · Trust Check · 100% Agreed',
+  },
+  {
     id: '766b', date: '2026-11-12', title: '100% Agreed drops Pick6 FP unders on underdogs',
     text: 'Pick6 has no FP under on an underdog, so the ≡ 100% AGREED list no longer shows those. An FP under moves to another book that takes it, and if none does it stays off (named on one line under the list). Other stats are unchanged.',
     where: 'Best Picks › ≡ 100% Agreed',

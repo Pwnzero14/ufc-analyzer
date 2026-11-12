@@ -14567,7 +14567,7 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
   const rec = data?.rec;
   const recTxt = rec && rec.legs.n
     ? `<span class="ts-rec" title="The entries as they stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, every book, graded on their lines. A 2-pick is each book's first two legs, a 3-pick its first three.">LEGS <b>${rec.legs.hit}–${rec.legs.n - rec.legs.hit}</b> · ${TS_SIZES.map(n => { const c = rec.bySize[n]!; return c.n ? `${n}-PICK <b>${c.cashed}/${c.n}</b>` : ''; }).filter(Boolean).join(' · ')}</span>`
-    : '<span class="ts-rec">The record starts once a card with saved entries is graded.</span>';
+    : '<span class="ts-rec is-wait" title="Each card\'s entries are saved before the prelims and graded after the card."><b>—</b> RECORD · STARTS AFTER THE NEXT GRADED CARD</span>';
   const cards = books.map(b => {
     const bookLbl = LEAN_BOOK_LABEL[b.book] || b.book;
     const legs = b.legs.map((l, i) => {
@@ -14576,19 +14576,19 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
       return `<div class="ts-leg is-${l.dir === 'over' ? 'ov' : 'un'}" data-jump="${esc(l.fighter)}" title="Open ${esc(prettyName(l.fighter))}'s fight. TRUST ${Math.round(l.trust)}% (the learned confidence); counted here as a ${pct(l.p)} chance, since TRUST runs a little high at the top.">
         <i class="ts-n">${i + 1}</i><b class="ts-who">${esc(prettyName(l.fighter))}${l.shaky ? scratchRiskChipHtml(l.fighter, l.opp) : ''}</b>
         <span class="ts-prop"><span class="${l.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${l.dir === 'over' ? 'OVER' : 'UNDER'}</span> <b>${l.line}</b>${multTxt}</span>
-        <span class="ts-tr">TRUST <b>${Math.round(l.trust)}</b></span>
+        <span class="ts-tr" style="--tr:${Math.round(l.trust)}">TRUST <b>${Math.round(l.trust)}</b></span>
       </div>`;
     }).join('');
     const sizes = b.sizes.map(s => {
       const be = tsBreakEven(s.tier, s.n);
       const srcTxt = s.source === 'assumed' ? ` ${bookLbl}'s payouts aren't confirmed, so this uses the lower of Underdog's and PrizePicks Power's, an estimate.` : s.source === 'yours' ? ` ${s.label} is what your own ${bookLbl} ${s.n}-picks paid.` : '';
       const tip = `Legs 1 to ${s.n} as a ${bookLbl} ${s.n}-pick${s.flex ? ' Flex' : ''} paying ${s.label}: every leg hits about ${pct(s.pAll)} of the time${be != null ? `, and each leg needs ${(be * 100).toFixed(1)}% to break even` : ''}. Expected ${evTxt(s.ev)} per entry over many cards.${srcTxt}${s.n === b.usual ? ' Your usual size on this book.' : ''}`;
-      return `<span class="ts-size${s.n === b.best ? ' is-best' : ''}${s.ev < 0 ? ' is-neg' : ''}${s.n === b.usual ? ' is-usual' : ''}" title="${esc(tip)}"><em>${s.n}-PICK${s.flex ? ' FLEX' : ''}</em><b>${s.source === 'assumed' ? '≈' : ''}${esc(s.label.split(' · ')[0]!)}</b><span>${pct(s.pAll)} cash</span><strong>${evTxt(s.ev)}</strong></span>`;
+      return `<span class="ts-size${s.n === b.best ? ' is-best' : ''}${s.ev < 0 ? ' is-neg' : ''}${s.n === b.usual ? ' is-usual' : ''}" title="${esc(tip)}"><em>${s.n}-PICK${s.flex ? ' FLEX' : ''}</em><b>${s.source === 'assumed' ? '≈' : ''}${esc(s.label.split(' · ')[0]!)}</b><span>${pct(s.pAll)} cash</span><strong>${evTxt(s.ev)}</strong><u class="ts-cash" style="--p:${Math.round(s.pAll * 100)}" aria-hidden="true"></u></span>`;
     }).join('');
     // 765b: a shaky leg in the list gets the best safe leg past it as a swap.
     const shaky = b.legs.find(l => l.shaky);
     const swapHtml = shaky && b.bench
-      ? (() => { const x = b.bench!; const st = EFFECTIVE_LEAN_STAT_LABEL[x.stat] || x.stat.toUpperCase(); return `<div class="ts-swap" data-jump="${esc(x.fighter)}" title="Books are pulling lines in ${esc(prettyName(shaky.fighter))}'s fight. If it falls through, this is the best leg on ${esc(bookLbl)} from a fight that isn't shaky. Tap to open its fight."><em>⇄ SWAP IN</em><b>${esc(prettyName(x.fighter))}</b><span class="ts-swp ${x.dir === 'over' ? 'ov' : 'un'}">${st} ${x.dir === 'over' ? 'OVER' : 'UNDER'} ${x.line}</span><span class="ts-tr">TRUST <b>${Math.round(x.trust)}</b></span><small>for ${esc(surnameOf(shaky.fighter))}</small></div>`; })()
+      ? (() => { const x = b.bench!; const st = EFFECTIVE_LEAN_STAT_LABEL[x.stat] || x.stat.toUpperCase(); return `<div class="ts-swap" data-jump="${esc(x.fighter)}" title="Books are pulling lines in ${esc(prettyName(shaky.fighter))}'s fight. If it falls through, this is the best leg on ${esc(bookLbl)} from a fight that isn't shaky. Tap to open its fight."><em>⇄ SWAP IN</em><b>${esc(prettyName(x.fighter))}</b><span class="ts-swp ${x.dir === 'over' ? 'ov' : 'un'}">${st} ${x.dir === 'over' ? 'OVER' : 'UNDER'} ${x.line}</span><span class="ts-tr" style="--tr:${Math.round(x.trust)}">TRUST <b>${Math.round(x.trust)}</b></span><small>for ${esc(surnameOf(shaky.fighter))}</small></div>`; })()
       : '';
     return `<div class="ts-book"><div class="ts-bh"><span class="ts-bk">${esc(bookLbl.toUpperCase())}</span>${b.best ? `<span class="ts-best" title="The size with the best expected return on this book">BEST ${b.best}-PICK</span>` : '<span class="ts-best is-none" title="No size on this book returns more than it costs at these chances">NO EDGE</span>'}</div><div class="ts-legs">${legs}</div>${swapHtml}<div class="ts-sizes">${sizes}</div></div>`;
   }).join('');
@@ -14602,7 +14602,8 @@ function trustCheckStripHtml(): string {
   const chk = trustBandCheck(_trustLegs);
   const promise = TRUST_BANDS.map(b => `${b.key} ${b.exp}%`).join(', ');
   if (!chk.cards) {
-    return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">STARTS AFTER THE NEXT GRADED CARD</span><span class="sr-cell thin" title="Every lean saved since 11-12 carries its TRUST. Once a card is graded, each band's hit rate shows here against what the test promised on 28 unseen cards (${promise}).">Promised: ${esc(promise)}</span></section>`;
+    const ghosts = TRUST_BANDS.map(b => `<span class="sr-cell thin tc-cell" style="--exp:${b.exp}" title="Leans with TRUST ${b.key}. The test promised ${b.exp}% on 28 unseen cards; the real rate fills in here once a card is graded."><b>${b.key}</b> <em>—</em> <small class="tc-exp">vs ${b.exp}</small><span class="tc-track" aria-hidden="true"><i class="tc-mark"></i></span></span>`).join('');
+    return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">STARTS AFTER THE NEXT GRADED CARD</span>${ghosts}<span class="sr-cell thin tc-note" title="Every lean saved since 11-12 carries its TRUST. Once a card is graded, each band's hit rate shows here against what the test promised on 28 unseen cards (${promise}).">PROMISED ON 28 UNSEEN CARDS</span></section>`;
   }
   const pct = (c: { n: number; hit: number }): number => Math.round(c.hit / Math.max(1, c.n) * 100);
   const cells = chk.bands.map(b => {
@@ -14611,7 +14612,7 @@ function trustCheckStripHtml(): string {
     const tier = b.drift ? 'weak tc-drift' : b.all.n < TRUST_DRIFT_MIN_N ? 'thin' : p >= b.exp - 5 ? 'trust' : '';
     const bars = b.cards.slice(-8).map(c => `<i style="height:${3 + Math.round(c.hit / Math.max(1, c.n) * 13)}px" title="${esc(c.ek)} (${esc(c.date)}): ${c.hit} of ${c.n}"></i>`).join('');
     const tip = `Leans with TRUST ${b.key} on the ${chk.cards} graded card${chk.cards === 1 ? '' : 's'} since 11-12: ${b.all.hit} of ${b.all.n} hit (${p}%). The test promised ${b.exp}%. Last ${TRUST_DRIFT_CARDS} cards: ${b.recent.hit} of ${b.recent.n}${b.recent.n ? ` (${pct(b.recent)}%)` : ''}.${b.drift ? ` That is more than ${TRUST_DRIFT_PTS} points short on ${TRUST_DRIFT_MIN_N}+ legs: TRUST needs retraining.` : b.all.n < TRUST_DRIFT_MIN_N ? ` Under ${TRUST_DRIFT_MIN_N} legs, too few to read.` : ''}`;
-    return `<span class="sr-cell ${tier}" title="${esc(tip)}"><b>${b.key}</b> ${b.all.hit}/${b.all.n} <em>${p}%</em> <small class="tc-exp">vs ${b.exp}</small><span class="tc-bars" aria-hidden="true">${bars}</span>${b.drift ? ' <strong class="tc-warn">⚠ RETRAIN</strong>' : ''}</span>`;
+    return `<span class="sr-cell tc-cell ${tier}" style="--exp:${b.exp};--act:${p}" title="${esc(tip)}"><b>${b.key}</b> ${b.all.hit}/${b.all.n} <em>${p}%</em> <small class="tc-exp">vs ${b.exp}</small><span class="tc-bars" aria-hidden="true">${bars}</span>${b.drift ? ' <strong class="tc-warn">⚠ RETRAIN</strong>' : ''}<span class="tc-track" aria-hidden="true"><i class="tc-fill"></i><i class="tc-mark"></i></span></span>`;
   }).join('');
   return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">${chk.cards} CARD${chk.cards === 1 ? '' : 'S'} SINCE 11-12</span>${cells}</section>`;
 }
@@ -14700,14 +14701,14 @@ function fullAgreeStripHtml(fighters: AnalyzerFighter[], data: { log: FaLog; rec
   const proxy = stk && stk.agreeN ? ` Until then, the closest past check: on logged Challenger calls, when Challengers agreed with the board and none went against it, the board hit ${stk.agreeHit} of ${stk.agreeN}.` : '';
   const recTxt = rec && rec.all.n
     ? `<span class="ts-rec" title="The list as it stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, graded on the lean's line. By number of reads: ${(['2', '3', '4+'] as const).map(k => `${k} reads ${rec.byN[k].hit}/${rec.byN[k].n}`).join(', ')}.">RECORD <b>${rec.all.hit}–${rec.all.n - rec.all.hit}</b> · ${pct(rec.all)}${(['3', '4+'] as const).map(k => rec.byN[k].n ? ` · ${k} READS <b>${rec.byN[k].hit}/${rec.byN[k].n}</b>` : '').join('')}</span>`
-    : `<span class="ts-rec" title="Each card's list is saved before the prelims and graded after the card.${esc(proxy)}">The record starts once a card with a saved list is graded.</span>`;
+    : `<span class="ts-rec is-wait" title="Each card's list is saved before the prelims and graded after the card.${esc(proxy)}"><b>—</b> RECORD · STARTS AFTER THE NEXT GRADED CARD</span>`;
   const rowsHtml = picks.map(p => {
     const statLbl = EFFECTIVE_LEAN_STAT_LABEL[p.stat] || p.stat.toUpperCase();
     const bookLbl = p.book ? (LEAN_BOOK_LABEL[p.book] || p.book) : '';
     const cells = p.srcs.map(() => '<i class="stk-a"></i>').join('');
     const reads = p.srcs.map(x => `  ✓ ${x.name} says ${x.side.toUpperCase()}`).join('\n');
     const tip = `${prettyName(p.fighter)} ${statLbl} ${p.side.toUpperCase()}${p.line != null ? ` ${p.line}${bookLbl ? ` (${bookLbl})` : ''}` : ''}: all ${p.srcs.length} of the analyzer's other reads side with the board's lean.\n${reads}${p.trust != null ? `\nTRUST ${Math.round(p.trust)}% (the learned confidence).` : ''}\nTap to open the fight.`;
-    const tail = p.trust != null ? `<span class="ts-tr">TRUST <b>${Math.round(p.trust)}</b></span>` : `<span class="ts-tr">CONF <b>${Math.round(p.conf)}</b></span>`;
+    const tail = p.trust != null ? `<span class="ts-tr" style="--tr:${Math.round(p.trust)}">TRUST <b>${Math.round(p.trust)}</b></span>` : `<span class="ts-tr is-conf" style="--tr:${Math.round(p.conf)}">CONF <b>${Math.round(p.conf)}</b></span>`;
     return `<div class="ts-leg fa-row is-${p.side === 'over' ? 'ov' : 'un'}${p.srcs.length >= 4 ? ' is-deep' : ''}" data-jump="${esc(p.fighter)}" title="${esc(tip)}">
       <span class="fa-n"><b>${p.srcs.length}</b>/${p.srcs.length}<span class="stk-cells">${cells}</span></span>
       <b class="ts-who">${esc(prettyName(p.fighter))}${scratchRiskChipHtml(p.fighter, p.opp)}</b>
