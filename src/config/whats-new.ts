@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '763', date: '2026-11-12', title: 'FP overs the learned model doubts are now called under (model v85)',
+    text: 'A full check of the leans against the shared brain on 13 graded cards (476 legs). Unders hit 66% and overs 49%, and fantasy points is the weak stat: 114 of 236, below a coin flip, with its overs at 35 of 81. The learned confidence added this morning for the Locks was only used to order them. It is right when it is sure: on 28 cards it had never seen, the sides it rated 65% or better hit 65 to 78%. So an FP over is now called under when that model gives the under 65% or more on the posted line. On the 13 cards those overs hit 5 of 24, so the under went 19 of 24, and FP leans go from 114 to 128 of 236. The fighter keeps an FP pick and most FP overs stay (57 of 236 leans). Caveat: the model in the app has already seen those 13 cards, so that record flatters it; the real test starts with UFC 334. It grades itself on the Rule Scoreboard and switches itself off if its unders hit 50% or less over 20 legs, like the v62 and v64 flips. PrizePicks FP lines and debutants are untouched, and takedown and round 1 overs keep their side (too few to judge).',
+    where: 'Board › FP lean · Data › Archive › Model › Rule Scoreboard',
+  },
+  {
     id: '761', date: '2026-11-12', title: 'Locks are now ranked by a learned confidence',
     text: 'The hand-set confidence on a lean barely told good leans from bad ones: on the board\'s own leans over 7 cards its top third hit 68% and its bottom third 65%. So a model was trained on tens of thousands of past UFC lines to answer one question: how likely is this side to hit on this line? It does not pick sides (there it only ties always-under), but it sorts them: on 28 real cards it had never seen, the legs it rated 80%+ hit 78%, 70 to 80 hit 72%, and under 60 about 54%. The 🔒 Locks now rank by that number for R1 SS, TD and FP (shown as TRUST on the lock), and by the stat-and-side hit rate for the other stats. On the last 7 cards the top five by TRUST went 30 of 35 against 26 of 35 for the old order. No lean changes side. Expect more unders among the locks: the model rarely trusts an over.',
     where: 'Best Picks › 🔒 Locks',

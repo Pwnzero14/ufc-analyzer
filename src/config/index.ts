@@ -991,7 +991,16 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      confidence). Locks now rank by it where it speaks and by the stat-and-side WIN %
 //      elsewhere. Top 5 a card on those 7 cards: 30/35 against 26/35. Gate: THIN (no
 //      leg changes side).
-export const MODEL_VERSION = 84;
+//  v85 (2026-11-12) An FP over the learned model (761) rates 65%+ under is called under
+//      (pass 763). FP is the board's weakest stat (114/236 on 13 graded cards) and its
+//      overs the weak half (35/81). Those overs hit 5 of 24, the under 19 of 24; FP
+//      leans 114 -> 128 of 236, every graded leg 276 -> 290 of 476. The app's trees have
+//      seen those cards' fights (trained through 11-07), so that record is optimistic;
+//      on 28 unseen cards the model's 65%+ sides hit 65-78%. Switched like v62/v64
+//      (off at 50% or less over 20 live legs). TD and R1 SS overs keep their side (3/5
+//      and 0/4, too few). Gate: PASS, the new sides won the split legs 12-2 on the last
+//      8 cards (19-5 on all 13).
+export const MODEL_VERSION = 85;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
