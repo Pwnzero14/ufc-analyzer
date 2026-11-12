@@ -54255,3 +54255,39 @@ if (savedPrefs?.theme) {
   window.setInterval(kick, 1500);
   kick();
 })();
+
+// GLOW-UP 764: rate meters in the Archive's record tables. A cell that reads "11/16 69%"
+// gets a thin meter under it, green from 58%, red under 50%, faint when it holds fewer than
+// 8 results, so a table of records can be read down a column at a glance. Display only: it
+// reads the cell's own text after the Archive paints and stores nothing.
+(() => {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  const SEL = '.vl-row:not(.head) > span, .stab-row:not(.head) > span, .mine-row:not(.head) > span, .promo-r';
+  let timer = 0;
+  const paint = (): void => {
+    timer = 0;
+    const root = document.getElementById('cardContainer');
+    if (!root) return;
+    root.querySelectorAll<HTMLElement>(SEL).forEach((c) => {
+      if (c.dataset['rc'] != null) return;
+      // Child by child, so "6/16" and "38%" in neighbouring tags are not read as one number.
+      const txt = Array.from(c.childNodes).map(n => n.textContent || '').join(' ');
+      const pct = /(?:^|[^\d])(\d{1,3})%/.exec(txt);
+      const rec = /(\d+)\s*[\/\u2013-]\s*(\d+)/.exec(txt);
+      if (!pct || !rec) { c.dataset['rc'] = ''; return; }
+      const p = Math.max(0, Math.min(100, Number(pct[1])));
+      // "11/16" is hits of total; "56–6" (the miner) is wins and losses.
+      const n = /\//.test(rec[0]) ? Number(rec[2]) : Number(rec[1]) + Number(rec[2]);
+      c.dataset['rc'] = p >= 58 ? 'hi' : p < 50 ? 'lo' : 'mid';
+      if (n < 8) c.dataset['rcThin'] = '1';
+      c.style.setProperty('--rc', String(p));
+    });
+  };
+  const start = (): void => {
+    const root = document.getElementById('cardContainer');
+    if (!root) return;
+    new MutationObserver(() => { if (!timer) timer = window.setTimeout(paint, 80); }).observe(root, { childList: true, subtree: true });
+    paint();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
