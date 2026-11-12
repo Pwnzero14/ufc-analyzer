@@ -188,3 +188,42 @@ export function tsRecord(log: TsLog, curKey: string, grade: (ek: string, l: TsLo
   }
   return rec;
 }
+
+// ── 765c · TRUST CHECK: does TRUST keep its promise card by card? ──────────────
+// Every lean saved since 761 carries its TRUST. After each card the leans are graded
+// on their own line and pooled by band, against the hit rates the 761 test promised
+// on 28 unseen cards (80+ hit 78%, 70-79 hit 72%, under 70 about 57%). A band whose
+// last three graded cards fell 10+ points short (12+ legs) is flagged: the sign that
+// TRUST needs retraining.
+export interface TrustLeg { ek: string; date: string; stat: string; trust: number; hit: boolean }
+export interface TrustBand { key: string; lo: number; hi: number; exp: number }
+export const TRUST_BANDS: TrustBand[] = [
+  { key: '80+', lo: 80, hi: 101, exp: 78 },
+  { key: '70-79', lo: 70, hi: 80, exp: 72 },
+  { key: '<70', lo: 0, hi: 70, exp: 57 },
+];
+export const TRUST_DRIFT_PTS = 10;
+export const TRUST_DRIFT_CARDS = 3;
+export const TRUST_DRIFT_MIN_N = 12;
+export interface TrustBandCheck extends TrustBand {
+  all: { n: number; hit: number };
+  recent: { n: number; hit: number };
+  /** Per graded card, oldest first. */
+  cards: Array<{ ek: string; date: string; n: number; hit: number }>;
+  drift: boolean;
+}
+export function trustBandCheck(legs: TrustLeg[]): { cards: number; bands: TrustBandCheck[] } {
+  const dates = new Map<string, string>();
+  for (const l of legs) if (!dates.has(l.ek) || l.date > dates.get(l.ek)!) dates.set(l.ek, l.date);
+  const order = [...dates.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([ek]) => ek);
+  const recentSet = new Set(order.slice(-TRUST_DRIFT_CARDS));
+  const bands = TRUST_BANDS.map((b): TrustBandCheck => {
+    const mine = legs.filter(l => l.trust >= b.lo && l.trust < b.hi);
+    const cell = (xs: TrustLeg[]): { n: number; hit: number } => ({ n: xs.length, hit: xs.filter(x => x.hit).length });
+    const recent = cell(mine.filter(l => recentSet.has(l.ek)));
+    const cards = order.map(ek => { const xs = mine.filter(l => l.ek === ek); return { ek, date: dates.get(ek)!, ...cell(xs) }; }).filter(c => c.n);
+    const drift = recent.n >= TRUST_DRIFT_MIN_N && (recent.hit / recent.n) * 100 < b.exp - TRUST_DRIFT_PTS;
+    return { ...b, all: cell(mine), recent, cards, drift };
+  });
+  return { cards: order.length, bands };
+}

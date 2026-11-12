@@ -55107,6 +55107,13 @@ html:not(.is-phone-web) body.bp-compact .best-picks-grid .best-pick-row:has(> .b
 }
 .parlay-scratch-swap:hover { background: rgba(248,198,74,.16); }
 .parlay-scratch-swap:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* 765c: 🧭 TRUST CHECK, one line in the STAT RECORD look: each TRUST band's hit rate
+   since 11-12 against the test's promise, with a bar per graded card. */
+.tc-strip .tc-exp { font-size: 9px; color: var(--text3); }
+.tc-strip .tc-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; margin-left: 3px; align-self: center; }
+.tc-strip .tc-bars i { display: block; width: 4px; border-radius: 1px; background: linear-gradient(180deg, var(--gold), var(--gold2)); opacity: .8; }
+.tc-strip .tc-warn { font-size: 9.5px; letter-spacing: .06em; color: var(--gold); }
+.tc-strip .sr-cell.tc-drift { opacity: 1; border-color: rgba(248,198,74,.6); }
 @media (max-width: 640px) {
   .ts-grid { grid-template-columns: 1fr; }
   .ts-rec { margin-left: 0; }

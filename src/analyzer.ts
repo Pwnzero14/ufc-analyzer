@@ -57,7 +57,7 @@ import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } fr
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
-import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
+import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
 import { projScorecardHtml } from './services/proj-scorecard.js';
 import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
@@ -14203,6 +14203,8 @@ type LockLog = Record<string, { event: string; date: string; locks: LockLogLeg[]
 /** The live card's result for a fighter, stat and book, once the fight has one. */
 type LockLiveRes = (fighter: string, stat: string, book: string) => number | null;
 let _lockCache: { sig: string; r: LockReceipts; live: LockLiveRes } | null = null;
+/** 765c: every graded lean that carried a TRUST (cards since 761), for the TRUST CHECK. */
+let _trustLegs: TrustLeg[] = [];
 
 /** Every placeable lean on the live card, at the line a book will take it on. */
 // ── 761 · LEARNED CONFIDENCE (services/lean-trust.ts) ────────────────────────
@@ -14310,6 +14312,7 @@ async function loadLockReceipts(rows: PropArchiveRecord[]): Promise<{ r: LockRec
   }
   const cards: LockCard[] = [];
   const graded: LockGraded[] = [];
+  const trustLegs: TrustLeg[] = [];
   let logChanged = false;
   // 676: the card's day, not the save day. Snapshots' eventDate is the day each was saved,
   // so the cutoff only landed on the card's Saturday when the newest save happened to.
@@ -14340,6 +14343,9 @@ async function loadLockReceipts(rows: PropArchiveRecord[]): Promise<{ r: LockRec
           if ((dir !== 'over' && dir !== 'under') || !Number.isFinite(line)) continue;
           seen.add(k);
           let book = String(l?.platform || '').toLowerCase().split(/\s+/)[0];
+          // 765c: TRUST CHECK grades the lean on the line its TRUST was read at.
+          const tr0 = Number(l?.trust);
+          if (Number.isFinite(tr0) && tr0 > 0) { const h0 = gradeLeg(ek, fighter, stat, book, dir, line); if (h0 != null) trustLegs.push({ ek, date: day, stat, trust: tr0, hit: h0 }); }
           if (dir === 'under' && snapUnderBlocked(stat, book, dog)) {
             const lines = (pk?.lines || {}) as Record<string, Record<string, unknown>>;
             const alt = ['underdog', 'prizepicks', 'betr', 'draftkings_sportsbook', 'pick6']
@@ -14380,6 +14386,7 @@ async function loadLockReceipts(rows: PropArchiveRecord[]): Promise<{ r: LockRec
   // The live card's results as fights finish, for the strip's result column.
   const live: LockLiveRes = (fighter, stat, book) => (curEk ? resultFor(curEk, fighter, stat, book) : null);
   const r = buildLockReceipts(cards, graded);
+  _trustLegs = trustLegs;
   _lockCache = { sig, r, live };
   return { r, live };
 }
@@ -14587,6 +14594,27 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
   return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">🎟 TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div>${_tsSkipped.length ? `<div class="ts-skip" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. The next legs moved up.">⚠ LEFT OUT, LINES PULLED: ${_tsSkipped.map(esc).join(' · ')}</div>` : ''}<div class="lk-foot">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. A fight whose lines every book pulled is left out; one where books are pulling some lines gets ⚠ SHAKY and a leg to swap in. The lean's own side only; check the line in the book before you enter.</div></section>`;
 }
 
+// 765c — 🧭 TRUST CHECK: the leans' TRUST graded card by card, by band, against what the
+// 761 test promised; a band whose last 3 cards fell 10+ points short is flagged ⚠ RETRAIN.
+function trustCheckStripHtml(): string {
+  const esc = tpEsc;
+  const chk = trustBandCheck(_trustLegs);
+  const promise = TRUST_BANDS.map(b => `${b.key} ${b.exp}%`).join(', ');
+  if (!chk.cards) {
+    return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">STARTS AFTER THE NEXT GRADED CARD</span><span class="sr-cell thin" title="Every lean saved since 11-12 carries its TRUST. Once a card is graded, each band's hit rate shows here against what the test promised on 28 unseen cards (${promise}).">Promised: ${esc(promise)}</span></section>`;
+  }
+  const pct = (c: { n: number; hit: number }): number => Math.round(c.hit / Math.max(1, c.n) * 100);
+  const cells = chk.bands.map(b => {
+    if (!b.all.n) return `<span class="sr-cell thin" title="No graded leans with TRUST ${b.key} yet."><b>${b.key}</b> —</span>`;
+    const p = pct(b.all);
+    const tier = b.drift ? 'weak tc-drift' : b.all.n < TRUST_DRIFT_MIN_N ? 'thin' : p >= b.exp - 5 ? 'trust' : '';
+    const bars = b.cards.slice(-8).map(c => `<i style="height:${3 + Math.round(c.hit / Math.max(1, c.n) * 13)}px" title="${esc(c.ek)} (${esc(c.date)}): ${c.hit} of ${c.n}"></i>`).join('');
+    const tip = `Leans with TRUST ${b.key} on the ${chk.cards} graded card${chk.cards === 1 ? '' : 's'} since 11-12: ${b.all.hit} of ${b.all.n} hit (${p}%). The test promised ${b.exp}%. Last ${TRUST_DRIFT_CARDS} cards: ${b.recent.hit} of ${b.recent.n}${b.recent.n ? ` (${pct(b.recent)}%)` : ''}.${b.drift ? ` That is more than ${TRUST_DRIFT_PTS} points short on ${TRUST_DRIFT_MIN_N}+ legs: TRUST needs retraining.` : b.all.n < TRUST_DRIFT_MIN_N ? ` Under ${TRUST_DRIFT_MIN_N} legs, too few to read.` : ''}`;
+    return `<span class="sr-cell ${tier}" title="${esc(tip)}"><b>${b.key}</b> ${b.all.hit}/${b.all.n} <em>${p}%</em> <small class="tc-exp">vs ${b.exp}</small><span class="tc-bars" aria-hidden="true">${bars}</span>${b.drift ? ' <strong class="tc-warn">⚠ RETRAIN</strong>' : ''}</span>`;
+  }).join('');
+  return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">${chk.cards} CARD${chk.cards === 1 ? '' : 'S'} SINCE 11-12</span>${cells}</section>`;
+}
+
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   return (async () => {
   const mySeq = renderSeq;
@@ -14621,6 +14649,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   const locksHtml = (() => { try { return baseAlarmStripHtml(); } catch { return ''; } })()
     + (() => { try { return locksStripHtml(allFighters, lockData); } catch { return ''; } })()
     + (() => { try { return trustSlipsStripHtml(allFighters, tsData); } catch { return ''; } })()
+    + (() => { try { return trustCheckStripHtml(); } catch { return ''; } })()
     + (() => { try { return statRecordStripHtml(); } catch { return ''; } })();
   // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
   {
