@@ -3204,3 +3204,70 @@ html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-chevron { ord
 html.is-phone-web .data-subnav .dsn-action { font-size: 0 !important; padding: 0 !important; width: 36px; justify-content: center; }
 html.is-phone-web .data-subnav .dsn-action::first-letter { font-size: 15px; }
 
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 758 · PHONE JUMP RAILS YOU CAN SEE SWIPE · RECALIBRATION TABLE FITS
+   Audit item 2 (11-11). Phone only.
+   · The jump rail on My Bets, Archive and Calibration hid most of its chips
+     behind the two action buttons with no sign there were more. The screen's
+     own name leaves the rail (the tab bar already says it), chips are cut
+     plates that snap as you swipe (the active one solid in its group colour),
+     a lit chevron sits at the rail's fade until it is scrolled to the end
+     (the app sets .dsn-end), and the actions shrink to 32px.
+   · Recalibration table: GRADE and N ran off the phone edge once 755's console
+     padding (an id selector) beat the phone fit. Raw rate under the number,
+     no arrow, tighter cells, smaller delta tag: six columns on one screen.
+   · 757 follow-up: the digest's tool buttons ran 44px past the right edge and
+     made My Bets and the Archive scroll sideways; they wrap now.
+   Nothing loops. Display only.
+   ════════════════════════════════════════════════════════════════════════════ */
+/* A · the rail: the screen's own name goes (the tab bar already says it), chips are cut plates that snap, a lit chevron says "more", the actions shrink */
+html.is-phone-web .data-subnav { position: sticky; gap: 6px !important; padding: 8px 8px 8px 10px !important; }
+html.is-phone-web .data-subnav .dsn-group-label { display: none !important; }
+html.is-phone-web .data-subnav .dsn-group + .dsn-group { border-left: 1px solid rgba(86,195,255,.22); padding-left: 10px; margin-left: 2px; }
+html.is-phone-web .data-subnav .dsn-rail {
+  gap: 10px; padding-right: 34px; scroll-snap-type: x proximity; scroll-padding-left: 2px; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent calc(100% - 6px)) !important;
+          mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent calc(100% - 6px)) !important;
+}
+html.is-phone-web .data-subnav .dsn-group { gap: 6px; }
+html.is-phone-web .data-subnav .dsn-chip {
+  scroll-snap-align: start; min-height: 36px; padding: 0 11px; border: 0 !important; border-radius: 0 !important;
+  font-size: 10.5px; letter-spacing: .04em; color: #cfe0ff;
+  background: linear-gradient(180deg, rgba(86,195,255,.10), rgba(86,195,255,.03)) !important;
+  box-shadow: inset 0 0 0 1px rgba(86,195,255,.26), inset 0 1px 0 rgba(86,195,255,.35) !important;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+html.is-phone-web .data-subnav .dsn-chip.active {
+  color: #0a1020 !important; font-weight: 800;
+  background: linear-gradient(180deg, #ffe08a, #f8c64a) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,236,170,.9) !important;
+}
+html.is-phone-web .data-subnav .dsn-group[data-dgrp] .dsn-chip.active { color: #0a1020 !important; background: linear-gradient(180deg, rgba(var(--grp), .95), rgba(var(--grp), .75)) !important; }
+html.is-phone-web .data-subnav .dsn-chip.dsn-empty { opacity: .45; }
+/* the chevron: pinned at the rail's fade, chrome blue, gone once the rail is scrolled to its end (.dsn-end set by the app) */
+html.is-phone-web .data-subnav::after {
+  content: ""; position: absolute; right: 92px; top: 50%; width: 9px; height: 9px; z-index: 2; pointer-events: none;
+  border-right: 2.5px solid #56c3ff; border-bottom: 2.5px solid #56c3ff; transform: translateY(-50%) rotate(-45deg);
+  filter: drop-shadow(0 0 5px rgba(86,195,255,.9)); animation: dsnNudge 1.8s ease-in-out infinite;
+}
+html.is-phone-web .data-subnav.dsn-tabbed::after { top: auto; bottom: 20px; transform: rotate(-45deg); }
+html.is-phone-web .data-subnav.dsn-end::after { display: none; }
+@keyframes dsnNudge { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+html.is-phone-web .data-subnav .dsn-actions { gap: 4px; }
+html.is-phone-web .data-subnav .dsn-action { width: 32px !important; min-height: 36px !important; border-radius: 0 !important; border: 0 !important; box-shadow: inset 0 0 0 1px rgba(86,195,255,.26); clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); color: #9fd4ff; }
+html.is-phone-web .data-subnav.dsn-tabbed .dsn-tabs { padding-bottom: 6px; }
+html.is-phone-web .dsn-tab { min-height: 34px !important; }
+/* B · Recalibration table on one screen: raw rate under the number, no arrow, tight cells, smaller delta tag */
+html.is-phone-web #cardContainer.cc-calib .calib-recal-table th { padding: 8px 4px !important; font-size: 8px !important; letter-spacing: .1em !important; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-table td { padding: 6px 4px !important; font-size: 11px !important; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-table th:first-child, html.is-phone-web #cardContainer.cc-calib .calib-recal-table td:first-child { padding-left: 8px !important; font-size: 10.5px !important; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-table th:last-child, html.is-phone-web #cardContainer.cc-calib .calib-recal-table td:last-child { padding-right: 8px !important; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-table td br { display: block !important; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-table td br + span { margin-left: 0 !important; display: block; font-size: 8.5px !important; line-height: 1.3; letter-spacing: .02em; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-arrow { display: none !important; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-adjusted { font-size: 12px !important; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-delta { min-width: 34px !important; padding: 2px 5px !important; font-size: 10.5px !important; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-table td:nth-child(5) { font-size: 12px !important; }
+/* C · 757 follow-up: the digest's tools wrap on the phone instead of running off the right edge */
+html.is-phone-web #cardContainer .dg .dg-tools { flex-wrap: wrap !important; row-gap: 6px; }

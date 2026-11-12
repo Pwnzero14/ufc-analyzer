@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '758', date: '2026-11-12', title: 'Phone jump rails you can see swipe, and the Recalibration table on one screen',
+    text: 'On the phone, the jump rail at the top of My Bets, the Archive and Calibration hid most of its chips behind the two action buttons with nothing to say more existed. The screen\'s own name has left the rail (the tab bar already says it), the chips are cut plates that snap as you swipe, the one you are reading is solid in its group colour and the rail slides to keep it in view, a lit chevron sits at the rail\'s edge until you reach the end, and the two action buttons are smaller. The Recalibration table in Calibration had GRADE and N cut off at the phone edge; all six columns now fit on one screen, with the raw rate under each recalibrated number. The digest\'s tool buttons also ran past the right edge on the phone, which let the whole page scroll sideways; they wrap now.',
+    where: 'Phone · My Bets · Archive · Calibration',
+  },
+  {
     id: '757', date: '2026-11-12', title: 'The Post-Card Digest, rebuilt as a console you can navigate',
     text: 'The digest at the top of My Bets and the Archive is now one console in the fight-card look: cut corners, a neon outline in the result colour (green when the card paid, red when it lost), the six head stats as lit plates with the net number the one bold thing. A JUMP TO bar under the cards rail (THE READ, LEGS, KILLERS, SLIPS, FACETS, with counts) scrolls to any section in one tap and lights the one you are in. The sections run in reading order: the read as three plates with count pills, last card, the legs missed and hit, then killers, slips and facets, which start folded to one titled bar with their summary (tap the bar, the chip or the fold button to open them; ↺ resets the folds). Every section opens with a gold plate and a thin gold rule, killers and slips are rows, facets have a label column, the help line is a small ? tag, and the type is 11px and up throughout. Same colours, same numbers, same clicks. On the phone the tiles go two per row, the tools take their own row, the jump chips scroll sideways and everything is one column.',
     where: 'My Bets · Archive › Post-Card Digest',
