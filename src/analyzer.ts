@@ -11947,7 +11947,7 @@ type LeanWithShadow = LeanResult & { _wmKey?: string; _wmOrig?: WeightMissShadow
 // is sure, it is right: on 28 real cards it had never seen its 65-70% sides hit 65%, 70-80
 // 72% and 80%+ 78%. FP is the board's weakest stat (114 of 236, 48%, on 13 graded cards)
 // and its overs are the weak half (35 of 81). The FP overs it rates 65%+ under hit 5 of
-// 24 on those cards, so the under went 19 of 24 (11 of 13 cards with one had the under
+// 24 on those cards, so the under went 19 of 24 (10 of the 11 cards with one had the under
 // ahead or level); FP leans 114 -> 128 of 236, every graded leg 276 -> 290 of 476. Four
 // of the 24 were v62's flips to the over (1 of 4). TD overs it rated the same way hit 3
 // of 5 and R1 SS overs 0 of 4: too few, so they keep their side. The model in the app is
