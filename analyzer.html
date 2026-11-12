@@ -56858,6 +56858,258 @@ html.is-phone-web #cardContainer.cc-calib .cx-dial::after { inset: 13px; }
 #breakdownsModal .bd-s.bd-over .bd-sk { box-shadow: inset 0 0 0 1px rgba(0,232,122,.5); }
 #breakdownsModal .bd-s.bd-under .bd-sk { box-shadow: inset 0 0 0 1px rgba(255,91,120,.5); }
 #breakdownsModal .bd-line { margin: 2px -16px -14px; padding: 9px 16px 11px 22px; background: repeating-linear-gradient(135deg, rgba(140,180,255,.035) 0 6px, transparent 6px 12px), rgba(2,4,12,.6); box-shadow: inset 0 1px 0 rgba(140,180,255,.14); }
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 757 · THE POST-CARD DIGEST AS A CONSOLE
+   The digest (top of My Bets and the Archive) read as one wall of small chips.
+   It is now one console in the fight-card recipe, in reading order, with a
+   jump bar:
+   · the shell has cut corners and a neon outline in the result colour (green
+     when the card paid, red when it lost) over navy glass with faint scanlines;
+   · the six head stats are plates with a lit top bar, the net tile the one
+     bold thing (display face, lit in the result colour); title, date and tools
+     sit on one row above them;
+   · JUMP TO: THE READ · LEGS n · KILLERS n · SLIPS n · FACETS chips under the
+     cards rail; the lit chip is the section in view; a tap scrolls there and
+     opens a folded section;
+   · reading order: THE READ (three plates with a count pill and a rail in its
+     colour) · LAST CARD · LEGS, ONE BY ONE (MISSED and HIT plates) · then
+     KILLERS, SLIPS and FACETS, folded by default to one titled bar with its
+     summary and an open tag (the fold buttons and ↺ still work; a device that
+     already chose its folds keeps them);
+   · every section opens with a gold-to-blue plate and a thin gold rule; killers
+     and slips are rows, facets have a label column; the help line is a small ?
+     tag that opens on hover;
+   · type 11px and up everywhere; same colours, same data, same clicks.
+   Phone: smaller cuts, tiles two per row, tools full width, nav chips scroll
+   sideways, everything one column. Nothing loops. Display only.
+   ════════════════════════════════════════════════════════════════════════════ */
+#cardContainer > .dg { padding: 14px 16px 12px !important; }
+/* headline */
+#cardContainer .dg .dg-head { gap: 8px 14px !important; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid rgba(160, 200, 255, .14); }
+#cardContainer .dg .dg-title { font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-size: 12px !important; letter-spacing: .14em !important; }
+#cardContainer .dg .dg-when { font-size: 11.5px !important; color: #c3d2ee !important; letter-spacing: .02em !important; }
+#cardContainer .dg .dg-stat { font-size: 11px !important; letter-spacing: .03em !important; padding: 4px 10px !important; line-height: 18px !important; color: #aab8d6 !important; background: rgba(255, 255, 255, .04) !important; box-shadow: inset 0 0 0 1px rgba(160, 200, 255, .12) !important; border-radius: 4px !important; }
+#cardContainer .dg .dg-stat b { font-size: 14px !important; }
+#cardContainer .dg .dg-stat[title^="Stake across"] { padding: 4px 14px !important; background: linear-gradient(90deg, rgba(0, 232, 122, .14), rgba(0, 232, 122, .03)) !important; box-shadow: inset 2px 0 0 rgb(0, 232, 122), inset 0 0 0 1px rgba(0, 232, 122, .25) !important; }
+#cardContainer .dg .dg-stat[title^="Stake across"] b { font-size: 22px !important; font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; }
+#cardContainer .dg .dg-stat[title^="Stake across"] b.neg ~ *, #cardContainer .dg .dg-stat[title^="Stake across"]:has(b.neg) { background: linear-gradient(90deg, rgba(255, 91, 120, .14), rgba(255, 91, 120, .03)) !important; box-shadow: inset 2px 0 0 #ff5b78, inset 0 0 0 1px rgba(255, 91, 120, .25) !important; }
+#cardContainer .dg .dg-stat[title^="Stake across"] i { font-size: 11px !important; }
+#cardContainer .dg .dg-ack, #cardContainer .dg .dg-tools > button, #cardContainer .dg .dg-dense, #cardContainer .dg .dg-szn, #cardContainer .dg .dg-csv, #cardContainer .dg .dg-copy { font-size: 10.5px !important; padding: 4px 10px !important; min-height: 26px; border-radius: 4px !important; }
+/* cards rail */
+#cardContainer .dg .dg-cards { margin: 10px 0 !important; gap: 6px 8px !important; }
+#cardContainer .dg .dg-cards > .dg-sub, #cardContainer .dg .dg-sub { font-size: 10px !important; letter-spacing: .14em !important; color: #8ea6d0 !important; }
+#cardContainer .dg .dg-card { font-size: 11px !important; padding: 5px 12px !important; border-radius: 4px !important; min-height: 28px; }
+#cardContainer .dg .dg-card u, #cardContainer .dg .dg-card i { font-size: 10px !important; }
+/* the help line becomes a tag */
+#cardContainer .dg .dg-legend { max-height: 26px; overflow: hidden; text-overflow: ellipsis; padding: 4px 10px 4px 30px !important; position: relative; font-size: 10.5px !important; color: #7f93b8 !important; white-space: nowrap; text-overflow: ellipsis; display: block !important; border-radius: 4px !important; box-shadow: inset 0 0 0 1px rgba(160, 200, 255, .12); }
+#cardContainer .dg .dg-legend::before { content: "?"; position: absolute; left: 8px; top: 4px; width: 16px; height: 16px; border-radius: 50%; text-align: center; line-height: 16px; font-weight: 800; color: #0a1020; background: #56c3ff; font-size: 10px; }
+#cardContainer .dg .dg-legend > * { display: inline !important; }
+#cardContainer .dg .dg-legend > .dg-legend-more { display: none !important; }
+/* killers and slips as rows */
+#cardContainer .dg .dg-killers, #cardContainer .dg .dg-slips { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(540px, 1fr)); gap: 6px 10px !important; align-items: start !important; margin: 10px 0 !important; }
+#cardContainer .dg .dg-killers > .dg-sub, #cardContainer .dg .dg-slips > .dg-sub { grid-column: 1 / -1; margin: 0 !important; padding-top: 4px; display: flex; align-items: baseline; gap: 10px; }
+#cardContainer .dg .dg-ksum, #cardContainer .dg .dg-slips > .dg-sub ~ .dg-ksum { grid-column: 1 / -1; margin-top: -4px; font-size: 11px !important; color: #aab8d6 !important; }
+#cardContainer .dg .dg-killers .dg-kchip, #cardContainer .dg .dg-slips .dg-slip { display: flex; align-items: center !important; width: 100%; box-sizing: border-box; gap: 10px !important; padding: 6px 12px !important; border-radius: 0 !important; font-size: 11.5px !important; letter-spacing: .01em !important; color: #d6e2fa !important; background: linear-gradient(90deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015)) !important; box-shadow: inset 2px 0 0 #f8c64a, inset 0 0 0 1px rgba(160, 200, 255, .1) !important; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); white-space: nowrap !important; overflow: hidden; min-height: 30px; }
+#cardContainer .dg .dg-kchip > *, #cardContainer .dg .dg-slip > * { white-space: nowrap; }
+#cardContainer .dg .dg-slip { box-shadow: inset 2px 0 0 #56c3ff, inset 0 0 0 1px rgba(160, 200, 255, .1) !important; }
+#cardContainer .dg .dg-slip.won, #cardContainer .dg .dg-slip.cashed { box-shadow: inset 2px 0 0 #00e87a, inset 0 0 0 1px rgba(0, 232, 122, .2) !important; }
+#cardContainer .dg .dg-slip.bust, #cardContainer .dg .dg-slip.lost { box-shadow: inset 2px 0 0 #ff5b78, inset 0 0 0 1px rgba(255, 91, 120, .18) !important; }
+#cardContainer .dg .dg-kchip > *, #cardContainer .dg .dg-slip > * { font-size: 11.5px !important; }
+#cardContainer .dg .dg-kchip em, #cardContainer .dg .dg-slip em { font-weight: 700 !important; color: #fff !important; }
+#cardContainer .dg .dg-kchip .dg-money, #cardContainer .dg .dg-slip .dg-money, #cardContainer .dg .dg-slip > :last-child { margin-left: auto; font-size: 12px !important; }
+#cardContainer .dg .dg-thin-more { grid-column: 1 / -1; justify-self: start; font-size: 11px !important; }
+#cardContainer .dg .dg-killers .dg-kchip.szn { box-shadow: inset 2px 0 0 rgba(248, 198, 74, .45), inset 0 0 0 1px rgba(160, 200, 255, .08) !important; }
+/* facets: a label column, readable cells */
+#cardContainer .dg .dg-facets { display: grid !important; grid-template-columns: 1fr 1fr !important; column-gap: 24px !important; row-gap: 8px !important; margin: 12px 0 !important; padding: 10px 12px !important; background: rgba(255, 255, 255, .02); border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(160, 200, 255, .09); }
+#cardContainer .dg .dg-facet { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 6px !important; padding-left: 132px; position: relative; min-height: 26px; }
+#cardContainer .dg .dg-facet > .dg-sub { position: absolute; left: 0; top: 5px; margin: 0 !important; min-width: 0 !important; }
+#cardContainer .dg .dg-cell { font-size: 11px !important; letter-spacing: .01em !important; padding: 4px 9px !important; border-radius: 3px !important; color: #aab8d6 !important; min-height: 24px; }
+#cardContainer .dg .dg-cell b { font-size: 11.5px !important; }
+#cardContainer .dg .dg-cell em { font-size: 11.5px !important; }
+#cardContainer .dg .dg-avg, #cardContainer .dg .dg-split { font-size: 10px !important; }
+/* leg rows */
+#cardContainer .dg .dg-prev { font-size: 11px !important; padding: 6px 10px !important; }
+#cardContainer .dg .dg-cols { gap: 14px !important; margin-top: 10px; }
+#cardContainer .dg .dg-col > .dg-sub { font-size: 10.5px !important; padding: 6px 0; border-bottom: 1px solid rgba(160, 200, 255, .14); }
+#cardContainer .dg .dg-col > .dg-sub b { font-size: 14px; color: #fff; }
+#cardContainer .dg .dg-leg { font-size: 11px !important; padding: 5px 6px !important; gap: 10px !important; }
+#cardContainer .dg .dg-name { font-size: 12.5px !important; min-width: 150px !important; }
+#cardContainer .dg .dg-opp { font-size: 10px !important; }
+#cardContainer .dg .dg-bet, #cardContainer .dg .dg-act { font-size: 11px !important; }
+#cardContainer .dg .dg-act b { font-size: 12px; }
+#cardContainer .dg .dg-book, #cardContainer .dg .dg-clv, #cardContainer .dg .dg-board, #cardContainer .dg .dg-killer, #cardContainer .dg .dg-when, #cardContainer .dg .dg-both { font-size: 10px !important; line-height: 16px !important; }
+#cardContainer .dg .dg-grp { font-size: 9.5px !important; }
+#cardContainer .dg .dg-col-foot { font-size: 10.5px !important; }
+/* the read */
+#cardContainer .dg .dg-read { font-size: 11.5px !important; line-height: 1.5 !important; padding: 10px 12px !important; gap: 6px !important; }
+#cardContainer .dg .dg-read-grp { font-size: 10.5px !important; letter-spacing: .12em !important; }
+
+/* phone: one column everywhere, rows full width */
+html.is-phone-web #cardContainer .dg-killers, html.is-phone-web #cardContainer .dg-slips { grid-template-columns: 1fr !important; }
+
+html.is-phone-web #cardContainer .dg-facets { grid-template-columns: 1fr !important; padding: 10px !important; }
+html.is-phone-web #cardContainer .dg-facet { padding-left: 0; padding-top: 22px; }
+html.is-phone-web #cardContainer .dg-facet > .dg-sub { top: 0; }
+html.is-phone-web #cardContainer .dg-name { min-width: 0 !important; }
+html.is-phone-web #cardContainer .dg-stat[title^="Stake across"] { width: 100%; }
+
+html.is-phone-web #cardContainer .dg-title { white-space: nowrap; font-size: 11px !important; }
+html.is-phone-web #cardContainer .dg-killers .dg-kchip, html.is-phone-web #cardContainer .dg-slips .dg-slip { white-space: normal !important; flex-wrap: wrap; row-gap: 2px; min-height: 34px; }
+html.is-phone-web #cardContainer .dg-kchip > *, html.is-phone-web #cardContainer .dg-slip > * { white-space: nowrap; }
+html.is-phone-web #cardContainer .dg-cards { flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-mask: linear-gradient(90deg, #000 85%, transparent); mask: linear-gradient(90deg, #000 85%, transparent); }
+
+/* ── v2: reading order and folds ───────────────────────────────────────────
+   1 result (head)  2 the read  3 last card  4 legs  5 killers / slips / facets,
+   folded until opened  6 the ? help line. Section titles in the display face. */
+#cardContainer .dg .dg-body { display: flex !important; flex-direction: column; gap: 12px; margin-top: 10px !important; }
+#cardContainer .dg .dg-body > .dg-read { order: 1; margin-top: 0 !important; }
+#cardContainer .dg .dg-body > .dg-prev { order: 2; margin: 0 !important; }
+#cardContainer .dg .dg-body > .dg-cols { order: 3; margin-top: 0 !important; }
+#cardContainer .dg .dg-body > .dg-killers { order: 4; margin: 0 !important; }
+#cardContainer .dg .dg-body > .dg-szn-killers { order: 5; }
+#cardContainer .dg .dg-body > .dg-slips { order: 6; margin: 0 !important; }
+#cardContainer .dg .dg-body > .dg-facets { order: 7; margin: 0 !important; }
+#cardContainer .dg .dg-body > .dg-legend { order: 8; margin: 0 !important; }
+/* section titles */
+#cardContainer .dg .dg-body > .dg-read > .dg-sub, #cardContainer .dg .dg-body > .dg-killers > .dg-sub, #cardContainer .dg .dg-body > .dg-slips > .dg-sub, #cardContainer .dg .dg-body > .dg-facets > .dg-sub, #cardContainer .dg .dg-cols::before, #cardContainer .dg .dg-body > .dg-prev > .dg-sub {
+  font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-size: 11px !important; letter-spacing: .16em !important; font-weight: 700 !important; color: #f3d58a !important;
+  padding: 6px 0 6px 10px !important; margin: 0 0 8px !important; min-height: 28px; box-sizing: border-box;
+  background: linear-gradient(90deg, rgba(248, 198, 74, .14), transparent 55%) !important; box-shadow: inset 2px 0 0 #f8c64a, inset 0 -1px 0 rgba(248, 198, 74, .25) !important;
+}
+#cardContainer .dg .dg-body > .dg-read > .dg-sub { width: 100%; }
+#cardContainer .dg .dg-cols { display: grid !important; grid-template-columns: 1fr 1fr; }
+#cardContainer .dg .dg-cols::before { content: "LEGS, ONE BY ONE"; grid-column: 1 / -1; display: block; }
+#cardContainer .dg .dg-body > .dg-prev > .dg-sub { background: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 8px 0 0 !important; min-height: 0; color: #8ea6d0 !important; font-size: 10px !important; }
+/* the read: three plain-language cards, sans face, roomy */
+#cardContainer .dg .dg-read { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px !important; padding: 0 !important; background: none !important; box-shadow: none !important; }
+#cardContainer .dg .dg-read > .dg-sub { grid-column: 1 / -1; }
+#cardContainer .dg .dg-read-grp { font-family: 'Space Grotesk', 'Inter', sans-serif !important; font-size: 12.5px !important; line-height: 1.55 !important; letter-spacing: 0 !important; color: #d6e2fa !important; padding: 10px 12px 12px !important; border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015)) !important; }
+#cardContainer .dg .dg-read-grp.hurt { box-shadow: inset 3px 0 0 #ff5b78, inset 0 0 0 1px rgba(255, 91, 120, .22) !important; }
+#cardContainer .dg .dg-read-grp.worked { box-shadow: inset 3px 0 0 #00e87a, inset 0 0 0 1px rgba(0, 232, 122, .22) !important; }
+#cardContainer .dg .dg-read-grp.ctx { box-shadow: inset 3px 0 0 #56c3ff, inset 0 0 0 1px rgba(86, 195, 255, .22) !important; }
+#cardContainer .dg .dg-read-grp.szn { grid-column: 1 / -1; box-shadow: inset 3px 0 0 #f8c64a, inset 0 0 0 1px rgba(248, 198, 74, .22) !important; }
+#cardContainer .dg .dg-read-grp > :first-child, #cardContainer .dg .dg-read-grp > b:first-child { display: block; font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-size: 10.5px !important; letter-spacing: .14em; margin-bottom: 6px; color: #fff !important; }
+#cardContainer .dg .dg-read-grp span, #cardContainer .dg .dg-read-grp b, #cardContainer .dg .dg-read-grp i, #cardContainer .dg .dg-read-grp em { font-size: inherit !important; }
+#cardContainer .dg .dg-read-grp > span { display: block; padding: 2px 0; border-bottom: 1px dashed rgba(160, 200, 255, .1); }
+/* folded sections keep their one-line summary */
+#cardContainer > .dg[data-foldkillers="1"] .dg-killers > .dg-ksum { display: flex !important; }
+#cardContainer > .dg[data-foldkillers="1"] .dg-szn-killers > .dg-sub { opacity: .75; }
+#cardContainer .dg .dg-killers > .dg-sub, #cardContainer .dg .dg-slips > .dg-sub, #cardContainer .dg .dg-facets > .dg-sub { cursor: pointer; }
+#cardContainer .dg .dg-killers > .dg-sub::after, #cardContainer .dg .dg-slips > .dg-sub::after, #cardContainer .dg .dg-facets > .dg-sub::after { content: "open"; margin-left: auto; margin-right: 10px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .08em; font-weight: 600; color: #8ea6d0; }
+#cardContainer > .dg:not([data-foldkillers="1"]) .dg-killers:not(.dg-szn-killers) > .dg-sub::after, #cardContainer > .dg:not([data-foldslips="1"]) .dg-slips > .dg-sub::after, #cardContainer > .dg:not([data-foldfacets="1"]) .dg-facets > .dg-sub::after { content: "close"; }
+#cardContainer .dg .dg-szn-killers > .dg-sub::after { content: none !important; }
+#cardContainer .dg .dg-slips > .dg-sub > *:not(:first-child) { font-family: 'JetBrains Mono', monospace !important; font-size: 11px !important; letter-spacing: .02em !important; }
+/* help line: only the ? and a short label until hovered */
+#cardContainer .dg .dg-legend { max-width: 220px; color: transparent !important; }
+#cardContainer .dg .dg-legend::after { content: "how to read this"; position: absolute; left: 30px; top: 4px; color: #8ea6d0; font-size: 10.5px; letter-spacing: .08em; }
+#cardContainer .dg .dg-legend:hover { max-width: none; color: #aab8d6 !important; max-height: none; white-space: normal; }
+#cardContainer .dg .dg-legend:hover::after { content: none; }
+@media (max-width: 1100px) { #cardContainer .dg .dg-read { grid-template-columns: 1fr; } }
+html.is-phone-web #cardContainer .dg-read { grid-template-columns: 1fr !important; }
+html.is-phone-web #cardContainer .dg-cols { grid-template-columns: 1fr !important; }
+/* v2 fixes */
+#cardContainer .dg .dg-legend { color: inherit !important; }
+#cardContainer .dg .dg-legend:not(:hover) > * { visibility: hidden; }
+#cardContainer > .dg[data-foldkillers="1"] .dg-szn-killers { display: none !important; }
+#cardContainer > .dg[data-foldfacets="1"] .dg-facets { padding: 0 !important; background: none !important; box-shadow: none !important; }
+#cardContainer > .dg[data-foldfacets="1"] .dg-facets > .dg-sub { margin: 0 !important; }
+#cardContainer .dg .dg-ksum { display: flex !important; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+#cardContainer .dg .dg-killers > .dg-sub, #cardContainer .dg .dg-slips > .dg-sub, #cardContainer .dg .dg-facets > .dg-sub { margin-bottom: 6px !important; }
+#cardContainer > .dg[data-foldkillers="1"] .dg-killers > .dg-sub, #cardContainer > .dg[data-foldslips="1"] .dg-slips > .dg-sub { margin-bottom: 0 !important; }
+
+/* ── v3: the digest as a holo console, with a section nav ─────────────────
+   Same recipe as the fight cards and the scoreboards: navy glass, cut corners,
+   a neon outline in the result colour (green up, red down) running into blue,
+   stat tiles with a lit top bar, section plates, one bold thing: the net. */
+#cardContainer > .dg { --cut: 18px; --res: 0, 232, 122; position: relative; border: 0 !important; border-radius: 0 !important; padding: 16px 18px 14px !important; isolation: isolate;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  background: radial-gradient(640px 260px at 0% 0%, rgba(var(--res), .16), transparent 62%), radial-gradient(520px 300px at 100% 0%, rgba(86, 195, 255, .10), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(160, 200, 255, .025) 0 1px, transparent 1px 4px), linear-gradient(180deg, rgba(18, 28, 56, .98), rgba(6, 10, 22, .99) 70%) !important;
+  box-shadow: none !important; }
+#cardContainer > .dg:has(.dg-stat[title^="Stake across"] b.neg) { --res: 255, 91, 120; }
+#cardContainer > .dg::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; padding: 1.5px;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  background: linear-gradient(135deg, rgb(var(--res)) 0, rgba(var(--res), .55) 14%, rgba(120, 160, 255, .14) 42%, rgba(120, 160, 255, .14) 62%, rgba(86, 195, 255, .7) 90%, #7fd4ff 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* headline as a stage: title row, then the net plus stat tiles */
+#cardContainer .dg .dg-head { display: grid !important; grid-template-columns: auto 1fr auto; grid-template-areas: "title when tools" "net net net"; gap: 8px 14px !important; border-bottom: 0 !important; padding-bottom: 0 !important; margin-bottom: 0 !important; align-items: center; }
+#cardContainer .dg .dg-title { grid-area: title; font-size: 13px !important; color: #fff !important; }
+#cardContainer .dg .dg-title u, #cardContainer .dg .dg-title b { font-family: 'JetBrains Mono', monospace; }
+#cardContainer .dg .dg-when { grid-area: when; }
+#cardContainer .dg .dg-tools { grid-area: tools; display: flex; gap: 4px; }
+#cardContainer .dg .dg-ack, #cardContainer .dg .dg-tools > button, #cardContainer .dg .dg-dense, #cardContainer .dg .dg-szn, #cardContainer .dg .dg-csv, #cardContainer .dg .dg-copy { font-size: 10px !important; padding: 3px 9px !important; min-height: 24px; color: #8ea6d0 !important; border-color: rgba(160, 200, 255, .18) !important; background: rgba(255, 255, 255, .03) !important; }
+#cardContainer .dg .dg-ack { color: #0a1020 !important; background: #f8c64a !important; border-color: #f8c64a !important; font-weight: 800 !important; }
+#cardContainer .dg .dg-head > .dg-stat { grid-area: auto; }
+#cardContainer .dg .dg-head { position: relative; }
+#cardContainer .dg .dg-stats-wrap { display: contents; }
+/* the stat tiles live on a lifted stage: emulate with a shared background via the head's second row */
+#cardContainer .dg .dg-head::after { content: ""; grid-area: net; }
+#cardContainer .dg .dg-head > .dg-stat { grid-row: 2; grid-column: auto; }
+#cardContainer .dg .dg-head { grid-template-columns: auto 1fr auto; grid-auto-flow: dense; }
+#cardContainer .dg .dg-head > .dg-stat { display: flex !important; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px 7px !important; min-width: 128px; border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .012) 60%), rgba(6, 10, 22, .82) !important;
+  box-shadow: inset 0 2px 0 rgba(86, 195, 255, .75), inset 1px 0 0 rgba(86, 195, 255, .16), inset -1px 0 0 rgba(86, 195, 255, .16), inset 0 -1px 0 rgba(86, 195, 255, .16) !important;
+  font-size: 10px !important; letter-spacing: .1em !important; text-transform: uppercase; color: #8ea6d0 !important; line-height: 1.2 !important; }
+#cardContainer .dg .dg-head > .dg-stat b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif !important; font-size: 17px !important; color: #fff !important; }
+#cardContainer .dg .dg-head > .dg-stat[title^="Stake across"] { min-width: 230px; box-shadow: inset 0 2px 0 rgb(var(--res)), inset 1px 0 0 rgba(var(--res), .25), inset -1px 0 0 rgba(var(--res), .25), inset 0 -1px 0 rgba(var(--res), .25), inset 0 26px 30px -22px rgba(var(--res), .35) !important; background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .012) 60%), rgba(6, 10, 22, .82) !important; }
+#cardContainer .dg .dg-head > .dg-stat[title^="Stake across"] b { font-size: 30px !important; text-shadow: 0 0 16px rgba(var(--res), .7); }
+#cardContainer .dg .dg-head > .dg-stat[title^="Stake across"] b.pos { color: #7dffc0 !important; }
+#cardContainer .dg .dg-head > .dg-stat[title^="Stake across"] b.neg { color: #ff8ea3 !important; }
+#cardContainer .dg .dg-head > .dg-stat i, #cardContainer .dg .dg-head > .dg-stat u, #cardContainer .dg .dg-head > .dg-stat em, #cardContainer .dg .dg-head > .dg-stat s { font-size: 10px !important; letter-spacing: .02em !important; text-transform: none; }
+/* the stage behind the tiles: a row background drawn by the head */
+#cardContainer .dg .dg-head { background: linear-gradient(180deg, transparent 38px, rgba(40, 60, 110, .22) 38px, rgba(14, 22, 44, .35)) !important; padding: 0 0 10px !important; }
+/* section nav */
+#cardContainer .dg .dg-nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 2px; padding: 6px 0; border-top: 1px solid rgba(160, 200, 255, .12); border-bottom: 1px solid rgba(160, 200, 255, .12); }
+#cardContainer .dg .dg-nav b { font-family: 'Orbitron', 'JetBrains Mono', sans-serif; font-size: 9.5px; letter-spacing: .16em; color: #8ea6d0; margin-right: 6px; }
+#cardContainer .dg .dg-nav > button { border: 0 !important; border-radius: 0 !important; cursor: pointer; text-transform: none; line-height: 1; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .1em; font-weight: 700; color: #cfe6ff; text-decoration: none; padding: 5px 12px; min-height: 26px; display: inline-flex; align-items: center; gap: 6px; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); background: rgba(86, 195, 255, .08); box-shadow: inset 0 0 0 1px rgba(86, 195, 255, .3); }
+#cardContainer .dg .dg-nav > button i { font-style: normal; font-size: 9.5px; color: #8ea6d0; font-weight: 500; }
+#cardContainer .dg .dg-nav > button.on { color: #0a1020; background: #56c3ff; box-shadow: none; }
+#cardContainer .dg .dg-nav > button.on i { color: rgba(10, 16, 32, .7); }
+/* cards rail: cut chips */
+#cardContainer .dg .dg-cards { padding: 2px 0 !important; }
+#cardContainer .dg .dg-card { border-radius: 0 !important; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); border: 0 !important; box-shadow: inset 0 0 0 1px rgba(160, 200, 255, .18) !important; background: rgba(255, 255, 255, .03) !important; }
+#cardContainer .dg .dg-card.on { box-shadow: inset 0 0 0 1px #f8c64a, inset 0 0 14px -6px rgba(248, 198, 74, .8) !important; background: rgba(248, 198, 74, .1) !important; color: #ffe08a !important; }
+/* section plates: navy plate with a gold rule, like the scoreboard header */
+#cardContainer .dg .dg-body > .dg-read > .dg-sub, #cardContainer .dg .dg-body > .dg-killers > .dg-sub, #cardContainer .dg .dg-body > .dg-slips > .dg-sub, #cardContainer .dg .dg-body > .dg-facets > .dg-sub, #cardContainer .dg .dg-cols::before {
+  background: linear-gradient(90deg, rgba(248, 198, 74, .18), rgba(86, 195, 255, .06) 55%, transparent) !important; box-shadow: inset 0 -1px 0 rgba(248, 198, 74, .55), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); padding-left: 14px !important; }
+/* legs: MISSED / HIT as plates in their colour */
+#cardContainer .dg .dg-col > .dg-sub { padding: 7px 10px !important; border-bottom: 0 !important; clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px); }
+#cardContainer .dg .dg-col > .dg-sub.miss { background: linear-gradient(90deg, rgba(255, 91, 120, .2), transparent 70%); box-shadow: inset 0 -1px 0 rgba(255, 91, 120, .5); }
+#cardContainer .dg .dg-col > .dg-sub.hit { background: linear-gradient(90deg, rgba(0, 232, 122, .18), transparent 70%); box-shadow: inset 0 -1px 0 rgba(0, 232, 122, .5); }
+#cardContainer .dg .dg-leg { transition: background-color .15s; }
+#cardContainer .dg .dg-leg:hover { background: rgba(86, 195, 255, .07) !important; }
+/* the read cards: header row with the count as a pill */
+#cardContainer .dg .dg-read-grp > :first-child, #cardContainer .dg .dg-read-grp > b:first-child { display: flex; align-items: center; gap: 8px; }
+#cardContainer .dg .dg-read-grp > :first-child i, #cardContainer .dg .dg-read-grp > b:first-child i { font-style: normal; font-size: 9.5px !important; padding: 1px 7px; color: #0a1020; background: #cfe6ff; font-family: 'JetBrains Mono', monospace; }
+#cardContainer .dg .dg-read-grp.hurt > :first-child i { background: #ff8ea3; }
+#cardContainer .dg .dg-read-grp.worked > :first-child i { background: #7dffc0; }
+html.is-phone-web #cardContainer .dg { --cut: 12px; padding: 12px 12px 10px !important; }
+html.is-phone-web #cardContainer .dg-head { grid-template-columns: 1fr auto; grid-template-areas: "title tools" "when when" "net net"; }
+html.is-phone-web #cardContainer .dg-head > .dg-stat { min-width: calc(50% - 7px); }
+html.is-phone-web #cardContainer .dg-head > .dg-stat[title^="Stake across"] { min-width: 100%; }
+html.is-phone-web #cardContainer .dg-head { background: none !important; }
+/* head: two flex rows (title · when · tools, then the tiles) */
+#cardContainer .dg .dg-head { display: flex !important; flex-wrap: wrap !important; align-items: center; gap: 10px 12px !important; grid-template-areas: none; }
+#cardContainer .dg .dg-title { order: 1; white-space: nowrap; }
+#cardContainer .dg .dg-when { order: 2; flex: 1 1 auto; }
+#cardContainer .dg .dg-tools { order: 3; }
+#cardContainer .dg .dg-head::after { content: ""; order: 4; flex-basis: 100%; height: 0; }
+#cardContainer .dg .dg-head > .dg-stat { order: 5; grid-area: auto; grid-row: auto; }
+html.is-phone-web #cardContainer .dg-title { white-space: normal; }
+html.is-phone-web #cardContainer .dg-tools { flex-basis: 100%; }
+/* 756 drew the blocks 12% larger; the console sets its own type sizes */
+@media (min-width: 1101px) { html:not(.is-phone-web) #cardContainer > .dg :is(.dg-cards, .dg-body > :not(.dg-cols)) { zoom: 1; } }
+#cardContainer > .dg.brief .dg-nav { display: none !important; }
+/* the folds win over the row and facet layouts above */
+#cardContainer > .dg[data-foldkillers="1"] .dg-killers > :not(.dg-sub, .dg-ksum), #cardContainer > .dg[data-foldslips="1"] .dg-slips > :not(.dg-sub), #cardContainer > .dg[data-foldfacets="1"] .dg-facets > :not(.dg-facets-head) { display: none !important; }
+#cardContainer .dg .dg-nav > button:hover { color: #0a1020; background: #9fd4ff; }
+#cardContainer .dg .dg-body > .dg-read, #cardContainer .dg .dg-body > .dg-cols, #cardContainer .dg .dg-body > .dg-killers, #cardContainer .dg .dg-body > .dg-slips, #cardContainer .dg .dg-body > .dg-facets { scroll-margin-top: 64px; }
+html.is-phone-web #cardContainer .dg .dg-nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+html.is-phone-web #cardContainer .dg .dg-nav > button { flex: 0 0 auto; min-height: 32px; }
+html.is-phone-web #cardContainer .dg .dg-nav > b { white-space: nowrap; flex: 0 0 auto; }
+html.is-phone-web #cardContainer .dg .dg-title { flex: 1 1 60%; overflow-wrap: normal; word-break: keep-all; hyphens: none; }
+html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
 </style>
 </head>
 <body>

@@ -30987,6 +30987,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         </span>
       </div>
       ${rail}
+      <div class="dg-nav" role="navigation" aria-label="Jump to a section of the digest"><b>JUMP TO</b><button type="button" class="on" data-dg-nav="read" title="Jump to THE READ.">THE READ</button><button type="button" data-dg-nav="cols" title="Jump to the legs, missed and hit.">LEGS <i>${d.legs.length}</i></button>${killers.length ? `<button type="button" data-dg-nav="killers" title="Jump to KILLERS (opens it when folded).">KILLERS <i>${killers.length}</i></button>` : ''}${slipRows.length ? `<button type="button" data-dg-nav="slips" title="Jump to SLIPS (opens it when folded).">SLIPS <i>${slipRows.length}</i></button>` : ''}<button type="button" data-dg-nav="facets" title="Jump to FACETS (opens it when folded).">FACETS</button></div>
       <div class="dg-body">
         <div class="dg-legend${_digestLegendOpen ? '' : ' folded'}" title="What the tokens on a row mean. Shown until the digest is read."><button type="button" class="dg-legend-more" data-dg-legend="1" title="Show the whole legend.">${_digestLegendOpen ? '▾ less' : '▸ more'}</button><span><b>clv</b> your entry vs the close, signed toward your side</span><span><b>board ✓ / ✗</b> the closing board leaned with / against you</span><span><b>killed n</b> slips this leg busted · <b>n sole</b> as the only miss</span><span><b>CLOSE</b> decided inside two points</span><span><b>BOTH</b> both corners of a bout bet</span><span><b>▲n / ▼n</b> a facet's hit rate vs the card before, in points</span><span><b>+$ / −$</b> a straight leg's recorded money</span><span>click a chip or a row to filter the ledgers below · <b>⧉</b> copies it all</span><span><b>← →</b> switch cards · <b>shift-click</b> a card to compare · <b>Esc</b> clears · lines of THE READ light and filter like cells</span><span><b>s b l ? c</b> season · brief · slim · help · copy, with the pointer on the digest</span><span><b>bars under MISSED / HIT</b> legs by margin size — hover lights, click keeps; the season ghosts behind them under SZN</span><span><b>in n</b> slips this leg rode in, and how many cashed</span><span><b>med</b> the column's median margin, beside the average</span><span><b>1–9</b> jump to a card on the rail · click a row's book pill, bet or timing to filter by it</span><span><b>shift-click</b> a second cell to narrow (both must hold) · <b>wasted</b> a hit whose slips all busted elsewhere · <b>●○</b> a slip's legs in order, hits filled</span><span><b>m a t f</b> order both columns by margin · name · stat · fight · <b>n killed / n wasted</b> on the column heads light and keep those rows · column footers count the column by stat</span><span>every row token is a click: <b>board</b>, <b>clv</b>, <b>$</b>, <b>in n</b>, timing, book, bet, opponent keep their kind (shift narrows); <b>killed</b> drills the parlays, shift keeps the leg · the board counts on NEXT open AI Best Picks · <b>✕</b> on VS CARD leaves the comparison</span><span><b>↺</b> resets the view · legend, busts, sort and folds are remembered · CSV: shift = season, ctrl = the slips, alt = to the clipboard · WITH / AGAINST on the head keep their rows · <b>avg</b> on BEAT CLOSE orders by the close move · Tab through facet cells, Enter keeps</span><span><b>KEYS</b> ← → 1–9 Home End cards · v compare · s b l p ? c toggles · x clears · r read · n next card · m a t f order · with the pointer on the digest</span><span>under a comparison the head stats, cells and column heads carry the other card's number in grey · <b>×2</b> on a row is the same pick doubled on another book · shift-click a facet label folds that row · CSV ctrl+alt = JSON</span><span><b>SLIPS BY OUTCOME</b> lights cashed · one-away · bust slips · click a row's <b>in n</b> token to keep rows in that state, a divider's <b>n killed / n wasted</b> to narrow to the group · <b>n</b> jumps to the coming card · %, rate order and +n thin are remembered</span><span>under a filter: slips and killers with a kept leg stay bright, each facet cell shows <b>·n</b> legs kept · shift-click a row's name, book, bet or timing to narrow · BEAT CLOSE and the money stat on the head keep their rows · ctrl-click a slip to copy it · <b>Home / End</b> jump the rail</span><span><b>r</b> marks read / opens · click the folded strip or the NEW badge for the same · double-click a line of THE READ to copy it · click a slip's dot to keep that leg · shift-click LAST CARD to compare against it · ctrl-click NEXT for the full roster · the rail scrolls with the wheel</span><span><b>board now</b> in CONTEXT is the coming card's leans by side × stat with your season on each (ctrl-click opens AI Best Picks) · click a one-away slip's named leg to keep it · <b>p</b> toggles % · <b>x</b> clears the filter · ctrl-click a killer for their straight legs, a BY FIGHTER cell or a row's opponent for theirs · the season chip toggles SZN · <b>CLV</b> orders by the close move · hover a slip's dot for its leg</span><span><b>%</b> margins as a share of the line · <b>+n</b> on a facet row unfolds its one-leg cells · <b>CLOSE</b> on the head keeps the close rows · <b>→ $</b> on a killer is what its sole-miss slips would have paid</span><span><b>⇄ both</b> you bet both corners of that bout (a bare ⇄ when most rows carry it — the head has the count) · <b>NEXT</b> on the rail is the coming card; click for the predictions · under <b>SZN</b>: THE READ gains a SEASON group, a SEASON KILLERS strip appears, the season chip carries a card-by-card sparkline · under a filter the column heads' avg · med · $ follow the rows kept</span></div>
         ${killersHtml}${(() => {
@@ -31244,7 +31245,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     if (!setSticky()) setTimeout(() => { if (!setSticky()) setTimeout(setSticky, 400); }, 60);
     // GLOW-UP 417 L1 — section folds, remembered.
     const FOLD_KEY = 'archive_digest_folds_v1';
-    const readFolds = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') as Record<string, boolean>; } catch { return {}; } };
+    // GLOW-UP 757 — killers, slips and facets start folded; a device that has chosen its folds keeps them.
+    const readFolds = (): Record<string, boolean> => { try { const raw = localStorage.getItem(FOLD_KEY); return raw ? JSON.parse(raw) as Record<string, boolean> : { killers: true, slips: true, facets: true }; } catch { return { killers: true, slips: true, facets: true }; } };
     const applyFolds = (): void => { const f = readFolds(); for (const k of ['killers', 'slips', 'facets']) { if (f[k]) dgRoot.dataset[`fold${k}`] = '1'; else delete dgRoot.dataset[`fold${k}`]; } };
     applyFolds();
     dgRoot.querySelectorAll<HTMLElement>('.dg-fold-btn').forEach(btn => btn.addEventListener('click', (ev) => {
@@ -31256,6 +31258,28 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       try { localStorage.setItem(FOLD_KEY, JSON.stringify(f)); } catch { /* private mode */ }
       applyFolds();
     }));
+    // GLOW-UP 757 — the jump bar: a chip scrolls to its section (opening a folded one); the chip of the section in view lights.
+    { const secOf = (k: string): HTMLElement | null => dgRoot.querySelector<HTMLElement>(k === 'read' ? '.dg-body > .dg-read' : k === 'cols' ? '.dg-body > .dg-cols' : k === 'killers' ? '.dg-body > .dg-killers:not(.dg-szn-killers)' : k === 'slips' ? '.dg-body > .dg-slips' : '.dg-body > .dg-facets');
+      const navBtns = Array.from(dgRoot.querySelectorAll<HTMLElement>('.dg-nav > button[data-dg-nav]'));
+      const light = (k: string): void => navBtns.forEach(b => b.classList.toggle('on', b.dataset['dgNav'] === k));
+      let navHold = 0;
+      navBtns.forEach(btn => btn.addEventListener('click', (ev: MouseEvent) => {
+        ev.stopPropagation();
+        const k = btn.dataset['dgNav'] || ''; const sec = secOf(k); if (!sec) return;
+        if (dgRoot.dataset[`fold${k}`] === '1') { const f = readFolds(); f[k] = false; try { localStorage.setItem(FOLD_KEY, JSON.stringify(f)); } catch { /* private mode */ } applyFolds(); }
+        light(k); navHold = Date.now() + 900;
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }));
+      if (typeof IntersectionObserver === 'function') {
+        const seen = new Map<Element, boolean>();
+        const io = new IntersectionObserver((entries) => {
+          for (const e of entries) seen.set(e.target, e.isIntersecting);
+          if (Date.now() < navHold) return;
+          for (const k of ['read', 'cols', 'killers', 'slips', 'facets']) { const sec = secOf(k); if (sec && seen.get(sec)) { light(k); break; } }
+        }, { rootMargin: '-30% 0px -55% 0px', threshold: 0 });
+        for (const k of ['read', 'cols', 'killers', 'slips', 'facets']) { const sec = secOf(k); if (sec) io.observe(sec); }
+      }
+    }
     // L2 — the busts behind a toggle.
     dgRoot.querySelector<HTMLElement>('.dg-busts-btn')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
