@@ -14639,11 +14639,12 @@ function fullAgreePicks(fighters: AnalyzerFighter[]): FaPick[] {
       if (!isFullAgree(s.srcs)) continue;
       // Fight time is one prop per fight: list it once.
       if (st === 'ft') { const k = [nm(f.name), nm(f.opponent || '?')].sort().join('|'); if (ftSeen.has(k)) continue; ftSeen.add(k); }
-      // 766b: only a side the book takes (Pick6 has no FP under on underdogs, and TD under
-      // only where Less is confirmed). If the lean's book doesn't take it, use another book
-      // that does (same scale first, PrizePicks FP last); if none does, the prop stays off.
+      // 766b: his rule, Pick6 fantasy unders only: no FP under on a fighter Pick6 doesn't have
+      // as the favourite (an FP over on that fighter is fine). If Pick6 doesn't take the under,
+      // use another book that does (same scale first, PrizePicks last); if none does, the prop
+      // stays off. Other stats and other books keep their leg.
       let leg = shadowLeanLeg(f, st);
-      if (leg && !lsPlaceable(f, st, s.side, leg.book)) {
+      if (leg && st === 'fp' && s.side === 'under' && leg.book === 'pick6' && !lsPlaceable(f, st, s.side, leg.book)) {
         const alts = getSourceLineEntries(f, st as LeanSource)
           .filter(e => Number.isFinite(e.value) && e.value > 0 && lsPlaceable(f, st, s.side, e.platform))
           .sort((a, b) => Number(st === 'fp' && a.platform === 'prizepicks') - Number(st === 'fp' && b.platform === 'prizepicks')
@@ -14714,11 +14715,11 @@ function fullAgreeStripHtml(fighters: AnalyzerFighter[], data: { log: FaLog; rec
       ${tail}
     </div>`;
   }).join('');
-  const offTxt = _faOffBook.length ? `<div class="ts-skip fa-off" title="Every read agrees on these, but no book posting them takes that side (for example Pick6 has no FP under on an underdog), so they're left off.">LEFT OFF, NO BOOK TAKES THAT SIDE: ${_faOffBook.map(esc).join(' · ')}</div>` : '';
+  const offTxt = _faOffBook.length ? `<div class="ts-skip fa-off" title="Every read agrees on these FP unders, but the fighter isn't Pick6's favourite, so Pick6 has no Less button, and no other book posting the line takes the under.">LEFT OFF, PICK6 HAS NO FP UNDER ON AN UNDERDOG: ${_faOffBook.map(esc).join(' · ')}</div>` : '';
   const body = picks.length
     ? `<div class="fa-grid">${rowsHtml}</div>${offTxt}`
     : `<div class="fa-empty">No prop has every read agreeing with the lean right now. It fills in as lines, scout reads and breakdowns come in.</div>${offTxt}`;
-  return `<section class="lk-strip ts-strip fa-strip" aria-label="100% agreed"><div class="lk-head"><span class="lk-title">≡ 100% AGREED</span><span class="lk-ev">EVERY READ SIDES WITH THE LEAN · ${picks.length} PROP${picks.length === 1 ? '' : 'S'}</span>${recTxt}</div>${body}<div class="lk-foot">The props where every one of the analyzer's other reads (the Challengers, the line predictor, the scout reads and the breakdowns) sides with the board's lean, with at least ${FA_MIN_SRCS} of them: the fight cards' ≡ chips that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. A prop with only one read, or with one read against, stays off, and so does a side no book takes (Pick6 has no FP under on underdogs). Hover a row for who agrees; tap it to open the fight. Check the line in the book before you bet.</div></section>`;
+  return `<section class="lk-strip ts-strip fa-strip" aria-label="100% agreed"><div class="lk-head"><span class="lk-title">≡ 100% AGREED</span><span class="lk-ev">EVERY READ SIDES WITH THE LEAN · ${picks.length} PROP${picks.length === 1 ? '' : 'S'}</span>${recTxt}</div>${body}<div class="lk-foot">The props where every one of the analyzer's other reads (the Challengers, the line predictor, the scout reads and the breakdowns) sides with the board's lean, with at least ${FA_MIN_SRCS} of them: the fight cards' ≡ chips that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. A prop with only one read, or with one read against, stays off, and so does a Pick6 FP under on a fighter who isn't the favourite (Pick6 has no Less there; FP overs on them are fine). Hover a row for who agrees; tap it to open the fight. Check the line in the book before you bet.</div></section>`;
 }
 
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {

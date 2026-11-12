@@ -16,8 +16,8 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '766b', date: '2026-11-12', title: '100% Agreed only lists sides a book takes',
-    text: 'The ≡ 100% AGREED list now checks each prop against the book. Pick6 has no FP under on an underdog, so those are left off (they\'re named on one line under the list). A side the lean\'s book doesn\'t take moves to a book that does, and if none does it stays off.',
+    id: '766b', date: '2026-11-12', title: '100% Agreed drops Pick6 FP unders on underdogs',
+    text: 'Pick6 has no FP under on an underdog, so the ≡ 100% AGREED list no longer shows those. An FP under moves to another book that takes it, and if none does it stays off (named on one line under the list). Other stats are unchanged.',
     where: 'Best Picks › ≡ 100% Agreed',
   },
   {
