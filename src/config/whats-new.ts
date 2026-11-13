@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '773', date: '2026-11-13', title: 'Three Challengers for fighters who keep going under their line',
+    text: 'Some fighters keep finishing under their line even though the line already counts their averages. The Time Machine now rebuilds the line for each of a fighter\'s past UFC fights, and if he went over in at most 1 of his last 5 (or none of his last 3 or 4), three new Challengers call him under: SS, R1 SS and TD. On this year\'s 28 cards those unders hit SS 39 of 60 (65%, against 57% for any SS under), R1 SS 51 of 79 (65% against 57%) and TD 96 of 123 (78% against 69%), and they held in both halves of the year. Fighters on a run of overs showed nothing, so there is no over side. Like every Challenger they never move a lean: they are graded as cards settle and show a ⚑ CHECK when the board leans over on one of them. The table refreshes with the weekly TRUST refit.',
+    where: 'Archive › Challengers',
+  },
+  {
     id: '772', date: '2026-11-13', title: 'Bet Check in the board look',
     text: 'Bet Check reads at a glance now. The top is a readout: the number of open legs large, and a strip with one lit cell per leg in its colour (red, gold, blue for no reads, green), so you see how the whole card stands before reading a row. The legs sit under a divider for each level (LOOK AGAIN, ONE AGAINST, NO READS, BACKED) with its count and what it means. Each row is a slim plate: the fighter, the bet with a green ▲ for an over or a red ▼ for an under, then a tally of how many sources back the leg and how many are against it as lit pips, then the chips. The chips are cut tags with a lit edge, and the MODEL chip keeps one width so the chips after it line up down the column. Phone layout too. Display only: nothing about the checks or your bets changes.',
     where: 'My Bets › Bet Check',

@@ -19,6 +19,7 @@ import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL,
 import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore, BdScout } from './services/breakdowns.js';
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup, tapeLeanRead, tapeStandRatio } from './services/tape-index.js';
 import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
+import { LINE_RECORD } from './data/line-record.js';
 import type { TapeCard, TapeFighter, TapeRow, TapeSummary, TapeStats } from './services/tape-index.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
@@ -25767,6 +25768,25 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'ss_r1');
       return [{ stat: 'ss_r1', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
+  // 773 (fighter bias memory, 11-13): a fighter who stayed under the line in his last
+  // 3-5 fights keeps going under, even though the line already counts his averages.
+  // Lines for his past fights are the Time Machine's rebuilt ones (src/data/line-record.ts).
+  ...([['ss', 'SS', 65, 'SS unders on these fighters hit 39 of 60 (65%) on 28 cards against 57% for any SS under, 70% and 60% in the two halves; in history (2007-26) 3-4 points above the base in every era'],
+      ['ss_r1', 'R1 SS', 65, 'R1 SS unders on these fighters hit 51 of 79 (65%) on 25 cards against 57%, 71% and 62% in the two halves'],
+      ['td', 'TD', 78, 'TD unders on these fighters hit 96 of 123 (78%) on 28 cards against 69%, 80% and 75% in the two halves; in history 27% overs against 33% (2017-24)'],
+    ] as const).map(([stat, label, built, note]): ShadowChallengerSpec => ({
+    id: `cold-${stat === 'ss_r1' ? 'r1' : stat}-under`, tag: label === 'R1 SS' ? 'R1' : label, title: `Under his line in his last fights → ${label} under`,
+    what: `A fighter who went over his ${label} line in at most 1 of his last 5 UFC fights (0 of 3 or 4 when he has fewer), with each past line rebuilt by the Time Machine, is called under on ${label}`,
+    built, builtNote: note,
+    calls: (f) => {
+      const rec = LINE_RECORD[tdConcededKey(normalizeName(f.name) || f.name)]?.[stat === 'ss_r1' ? 'r1' : stat];
+      if (!rec || rec[1] < 3 || rec[0] / rec[1] > 0.2) return [];
+      const leg = shadowLeanLeg(f, stat);
+      if (!leg || !statUnderBookOffered(f, stat, leg.book)) return [];
+      const l = leanForStat(f, stat);
+      return [{ stat, ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    },
+  })),
   { id: 'older-ss-under', tag: 'SS', title: '5+ years older → SS under',
     what: 'A fighter 5 or more years older than the opponent is called under on SS',
     built: 55, builtNote: 'Time Machine: these fighters went under their rebuilt SS line 55.1% vs 52.5% for everyone in the same years',
