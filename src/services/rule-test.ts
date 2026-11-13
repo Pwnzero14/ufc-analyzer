@@ -113,7 +113,8 @@ export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string
   return out;
 }
 
-function fieldValue(o: RtObs, field: string): number | null {
+/** A field's value on one observation (780: exported for the THIS CARD picker's medians). */
+export function rtFieldValue(o: RtObs, field: string): number | null {
   if (field === 'line') return o.line;
   if (field === 'move') return o.open == null ? null : Math.round((o.line - o.open) * 100) / 100;
   if (field === 'ftline') return o.ft;
@@ -126,7 +127,7 @@ function fieldValue(o: RtObs, field: string): number | null {
 export function ruleMatches(o: RtObs, r: RtRule): boolean {
   if (o.stat !== r.stat) return false;
   for (const c of r.conds) {
-    const v = fieldValue(o, c.field);
+    const v = rtFieldValue(o, c.field);
     if (v == null || !Number.isFinite(c.value)) return false;
     if (c.op === '>=' ? v < c.value : v > c.value) return false;
   }

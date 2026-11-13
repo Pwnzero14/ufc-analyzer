@@ -58009,6 +58009,40 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
   #cardContainer .hd-out { grid-column: 1 / -1; box-shadow: inset 0 1px 0 rgba(248,198,74,.18) !important; }
   #cardContainer .hd-out > span { flex-basis: 30%; }
 }
+
+/* PASS 780 · THIS CARD in the Rule Tester: the upcoming card's fights, then each corner's props */
+.rt-card { display: grid; gap: 10px; padding: 12px 14px; margin-bottom: 12px; border-radius: var(--r-panel, 14px); border: 1px solid rgba(44,212,208,.24); background: linear-gradient(180deg, rgba(44,212,208,.07), rgba(8,12,23,.72) 60%); box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 0 22px rgba(44,212,208,.06); }
+.rt-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.rt-card-ev { font: 700 12.5px 'JetBrains Mono', monospace; letter-spacing: .02em; color: var(--text); }
+.rt-card-n { font: 500 9.5px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--rt-slate); margin-left: auto; }
+.rt-ftabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-ftab { font: 600 10.5px 'JetBrains Mono', monospace; letter-spacing: .02em; color: var(--text3); background: rgba(6,9,18,.75); border: 1px solid var(--rt-hair2); border-radius: 8px; padding: 7px 10px; min-height: 32px; cursor: pointer; transition: color .15s, border-color .15s, background .15s, box-shadow .15s; }
+.rt-ftab i { font-style: normal; color: var(--rt-slate); margin: 0 5px; }
+.rt-ftab:hover { color: var(--text); border-color: rgba(44,212,208,.45); }
+.rt-ftab.on { color: #04121a; background: linear-gradient(180deg, var(--rt-mint-hi), var(--rt-mint)); border-color: transparent; box-shadow: 0 0 14px rgba(44,212,208,.4), inset 0 1px 0 rgba(255,255,255,.35); }
+.rt-ftab.on i { color: rgba(4,18,26,.55); }
+.rt-fight { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.rt-vs { align-self: center; font: 700 9px 'JetBrains Mono', monospace; letter-spacing: .24em; color: var(--rt-slate); }
+.rt-corner { min-width: 0; display: grid; align-content: start; gap: 9px; padding: 10px 11px; border-radius: 11px; border: 1px solid var(--rt-hair); background: rgba(4,7,15,.6); }
+.rt-corner-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font: 700 13.5px 'JetBrains Mono', monospace; color: var(--text); }
+.rt-corner-name em { font: 500 10px 'JetBrains Mono', monospace; font-style: normal; color: var(--rt-slate); }
+.rt-props { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-prop { display: inline-flex; align-items: baseline; gap: 6px; min-height: 34px; font: 600 11.5px 'JetBrains Mono', monospace; color: var(--text); background: rgba(6,9,18,.85); border: 1px solid var(--rt-hair2); border-radius: 8px; padding: 8px 10px; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.rt-prop b { font-weight: 700; font-size: 9.5px; letter-spacing: .1em; color: var(--text3); }
+.rt-prop i { font-style: normal; font-size: 10px; }
+.rt-prop.over i { color: var(--rt-up); }
+.rt-prop.under i { color: var(--rt-down); }
+.rt-prop.none i { color: var(--rt-slate); }
+.rt-prop:hover { border-color: rgba(44,212,208,.55); transform: translateY(-1px); }
+.rt-prop.on { border-color: var(--rt-mint); background: rgba(44,212,208,.1); box-shadow: 0 0 0 1px var(--rt-mint), 0 0 16px rgba(44,212,208,.32); }
+.rt-prop.on b { color: var(--rt-mint-hi); }
+.rt-ftab:focus-visible, .rt-prop:focus-visible { outline: 2px solid var(--rt-mint-hi); outline-offset: 2px; }
+.rt-ftrow { display: flex; align-items: center; gap: 10px; }
+.rt-noprops { font: 500 10.5px 'JetBrains Mono', monospace; color: var(--rt-slate); }
+.rt-card-note { font: 500 10.5px 'JetBrains Mono', monospace; line-height: 1.55; color: var(--text3); }
+.rt-card-note b { color: var(--rt-mint-hi); font-weight: 600; }
+@media (max-width: 600px) { .rt-fight { grid-template-columns: minmax(0, 1fr); } .rt-vs { justify-self: center; } .rt-card-n { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .rt-prop, .rt-ftab { transition: none; } .rt-prop:hover { transform: none; } }
 </style>
 </head>
 <body>
