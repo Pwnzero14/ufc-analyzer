@@ -1000,7 +1000,17 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      (off at 50% or less over 20 live legs). TD and R1 SS overs keep their side (3/5
 //      and 0/4, too few). Gate: PASS, the new sides won the split legs 12-2 on the last
 //      8 cards (19-5 on all 13).
-export const MODEL_VERSION = 85;
+//   86 — v85 reaches Best Picks, and Pick6 CTRL unders read as unplaceable (11-13 audit).
+//      Best Picks re-runs calcLean per book for its FP rows, so the v85 check (made on the
+//      board's FP lean after the other passes) never reached them: Bilal Hasan's card read
+//      FP UNDER 108.5 (learned under 79%) while Best Picks listed the over. Best Picks now
+//      drops an FP over the check vetoes at that book's line, and adds no FP under in its
+//      place (an FP candidate holds its fight in a column; adding the unders moved other
+//      fights' picks, e.g. Radtke's SS under). And statUnderBookOffered says
+//      no to a CTRL under on Pick6 (More only; PrizePicks takes both), which Challengers
+//      and the placement breakdown read; Best Picks already listed CTRL overs only. Gate:
+//      THIN, no settled card has the learned check saved yet (UFC 334 is the first).
+export const MODEL_VERSION = 86;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
