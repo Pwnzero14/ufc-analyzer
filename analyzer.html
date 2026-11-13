@@ -57847,6 +57847,111 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
   #cardContainer .bc-s[data-src="model"] { min-width: 0; }
   #cardContainer .bc-s { height: auto; min-height: 22px; white-space: normal; }
 }
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 774 · YOU VS THE BOARD, YOU VS THE MODEL, SAME-FIGHT, WHY
+   The last plain sections in My Bets. Their tiles took the 764 look, but the
+   tables under them were still flat rows of "26/45 58%".
+   · You vs the Board and You vs the Model: plated table, gold header, a rail
+     on the row under the pointer, and a meter under every record (the 764
+     rule: green from 58%, red under 50%, faint under 8). The gap and the
+     verdict are cut chips; a stat's side carries its colour as a rail.
+   · Skip Regret: a ruled plate; its fighter chips are cut tags.
+   · Same-Fight Scorecard: the four chances are readouts with a bar; each
+     group is a cut row with a green or red rail for its result and a small
+     bar under the deck's and the engine's chance.
+   · Why I Took It: the how-to is a ruled brief, the empty state a dashed slot.
+   Nothing loops. Display only.
+   ════════════════════════════════════════════════════════════════════════════ */
+#cardContainer .vsb-table, #cardContainer .vsm-table {
+  border-radius: 0; overflow: hidden;
+  background: repeating-linear-gradient(0deg, rgba(160,200,255,.018) 0 1px, transparent 1px 4px), rgba(6,10,22,.72);
+  box-shadow: inset 0 0 0 1px rgba(140,180,255,.14);
+  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px));
+}
+#cardContainer .vsb-row.head, #cardContainer .vsm-row.head {
+  font-family: 'Orbitron', sans-serif; font-size: 7.5px; font-weight: 700; letter-spacing: .2em; color: #ffe08a; padding-block: 8px;
+  background: linear-gradient(90deg, rgba(248,198,74,.14), rgba(248,198,74,.03) 60%, transparent); box-shadow: inset 0 -1px 0 rgba(248,198,74,.4); border-bottom: 0;
+}
+#cardContainer .vsb-row:not(.head), #cardContainer .vsm-row:not(.head) { position: relative; padding-block: 8px; border-bottom: 1px solid rgba(140,180,255,.07); transition: background 140ms ease; }
+#cardContainer .vsb-row:not(.head):nth-child(odd), #cardContainer .vsm-row:not(.head):nth-child(odd) { background-color: rgba(140,180,255,.028); }
+#cardContainer .vsb-row:not(.head):hover, #cardContainer .vsm-row:not(.head):hover { background: linear-gradient(90deg, rgba(86,195,255,.13), transparent 70%); box-shadow: inset 3px 0 0 #56c3ff; }
+#cardContainer .vsb-row.head > span:first-child { text-align: left; }
+#cardContainer .vsb-ev { font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 11.5px; font-weight: 600; color: #e9eeff; }
+#cardContainer .vsb-row b, #cardContainer .vsm-row b { color: #fff; font-weight: 700; }
+/* gap chip */
+#cardContainer .vsb-row .vsb-g { justify-self: end; min-width: 34px; padding: 2px 7px; font-family: 'Orbitron', sans-serif; font-size: 9px; text-align: center; color: var(--text2); background: rgba(140,180,255,.08); clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px); }
+#cardContainer .vsb-row .vsb-g.pos { color: #04140c; background: var(--green); }
+#cardContainer .vsb-row .vsb-g.neg { color: #fff; background: var(--red); }
+#cardContainer .vsb-row .vsb-m { font-family: 'Orbitron', 'JetBrains Mono', monospace; font-size: 9.5px; }
+#cardContainer .vsb-row .vsb-m.pos { color: #7df0b8; } #cardContainer .vsb-row .vsb-m.neg { color: #ff9db0; }
+/* stat · side key */
+#cardContainer .vsm-k { position: relative; padding-left: 10px; font-family: 'Orbitron', sans-serif; font-size: 10px; letter-spacing: .08em; color: #fff; }
+#cardContainer .vsm-k::before { content: ""; position: absolute; left: 0; top: -4px; bottom: -4px; width: 3px; background: rgba(140,180,255,.3); }
+#cardContainer .vsm-row:has(.vsm-k em.over) .vsm-k::before { background: var(--green); box-shadow: 0 0 6px rgba(0,232,122,.5); }
+#cardContainer .vsm-row:has(.vsm-k em.under) .vsm-k::before { background: var(--red); box-shadow: 0 0 6px rgba(255,91,120,.5); }
+#cardContainer .vsm-k em { font-family: 'JetBrains Mono', monospace; font-size: 8.5px; }
+#cardContainer .vsm-v { border-radius: 0; padding: 3px 8px; font-family: 'Orbitron', sans-serif; font-size: 7px; letter-spacing: .14em; clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+#cardContainer .vsm-v.few { color: var(--text3); background: rgba(140,180,255,.07); }
+#cardContainer .vsm-v.unclear { color: var(--gold); background: rgba(248,198,74,.1); box-shadow: inset 0 0 0 1px rgba(248,198,74,.35); }
+#cardContainer .vsm-v.you { color: #04140c; background: var(--green); }
+#cardContainer .vsm-v.model { color: #1a1200; background: var(--gold); }
+#cardContainer .vsm-tv .vsm-v { font-size: 8.5px; padding: 6px 12px; }
+#cardContainer .vsm-books { margin-top: 12px; gap: 6px; }
+#cardContainer .vsm-books > span:not(.vsm-bl) { padding: 3px 9px; background: rgba(6,10,22,.7); box-shadow: inset 0 0 0 1px rgba(140,180,255,.14); clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+#cardContainer .vsm-bl { font-family: 'Orbitron', sans-serif; color: var(--gold); letter-spacing: .2em; }
+/* chart frame */
+#cardContainer .vsb-chart { border-radius: 0; background: linear-gradient(180deg, rgba(2,4,12,.5), rgba(2,4,12,.15)); box-shadow: inset 0 0 0 1px rgba(140,180,255,.1); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+#cardContainer .vsb-legend { font-family: 'Orbitron', sans-serif; font-size: 7.5px; letter-spacing: .18em; }
+#cardContainer .vsb-legend i { height: 3px; border-radius: 0; }
+/* skip regret */
+#cardContainer .vsb-regret { border-radius: 0; padding: 10px 14px 10px 18px; background: linear-gradient(90deg, rgba(248,198,74,.08), transparent 60%), rgba(6,10,22,.6); box-shadow: inset 3px 0 0 var(--gold), inset 0 0 0 1px rgba(248,198,74,.2); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+#cardContainer .vsb-regret-h b { font-family: 'Orbitron', sans-serif; letter-spacing: .22em; color: var(--gold); }
+#cardContainer .vsb-regret-h i { font-family: 'Orbitron', sans-serif; font-size: 14px; }
+#cardContainer .vsb-regret-row .lbl { font-family: 'Orbitron', sans-serif; font-size: 7.5px; letter-spacing: .14em; }
+#cardContainer .vsb-rg { border-radius: 0; padding: 2px 8px; clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%); }
+/* same-fight scorecard */
+#cardContainer .sfs-head { gap: 8px; }
+#cardContainer .sfs-col {
+  position: relative; min-width: 140px; padding: 10px 16px 12px; border-radius: 0;
+  background: linear-gradient(160deg, rgba(86,195,255,.08), transparent 55%), rgba(7,11,24,.88);
+  box-shadow: inset 0 2px 0 rgba(86,195,255,.7), inset 0 0 0 1px rgba(140,180,255,.16);
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
+}
+#cardContainer .sfs-col .sfs-k { font-family: 'Orbitron', sans-serif; font-size: 7.5px; letter-spacing: .2em; color: var(--text2); }
+#cardContainer .sfs-col b { font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: 24px; line-height: 1.05; }
+#cardContainer .sfs-col::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(86,195,255,.85); transform-origin: left center; transform: scaleX(calc(var(--p, 0) / 100)); }
+#cardContainer .sfs-col.actual { box-shadow: inset 0 2px 0 var(--gold), inset 0 0 0 1px rgba(248,198,74,.3); background: linear-gradient(160deg, rgba(248,198,74,.1), transparent 55%), rgba(7,11,24,.88); }
+#cardContainer .sfs-col.actual::after { background: var(--gold); box-shadow: 0 0 6px rgba(248,198,74,.5); }
+#cardContainer .sfs-col.best { box-shadow: inset 0 2px 0 var(--green), inset 0 0 0 1px rgba(0,232,122,.35); background: linear-gradient(160deg, rgba(0,232,122,.1), transparent 55%), rgba(7,11,24,.88); }
+#cardContainer .sfs-col.best::after { background: var(--green); box-shadow: 0 0 6px rgba(0,232,122,.5); }
+#cardContainer .sfs-win { padding: 6px 12px; font-family: 'Orbitron', sans-serif; font-size: 8.5px; letter-spacing: .14em; color: #04140c; background: var(--green); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+#cardContainer .sfs-win.deck { color: #1a1200; background: var(--gold); }
+#cardContainer .sfs-list { border-radius: 0; background: rgba(6,10,22,.72); box-shadow: inset 0 0 0 1px rgba(140,180,255,.14); clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px)); }
+#cardContainer .sfs-row { position: relative; padding: 8px 14px 8px 16px; border-bottom: 1px solid rgba(140,180,255,.07); box-shadow: inset 3px 0 0 rgba(140,180,255,.25); }
+#cardContainer .sfs-row:nth-child(odd) { background: rgba(140,180,255,.028); }
+#cardContainer .sfs-row.is-hit { box-shadow: inset 3px 0 0 var(--green); }
+#cardContainer .sfs-row.is-miss { box-shadow: inset 3px 0 0 rgba(255,91,120,.8); }
+#cardContainer .sfs-row:hover { background: linear-gradient(90deg, rgba(86,195,255,.12), transparent 70%); }
+#cardContainer .sfs-lab { font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 11.5px; font-weight: 600; text-transform: capitalize; }
+#cardContainer .sfs-p { position: relative; padding-bottom: 5px; text-align: right; }
+#cardContainer .sfs-p::before, #cardContainer .sfs-p::after { content: ""; position: absolute; right: 0; bottom: 0; width: 72px; height: 2px; }
+#cardContainer .sfs-p::before { background: rgba(140,180,255,.13); }
+#cardContainer .sfs-p::after { transform-origin: left center; transform: scaleX(calc(var(--p, 0) / 100)); background: rgba(86,195,255,.85); }
+#cardContainer .sfs-row .pos, #cardContainer .sfs-row .neg { justify-self: end; padding: 3px 9px; font-family: 'Orbitron', sans-serif; font-size: 7.5px; letter-spacing: .12em; clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px); }
+#cardContainer .sfs-row .pos { color: #04140c; background: var(--green); }
+#cardContainer .sfs-row .neg { color: #fff; background: var(--red); }
+#cardContainer .sfs-late { border-radius: 0; font-family: 'Orbitron', sans-serif; }
+/* why I took it */
+#cardContainer .why-how { margin: 4px 2px 10px; padding: 10px 14px 10px 18px; font-size: 11px; line-height: 1.6; color: #b9c6e4; background: linear-gradient(90deg, rgba(86,195,255,.07), transparent 70%), rgba(6,10,22,.6); box-shadow: inset 3px 0 0 #56c3ff, inset 0 0 0 1px rgba(140,180,255,.1); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+#cardContainer .why-how b { color: #fff; }
+#cardContainer .sbk-empty { margin: 0 2px; padding: 12px 16px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text2); border: 1px dashed rgba(248,198,74,.35); background: rgba(248,198,74,.04); }
+@media (max-width: 640px) {
+  #cardContainer .sfs-col { min-width: 0; flex: 1 1 40%; padding: 8px 12px 10px; }
+  #cardContainer .sfs-col b { font-size: 19px; }
+  #cardContainer .sfs-row { grid-template-columns: minmax(0, 1fr) 72px 72px; row-gap: 6px; }
+  #cardContainer .sfs-row .pos, #cardContainer .sfs-row .neg { grid-column: 1 / -1; justify-self: start; }
+  #cardContainer .sfs-p::before, #cardContainer .sfs-p::after { width: 52px; }
+}
 </style>
 </head>
 <body>
