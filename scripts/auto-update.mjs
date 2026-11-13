@@ -32,6 +32,9 @@
 //      repo) so the analyzer's 📓 chips read the brain as it is on GitHub.
 //   +. every check (642): list the FightingStats report PDFs in FIghtingStats/ into
 //      breakdowns/scouting-inbox.json, so the analyzer can say how many are new.
+//   +. every 3 hours and after each update (777): copy the newest phone-site snapshot
+//      into the private repo Pwnzero14/ufc-snapshots (scripts/snapshot-drop.mjs), so
+//      Claude's cloud sessions work from current data.
 // Output goes to auto-update.log (last 400 lines), state to auto-update-state.json.
 // The task runs this through a hidden wscript launcher, so no window opens.
 import { spawn, spawnSync } from 'node:child_process';
@@ -141,6 +144,7 @@ export function check() {
     const action = decide({ remote, head, branch, remoteIsAncestor, busy, tries, unfinished });
     state.lastCheck = { at, action, remote: remote && remote.slice(0, 7), head: head && head.slice(0, 7) };
 
+    let updated = false;
     if (action === 'update') {
       log(unfinished
         ? `Finishing the update of ${remote.slice(0, 7)} (pulled, but the last run stopped before the end).`
@@ -158,6 +162,7 @@ export function check() {
       log([...out.map((l) => `  ${l}`), ok ? `Updated to ${remote.slice(0, 7)} in ${secs}s.` : `Update FAILED after ${secs}s (exit ${r.status ?? r.signal ?? r.error?.message}).`]);
       if (ok) {
         state.lastUpdate = { at: new Date().toISOString(), commit: remote.slice(0, 7), secs };
+        updated = true;
         state.problem = null;
         state.unfinished = null;
         if (state.tries) delete state.tries[remote];
@@ -187,6 +192,7 @@ export function check() {
     ensureChrome(state);
     syncBrain(state);
     scanScouting();
+    dropSnapshot(state, updated);
     writeState(state);
     return action;
   } finally {
@@ -227,6 +233,34 @@ function syncBrain(state) {
       if (state.brainProblem !== why) { log(`Brain pull skipped: ${why}`); state.brainProblem = why; }
     }
   } catch { /* the brain never stops an update check */ }
+}
+
+// ── 777 · a fresh snapshot for Claude's cloud sessions ─────────────────────────
+// Every 3 hours, and right after an update, run scripts/snapshot-drop.mjs: it copies the
+// newest phone-site snapshot into the private repo Pwnzero14/ufc-snapshots (one commit,
+// replaced each time). Its own process with a 3-minute limit, so a slow phone site or
+// GitHub never holds up an update check. A problem is logged once per cause.
+const SNAP_EVERY_MS = 3 * 3600e3;
+/** Whether this check should drop a snapshot. Pure. */
+export function snapAction({ lastAt, now, updated }) {
+  if (updated) return 'drop';
+  return lastAt && now - lastAt < SNAP_EVERY_MS ? 'wait' : 'drop';
+}
+function dropSnapshot(state, updated) {
+  try {
+    const last = state.snapshot && state.snapshot.at ? Date.parse(state.snapshot.at) : 0;
+    if (snapAction({ lastAt: last, now: Date.now(), updated }) !== 'drop') return;
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'snapshot-drop.mjs')], {
+      cwd: ROOT, env: ENV, encoding: 'utf8', windowsHide: true, timeout: 3 * 60_000,
+    });
+    const line = `${r.stdout || ''}${r.stderr || ''}`.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).pop() || `exit ${r.status ?? r.signal}`;
+    const ok = r.status === 0;
+    state.snapshot = { at: new Date().toISOString(), ok, code: r.status ?? null, note: line.slice(0, 220) };
+    // Log a push, and a problem once per cause; "unchanged" stays quiet.
+    if (ok && /pushed/i.test(line)) { log(line); state.snapshotProblem = null; }
+    else if (!ok && state.snapshotProblem !== line) { log(line); state.snapshotProblem = line; }
+    else if (ok) state.snapshotProblem = null;
+  } catch { /* the snapshot never stops an update check */ }
 }
 
 // ── 642 · the scouting inbox ───────────────────────────────────────────────────
@@ -408,6 +442,7 @@ function status() {
   if (s.lastCheck) console.log(`Last check:  ${new Date(s.lastCheck.at).toLocaleString()} · ${s.lastCheck.action} · GitHub ${s.lastCheck.remote || '?'} · here ${s.lastCheck.head || '?'}`);
   if (s.lastUpdate) console.log(`Last update: ${new Date(s.lastUpdate.at).toLocaleString()} · ${s.lastUpdate.commit} · ${s.lastUpdate.secs}s`);
   if (s.problem) console.log(`Problem:     ${s.problem.note}`);
+  if (s.snapshot) console.log(`Snapshot:    ${new Date(s.snapshot.at).toLocaleString()} · ${s.snapshot.note}`);
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
