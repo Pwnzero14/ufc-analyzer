@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '773b', date: '2026-11-13', title: 'LINE FIT: how close the predicted lines land to the books',
+    text: 'A LINE FIT strip in the Learning Summary shows, card by card, how far the predicted SS, TD and FP lines were from the line books opened at (the median across books). Shorter bars are closer; the number on the right is the newest card against the average of the ones before it. On the last 8 cards the newest read SS 5.0 against 6.4, TD 0.08 against 0.35 and FP 5.7 against 8.3. The Time Machine line model behind the predicted lines now retrains each week with the TRUST refit, and only replaces itself when the retrained one misses the books by no more than the current one on the newest cards. It now includes the Nov 7 card.',
+    where: 'Archive › Learning Summary',
+  },
+  {
     id: '773', date: '2026-11-13', title: 'Three Challengers for fighters who keep going under their line',
     text: 'Some fighters keep finishing under their line even though the line already counts their averages. The Time Machine now rebuilds the line for each of a fighter\'s past UFC fights, and if he went over in at most 1 of his last 5 (or none of his last 3 or 4), three new Challengers call him under: SS, R1 SS and TD. On this year\'s 28 cards those unders hit SS 39 of 60 (65%, against 57% for any SS under), R1 SS 51 of 79 (65% against 57%) and TD 96 of 123 (78% against 69%), and they held in both halves of the year. Fighters on a run of overs showed nothing, so there is no over side. Like every Challenger they never move a lean: they are graded as cards settle and show a ⚑ CHECK when the board leans over on one of them. The table refreshes with the weekly TRUST refit.',
     where: 'Archive › Challengers',

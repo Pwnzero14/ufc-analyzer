@@ -24641,6 +24641,39 @@ function renderPredictionsHtml(
       </div>`;
     }).join('');
 
+    // 773b · LINE FIT. How far the predicted lines landed from where books opened, card
+    // by card (median opening line across books, from the learning log's marketTarget).
+    // The Time Machine line model now refits weekly; this is where to see if it helps.
+    const lineFitHtml = ((): string => {
+      const byEv = new Map<string, (typeof log)[number]>();
+      for (const e of log) byEv.set(e.event, e); // a re-learned card keeps its last run
+      const cards = [...byEv.values()].slice(-8);
+      const STATS = [['ss', 'SS', 1], ['td', 'TD', 2], ['fp', 'FP', 1]] as const;
+      const miss = (e: (typeof log)[number], k: 'ss' | 'td' | 'fp'): { m: number; n: number } | null => {
+        const v = e.predictions.flatMap(r => {
+          const t = r.marketTarget?.[k], pr = r.predicted?.[k], kind = r.targetKind?.[k];
+          return kind && kind.startsWith('line') && Number.isFinite(t) && Number.isFinite(pr) ? [Math.abs(pr - t!)] : [];
+        });
+        return v.length >= 4 ? { m: v.reduce((a, b) => a + b, 0) / v.length, n: v.length } : null;
+      };
+      const rows = STATS.map(([k, label, dp]) => {
+        const vals = cards.map(e => ({ e, r: miss(e, k) }));
+        const got = vals.filter(v => v.r);
+        if (got.length < 2) return '';
+        const last = got[got.length - 1]!, prior = got.slice(0, -1);
+        const avg = prior.reduce((a, v) => a + v.r!.m, 0) / prior.length;
+        const max = Math.max(...got.map(v => v.r!.m));
+        const bars = vals.map(v => v.r
+          ? `<i class="${v === last ? 'cur' : ''}" style="height:${Math.max(12, Math.round((v.r.m / max) * 100))}%" title="${ctEsc(v.e.event)}: predicted ${label} lines missed the opening line by ${v.r.m.toFixed(dp)} on average (${v.r.n} fighters)"></i>`
+          : '<i class="none" title="No opening lines saved for this card"></i>').join('');
+        const better = last.r!.m <= avg;
+        return `<div class="lfit-row"><span class="lfit-stat">${label}</span><span class="lfit-bars">${bars}</span>
+          <span class="lfit-now" title="Newest card against the average of the ${prior.length} before it">${last.r!.m.toFixed(dp)} <em class="${better ? 'up' : 'down'}">${better ? '▼' : '▲'} avg ${avg.toFixed(dp)}</em></span></div>`;
+      }).filter(Boolean);
+      return rows.length ? `<div class="lfit" title="Average gap between the predicted line and the median line books opened at, per card (shorter bars = closer to the books)">
+        <div class="lfit-head"><span class="lfit-title">LINE FIT</span><span class="lfit-sub">predicted line vs books' opener · last ${cards.length} cards</span></div>${rows.join('')}</div>` : '';
+    })();
+
     learnBody = `${pendingBanner}
     <div class="learn-hero">
       <div class="learn-grade-ring" style="--grade-color:${overallColor}"><span class="learn-grade-letter">${overallGrade}</span></div>
@@ -24659,6 +24692,7 @@ function renderPredictionsHtml(
       ${statChip('TD', s.avgAbsDeltaTD, prevS?.avgAbsDeltaTD)}
       ${statChip('FP', s.avgAbsDeltaFP, prevS?.avgAbsDeltaFP)}
     </div>
+    ${lineFitHtml}
     <div class="learn-meta-row">
       <details class="weights-details"><summary>Weights — click to expand</summary><div class="weights-body">${wAdj}</div></details>
       <span class="learn-trend-label"><span class="learn-trend-tag">Trends</span> ${s.trendUpdates}</span>
