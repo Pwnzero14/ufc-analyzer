@@ -75,6 +75,15 @@ const winRoundsSays = (p: string): string => {
   if (!w) return 'wins, and the fight is under / over a Total Rounds point';
   return w.under ? `wins, and the fight ends before ${w.mark} (under ${w.line} rounds)` : `wins, and the fight reaches ${w.mark} (over ${w.line} rounds; a decision counts)`;
 };
+// 771: Fanatics' "Winning Round of Either Fighter" and "Winning Round and Method"
+// (either fighter): the fight ends inside the distance in that round, whoever
+// wins; the method pick also needs KO/TKO/DQ or submission. A pick is "1:ko".
+const FIGHT_ROUND_METHOD: Array<[string, string]> = [1, 2, 3, 4, 5].flatMap(r => [[`${r}:ko`, `R${r} KO/TKO/DQ`], [`${r}:sub`, `R${r} SUB`]] as Array<[string, string]>);
+/** A FIGHT RND + METHOD pick ("1:ko") as its round and method. */
+export function fightRoundMethodPick(pick: string | null | undefined): { round: number; how: 'ko' | 'sub' } | null {
+  const m = /^([1-5]):(ko|sub)$/i.exec(String(pick || '').trim());
+  return m ? { round: Number(m[1]), how: m[2].toLowerCase() as 'ko' | 'sub' } : null;
+}
 const pickText = (pick: string): string => pick.split(',').map(p => (p === 'D' ? 'by decision' : `R${p}`)).join(' or ');
 
 export const OUTCOME_KINDS: OutcomeKind[] = [
@@ -91,6 +100,9 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
   { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
   // 754: the fight-level Gone in 60 Seconds ("Either Fighter to Win in the First 60 Seconds").
   { key: 'fg60', label: 'FIGHT GONE IN 60', says: () => 'either fighter wins in the first 60 seconds', fight: true },
+  // 771: either fighter wins in that round (a finish; a decision is a NO).
+  { key: 'frnd', label: 'FIGHT ROUND', says: p => (p === '…' ? 'the fight ends inside the distance in that round, whoever wins' : `the fight ends inside the distance in R${p}, whoever wins (Winning Round of Either Fighter)`), picks: ROUND_ONE, fight: true },
+  { key: 'frndm', label: 'FIGHT RND + METHOD', says: p => { const f = fightRoundMethodPick(p); return f ? `the fight ends by ${f.how === 'ko' ? 'KO/TKO or DQ' : 'submission'} in R${f.round}, whoever wins (Winning Round and Method)` : 'the fight ends in that round by that method, whoever wins'; }, picks: FIGHT_ROUND_METHOD, fight: true, pickHint: 'round and method' },
   { key: 'gtd', label: 'GOES THE DISTANCE', says: () => 'the fight goes the distance, whoever wins (a draw counts)', fight: true },
   { key: 'fsdec', label: 'FIGHT S/M-DEC', says: () => 'fight is won by split or majority decision (either fighter)', fight: true },
   { key: 'fudec', label: 'FIGHT U-DEC', says: () => 'fight is won by unanimous decision (either fighter)', fight: true },
@@ -257,6 +269,17 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
       if (ft == null) return { outcome: 'pending', actual: null };
       if (ft > 25) ft /= 60;
       yes = (mth === MTH.KO || mth === MTH.SUB) && ft * 60 <= 60;
+    } else if (stat === 'frnd' || stat === 'frndm') {
+      // 771: a finish (KO/TKO, SUB or DQ) in the picked round, whoever wins.
+      const want = stat === 'frndm' ? fightRoundMethodPick(pick) : { round: Number(pick), how: null as 'ko' | 'sub' | null };
+      if (!want || !(want.round >= 1)) return { outcome: 'pending', actual: null };
+      if (!isFinish(mth)) yes = false;
+      else {
+        const rnd = roundEnded(get);
+        if (rnd == null) return { outcome: 'pending', actual: null };
+        const howOk = want.how == null || (want.how === 'ko' ? mth === MTH.KO || mth === MTH.DQ : mth === MTH.SUB);
+        yes = howOk && rnd === want.round;
+      }
     } else
     yes = stat === 'gtd' ? isDec(mth) : win !== 0.5 && (stat === 'fudec' ? mth === MTH.UDEC : mth === MTH.SDEC || mth === MTH.MDEC);
   } else {

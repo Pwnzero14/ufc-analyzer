@@ -317,7 +317,7 @@ export type JointLeg = { who: 0 | 1; stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' |
  *  win, a win inside the distance / by decision / by KO or SUB, in a set of rounds
  *  (0 = the decision), inside 60 seconds, the fight going the distance, or him
  *  out-landing (SS) / out-wrestling (TD) the other man. */
-export type JointRes = { kind: 'win' | 'itd' | 'dec' | 'ko' | 'sub' | 'g60' | 'fg60' | 'gtd' | 'most_ss' | 'most_td'; rounds?: number[]; /** 751: the fight's minutes must be under `tMax` / over `tMin` (win + total rounds). */ tMax?: number; tMin?: number };
+export type JointRes = { kind: 'win' | 'itd' | 'dec' | 'ko' | 'sub' | 'g60' | 'fg60' | 'fend' | 'gtd' | 'most_ss' | 'most_td'; rounds?: number[]; /** 751: the fight's minutes must be under `tMax` / over `tMin` (win + total rounds). */ tMax?: number; tMin?: number; /** 771: a fight-level finish ('fend') by this method only. */ how?: 'ko' | 'sub' };
 type JointOpts = { d: LenDist; r: [FighterRates, FighterRates]; pWinA: number; koShare: [number, number]; hw?: [number, number]; fin?: { boost?: number; koTd?: number; subSs?: number };
   /** 694: a fixed table of endings (winner, method, round; DEC = the full length)
    *  to draw from instead of length × win chance × KO share, so the Scenario dial
@@ -390,6 +390,7 @@ function jointResValue(r: JointRes, who: 0 | 1, f: SimFight): number {
     : r.kind === 'sub' ? won && !f.dec && f.method === 'SUB' && inR
     : r.kind === 'g60' ? won && !f.dec && f.t <= 1
     : r.kind === 'fg60' ? !f.dec && f.t <= 1
+    : r.kind === 'fend' ? !f.dec && inR && (!r.how || f.method === (r.how === 'ko' ? 'KO/TKO' : 'SUB'))
     : r.kind === 'gtd' ? f.dec
     : r.kind === 'most_ss' ? m.ss > o.ss
     : m.td > o.td;
