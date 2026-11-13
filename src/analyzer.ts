@@ -26011,6 +26011,36 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'ss_r1');
       return [{ stat: 'ss_r1', ...leg, side: raw >= PE_R1_HI ? 'over' : 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
+  // 778 (11-13 test): matchup control. On 155 Pick6 CTRL lines (Apr to Oct 2026, each
+  // fighter's history cut before the card, the posted fight-time line as the fight's
+  // minutes) his control pace scaled by what this opponent has given up (ctrlMatchPace,
+  // the Scenario dial's matchup control) beat his own pace 31-15 where the two disagreed,
+  // in both halves (11-8, 20-7). When it sat 0.3+ minutes below the line the under hit
+  // 40 of 52 (77%) against 61% for any CTRL under. Against the live CTRL lean on 7 cards
+  // it would have moved only 3 sides (3-0), too few to call, so it is tracked first and
+  // never promoted from here.
+  { id: 'matchup-ctrl-under', tag: 'CTRL', title: 'Matchup control below the line → CTRL under',
+    what: 'His control seconds per minute, scaled by how much control this opponent has given up per minute (shrunk toward the league average of 12), over the posted fight-time line, comes out 0.3+ minutes below his CTRL line (3+ timed UFC fights each): called under on CTRL',
+    built: 77, builtNote: 'on 155 Pick6 CTRL lines (Apr–Oct 2026) these unders hit 40 of 52 (77%) against 61% for any CTRL under; where matchup control and his own pace disagreed, matchup control was right 31-15, in both halves (11-8, 20-7)',
+    trackOnly: true,
+    calls: (f, opp) => {
+      const leg = shadowLeanLeg(f, 'ctrl');
+      if (!leg || !opp) return [];
+      const timed = (db: AnalyzerFighter['db'] | null | undefined) => (db?.history || []).filter(x => Number(x.timeSecs) > 0);
+      const own = timed(f.db), theirs = timed(opp.db);
+      if (own.length < 3 || theirs.length < 3) return [];
+      const ownMin = own.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+      const ownPm = own.reduce((a, x) => a + (Number(x.ctrlSecs) || 0), 0) / ownMin;
+      // The fight's minutes: the median posted fight-time line (either fighter's entries).
+      const ft = [...getSourceLineEntries(f, 'ft'), ...getSourceLineEntries(opp, 'ft')].map(e => Number(e.value)).filter(v => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+      if (!ft.length) return [];
+      const mid = ft.length >> 1;
+      const mins = ft.length % 2 ? ft[mid] : (ft[mid - 1] + ft[mid]) / 2;
+      const projMin = ctrlMatchPace(ownPm, theirs).pace * mins / 60;
+      if (!(projMin <= leg.line - 0.3)) return [];
+      const l = leanForStat(f, 'ctrl');
+      return [{ stat: 'ctrl', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
 ];
 
 /** 679: the fight's KO/TKO chance and the FT line it reads, once per fight: FT is the
