@@ -58151,6 +58151,12 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
   color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); }
 .sff-tax { font-style: normal; color: var(--amber); margin-right: 3px; }
 .pss-tax.unchecked { color: var(--text2); border-style: dashed; background: transparent; }
+/* PASS 792 · stack safety: line moves since open, shaky fights, fights left out */
+.ssk-mv { font-size: 8px; font-weight: 800; border-radius: 3px; padding: 0 4px; border: 1px solid var(--border); white-space: nowrap; }
+.ssk-mv.good { color: var(--green); border-color: rgba(32,223,143,0.4); }
+.ssk-mv.bad { color: var(--red); border-color: rgba(255,91,120,0.45); }
+.ssk-sshaky { color: var(--amber); font-size: 8.5px; } .ssk-smoved { color: var(--text3); font-size: 8.5px; font-weight: 600; }
+.ssk-skipped { margin-top: 8px; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 800; letter-spacing: .04em; color: var(--amber); cursor: help; }
 /* PASS 790 · a book that won't take the slip's legs */
 .pss-ev.off { opacity: .5; filter: saturate(.4); }
 .pss-ev .pss-off { font-style: normal; font-size: 8px; margin-left: 4px; color: var(--text3); letter-spacing: .04em; }

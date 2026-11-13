@@ -2702,7 +2702,33 @@ function comebackBadgeHtml(history: FightResult[] | null | undefined): string {
 // did worse). Display only: no lean, confidence or Parlay Lab price changes.
 const SS_STACK_STATS = { base: '45/145', r1: '9/12', r2: '6/12', r3: '5/12', top3: '20/36', every: '13/23' };
 interface SsStackLeg { f: AnalyzerFighter; line: number; book: string | null; best: { book: string | null; line: number | null }; lean: string; conf: number; fin: number | null; mins: number | null; outDays: number | null }
-interface SsStack { key: string; a: SsStackLeg; b: SsStackLeg; finMax: number; finAvg: number; unders: number; score: number; mins: number; rank: number; pDist: number | null }
+interface SsStack { key: string; a: SsStackLeg; b: SsStackLeg; finMax: number; finAvg: number; unders: number; score: number; mins: number; rank: number; pDist: number | null; risk?: 'shaky' }
+// ── PASS 792 · STACK SAFETY ON FIGHT DAY ────────────────────────────────────
+// A stack is two legs on one fight, so a scratch voids both and a moved line moves
+// both. Line Watch's scratch rule (748, fightScratchRisk): a fight where every book
+// pulled every line for a corner (AT RISK) is left out of the stacks, so the next
+// fight moves up, and named under the strip; one where 2+ books pulled some lines
+// (SHAKY) stays, flagged. And each leg shows when its line moved since it opened on
+// that book (pickLineVintage, the same open the board's Line Movers use), with the
+// move's effect on the side the stack needs. Display only.
+let _sskSkipped: string[] = [];
+function sskRisk(a: AnalyzerFighter, b: AnalyzerFighter): 'risk' | 'shaky' | null {
+  try { return fightScratchRisk(a.name, b.name)?.level ?? null; } catch { return null; }
+}
+function sskSkip(a: AnalyzerFighter, b: AnalyzerFighter): void {
+  const label = `${surnameOf(a.name)} vs ${surnameOf(b.name)}`;
+  const alt = `${surnameOf(b.name)} vs ${surnameOf(a.name)}`;
+  if (!_sskSkipped.includes(label) && !_sskSkipped.includes(alt)) _sskSkipped.push(label);
+}
+/** The leg's line move since it opened on that book, as a chip, or ''. */
+function sskMoveHtml(f: AnalyzerFighter, book: string | null | undefined, stat: string, line: number | null | undefined, dir: 'over' | 'under'): string {
+  let v: LineVintage | null = null;
+  try { v = pickLineVintage(f.name, (book || null) as SourcePlatformKey | null, stat, line, dir); } catch { v = null; }
+  if (!v || !vintageIsMaterial(v)) return '';
+  const good = v.gain > 0;
+  const bk = BP_SLATE_BOOK_ABBR[String(book)] || String(book || '').toUpperCase();
+  return `<span class="ssk-mv ${good ? 'good' : 'bad'}" title="${prettyName(f.name)}'s ${stat.toUpperCase()} line on ${bk} opened at ${v.open} and is ${line} now: ${good ? `easier for the ${dir}` : `harder for the ${dir}`}. The stack's record was built on the lines as posted, so a big move changes its chance.">${v.delta > 0 ? '↗' : '↘'} ${v.open}→${line}</span>`;
+}
 function ssFinishRate(f: AnalyzerFighter): number | null {
   const h = (f.db?.history || []).slice(0, 8);
   if (!h.length) return null;
@@ -2737,7 +2763,11 @@ function ssStacksOnCard(fighters: AnalyzerFighter[]): SsStack[] {
   for (const f of fighters) {
     const s = ssStackFor(f);
     if (!s || seen.has(s.key)) continue;
-    seen.add(s.key); out.push(s);
+    seen.add(s.key);
+    // 792: a fight with its lines pulled is left out; one being trimmed is flagged.
+    const risk = sskRisk(s.a.f, s.b.f);
+    if (risk === 'risk') { sskSkip(s.a.f, s.b.f); continue; }
+    out.push(risk === 'shaky' ? { ...s, risk } : s);
   }
   return out
     .sort((p, q) => (p.score - q.score) || (p.finAvg - q.finAvg) || (q.mins - p.mins))
@@ -2760,7 +2790,7 @@ function ssStacksOnCard(fighters: AnalyzerFighter[]): SsStack[] {
 const SS_UNDER_STATS = { base: '111/252', top3: '38/78', r1: '13/26', low: '4/20', ud: '86/201', udTop3: '35/78' };
 const SS_UNDER_FLOOR = 0.35;
 interface SsUnderBook { book: 'underdog' | 'prizepicks'; la: number; lb: number; mult: number }
-interface SsUnderStack { key: string; a: SsStackLeg; b: SsStackLeg; finMax: number; finAvg: number; books: SsUnderBook[]; rank: number }
+interface SsUnderStack { key: string; a: SsStackLeg; b: SsStackLeg; finMax: number; finAvg: number; books: SsUnderBook[]; rank: number; risk?: 'shaky' }
 function ssUnderBooksFor(a: AnalyzerFighter, b: AnalyzerFighter): SsUnderBook[] {
   const out: SsUnderBook[] = [];
   for (const book of ['underdog', 'prizepicks'] as const) {
@@ -2782,9 +2812,11 @@ function ssUnderStacksOnCard(fighters: AnalyzerFighter[]): SsUnderStack[] {
     if (!s || seen.has(s.key)) continue;
     seen.add(s.key);
     if (s.finMax < SS_UNDER_FLOOR) continue;
+    const risk = sskRisk(s.a.f, s.b.f);
+    if (risk === 'risk') { sskSkip(s.a.f, s.b.f); continue; }
     const books = ssUnderBooksFor(s.a.f, s.b.f);
     if (!books.length) continue;
-    out.push({ key: s.key, a: s.a, b: s.b, finMax: s.finMax, finAvg: s.finAvg, books });
+    out.push({ key: s.key, a: s.a, b: s.b, finMax: s.finMax, finAvg: s.finAvg, books, ...(risk === 'shaky' ? { risk } : {}) });
   }
   return out.sort((p, q) => (q.finMax - p.finMax) || (q.finAvg - p.finAvg)).map((s, i) => ({ ...s, rank: i + 1 }));
 }
@@ -2876,6 +2908,7 @@ function offForecastSlotHtml(f: AnalyzerFighter): string {
   return `<span class="ofc-slot" data-ofc="${f.name.replace(/"/g, '&quot;')}">${offForecastBadgeHtml(f)}</span>`;
 }
 function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = new Map()): string {
+  _sskSkipped = [];
   let list: SsStack[] = [];
   try { list = ssStacksOnCard(fighters).slice(0, 3); } catch { list = []; }
   let ulist: SsUnderStack[] = [];
@@ -2894,11 +2927,11 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
     const cold = l.outDays != null && l.outDays >= 365
       ? `<span class="ssk-cold" title="${l.outDays} days out. SS overs on fighters back from a year or more have hit only 38-42% on your cards.">❄ ${(l.outDays / 365.25).toFixed(1)}Y</span>` : '';
     return `<button class="ssk-leg" data-jump="${l.f.name.replace(/"/g, '&quot;')}" title="${prettyName(l.f.name)} SS OVER ${l.line} (${abbr(l.book)}). Own SS lean: ${l.lean === 'none' ? 'none' : `${l.lean}, ${l.conf}`}${l.lean === 'under' ? ' (counts against this stack)' : ''}. Finishes ${pct(l.fin)} of the last 8. Click to open the card.">`
-      + `<b class="ssk-dir">▲</b> ${last(l.f.name)} <span class="ssk-line">${l.line}</span><i>${abbr(l.book)}</i>${shop}${betOf(l.f) ? `<span class="ssk-bet" title="You hold ${prettyName(l.f.name)} ${betOf(l.f)}. This stack needs the over.">YOU ▼</span>` : ''}<span class="ssk-lean${l.lean === 'over' ? ' on' : l.lean === 'under' ? ' against' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span>${cold}</button>`;
+      + `<b class="ssk-dir">▲</b> ${last(l.f.name)} <span class="ssk-line">${l.line}</span><i>${abbr(l.book)}</i>${shop}${betOf(l.f) ? `<span class="ssk-bet" title="You hold ${prettyName(l.f.name)} ${betOf(l.f)}. This stack needs the over.">YOU ▼</span>` : ''}<span class="ssk-lean${l.lean === 'over' ? ' on' : l.lean === 'under' ? ' against' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span>${cold}${sskMoveHtml(l.f, l.book, 'ss', l.line, 'over')}</button>`;
   };
   const rec = [SS_STACK_STATS.r1, SS_STACK_STATS.r2, SS_STACK_STATS.r3];
   const cards = list.map(s => { const mine = [s.a, s.b].filter(l => betOf(l.f)); return `<div class="ssk-fight${s.rank === 1 ? ' strong' : ''}${mine.length ? ' bet-against' : ''}">
-      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span>${mine.length ? `<span class="ssk-betflag" title="${mine.map(l => `You hold ${prettyName(l.f.name)} ${betOf(l.f)}`).join('. ')}. Stacking the overs here would bet against yourself.">⚠ VS YOUR BET</span>` : ''}<span class="ssk-tier" title="On your 12 past full cards the #${s.rank} stack hit ${rec[s.rank - 1]}">${s.rank === 1 ? 'TOP STACK' : `#${s.rank}`} · past ${rec[s.rank - 1]}</span></div>
+      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span>${mine.length ? `<span class="ssk-betflag" title="${mine.map(l => `You hold ${prettyName(l.f.name)} ${betOf(l.f)}`).join('. ')}. Stacking the overs here would bet against yourself.">⚠ VS YOUR BET</span>` : ''}${s.risk ? scratchRiskChipHtml(s.a.f.name, s.b.f.name) : ''}<span class="ssk-tier" title="On your 12 past full cards the #${s.rank} stack hit ${rec[s.rank - 1]}">${s.rank === 1 ? 'TOP STACK' : `#${s.rank}`} · past ${rec[s.rank - 1]}</span></div>
       <div class="ssk-legs">${leg(s.a)}${leg(s.b)}</div>
       <div class="ssk-meter" title="The higher of the two fighters' finish rates over their last 8 fights. One finisher is enough to end it early, and both overs need rounds."><span class="ssk-k">finish risk</span><span class="ssk-bar"><span style="width:${Math.round(s.finMax * 100)}%"></span></span><b>${pct(s.finMax)}</b>${s.unders ? `<span class="ssk-pen" title="${s.unders} of the two SS leans say under; each counts against the stack">${s.unders} under lean${s.unders === 1 ? '' : 's'}</span>` : ''}${s.pDist != null ? `<span class="ssk-dist" title="DraftKings' fight-goes-the-distance price, de-vigged. Shown for reference; the ranking uses finish rates. Logged with each card's stacks so the Archive's SS Stack Scorecard can test it.">DK distance ${pct(s.pDist)}</span>` : ''}</div>
     </div>`; }).join('');
@@ -2911,13 +2944,13 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
     return `<span class="ssk-ubook" title="${b.book === 'underdog' ? 'Underdog' : 'PrizePicks'} posts ${b.la} and ${b.lb} and takes both SS unders on one 2-pick and pays about ${b.mult}x for it (cut from its usual 2-pick by the same-fight tax${b.book === 'underdog' ? ', times each leg\'s own multiplier' : ''}), so the pair needs to land ${need}% of the time to break even. Check the app.">${abbr(b.book)} 2-pick <b>${b.mult}x</b><i>needs ${need}%</i></span>`;
   };
   const uleg = (l: SsStackLeg, st: SsUnderStack): string => {
-    const lines = st.books.map(b => `<span class="ssk-line">${l === st.a ? b.la : b.lb}</span><i>${abbr(b.book)}</i>`).join(' ');
+    const lines = st.books.map(b => `<span class="ssk-line">${l === st.a ? b.la : b.lb}</span><i>${abbr(b.book)}</i>${sskMoveHtml(l.f, b.book, 'ss', l === st.a ? b.la : b.lb, 'under')}`).join(' ');
     const leanTxt = l.lean === 'over' ? `lean ▲ ${l.conf}` : l.lean === 'under' ? `lean ▼ ${l.conf}` : 'no lean';
     return `<button class="ssk-leg" data-jump="${l.f.name.replace(/"/g, '&quot;')}" title="${prettyName(l.f.name)} SS UNDER. Own SS lean: ${l.lean === 'none' ? 'none' : `${l.lean}, ${l.conf}`} (shown, not ranked on: leans added nothing in the test). Finishes ${pct(l.fin)} of the last 8. Click to open the fighter.">`
       + `<b class="ssk-dir un">▼</b> ${last(l.f.name)} ${lines}${betOf(l.f) ? `<span class="ssk-bet with" title="You hold ${prettyName(l.f.name)} ${betOf(l.f)}.">YOU ▼</span>` : ''}<span class="ssk-lean${l.lean === 'under' ? ' on' : l.lean === 'over' ? ' off' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span></button>`;
   };
   const ucards = ulist.map(s => `<div class="ssk-fight ssk-under${s.rank === 1 ? ' strong' : ''}">
-      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span><span class="ssk-tier" title="Ranked by the higher of the two finish rates. On past cards the top three per card hit ${SS_UNDER_STATS.top3}, any fight ${SS_UNDER_STATS.base}.">${s.rank === 1 ? 'TOP UNDER STACK' : `#${s.rank}`}</span></div>
+      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span>${s.risk ? scratchRiskChipHtml(s.a.f.name, s.b.f.name) : ''}<span class="ssk-tier" title="Ranked by the higher of the two finish rates. On past cards the top three per card hit ${SS_UNDER_STATS.top3}, any fight ${SS_UNDER_STATS.base}.">${s.rank === 1 ? 'TOP UNDER STACK' : `#${s.rank}`}</span></div>
       <div class="ssk-legs">${uleg(s.a, s)}${uleg(s.b, s)}</div>
       <div class="ssk-meter" title="The higher of the two fighters' finish rates over their last 8 fights. One finisher is enough to end it early, and an early finish takes both unders."><span class="ssk-k">finish chance</span><span class="ssk-bar"><span style="width:${Math.round(s.finMax * 100)}%"></span></span><b>${pct(s.finMax)}</b></div>
       <div class="ssk-ubooks">${s.books.map(ubook).join('')}</div>
@@ -2925,7 +2958,7 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
   const underHtml = !ulist.length ? '' : `
     <div class="ssk-label ssk-label-under" title="Every fight where Underdog or PrizePicks takes both fighters' SS unders on one slip, ranked by the higher of the two finish rates (last 8 fights each). On 28 past cards the top three per card went both under ${SS_UNDER_STATS.top3} (49%), against ${SS_UNDER_STATS.base} (44%) for any fight, so the ranking adds a little; most of the edge is the pair itself. Fights where neither fighter finishes much (both under 35%) went both under ${SS_UNDER_STATS.low} and are left out. On Underdog's lines alone: ${SS_UNDER_STATS.ud} (43%), top three ${SS_UNDER_STATS.udTop3}. Underdog pays the pair about 2.55x (needs 39%), PrizePicks 2x (needs 50%), after the same-fight tax.">⇊ SS UNDER STACKS <i>${ulist.length}</i><span class="ssk-sub">best 3 · ${_ssLive?.under ? `live ${_ssLive.under[0]}/${_ssLive.under[1]} · ` : ''}past top 3 ${SS_UNDER_STATS.top3}, any fight ${SS_UNDER_STATS.base} · UD ~2.55x needs 39%, PP 2x needs 50%</span></div>
     <div class="ssk-grid">${ucards}</div>`;
-  return `<div class="bp-ss-stacks">${overHtml}${underHtml}${ssStackSlipsHtml(list, ulist)}
+  return `<div class="bp-ss-stacks">${overHtml}${underHtml}${ssStackSlipsHtml(list, ulist)}${sskSkippedHtml()}
   </div>`;
 }
 
@@ -2981,7 +3014,11 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
     const c = [PICKEM_PAYOUTS.ud_standard?.byLegs[n]?.[n], PICKEM_PAYOUTS.pp_power?.byLegs[n]?.[n]].filter((x): x is number => typeof x === 'number');
     return { m: c.length ? Math.min(...c) : 3, src: 'assumed' };
   };
-  type Row = { label: string; legs: string; mult: number; rec: readonly [number, number]; live: [number, number] | null | undefined; payNote: string; assumed: boolean; what: string; keys: string[] };
+  type Row = { label: string; legs: string; mult: number; rec: readonly [number, number]; live: [number, number] | null | undefined; payNote: string; assumed: boolean; what: string; keys: string[]; shaky?: boolean; moved?: string };
+  // 792: a slip on a SHAKY fight is flagged; legs whose line moved since it opened are named.
+  const movedOf = (legs: Array<[AnalyzerFighter, string, number | null, 'over' | 'under']>): string => legs
+    .map(([f, bk, ln, dir]) => { const v = (() => { try { return pickLineVintage(f.name, bk as SourcePlatformKey, 'ss', ln, dir); } catch { return null; } })(); return v && vintageIsMaterial(v) ? `${last(f.name)} ${v.open}→${ln}${v.gain > 0 ? ' (easier)' : ' (harder)'}` : ''; })
+    .filter(Boolean).join(', ');
   // 789: each row's legs as Parlay Lab keys on that app's lines and sides, for its + LOAD.
   const k = (f: AnalyzerFighter, dir: 'over' | 'under', book: string): string => parlayLegKey(f.name, 'ss', dir, book);
   const rows: Row[] = [];
@@ -2995,24 +3032,24 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
   const l1 = p6(o1), l2 = p6(o2);
   if (o1 && l1) {
     const pay = paid('pick6', 2);
-    rows.push({ label: 'P6 2-pick', legs: `▲ ${last(o1.a.f.name)} ${l1.a} + ▲ ${last(o1.b.f.name)} ${l1.b}`, mult: pay.m, rec: SS_SLIP_STATS.p6one, live: _ssLive?.r1, payNote: `${srcNote(pay.src, 'Pick6', 2)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top over stack', keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6')] });
+    rows.push({ label: 'P6 2-pick', legs: `▲ ${last(o1.a.f.name)} ${l1.a} + ▲ ${last(o1.b.f.name)} ${l1.b}`, mult: pay.m, rec: SS_SLIP_STATS.p6one, live: _ssLive?.r1, payNote: `${srcNote(pay.src, 'Pick6', 2)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top over stack', keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6')], shaky: !!o1.risk, moved: movedOf([[o1.a.f, 'pick6', l1.a, 'over'], [o1.b.f, 'pick6', l1.b, 'over']]) });
   }
   if (o1 && o2 && l1 && l2) {
     const pay = paid('pick6', 4);
-    rows.push({ label: 'P6 4-pick', legs: `${last(o1.a.f.name)} + ${last(o1.b.f.name)} · ${last(o2.a.f.name)} + ${last(o2.b.f.name)}, all ▲`, mult: pay.m, rec: SS_SLIP_STATS.p6two, live: _ssLive?.pair, payNote: `${srcNote(pay.src, 'Pick6', 4)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top two over stacks', keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6'), k(o2.a.f, 'over', 'pick6'), k(o2.b.f, 'over', 'pick6')] });
+    rows.push({ label: 'P6 4-pick', legs: `${last(o1.a.f.name)} + ${last(o1.b.f.name)} · ${last(o2.a.f.name)} + ${last(o2.b.f.name)}, all ▲`, mult: pay.m, rec: SS_SLIP_STATS.p6two, live: _ssLive?.pair, payNote: `${srcNote(pay.src, 'Pick6', 4)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top two over stacks', keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6'), k(o2.a.f, 'over', 'pick6'), k(o2.b.f, 'over', 'pick6')], shaky: !!(o1.risk || o2.risk), moved: movedOf([[o1.a.f, 'pick6', l1.a, 'over'], [o1.b.f, 'pick6', l1.b, 'over'], [o2.a.f, 'pick6', l2.a, 'over'], [o2.b.f, 'pick6', l2.b, 'over']]) });
   }
   const [u1, u2] = ulist;
   const ud = (s: SsUnderStack | undefined): SsUnderBook | undefined => s?.books.find(b => b.book === 'underdog');
   const b1 = ud(u1), b2 = ud(u2);
   if (u1 && b1) {
-    rows.push({ label: 'UD 2-pick', legs: `▼ ${last(u1.a.f.name)} ${b1.la} + ▼ ${last(u1.b.f.name)} ${b1.lb}`, mult: b1.mult, rec: SS_SLIP_STATS.udOne, live: _ssLive?.ur1, payNote: 'Underdog after the same-fight tax (seen in-app on both SS unders)', assumed: false, what: 'the top under stack', keys: [k(u1.a.f, 'under', 'underdog'), k(u1.b.f, 'under', 'underdog')] });
+    rows.push({ label: 'UD 2-pick', legs: `▼ ${last(u1.a.f.name)} ${b1.la} + ▼ ${last(u1.b.f.name)} ${b1.lb}`, mult: b1.mult, rec: SS_SLIP_STATS.udOne, live: _ssLive?.ur1, payNote: 'Underdog after the same-fight tax (seen in-app on both SS unders)', assumed: false, what: 'the top under stack', keys: [k(u1.a.f, 'under', 'underdog'), k(u1.b.f, 'under', 'underdog')], shaky: !!u1.risk, moved: movedOf([[u1.a.f, 'underdog', b1.la, 'under'], [u1.b.f, 'underdog', b1.lb, 'under']]) });
   }
   if (u1 && u2 && b1 && b2) {
     const base = paid('underdog', 4);
     const legs = [u1.a.f, u1.b.f, u2.a.f, u2.b.f].reduce((acc, f) => acc * (udSideMult(f, 'ss', 'under') ?? 1), 1);
     const tx = sameFightTaxFactor(SAME_FIGHT_TAX['ud_standard'], 4, 2);
     const m = Math.round(base.m * tx.factor * legs * 100) / 100;
-    rows.push({ label: 'UD 4-pick', legs: `${last(u1.a.f.name)} + ${last(u1.b.f.name)} · ${last(u2.a.f.name)} + ${last(u2.b.f.name)}, all ▼`, mult: m, rec: SS_SLIP_STATS.udTwo, live: _ssLive?.upair, payNote: `Underdog's ${base.m}x 4-pick after the same-fight tax on both pairs (6.39x in-app on 11-13, times the legs' own multipliers)`, assumed: !tx.measured, what: 'the top two under stacks', keys: [k(u1.a.f, 'under', 'underdog'), k(u1.b.f, 'under', 'underdog'), k(u2.a.f, 'under', 'underdog'), k(u2.b.f, 'under', 'underdog')] });
+    rows.push({ label: 'UD 4-pick', legs: `${last(u1.a.f.name)} + ${last(u1.b.f.name)} · ${last(u2.a.f.name)} + ${last(u2.b.f.name)}, all ▼`, mult: m, rec: SS_SLIP_STATS.udTwo, live: _ssLive?.upair, payNote: `Underdog's ${base.m}x 4-pick after the same-fight tax on both pairs (6.39x in-app on 11-13, times the legs' own multipliers)`, assumed: !tx.measured, what: 'the top two under stacks', keys: [k(u1.a.f, 'under', 'underdog'), k(u1.b.f, 'under', 'underdog'), k(u2.a.f, 'under', 'underdog'), k(u2.b.f, 'under', 'underdog')], shaky: !!(u1.risk || u2.risk), moved: movedOf([[u1.a.f, 'underdog', b1.la, 'under'], [u1.b.f, 'underdog', b1.lb, 'under'], [u2.a.f, 'underdog', b2.la, 'under'], [u2.b.f, 'underdog', b2.lb, 'under']]) });
   }
   if (!rows.length) return '';
   const pct = (h: number, n: number): string => `${Math.round((100 * h) / n)}%`;
@@ -3022,7 +3059,7 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
     const need = Math.round(100 / r.mult);
     const live = r.live && r.live[1] ? ` · live ${r.live[0]}/${r.live[1]}` : '';
     return `<div class="ssk-slip" title="${r.label} of ${r.what}: ${r.legs}. Pays about ${r.mult}x (${r.payNote}), so it needs to cash ${need}% of the time. On past cards it cashed ${h} of ${n} (${pct(h, n)}): ${ev >= 0 ? '+' : ''}${ev}% per entry at that rate. A small sample: treat it as a record, not a promise.${live ? ` Since the log started: ${r.live![0]} of ${r.live![1]}.` : ''}">`
-      + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}</span>`
+      + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}${r.shaky ? ' <b class="ssk-sshaky" title="Line Watch: two or more books are pulling lines in one of these fights. A scratch voids both legs of its stack.">⚠ SHAKY</b>' : ''}${r.moved ? ` <b class="ssk-smoved" title="Lines that moved since they opened: ${r.moved}. The record was built on the lines as posted.">↕ ${r.moved}</b>` : ''}</span>`
       + `<span class="ssk-spay"><b>${r.assumed ? '~' : ''}${r.mult}x</b> needs ${need}%</span>`
       + `<span class="ssk-srec">past ${h}/${n} · ${pct(h, n)}${live}</span>`
       + `<span class="ssk-sev ${ev >= 0 ? 'pos' : 'neg'}">${ev >= 0 ? '+' : ''}${ev}%</span>`
@@ -3032,6 +3069,10 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
   return `
     <div class="ssk-label ssk-label-slips" title="Each stack as the slip you would enter. Over stacks go on Pick6, which doesn't cut same-fight pairs; under stacks go on Underdog, which does (about 2.55x for a 2-pick). Each row shows what the app pays, the rate that needs, and how often that slip cashed on past cards with each app's own lines. Fewer than 30 cards each, so these are records to weigh, not a model.">▣ STACK SLIPS<span class="ssk-sub">each stack as a slip · pays · needs · past record (under 30 cards)</span></div>
     <div class="ssk-slips">${html}</div>`;
+}
+/** 792: the fights left out because Line Watch has their lines pulled. */
+function sskSkippedHtml(): string {
+  return _sskSkipped.length ? `<div class="ssk-skipped" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. They are left out of the stacks and the next fights moved up.">⚠ LEFT OUT, LINES PULLED: ${_sskSkipped.map(x => x.replace(/</g, '&lt;')).join(' · ')}</div>` : '';
 }
 
 // 546d — STACK LOG + SCORECARD. Each card's top 3 stacks are saved as shown
