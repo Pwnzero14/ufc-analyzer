@@ -18,6 +18,25 @@
 
 import { FACT_FIELDS, FACT_BOOL } from './fighter-facts.js';
 
+/** 781: what happened in the fight itself, for same-fight what-ifs ("if he lands 2+
+ *  takedowns and goes over on control, how does the opponent's SS do?"). Known only
+ *  after the fight, so the Rule Miner never uses them and a rule holding one reads as
+ *  a what-if, not a pre-fight rule. Filled from both fighters' UFCStats rows for it. */
+export const IN_FIELDS: Array<{ field: string; label: string; yes?: string; no?: string }> = [
+  { field: 'in:optd', label: 'the opponent’s takedowns in the fight' },
+  { field: 'in:opctrl', label: 'the opponent’s control in the fight (min)' },
+  { field: 'in:opss', label: 'the opponent’s sig strikes in the fight' },
+  { field: 'in:td', label: 'his takedowns in the fight' },
+  { field: 'in:ctrl', label: 'his control in the fight (min)' },
+  { field: 'in:ss', label: 'his sig strikes in the fight' },
+  { field: 'in:mins', label: 'how long the fight lasted (min)' },
+  { field: 'in:won', label: 'he won the fight', yes: 'he won the fight', no: 'he lost the fight' },
+  { field: 'in:fin', label: 'the fight ended early', yes: 'the fight ended early', no: 'the fight went the distance' },
+];
+export const isInField = (field: string): boolean => field.startsWith('in:');
+/** 781: a rule that conditions on the fight's own results. */
+export const isWhatIf = (r: RtRule): boolean => r.conds.some(c => isInField(c.field));
+
 export const RT_STATS = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl'] as const;
 export const RT_PROP_TYPES: Record<string, string[]> = {
   fp: ['Fantasy', 'Fantasy_PP'], ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'],
@@ -50,10 +69,12 @@ type Snap = { event?: unknown; capturedAt?: unknown; picks?: unknown };
 
 /** One observation per card, fighter and stat with a line and a settled result. */
 export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string) => string, norm: (n: string) => string,
-  facts?: (fighter: string, opp: string, card: string, date: string) => Record<string, number> | null): RtObs[] {
+  facts?: (fighter: string, opp: string, card: string, date: string) => Record<string, number> | null,
+  resolveOpp?: (fighter: string, card: string, date: string) => string | null): RtObs[] {
   const typeToStat = new Map<string, string>();
   for (const [st, ts] of Object.entries(RT_PROP_TYPES)) for (const t of ts) if (!typeToStat.has(t)) typeToStat.set(t, st);
   type P = { line: number; open: number | null; result: number | null; rank: number };
+  const oppScore = (s: string): number => (!s || /unknown/i.test(s) ? 0 : s.trim().includes(' ') ? 2 : 1);
   const cards = new Map<string, { event: string; date: string; f: Map<string, { name: string; opp: string; p: Map<string, P> }> }>();
   for (const r of (Array.isArray(archive) ? archive : []) as Row[]) {
     const stat = typeToStat.get(String(r?.propType || ''));
@@ -66,7 +87,8 @@ export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string
     if (!c) { c = { event: String(r.event || ''), date: String(r.date || '').slice(0, 10), f: new Map() }; cards.set(ck, c); }
     let f = c.f.get(fk);
     if (!f) { f = { name: String(r.fighter || ''), opp: String(r.opponent || ''), p: new Map() }; c.f.set(fk, f); }
-    if (!f.opp && r.opponent) f.opp = String(r.opponent);
+    // 781: keep the best opponent any row names (a full name over a surname over "Unknown Opponent").
+    if (r.opponent && oppScore(String(r.opponent)) > oppScore(f.opp)) f.opp = String(r.opponent);
     const bi = BOOK_PREF.indexOf(String(r.platform || '').toLowerCase());
     const rank = (bi < 0 ? 99 : bi) + (stat === 'fp' && String(r.propType) === 'Fantasy_PP' ? 50 : 0);
     const res = Number(r.result);
@@ -81,6 +103,26 @@ export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string
     if (!ck || !Array.isArray(s?.picks)) continue;
     const prev = snapBy.get(ck);
     if (!prev || String(s.capturedAt || '') > String(prev.capturedAt || '')) snapBy.set(ck, s);
+  }
+  // 781: Pick6 rows name the opponent by surname and some rows by "Unknown Opponent".
+  // Resolve them on the card (a unique surname, or the fighter who names this one as his
+  // opponent), else from his fight history, so the opponent's lines reach the rule.
+  const last = (n: string): string => norm(n).split(' ').pop() || '';
+  for (const [ck, c] of cards) {
+    for (const [fk, f] of c.f) {
+      if (oppScore(f.opp) === 2 && c.f.has(norm(f.opp))) continue;
+      let hit: string | null = null;
+      if (oppScore(f.opp) >= 1) {
+        const m = [...c.f.entries()].filter(([gk]) => gk !== fk && last(gk) === last(f.opp));
+        if (m.length === 1) hit = m[0][1].name;
+      }
+      if (!hit) {
+        const m = [...c.f.entries()].filter(([gk, g]) => gk !== fk && oppScore(g.opp) >= 1 && (norm(g.opp) === fk || (oppScore(g.opp) === 1 && last(g.opp) === last(f.name))));
+        if (m.length === 1) hit = m[0][1].name;
+      }
+      if (!hit && resolveOpp) hit = resolveOpp(f.name, ck, c.date);
+      if (hit) f.opp = hit;
+    }
   }
   const out: RtObs[] = [];
   for (const [ck, c] of cards) {
@@ -120,7 +162,7 @@ export function rtFieldValue(o: RtObs, field: string): number | null {
   if (field === 'ftline') return o.ft;
   if (field.startsWith('own:')) return o.own[field.slice(4)] ?? null;
   if (field.startsWith('opp:')) return o.oppLines[field.slice(4)] ?? null;
-  if (field.startsWith('me:') || field.startsWith('op:') || field.startsWith('mx:')) return o.fx?.[field] ?? null;
+  if (field.startsWith('me:') || field.startsWith('op:') || field.startsWith('mx:') || isInField(field)) return o.fx?.[field] ?? null;
   return null;
 }
 
@@ -205,18 +247,21 @@ export const RT_FIELDS: Array<[string, string]> = [
   ...(['fp', 'ss', 'ss_r1', 'td', 'ctrl'] as const).map((s): [string, string] => [`opp:${s}`, `opponent’s ${RT_LABEL[s]} line`]),
   // 659: the fighter fields.
   ...FACT_FIELDS.map((f): [string, string] => [f.field, f.label]),
+  // 781: what happened in the fight (what-ifs).
+  ...IN_FIELDS.map((f): [string, string] => [f.field, f.label]),
 ];
 /** 659: yes/no fields: "≥ 1" is yes, "≤ 0" is no. */
-export const RT_BOOL = FACT_BOOL;
+export const RT_BOOL = new Set([...FACT_BOOL, ...IN_FIELDS.filter(f => f.yes).map(f => f.field)]);
 /** 659: which group a field is listed under in the tester. */
-export function rtFieldGroup(field: string): 'lines' | 'him' | 'opp' | 'matchup' {
+export function rtFieldGroup(field: string): 'lines' | 'him' | 'opp' | 'matchup' | 'fight' {
+  if (isInField(field)) return 'fight';
   return FACT_FIELDS.find(f => f.field === field)?.group || 'lines';
 }
 
 /** The rule in words, for the result line and the brain. */
 /** One condition in words (659: a yes/no field reads as its yes or no wording). */
 export function condText(c: RtCond): string {
-  const b = FACT_BOOL.has(c.field) ? FACT_FIELDS.find(x => x.field === c.field) : undefined;
+  const b = RT_BOOL.has(c.field) ? [...FACT_FIELDS, ...IN_FIELDS].find(x => x.field === c.field) : undefined;
   if (b) return c.op === '>=' ? b.yes! : b.no!;
   // 780: words, not symbols: "this prop's line 33.5 or under" (the number itself counts).
   return `${RT_FIELDS.find(([k]) => k === c.field)?.[1] || c.field} ${c.value} or ${c.op === '>=' ? 'over' : 'under'}`;
@@ -227,5 +272,6 @@ export function ruleText(r: RtRule): string {
   if (r.model === 'against') parts.push('the model leans the other way');
   if (r.model === 'none') parts.push('the model has no lean');
   if (r.minConf != null) parts.push(`model confidence ${r.minConf} or over`);
-  return `${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}${parts.length ? ` when ${parts.join(' and ')}` : ''}`;
+  const text = `${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}${parts.length ? ` when ${parts.join(' and ')}` : ''}`;
+  return isWhatIf(r) ? `What if: ${text} (uses what happened in the fight)` : text;
 }
