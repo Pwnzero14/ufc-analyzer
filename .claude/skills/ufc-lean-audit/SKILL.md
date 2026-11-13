@@ -30,6 +30,11 @@ platform-specific reality, not theory.
   and an over the user won't play.)
 - PrizePicks and Betr offer SS both sides to all fighters — SS picks are safe
   on side availability.
+- **CTRL (control time): Pick6 posts it More-only; PrizePicks takes both sides**
+  (Abdi, 2026-11-13). A CTRL under is only placeable on PrizePicks, whose CTRL
+  lines usually drop later in fight week than Pick6's. `statUnderBookOffered`
+  still returns true for every CTRL book, so an audit should flag any CTRL under
+  shown at Pick6. The `matchup-ctrl-under` Challenger (778) reads PrizePicks only.
 - A rocket/boost icon on Betr/UD FP lines means OVER-only at +money. The
   line itself is still entered normally; skip logic handles it.
 - Underdog's API returns symmetric multipliers even when the app UI is
