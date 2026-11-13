@@ -52,6 +52,9 @@ captures/
 # extension and by Claude (personal, regenerated each card)
 breakdowns/
 
+# 777: local clone of the PRIVATE snapshot repo (his ledgers; never in this public repo)
+snapshots/
+
 # Third-party fighter reports dropped into the project folder (never in the public repo)
 FIghtingStats/
 fightingstats/

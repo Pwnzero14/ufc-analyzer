@@ -8,6 +8,10 @@ Every Claude working on this repo shares one memory: the private repo `Pwnzero14
 - When you learn something lasting (a lesson after a card, a rule backed by numbers, a fighter read), write it into the brain following its `CLAUDE.md`, then commit and push right away so the other account sees it.
 - This repo is public. Never copy brain notes, betting results, keys or ledgers into it.
 
+## Fresh data
+
+The laptop's auto-update copies the newest phone-site snapshot into the private repo `Pwnzero14/ufc-snapshots` every 3 hours and after each update (`scripts/snapshot-drop.mjs`). In a cloud session that needs his current board, ledgers or leans: attach it (read), clone it, `gunzip -c snapshot.json.gz > backup.json` (the same file as ⋯ More > Backup), and check `exportedAt` in `meta.json` for its age. Keep the backup in the session scratchpad: it holds his ledgers, so it never goes into this repo, the brain, a PR or a published page.
+
 ## Model changes
 
 A pass that bumps `MODEL_VERSION` (pick logic) runs the model gate first and pastes its block into the PR: build the old and new leans for the last settled cards (two versions' saved snapshots, or leans files for a candidate), then `npm run build` and `npm run gate -- --md` (or `--old-file`/`--new-file`). FAIL means don't ship. THIN means too few legs changed sides to judge, so say so in the PR.
