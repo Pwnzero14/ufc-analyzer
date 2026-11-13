@@ -21753,6 +21753,63 @@ function ledgerSpark(points: Array<{ label: string; at: number; num: number; den
 // GLOW-UP 375 L8 — the alphabet an attribute selector can carry safely. Row
 // attributes and the rewritten rule both go through this, so they cannot
 // disagree (same reason ledgerSearchKey is shared).
+// ── PASS 776 · HEDGE DESK ─────────────────────────────────────────────────────
+// A slip down to its last open leg, with every other leg landed, can be hedged:
+// bet h on the other side of that leg at decimal price d. If the leg hits the
+// slip returns P and the hedge loses h; if it misses the hedge returns h*d. Both
+// equal at h = P / d, which locks P - S - P/d whichever way it goes (S is the
+// slip's stake, already spent). It locks a profit only when d > P / (P - S).
+// The price is typed per slip and kept in this browser only (a convenience, not
+// a record); a winner leg on the live card is filled from DraftKings' moneyline
+// for the opponent. Nothing is placed or stored as a bet.
+const HEDGE_PRICE_KEY = 'hedge_price_v1';
+function hedgePrices(): Record<string, number> {
+  try { const raw = localStorage.getItem(HEDGE_PRICE_KEY); const o = raw ? JSON.parse(raw) : {}; return o && typeof o === 'object' ? o : {}; } catch { return {}; }
+}
+function setHedgePrice(key: string, american: number | null): void {
+  try {
+    const o = hedgePrices();
+    if (american == null) delete o[key]; else o[key] = american;
+    localStorage.setItem(HEDGE_PRICE_KEY, JSON.stringify(o));
+  } catch { /* the readout still works for this view */ }
+}
+function americanToDecimal(a: number): number | null {
+  if (!Number.isFinite(a) || Math.abs(a) < 100) return null;
+  return a > 0 ? 1 + a / 100 : 1 + 100 / -a;
+}
+function decimalToAmerican(d: number): string {
+  if (!Number.isFinite(d) || d <= 1) return '—';
+  return d >= 2 ? `+${Math.round((d - 1) * 100)}` : `${Math.round(-100 / (d - 1))}`;
+}
+function hedgeReadout(payout: number, stake: number, american: number | null): string {
+  const breakEven = payout > stake ? payout / (payout - stake) : null;
+  const atLeast = breakEven != null ? `It locks a profit at <b>${decimalToAmerican(breakEven)}</b> or longer.` : '';
+  const d = american != null ? americanToDecimal(american) : null;
+  if (d == null) return `<span class="hd-wait">Type the other side's price (American, like +150 or -120). ${atLeast}</span>`;
+  const h = payout / d;
+  const lock = payout - stake - h;
+  const ride = payout - stake;
+  const money = (x: number): string => `${x >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(x))}`;
+  return `<span class="hd-bet"><i>BET</i><b>$${fmtMoney(h)}</b><u>on the other side</u></span>`
+    + `<span class="hd-lock ${lock >= 0 ? 'pos' : 'neg'}"><i>${lock >= 0 ? 'LOCKS' : 'CUTS TO'}</i><b>${money(lock)}</b><u>either way</u></span>`
+    + `<span class="hd-ride"><i>RIDE IT</i><b>${money(ride)}</b><u>or ${money(-stake)} if it misses</u></span>`
+    + (lock < 0 ? `<span class="hd-note">That price is too short to lock a profit. ${atLeast}</span>` : '');
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', (ev) => {
+    const inp = ev.target as HTMLInputElement | null;
+    if (!inp || !inp.matches || !inp.matches('.plp-hedge input')) return;
+    const box = inp.closest<HTMLElement>('.plp-hedge');
+    if (!box) return;
+    const raw = inp.value.replace(/[^0-9+\-]/g, '');
+    const a = /^[+-]?\d{3,5}$/.test(raw) ? Number(raw) : null;
+    const key = box.dataset['hedgeKey'] || '';
+    if (key) setHedgePrice(key, a != null && Math.abs(a) >= 100 ? a : null);
+    const out = box.querySelector<HTMLElement>('.hd-out');
+    if (out) out.innerHTML = hedgeReadout(Number(box.dataset['payout']), Number(box.dataset['stake']), a != null && Math.abs(a) >= 100 ? a : null);
+  });
+}
+
 function ledgerFacetKey(s: string): string {
   return String(s || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
 }
@@ -27740,6 +27797,72 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       }
       const timings = [...timingMap.values()].sort((a, b) => a.order - b.order);
       if (!books.length && !stats.length) return { html: '' };
+      // ── PASS 776 · EDGE FINDER: two facets at once ─────────────────────────
+      // The rows above split the ledger one way at a time, which hides where the
+      // edge sits: "unders" and "DraftKings" can both be ordinary while
+      // DraftKings unders are not. Crosses book x side, stat x side, book x stat
+      // x side and timing x side, with the same 1.5 SE bar against the overall
+      // rate and a higher floor (15 legs), since a cross is a thinner slice. A
+      // cross that holds exactly the same legs as a shorter one is dropped.
+      // Each cell filters the ledger to its legs, like the cells above.
+      const edgeHtml = ((): string => {
+        const FLOOR = 15;
+        type Part = 'book' | 'stat' | 'side' | 'timing';
+        const defs: Part[][] = [['book', 'side'], ['stat', 'side'], ['book', 'stat', 'side'], ['timing', 'side']];
+        const settledLegs = flat.filter(l => l.outcome !== 'pending');
+        const partOf = (l: LedgerLeg, pt: Part): { k: string; label: string } | null => {
+          if (pt === 'book') { const k = ledgerFacetKey(String(l.rec.book || '')); return k ? { k, label: String(l.rec.bookLabel || l.rec.book || '').toUpperCase() } : null; }
+          if (pt === 'stat') { const k = ledgerFacetKey(String(l.rec.source || '')); return k ? { k, label: String(l.rec.statLabel || l.rec.source || '').toUpperCase() } : null; }
+          if (pt === 'side') { const k = ledgerFacetKey(String(l.rec.dir || '')); return k ? { k, label: String(l.rec.dir || '').toUpperCase() } : null; }
+          const evKey = legEvent.get(l); const c = evKey ? timingCohort(evKey, Number(l.rec.placedAt) || 0) : null;
+          return c ? { k: c.key, label: c.label.toUpperCase() } : null;
+        };
+        type Cross = { v: string; label: string; parts: number; legs: number[]; hits: number; staked: number; pl: number; plN: number };
+        const m = new Map<string, Cross>();
+        settledLegs.forEach((l, i) => {
+          for (const def of defs) {
+            const ps = def.map(pt => partOf(l, pt));
+            if (ps.some(x => !x)) continue;
+            const v = def.map((pt, j) => `${pt}-${ps[j]!.k}`).join('.');
+            let c = m.get(v);
+            if (!c) { c = { v, label: ps.map(x => x!.label).join(' · '), parts: def.length, legs: [], hits: 0, staked: 0, pl: 0, plN: 0 }; m.set(v, c); }
+            c.legs.push(i);
+            if (l.outcome === 'hit') c.hits++;
+            const wm = wagerMoney(l.rec, { settled: true, lost: l.outcome === 'miss' });
+            if (wm.stake != null && wm.pl != null) { c.staked += wm.stake; c.pl += wm.pl; c.plN++; }
+          }
+        });
+        const seen = new Map<string, number>();
+        const rows: Array<Cross & { rate: number; z: number }> = [];
+        for (const c of [...m.values()].sort((a, b) => a.parts - b.parts)) {
+          if (c.legs.length < FLOOR) continue;
+          const sig = c.legs.join(',');
+          if (seen.has(sig)) continue;
+          seen.set(sig, c.parts);
+          const rate = c.hits / c.legs.length;
+          const se = Math.sqrt((overall * (1 - overall)) / c.legs.length);
+          rows.push({ ...c, rate, z: se > 0 ? (rate - overall) / se : 0 });
+        }
+        if (!rows.length) return '';
+        const best = rows.filter(r => r.z >= 1.5).sort((a, b) => b.z - a.z).slice(0, 4);
+        const worst = rows.filter(r => r.z <= -1.5).sort((a, b) => a.z - b.z).slice(0, 3);
+        const watch = worst.length ? [] : rows.filter(r => r.z < 0).sort((a, b) => a.z - b.z).slice(0, 2);
+        const ovPct = Math.round(overall * 100);
+        const ecell = (r: Cross & { rate: number; z: number }, cls: string): string => {
+          const pct = Math.round(r.rate * 100);
+          const money = r.plN ? `<u class="ef-m ${r.pl >= 0 ? 'pos' : 'neg'}" title="${r.plN} straight bet${r.plN === 1 ? '' : 's'} with a stake in this cell: $${fmtMoney(r.staked)} risked.">${r.pl >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(r.pl))}</u>` : '';
+          const why = cls === 'good' ? `above your overall ${ovPct}% by ${r.z.toFixed(1)} standard errors`
+            : cls === 'bad' ? `below your overall ${ovPct}% by ${Math.abs(r.z).toFixed(1)} standard errors`
+            : `${Math.abs(r.z).toFixed(1)} SE under your overall ${ovPct}%: the weakest pair, but inside the noise, so not proven worse`;
+          return `<span class="plg-bd-cell ef-cell ${cls}" role="button" tabindex="0" data-facet="x" data-facet-v="${r.v}" title="${tpEsc(`${r.label}: ${r.hits} of ${r.legs.length} settled legs hit (${pct}%), ${why}. Click to show only these legs; click again to clear.`)}">${tpEsc(r.label)} <b>${r.hits}/${r.legs.length}</b> <i>${pct}%</i>${money}</span>`;
+        };
+        const cells = best.map(r => ecell(r, 'good')).join('') + worst.map(r => ecell(r, 'bad')).join('') + watch.map(r => ecell(r, 'flat ef-watch')).join('');
+        if (!cells) return '';
+        const note = !best.length && !worst.length
+          ? `<span class="plg-bd-note">No pair is 1.5 SE from your ${ovPct}% yet.</span>`
+          : !worst.length ? `<span class="plg-bd-note ef-note">No pair is proven worse than your ${ovPct}% yet; dim cells are the weakest so far.</span>` : '';
+        return `<div class="plg-breakdown plg-edge"><span class="plg-sel-label" title="Two filters at once (book and side, stat and side, book and stat and side, timing and side), each cell with at least ${FLOOR} settled legs. Green or red only once a pair is 1.5 standard errors from your overall ${ovPct}%, the bar the rows above use. Click a cell to show only its legs.">EDGE FINDER</span>${cells}${note}</div>`;
+      })();
       const bookCells = books.map(([k, e]) => withClv(cell(e, bookTone2(k)), e)).join('');
       const statCells = stats.map(([k, e]) => withClv(cell(e, `st-${k}`), e)).join('');
       const sideCells = sides.map(([k, e]) => withClv(cell(e, `sd-${k}`), e)).join('');
@@ -27757,7 +27880,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         row('BY BOOK', bookCells, hint('the book you placed them on'))
         + row('BY STAT', statCells, hint('prop type'), verdict)
         + row('BY SIDE', sideCells, hint('the side you took — OVER or UNDER'))
-        + row('BY TIMING', timingCells, 'Your settled legs split by how many days before the card you placed them (placement time against the card date from the archive; a fight-day afternoon counts as DAY OF). Each cell also carries the cohort\u2019s CLV record: legs whose entry beat the close. Colour only once a cell is 1.5 standard errors from your overall rate; dim under the 10-leg sample floor.') };
+        + row('BY TIMING', timingCells, 'Your settled legs split by how many days before the card you placed them (placement time against the card date from the archive; a fight-day afternoon counts as DAY OF). Each cell also carries the cohort\u2019s CLV record: legs whose entry beat the close. Colour only once a cell is 1.5 standard errors from your overall rate; dim under the 10-leg sample floor.')
+        + edgeHtml };
     })();
     if (!events.length) {
       return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent, perEvent: [], hedges: 0, digest: null, digests: [] };
@@ -28636,7 +28760,26 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const sgpChip = p.sgp?.length
           ? `<span class="plp-sgp" title="${p.sgp.length > 1 ? `Same Game Parlay+: ${p.sgp.length} same game parlays in one slip` : 'Same game parlay'}. ${p.sgp.map(g => `${abEsc(g.label)} ${g.odds != null ? `${g.odds > 0 ? '+' : ''}${g.odds}` : '(no price)'}`).join(' · ')}${sgpDec != null ? `. Together about ${sgpDec >= 2 ? '+' + Math.round((sgpDec - 1) * 100) : Math.round(-100 / (sgpDec - 1))}, before any boost.` : '.'}">${p.sgp.length > 1 ? `SGP+ · ${p.sgp.length}` : 'SGP'}</span>`
           : '';
-        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
+        // 776: the hedge desk, on a slip whose only open leg is its last one.
+        const hedgeHtml = ((): string => {
+          if (isVoid || anyMiss || remaining.length !== 1 || hitN < 1 || pStake == null || pPayout == null || !(pPayout > pStake)) return '';
+          const last = remaining[0]!.l;
+          const key = `${e.evKey}|${p.id}`;
+          const saved = hedgePrices()[key];
+          const isWin = String(last.stat) === 'ml' && last.dir === 'OVER';
+          const auto = (evIsLive && isWin && last.opponent) ? resolveMoneylineFromMap(String(last.opponent)) : null;
+          const price = Number.isFinite(saved) ? saved : (auto != null && Math.abs(auto) >= 100 ? auto : null);
+          const otherSide = isWin ? `${prettyName(String(last.opponent || 'the opponent'))} to win` : 'the other side of this leg';
+          const legTxt = `${prettyName(String(last.fighter || ''))} ${outcomeKind(String(last.stat)) ? (last.statLabel || `${last.stat}${last.pick ? ` ${last.pick}` : ''}`) : `${last.dir} ${last.line ?? ''} ${last.statLabel || last.stat}`}`;
+          const autoNote = auto != null && !Number.isFinite(saved) ? `<em class="hd-auto" title="Filled from DraftKings' moneyline for ${esc(prettyName(String(last.opponent || '')))}. Type over it if your book has a better price.">DK</em>` : '';
+          return `<div class="plp-hedge" data-hedge-key="${esc(key)}" data-payout="${pPayout}" data-stake="${pStake}" title="${esc(`Every other leg of this slip has landed. Betting the stake shown on ${otherSide} makes the result the same whichever way the last leg goes: the slip returns $${fmtMoney(pPayout)} on a $${fmtMoney(pStake)} stake, so the hedge is that return divided by the hedge's decimal price. Nothing is placed for you; the price you type is kept in this browser only.`)}">`
+            + `<span class="hd-k">HEDGE DESK</span>`
+            + `<span class="hd-leg"><i>LAST LEG</i><b>${esc(legTxt)}</b><u>other side: ${esc(otherSide)}</u></span>`
+            + `<label class="hd-in"><i>OTHER SIDE PRICE${autoNote}</i><input type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="+150" value="${price != null ? (price > 0 ? `+${price}` : String(price)) : ''}" aria-label="American price for ${esc(otherSide)}"></label>`
+            + `<span class="hd-out">${hedgeReadout(pPayout, pStake, price)}</span>`
+            + `</div>`;
+        })();
+        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -33243,7 +33386,12 @@ Save anyway?`)) return;
         if (!on) { facetStyle.textContent = ''; delete lgr.dataset.facet; return; }
         lgr.dataset.facet = `${facet}:${v}`;
         const S = `.lgr[data-lgr="placed"][data-facet]`;
-        const A = `[data-${facet}="${v}"]`;
+        // 776: an Edge Finder cell names two or three facets, "book-dk.side-under".
+        // Each part is checked against the facet names and the ledgerFacetKey
+        // alphabet, so nothing typed into a store can reach the selector.
+        const A = facet === 'x'
+          ? v.split('.').map(part => { const m = /^(book|stat|side|timing)-([a-z0-9_]+)$/.exec(part); return m ? `[data-${m[1]}="${m[2]}"]` : ''; }).join('') || '[data-none]'
+          : `[data-${facet}="${v}"]`;
         facetStyle.textContent = [
           `${S} .plg-leg:not(.plg-colhead):not(${A}){display:none}`,
           `${S} .plg-event:not(:has(.plg-leg${A})){display:none}`,
@@ -54788,7 +54936,9 @@ if (savedPrefs?.theme) {
       // Child by child, so "6/16" and "38%" in neighbouring tags are not read as one number.
       const txt = Array.from(c.childNodes).map(n => n.textContent || '').join(' ');
       const pct = /(?:^|[^\d])(\d{1,3})%/.exec(txt);
-      const rec = /(\d+)\s*[\/\u2013-]\s*(\d+)/.exec(txt);
+      // 776: the record from the cell's <b> first, so a label like "2-3D" is not read as one.
+      const bTxt = c.querySelector('b')?.textContent || '';
+      const rec = /(\d+)\s*[\/\u2013-]\s*(\d+)/.exec(bTxt) || /(\d+)\s*[\/\u2013-]\s*(\d+)/.exec(txt);
       if (!pct || !rec) { c.dataset['rc'] = ''; return; }
       const p = Math.max(0, Math.min(100, Number(pct[1])));
       // "11/16" is hits of total; "56–6" (the miner) is wins and losses.
