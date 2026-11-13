@@ -26018,14 +26018,17 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
   // in both halves (11-8, 20-7). When it sat 0.3+ minutes below the line the under hit
   // 40 of 52 (77%) against 61% for any CTRL under. Against the live CTRL lean on 7 cards
   // it would have moved only 3 sides (3-0), too few to call, so it is tracked first and
-  // never promoted from here.
+  // never promoted from here. Pick6 posts CTRL as More only, so it calls only on a
+  // PrizePicks CTRL line, the book that takes the under (Abdi, 11-13).
   { id: 'matchup-ctrl-under', tag: 'CTRL', title: 'Matchup control below the line → CTRL under',
-    what: 'His control seconds per minute, scaled by how much control this opponent has given up per minute (shrunk toward the league average of 12), over the posted fight-time line, comes out 0.3+ minutes below his CTRL line (3+ timed UFC fights each): called under on CTRL',
-    built: 77, builtNote: 'on 155 Pick6 CTRL lines (Apr–Oct 2026) these unders hit 40 of 52 (77%) against 61% for any CTRL under; where matchup control and his own pace disagreed, matchup control was right 31-15, in both halves (11-8, 20-7)',
+    what: 'His control seconds per minute, scaled by how much control this opponent has given up per minute (shrunk toward the league average of 12), over the posted fight-time line, comes out 0.3+ minutes below his PrizePicks CTRL line (3+ timed UFC fights each): called under on CTRL. Pick6 control lines are over only, so it waits for PrizePicks',
+    built: 77, builtNote: 'on 155 Pick6 CTRL lines (Apr–Oct 2026) these unders hit 40 of 52 (77%) against 61% for any CTRL under; where matchup control and his own pace disagreed, matchup control was right 31-15, in both halves (11-8, 20-7). Measured on Pick6 lines; its own record is on PrizePicks lines, where the under can be placed',
     trackOnly: true,
     calls: (f, opp) => {
-      const leg = shadowLeanLeg(f, 'ctrl');
-      if (!leg || !opp) return [];
+      // Only PrizePicks takes a CTRL under (Pick6 is More only).
+      const pp = getSourceLineEntries(f, 'ctrl').find(e => e.platform === 'prizepicks' && Number.isFinite(e.value));
+      if (!pp || !opp) return [];
+      const leg = { line: pp.value, book: 'prizepicks' };
       const timed = (db: AnalyzerFighter['db'] | null | undefined) => (db?.history || []).filter(x => Number(x.timeSecs) > 0);
       const own = timed(f.db), theirs = timed(opp.db);
       if (own.length < 3 || theirs.length < 3) return [];
