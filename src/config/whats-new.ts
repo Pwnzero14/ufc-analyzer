@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '771', date: '2026-11-12', title: 'Add Bet takes Winning Round of Either Fighter, and Round and Method',
+    text: 'Add Bet has two new fight bets, the ones Fanatics lists as "Winning Round of Either Fighter" and "Winning Round and Method" (either fighter). FIGHT ROUND: pick R1 to R5, and the leg wins when the fight ends inside the distance in that round, whoever wins it. FIGHT RND + METHOD: pick a round and a method, like R1 KO/TKO/DQ or R2 SUB, and the leg wins when the fight ends that way in that round, whoever wins it. Choose either one on a leg and the fighter box turns into a list of the fights on the card. Both grade themselves after the card from the settled method and round; a decision is a loss. They work in slips and same game parlays, show in My Bets and on the fight night tracker, and count toward Exposure as bets on a short fight.',
+    where: 'More › ＋ Add bet › leg › FIGHT ROUND / FIGHT RND + METHOD',
+  },
+  {
     id: '770', date: '2026-11-12', title: 'Sharper 🎲 engine, Scenario Dial and fantasy chances',
     text: 'Three changes, each tested on past cards with the real closing odds, one card held out at a time. The 🎲 Probability Engine\'s FP rows now take the 🧮 fantasy line predictor\'s chance at each book. On 586 past FP lines that chance read better than the engine\'s own (Brier .2398 to .2333, side 59.9% to 61.6%). The engine\'s R1 SS and TD rows now follow the result: his pace in the fights he wins and the fights he loses, mixed by his win chance. R1 SS beat the base rate by 3.4% instead of 2.3% (both halves of the season), TD by 4.0% instead of 3.9%. SS stays as it was, because nothing beat it. In the 🎬 Scenario Dial, each fighter\'s wins-by-decision script now takes the predictor\'s FP chance for a decision win (on 81 past lines it read better in both halves of the season). The Engine Backtest prices FP lines the same way. The leans are unchanged. A board change was also tested: the FP side following the predictor when it gives a side 58% or more. It did not ship, because the v85 check already makes 7 of its 9 flips and the rest split 3-3.',
     where: 'Open a fight › 🎲 PROBABILITY ENGINE · 🎬 SCENARIO DIAL · Archive › Engine Backtest',

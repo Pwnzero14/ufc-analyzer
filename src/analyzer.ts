@@ -32,7 +32,7 @@ import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase, sameFighter as fnSameFighter } from './services/fight-night.js';
-import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, winRoundsPick, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal, type SgpGame } from './services/outcome-bets.js';
+import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, winRoundsPick, fightRoundMethodPick, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal, type SgpGame } from './services/outcome-bets.js';
 import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase, FnOutcome } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
@@ -9313,6 +9313,8 @@ function sdBetLeg(l: { stat: string; dir: 'OVER' | 'UNDER'; line: number | null;
     case 'sub': return res({ kind: 'sub' });
     case 'g60': return res({ kind: 'g60' });
     case 'fg60': return res({ kind: 'fg60' });
+    case 'frnd': { const r = Number(l.pick); return r >= 1 ? res({ kind: 'fend', rounds: [r] }) : null; }
+    case 'frndm': { const f = fightRoundMethodPick(l.pick); return f ? res({ kind: 'fend', rounds: [f.round], how: f.how }) : null; }
     case 'gtd': return res({ kind: 'gtd' });
     case 'ss_most': return res({ kind: 'most_ss' });
     case 'td_most': return res({ kind: 'most_td' });
@@ -51006,7 +51008,7 @@ function fnRootHtml(b: FnBout): string {
     if (mostProp(l.stat)) winners.add(`${sur(l.fighter)} (most ${mostProp(l.stat)!.base.toUpperCase()})`);
     const toDec = (yes && (l.stat === 'gtd' || l.stat === 'fudec' || l.stat === 'fsdec' || l.stat === 'udec' || l.stat === 'sdec' || (l.stat === 'rnd' && l.pick === 'D')))
       || (!yes && (l.stat === 'itd' || l.stat === 'g60')) || (l.stat === 'ft' && yes);
-    const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'fg60' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D') || (l.stat === 'wrnd' && /^u/i.test(String(l.pick || '')))))
+    const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'fg60' || l.stat === 'frnd' || l.stat === 'frndm' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D') || (l.stat === 'wrnd' && /^u/i.test(String(l.pick || '')))))
       || (!yes && l.stat === 'gtd') || (l.stat === 'ft' && !yes);
     if (toDec) long.push(what);
     if (finish) short.push(what);
@@ -51941,7 +51943,7 @@ async function saveAddBet(): Promise<void> {
     }
     if (kind) {
       const pick = l.pick.trim();
-      if (kind.picks && !pick) { _ab.msg = kind.pickHint ? `Leg ${i + 1} needs its ${kind.pickHint}, like Under 0.5.` : `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`; paintAddBet(); return; }
+      if (kind.picks && !pick) { _ab.msg = kind.pickHint ? `Leg ${i + 1} needs its ${kind.pickHint}${kind.key === 'wrnd' ? ', like Under 0.5' : ', like R1 KO/TKO/DQ'}.` : `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`; paintAddBet(); return; }
       if (kind.hand && !kind.picks && !pick) { _ab.msg = `Leg ${i + 1} needs the bet, as the book words it.`; paintAddBet(); return; }
       const spread = kind.spread ? Number(l.line.trim()) : NaN;
       if (kind.spread && !Number.isFinite(spread)) { _ab.msg = `Leg ${i + 1} needs the spread, like -1.5.`; paintAddBet(); return; }
