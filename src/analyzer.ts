@@ -26111,17 +26111,27 @@ function betCheckSection(result: Record<string, unknown>, resolve: BcResolve, ev
   const n = (lv: BcLevel): number => rows.filter(r => r.level === lv).length;
   const q = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const LV: Record<BcLevel, string> = { red: 'LOOK AGAIN', amber: 'ONE AGAINST', green: 'BACKED', grey: 'NO READS' };
+  // GLOW-UP 772: rows sit under a divider per level, each with a ✓/✗ pip tally;
+  // the head is a readout with one lit cell per leg. Display only.
+  const LVWHY: Record<BcLevel, string> = { red: 'two or more sources now point the other way', amber: 'one source against, or a weight or news warning', green: 'backed, nothing against', grey: 'nothing reads this leg yet' };
+  const pips = (k: number): string => Array.from({ length: Math.max(4, k) }, (_, i) => `<s${i < k ? ' class="on"' : ''}></s>`).join('');
+  let lastLv: BcLevel | null = null;
   const body = rows.map(({ leg, signals, level }) => {
     const c = bcCounts(signals);
     const held = [leg.straight ? 'straight' : '', leg.slips ? `${leg.slips} slip${leg.slips === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ');
-    const chips = signals.map(sg => `<span class="bc-s bc-${sg.tone}" title="${q(sg.tip)}">${sg.label}</span>`).join('');
-    return `<div class="bc-row bc-${level}">
-      <div class="bc-leg"><span class="bc-lv">${LV[level]}</span><b>${q(prettyName(leg.name))}</b> <span class="bc-bet">${q(leg.statLabel)} ${leg.dir === 'over' ? '▲' : '▼'}${leg.line != null ? ` ${leg.line}` : ''}</span><small>${q(leg.bookLabel || '—')} · ${q(held)}</small><em>${c.for}✓ ${c.against}✗</em></div>
+    const chips = signals.map(sg => `<span class="bc-s bc-${sg.tone}" data-src="${sg.src}" title="${q(sg.tip)}">${sg.label}</span>`).join('');
+    const grp = level !== lastLv ? `<div class="bc-grp bc-${level}"><span class="bc-gl">${LV[level]}</span><b>${n(level)}</b><small>${LVWHY[level]}</small></div>` : '';
+    lastLv = level;
+    return `${grp}<div class="bc-row bc-${level}">
+      <div class="bc-leg"><span class="bc-lv">${LV[level]}</span><span class="bc-id"><b>${q(prettyName(leg.name))}</b> <span class="bc-bet bc-${leg.dir}">${q(leg.statLabel)} <i>${leg.dir === 'over' ? '▲' : '▼'}</i>${leg.line != null ? ` <u>${leg.line}</u>` : ''}</span></span><small>${q(leg.bookLabel || '—')} · ${q(held)}</small></div>
       <div class="bc-sigs">${chips || '<span class="bc-s bc-info">no reads on this leg</span>'}</div>
+      <div class="bc-tally" title="${c.for} source${c.for === 1 ? '' : 's'} back this leg, ${c.against} against"><span class="bc-tf"><i>✓</i><b>${c.for}</b>${pips(c.for)}</span><span class="bc-ta"><i>✗</i><b>${c.against}</b>${pips(c.against)}</span></div>
     </div>`;
   }).join('');
   const red = n('red'), amber = n('amber');
-  const head = `<div class="bc-head"><b>${rows.length}</b> open leg${rows.length === 1 ? '' : 's'} on ${q(cardWeekKey(upcomingEventName || '') === wk ? upcomingEventName : evKey.replace(/\b\w/g, ch => ch.toUpperCase()).replace(/\bUfc\b/g, 'UFC').replace(/\bVs\b/g, 'vs'))} · <span class="bc-k bc-red">${red} to look at again</span> <span class="bc-k bc-amber">${amber} with one against or a warning</span> <span class="bc-k bc-green">${n('green')} backed</span>${n('grey') ? ` <span class="bc-k">${n('grey')} with no reads</span>` : ''}</div>`;
+  const evName = cardWeekKey(upcomingEventName || '') === wk ? upcomingEventName : evKey.replace(/\b\w/g, ch => ch.toUpperCase()).replace(/\bUfc\b/g, 'UFC').replace(/\bVs\b/g, 'vs');
+  const strip = rows.map(r => `<i class="bc-${r.level}"></i>`).join('');
+  const head = `<div class="bc-head"><div class="bc-hn"><b>${rows.length}</b><span>open leg${rows.length === 1 ? '' : 's'}</span></div><div class="bc-hmain"><div class="bc-hev">on ${q(evName)}</div><div class="bc-strip" aria-hidden="true">${strip}</div><div class="bc-keys"><span class="bc-k bc-red"><b>${red}</b> to look at again</span> <span class="bc-k bc-amber"><b>${amber}</b> with one against or a warning</span> <span class="bc-k bc-green"><b>${n('green')}</b> backed</span>${n('grey') ? ` <span class="bc-k bc-grey"><b>${n('grey')}</b> with no reads</span>` : ''}</div></div></div>`;
   const foot = '<p class="bc-note">Red: two or more sources now point the other way. MODEL is the raw read on that stat, beside what it was when you placed the leg (or the Best Picks board that day for bets placed before this check existed). Breakdowns count against only when two or more analysts agree. A line counts once it has moved a full step (half a takedown, a minute of fight time, 1.5 strikes or 5%). Display only: nothing here changes a bet or a lean.</p>';
   return { html: `<div class="bc-wrap">${head}${body}${foot}</div>`, summary: `${red ? `<span style="color:var(--red)">${red} red</span> · ` : ''}${amber} amber · ${rows.length} legs` };
 }
