@@ -2720,14 +2720,73 @@ function sskSkip(a: AnalyzerFighter, b: AnalyzerFighter): void {
   const alt = `${surnameOf(b.name)} vs ${surnameOf(a.name)}`;
   if (!_sskSkipped.includes(label) && !_sskSkipped.includes(alt)) _sskSkipped.push(label);
 }
+// ── PASS 794 · MOVE CHIPS THAT KNOW WHAT MOVES DID ──────────────────────────
+// 792 colored a move by the raw number (a dropped SS line read "harder" for an
+// under). The archive says the side the line moved toward kept winning: on the
+// 11-13 backup (prop_archive_v1 with an opening and closing line per book), SS
+// unders at a dropped line hit 66% (big drops 70%) against 59% for unmoved lines,
+// and SS overs at a raised line 47% against 41%. FP lines that moved either way
+// went over about 50% against 38%; a dropped FT line went over 57% against 44%.
+// So each chip is colored by what that kind of move (stat, direction, size) did for
+// the leg's side on past cards, measured fresh from the archive when it's loaded
+// (MOVE_STATS_1113 until then). Green: that side hit 4+ points more than on unmoved
+// lines; red: 4+ less; grey: no clear effect or too few (under 40).
+type MoveStat = { o: number; un: number; n: number };
+const MOVE_MIN_N = 40;
+const MOVE_STATS_1113: Record<string, MoveStat> = {
+  'ss|flat': { o: 741, un: 1067, n: 1808 }, 'ss|up': { o: 254, un: 286, n: 540 }, 'ss|down': { o: 114, un: 222, n: 336 }, 'ss|up_big': { o: 197, un: 206, n: 403 }, 'ss|down_big': { o: 66, un: 155, n: 221 },
+  'ss_r1|flat': { o: 320, un: 408, n: 728 }, 'ss_r1|up': { o: 41, un: 50, n: 91 }, 'ss_r1|down': { o: 32, un: 43, n: 75 },
+  'td|flat': { o: 256, un: 544, n: 800 },
+  'fp|flat': { o: 283, un: 462, n: 745 }, 'fp|up': { o: 62, un: 61, n: 123 }, 'fp|down': { o: 56, un: 49, n: 105 }, 'fp|up_big': { o: 50, un: 52, n: 102 }, 'fp|down_big': { o: 46, un: 41, n: 87 },
+  'ft|flat': { o: 253, un: 323, n: 576 }, 'ft|up': { o: 42, un: 53, n: 95 }, 'ft|down': { o: 25, un: 19, n: 44 },
+};
+let _moveStats: Record<string, MoveStat> | null = null;
+/** 794: how each kind of line move did, from the archive (per date, fighter, stat and book). */
+function measureMoveStats(rows: PropArchiveRecord[]): Record<string, MoveStat> {
+  const ST: Record<string, string> = { SS: 'ss', SS_R1: 'ss_r1', TD: 'td', FightTime: 'ft', Fantasy: 'fp', ctrl: 'ctrl' };
+  const out: Record<string, MoveStat> = {};
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const st = ST[String(r.propType)];
+    const p = String(r.platform || '');
+    if (!st || !p || r.dismissed || st === 'fp' && p === 'prizepicks') continue;
+    const res = Number(r.result), l = Number(r.line), o = Number((r as unknown as { openLine?: number }).openLine);
+    if (!Number.isFinite(res) || !Number.isFinite(l) || !Number.isFinite(o) || res === l) continue;
+    const k = `${String(r.date || '').slice(0, 10)}|${r.fighter}|${st}|${p}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const th = VINTAGE_MIN_DELTA[st] ?? 0.5, d = l - o;
+    const mv = d >= th ? 'up' : d <= -th ? 'down' : 'flat';
+    const keys = [`${st}|${mv}`];
+    if (mv !== 'flat' && Math.abs(d) >= 2 * th) keys.push(`${st}|${mv}_big`);
+    for (const key of keys) { const x = out[key] || (out[key] = { o: 0, un: 0, n: 0 }); x.n++; if (res > l) x.o++; else x.un++; }
+  }
+  return out;
+}
+/** What past cards say about this leg's side after a move like this, or null when unclear. */
+function moveVerdict(stat: string, delta: number, dir: 'over' | 'under'): { cls: 'good' | 'bad' | 'flat'; text: string } | null {
+  const ms = _moveStats || MOVE_STATS_1113;
+  const th = VINTAGE_MIN_DELTA[stat] ?? 0.5;
+  const mv = delta > 0 ? 'up' : 'down';
+  const big = Math.abs(delta) >= 2 * th && (ms[`${stat}|${mv}_big`]?.n ?? 0) >= MOVE_MIN_N ? ms[`${stat}|${mv}_big`] : null;
+  const m = big ?? ms[`${stat}|${mv}`], f = ms[`${stat}|flat`];
+  if (!m || !f || m.n < MOVE_MIN_N || f.n < MOVE_MIN_N) return { cls: 'flat', text: `too few past ${stat.toUpperCase()} lines that moved this way to say (${m?.n ?? 0})` };
+  const rate = (x: MoveStat): number => (dir === 'over' ? x.o : x.un) / x.n;
+  const r = rate(m), r0 = rate(f), diff = r - r0;
+  const what = `${dir}s on ${stat.toUpperCase()} lines that ${mv === 'up' ? 'rose' : 'dropped'}${big ? ' a lot' : ''}`;
+  const text = `${what} hit ${Math.round(r * 100)}% on past cards (${dir === 'over' ? m.o : m.un}/${m.n}), against ${Math.round(r0 * 100)}% when the line didn't move`;
+  return { cls: diff >= 0.04 ? 'good' : diff <= -0.04 ? 'bad' : 'flat', text };
+}
 /** The leg's line move since it opened on that book, as a chip, or ''. */
 function sskMoveHtml(f: AnalyzerFighter, book: string | null | undefined, stat: string, line: number | null | undefined, dir: 'over' | 'under'): string {
   let v: LineVintage | null = null;
   try { v = pickLineVintage(f.name, (book || null) as SourcePlatformKey | null, stat, line, dir); } catch { v = null; }
   if (!v || !vintageIsMaterial(v)) return '';
-  const good = v.gain > 0;
   const bk = BP_SLATE_BOOK_ABBR[String(book)] || String(book || '').toUpperCase();
-  return `<span class="ssk-mv ${good ? 'good' : 'bad'}" title="${prettyName(f.name)}'s ${stat.toUpperCase()} line on ${bk} opened at ${v.open} and is ${line} now: ${good ? `easier for the ${dir}` : `harder for the ${dir}`}. The stack's record was built on the lines as posted, so a big move changes its chance.">${v.delta > 0 ? '↗' : '↘'} ${v.open}→${line}</span>`;
+  const mv = moveVerdict(stat, v.delta, dir);
+  const cls = mv?.cls ?? 'flat';
+  const said = cls === 'good' ? 'a good sign for this leg' : cls === 'bad' ? 'a bad sign for this leg' : 'no clear sign either way';
+  return `<span class="ssk-mv ${cls}" title="${prettyName(f.name)}'s ${stat.toUpperCase()} line on ${bk} opened at ${v.open} and is ${line} now. ${mv ? `${mv.text[0]!.toUpperCase()}${mv.text.slice(1)}: ${said}.` : ''} The number alone moved ${v.gain > 0 ? 'in' : 'against'} the ${dir}'s favour, but the side a line moves toward has tended to keep winning.">${v.delta > 0 ? '↗' : '↘'} ${v.open}→${line}</span>`;
 }
 function ssFinishRate(f: AnalyzerFighter): number | null {
   const h = (f.db?.history || []).slice(0, 8);
@@ -2958,7 +3017,7 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
   const underHtml = !ulist.length ? '' : `
     <div class="ssk-label ssk-label-under" title="Every fight where Underdog or PrizePicks takes both fighters' SS unders on one slip, ranked by the higher of the two finish rates (last 8 fights each). On 28 past cards the top three per card went both under ${SS_UNDER_STATS.top3} (49%), against ${SS_UNDER_STATS.base} (44%) for any fight, so the ranking adds a little; most of the edge is the pair itself. Fights where neither fighter finishes much (both under 35%) went both under ${SS_UNDER_STATS.low} and are left out. On Underdog's lines alone: ${SS_UNDER_STATS.ud} (43%), top three ${SS_UNDER_STATS.udTop3}. Underdog pays the pair about 2.55x (needs 39%), PrizePicks 2x (needs 50%), after the same-fight tax.">⇊ SS UNDER STACKS <i>${ulist.length}</i><span class="ssk-sub">best 3 · ${_ssLive?.under ? `live ${_ssLive.under[0]}/${_ssLive.under[1]} · ` : ''}past top 3 ${SS_UNDER_STATS.top3}, any fight ${SS_UNDER_STATS.base} · UD ~2.55x needs 39%, PP 2x needs 50%</span></div>
     <div class="ssk-grid">${ucards}</div>`;
-  return `<div class="bp-ss-stacks">${overHtml}${underHtml}${ssStackSlipsHtml(list, ulist)}${sskSkippedHtml()}
+  return `<div class="bp-ss-stacks">${overHtml}${underHtml}${ssStackSlipsHtml(list, ulist, fighters)}${sskSkippedHtml()}
   </div>`;
 }
 
@@ -3001,7 +3060,7 @@ function bindStackSlipLoad(): void {
     });
   }, true);
 }
-function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
+function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[], fighters: AnalyzerFighter[] = []): string {
   const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
   const p6Line = (f: AnalyzerFighter): number | null =>
     sideOfferedOnBook(f, 'ss', 'over', 'pick6') ? (getSourceLineEntries(f, 'ss').find(e => e.platform === 'pick6')?.value ?? null) : null;
@@ -3014,10 +3073,12 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
     const c = [PICKEM_PAYOUTS.ud_standard?.byLegs[n]?.[n], PICKEM_PAYOUTS.pp_power?.byLegs[n]?.[n]].filter((x): x is number => typeof x === 'number');
     return { m: c.length ? Math.min(...c) : 3, src: 'assumed' };
   };
-  type Row = { label: string; legs: string; mult: number; rec: readonly [number, number]; live: [number, number] | null | undefined; payNote: string; assumed: boolean; what: string; keys: string[]; shaky?: boolean; moved?: string };
+  type Row = { label: string; legs: string; mult: number; rec: readonly [number, number]; live: [number, number] | null | undefined; payNote: string; assumed: boolean; what: string; keys: string[]; shaky?: boolean; moved?: string;
+    /** 793: an estimated chance (two pairs from different fights) instead of a past record. */
+    est?: { p: number; note: string } };
   // 792: a slip on a SHAKY fight is flagged; legs whose line moved since it opened are named.
   const movedOf = (legs: Array<[AnalyzerFighter, string, number | null, 'over' | 'under']>): string => legs
-    .map(([f, bk, ln, dir]) => { const v = (() => { try { return pickLineVintage(f.name, bk as SourcePlatformKey, 'ss', ln, dir); } catch { return null; } })(); return v && vintageIsMaterial(v) ? `${last(f.name)} ${v.open}→${ln}${v.gain > 0 ? ' (easier)' : ' (harder)'}` : ''; })
+    .map(([f, bk, ln, dir]) => { const v = (() => { try { return pickLineVintage(f.name, bk as SourcePlatformKey, 'ss', ln, dir); } catch { return null; } })(); if (!v || !vintageIsMaterial(v)) return ''; const mv = moveVerdict('ss', v.delta, dir); return `${last(f.name)} ${v.open}→${ln}${mv?.cls === 'good' ? ' (good sign)' : mv?.cls === 'bad' ? ' (bad sign)' : ''}`; })
     .filter(Boolean).join(', ');
   // 789: each row's legs as Parlay Lab keys on that app's lines and sides, for its + LOAD.
   const k = (f: AnalyzerFighter, dir: 'over' | 'under', book: string): string => parlayLegKey(f.name, 'ss', dir, book);
@@ -3038,6 +3099,33 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
     const pay = paid('pick6', 4);
     rows.push({ label: 'P6 4-pick', legs: `${last(o1.a.f.name)} + ${last(o1.b.f.name)} · ${last(o2.a.f.name)} + ${last(o2.b.f.name)}, all ▲`, mult: pay.m, rec: SS_SLIP_STATS.p6two, live: _ssLive?.pair, payNote: `${srcNote(pay.src, 'Pick6', 4)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top two over stacks', keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6'), k(o2.a.f, 'over', 'pick6'), k(o2.b.f, 'over', 'pick6')], shaky: !!(o1.risk || o2.risk), moved: movedOf([[o1.a.f, 'pick6', l1.a, 'over'], [o1.b.f, 'pick6', l1.b, 'over'], [o2.a.f, 'pick6', l2.a, 'over'], [o2.b.f, 'pick6', l2.b, 'over']]) });
   }
+  // 793: the top over stack + the best dog pair from another fight, one Pick6 4-pick.
+  // Pick6 doesn't tax, and two pairs from different fights multiply: the stack's
+  // record times the dog pair's chance (the dog's no-vig win chance x 91%, the share
+  // of dog wins where both FP legs hit).
+  if (o1 && l1) {
+    let dps: DogPair[] = [];
+    try { dps = dogPairsOnCard(fighters); } catch { dps = []; }
+    const inFight = (x: AnalyzerFighter): boolean => x.name === o1.a.f.name || x.name === o1.b.f.name;
+    const dp = dps
+      .filter(d => d.flag !== 'ml' && !d.risk && !inFight(d.dog) && !inFight(d.fav))
+      .map(d => ({ d, p: d.pDog * DOG_PAIR_STATS.dogWins[0] / DOG_PAIR_STATS.dogWins[1] }))
+      .sort((x, y) => y.p - x.p)[0];
+    if (dp) {
+      const pay = paid('pick6', 4);
+      const sr = SS_SLIP_STATS.p6one[0] / SS_SLIP_STATS.p6one[1];
+      const d = dp.d;
+      rows.push({
+        label: 'P6 4-pick', legs: `▲ ${last(o1.a.f.name)} ${l1.a} + ▲ ${last(o1.b.f.name)} ${l1.b} · ▼ ${last(d.fav.name)} FP ${d.fl} + ▲ ${last(d.dog.name)} FP ${d.dl}`,
+        mult: pay.m, rec: SS_SLIP_STATS.p6one, live: null,
+        payNote: `${srcNote(pay.src, 'Pick6', 4)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed',
+        what: `the top over stack and the ${last(d.dog.name)} dog pair (+${d.ml})`,
+        keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6'), parlayLegKey(d.fav.name, 'fp', 'under', 'pick6'), parlayLegKey(d.dog.name, 'fp', 'over', 'pick6')],
+        shaky: !!o1.risk, moved: movedOf([[o1.a.f, 'pick6', l1.a, 'over'], [o1.b.f, 'pick6', l1.b, 'over']]),
+        est: { p: sr * dp.p, note: `stack ${SS_SLIP_STATS.p6one[0]}/${SS_SLIP_STATS.p6one[1]} (${Math.round(sr * 100)}%) x dog pair ${Math.round(dp.p * 100)}% (${last(d.dog.name)} ${Math.round(d.pDog * 100)}% to win, no vig, x 91%)` },
+      });
+    }
+  }
   const [u1, u2] = ulist;
   const ud = (s: SsUnderStack | undefined): SsUnderBook | undefined => s?.books.find(b => b.book === 'underdog');
   const b1 = ud(u1), b2 = ud(u2);
@@ -3055,13 +3143,14 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
   const pct = (h: number, n: number): string => `${Math.round((100 * h) / n)}%`;
   const html = rows.map(r => {
     const [h, n] = r.rec;
-    const ev = Math.round(((h / n) * r.mult - 1) * 100);
+    const pHit = r.est ? r.est.p : h / n;
+    const ev = Math.round((pHit * r.mult - 1) * 100);
     const need = Math.round(100 / r.mult);
     const live = r.live && r.live[1] ? ` · live ${r.live[0]}/${r.live[1]}` : '';
-    return `<div class="ssk-slip" title="${r.label} of ${r.what}: ${r.legs}. Pays about ${r.mult}x (${r.payNote}), so it needs to cash ${need}% of the time. On past cards it cashed ${h} of ${n} (${pct(h, n)}): ${ev >= 0 ? '+' : ''}${ev}% per entry at that rate. A small sample: treat it as a record, not a promise.${live ? ` Since the log started: ${r.live![0]} of ${r.live![1]}.` : ''}">`
-      + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}${r.shaky ? ' <b class="ssk-sshaky" title="Line Watch: two or more books are pulling lines in one of these fights. A scratch voids both legs of its stack.">⚠ SHAKY</b>' : ''}${r.moved ? ` <b class="ssk-smoved" title="Lines that moved since they opened: ${r.moved}. The record was built on the lines as posted.">↕ ${r.moved}</b>` : ''}</span>`
+    return `<div class="ssk-slip" title="${r.label} of ${r.what}: ${r.legs}. Pays about ${r.mult}x (${r.payNote}), so it needs to cash ${need}% of the time. ${r.est ? `It's two pairs from different fights, so its chance is estimated: ${r.est.note} = about ${Math.round(r.est.p * 100)}%, ${ev >= 0 ? '+' : ''}${ev}% per entry at that chance. Both records are small samples.` : `On past cards it cashed ${h} of ${n} (${pct(h, n)}): ${ev >= 0 ? '+' : ''}${ev}% per entry at that rate. A small sample: treat it as a record, not a promise.`}${live ? ` Since the log started: ${r.live![0]} of ${r.live![1]}.` : ''}">`
+      + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}${r.shaky ? ' <b class="ssk-sshaky" title="Line Watch: two or more books are pulling lines in one of these fights. A scratch voids both legs of its stack.">⚠ SHAKY</b>' : ''}${r.moved ? ` <b class="ssk-smoved" title="Lines that moved since they opened: ${r.moved}. Good or bad sign is what that kind of move did for this side on past cards (the side a line moves toward has tended to keep winning). The record was built on the lines as posted.">↕ ${r.moved}</b>` : ''}</span>`
       + `<span class="ssk-spay"><b>${r.assumed ? '~' : ''}${r.mult}x</b> needs ${need}%</span>`
-      + `<span class="ssk-srec">past ${h}/${n} · ${pct(h, n)}${live}</span>`
+      + `<span class="ssk-srec">${r.est ? `est ${Math.round(r.est.p * 100)}% (two pairs)` : `past ${h}/${n} · ${pct(h, n)}`}${live}</span>`
       + `<span class="ssk-sev ${ev >= 0 ? 'pos' : 'neg'}">${ev >= 0 ? '+' : ''}${ev}%</span>`
       + `<button type="button" class="ssk-sload" data-ssk-load="${r.keys.map(x => x.replace(/"/g, '&quot;')).join(',')}" title="Load these ${r.keys.length} legs into Parlay Lab as your slip, on ${r.label.slice(0, 2) === 'P6' ? 'Pick6' : 'Underdog'}'s lines, and open it. Parlay Lab prices it with the same-fight tax.">+ LOAD</button></div>`;
   }).join('');
@@ -10242,6 +10331,7 @@ async function loadStatTargetRecords(): Promise<void> {
       const lg = await storageGet<Record<string, unknown>>([SS_STACK_LOG_KEY]);
       live = gradeSsStackLog(Array.isArray(lg[SS_STACK_LOG_KEY]) ? lg[SS_STACK_LOG_KEY] as SsStackLogEntry[] : [], rows);
     } catch { live = null; }
+    try { _moveStats = measureMoveStats(rows); } catch { /* keeps the 11-13 table */ }
     let dog: DogPairLive | null = null;
     try {
       const lg = await storageGet<Record<string, unknown>>([DOG_PAIR_LOG_KEY]);
@@ -10495,7 +10585,7 @@ const DOG_PAIR_LOG_KEY = 'dog_pair_log_v1';
 interface DogPairLogEntry { event: string; cardTs: number; at: number; pairs: Array<{ dog: string; fav: string; dl: number; fl: number; ml: number; flag: 'beats' | 'close' | 'ml' }> }
 type DogPairLive = { all: [number, number]; beats: [number, number] };
 let _dogLive: DogPairLive | null = null;
-interface DogPair { dog: AnalyzerFighter; fav: AnalyzerFighter; dl: number; fl: number; ml: number; favMl: number; pDog: number; flag: 'beats' | 'close' | 'ml'; edge: number; picks: string[] }
+interface DogPair { dog: AnalyzerFighter; fav: AnalyzerFighter; dl: number; fl: number; ml: number; favMl: number; pDog: number; flag: 'beats' | 'close' | 'ml'; edge: number; picks: string[]; risk?: 'shaky' }
 function dogPairsOnCard(fighters: AnalyzerFighter[]): DogPair[] {
   const seen = new Set<string>(), out: DogPair[] = [];
   const mult = PICKEM_PAYOUTS['pick6']?.byLegs[2]?.[2] ?? 2.7;
@@ -10512,6 +10602,9 @@ function dogPairsOnCard(fighters: AnalyzerFighter[]): DogPair[] {
     if (mla == null || mlb == null || mla === mlb) continue;
     const [dog, fav, ml, favMl] = mla > mlb ? [a, b, mla, mlb] : [b, a, mlb, mla];
     if (!(ml >= 100) || ml > 250) continue;
+    // 793: the 792 safety: a fight with its lines pulled is left out, a shaky one flagged.
+    const risk = sskRisk(dog, fav);
+    if (risk === 'risk') continue;
     const dl = dog.line_p6 ?? null, fl = fav.line_p6 ?? null;
     if (dl == null || fl == null) continue;
     if (!sideOfferedOnBook(fav, 'fp', 'under', 'pick6') || fav.fp_under_available === false || !sideOfferedOnBook(dog, 'fp', 'over', 'pick6')) continue;
@@ -10526,7 +10619,7 @@ function dogPairsOnCard(fighters: AnalyzerFighter[]): DogPair[] {
       if (sd?.dir === 'over' || sf?.dir === 'under') picks.push('scout');
     } catch { /* notes are optional */ }
     if (dog.lean?.lean === 'over' || fav.lean?.lean === 'under') picks.push(`model ${dog.lean?.lean === 'over' ? '▲' : ''}${fav.lean?.lean === 'under' ? '▼' : ''}`.trim());
-    out.push({ dog, fav, dl, fl, ml, favMl, pDog, flag, edge: pDog * real - 1, picks });
+    out.push({ dog, fav, dl, fl, ml, favMl, pDog, flag, edge: pDog * real - 1, picks, ...(risk === 'shaky' ? { risk } : {}) });
   }
   const rank = { beats: 0, close: 1, ml: 2 } as const;
   return out.sort((x, y) => (rank[x.flag] - rank[y.flag]) || (x.ml - y.ml));
@@ -10588,7 +10681,7 @@ function dogPairsHtml(fighters: AnalyzerFighter[]): string {
     const tip = `Backing ${prettyName(p.dog.name)} (+${p.ml}) through Pick6: ${prettyName(p.fav.name)} FP UNDER ${p.fl} + ${prettyName(p.dog.name)} FP OVER ${p.dl}, a 2-pick at ${mult}x (${am(mult)} if both hit; Pick6 doesn't cut same-fight pairs). When the underdog won on past Pick6 cards, both legs hit ${DOG_PAIR_STATS.dogWins[0]} of ${DOG_PAIR_STATS.dogWins[1]}: the favourite's FP went over in a loss only ${DOG_PAIR_STATS.favOverInLoss} times, the dog's own FP stayed under ${DOG_PAIR_STATS.dogUnderInWin} times (fast finishes, quiet decisions). So it pays like the dog at about ${am(real)}, ${vsMl >= 0 ? `${vsMl}% more than` : `${-vsMl}% less than`} his +${p.ml} moneyline on a win. It needs him to win about ${pct(need)}; the moneylines say ${pct(p.pDog)} (no vig). ${p.picks.length ? `Picking ${last(p.dog.name)}: ${p.picks.join(', ')}.` : 'No source here picks the underdog.'} Check the app before entering.`;
     return `<div class="dgp-row ${cls}" title="${tip.replace(/"/g, '&quot;')}">`
       + `<span class="dgp-dog"><b>${last(p.dog.name)}</b> <i>+${p.ml}</i></span>`
-      + `<span class="dgp-legs">▼ ${last(p.fav.name)} FP ${p.fl} + ▲ ${last(p.dog.name)} FP ${p.dl}</span>`
+      + `<span class="dgp-legs">▼ ${last(p.fav.name)} FP ${p.fl}${sskMoveHtml(p.fav, 'pick6', 'fp', p.fl, 'under')} + ▲ ${last(p.dog.name)} FP ${p.dl}${sskMoveHtml(p.dog, 'pick6', 'fp', p.dl, 'over')}${p.risk ? ` ${scratchRiskChipHtml(p.dog.name, p.fav.name)}` : ''}</span>`
       + `<span class="dgp-pay"><b>${am(real)}</b> <i>real · ${am(mult)} if both hit</i></span>`
       + `<span class="dgp-need">needs ${pct(need)} · mkt ${pct(p.pDog)}</span>`
       + `<span class="dgp-flag ${cls}">${txt}</span>`

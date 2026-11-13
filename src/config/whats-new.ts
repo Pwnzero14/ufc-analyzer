@@ -16,6 +16,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '794', date: '2026-11-13', title: 'Line-move chips now say what moves like that did',
+    text: 'The line-move chips on the SS stacks, stack slips and dog pairs used to color a move by the number alone, so a dropped SS line read as harder for an under. Your archive says the side a line moves toward has kept winning: SS unders at a dropped line hit 66% (70% after a big drop) against 59% when the line didn\u2019t move, and SS overs at a raised line 47% against 41%. FP lines that moved either way went over about 50% against 38%, and a dropped fight-time line went over 57% against 44%. Each chip is now green when that kind of move (stat, direction, size) helped the leg\u2019s side by 4 points or more on past cards, red when it hurt by 4 or more, and grey when there\u2019s no clear effect or too few past lines; hover it for the numbers. The rates are measured fresh from the archive each time it loads. So UFC 334\u2019s under-stack legs whose Underdog lines dropped now read green.',
+    where: 'AI Best Picks \u203a SS stacks \u00b7 DOG PAIRS',
+  },
+  {
+    id: '793', date: '2026-11-13', title: 'Stack slips: the top over stack plus the best dog pair as one Pick6 4-pick',
+    text: 'A new row in ▣ STACK SLIPS: the top SS over stack and the best dog pair from another fight (the favourite\u2019s FP under plus the underdog\u2019s FP over, from 🐾 DOG PAIRS, not a pair the moneyline beats) as one Pick6 4-pick at 8x. Pick6 doesn\u2019t cut same-fight pairs, so two pairs from different fights multiply: the stack\u2019s record (17 of 27, 63%) times the dog pair\u2019s chance (the underdog\u2019s no-vig win chance times 91%, the share of underdog wins where both FP legs hit). On UFC 334 that\u2019s about 63% x 39% = 25% against the 12.5% an 8x 4-pick needs. The row says it\u2019s an estimate from two small records, and + LOAD puts all four legs in Parlay Lab. The dog pairs also get 792\u2019s safety now: a fight with its lines pulled is left out, a shaky one flagged, and each leg shows its line move.',
+    where: 'AI Best Picks \u203a SS stacks \u203a STACK SLIPS',
+  },
+  {
     id: '792', date: '2026-11-13', title: 'Stack safety for fight day: pulled lines and moved lines',
     text: 'A stack is two legs on one fight, so a scratch voids both and a line move moves both. The SS stacks (over and under) now use Line Watch: a fight where every book pulled every line for a corner is left out, so the next fight moves up, and is named under the strip (⚠ LEFT OUT, LINES PULLED); a fight where two or more books are pulling some lines stays but wears ⚠ SHAKY, and so does any stack slip that uses it. Each stack leg also shows when its line moved since it opened on that book, like ↗ 43.5→45.5, red when the move makes the side the stack needs harder and green when it makes it easier, and each stack slip names its moved legs. The stacks\u2019 records were built on the lines as posted, so a big move changes the chance.',
     where: 'AI Best Picks \u203a SS stacks',
