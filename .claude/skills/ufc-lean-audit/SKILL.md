@@ -29,7 +29,16 @@ platform-specific reality, not theory.
   does not take those. (So a dog's Betr FP cell has NO takeable side: no under,
   and an over the user won't play.)
 - PrizePicks and Betr offer SS both sides to all fighters — SS picks are safe
-  on side availability.
+  on side availability. **Underdog takes SS unders for favourites too** (Abdi,
+  2026-11-13, MODEL v87): `ssUnderBookOffered` reads its `ud_ss_under_avail` flag
+  (it used to say underdogs only). Pick6 still takes SS unders for favourites only.
+- **Same-fight tax** (MODEL v87, `SAME_FIGHT_TAX`): Underdog and PrizePicks cut a
+  slip's payout when it holds both fighters' SS in one fight going the SAME way: both
+  SS unders paid ~2.55x on UD (normally 3.5x) and 2x on PP Power (normally 3x; Flex
+  1.7x vs 2x). One over and one under pays in full. Seen only on SS unders (Abdi never
+  tested other props); both SS overs are assumed taxed too, other props are not. Pick6
+  doesn't tax; Betr's pick'em won't take both fighters' SS. Never price a taxed pair
+  at the full table payout. Underdog's normal 2/3/4-picks pay 3.5x / 6.5x / 12x.
 - **CTRL (control time): Pick6 posts it More-only; PrizePicks takes both sides**
   (Abdi, 2026-11-13). A CTRL under is only placeable on PrizePicks, whose CTRL
   lines usually drop later in fight week than Pick6's. `statUnderBookOffered`
@@ -143,7 +152,8 @@ platform-specific reality, not theory.
   calibration keep the headline (`getEffectiveLean`). Audit the model's read
   from the lean cell; the ★ pill is a price choice, not a different read.
 - Parlay Lab slip EV multiplies calibrated leg probabilities (clamped 35-85)
-  against `PICKEM_PAYOUTS` in `src/config/index.ts` — UD + PP Power/Flex only;
+  against `PICKEM_PAYOUTS` in `src/config/index.ts` (UD 2/3/4-pick 3.5x / 6.5x / 12x, PP Power 3x,
+  PP Flex 2-pick 2x / 0.5x since v87, cut by the same-fight tax) — UD + PP Power/Flex only;
   Betr/Pick6 are absent on purpose until their multipliers are confirmed
   in-app (adding a table entry under the key `pick6` / `betr` lights them up,
   in Parlay Lab and in single-leg EV). Contradictory slips show ⛔

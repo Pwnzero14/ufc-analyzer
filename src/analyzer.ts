@@ -1,7 +1,7 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
 import type { OppFightResult } from './types/index.js';
 import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatType } from './types/index.js';
-import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE } from './config/index.js';
+import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
@@ -40,7 +40,7 @@ import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from '
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
-import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS } from './services/pickem-ev.js';
+import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, twoPickPaid, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs } from './services/pickem-ev.js';
 import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
@@ -296,6 +296,8 @@ function createPlaceholderAnalyzerFighter(name: string, opponent: string): Analy
 // GLOW-UP 605 — each pick'em book's usual slip, which prices its legs' EV
 // (computeDetailedEV). The 2-pick defaults until loadPickemProfile reads the ledger.
 let _pickemProfile: PickemProfile = buildPickemProfile([], PICKEM_PAYOUTS);
+// 785: what his own 2-pick slips paid on Pick6 and Betr (no published table), for the Same-Fight Finder.
+let _pickemPaid2: Partial<Record<PickemBook, number>> = {};
 const pickemProfileSig = (p: PickemProfile): string =>
   JSON.stringify(PICKEM_BOOKS.map(b => [p[b].legs, p[b].source, p[b].flex, p[b].tier, p[b].seen]));
 let _pickemProfileSig = pickemProfileSig(_pickemProfile);
@@ -4365,16 +4367,17 @@ const PICKEM_UNDER_FORBIDDEN_PLATFORMS: Set<SourcePlatformKey> = new Set(['pick6
 // ── Side availability per book (shared by Best Picks and MY POSITIONS) ──────
 // SS UNDER per book: pick-em books post one side for one role.
 //  • Pick6 — SS UNDER only for FAVORITES (underdogs are More/OVER-only).
-//  • Underdog — SS UNDER only for UNDERDOGS (favorites are Higher/OVER-only).
+//  • Underdog — 785: both sides for favourites and underdogs (Abdi, 11-13: it took
+//    Gane's and Hokit's SS unders on one slip). Read from the side flag its feed
+//    records, like TD; false = the line without the under. It used to say underdogs only.
 //  • Betr — reports the offered sides per prop (allowedOptions); trust the flag,
 //    permissive only for lines captured before the flags existed.
 //  • DK / PrizePicks — both sides.
 function ssUnderBookOffered(f: AnalyzerFighter, book: SourcePlatformKey): boolean {
   if (book === 'betr') return (f.betr_ss_under_avail ?? null) !== false;
   if (book === 'draftkings_sportsbook' || book === 'prizepicks') return true;
-  const dog = isMoneylineUnderdog(f);
-  if (book === 'underdog') return dog;
-  return !dog; // pick6 → favorites only
+  if (book === 'underdog') return (f.ud_ss_under_avail ?? null) !== false;
+  return !isMoneylineUnderdog(f); // pick6 → favorites only
 }
 // TD UNDER per book — mirrors the gating in isCandidateUsable so nothing can
 // surface an unplaceable line:
@@ -15107,7 +15110,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   //  • PrizePicks / Betr — both sides for EVERY fighter (favorite or underdog).
   //  • DraftKings — real sportsbook, both sides.
   //  • Pick6 — SS UNDER only for FAVORITES (underdogs are More/OVER-only).
-  //  • Underdog — SS UNDER only for UNDERDOGS (favorites are Higher/OVER-only).
+  //  • Underdog — both sides, per its side flag (785; it used to say underdogs only).
   // Hoisted to module level (ssUnderBookOffered) — MY POSITIONS' middle finder
   // needs the same answer, and a fact derived twice drifts.
 
@@ -15290,8 +15293,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       return false;
     }
     // SS UNDER placeability is favorite-dependent and book-specific: keep the candidate
-    // only if SOME book offers the under side for this fighter (favorites → Pick6/PP/Betr,
-    // underdogs → Underdog, DK → either). Drops e.g. a non-favorite whose SS line sits only
+    // only if SOME book offers the under side for this fighter (favorites → Pick6/PP/Betr/UD,
+    // underdogs → Underdog/PP/Betr, DK → either; 785: Underdog takes both, per its flag). Drops e.g. a non-favorite whose SS line sits only
     // on Pick6 (OVER-only there); bestSideLineForPick then shows whichever book is valid.
     if (c._source === 'ss' && dir === 'under') {
       const ssBooks: SourcePlatformKey[] = ['pick6', 'underdog', 'prizepicks', 'betr', 'draftkings_sportsbook'];
@@ -19879,9 +19882,18 @@ function renderParlayLab(container: HTMLElement): void {
       const m = c ? udSideMult(c, l.stat, l.direction) : null;
       return acc * (m ?? 1);
     }, 1);
+    // 785: the apps cut the all-hit payout once per pair of SS legs on the two fighters of
+    // one fight that go the same way (SAME_FIGHT_TAX: UD 2.55x of 3.5x, PP 2x of 3x).
+    const taxLegs = legs.map(l => ({ fighter: l.fighter, opponent: l.opponent, direction: l.direction, stat: String(l.stat) }));
+    const taxPairs = sameFightSameSidePairs(taxLegs, legNorm);
+    const taxUnchecked = sameFightUncheckedPairs(taxLegs, legNorm);
+    const tableFor = (key: string): Record<number, number> | undefined => {
+      const t = PICKEM_PAYOUTS[key]?.byLegs[nn];
+      return t ? taxedTier(t, nn, taxPairs ? SAME_FIGHT_TAX[key] : undefined, taxPairs) : undefined;
+    };
     const evRows: { label: string; mult: number; ev: number; scaled?: number }[] = [];
     for (const key of Object.keys(PICKEM_PAYOUTS)) {
-      const table = PICKEM_PAYOUTS[key].byLegs[nn];
+      const table = tableFor(key);
       if (!table) continue;
       const scale = key === 'ud_standard' ? udLegScale : 1;
       let ret = 0;
@@ -19899,7 +19911,7 @@ function renderParlayLab(container: HTMLElement): void {
     // break-even marker and P(profit) all read the SAME distribution the EV was
     // priced from and cannot drift from it.
     const ladderFor = (key: string): Array<{ hits: number; mult: number; p: number }> | null => {
-      const table = PICKEM_PAYOUTS[key]?.byLegs[nn];
+      const table = tableFor(key);
       if (!table) return null;
       return Object.keys(table)
         .map(Number)
@@ -19939,7 +19951,7 @@ function renderParlayLab(container: HTMLElement): void {
     // 1, which makes P(profit) identical to the combined all-hit number — so the
     // tile is gated on this rather than duplicating the tile beside it.
     const payingTiers = ladder ? ladder.filter(r => r.mult > 1).length : 0;
-    return { n: nn, combined, evRows, best: evRows[0] || null, anyCorr, maxPosCorr: maxPos, anyRecal, measured, pairs,
+    return { n: nn, combined, evRows, best: evRows[0] || null, anyCorr, maxPosCorr: maxPos, anyRecal, measured, pairs, taxPairs, taxUnchecked,
       byHits, ladder, payingTiers, ladderLabel, ladderEv,
       pProfit: pProfit == null ? null : Math.round(pProfit * 100), breakEvenHits };
   };
@@ -20761,7 +20773,7 @@ function renderParlayLab(container: HTMLElement): void {
     // GLOW-UP 191 (L4): shared analysis — the suggestion cards run the exact
     // same function, so a suggestion's EV can't disagree with the slip's.
     const A = analyzeSlipLegs(selectedLegs)!;
-    const { n, combined, evRows, best, anyCorr, maxPosCorr, anyRecal, measured, pairs, ladder, pProfit, breakEvenHits, payingTiers, ladderLabel, ladderEv } = A;
+    const { n, combined, evRows, best, anyCorr, maxPosCorr, anyRecal, measured, pairs, taxPairs, taxUnchecked, ladder, pProfit, breakEvenHits, payingTiers, ladderLabel, ladderEv } = A;
     const weakest = selectedLegs.reduce((w, l) => (l.confidence < w.confidence ? l : w), selectedLegs[0]);
     const weakestKey = parlayLegKeyOf(weakest);
     const slipContradiction = selectedLegs.map((l) => conflictsWithSlip(l)).find((m): m is string => !!m) || null;
@@ -20823,7 +20835,7 @@ function renderParlayLab(container: HTMLElement): void {
 
     let payoutHtml = '';
     if (!slipContradiction && evRows.length) {
-      payoutHtml = `<span class="pss-payouts" title="Stake-inclusive payout tables × ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs (Gaussian copula)' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them.">${evRows.map((r, idx) => `<span class="pss-ev ${idx === 0 ? 'best ' : ''}${r.ev >= 0 ? 'pos' : 'neg'}">${idx === 0 ? '★ ' : ''}${r.label} ${r.mult}x${r.scaled ? `<i class="pss-scaled" title="Underdog multiplies the entry by each priced leg's own multiplier — this slip's legs combine to ×${Math.round(r.scaled * 100) / 100}, so the table's ${PICKEM_PAYOUTS['ud_standard'].byLegs[n]?.[n] ?? '?'}x pays ${r.mult}x here.">×${Math.round(r.scaled * 100) / 100}</i>` : ''} <b>${r.ev >= 0 ? '+' : ''}${r.ev}%</b></span>`).join('')}</span>`;
+      payoutHtml = `<span class="pss-payouts" title="Stake-inclusive payout tables × ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs (Gaussian copula)' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them.">${evRows.map((r, idx) => `<span class="pss-ev ${idx === 0 ? 'best ' : ''}${r.ev >= 0 ? 'pos' : 'neg'}">${idx === 0 ? '★ ' : ''}${r.label} ${r.mult}x${r.scaled ? `<i class="pss-scaled" title="Underdog multiplies the entry by each priced leg's own multiplier — this slip's legs combine to ×${Math.round(r.scaled * 100) / 100}, so the table's ${PICKEM_PAYOUTS['ud_standard'].byLegs[n]?.[n] ?? '?'}x pays ${r.mult}x here.">×${Math.round(r.scaled * 100) / 100}</i>` : ''} <b>${r.ev >= 0 ? '+' : ''}${r.ev}%</b></span>`).join('')}${taxPairs ? `<span class="pss-tax" title="${taxPairs === 1 ? 'Two SS legs here are' : `${taxPairs} pairs of SS legs here are`} on the two fighters of one fight going the same way. Underdog and PrizePicks cut the payout for that, because those legs land together: on a 2-pick of both SS unders Underdog pays about 2.55x instead of 3.5x and PrizePicks 2x Power instead of 3x (Flex 1.7x instead of 2x). The multipliers above are cut the same way${taxPairs > 1 ? ', once per pair' : ''}. Seen in-app on both SS unders; both SS overs and bigger slips are assumed to match, so check the app. Other props, and one SS over with the other under, are not cut.">⚖ SAME-FIGHT TAX${taxPairs > 1 ? ` ×${taxPairs}` : ''}</span>` : ''}${taxUnchecked ? `<span class="pss-tax unchecked" title="${taxUnchecked === 1 ? 'Two legs here are' : `${taxUnchecked} pairs of legs here are`} on the two fighters of one fight going the same way with a prop other than SS. Underdog and PrizePicks cut the payout for both fighters' SS unders; whether they cut it for this kind of pair hasn't been checked, so these multipliers are the full ones. Check the payout in the app before trusting the EV.">⚖? TAX NOT CHECKED</span>` : ''}</span>`;
     }
 
     // GLOW-UP 191 (L2): the headline numbers become a deck, and the missing one
@@ -21099,7 +21111,11 @@ function renderParlayLab(container: HTMLElement): void {
   // held out by card, types rated 40%+ hit 44% against 33% to break even at 3x).
   // The leg model's own chances aren't used: they sit near 56% for any side,
   // which is right for legs you pick and far too high for an over nobody leaned
-  // (SS overs land 41%). Valued at the standard 2-pick 3x; Underdog legs priced
+  // (SS overs land 41%). 785: valued at what that app pays the pair as a 2-pick:
+  // Underdog 3.5x and PrizePicks 3x, cut to 2.55x and 2x when both legs are SS going
+  // the same way (the same-fight tax); Pick6 and Betr at what your own 2-picks there
+  // paid (Pick6 doesn't tax; Betr's pick'em won't take both fighters' SS, so those
+  // are left out). It used to price every pair at 3x. Underdog legs priced
   // off standard are left out. The 🎲 engine plays each listed fight out once
   // more and its lift is shown as a check, not as the price. Display only.
   const sameFightFinderHtml = (() => {
@@ -21133,7 +21149,7 @@ function renderParlayLab(container: HTMLElement): void {
       const k = [legNorm(c.f.name), legNorm(o.name)].sort().join('|');
       byFight.set(k, [...(byFight.get(k) || []), c]);
     }
-    type Found = { fight: string; a: Cand; b: Cand; p: number; n: number; cards: number; ev: number; mult: number; lift: number | null };
+    type Found = { fight: string; a: Cand; b: Cand; p: number; n: number; cards: number; ev: number; mult: number; taxed: boolean; unchecked: boolean; multSrc: 'table' | 'yours' | 'assumed'; lift: number | null };
     const found: Found[] = [];
     for (const [fk, cands] of byFight) {
       const an = legNorm(cands[0]!.f.name);
@@ -21143,8 +21159,11 @@ function renderParlayLab(container: HTMLElement): void {
         const t = sfPairType(a.type, a.leg.direction === 'over' ? 'O' : 'U', b.type, b.leg.direction === 'over' ? 'O' : 'U');
         const h = t ? sameFightRate(_sfRates, a.book, t) : null;
         if (!h) continue;
-        const mult = 3;
-        found.push({ fight: fk, a, b, p: h.p, n: h.n, cards: h.cards, ev: h.p * mult - 1, mult, lift: null });
+        const pay = sameFightPairPayout(a.book, isTaxedPair(String(a.leg.stat), a.leg.direction, String(b.leg.stat), b.leg.direction), PICKEM_PAYOUTS, SAME_FIGHT_TAX, _pickemPaid2);
+        if (!pay) continue;
+        const mult = pay.mult;
+        const unchecked = !pay.taxed && a.leg.direction === b.leg.direction && (a.book === 'underdog' || a.book === 'prizepicks');
+        found.push({ fight: fk, a, b, p: h.p, n: h.n, cards: h.cards, ev: h.p * mult - 1, mult, taxed: pay.taxed, unchecked, multSrc: pay.source, lift: null });
       }
     }
     if (!found.length) return '';
@@ -21193,10 +21212,10 @@ function renderParlayLab(container: HTMLElement): void {
       const multTxt = `${Math.round(x.mult * 100) / 100}x`;
       const engTxt = x.lift == null ? 'The engine could not play this fight out (no history).'
         : `The 🎲 engine, playing this fight out, has these two landing together ${x.lift.toFixed(2)}x as often as unrelated legs${x.lift < 1 ? ', so it disagrees with the history here' : ''}.`;
-      const tip = `On ${bookLbl}, this pair type (one fighter's ${st(x.a.leg.stat)} ${x.a.leg.direction}, the other's ${st(x.b.leg.stat)} ${x.b.leg.direction}) both landed ${Math.round(x.p * 100)}% of the time over ${x.n} past pairs on ${x.cards} cards. At ${multTxt} that is ${ev >= 0 ? '+' : ''}${ev}% per entry; you need 33% to break even at 3x. Fair payout ${(1 / x.p).toFixed(2)}x. ${engTxt} Check the multiplier in the app; promos change it.`.replace(/"/g, '&quot;');
+      const tip = `On ${bookLbl}, this pair type (one fighter's ${st(x.a.leg.stat)} ${x.a.leg.direction}, the other's ${st(x.b.leg.stat)} ${x.b.leg.direction}) both landed ${Math.round(x.p * 100)}% of the time over ${x.n} past pairs on ${x.cards} cards. ${bookLbl} pays this 2-pick ${multTxt}${x.taxed ? ' (cut from its usual 2-pick because both fighters\u2019 SS go the same way: the same-fight tax)' : x.unchecked ? ' (its full 2-pick: both legs go the same way, and whether the app cuts that for props other than SS has not been checked, so check the app)' : x.multSrc === 'yours' ? ' (what your own 2-picks there paid)' : x.multSrc === 'assumed' ? ' (assumed: no 2-picks there in your ledger yet)' : ''}, so that is ${ev >= 0 ? '+' : ''}${ev}% per entry; you need ${Math.round(100 / x.mult)}% to break even. Fair payout ${(1 / x.p).toFixed(2)}x. ${engTxt} Check the multiplier in the app; promos change it.`.replace(/"/g, '&quot;');
       return `<div class="synergy-pair-card sff-card${both ? ' synergy-active' : ''}" data-synergy-key1="${k1}" data-synergy-key2="${k2}" title="${tip}">
         <div class="synergy-pair-legs">${legHtml(x.a)}<span class="synergy-pair-plus">+</span>${legHtml(x.b)}<span class="synergy-pair-scope same-fight">${bookLbl.toUpperCase()}</span></div>
-        <div class="synergy-pair-meta"><span class="synergy-pair-conf">both ${Math.round(x.p * 100)}% <i class="sff-n">${x.n} past</i></span><span class="synergy-pair-ev ${ev >= 0 ? 'pos' : 'neg'}">${multTxt} <b>${ev >= 0 ? '+' : ''}${ev}%</b></span>${x.lift != null ? `<span class="sff-lift${x.lift >= 1.15 ? ' hot' : x.lift < 1 ? ' off' : ''}">🎲 ×${x.lift.toFixed(2)}</span>` : ''}<span class="sff-fair">fair ${(1 / x.p).toFixed(2)}x</span>${both ? '<span class="synergy-pair-added">IN SLIP</span>' : ''}</div>
+        <div class="synergy-pair-meta"><span class="synergy-pair-conf">both ${Math.round(x.p * 100)}% <i class="sff-n">${x.n} past</i></span><span class="synergy-pair-ev ${ev >= 0 ? 'pos' : 'neg'}">${x.taxed ? '<i class="sff-tax">⚖</i>' : x.unchecked ? '<i class="sff-tax" title="Tax not checked for this kind of pair">⚖?</i>' : ''}${multTxt} <b>${ev >= 0 ? '+' : ''}${ev}%</b></span>${x.lift != null ? `<span class="sff-lift${x.lift >= 1.15 ? ' hot' : x.lift < 1 ? ' off' : ''}">🎲 ×${x.lift.toFixed(2)}</span>` : ''}<span class="sff-fair">fair ${(1 / x.p).toFixed(2)}x</span>${both ? '<span class="synergy-pair-added">IN SLIP</span>' : ''}</div>
       </div>`;
     }).join('');
     const pos = top.filter(x => x.ev >= 0).length;
@@ -35013,9 +35032,9 @@ function getDisplayedConf(f: AnalyzerFighter): number {
 function statUnderBookOffered(f: AnalyzerFighter, source: string, book: string): boolean {
   if (source === 'ss') {
     if (book === 'draftkings_sportsbook' || book === 'prizepicks' || book === 'betr') return true;
-    const dog = isMoneylineUnderdog(f);
-    if (book === 'underdog') return dog;     // UD: under only for underdogs
-    if (book === 'pick6') return !dog;       // Pick6: under only for favorites
+    // 785: UD takes SS unders for favourites too; its feed's side flag says when it doesn't.
+    if (book === 'underdog') return (f.ud_ss_under_avail ?? null) !== false;
+    if (book === 'pick6') return !isMoneylineUnderdog(f);   // Pick6: under only for favorites
     return true;
   }
   if (source === 'td') {
@@ -45363,6 +45382,7 @@ async function loadPickemProfile(): Promise<void> {
     const slips: SlipLike[] = [];
     for (const list of Object.values(all)) if (Array.isArray(list)) slips.push(...list);
     const next = buildPickemProfile(slips, PICKEM_PAYOUTS);
+    _pickemPaid2 = twoPickPaid(slips);
     const sig = pickemProfileSig(next);
     if (sig === _pickemProfileSig) return;
     _pickemProfile = next;
