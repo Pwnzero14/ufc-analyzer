@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '790', date: '2026-11-13', title: 'Model v88: Pick6 in Parlay Lab, and the same-fight tax as the apps really cut it',
+    text: 'Parlay Lab now prices every slip on Pick6 too (the P6 row). Pick6 pays the same with or without same-fight pairs: 2.7x, 5x, 8x, 10x and 18x for 2 to 6 picks, from your own Pick6 slips (the app read 8x for every 4-pick shape). The same-fight tax is now what your screenshots showed instead of a guess. Underdog cuts about x0.73 per pair of both fighters\u2019 SS going the same way: a 2-pick 3.5x to 2.55x, a 4-pick 12x to 8.76x with one pair and 6.39x with two. PrizePicks cuts by slip size: a 2-pick 3x to 2x, a 4-pick 10x to 8.75x with one pair and 5.25x with two (the old guess said 4.44x). Both SS overs are taxed like both unders. So Parlay Lab shows where a slip pays most: the two-stack 4-pick pays 8x on Pick6 against 6.39x on Underdog and 5.25x on PrizePicks, while a 4-pick with both fights split pays 12x on Underdog. A slip size the screenshots didn\u2019t cover uses the nearest measured cut and the tax chip shows ≈. A book that won\u2019t take the slip as built (no line for a leg there, or the side isn\u2019t offered, like a Pick6 SS under on an underdog) is dimmed, marked not on P6 / UD / PP, and never starred as the best book. The Underdog 4-pick stack slip loses its ~ (6.39x is confirmed), and Pick6 legs are priced from the table.',
+    where: 'Parlay Lab \u00b7 AI Best Picks \u203a SS stacks', open: '[data-view="parlaylab"]',
+  },
+  {
     id: '789', date: '2026-11-13', title: 'Stack slips: one tap loads the slip into Parlay Lab',
     text: 'Each row in ▣ STACK SLIPS (Best Picks \u203a SS stacks) now has a + LOAD button. It replaces Parlay Lab\u2019s slip with that row\u2019s legs, on that app\u2019s lines and sides (Pick6 for the over stacks, Underdog for the under stacks), and opens Parlay Lab, which prices it with the same-fight tax. A leg Parlay Lab has no line for on that app won\u2019t show in the slip, and the message says how many. Parlay Lab has no Pick6 payout table, so for a Pick6 stack slip its prices are Underdog\u2019s and PrizePicks\u2019: Pick6 pays what the row says (your own Pick6 slips\u2019 payout).',
     where: 'AI Best Picks \u203a SS stacks \u203a STACK SLIPS',

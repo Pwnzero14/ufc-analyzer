@@ -17,9 +17,9 @@
 // Which slip: the size you play most on that book, from your Parlay Ledger (the last
 // 50 slips on it; a tie goes to the smaller slip, the stricter breakeven). No slips on
 // a book yet: 2 legs, the app's standard 2-pick.
-// Which payouts: PICKEM_PAYOUTS for Underdog and PrizePicks (Power, or Flex when your
-// PP slips' TO WIN says Flex). Pick6 and Betr aren't in that table until their
-// payouts are confirmed in-app, so they take what your own slips on that book paid
+// Which payouts: PICKEM_PAYOUTS for Underdog, PrizePicks (Power, or Flex when your
+// PP slips' TO WIN says Flex) and, since 790, Pick6. Betr isn't in that table until its
+// payouts are confirmed in-app, so it takes what your own slips there paid
 // (median TO WIN ÷ stake at that size, 2+ slips); with none, the lower of UD's and PP
 // Power's multiplier at that size, marked assumed.
 //
@@ -296,10 +296,37 @@ export function sameFightUncheckedPairs(legs: TaxLeg[], norm: (s: string) => str
   return n;
 }
 
-/** A payout table with the all-hit tier cut once per taxed pair. */
-export function taxedTier(tier: PayoutTier, n: number, factor: number | undefined, pairs: number): PayoutTier {
-  if (!factor || !(pairs > 0) || tier[n] == null) return tier;
-  return { ...tier, [n]: Math.round(tier[n]! * factor ** pairs * 100) / 100 };
+/** 790: how a book's tax rule (config SAME_FIGHT_TAX) cuts an n-leg slip's all-hit payout
+ *  holding `pairs` taxed pairs, and whether that cut was measured in-app. */
+export interface TaxRule { perPair?: number; measuredSizes?: number[]; bySize?: Record<number, Record<number, number>> }
+export function sameFightTaxFactor(rule: TaxRule | undefined, legs: number, pairs: number): { factor: number; measured: boolean } {
+  if (!rule || !(pairs > 0)) return { factor: 1, measured: true };
+  if (rule.perPair != null) {
+    const measured = (rule.measuredSizes || []).includes(legs) && pairs <= Math.floor(legs / 2);
+    return { factor: rule.perPair ** pairs, measured };
+  }
+  const by = rule.bySize || {};
+  const exact = by[legs]?.[pairs];
+  if (exact != null) return { factor: exact, measured: true };
+  // The nearest measured size (the bigger on a tie); past its most pairs, each extra pair
+  // takes the same step as its last one.
+  const sizes = Object.keys(by).map(Number).sort((a, b) => Math.abs(a - legs) - Math.abs(b - legs) || b - a);
+  for (const s of sizes) {
+    const t = by[s]!;
+    if (t[pairs] != null) return { factor: t[pairs]!, measured: false };
+    const ps = Object.keys(t).map(Number).sort((a, b) => a - b);
+    const top = ps[ps.length - 1];
+    if (top == null) continue;
+    const step = ps.length > 1 ? t[top]! / t[ps[ps.length - 2]!]! : t[top]!;
+    return { factor: t[top]! * step ** Math.max(0, pairs - top), measured: false };
+  }
+  return { factor: 1, measured: false };
+}
+
+/** A payout table with the all-hit tier cut by a tax factor (sameFightTaxFactor). */
+export function taxedTier(tier: PayoutTier, n: number, factor: number): PayoutTier {
+  if (!(factor > 0) || factor >= 1 || tier[n] == null) return tier;
+  return { ...tier, [n]: Math.round(tier[n]! * factor * 100) / 100 };
 }
 
 /** The median a book's 2-pick slips paid (TO WIN ÷ stake), 2+ slips; Pick6 and Betr have no table. */
@@ -324,18 +351,21 @@ export function slipPaidBySize(slips: SlipLike[]): Partial<Record<PickemBook, Re
 
 /** What one app pays a 2-pick of one leg on each fighter of a fight, or null when it won't take it.
  *  `taxed`: both legs SS going the same way (isTaxedPair). */
-export function sameFightPairPayout(book: string, taxed: boolean, payouts: PayoutTables, tax: Record<string, number>, paid2: Partial<Record<PickemBook, number>>):
+export function sameFightPairPayout(book: string, taxed: boolean, payouts: PayoutTables, tax: Record<string, TaxRule>, paid2: Partial<Record<PickemBook, number>>):
   { mult: number; taxed: boolean; source: 'table' | 'yours' | 'assumed' } | null {
   const top = (key: string): number | null => payouts[key]?.byLegs[2]?.[2] ?? null;
   if (book === 'underdog' || book === 'prizepicks') {
     const key = book === 'underdog' ? 'ud_standard' : 'pp_power';
     const m = top(key);
     if (m == null) return null;
-    const f = taxed ? tax[key] : undefined;
-    return { mult: Math.round(m * (f ?? 1) * 100) / 100, taxed: !!f, source: 'table' };
+    const f = taxed ? sameFightTaxFactor(tax[key], 2, 1).factor : 1;
+    return { mult: Math.round(m * f * 100) / 100, taxed: taxed && f < 1, source: 'table' };
   }
   if (book === 'betr' && taxed) return null; // Betr's pick'em doesn't take both fighters' SS
   if (book === 'pick6' || book === 'betr') {
+    // 790: Pick6 has a table now (no tax); Betr still goes by what its 2-picks paid.
+    const t = top(book);
+    if (t != null) return { mult: t, taxed: false, source: 'table' };
     const m = paid2[book];
     return m != null ? { mult: m, taxed: false, source: 'yours' } : { mult: 3, taxed: false, source: 'assumed' };
   }

@@ -1019,7 +1019,15 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      it (the finder priced every pair at 3x). And Underdog SS unders count as placeable
 //      for favourites too, read from the side flag Underdog's feed records, as TD already
 //      was (it took Gane's and Hokit's unders; every fighter on UFC 334 has the flag).
-export const MODEL_VERSION = 87;
+//   88 — Pick6 in the payout table, and the same-fight tax as measured (Abdi's 4-pick
+//      screenshots, 11-13). Pick6 pays the same with or without same-fight pairs (2-pick
+//      2.7x, 3-pick 5x, 4-pick 8x, 5-pick 10x, 6-pick 18x from his own Pick6 slips; the
+//      4-pick read 8x in-app for every shape), so Parlay Lab gets a P6 row and Pick6 legs
+//      are priced from the table. The tax: Underdog about x0.73 per same-way SS pair
+//      (2-pick 3.5x to 2.55x; 4-pick 12x to 8.76x to 6.39x), PrizePicks by size, not per
+//      pair (2-pick 3x to 2x; 4-pick 10x to 8.75x with one pair, 5.25x with two). Both SS
+//      overs are taxed the same as both unders (the all-overs 4-picks were cut).
+export const MODEL_VERSION = 88;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
@@ -1049,9 +1057,9 @@ export const FP_CONFIDENCE_CEILING = 92;
 // ── PICK-EM PAYOUT TABLES ───────────────────────────────────────────────
 // Stake-inclusive multiplier by slip size: byLegs[legCount][hitCount] → payout.
 // Standard published tables — VERIFY IN-APP before big slips; promos, boosts,
-// and state rules shift them. Betr and Pick6 are intentionally absent until
-// their multipliers are confirmed in-app; adding an entry here is all it takes
-// to light them up in Parlay Lab's slip EV row.
+// and state rules shift them. Betr is intentionally absent until its multipliers are
+// confirmed in-app; adding an entry here is all it takes to light it up in Parlay Lab's
+// slip EV row. Pick6 is in since 790 (MODEL v88).
 // GLOW-UP 605 — also prices single pick'em legs (services/pickem-ev.ts). A Pick6 or Betr
 // table added here under the key 'pick6' / 'betr' replaces the stand-in those books use.
 export const PICKEM_PAYOUTS: Record<string, { label: string; byLegs: Record<number, Record<number, number>> }> = {
@@ -1070,6 +1078,12 @@ export const PICKEM_PAYOUTS: Record<string, { label: string; byLegs: Record<numb
     5: { 5: 10, 4: 2, 3: 0.4 },
     6: { 6: 25, 5: 2, 4: 0.4 },
   } },
+  // 790: Pick6, from his own Pick6 slips (median TO WIN ÷ stake by size) and the in-app
+  // 4-pick (8x for every shape, 11-13). Pick6 shows "8x or more": boosted legs pay more.
+  // No same-fight tax on Pick6.
+  pick6: { label: 'P6', byLegs: {
+    2: { 2: 2.7 }, 3: { 3: 5 }, 4: { 4: 8 }, 5: { 5: 10 }, 6: { 6: 18 },
+  } },
 };
 
 // 785 · THE SAME-FIGHT TAX. Underdog and PrizePicks cut the all-hit payout when a slip
@@ -1082,8 +1096,19 @@ export const PICKEM_PAYOUTS: Record<string, { label: string; byLegs: Record<numb
 // SS overs are assumed taxed the same way (same reason) until checked. Bigger slips are
 // assumed to take the same cut. Pick6 isn't taxed (his same-fight slips there paid like
 // any other), and Betr's pick'em doesn't take the SS pair at all.
-export const SAME_FIGHT_TAX: Record<string, number> = {
-  ud_standard: 2.55 / 3.5,
-  pp_power: 2 / 3,
-  pp_flex: 1.7 / 2,
+// 790 · measured on 4-picks too (his screenshots, Gane/Hokit + Harrison/Nunes SS, 11-13):
+//   Underdog: x0.73 per pair, the same on a 2-pick (3.5x to 2.55x) and a 4-pick (12x to
+//     8.76x with one pair, 6.39x with two): perPair.
+//   PrizePicks Power: not per pair. 2-pick 3x to 2x; 4-pick 10x to 8.75x (one pair),
+//     5.25x (two): bySize[legs][pairs]. Other sizes use the nearest measured size, marked
+//     as assumed.
+//   PrizePicks Flex: 2-pick 2x to 1.7x (the 1-of-2 tier stays 0.5x); bigger Flex slips
+//     not measured: the 2-pick's cut is used and marked as assumed.
+//   Both SS overs are taxed the same as both unders (the all-overs 4-picks were cut).
+//   Pick6: none (8x for every shape).
+export interface SameFightTaxRule { perPair?: number; measuredSizes?: number[]; bySize?: Record<number, Record<number, number>> }
+export const SAME_FIGHT_TAX: Record<string, SameFightTaxRule> = {
+  ud_standard: { perPair: Math.sqrt(6.39 / 12), measuredSizes: [2, 4] },
+  pp_power: { bySize: { 2: { 1: 2 / 3 }, 4: { 1: 0.875, 2: 0.525 } } },
+  pp_flex: { bySize: { 2: { 1: 1.7 / 2 } } }, // bigger Flex slips: not measured (assumed from the 2-pick)
 };
