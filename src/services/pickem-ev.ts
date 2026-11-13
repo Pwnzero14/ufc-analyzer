@@ -305,9 +305,19 @@ export function taxedTier(tier: PayoutTier, n: number, factor: number | undefine
 /** The median a book's 2-pick slips paid (TO WIN ÷ stake), 2+ slips; Pick6 and Betr have no table. */
 export function twoPickPaid(slips: SlipLike[]): Partial<Record<PickemBook, number>> {
   const out: Partial<Record<PickemBook, number>> = {};
+  for (const [b, by] of Object.entries(slipPaidBySize(slips)) as Array<[PickemBook, Record<number, number>]>) if (by[2] != null) out[b] = by[2];
+  return out;
+}
+
+/** 788: the median each book's slips paid at each size (TO WIN ÷ stake), sizes with 2+ slips. */
+export function slipPaidBySize(slips: SlipLike[]): Partial<Record<PickemBook, Record<number, number>>> {
+  const out: Partial<Record<PickemBook, Record<number, number>>> = {};
   for (const b of PICKEM_BOOKS) {
-    const r = paidRatios((slips || []).filter(s => s && !s.voidedAt && Array.isArray(s.legs) && s.legs.length === 2 && slipBook(s) === b));
-    if (r.length >= 2) out[b] = Math.round(median(r) * 100) / 100;
+    const mine = (slips || []).filter(s => s && !s.voidedAt && Array.isArray(s.legs) && s.legs.length >= 2 && slipBook(s) === b);
+    for (const n of new Set(mine.map(s => s.legs.length))) {
+      const r = paidRatios(mine.filter(s => s.legs.length === n));
+      if (r.length >= 2) (out[b] = out[b] || {})[n] = Math.round(median(r) * 100) / 100;
+    }
   }
   return out;
 }

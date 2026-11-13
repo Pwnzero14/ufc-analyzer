@@ -58171,6 +58171,23 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
 .ssk-ubook b { color: var(--text1); }
 .ssk-ubook i { font-style: normal; color: var(--text3); font-weight: 600; }
 .fight-spine-corr.corr-together { background: rgba(86,195,255,0.08); color: #9ad8ff; border-color: rgba(86,195,255,0.4); }
+/* PASS 788 · stack slips: each stack as the slip you'd enter */
+.ssk-label.ssk-label-slips { margin-top: 12px; color: var(--blue); text-shadow: 0 0 8px rgba(86,195,255,0.35); }
+.ssk-slips { display: flex; flex-direction: column; gap: 5px; }
+.ssk-slip { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto auto 52px; gap: 10px; align-items: center; cursor: help;
+  padding: 5px 10px; border-radius: 5px; background: rgba(20,27,45,0.85); border: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700; color: var(--text2); }
+.ssk-sbook { color: var(--blue); letter-spacing: .06em; }
+.ssk-slegs { color: var(--text1); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssk-spay b { color: var(--text1); }
+.ssk-srec { color: var(--text3); font-weight: 600; }
+.ssk-sev { text-align: right; font-weight: 800; }
+.ssk-sev.pos { color: var(--green); } .ssk-sev.neg { color: var(--red); }
+@media (max-width: 700px) {
+  .ssk-slip { grid-template-columns: 1fr auto; row-gap: 3px; }
+  .ssk-slegs { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+  .ssk-spay, .ssk-srec { grid-row: 3; } .ssk-sev { grid-row: 1; grid-column: 2; }
+}
 </style>
 </head>
 <body>

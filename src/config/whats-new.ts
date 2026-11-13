@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '788', date: '2026-11-13', title: 'Stack slips: each SS stack as the slip you\u2019d enter',
+    text: 'Under the SS stacks in Best Picks, ▣ STACK SLIPS shows the card\u2019s stacks as slips, priced at what each app pays: the top over stack as a Pick6 2-pick, the top two over stacks as a Pick6 4-pick (Pick6 doesn\u2019t cut same-fight pairs, so they pay like any other: what your own Pick6 2- and 4-picks paid), the top under stack as an Underdog 2-pick (about 2.55x after the same-fight tax) and the top two under stacks as an Underdog 4-pick (the tax on a 4-pick is assumed, marked ~). Each row shows the payout, the rate it needs and how often that slip cashed on past cards with each app\u2019s own lines: the top over stack 17 of 27 (needs about 37% at 2.7x), the top two over stacks together 5 of 27 (needs 12.5% at 8x), the top under stack 12 of 26, the top two under stacks together 5 of 26. The #2 over stack on its own was weak (6 of 27), so the 4-pick leans on the #1. These are under 30 cards each: records to weigh, not a model. Once cards are graded, each row also shows its live record from the stack log.',
+    where: 'AI Best Picks \u203a SS stacks \u203a STACK SLIPS',
+  },
+  {
     id: '787', date: '2026-11-13', title: 'A weekly cloud copy of the line archive',
     text: 'The line archive (every line each book posted on every card, openers to closes) lived only on this laptop: the phone snapshot leaves it out because it is big. Now once a week the laptop uploads a copy to your phone site, which keeps the last 4 weekly copies, and the 3-hourly snapshot drop carries the newest one into your private snapshots repo, so a wiped Chrome profile no longer loses it and the cloud can finally test ideas that need line movement (Market Ripple). The Archive tab has a ☁ Line archive button that says when it last copied and copies now on a click. To restore, ⇪ Import line history takes the copied file. Laptop only, nothing on the board changes. Needs this update to reach the phone site before the first copy works.',
     where: 'Archive › ☁ Line archive (next to ⇪ Import line history)',

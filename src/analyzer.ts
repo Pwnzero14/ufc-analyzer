@@ -40,7 +40,7 @@ import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from '
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
-import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, twoPickPaid, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs } from './services/pickem-ev.js';
+import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs } from './services/pickem-ev.js';
 import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
@@ -298,6 +298,8 @@ function createPlaceholderAnalyzerFighter(name: string, opponent: string): Analy
 let _pickemProfile: PickemProfile = buildPickemProfile([], PICKEM_PAYOUTS);
 // 785: what his own 2-pick slips paid on Pick6 and Betr (no published table), for the Same-Fight Finder.
 let _pickemPaid2: Partial<Record<PickemBook, number>> = {};
+// 788: what his slips paid at every size per book (Pick6 has no published table).
+let _pickemPaidN: Partial<Record<PickemBook, Record<number, number>>> = {};
 const pickemProfileSig = (p: PickemProfile): string =>
   JSON.stringify(PICKEM_BOOKS.map(b => [p[b].legs, p[b].source, p[b].flex, p[b].tier, p[b].seen]));
 let _pickemProfileSig = pickemProfileSig(_pickemProfile);
@@ -2923,8 +2925,80 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
   const underHtml = !ulist.length ? '' : `
     <div class="ssk-label ssk-label-under" title="Every fight where Underdog or PrizePicks takes both fighters' SS unders on one slip, ranked by the higher of the two finish rates (last 8 fights each). On 28 past cards the top three per card went both under ${SS_UNDER_STATS.top3} (49%), against ${SS_UNDER_STATS.base} (44%) for any fight, so the ranking adds a little; most of the edge is the pair itself. Fights where neither fighter finishes much (both under 35%) went both under ${SS_UNDER_STATS.low} and are left out. On Underdog's lines alone: ${SS_UNDER_STATS.ud} (43%), top three ${SS_UNDER_STATS.udTop3}. Underdog pays the pair about 2.55x (needs 39%), PrizePicks 2x (needs 50%), after the same-fight tax.">⇊ SS UNDER STACKS <i>${ulist.length}</i><span class="ssk-sub">best 3 · ${_ssLive?.under ? `live ${_ssLive.under[0]}/${_ssLive.under[1]} · ` : ''}past top 3 ${SS_UNDER_STATS.top3}, any fight ${SS_UNDER_STATS.base} · UD ~2.55x needs 39%, PP 2x needs 50%</span></div>
     <div class="ssk-grid">${ucards}</div>`;
-  return `<div class="bp-ss-stacks">${overHtml}${underHtml}
+  return `<div class="bp-ss-stacks">${overHtml}${underHtml}${ssStackSlipsHtml(list, ulist)}
   </div>`;
+}
+
+// ── PASS 788 · STACK SLIPS ──────────────────────────────────────────────────
+// The stacks as the slips he would enter, priced at what each app pays. Pick6
+// doesn't tax same-fight pairs (his same-fight slips there paid 2.7x / 8x like any
+// other), so the over stacks go there; the under stacks go to Underdog, taxed (785).
+// Measured on the 11-13 backup with each app's own lines: the #1 over stack went
+// both over 17/27 on Pick6 lines, #2 6/27, #1 and #2 on the same card 5/27; the #1
+// and #2 under stacks 12/26 each on Underdog lines, both on the same card 5/26.
+// Small samples: shown as records, with the live log's record beside them once
+// cards are graded. Display only.
+const SS_SLIP_STATS = { p6one: [17, 27], p6two: [5, 27], udOne: [12, 26], udTwo: [5, 26] } as const;
+function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
+  const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
+  const p6Line = (f: AnalyzerFighter): number | null =>
+    sideOfferedOnBook(f, 'ss', 'over', 'pick6') ? (getSourceLineEntries(f, 'ss').find(e => e.platform === 'pick6')?.value ?? null) : null;
+  // What the app pays at this size: his own slips' median there, else the table, else the lower of UD's and PP's.
+  const paid = (book: PickemBook, n: number): { m: number; src: 'yours' | 'table' | 'assumed' } => {
+    const mine = _pickemPaidN[book]?.[n];
+    if (mine != null) return { m: mine, src: 'yours' };
+    const t = book === 'underdog' ? PICKEM_PAYOUTS.ud_standard?.byLegs[n]?.[n] : book === 'prizepicks' ? PICKEM_PAYOUTS.pp_power?.byLegs[n]?.[n] : undefined;
+    if (t != null) return { m: t, src: 'table' };
+    const c = [PICKEM_PAYOUTS.ud_standard?.byLegs[n]?.[n], PICKEM_PAYOUTS.pp_power?.byLegs[n]?.[n]].filter((x): x is number => typeof x === 'number');
+    return { m: c.length ? Math.min(...c) : 3, src: 'assumed' };
+  };
+  type Row = { label: string; legs: string; mult: number; rec: readonly [number, number]; live: [number, number] | null | undefined; payNote: string; assumed: boolean; what: string };
+  const rows: Row[] = [];
+  const srcNote = (src: string, book: string, n: number): string => src === 'yours' ? `what your own ${book} ${n}-picks paid` : src === 'table' ? `${book}'s ${n}-pick` : `assumed: no ${book} ${n}-picks in your ledger yet`;
+  const [o1, o2] = list;
+  const p6 = (s: SsStack | undefined): { a: number; b: number } | null => {
+    if (!s) return null;
+    const a = p6Line(s.a.f), b = p6Line(s.b.f);
+    return a != null && b != null ? { a, b } : null;
+  };
+  const l1 = p6(o1), l2 = p6(o2);
+  if (o1 && l1) {
+    const pay = paid('pick6', 2);
+    rows.push({ label: 'P6 2-pick', legs: `▲ ${last(o1.a.f.name)} ${l1.a} + ▲ ${last(o1.b.f.name)} ${l1.b}`, mult: pay.m, rec: SS_SLIP_STATS.p6one, live: _ssLive?.r1, payNote: `${srcNote(pay.src, 'Pick6', 2)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top over stack' });
+  }
+  if (o1 && o2 && l1 && l2) {
+    const pay = paid('pick6', 4);
+    rows.push({ label: 'P6 4-pick', legs: `${last(o1.a.f.name)} + ${last(o1.b.f.name)} · ${last(o2.a.f.name)} + ${last(o2.b.f.name)}, all ▲`, mult: pay.m, rec: SS_SLIP_STATS.p6two, live: _ssLive?.pair, payNote: `${srcNote(pay.src, 'Pick6', 4)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top two over stacks' });
+  }
+  const [u1, u2] = ulist;
+  const ud = (s: SsUnderStack | undefined): SsUnderBook | undefined => s?.books.find(b => b.book === 'underdog');
+  const b1 = ud(u1), b2 = ud(u2);
+  if (u1 && b1) {
+    rows.push({ label: 'UD 2-pick', legs: `▼ ${last(u1.a.f.name)} ${b1.la} + ▼ ${last(u1.b.f.name)} ${b1.lb}`, mult: b1.mult, rec: SS_SLIP_STATS.udOne, live: _ssLive?.ur1, payNote: 'Underdog after the same-fight tax (seen in-app on both SS unders)', assumed: false, what: 'the top under stack' });
+  }
+  if (u1 && u2 && b1 && b2) {
+    const base = paid('underdog', 4);
+    const legs = [u1.a.f, u1.b.f, u2.a.f, u2.b.f].reduce((acc, f) => acc * (udSideMult(f, 'ss', 'under') ?? 1), 1);
+    const tax = SAME_FIGHT_TAX['ud_standard'] ?? 1;
+    const m = Math.round(base.m * tax * tax * legs * 100) / 100;
+    rows.push({ label: 'UD 4-pick', legs: `${last(u1.a.f.name)} + ${last(u1.b.f.name)} · ${last(u2.a.f.name)} + ${last(u2.b.f.name)}, all ▼`, mult: m, rec: SS_SLIP_STATS.udTwo, live: _ssLive?.upair, payNote: `Underdog's ${base.m}x 4-pick cut once per pair; the cut on a 4-pick hasn't been checked, so check the app`, assumed: true, what: 'the top two under stacks' });
+  }
+  if (!rows.length) return '';
+  const pct = (h: number, n: number): string => `${Math.round((100 * h) / n)}%`;
+  const html = rows.map(r => {
+    const [h, n] = r.rec;
+    const ev = Math.round(((h / n) * r.mult - 1) * 100);
+    const need = Math.round(100 / r.mult);
+    const live = r.live && r.live[1] ? ` · live ${r.live[0]}/${r.live[1]}` : '';
+    return `<div class="ssk-slip" title="${r.label} of ${r.what}: ${r.legs}. Pays about ${r.mult}x (${r.payNote}), so it needs to cash ${need}% of the time. On past cards it cashed ${h} of ${n} (${pct(h, n)}): ${ev >= 0 ? '+' : ''}${ev}% per entry at that rate. A small sample: treat it as a record, not a promise.${live ? ` Since the log started: ${r.live![0]} of ${r.live![1]}.` : ''}">`
+      + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}</span>`
+      + `<span class="ssk-spay"><b>${r.assumed ? '~' : ''}${r.mult}x</b> needs ${need}%</span>`
+      + `<span class="ssk-srec">past ${h}/${n} · ${pct(h, n)}${live}</span>`
+      + `<span class="ssk-sev ${ev >= 0 ? 'pos' : 'neg'}">${ev >= 0 ? '+' : ''}${ev}%</span></div>`;
+  }).join('');
+  return `
+    <div class="ssk-label ssk-label-slips" title="Each stack as the slip you would enter. Over stacks go on Pick6, which doesn't cut same-fight pairs; under stacks go on Underdog, which does (about 2.55x for a 2-pick). Each row shows what the app pays, the rate that needs, and how often that slip cashed on past cards with each app's own lines. Fewer than 30 cards each, so these are records to weigh, not a model.">▣ STACK SLIPS<span class="ssk-sub">each stack as a slip · pays · needs · past record (under 30 cards)</span></div>
+    <div class="ssk-slips">${html}</div>`;
 }
 
 // 546d — STACK LOG + SCORECARD. Each card's top 3 stacks are saved as shown
@@ -2965,7 +3039,9 @@ async function persistSsStackLog(list: SsStack[], ulist: SsUnderStack[] = []): P
 // 708: the strip header shows the live record from this log (each card's top 3
 // as shown, graded on settled SS results) once a card is graded, instead of the
 // 10-12 replay numbers alone.
-type SsStackLive = { cards: number; r1: [number, number]; top: [number, number]; under?: [number, number] };
+type SsStackLive = { cards: number; r1: [number, number]; top: [number, number]; under?: [number, number];
+  /** 788: #1 and #2 over stacks both hit on one card; the #1 under stack; #1 and #2 under stacks on one card. */
+  pair?: [number, number]; ur1?: [number, number]; upair?: [number, number] };
 let _ssLive: SsStackLive | null = null;
 function gradeSsStackLog(log: SsStackLogEntry[], rows: PropArchiveRecord[]): SsStackLive | null {
   const norm = (n: unknown): string => (normalizeName(String(n || '')) || String(n || '')).toLowerCase();
@@ -2981,22 +3057,29 @@ function gradeSsStackLog(log: SsStackLogEntry[], rows: PropArchiveRecord[]): SsS
     if (!mine.length) mine = ss.filter(r => evNorm(r.event).includes(key) && Math.abs(Date.parse(String(r.date || '')) - e.cardTs) < 3 * 86_400_000);
     const res = (f: string): number | null => { const n = norm(f); const m = mine.find(r => norm(r.fighter) === n); return m ? Number(m.result) : null; };
     let any = false;
+    const byRank = new Map<number, number>(), uByRank = new Map<number, number>();
     for (const st of e.stacks) {
       const ra = res(st.a), rb = res(st.b);
       if (ra == null || rb == null || ra === st.la || rb === st.lb) continue;
       const hit = ra > st.la && rb > st.lb ? 1 : 0;
       any = true;
+      byRank.set(st.rank, hit);
       out.top[0] += hit; out.top[1]++;
       if (st.rank === 1) { out.r1[0] += hit; out.r1[1]++; }
     }
+    if (byRank.has(1) && byRank.has(2)) { out.pair = out.pair || [0, 0]; out.pair[0] += byRank.get(1)! && byRank.get(2)! ? 1 : 0; out.pair[1]++; }
     // 786: the under stacks, graded at the lines saved with them.
     for (const st of e.under || []) {
       const ra = res(st.a), rb = res(st.b);
       if (ra == null || rb == null || ra === st.la || rb === st.lb) continue;
       out.under = out.under || [0, 0];
-      out.under[0] += ra < st.la && rb < st.lb ? 1 : 0; out.under[1]++;
+      const uh = ra < st.la && rb < st.lb ? 1 : 0;
+      out.under[0] += uh; out.under[1]++;
+      uByRank.set(st.rank, uh);
+      if (st.rank === 1) { out.ur1 = out.ur1 || [0, 0]; out.ur1[0] += uh; out.ur1[1]++; }
       any = true;
     }
+    if (uByRank.has(1) && uByRank.has(2)) { out.upair = out.upair || [0, 0]; out.upair[0] += uByRank.get(1)! && uByRank.get(2)! ? 1 : 0; out.upair[1]++; }
     if (any) out.cards++;
   }
   return out.cards ? out : null;
@@ -45517,6 +45600,7 @@ async function loadPickemProfile(): Promise<void> {
     for (const list of Object.values(all)) if (Array.isArray(list)) slips.push(...list);
     const next = buildPickemProfile(slips, PICKEM_PAYOUTS);
     _pickemPaid2 = twoPickPaid(slips);
+    _pickemPaidN = slipPaidBySize(slips);
     const sig = pickemProfileSig(next);
     if (sig === _pickemProfileSig) return;
     _pickemProfile = next;
