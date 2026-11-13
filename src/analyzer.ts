@@ -50140,16 +50140,21 @@ function rtCardHtml(): string {
     const arrow = p.lean === 'over' ? '▲' : p.lean === 'under' ? '▼' : '·';
     const side = (p.lean ?? 'under').toUpperCase();
     const title = `Load ${who}: ${RT_LABEL[p.stat]} ${side} ${p.line} (${RT_BOOK_SHORT[p.book] || p.book})${p.lean ? `, the side the model leans${p.conf != null ? ` at ${p.conf}` : ''}` : '. The model has no lean, so it starts on the under'}`;
-    return `<button type="button" class="rt-prop ${p.lean ?? 'none'}${_rtCardSel.key === key ? ' on' : ''}" data-rt-prop="${key}" title="${tpEsc(title)}" aria-pressed="${_rtCardSel.key === key}"><b>${RT_LABEL[p.stat]}</b><span>${p.line}</span><i aria-hidden="true">${arrow}</i></button>`;
+    const pk = _rtCombo.on ? _rtCombo.picks.indexOf(key) : -1;
+    const lit = _rtCombo.on ? pk >= 0 : _rtCardSel.key === key;
+    return `<button type="button" class="rt-prop ${p.lean ?? 'none'}${lit ? ' on' : ''}${pk >= 0 ? ' pick' : ''}" data-rt-prop="${key}" title="${tpEsc(_rtCombo.on ? `${pk >= 0 ? 'Drop' : 'Pick'} ${who}: ${RT_LABEL[p.stat]} ${p.line}` : title)}" aria-pressed="${lit}">${pk >= 0 ? `<em class="rt-pick-badge">${pk ? 'B' : 'A'}</em>` : ''}<b>${RT_LABEL[p.stat]}</b><span>${p.line}</span><i aria-hidden="true">${arrow}</i></button>`;
   };
   const corner = (c: RtCardCorner | null, side: 'a' | 'b'): string => (c
     ? `<div class="rt-corner"><div class="rt-corner-name">${tpEsc(prettyName(c.f.name))}${c.ml != null ? `<em>${c.ml > 0 ? '+' : ''}${c.ml}</em>` : ''}</div><div class="rt-props">${c.props.length ? c.props.map(p => chip(`${i}|${side}|${p.stat}`, p, prettyName(c.f.name))).join('') : '<span class="rt-noprops">no lines posted yet</span>'}</div></div>`
     : '<div class="rt-corner"><span class="rt-noprops">opponent not on the board</span></div>');
   const ft = fx.ft ? `<div class="rt-ftrow"><span class="rt-cap">THE FIGHT</span>${chip(`${i}|ft|ft`, fx.ft, 'the fight')}</div>` : '';
-  const note = _rtCardLoaded
-    ? `<div class="rt-card-note">Loaded <b>${tpEsc(_rtCardLoaded)}</b>. Each condition is his number, pointing the way he sits from the typical prop. Change or clear any of them.</div>`
-    : '<div class="rt-card-note">Pick a fight, then a prop. It loads that bet with the fighter’s own numbers and runs it.</div>';
-  return `<div class="rt-card" id="rtCard"><div class="rt-card-head"><span class="rt-cap">THIS CARD</span><span class="rt-card-ev">${tpEsc(upcomingEventName || 'Upcoming card')}</span><span class="rt-card-n">${fights.length} fight${fights.length === 1 ? '' : 's'}</span></div><div class="rt-ftabs" role="tablist" aria-label="Fights on this card">${tabs}</div><div class="rt-fight">${corner(fx.a, 'a')}<span class="rt-vs" aria-hidden="true">VS</span>${corner(fx.b, 'b')}</div>${ft}${note}</div>`;
+  const note = _rtCombo.on
+    ? `<div class="rt-card-note rt-combo-note"><b>COMBO</b> Tap two props${_rtCombo.picks.length ? ` (${_rtCombo.picks.length} of 2 picked)` : ''}. In the same fight it shows how often both hit together, against what you’d expect if they had nothing to do with each other. Tap a picked prop again to drop it.</div>`
+    : _rtCardLoaded
+      ? `<div class="rt-card-note">Loaded <b>${tpEsc(_rtCardLoaded)}</b>. Each condition is his number, pointing the way he sits from the typical prop. Change or clear any of them.</div>`
+      : '<div class="rt-card-note">Pick a fight, then a prop. It loads that bet with the fighter’s own numbers and runs it. SCAN runs every prop at once; COMBO pairs two.</div>';
+  const acts = `<span class="rt-card-acts"><button type="button" class="rt-card-btn" data-rt-scan-all title="Run every prop on the card with the conditions a tap fills, in one table">▶ SCAN ALL PROPS</button><button type="button" class="rt-card-btn combo${_rtCombo.on ? ' on' : ''}" data-rt-combo aria-pressed="${_rtCombo.on}" title="Pick two props and see how often they hit together">⚭ COMBO</button></span>`;
+  return `<div class="rt-card${_rtCombo.on ? ' is-combo' : ''}" id="rtCard"><div class="rt-card-head"><span class="rt-cap">THIS CARD</span><span class="rt-card-ev">${tpEsc(upcomingEventName || 'Upcoming card')}</span><span class="rt-card-n">${fights.length} fight${fights.length === 1 ? '' : 's'}</span>${acts}</div><div class="rt-ftabs" role="tablist" aria-label="Fights on this card">${tabs}</div><div class="rt-fight">${corner(fx.a, 'a')}<span class="rt-vs" aria-hidden="true">VS</span>${corner(fx.b, 'b')}</div>${ft}${note}</div>`;
 }
 // ── 781 · fill a picked field with his number ────────────────────────────────
 // Once a THIS CARD prop is loaded, picking a field in a condition fills it with that
@@ -50203,7 +50208,166 @@ function rtSuggest(field: string): RtSugg | null {
   }
   return null;
 }
-async function rtLoadProp(key: string): Promise<void> {
+// ── PASS 782 · SCAN ALL PROPS and COMBO ─────────────────────────────────────
+type RtKeyed = { fi: number; corner: string; fx: RtCardFight; c: RtCardCorner; o: RtCardCorner | null; prop: RtCardProp };
+function rtResolveKey(key: string, fights: RtCardFight[] = rtCardFights()): RtKeyed | null {
+  const [fi, corner, stat] = key.split('|');
+  const fx = fights[Number(fi)];
+  if (!fx) return null;
+  const c = corner === 'b' ? fx.b : fx.a, o = corner === 'b' ? fx.a : fx.b;
+  const prop = corner === 'ft' ? fx.ft : c?.props.find(p => p.stat === stat) ?? null;
+  return c && prop ? { fi: Number(fi), corner, fx, c, o, prop } : null;
+}
+const rtLastName = (n: string | null | undefined): string => (n ? prettyName(n).split(' ').slice(-1)[0] || n : '—');
+const rtGrade = (o: RtObs, side: RtSide): 'hit' | 'miss' | 'push' => (o.result === o.line ? 'push' : (side === 'over' ? o.result > o.line : o.result < o.line) ? 'hit' : 'miss');
+// Scan: every prop on the card through its tap rule. For each it shows the side the
+// archive favours (the model's lean unless the other side beats its side by more), so
+// a row can disagree with the model. Taking the better side makes a fluke twice as
+// likely: at the 1.5-standard-error bar about 1 prop in 7.5 shows EDGE by luck alone.
+const RT_SCAN_LUCK = 0.134;
+let _rtScanHtml: string | null = null;
+let _rtCombo: { on: boolean; picks: string[]; sides: [RtSide | null, RtSide | null] } = { on: false, picks: [], sides: [null, null] };
+let _rtComboShown = false; // scroll to the combo once per pair, not on every side switch
+async function rtScan(): Promise<void> {
+  const body = document.getElementById('ruleTestBody');
+  if (!body) return;
+  body.classList.add('rt-scanning');
+  const obs = await rtObs();
+  const fights = rtCardFights();
+  type Row = { key: string; who: string; vs: string; stat: string; line: number; book: string; lean: RtSide | null; side: RtSide; res: RtResult; differs: boolean; blocked: boolean };
+  const rows: Row[] = [];
+  for (const [i, fx] of fights.entries()) {
+    const keys: string[] = [];
+    for (const [corner, c] of [['a', fx.a], ['b', fx.b]] as const) for (const p of c?.props || []) keys.push(`${i}|${corner}|${p.stat}`);
+    if (fx.ft) keys.push(`${i}|ft|ft`);
+    for (const key of keys) {
+      const k = rtResolveKey(key, fights);
+      if (!k) continue;
+      const rule = await rtRuleForProp(k.c.f, k.o?.f ?? null, k.prop);
+      const mine = runRule(obs, rule);
+      const theirs = runRule(obs, { ...rule, side: rule.side === 'over' ? 'under' : 'over' });
+      const flip = theirs.gap > mine.gap && theirs.side !== 'few';
+      const ft = k.corner === 'ft';
+      const side: RtSide = flip ? (rule.side === 'over' ? 'under' : 'over') : rule.side;
+      // The book has to take that side: Pick6 control and an underdog's Pick6/Betr FP are over only, etc.
+      const book = k.prop.book as SourcePlatformKey;
+      const blocked = side === 'under' && (k.prop.stat === 'fp' ? shouldSkipFpSideForFighter(k.c.f, 'fp', 'under', book) : !statUnderBookOffered(k.c.f, k.prop.stat, book));
+      rows.push({ key, who: ft ? `${rtLastName(fx.a.f.name)} · ${rtLastName(fx.b?.f.name)}` : prettyName(k.c.f.name), vs: ft ? 'the fight' : `vs ${rtLastName(k.o?.f.name)}`, stat: k.prop.stat, line: k.prop.line, book: k.prop.book, lean: k.prop.lean, side, res: flip ? theirs : mine, differs: flip && k.prop.lean != null, blocked });
+    }
+  }
+  const rank: Record<RtResult['side'], number> = { beats: 0, same: 1, trails: 2, few: 3 };
+  rows.sort((a, b) => rank[a.res.side] - rank[b.res.side] || b.res.gap - a.res.gap || (b.res.hit + b.res.miss) - (a.res.hit + a.res.miss));
+  const judged = rows.filter(r => r.res.side !== 'few').length;
+  const edges = rows.filter(r => r.res.side === 'beats').length;
+  const differs = rows.filter(r => r.differs).length;
+  const luck = Math.round(judged * RT_SCAN_LUCK);
+  const V: Record<RtResult['side'], string> = { beats: 'EDGE', same: 'NO EDGE', trails: 'TRAILS', few: 'TOO FEW' };
+  const row = (r: Row): string => {
+    const n = r.res.hit + r.res.miss, bn = r.res.base.hit + r.res.base.miss;
+    const pct = n ? Math.round((r.res.hit / n) * 100) : null, base = bn ? Math.round((r.res.base.hit / bn) * 100) : null;
+    const gap = r.res.gap;
+    return `<button type="button" class="rt-scan-row ${r.res.side}${r.differs ? ' differs' : ''}${r.blocked ? ' blocked' : ''}" data-rt-scan="${r.key}" data-rt-scan-side="${r.side}" data-f="${r.res.side === 'beats' ? 'edge' : ''} ${r.differs ? 'differs' : ''}" title="Open in the tester">`
+      + `<span class="rs-who">${tpEsc(r.who)}<i>${tpEsc(r.vs)}</i></span>`
+      + `<span class="rs-prop"><b>${RT_LABEL[r.stat]}</b> ${r.line}<i>${RT_BOOK_SHORT[r.book] || r.book}</i></span>`
+      + `<span class="rs-side ${r.side}">${r.side === 'over' ? '▲' : '▼'} ${r.side.toUpperCase()}${r.blocked ? `<em class="nb" title="${RT_BOOK_SHORT[r.book] || r.book} doesn’t take the under on this prop">not on ${RT_BOOK_SHORT[r.book] || r.book}</em>` : r.differs ? '<em>≠ model</em>' : r.lean == null ? '<em class="nl">no lean</em>' : ''}</span>`
+      + `<span class="rs-rec">${r.res.hit}–${r.res.miss}</span>`
+      + `<span class="rs-pct"><b>${pct ?? '—'}${pct != null ? '%' : ''}</b><i>side ${base ?? '—'}%</i></span>`
+      + `<span class="rs-gap ${gap > 0 ? 'pos' : gap < 0 ? 'neg' : ''}">${n && bn ? `${gap > 0 ? '+' : gap < 0 ? '−' : '±'}${Math.abs(gap).toFixed(1)}` : '—'}</span>`
+      + `<span class="rs-v ${r.res.side}">${V[r.res.side]}</span></button>`;
+  };
+  _rtScanHtml = `<div class="rt-scan"><div class="rt-scan-head"><span class="rt-cap">SCAN · ${tpEsc(upcomingEventName || 'this card')}</span><div class="rt-scan-nums"><span><b>${rows.length}</b> props</span><span><b>${edges}</b> show an edge over their side</span><span><b>~${luck}</b> would by luck alone</span>${differs ? `<span><b>${differs}</b> where history favours the other side</span>` : ''}</div>`
+    + `<p class="rt-scan-why">Each prop runs with the conditions a tap fills, on the side the archive favours (the model’s lean unless the other side does better). Taking the better side doubles the room for flukes, so about 1 prop in 7.5 clears the bar by luck: a row is a lead to open and check, not a bet. A row marked “not on” is an under that book doesn’t take.</p>`
+    + `<div class="rt-seg rt-seg-f" data-rt-scan-filter role="radiogroup"><button type="button" class="rt-opt on" data-f="all">ALL ${rows.length}</button><button type="button" class="rt-opt" data-f="edge">EDGE ${edges}</button><button type="button" class="rt-opt" data-f="differs">≠ MODEL ${differs}</button></div></div>`
+    + `<div class="rt-scan-cols" aria-hidden="true"><span>FIGHTER</span><span>PROP</span><span>SIDE</span><span>RECORD</span><span>HIT</span><span>EDGE</span><span></span></div>`
+    + `<div class="rt-scan-list" data-f="all">${rows.map(row).join('')}</div></div>`;
+  body.classList.remove('rt-scanning');
+  body.innerHTML = _rtScanHtml;
+  rtShowBody(body);
+}
+/** Bring the result into view (the scan and combo start from the top of the window). */
+function rtShowBody(body: HTMLElement): void {
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try { body.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); } catch { /* old engines */ }
+}
+// Combo: two props. In the same fight, every past fight with both props on that
+// relation (same fighter, or one each) is a pair; it shows each alone, both together
+// and what both would be if they had nothing to do with each other (A × B). "Lines
+// like these" keeps only pairs where each leg's line sat his way of the typical line.
+// Different fights share nothing, so both is A × B.
+async function rtComboRun(): Promise<void> {
+  const body = document.getElementById('ruleTestBody');
+  if (!body) return;
+  const fights = rtCardFights();
+  const legs = _rtCombo.picks.map(k => rtResolveKey(k, fights)).filter((x): x is RtKeyed => !!x);
+  if (legs.length < 2) { body.innerHTML = `<p class="rt-empty">Pick ${legs.length ? 'one more prop' : 'two props'} on THIS CARD.</p>`; return; }
+  body.classList.add('rt-scanning');
+  const obs = await rtObs();
+  const rules = await Promise.all(legs.map(k => rtRuleForProp(k.c.f, k.o?.f ?? null, k.prop)));
+  rules.forEach((r, i) => { const sd = _rtCombo.sides[i]; if (sd) r.side = sd; });
+  const [A, B] = legs, [rA, rB] = rules;
+  const same = A.fi === B.fi;
+  const ftA = A.corner === 'ft', ftB = B.corner === 'ft';
+  const rel = !same ? 'cross' : ftA && ftB ? 'dup' : ftA || ftB ? 'fight' : A.corner === B.corner ? 'self' : 'opp';
+  const relText: Record<string, string> = { cross: 'DIFFERENT FIGHTS', dup: 'THE SAME PROP TWICE', fight: 'SAME FIGHT · A FIGHTER PROP AND THE FIGHT’S LENGTH', self: 'SAME FIGHT · SAME FIGHTER', opp: 'SAME FIGHT · ONE EACH' };
+  const legHtml = (k: RtKeyed, r: RtRule, i: number): string => `<div class="rt-leg"><em class="rt-pick-badge">${i ? 'B' : 'A'}</em><span class="rt-leg-who">${tpEsc(k.corner === 'ft' ? `${rtLastName(k.fx.a.f.name)} · ${rtLastName(k.fx.b?.f.name)}` : prettyName(k.c.f.name))}</span><span class="rt-leg-prop"><b>${RT_LABEL[k.prop.stat]}</b> ${k.prop.line}<i>${RT_BOOK_SHORT[k.prop.book] || k.prop.book}</i></span><div class="rt-seg rt-seg-side" role="radiogroup" data-rt-cside="${i}"><button type="button" class="rt-opt${r.side === 'over' ? ' on' : ''}" data-v="over">▲ OVER</button><button type="button" class="rt-opt${r.side === 'under' ? ' on' : ''}" data-v="under">▼ UNDER</button></div></div>`;
+  const head = `<div class="rt-combo"><div class="rt-combo-legs">${legHtml(A, rA, 0)}<span class="rt-combo-plus">+</span>${legHtml(B, rB, 1)}</div><div class="rt-combo-rel">${relText[rel]}</div>`;
+  const pct = (h: number, n: number): string => (n ? `${Math.round((h / n) * 100)}%` : '—');
+  if (rel === 'dup') { body.classList.remove('rt-scanning'); body.innerHTML = `${head}<p class="rt-empty">That’s one prop picked twice. Pick a different second prop.</p></div>`; return; }
+  if (rel === 'cross') {
+    const xa = runRule(obs, rA), xb = runRule(obs, rB);
+    const na = xa.hit + xa.miss, nb = xb.hit + xb.miss;
+    const pa = na ? xa.hit / na : 0, pb = nb ? xb.hit / nb : 0;
+    body.classList.remove('rt-scanning');
+    body.innerHTML = `${head}<div class="rt-combo-grid one"><div class="rt-combo-col"><span class="rt-cap">SPOTS LIKE THESE <i>each leg with its own conditions</i></span>`
+      + `<div class="rc-row"><span>A hits</span><b>${pct(xa.hit, na)}</b><i>${xa.hit}–${xa.miss}</i></div><div class="rc-row"><span>B hits</span><b>${pct(xb.hit, nb)}</b><i>${xb.hit}–${xb.miss}</i></div>`
+      + `<div class="rc-row both"><span>BOTH</span><b>${na && nb ? `${Math.round(pa * pb * 100)}%` : '—'}</b><i>A × B</i></div></div></div>`
+      + `<p class="rt-combo-why">Different fights share nothing, so both hitting is about A × B. Same-fight pairs are where a combo can be better or worse than that.</p></div>`;
+    return;
+  }
+  // Pair the archive: the fighter-prop leg X drives; Y is on the same fighter, his opponent, or the fight.
+  const swap = ftA && !ftB;
+  const [kx, ky, rx, ry] = swap ? [B, A, rB, rA] as const : [A, B, rA, rB] as const;
+  const idx = new Map<string, RtObs>(), ftIdx = new Map<string, RtObs>();
+  for (const o of obs) {
+    if (o.stat === 'ft') { ftIdx.set(`${o.card}|${frNorm(o.fighter)}`, o); if (o.opp) ftIdx.set(`${o.card}|${frNorm(o.opp)}`, o); }
+    else idx.set(`${o.card}|${frNorm(o.fighter)}|${o.stat}`, o);
+  }
+  type Pair = { x: RtObs; y: RtObs; gx: 'hit' | 'miss'; gy: 'hit' | 'miss'; like: boolean };
+  // "Lines like these": each leg's line on its side of the typical line (the tap's line
+  // condition only; every condition on both legs leaves a handful of fights).
+  const lineOnly = (r: RtRule): RtRule => ({ ...r, conds: r.conds.filter(c => c.field === 'line') });
+  const pairs: Pair[] = [];
+  for (const x of obs) {
+    if (x.stat !== kx.prop.stat) continue;
+    const y = rel === 'fight' ? ftIdx.get(`${x.card}|${frNorm(x.fighter)}`) : idx.get(`${x.card}|${frNorm(rel === 'self' ? x.fighter : x.opp)}|${ky.prop.stat}`);
+    if (!y || y === x) continue;
+    const gx = rtGrade(x, rx.side), gy = rtGrade(y, ry.side);
+    if (gx === 'push' || gy === 'push') continue;
+    pairs.push({ x, y, gx, gy, like: ruleMatches(x, lineOnly(rx)) && ruleMatches(y, lineOnly(ry)) });
+  }
+  const tally = (ps: Pair[]): { n: number; hx: number; hy: number; both: number; exp: number; lift: number; verdict: 'up' | 'down' | 'none' | 'few' } => {
+    const n = ps.length, hx = ps.filter(p => p.gx === 'hit').length, hy = ps.filter(p => p.gy === 'hit').length, both = ps.filter(p => p.gx === 'hit' && p.gy === 'hit').length;
+    const exp = n ? (hx / n) * (hy / n) : 0, lift = n ? both / n - exp : 0;
+    const se = n ? Math.sqrt(Math.max(exp * (1 - exp), 0.01) / n) : 1;
+    return { n, hx, hy, both, exp, lift, verdict: n < RT_MIN ? 'few' : lift >= 1.5 * se ? 'up' : lift <= -1.5 * se ? 'down' : 'none' };
+  };
+  const all = tally(pairs), like = tally(pairs.filter(p => p.like));
+  // Leg labels follow the picks (A, B) even when Y drove the loop.
+  const [hA, hB] = swap ? ['hy', 'hx'] as const : ['hx', 'hy'] as const;
+  const VV: Record<string, [string, string]> = { up: ['HIT TOGETHER', 'Both hit more often than if they were unrelated, by more than 1.5 standard errors: they tend to land together.'], down: ['PULL APART', 'Both hit less often than if they were unrelated, by more than 1.5 standard errors: when one lands the other tends to miss.'], none: ['NO CLEAR LINK', 'Both hit about as often as if they were unrelated (inside 1.5 standard errors).'], few: ['TOO FEW', `Fewer than ${RT_MIN} past pairs: too few to call.`] };
+  const col = (t: ReturnType<typeof tally>, cap: string, sub: string): string => `<div class="rt-combo-col"><span class="rt-cap">${cap} <i>${sub}</i></span><div class="rc-n"><b>${t.n}</b> past pairs</div>`
+    + `<div class="rc-row"><span>A hits</span><b>${pct(t[hA], t.n)}</b><i>${t[hA]} of ${t.n}</i></div><div class="rc-row"><span>B hits</span><b>${pct(t[hB], t.n)}</b><i>${t[hB]} of ${t.n}</i></div>`
+    + `<div class="rc-row both"><span>BOTH</span><b>${pct(t.both, t.n)}</b><i>${t.both} of ${t.n}</i></div><div class="rc-row"><span>if unrelated</span><b>${t.n ? `${Math.round(t.exp * 100)}%` : '—'}</b><i>A × B</i></div>`
+    + `<div class="rc-row link ${t.verdict}"><span>link</span><b>${t.n ? `${t.lift > 0 ? '+' : t.lift < 0 ? '−' : '±'}${Math.abs(Math.round(t.lift * 1000) / 10)}` : '—'}<small>pts</small></b><em title="${tpEsc(VV[t.verdict][1])}">${VV[t.verdict][0]}</em></div></div>`;
+  const shown = (like.n >= 5 ? pairs.filter(p => p.like) : pairs).sort((a, b) => b.x.date.localeCompare(a.x.date)).slice(0, 14);
+  const legRes = (o: RtObs, g: string): string => `<span class="rc-leg ${g}">${tpEsc(rtLastName(o.stat === 'ft' ? 'fight' : o.fighter))} ${RT_LABEL[o.stat]} ${o.line}<i>→</i>${Math.round(o.result * 10) / 10}</span>`;
+  const list = shown.length ? `<div class="rt-combo-list"><div class="rt-cap">PAST PAIRS <i>${like.n >= 5 ? 'lines like these' : 'every pair'}, newest first</i></div>${shown.map(p => { const [a, ga, b, gb] = swap ? [p.y, p.gy, p.x, p.gx] : [p.x, p.gx, p.y, p.gy]; return `<div class="rc-pair ${ga === 'hit' && gb === 'hit' ? 'both' : ''}"><span class="rc-d">${tpEsc(p.x.date.slice(5))}</span>${legRes(a, ga)}${legRes(b, gb)}<span class="rc-mark">${ga === 'hit' && gb === 'hit' ? '✓✓' : ga === 'hit' || gb === 'hit' ? '✓✗' : '✗✗'}</span></div>`; }).join('')}</div>` : '';
+  body.classList.remove('rt-scanning');
+  body.innerHTML = `${head}<div class="rt-combo-grid">${col(all, 'EVERY PAST PAIR', 'these two props, this relation')}${col(like, 'LINES LIKE THESE', 'each leg’s line, his way of the typical one')}</div>`
+    + `<p class="rt-combo-why">A pair is one past fight with both props posted and settled. “If unrelated” is A’s rate times B’s: a combo is worth more than its legs only when BOTH beats it.</p>${list}</div>`;
+  if (_rtCombo.picks.length === 2 && !_rtComboShown) { _rtComboShown = true; rtShowBody(body); }
+}
+async function rtLoadProp(key: string, sideOverride?: RtSide, fromScan = false): Promise<void> {
   const [fi, side, stat] = key.split('|');
   const fx = rtCardFights()[Number(fi)];
   if (!fx) return;
@@ -50214,11 +50378,14 @@ async function rtLoadProp(key: string): Promise<void> {
   const form = document.getElementById('ruleTestForm');
   if (!form) return;
   const rule = await rtRuleForProp(c.f, o?.f ?? null, prop);
+  if (sideOverride) rule.side = sideOverride;
   _rtCardSel = { fight: Number(fi), key };
   _rtCardCtx = key;
   _rtCardLoaded = `${side === 'ft' ? `${prettyName(fx.a.f.name)} vs ${prettyName(fx.b?.f.name || '')}` : prettyName(c.f.name)} · ${RT_LABEL[prop.stat]} ${rule.side === 'over' ? '▲' : '▼'} ${prop.line}`;
   form.innerHTML = rtFormHtml(rule);
-  void rtRun();
+  await rtRun();
+  // 782: opened from the scan: a way back to it.
+  if (fromScan && _rtScanHtml) document.getElementById('ruleTestBody')?.insertAdjacentHTML('afterbegin', '<button type="button" class="rt-back" data-rt-back>◀ BACK TO THE SCAN</button>');
 }
 
 // 659: the condition fields in four groups (lines, him, the opponent, the matchup);
@@ -50408,7 +50575,27 @@ function bindRuleTester(): void {
     // 780: THIS CARD: a fight tab shows its props; a prop loads its bet.
     const fTab = t.closest<HTMLElement>('[data-rt-fight]');
     if (fTab) { _rtCardSel = { ..._rtCardSel, fight: Number(fTab.dataset['rtFight']) || 0 }; const card = document.getElementById('rtCard'); if (card) card.outerHTML = rtCardHtml(); return; }
+    // 782: SCAN ALL PROPS and COMBO.
+    if (t.closest('[data-rt-scan-all]')) { if (_rtCombo.on) { _rtCombo = { on: false, picks: [], sides: [null, null] }; const card = document.getElementById('rtCard'); if (card) card.outerHTML = rtCardHtml(); } void rtScan(); return; }
+    if (t.closest('[data-rt-combo]')) {
+      _rtCombo = { on: !_rtCombo.on, picks: [], sides: [null, null] };
+      _rtComboShown = false;
+      const card = document.getElementById('rtCard'); if (card) card.outerHTML = rtCardHtml();
+      if (_rtCombo.on) void rtComboRun(); else void rtRun();
+      return;
+    }
     const propB = t.closest<HTMLElement>('[data-rt-prop]');
+    if (propB && _rtCombo.on) {
+      const k = propB.dataset['rtProp'] || '';
+      const at = _rtCombo.picks.indexOf(k);
+      if (at >= 0) { _rtCombo.picks.splice(at, 1); _rtCombo.sides.splice(at, 1); _rtCombo.sides.push(null); }
+      else if (_rtCombo.picks.length < 2) _rtCombo.picks.push(k);
+      else { _rtCombo.picks[1] = k; _rtCombo.sides[1] = null; }
+      _rtComboShown = false;
+      const card = document.getElementById('rtCard'); if (card) card.outerHTML = rtCardHtml();
+      void rtComboRun();
+      return;
+    }
     if (propB) { void rtLoadProp(propB.dataset['rtProp'] || ''); return; }
     // 781: a number chip under a condition puts that line in its box.
     const sug = t.closest<HTMLElement>('[data-rt-sug]');
@@ -50466,6 +50653,17 @@ function bindRuleTester(): void {
     runSoon();
   });
   form?.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void rtRun(); } });
+  // 782: the scan's rows, its filter, the way back, and the combo's side switches.
+  document.getElementById('ruleTestBody')?.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const row = t.closest<HTMLElement>('[data-rt-scan]');
+    if (row) { void rtLoadProp(row.dataset['rtScan'] || '', (row.dataset['rtScanSide'] === 'over' ? 'over' : 'under'), true); return; }
+    if (t.closest('[data-rt-back]') && _rtScanHtml) { const b = document.getElementById('ruleTestBody'); if (b) b.innerHTML = _rtScanHtml; return; }
+    const sf = t.closest<HTMLElement>('[data-rt-scan-filter] .rt-opt');
+    if (sf) { sf.parentElement?.querySelectorAll('.rt-opt').forEach(b => b.classList.toggle('on', b === sf)); const l = document.querySelector<HTMLElement>('#ruleTestBody .rt-scan-list'); if (l) l.dataset['f'] = sf.dataset['f'] || 'all'; return; }
+    const cs = t.closest<HTMLElement>('[data-rt-cside] .rt-opt');
+    if (cs) { const i = Number(cs.closest<HTMLElement>('[data-rt-cside]')?.dataset['rtCside'] || 0); _rtCombo.sides[i] = cs.dataset['v'] === 'over' ? 'over' : 'under'; void rtComboRun(); }
+  });
   // 654b: ALL / HITS / MISSES on the plays.
   document.getElementById('ruleTestBody')?.addEventListener('click', (e) => {
     const o = (e.target as HTMLElement).closest<HTMLElement>('[data-rt-filter] .rt-opt');
