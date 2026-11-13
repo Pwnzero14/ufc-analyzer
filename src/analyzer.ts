@@ -124,7 +124,7 @@ import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-im
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
 import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K } from './analyzer/fantasy-predictor.js';
 import type { FpxLine, FpxLines, FpxPace, FpxScenario, FpxResult, FpxSim, FpxMov, FpxRoundMov, FpxEndHist, FpxNs } from './analyzer/fantasy-predictor.js';
-import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
+import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor, WIN_PACE, winLossPace } from './analyzer/prob-engine.js';
 import type { LenDist, League, Rate, FighterRates, JointLeg, JointEnd, JointRes, EngineTune, ScenarioKey, ScenarioOut } from './analyzer/prob-engine.js';
 import {
   styleMatchupEdge,
@@ -8738,7 +8738,7 @@ function leagueRates(): League {
 }
 /** The second-opinion panel: every posted SS / R1 SS / TD / KD / FP line with the
  *  model's P(over), plus TD and KD P(≥1)/P(≥2). Display only. */
-type PeRow = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string; at?: (scale: number) => number; atS?: (scale: number, sd: number) => number; spread?: number; raw?: number; trusted?: boolean | null; rawMean?: number; hx?: number; feats?: number[]; histN?: number; histHits?: number; mixSide?: 'over' | 'under'; mixExp?: number; mixHit?: number; mixN?: number; tier?: 0 | 1 | 2; tierHit?: number; tierN?: number };
+type PeRow = { market: string; books: string[]; line: number; mean: number; pOver: number; note?: string; at?: (scale: number) => number; atS?: (scale: number, sd: number) => number; spread?: number; raw?: number; trusted?: boolean | null; rawMean?: number; hx?: number; feats?: number[]; histN?: number; histHits?: number; mixSide?: 'over' | 'under'; mixExp?: number; mixHit?: number; mixN?: number; tier?: 0 | 1 | 2; tierHit?: number; tierN?: number; /** 770: an FP row read from the 🧮 fantasy line predictor. */ src?: 'fpx' };
 const peScale = (x: Rate, k: number): Rate => (k === 1 ? x : { ...x, perMin: x.perMin * k });
 // 511b — the pace multiplier at which the model's own P(over) equals the
 // calibrated chance, so the shown expectation agrees with the read.
@@ -8774,14 +8774,6 @@ function engineModel(f: AnalyzerFighter, opp: AnalyzerFighter | null, withFp = t
     for (const [bk, v] of entries) if (typeof v === 'number' && Number.isFinite(v) && v > 0) by.set(v, [...(by.get(v) || []), bk]);
     for (const [line, books] of [...by.entries()].sort((a, b) => a[0] - b[0])) { const c = calc(line); rows.push({ market, books, line, mean: c.mean, pOver: c.pOver, note, at: k => calc(line, k).pOver, atS: (k, sd) => calc(line, k, sd).pOver }); }
   };
-  addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1, sd = 1) => (ssSplitR1 ? probOverVolume(d, peScale(ssSplitR1, k), line, false, sd, peScale(r.ssLate, k)) : probOverVolume(d, peScale(r.ss, k), line, false, sd)));
-  addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1, sd = 1) => probOverVolume(d, peScale(r.ssR1, k), line, true, sd));
-  addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.td, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
-  addLines('KD', [['PP', f.line_pp_kd]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.kd, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
-  // FP: one simulation, scored per book.
-  const fpLines = ([['pick6', f.line_p6], ['underdog', f.line_ud], ['prizepicks', f.line_pp], ['betr', f.line_betr]] as Array<[HistoricalScoringPlatform, number | null | undefined]>)
-    .filter((x): x is [HistoricalScoringPlatform, number] => typeof x[1] === 'number' && Number.isFinite(x[1]) && x[1] > 0)
-    .map(([platform, line]) => ({ platform, line }));
   const tp = resolveFromDkMap(dkTrueProbByName, f.name);
   const ml = f.moneyline ?? null, oml = opp?.moneyline ?? null;
   const imp = (a: number): number => (a < 0 ? -a / (-a + 100) : 100 / (a + 100));
@@ -8791,10 +8783,40 @@ function engineModel(f: AnalyzerFighter, opp: AnalyzerFighter | null, withFp = t
   const koShare = (ko + 1.4) / (ko + sub + 2);
   // 528 — his past win share: the simulation's pace follows the result around it.
   const hw = (wins.length + 1) / (db.history.filter(h => /win|loss/i.test(String(h.result || ''))).length + 2);
+  addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1, sd = 1) => (ssSplitR1 ? probOverVolume(d, peScale(ssSplitR1, k), line, false, sd, peScale(r.ssLate, k)) : probOverVolume(d, peScale(r.ss, k), line, false, sd)));
+  // 770 — R1 SS and TD follow the result: his pace in the fights he wins and the
+  // fights he loses (WIN_PACE, centred on his record), mixed by the win chance.
+  // On past lines with real closing odds, held out a card at a time: R1 SS edge
+  // over the base rate 2.3% -> 3.4% (both halves of the season), TD 3.9% -> 4.0%.
+  // SS stays on one pace (no gain).
+  const [ssWin, ssLoss] = winLossPace(WIN_PACE.ss, hw), [tdWin, tdLoss] = winLossPace(WIN_PACE.td, hw);
+  const byResult = (calc: (mul: number) => { pOver: number; mean: number }, mWin: number, mLoss: number): { pOver: number; mean: number } => {
+    const a = calc(mWin), b = calc(mLoss);
+    return { pOver: pWin * a.pOver + (1 - pWin) * b.pOver, mean: pWin * a.mean + (1 - pWin) * b.mean };
+  };
+  addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1, sd = 1) => byResult(mul => probOverVolume(d, peScale(r.ssR1, k * mul), line, true, sd), ssWin, ssLoss));
+  addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], (line, k = 1) => byResult(mul => { const x = probAtLeastCount(d, peScale(r.td, k * mul), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; }, tdWin, tdLoss));
+  addLines('KD', [['PP', f.line_pp_kd]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.kd, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
+  // FP: the fantasy line predictor's chance per book (770), else one simulation.
+  const fpLines = ([['pick6', f.line_p6], ['underdog', f.line_ud], ['prizepicks', f.line_pp], ['betr', f.line_betr]] as Array<[HistoricalScoringPlatform, number | null | undefined]>)
+    .filter((x): x is [HistoricalScoringPlatform, number] => typeof x[1] === 'number' && Number.isFinite(x[1]) && x[1] > 0)
+    .map(([platform, line]) => ({ platform, line }));
   if (withFp && fpLines.length) {
-    const sims = simulateFP({ d, r: rFp, pWin, koShare, lines: fpLines, seed: seedOf(`${f.name}|${d.source}`), hw });
     const ab: Record<string, string> = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT' };
-    for (const sm of sims) rows.push({ market: 'FP', books: [ab[sm.platform]], line: sm.line, mean: sm.median, pOver: sm.pOver, spread: (sm.p90 - sm.p10) / 2.563, note: `middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(pWin)}` });
+    // 770 — FP reads come from the 🧮 fantasy line predictor (his SS / TD / CTRL
+    // prop lines, DK's method and round prices, his decision history) instead of
+    // this panel's own simulation. On 586 past FP lines with real closing odds it
+    // called 61.6% of sides right against 59.9%, and ranked them better (63.9% vs
+    // 60.7%). The old simulation stays as the fallback.
+    let fm: FpxModel | null = null;
+    try { fm = fpxModel(f, opp); } catch { fm = null; }
+    const fx = fm ? fpLines.map(l => fm!.posted.find(x => x.platform === l.platform && x.line === l.line) ?? null) : [];
+    if (fm && fx.length && fx.every(x => x != null)) {
+      for (const x of fx) { const sm = x!.sim; rows.push({ market: 'FP', books: [ab[x!.platform]], line: x!.line, mean: sm.median, pOver: x!.pOver, spread: (sm.p90 - sm.p10) / 2.563, src: 'fpx', note: `🧮 fantasy line predictor · middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(fm.res.pWin)}` }); }
+    } else {
+      const sims = simulateFP({ d, r: rFp, pWin, koShare, lines: fpLines, seed: seedOf(`${f.name}|${d.source}`), hw });
+      for (const sm of sims) rows.push({ market: 'FP', books: [ab[sm.platform]], line: sm.line, mean: sm.median, pOver: sm.pOver, spread: (sm.p90 - sm.p10) / 2.563, note: `middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(pWin)}` });
+    }
   }
   void loadPeCalib();
   // 511 — calibrated chances (when the backtest has fitted this stat) and trust.
@@ -8920,7 +8942,7 @@ function engineModel(f: AnalyzerFighter, opp: AnalyzerFighter | null, withFp = t
 // live factors in place of the backtest's reconstruction of the same line —
 // reconstruction has no DK markets, so it was never quite what the panel scored.
 const PE_LIVE_LOG_KEY = 'pe_live_log_v1';
-type PeLiveRow = { k: string; fighter: string; opponent: string | null; event: string; cardTs: number; market: string; line: number; plat?: string; feats: number[]; rawP: number; at: number };
+type PeLiveRow = { k: string; fighter: string; opponent: string | null; event: string; cardTs: number; market: string; line: number; plat?: string; feats: number[]; rawP: number; at: number; /** 770: 'fpx' = an FP row read from the fantasy line predictor (older FP rows came from the engine's own simulation and no longer train FP). */ src?: 'fpx' };
 const PE_LIVE_PLAT: Record<string, string> = { P6: 'pick6', UD: 'underdog', PP: 'prizepicks', BT: 'betr' };
 // Frozen from mid-afternoon on fight day, so a row is the read from before the card.
 const PE_LIVE_FREEZE_MS = 15 * 3600 * 1000;
@@ -8944,7 +8966,7 @@ async function persistPeLiveLog(fighters: AnalyzerFighter[]): Promise<void> {
         if (!x.feats || x.feats.length !== PE_NF || !x.feats.every(Number.isFinite)) continue;
         const plat = x.market === 'FP' ? PE_LIVE_PLAT[x.books[0]] : undefined;
         if (x.market === 'FP' && !plat) continue;
-        fresh.push({ k: `${fk}|${cardTs}|${x.market}|${x.line}|${plat ?? ''}`, fighter: f.name, opponent: opp?.name ?? (typeof f.opponent === 'string' ? f.opponent : null), event, cardTs, market: x.market, line: x.line, plat, feats: x.feats.map(v => Math.round(v * 1e4) / 1e4), rawP: Math.round((x.raw ?? x.pOver) * 1e4) / 1e4, at: Date.now() });
+        fresh.push({ k: `${fk}|${cardTs}|${x.market}|${x.line}|${plat ?? ''}`, fighter: f.name, opponent: opp?.name ?? (typeof f.opponent === 'string' ? f.opponent : null), event, cardTs, market: x.market, line: x.line, plat, feats: x.feats.map(v => Math.round(v * 1e4) / 1e4), rawP: Math.round((x.raw ?? x.pOver) * 1e4) / 1e4, at: Date.now(), ...(x.src ? { src: x.src } : {}) });
       }
     }
     if (!fresh.length) return;
@@ -8975,9 +8997,15 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
   const pct = (p: number): string => `${Math.round(p * 100)}%`;
   const fmt = (v: number): string => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
   const sc = peScale, solveScale = peSolveScale;
-  const tdNo = probAtLeastCount(d, r.td, 1), td2 = probAtLeastCount(d, r.td, 2), kd1 = probAtLeastCount(d, r.kd, 1);
+  // 770: takedowns follow the result here too (his pace in wins and in losses, mixed by the win chance), as the TD rows do.
+  const [tdW, tdL] = winLossPace(WIN_PACE.td, m.hw);
+  const tdAtLeast = (n: number, k = 1): { p: number; mean: number } => {
+    const a = probAtLeastCount(d, sc(r.td, k * tdW), n), b = probAtLeastCount(d, sc(r.td, k * tdL), n);
+    return { p: m.pWin * a.p + (1 - m.pWin) * b.p, mean: m.pWin * a.mean + (1 - m.pWin) * b.mean };
+  };
+  const tdNo = tdAtLeast(1), td2 = tdAtLeast(2), kd1 = probAtLeastCount(d, r.kd, 1);
   const tdC = peCalibrate('TD', tdNo.p), td2C = peCalibrate('TD', td2.p), kdC = peCalibrate('KD', kd1.p);
-  const tdExp = tdC.trusted != null ? tdNo.mean * solveScale(k => probAtLeastCount(d, sc(r.td, k), 1).p, tdC.p) : tdNo.mean;
+  const tdExp = tdC.trusted != null ? tdNo.mean * solveScale(k => tdAtLeast(1, k).p, tdC.p) : tdNo.mean;
   const kdExp = kdC.trusted != null ? kd1.mean * solveScale(k => probAtLeastCount(d, sc(r.kd, k), 1).p, kdC.p) : kd1.mean;
   const anyCal = !!_peCalib && Object.keys(_peCalib).length > 0;
   const srcLabel = d.source === 'dk-markets' ? (() => { const parts: string[] = []; if (resolveRoundStartFromMap(f.name)) parts.push('start-round'); const tl = resolveTotalRoundsFromMap(f.name); if (tl.length) parts.push(`total rounds ${tl.map(x => `${x.line} (${Math.round(x.pOver * 100)}% over)`).join(', ')}`); parts.push('distance'); if (finishHistogramConditional(f.name)) parts.push('time-of-finish shape'); return `DK ${parts.join(' + ')}`; })() : d.source === 'dk-minute' ? 'DK time-of-finish market' : d.source === 'dk-ladder' ? 'DK round ladder + distance' : "both fighters' fight lengths (no DK market)";
@@ -9011,7 +9039,7 @@ function buildProbEngineHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null): s
     <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution${tdC.trusted != null ? ', corrected by the backtest calibration' : ''}">TD ≥1 <b>${pct(tdC.p)}</b> · ≥2 <b>${pct(td2C.p)}</b> <i>exp ${tdExp.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution${kdC.trusted != null ? ', corrected by the backtest calibration' : ''}">KD ≥1 <b>${pct(kdC.p)}</b> <i>exp ${kdExp.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
     ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line · read · exp</span><span>chance</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
     ${(() => { const es = rows.map(x => dkEdgeFor(f, x)).filter((e): e is DkEdge => !!e); return es.length ? `<div class="dke-strip"><span class="dke-lab" title="DraftKings' price on this fighter's SS / R1 SS / TD lines, de-vigged, against the engine's calibrated chance">vs DK</span>${es.map(dkEdgeChip).join('')}</div>` : ''; })()}
-    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Every line gets a side: over when the engine's chance clears that stat's cutoff from the Engine Backtest, which is set so the share of overs matches how often that stat's lines go over. The % beside each read is how often that stat's calls on that side hit on held-out settled lines; ✓ marks stats that beat their base rate overall.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
+    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution. FP is the 🧮 fantasy line predictor's chance at each book (else 4,000 simulated fights per book's scoring); R1 SS and TD mix his pace in the fights he wins and the fights he loses by the win chance. ▲ / ▼ at 56% / 44%. ${anyCal ? `Every line gets a side: over when the engine's chance clears that stat's cutoff from the Engine Backtest, which is set so the share of overs matches how often that stat's lines go over. The % beside each read is how often that stat's calls on that side hit on held-out settled lines; ✓ marks stats that beat their base rate overall.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
   </div>`;
 }
 
@@ -9214,7 +9242,7 @@ const _sdSel = new Map<string, ScenarioKey>();
 const _sdCache = new Map<string, { sig: string; out: SdSim | null }>();
 const _sdBuilders = new Map<string, () => string>();
 let _sdWired = false;
-type SdLeg = { leg: JointLeg; market: string; books: string[]; cal: number | null };
+type SdLeg = { leg: JointLeg; market: string; books: string[]; cal: number | null; /** 770: the fantasy predictor's chance of OVER in his decision win (FP legs). */ fxDec?: number | null };
 type SdSim = { A: AnalyzerFighter; B: AnalyzerFighter; legs: SdLeg[]; sc: Map<ScenarioKey, ScenarioOut>; minutes: number; rounds: number; src: string; bets: SdBet[];
   /** 700: how often each ending happens by the two records (win chance × his finish rate × KO share), set only when DK's method prices drive the endings. */
   rec: Partial<Record<ScenarioKey, number>> | null };
@@ -9363,6 +9391,19 @@ function sdSimulate(f: AnalyzerFighter, opp: AnalyzerFighter): SdSim | null {
   if (hit && hit.sig === sig) return hit.out;
   const mA = engineModel(A, B, true), mB = engineModel(B, A, true);
   if (!mA || !mB) { _sdCache.set(fk, { sig, out: null }); return null; }
+  // 770: in the script where a fighter wins by decision his FP chance is the
+  // fantasy predictor's decision-win ending (it leans on his decision history and
+  // what this opponent gave up in decision losses). On 81 past FP lines the
+  // joint simulation scored Brier .2365 / .2217 there (older / newer half of the
+  // season) and the predictor .1850 / .2119.
+  let fmB: FpxModel | null = null;
+  try { fmB = fpxModel(B, A); } catch { fmB = null; }
+  const decWinP = (m: FpxModel | null, platform: HistoricalScoringPlatform | undefined, line: number): number | null => {
+    if (!m || !platform) return null;
+    const x = m.posted.find(y => y.platform === platform && y.line === line);
+    const e = x?.sim.ends[`W-DEC-${m.res.rounds}`];
+    return e && e.n > 0 && Number.isFinite(e.pOver) ? e.pOver : null;
+  };
   const statOf: Record<string, JointLeg['stat']> = { 'SS': 'ss', 'R1 SS': 'ss_r1', 'TD': 'td', 'KD': 'kd', 'FP': 'fp' };
   const platOf: Record<string, HistoricalScoringPlatform> = { P6: 'pick6', UD: 'underdog', PP: 'prizepicks', BT: 'betr' };
   const legs: SdLeg[] = [];
@@ -9370,7 +9411,7 @@ function sdSimulate(f: AnalyzerFighter, opp: AnalyzerFighter): SdSim | null {
     for (const x of m.rows) {
       const stat = statOf[x.market];
       if (!stat) continue;
-      legs.push({ leg: { who, stat, dir: 'over', line: x.line, platform: stat === 'fp' ? platOf[x.books[0]] : undefined }, market: x.market, books: x.books, cal: x.pOver });
+      legs.push({ leg: { who, stat, dir: 'over', line: x.line, platform: stat === 'fp' ? platOf[x.books[0]] : undefined }, market: x.market, books: x.books, cal: x.pOver, ...(stat === 'fp' ? { fxDec: decWinP(who === 0 ? fm : fmB, platOf[x.books[0]], x.line) } : {}) });
     }
   });
   const addRaw = (who: 0 | 1, x: AnalyzerFighter, stat: 'ctrl' | 'ft', market: string, entries: Array<[string, number | null | undefined]>): void => {
@@ -9524,6 +9565,7 @@ function buildScenarioDialHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null):
     const pIn = (i: number, o: ScenarioOut): number => {
       const l = S.legs[i], qAll = all.pOver[i], base = l.cal ?? qAll;
       if (o === all) return base;
+      if (l.fxDec != null && o.key === (l.leg.who === 0 ? 'a-dec' : 'b-dec')) return l.fxDec;
       const q = o.pOver[i];
       return !Number.isFinite(q) ? NaN : l.cal == null ? q : sigmoid(lo(q) + lo(base) - lo(qAll));
     };
@@ -10476,8 +10518,9 @@ type BtBin = { n: number; pSum: number; over: number };
 type BtCal = { a: number; b: number; skill: number; edge?: number; base?: number; tau?: number; mix?: PeMix; hist?: PeHistFit & { skillHist: number; mixAccRaw: number; mixAccHist: number | null; covered: number }; learn?: { lw: number[]; skill: number; acc: number; accRaw: number; fwdAcc: number | null; fwdAccRaw: number | null; used: boolean }; tune?: EngineTune; fwd?: number | null; fwdDefault?: number | null; reads: number; readHits: number; readPSum: number; bins: BtBin[]; kind?: 'platt' | 'struct' | 'hist' | 'learn'; k?: number; s?: number; skillPlatt?: number; skillStruct?: number };
 // GLOW-UP 514 — what a structural correction needs to re-price one backtest line:
 // the volume model's own pieces (SS / R1 SS) or the FP simulation's centre and spread.
-type StructIng = { kind: 'vol'; d: LenDist; r: Rate; line: number; r1: boolean; late?: Rate } | { kind: 'fp'; med: number; spread: number; line: number };
+type StructIng = { kind: 'vol'; d: LenDist; r: Rate; line: number; r1: boolean; late?: Rate; /** 770: pace by result, [win chance, win ×, loss ×]. */ mix?: [number, number, number] } | { kind: 'fp'; med: number; spread: number; line: number };
 function structP(g: StructIng, k: number, sd: number): number {
+  if (g.kind === 'vol' && g.mix) { const [pw, mw, ml] = g.mix; const one = (m: number): number => probOverVolume(g.d, { ...g.r, perMin: g.r.perMin * k * m }, g.line, g.r1, sd, g.late ? { ...g.late, perMin: g.late.perMin * k * m } : undefined).pOver; return pw * one(mw) + (1 - pw) * one(ml); }
   if (g.kind === 'vol') return probOverVolume(g.d, { ...g.r, perMin: g.r.perMin * k }, g.line, g.r1, sd, g.late ? { ...g.late, perMin: g.late.perMin * k } : undefined).pOver;
   return 1 - normCdf((g.line - k * g.med) / (sd * Math.max(1, g.spread)));
 }
@@ -10698,7 +10741,8 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
   }
   const liveUsed = new Set<string>();
   const liveFeats = (fk: string, stat: string, line: number, at: number, plat: string | undefined, fallback: number[]): number[] => {
-    const hit = (liveIdx.get(`${fk}|${stat}|${line}|${stat === 'FP' ? plat ?? '' : ''}`) || []).find(lr => Math.abs(lr.cardTs - at) <= 2 * 86400000);
+    // 770: FP trains only on live rows read from the fantasy line predictor.
+    const hit = (liveIdx.get(`${fk}|${stat}|${line}|${stat === 'FP' ? plat ?? '' : ''}`) || []).find(lr => Math.abs(lr.cardTs - at) <= 2 * 86400000 && (stat !== 'FP' || lr.src === 'fpx'));
     if (!hit) return fallback;
     liveUsed.add(hit.k);
     return hit.feats;
@@ -10722,11 +10766,68 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
     const o = (fpByCard.get(`${dayKey(r.date)}|${r.propType}|${String(r.platform || '')}`) || []).find(x => x.fk !== fk && (surname(x.fk) === surname(ok) || surname(x.ok) === surname(fk)));
     return o ? 1 / (1 + Math.pow(o.line / line, 2)) : null;
   };
+  // 770 — the same FP-line win chance for any stat's line (first book with both
+  // fighters' FP lines), so R1 SS and TD can follow the result.
+  const fightWin = (day: string, fk: string, ok: string): number | null => {
+    for (const [pt, pl] of [['Fantasy', 'underdog'], ['Fantasy', 'pick6'], ['Fantasy', 'betr'], ['Fantasy_PP', 'prizepicks']] as const) {
+      const xs = fpByCard.get(`${day}|${pt}|${pl}`) || [];
+      const mine = xs.find(x => x.fk === fk), o = mine ? xs.find(x => x.fk !== fk && (surname(x.fk) === surname(ok) || surname(x.ok) === surname(fk))) : null;
+      if (mine && o) return 1 / (1 + Math.pow(o.line / mine.line, 2));
+    }
+    return null;
+  };
+  // 770 — FP lines are priced by the 🧮 fantasy line predictor, as the panel now
+  // reads them: that card's SS / TD / CTRL lines (DK first), the fight-time line
+  // for length, the FP-line win chance, finish rates and decision history.
+  const btLines = new Map<string, Record<string, number>>();
+  const fpOnDay = new Map<string, Array<{ platform: HistoricalScoringPlatform; line: number }>>();
+  const fpPlatOf = (r: PropArchiveRecord): HistoricalScoringPlatform => (r.propType === 'Fantasy_PP' ? 'prizepicks' : (['pick6', 'underdog', 'betr'].includes(String(r.platform)) ? String(r.platform) as HistoricalScoringPlatform : 'underdog'));
+  for (const r of rows) {
+    if (isDismissedRow(r)) continue;
+    const line = Number(r.line);
+    if (!(line > 0)) continue;
+    const k0 = `${(normalizeName(r.fighter) || r.fighter || '').toLowerCase()}|${dayKey(r.date)}`;
+    const pt = String(r.propType);
+    if (pt === 'Fantasy' || pt === 'Fantasy_PP') {
+      const l = { platform: fpPlatOf(r), line }, xs = fpOnDay.get(k0) || [];
+      if (!xs.some(x => x.platform === l.platform && x.line === l.line)) fpOnDay.set(k0, [...xs, l]);
+      continue;
+    }
+    if (pt !== 'SS' && pt !== 'TD' && pt !== 'ctrl' && pt !== 'FightTime') continue;
+    const m = btLines.get(`${k0}|${pt}`) || {};
+    m[String(r.platform || '')] = line;
+    btLines.set(`${k0}|${pt}`, m);
+  }
+  const fxMemo = new Map<string, Map<string, { p: number; med: number; spread: number }> | null>();
+  const fxPrice = (fk: string, ok: string, day: string, own: FightResult[], opp: FightResult[], oppA: OppFightResult[] | null, d: LenDist, pWin: number, at: number, plat: HistoricalScoringPlatform, line: number): { p: number; med: number; spread: number } | null => {
+    const key = `${fk}|${day}`;
+    if (!fxMemo.has(key)) {
+      let out: Map<string, { p: number; med: number; spread: number }> | null = null;
+      try {
+        const L = (who: string, pt: string): Record<string, number> | undefined => btLines.get(`${who}|${day}|${pt}`);
+        const pick = (m: Record<string, number> | undefined, order: string[]): FpxLine | null => { if (!m) return null; for (const b of order) if (m[b] != null) return { line: m[b], book: b, pOver: null }; return null; };
+        const ORD = ['draftkings_sportsbook', 'underdog', 'prizepicks', 'pick6', 'betr'];
+        const lines: FpxLines = { ss: pick(L(fk, 'SS'), ORD), td: pick(L(fk, 'TD'), ORD), ctrl: pick(L(fk, 'ctrl'), ['pick6', 'underdog', 'prizepicks', 'betr']) };
+        const ftV = [...Object.values(L(fk, 'FightTime') || {}), ...Object.values(L(ok, 'FightTime') || {})].filter(v => v > 0);
+        const lf = ftV.length ? fpxLenFallback(d, { ftLine: ftV.reduce((a, v) => a + v, 0) / ftV.length }) : null;
+        const rates = ratesFor(own, oppA, league);
+        const winsOf = (hs: FightResult[]): FightResult[] => hs.filter(h => /win/i.test(String(h.result || '')));
+        const koOf = (hs: FightResult[]): number => { const w = winsOf(hs); const ko = w.filter(h => /KO|TKO/i.test(String(h.method || ''))).length, sb = w.filter(h => /SUB/i.test(String(h.method || ''))).length; return (ko + 1.4) / (ko + sb + 2); };
+        const mins = own.reduce((a, h) => a + (Number(h.timeSecs) > 0 ? Number(h.timeSecs) / 60 : 0), 0);
+        const fls = fpOnDay.get(key) || [{ platform: plat, line }];
+        const res = predictFantasy({ d: lf?.d ?? d, r: rates, lines, pWin, koShare: koOf(own), oppKoShare: koOf(opp), fpLines: fls, seed: seedOf(`${key}|fpx`), n: 1500,
+          tune: { ns: nonSigFit(own), revPerMin: mins > 0 ? own.reduce((a, h) => a + (Number((h as { rev?: number | null }).rev) || 0), 0) / mins : 0, ctrlMatch: ctrlMatchPace(rates.ctrlSecPerMin, opp).pace, ctrlCapSec: ctrlCapSec(own, opp), ctrlCapShare: ctrlCapShare(own, opp), decHist: decisionHistory(own, opp, at), fin: [finishRate(own), finishRate(opp)], decLine: { own, opp, now: at } } });
+        out = new Map(fls.map((x, i) => [`${x.platform}|${x.line}`, { p: res.sims[i].pOver, med: res.sims[i].median, spread: (res.sims[i].p90 - res.sims[i].p10) / 2.563 }]));
+      } catch { out = null; }
+      fxMemo.set(key, out);
+    }
+    return fxMemo.get(key)?.get(`${plat}|${line}`) ?? null;
+  };
   const stats = new Map<string, BtStat>();
   const seen = new Set<string>();
   const fightersUsed = new Set<string>();
   let tested = 0, skipped = 0, considered = 0;
-  type BtCase = { stat: string; fk: string; own: FightResult[]; oppA: OppFightResult[] | null; oppOwn: FightResult[] | null; d: LenDist; line: number; y: number; at: number; hx: number; fp?: { pWin: number; koShare: number; plat: HistoricalScoringPlatform; seed: number; hw: number } };
+  type BtCase = { stat: string; fk: string; own: FightResult[]; oppA: OppFightResult[] | null; oppOwn: FightResult[] | null; d: LenDist; line: number; y: number; at: number; hx: number; fp?: { pWin: number; koShare: number; plat: HistoricalScoringPlatform; seed: number; hw: number; fx?: { p: number; med: number; spread: number } | null }; win?: { pWin: number; hw: number } };
   const cases: BtCase[] = [];
   const addPair = (stat: string, p: number, y: number, ing: StructIng | null, hx: number, atMs: number, feats: number[] | null = null): void => {
     const st = stats.get(stat) || { stat, n: 0, brier: 0, reads: 0, readHits: 0, readPSum: 0, bins: BT_BIN_EDGES.slice(0, -1).map(() => ({ n: 0, pSum: 0, over: 0 })), pairs: [], ing: [], hx: [], atArr: [], feats: [] };
@@ -10761,9 +10862,15 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
     if (!d) { skipped++; continue; }
     const oppA = oppAllowed.length ? (oppAllowed as unknown as OppFightResult[]) : null;
     const y = res > line ? 1 : 0;
+    const hwOwn = (own.filter(h => /win/i.test(h.result)).length + 1) / (own.filter(h => /win|loss/i.test(h.result)).length + 2);
     if (stat === 'TD' || stat === 'KD') {
       const rates = ratesFor(own as unknown as FightResult[], oppA, league);
-      const pTk = probAtLeastCount(d, (stat === 'TD' ? rates.td : rates.kd) as Rate, Math.floor(line) + 1).p;
+      // 770 — TD follows the result (pace in his wins vs his losses, by the win chance).
+      const pwTd = stat === 'TD' ? fightWin(dayKey(r.date), fk, ok) : null;
+      const rk = (stat === 'TD' ? rates.td : rates.kd) as Rate;
+      const pAt = (m: number): number => probAtLeastCount(d, { ...rk, perMin: rk.perMin * m }, Math.floor(line) + 1).p;
+      const [tdWin, tdLoss] = winLossPace(WIN_PACE.td, hwOwn);
+      const pTk = pwTd != null ? pwTd * pAt(tdWin) + (1 - pwTd) * pAt(tdLoss) : pAt(1);
       const ownF = own as unknown as FightResult[];
       addPair(stat, pTk, y, null, histFeatureFights(ownF, stat, line).x, at, liveFeats(fk, stat, line, at, undefined, peFeatures(stat, pTk, d, ownF, line, rates, standingFactor(ownF, opp.length ? (opp as unknown as FightResult[]) : null))));
     } else {
@@ -10774,8 +10881,10 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
         const wins = own.filter(h => /win/i.test(h.result));
         const ko = wins.filter(h => /KO|TKO/i.test(h.method)).length, sb = wins.filter(h => /SUB/i.test(h.method)).length;
         fp = { pWin: marketWin(r, fk, ok, line) ?? (a * (1 - b)) / (a * (1 - b) + b * (1 - a)), koShare: (ko + 1.4) / (ko + sb + 2), plat: r.propType === 'Fantasy_PP' ? 'prizepicks' : (['pick6', 'underdog', 'betr'].includes(String(r.platform)) ? String(r.platform) as HistoricalScoringPlatform : 'underdog'), seed: seedOf(dedupe), hw: (wins.length + 1) / (own.filter(h => /win|loss/i.test(h.result)).length + 2) };
+        fp.fx = fxPrice(fk, ok, dayKey(r.date), own as unknown as FightResult[], opp as unknown as FightResult[], oppA, d, fp.pWin, at, fp.plat, line);
       }
-      cases.push({ stat, fk, own: own as unknown as FightResult[], oppA, oppOwn: opp.length ? (opp as unknown as FightResult[]) : null, d, line, y, at, fp, hx: histFeatureFights(own as unknown as FightResult[], stat, line, r.propType === 'Fantasy_PP' ? 'prizepicks' : String(r.platform || '')).x });
+      const pwR1 = stat === 'R1 SS' ? fightWin(dayKey(r.date), fk, ok) : null;
+      cases.push({ stat, fk, own: own as unknown as FightResult[], oppA, oppOwn: opp.length ? (opp as unknown as FightResult[]) : null, d, line, y, at, fp, ...(pwR1 != null ? { win: { pWin: pwR1, hw: hwOwn } } : {}), hx: histFeatureFights(own as unknown as FightResult[], stat, line, r.propType === 'Fantasy_PP' ? 'prizepicks' : String(r.platform || '')).x });
     }
     fightersUsed.add(fk);
     tested++;
@@ -10789,7 +10898,14 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
   const priceCaseInner = (c: BtCase, rates: FighterRates, t: EngineTune): { p: number; ing: StructIng } => {
     if (c.stat === 'SS' && t.r1Split) return { p: probOverVolume(c.d, rates.ssR1, c.line, false, 1, rates.ssLate).pOver, ing: { kind: 'vol', d: c.d, r: rates.ssR1, line: c.line, r1: false, late: rates.ssLate } };
     if (c.stat === 'SS') return { p: probOverVolume(c.d, rates.ss, c.line).pOver, ing: { kind: 'vol', d: c.d, r: rates.ss, line: c.line, r1: false } };
+    if (c.stat === 'R1 SS' && c.win) {
+      // 770 — R1 SS follows the result too.
+      const [mw, ml] = winLossPace(WIN_PACE.ss, c.win.hw);
+      const ing: StructIng = { kind: 'vol', d: c.d, r: rates.ssR1, line: c.line, r1: true, mix: [c.win.pWin, mw, ml] };
+      return { p: structP(ing, 1, 1), ing };
+    }
     if (c.stat === 'R1 SS') return { p: probOverVolume(c.d, rates.ssR1, c.line, true).pOver, ing: { kind: 'vol', d: c.d, r: rates.ssR1, line: c.line, r1: true } };
+    if (c.fp?.fx) return { p: c.fp.fx.p, ing: { kind: 'fp', med: c.fp.fx.med, spread: c.fp.fx.spread, line: c.line } };
     const sm = simulateFP({ d: c.d, r: rates, pWin: c.fp!.pWin, koShare: c.fp!.koShare, lines: [{ platform: c.fp!.plat, line: c.line }], seed: c.fp!.seed, n: 500, hw: c.fp!.hw })[0];
     return { p: sm.pOver, ing: { kind: 'fp', med: sm.median, spread: (sm.p90 - sm.p10) / 2.563, line: c.line } };
   };
@@ -11014,7 +11130,7 @@ function engineBacktestHtml(rep: BtReport | null): string {
   }).join('');
   return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters<span title="Live log: before each card every posted line's eight learner factors are saved as the live engine saw them (DK fight-length markets, moneyline). Once a line settles, the learner trains on those live factors instead of the backtest's rebuild of that line."> · live log ${rep.liveUsed ?? 0} of ${rep.liveLogged ?? 0} logged lines graded</span> · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
     <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>edge over base rate (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
-    <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and FP's win chance is a log5 of prior win rates — the live engine uses DK's markets and moneyline. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said. Each run refits a per-stat correction and saves it. A stat is TRUSTED only when its corrected chances beat always guessing its own over-rate on held-out lines by more than 1% — only those are corrected and get a ▲ / ▼ read on the live 🎲 panel; NO EDGE stats show the engine's uncorrected number.</div>`;
+    <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and the win chance comes from the two fighters' FP lines (else a log5 of prior win rates) — the live engine uses DK's markets and moneyline. FP lines are priced by the 🧮 fantasy line predictor from that card's SS / TD / CTRL lines (770); R1 SS and TD follow the win chance. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said. Each run refits a per-stat correction and saves it. A stat is TRUSTED only when its corrected chances beat always guessing its own over-rate on held-out lines by more than 1% — only those are corrected and get a ▲ / ▼ read on the live 🎲 panel; NO EDGE stats show the engine's uncorrected number.</div>`;
 }
 document.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement | null)?.closest?.('[data-engine-bt]') as HTMLElement | null;
