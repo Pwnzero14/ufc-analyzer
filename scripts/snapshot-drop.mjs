@@ -6,6 +6,11 @@
 // clone. Run by scripts/auto-update.mjs every 3 hours and after each update; by
 // hand: node scripts/snapshot-drop.mjs
 //
+// PASS 787: also line-archive.json.gz, the newest weekly cloud copy of the line
+// archive (line_history_archive_v1, every line each book posted per card), which
+// the snapshot leaves out. Same backup shape, holding only that key. Kept from the
+// last drop when the phone site has no copy or can't be read.
+//
 // What goes up: snapshot.json.gz (the backup, gzipped as the phone site serves it)
 // and meta.json (when it was synced and written, how many keys). The phone sync
 // already leaves out keys with api_key/token/secret in the name; this also refuses
@@ -53,7 +58,14 @@ try {
   const m = await (await get('/api/manifest')).json();
   let prev = null;
   try { prev = JSON.parse(fs.readFileSync(path.join(DIR, 'meta.json'), 'utf8')); } catch { /* first drop */ }
-  const pushedBefore = prev && prev.id === m.id && prev.pushed === true;
+  // 787: the newest line archive copy, if the phone site has one (older Workers answer 404).
+  let arch = null;
+  try {
+    const r = await fetch(base + '/api/archive/manifest', { headers: { 'X-Sync-Key': key }, cache: 'no-store' });
+    if (r.ok) arch = ((await r.json()).copies || [])[0] || null;
+  } catch { /* keep the last drop's copy */ }
+  const archSame = !arch || (prev && prev.arch && prev.arch.id === arch.id);
+  const pushedBefore = prev && prev.id === m.id && prev.pushed === true && archSame;
   if (pushedBefore && !process.argv.includes('--force')) out(`Snapshot unchanged (synced ${m.exportedAt}).`, 0);
 
   const parts = [];
@@ -77,6 +89,19 @@ try {
   git(['config', 'user.email', 'laptop@ufc-analyzer.invalid']);
   git(['remote', 'set-url', 'origin', REMOTE]);
 
+  let archMeta = prev && prev.arch ? prev.arch : null;
+  if (arch && !archSame) {
+    const ap = [];
+    for (let i = 0; i < arch.parts; i++) ap.push(Buffer.from(await (await get(`/api/archive/part?id=${encodeURIComponent(arch.id)}&i=${i}`)).arrayBuffer()));
+    const agz = Buffer.concat(ap);
+    const atext = gunzipSync(agz).toString('utf8');
+    if (atext.includes(key) || (host && atext.includes(host))) out('Snapshot REFUSED: the sync key or phone-site address appears inside the line archive. Nothing was pushed.', 4);
+    if (!JSON.parse(atext)?.storage?.line_history_archive_v1) throw new Error('the line archive copy has no line_history_archive_v1');
+    fs.mkdirSync(DIR, { recursive: true });
+    fs.writeFileSync(path.join(DIR, 'line-archive.json.gz'), agz);
+    archMeta = { id: arch.id, exportedAt: arch.exportedAt, cards: arch.cards, points: arch.points, gzBytes: agz.length };
+  }
+
   const meta = {
     v: 1,
     id: m.id,
@@ -85,6 +110,7 @@ try {
     keys: Object.keys(payload.storage).length,
     bytes: Buffer.byteLength(text),
     gzBytes: gz.length,
+    arch: archMeta,
     pushed: false,
   };
   fs.writeFileSync(path.join(DIR, 'snapshot.json.gz'), gz);
@@ -93,6 +119,7 @@ try {
     '',
     'The newest UFC Analyzer backup, written by the laptop\'s auto-update (scripts/snapshot-drop.mjs in the analyzer repo) every 3 hours and after each update.',
     'For Claude cloud sessions: `gunzip -c snapshot.json.gz > backup.json` gives the same file as ⋯ More > Backup. `meta.json` says when it was synced.',
+    '`line-archive.json.gz` (when present) is the weekly copy of the line archive (every line each book posted, per card), in the same backup shape holding only line_history_archive_v1; `meta.json` › arch says when it was copied. ⋯ Archive › ⇪ Import line history restores it.',
     'One commit only: each drop replaces the last. Keep this repo private: it holds his ledgers.',
     '',
   ].join('\n'));
@@ -116,7 +143,7 @@ try {
   git(['reflog', 'expire', '--expire=now', '--all']);
   git(['gc', '-q', '--prune=now']);
   const ageH = (Date.now() - Date.parse(meta.exportedAt || meta.writtenAt)) / 3.6e6;
-  out(`Snapshot pushed: ${meta.keys} keys, ${(gz.length / 1e6).toFixed(1)} MB gzipped, synced ${ageH < 1 ? `${Math.round(ageH * 60)} min` : `${ageH.toFixed(1)} h`} ago.`, 0);
+  out(`Snapshot pushed: ${meta.keys} keys, ${(gz.length / 1e6).toFixed(1)} MB gzipped, synced ${ageH < 1 ? `${Math.round(ageH * 60)} min` : `${ageH.toFixed(1)} h`} ago.${archMeta ? ` Line archive copy ${String(archMeta.exportedAt).slice(0, 10)} (${archMeta.cards} cards).` : ''}`, 0);
 } catch (e) {
   out(`Snapshot failed: ${e instanceof Error ? e.message : String(e)}`, 1);
 }

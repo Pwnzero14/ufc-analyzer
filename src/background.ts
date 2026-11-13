@@ -12,7 +12,7 @@ import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_AL
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { parsePhysicals } from './services/fighter-facts.js';
 import { fightPageFinal } from './services/fight-page.js';
-import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns, requestPhonePush } from './services/cloud-sync.js';
+import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns, requestPhonePush, copyLineArchive, lineArchiveCopyStatus } from './services/cloud-sync.js';
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import type { FnAlertMark } from './services/phone-alerts.js';
 import type { FightNightState } from './services/fight-night.js';
@@ -281,6 +281,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     void requestPhonePush(String(request.why || 'page'));
     sendResponse({ ok: true });
     return;
+  }
+  // 787 — the Archive tab's line archive cloud copy: its status, or ☁ COPY NOW.
+  if (request.type === 'LINE_ARCHIVE_COPY') {
+    void (request.now ? copyLineArchive(true) : lineArchiveCopyStatus()).then((st) => sendResponse({ ok: true, status: st })).catch(() => sendResponse({ ok: false }));
+    return true;
   }
   // 639 — write the last card's recap now (the Breakdowns window's ↻ link).
   if (request.type === 'RECAP_RUN') {

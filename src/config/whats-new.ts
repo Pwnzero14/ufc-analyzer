@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '787', date: '2026-11-13', title: 'A weekly cloud copy of the line archive',
+    text: 'The line archive (every line each book posted on every card, openers to closes) lived only on this laptop: the phone snapshot leaves it out because it is big. Now once a week the laptop uploads a copy to your phone site, which keeps the last 4 weekly copies, and the 3-hourly snapshot drop carries the newest one into your private snapshots repo, so a wiped Chrome profile no longer loses it and the cloud can finally test ideas that need line movement (Market Ripple). The Archive tab has a ☁ Line archive button that says when it last copied and copies now on a click. To restore, ⇪ Import line history takes the copied file. Laptop only, nothing on the board changes. Needs this update to reach the phone site before the first copy works.',
+    where: 'Archive › ☁ Line archive (next to ⇪ Import line history)',
+  },
+  {
     id: '784', date: '2026-11-13', title: 'Rule Tester: test a rule on one book’s lines, or on the last 10 cards',
     text: 'Two new switches under LINES in the Rule Tester. The book switch (ALL BOOKS, P6, UD, PP, DK, BTR) keeps only the props that book posted and grades each one at that book’s own line, so you see how a rule does on the lines you can actually play (PrizePicks FP is graded on its own scale). ALL BOOKS works as before, on the archive’s preferred line. The cards switch (ALL CARDS, LAST 10 CARDS) keeps only the newest 10 settled cards, to check whether an edge still holds lately. The side alone is read on the same props, so the edge stays a fair comparison. The result line names the filter (“on P6 lines, the last 10 cards”), and SCAN ALL PROPS, COMBO, a prop loaded from THIS CARD and your saved rules all follow the switches. Example: SS under when the opponent’s TD line is 1.5 or over went 110–74 on every book, and 46–30 (61%) on Pick6 lines over the last 10 cards.',
     where: '⋯ More › Rule tester',
