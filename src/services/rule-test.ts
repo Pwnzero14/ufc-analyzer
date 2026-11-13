@@ -64,6 +64,15 @@ export interface RtResult { hit: number; miss: number; push: number; cards: numb
 /** Settled plays a verdict needs. */
 export const RT_MIN = 15;
 
+/** 783: the card's day (YYYY-MM-DD) from an archive date: ISO as written, else parsed. */
+export function cardDay(d: unknown): string {
+  const s = String(d || '');
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const t = Date.parse(s);
+  if (!Number.isFinite(t)) return '';
+  const x = new Date(t);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}
 type Row = { event?: unknown; date?: unknown; fighter?: unknown; opponent?: unknown; propType?: unknown; platform?: unknown; line?: unknown; openLine?: unknown; result?: unknown };
 type Snap = { event?: unknown; capturedAt?: unknown; picks?: unknown };
 
@@ -76,15 +85,44 @@ export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string
   type P = { line: number; open: number | null; result: number | null; rank: number };
   const oppScore = (s: string): number => (!s || /unknown/i.test(s) ? 0 : s.trim().includes(' ') ? 2 : 1);
   const cards = new Map<string, { event: string; date: string; f: Map<string, { name: string; opp: string; p: Map<string, P> }> }>();
-  for (const r of (Array.isArray(archive) ? archive : []) as Row[]) {
-    const stat = typeToStat.get(String(r?.propType || ''));
+  const rows = ((Array.isArray(archive) ? archive : []) as Row[]).filter(r => {
     const line = Number(r?.line);
-    if (!stat || r?.line == null || !Number.isFinite(line)) continue;
-    const ck = keyOf(String(r.event || ''));
+    return typeToStat.has(String(r?.propType || '')) && r?.line != null && Number.isFinite(line);
+  });
+  // 783: one card can reach the archive under more than one event name (the feeds name
+  // it after different bouts: "UFC Fight Night: Bilal Hasan vs Nilson Rojas" and "UFC
+  // Fight Night: Nurmagomedov vs. Song", both 08-29), which split it into two cards and
+  // counted its props twice (about a tenth of the observations on 11-13: 34 cards read as 28). UFC runs one card a
+  // day, so every name on one day is one card, under the name UFCStats would use ("vs."
+  // with surnames) when there is one, else the name with the most rows.
+  const names = new Map<string, Map<string, { ck: string; n: number }>>();
+  for (const r of rows) {
+    const day = cardDay(r.date), ev = String(r.event || ''), ck = keyOf(ev);
+    if (!day || !ck) continue;
+    const m = names.get(day) || new Map<string, { ck: string; n: number }>();
+    const e = m.get(ev) || { ck, n: 0 };
+    e.n++;
+    m.set(ev, e);
+    names.set(day, m);
+  }
+  const canonOf = new Map<string, string>(), eventOf = new Map<string, string>(), aliasCk = new Map<string, string>();
+  const official = (e: string): number => (/\bvs\.\s/i.test(e) ? 1 : 0);
+  for (const [day, m] of names) {
+    const list = [...m.entries()].sort((a, b) => official(b[0]) - official(a[0]) || b[1].n - a[1].n);
+    const [bestEv, best] = list[0];
+    for (const [, v] of list) { canonOf.set(`${v.ck}|${day}`, best.ck); aliasCk.set(v.ck, best.ck); }
+    eventOf.set(`${best.ck}|${day}`, bestEv);
+  }
+  for (const r of rows) {
+    const stat = typeToStat.get(String(r?.propType || ''))!;
+    const line = Number(r.line);
+    const day = cardDay(r.date);
+    const raw = keyOf(String(r.event || ''));
+    const ck = canonOf.get(`${raw}|${day}`) ?? raw;
     const fk = norm(String(r.fighter || ''));
     if (!ck || !fk) continue;
     let c = cards.get(ck);
-    if (!c) { c = { event: String(r.event || ''), date: String(r.date || '').slice(0, 10), f: new Map() }; cards.set(ck, c); }
+    if (!c) { c = { event: eventOf.get(`${ck}|${day}`) ?? String(r.event || ''), date: day || String(r.date || '').slice(0, 10), f: new Map() }; cards.set(ck, c); }
     let f = c.f.get(fk);
     if (!f) { f = { name: String(r.fighter || ''), opp: String(r.opponent || ''), p: new Map() }; c.f.set(fk, f); }
     // 781: keep the best opponent any row names (a full name over a surname over "Unknown Opponent").
@@ -99,7 +137,8 @@ export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string
   // The model's lean per card, fighter and stat (newest snapshot of each card).
   const snapBy = new Map<string, Snap>();
   for (const s of (Array.isArray(snaps) ? snaps : []) as Snap[]) {
-    const ck = keyOf(String(s?.event || ''));
+    const raw = keyOf(String(s?.event || ''));
+    const ck = aliasCk.get(raw) ?? raw;
     if (!ck || !Array.isArray(s?.picks)) continue;
     const prev = snapBy.get(ck);
     if (!prev || String(s.capturedAt || '') > String(prev.capturedAt || '')) snapBy.set(ck, s);
