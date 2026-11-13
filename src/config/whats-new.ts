@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '784', date: '2026-11-13', title: 'Rule Tester: test a rule on one book’s lines, or on the last 10 cards',
+    text: 'Two new switches under LINES in the Rule Tester. The book switch (ALL BOOKS, P6, UD, PP, DK, BTR) keeps only the props that book posted and grades each one at that book’s own line, so you see how a rule does on the lines you can actually play (PrizePicks FP is graded on its own scale). ALL BOOKS works as before, on the archive’s preferred line. The cards switch (ALL CARDS, LAST 10 CARDS) keeps only the newest 10 settled cards, to check whether an edge still holds lately. The side alone is read on the same props, so the edge stays a fair comparison. The result line names the filter (“on P6 lines, the last 10 cards”), and SCAN ALL PROPS, COMBO, a prop loaded from THIS CARD and your saved rules all follow the switches. Example: SS under when the opponent’s TD line is 1.5 or over went 110–74 on every book, and 46–30 (61%) on Pick6 lines over the last 10 cards.',
+    where: '⋯ More › Rule tester',
+  },
+  {
     id: '783', date: '2026-11-13', title: 'Rule Tester and Rule Miner: no card counted twice',
     text: 'Some cards reached the prop archive under two or three event names, because the books name a card after different bouts (Aug 29 was both \u201cNurmagomedov vs. Song\u201d and \u201cBilal Hasan vs Nilson Rojas\u201d; Jul 25 had three names). The Rule Tester and the Rule Miner treated each name as its own card, so about one past prop in ten was counted twice. UFC runs one card a day, so every name on one day is now one card, under the UFCStats-style name. The tester now reads 28 settled cards (it said 34) and 2,975 props (it said 3,346), and every record moves a little toward the truth. The model\u2019s leans in the archive are unchanged.',
     where: '\u22ef More \u203a Rule tester \u00b7 Rule Miner',

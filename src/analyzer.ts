@@ -75,7 +75,7 @@ import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js
 import type { LtRow, LtCell, LtVerdict } from './services/line-timing.js';
 import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N } from './services/pair-corr.js';
 import type { CorrStat } from './services/pair-corr.js';
-import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup, rtFieldValue, isInField, isWhatIf } from './services/rule-test.js';
+import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup, rtFieldValue, isInField, isWhatIf, rtView, rtFilterText, RT_BOOKS } from './services/rule-test.js';
 import { factsAsOf, factFields, ageAt, factDate } from './services/fighter-facts.js';
 import type { Phys } from './services/fighter-facts.js';
 import type { FactFight } from './services/fighter-facts.js';
@@ -49926,6 +49926,8 @@ function minerSectionHtml(): string {
 // built when the window opens and again after a settle.
 let _rtObs: RtObs[] | null = null;
 let _rtLast: { rule: RtRule; res: RtResult } | null = null;
+/** 784: which book's lines and which cards the tester reads (kept while he switches props). */
+let _rtFilter: { book: string | null; since: 'all' | 'last10' } = { book: null, since: 'all' };
 let _rtHist: Map<string, { h: FactFight[]; stance: string | null; phys: Phys }> | null = null;
 const RT_PRESETS: Array<[string, RtRule]> = [
   ['SS under vs a TD threat', { stat: 'ss', side: 'under', conds: [{ field: 'opp:td', op: '>=', value: 1.5 }], model: 'any', minConf: null }],
@@ -50014,6 +50016,7 @@ function rtFormHtml(r: RtRule): string {
       <div class="rt-block"><span class="rt-cap">BET</span>${seg('stat', RT_SEG_STATS, r.stat, 'rt-seg-stat')}${seg('side', [['over', '▲ OVER'], ['under', '▼ UNDER']], r.side, 'rt-seg-side')}</div>
       <div class="rt-block rt-block-conds"><span class="rt-cap">WHEN</span><div class="rt-slots">${[0, 1, 2].map(cond).join('')}</div></div>
       <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>MIN CONF</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
+      <div class="rt-block rt-block-lines"><span class="rt-cap">LINES</span>${seg('book', [['', 'ALL BOOKS'], ...RT_BOOKS], (r.book !== undefined ? r.book : _rtFilter.book) || '', 'rt-seg-book')}${seg('since', [['all', 'ALL CARDS'], ['last10', 'LAST 10 CARDS']], (r.since !== undefined && r.since ? r.since : _rtFilter.since), 'rt-seg-since')}</div>
       <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>▶ RUN TEST</button><button type="button" class="rt-copy" data-rt-save${_rtLast ? '' : ' disabled'}>★ SAVE</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>
     </div>`;
 }
@@ -50110,9 +50113,9 @@ function rtCardRound(field: string, v: number, op: RtOp): number {
   return op === '>=' ? Math.floor(v * k + 1e-9) / k : Math.ceil(v * k - 1e-9) / k;
 }
 async function rtRuleForProp(f: AnalyzerFighter, opp: AnalyzerFighter | null, prop: RtCardProp): Promise<RtRule> {
-  const mine = (await rtObs()).filter(o => o.stat === prop.stat);
+  const mine = rtView(await rtObs(), _rtFilter).filter(o => o.stat === prop.stat);
   const live = rtLiveFields(f, opp, prop);
-  const rule: RtRule = { stat: prop.stat, side: prop.lean ?? 'under', conds: [], model: 'any', minConf: null };
+  const rule: RtRule = { stat: prop.stat, side: prop.lean ?? 'under', conds: [], model: 'any', minConf: null, book: _rtFilter.book, since: _rtFilter.since };
   for (const field of RT_CARD_FIELDS[prop.stat] || ['line']) {
     if (rule.conds.length >= 3) break;
     const v = live[field];
@@ -50232,7 +50235,7 @@ async function rtScan(): Promise<void> {
   const body = document.getElementById('ruleTestBody');
   if (!body) return;
   body.classList.add('rt-scanning');
-  const obs = await rtObs();
+  const obs = rtView(await rtObs(), _rtFilter);
   const fights = rtCardFights();
   type Row = { key: string; who: string; vs: string; stat: string; line: number; book: string; lean: RtSide | null; side: RtSide; res: RtResult; differs: boolean; blocked: boolean };
   const rows: Row[] = [];
@@ -50275,7 +50278,8 @@ async function rtScan(): Promise<void> {
       + `<span class="rs-gap ${gap > 0 ? 'pos' : gap < 0 ? 'neg' : ''}">${n && bn ? `${gap > 0 ? '+' : gap < 0 ? '−' : '±'}${Math.abs(gap).toFixed(1)}` : '—'}</span>`
       + `<span class="rs-v ${r.res.side}">${V[r.res.side]}</span></button>`;
   };
-  _rtScanHtml = `<div class="rt-scan"><div class="rt-scan-head"><span class="rt-cap">SCAN · ${tpEsc(upcomingEventName || 'this card')}</span><div class="rt-scan-nums"><span><b>${rows.length}</b> props</span><span><b>${edges}</b> show an edge over their side</span><span><b>~${luck}</b> would by luck alone</span>${differs ? `<span><b>${differs}</b> where history favours the other side</span>` : ''}</div>`
+  const filt = rtFilterText(_rtFilter);
+  _rtScanHtml = `<div class="rt-scan"><div class="rt-scan-head"><span class="rt-cap">SCAN · ${tpEsc(upcomingEventName || 'this card')}${filt ? ` · ${tpEsc(filt.toUpperCase())}` : ''}</span><div class="rt-scan-nums"><span><b>${rows.length}</b> props</span><span><b>${edges}</b> show an edge over their side</span><span><b>~${luck}</b> would by luck alone</span>${differs ? `<span><b>${differs}</b> where history favours the other side</span>` : ''}</div>`
     + `<p class="rt-scan-why">Each prop runs with the conditions a tap fills, on the side the archive favours (the model’s lean unless the other side does better). Taking the better side doubles the room for flukes, so about 1 prop in 7.5 clears the bar by luck: a row is a lead to open and check, not a bet. A row marked “not on” is an under that book doesn’t take.</p>`
     + `<div class="rt-seg rt-seg-f" data-rt-scan-filter role="radiogroup"><button type="button" class="rt-opt on" data-f="all">ALL ${rows.length}</button><button type="button" class="rt-opt" data-f="edge">EDGE ${edges}</button><button type="button" class="rt-opt" data-f="differs">≠ MODEL ${differs}</button></div></div>`
     + `<div class="rt-scan-cols" aria-hidden="true"><span>FIGHTER</span><span>PROP</span><span>SIDE</span><span>RECORD</span><span>HIT</span><span>EDGE</span><span></span></div>`
@@ -50301,7 +50305,7 @@ async function rtComboRun(): Promise<void> {
   const legs = _rtCombo.picks.map(k => rtResolveKey(k, fights)).filter((x): x is RtKeyed => !!x);
   if (legs.length < 2) { body.innerHTML = `<p class="rt-empty">Pick ${legs.length ? 'one more prop' : 'two props'} on THIS CARD.</p>`; return; }
   body.classList.add('rt-scanning');
-  const obs = await rtObs();
+  const obs = rtView(await rtObs(), _rtFilter);
   const rules = await Promise.all(legs.map(k => rtRuleForProp(k.c.f, k.o?.f ?? null, k.prop)));
   rules.forEach((r, i) => { const sd = _rtCombo.sides[i]; if (sd) r.side = sd; });
   const [A, B] = legs, [rA, rB] = rules;
@@ -50310,7 +50314,8 @@ async function rtComboRun(): Promise<void> {
   const rel = !same ? 'cross' : ftA && ftB ? 'dup' : ftA || ftB ? 'fight' : A.corner === B.corner ? 'self' : 'opp';
   const relText: Record<string, string> = { cross: 'DIFFERENT FIGHTS', dup: 'THE SAME PROP TWICE', fight: 'SAME FIGHT · A FIGHTER PROP AND THE FIGHT’S LENGTH', self: 'SAME FIGHT · SAME FIGHTER', opp: 'SAME FIGHT · ONE EACH' };
   const legHtml = (k: RtKeyed, r: RtRule, i: number): string => `<div class="rt-leg"><em class="rt-pick-badge">${i ? 'B' : 'A'}</em><span class="rt-leg-who">${tpEsc(k.corner === 'ft' ? `${rtLastName(k.fx.a.f.name)} · ${rtLastName(k.fx.b?.f.name)}` : prettyName(k.c.f.name))}</span><span class="rt-leg-prop"><b>${RT_LABEL[k.prop.stat]}</b> ${k.prop.line}<i>${RT_BOOK_SHORT[k.prop.book] || k.prop.book}</i></span><div class="rt-seg rt-seg-side" role="radiogroup" data-rt-cside="${i}"><button type="button" class="rt-opt${r.side === 'over' ? ' on' : ''}" data-v="over">▲ OVER</button><button type="button" class="rt-opt${r.side === 'under' ? ' on' : ''}" data-v="under">▼ UNDER</button></div></div>`;
-  const head = `<div class="rt-combo"><div class="rt-combo-legs">${legHtml(A, rA, 0)}<span class="rt-combo-plus">+</span>${legHtml(B, rB, 1)}</div><div class="rt-combo-rel">${relText[rel]}</div>`;
+  const cf = rtFilterText(_rtFilter);
+  const head = `<div class="rt-combo"><div class="rt-combo-legs">${legHtml(A, rA, 0)}<span class="rt-combo-plus">+</span>${legHtml(B, rB, 1)}</div><div class="rt-combo-rel">${relText[rel]}${cf ? ` · ${tpEsc(cf.toUpperCase())}` : ''}</div>`;
   const pct = (h: number, n: number): string => (n ? `${Math.round((h / n) * 100)}%` : '—');
   if (rel === 'dup') { body.classList.remove('rt-scanning'); body.innerHTML = `${head}<p class="rt-empty">That’s one prop picked twice. Pick a different second prop.</p></div>`; return; }
   if (rel === 'cross') {
@@ -50419,7 +50424,10 @@ function rtReadForm(form: HTMLElement): RtRule {
   });
   const conf = v('conf');
   const m = seg('model');
-  return { stat: seg('stat') || 'ss', side: seg('side') === 'under' ? 'under' : 'over', conds, model: (['same', 'against', 'none'].includes(m) ? m : 'any') as RtRule['model'], minConf: conf !== '' && Number.isFinite(Number(conf)) ? Number(conf) : null };
+  // 784: the book and card switches (remembered for the next prop he loads).
+  const book = seg('book') || null, since: 'all' | 'last10' = seg('since') === 'last10' ? 'last10' : 'all';
+  _rtFilter = { book, since };
+  return { stat: seg('stat') || 'ss', side: seg('side') === 'under' ? 'under' : 'over', conds, model: (['same', 'against', 'none'].includes(m) ? m : 'any') as RtRule['model'], minConf: conf !== '' && Number.isFinite(Number(conf)) ? Number(conf) : null, book, since };
 }
 const RT_VERDICT: Record<RtVerdict, [string, string]> = {
   beats: ['BEATS 50%', 'Hit more often than not, by more than 1.5 standard errors. Pick’em slips still need about 55–58% a leg to profit.'],
@@ -50450,6 +50458,7 @@ function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = []): string {
     ...r.conds.map(c => RT_BOOL.has(c.field) ? `<span class="rt-tok"><b>${tpEsc(condText(c))}</b></span>` : `<span class="rt-tok">${tpEsc(fields.get(c.field) || c.field)} <b>${c.value} or ${c.op === '>=' ? 'over' : 'under'}</b></span>`),
     ...(r.model !== 'any' ? [`<span class="rt-tok model">model ${r.model === 'same' ? 'with it' : r.model === 'against' ? 'against it' : 'no lean'}</span>`] : []),
     ...(r.minConf != null ? [`<span class="rt-tok model">conf ${r.minConf} or over</span>`] : []),
+    ...(rtFilterText(r) ? [`<span class="rt-tok filt">${tpEsc(rtFilterText(r))}</span>`] : []),
   ];
   const sv = RT_SIDE[x.side];
   const gapTxt = n && bn ? `${x.gap > 0 ? '+' : x.gap < 0 ? '−' : '±'}${Math.abs(x.gap).toFixed(1)}` : '—';
@@ -50518,8 +50527,10 @@ async function rtRun(): Promise<void> {
   body.classList.add('rt-scanning');
   let obs: RtObs[];
   try { obs = await rtObs(); } catch { body.classList.remove('rt-scanning'); body.innerHTML = '<p class="rt-empty">The archive didn’t load.</p>'; return; }
-  const res = runRule(obs, rule);
-  const steps = ruleFunnel(obs, rule);
+  // 784: only the book's props, at its lines, and/or the newest cards; the side alone reads the same view.
+  const view = rtView(obs, rule);
+  const res = runRule(view, rule);
+  const steps = ruleFunnel(view, rule);
   _rtLast = { rule, res };
   body.innerHTML = rtResultHtml(rule, res, steps);
   // 654b: each set slot shows what's left after it.
@@ -50550,7 +50561,8 @@ async function rtRun(): Promise<void> {
   form.querySelector<HTMLButtonElement>('[data-rt-copy]')?.removeAttribute('disabled');
   form.querySelector<HTMLButtonElement>('[data-rt-save]')?.removeAttribute('disabled');
   const sub = document.getElementById('ruleTestSub');
-  if (sub) sub.innerHTML = `<span class="rt-pill"><b>${new Set(obs.map(o => o.card)).size}</b> settled cards</span><span class="rt-pill"><b>${obs.length.toLocaleString()}</b> props</span>`;
+  const filt = rtFilterText(rule);
+  if (sub) sub.innerHTML = `<span class="rt-pill"><b>${new Set(obs.map(o => o.card)).size}</b> settled cards</span><span class="rt-pill"><b>${obs.length.toLocaleString()}</b> props</span>${filt ? `<span class="rt-pill rt-pill-filt"><b>${view.length.toLocaleString()}</b> ${tpEsc(filt)}</span>` : ''}`;
 }
 function openRuleTester(): void {
   const modal = document.getElementById('ruleTestModal');
@@ -50618,7 +50630,7 @@ function bindRuleTester(): void {
     const un = t.closest<HTMLElement>('[data-rt-unsave]');
     if (un) { const list = rtSavedList(); list.splice(Number(un.dataset['rtUnsave']), 1); rtSavedWrite(list); const row = document.getElementById('rtSavedRow'); if (row) row.innerHTML = rtSavedHtml(); return; }
     const sv = t.closest<HTMLElement>('[data-rt-saved]');
-    if (sv) { const x = rtSavedList()[Number(sv.dataset['rtSaved'])]; if (x) { _rtCardLoaded = null; _rtCardCtx = null; _rtCardSel = { ..._rtCardSel, key: null }; form.innerHTML = rtFormHtml(x.rule); void rtRun(); } return; }
+    if (sv) { const x = rtSavedList()[Number(sv.dataset['rtSaved'])]; if (x) { _rtCardLoaded = null; _rtCardCtx = null; _rtCardSel = { ..._rtCardSel, key: null }; _rtFilter = { book: x.rule.book ?? null, since: x.rule.since === 'last10' ? 'last10' : 'all' }; form.innerHTML = rtFormHtml(x.rule); void rtRun(); } return; }
     const save = t.closest<HTMLButtonElement>('[data-rt-save]');
     if (save && _rtLast) {
       const { rule, res } = _rtLast;
