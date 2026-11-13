@@ -1010,7 +1010,16 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      no to a CTRL under on Pick6 (More only; PrizePicks takes both), which Challengers
 //      and the placement breakdown read; Best Picks already listed CTRL overs only. Gate:
 //      THIN, no settled card has the learned check saved yet (UFC 334 is the first).
-export const MODEL_VERSION = 86;
+//   87 — pick'em payouts as the apps pay them (Abdi's screenshots, 11-13). Underdog's
+//      2-pick is 3.5x (was 3x here), PrizePicks gets its 2-pick Flex (2x / 0.5x), and the
+//      apps' tax on a same-fight pair whose legs go the same way is priced: on Gane SS
+//      under + Hokit SS under Underdog paid ~2.55x and PrizePicks 2x Power / 1.7x Flex,
+//      while Gane over + Hokit under paid the full 3.5x / 3x (SAME_FIGHT_TAX below; his
+//      ledger shows no tax on Pick6). Parlay Lab's slip EV and the Same-Fight Finder use
+//      it (the finder priced every pair at 3x). And Underdog SS unders count as placeable
+//      for favourites too, read from the side flag Underdog's feed records, as TD already
+//      was (it took Gane's and Hokit's unders; every fighter on UFC 334 has the flag).
+export const MODEL_VERSION = 87;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
@@ -1047,15 +1056,32 @@ export const FP_CONFIDENCE_CEILING = 92;
 // table added here under the key 'pick6' / 'betr' replaces the stand-in those books use.
 export const PICKEM_PAYOUTS: Record<string, { label: string; byLegs: Record<number, Record<number, number>> }> = {
   ud_standard: { label: 'UD', byLegs: {
-    2: { 2: 3 }, 3: { 3: 6 }, 4: { 4: 10 }, 5: { 5: 20 },
+    // 785: 2-pick 3.5x (Abdi, 11-13; his Underdog 2-picks paid a median 3.5x).
+    2: { 2: 3.5 }, 3: { 3: 6 }, 4: { 4: 10 }, 5: { 5: 20 },
   } },
   pp_power: { label: 'PP Power', byLegs: {
     2: { 2: 3 }, 3: { 3: 5 }, 4: { 4: 10 }, 5: { 5: 20 }, 6: { 6: 37.5 },
   } },
   pp_flex: { label: 'PP Flex', byLegs: {
+    2: { 2: 2, 1: 0.5 }, // 785: in-app 11-13
     3: { 3: 2.25, 2: 1.25 },
     4: { 4: 5, 3: 1.5 },
     5: { 5: 10, 4: 2, 3: 0.4 },
     6: { 6: 25, 5: 2, 4: 0.4 },
   } },
+};
+
+// 785 · THE SAME-FIGHT TAX. Underdog and PrizePicks cut the all-hit payout when a slip
+// holds both fighters of one fight going the same way (both unders, both overs), because
+// those legs land together: both SS unders hit together 47% on each app's own lines
+// against 34% if unrelated. Opposite ways (one over, one under) pay in full. Measured on
+// a 2-pick in-app (11-13): Underdog 2.55x of 3.5x, PrizePicks Power 2x of 3x, Flex 1.7x
+// of 2x (its 1-of-2 tier stayed 0.5x). Applied once per such pair to the all-hit tier.
+// Seen on SS; assumed the same for other stats and bigger slips until checked in-app.
+// Pick6 isn't taxed (his same-fight slips there paid like any other), and Betr's pick'em
+// doesn't take the pair at all.
+export const SAME_FIGHT_TAX: Record<string, number> = {
+  ud_standard: 2.55 / 3.5,
+  pp_power: 2 / 3,
+  pp_flex: 1.7 / 2,
 };

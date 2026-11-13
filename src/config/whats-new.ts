@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '785', date: '2026-11-13', title: 'Model v87: pick’em payouts as the apps pay them, and the same-fight tax',
+    text: 'Four fixes from your screenshots. Underdog’s 2-pick pays 3.5x (the analyzer had 3x), so an Underdog leg now needs about 53.5% instead of 57.7% and its EV reads higher. PrizePicks’ 2-pick Flex (2x, 0.5x for 1 of 2) is in Parlay Lab. The same-fight tax: Underdog and PrizePicks cut the payout when a slip holds both fighters of one fight going the same way, because those legs land together (Gane SS under with Hokit SS under paid about 2.55x on Underdog and 2x on PrizePicks; Gane over with Hokit under paid the full 3.5x and 3x). Parlay Lab now cuts the payout the same way and marks the slip ⚖ SAME-FIGHT TAX, and the Same-Fight Finder prices each pair at what its app really pays a 2-pick instead of 3x for everything (Pick6 at what your own 2-picks there paid, untaxed; Betr’s pick’em won’t take a same-way pair, so those are left out). The tax was seen on SS; other stats and bigger slips are assumed to match, so check the app. And Underdog SS unders count as placeable for favourites too, not only underdogs.',
+    where: 'Parlay Lab · AI Best Picks', open: '[data-view="parlaylab"]',
+  },
+  {
     id: '784', date: '2026-11-13', title: 'Rule Tester: test a rule on one book’s lines, or on the last 10 cards',
     text: 'Two new switches under LINES in the Rule Tester. The book switch (ALL BOOKS, P6, UD, PP, DK, BTR) keeps only the props that book posted and grades each one at that book’s own line, so you see how a rule does on the lines you can actually play (PrizePicks FP is graded on its own scale). ALL BOOKS works as before, on the archive’s preferred line. The cards switch (ALL CARDS, LAST 10 CARDS) keeps only the newest 10 settled cards, to check whether an edge still holds lately. The side alone is read on the same props, so the edge stays a fair comparison. The result line names the filter (“on P6 lines, the last 10 cards”), and SCAN ALL PROPS, COMBO, a prop loaded from THIS CARD and your saved rules all follow the switches. Example: SS under when the opponent’s TD line is 1.5 or over went 110–74 on every book, and 46–30 (61%) on Pick6 lines over the last 10 cards.',
     where: '⋯ More › Rule tester',
