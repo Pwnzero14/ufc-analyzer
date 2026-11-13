@@ -10201,11 +10201,17 @@ async function loadStatTargetRecords(): Promise<void> {
       const lg = await storageGet<Record<string, unknown>>([SS_STACK_LOG_KEY]);
       live = gradeSsStackLog(Array.isArray(lg[SS_STACK_LOG_KEY]) ? lg[SS_STACK_LOG_KEY] as SsStackLogEntry[] : [], rows);
     } catch { live = null; }
-    const sig = JSON.stringify([next, live]);
+    let dog: DogPairLive | null = null;
+    try {
+      const lg = await storageGet<Record<string, unknown>>([DOG_PAIR_LOG_KEY]);
+      dog = gradeDogPairLog(Array.isArray(lg[DOG_PAIR_LOG_KEY]) ? lg[DOG_PAIR_LOG_KEY] as DogPairLogEntry[] : [], rows);
+    } catch { dog = null; }
+    const sig = JSON.stringify([next, live, dog]);
     if (sig !== _stRecSig) {
       _stRecSig = sig;
       _stRec = next;
       _ssLive = live;
+      _dogLive = dog;
       if (currentView === 'bestpicks') renderFighters();
     }
   } catch (e) {
@@ -10430,6 +10436,129 @@ function cfpPairsOnCard(fighters: AnalyzerFighter[]): CfpPair[] {
 }
 function fmtAmerican(a: number | null | undefined): string {
   return a == null ? '' : a > 0 ? `+${a}` : String(a);
+}
+// ── PASS 791 · DOG PAIRS ON PICK6 ───────────────────────────────────────────
+// Backing an underdog through Pick6's fantasy lines: the favourite's FP under plus
+// the underdog's FP over, a 2-pick at 2.7x (+170) with no same-fight tax. Pick6 is
+// the only book that posts FP lines for both fighters (Abdi, 11-13). When the dog
+// wins, the favourite's FP almost never clears its line (2 of 116 on Pick6 lines
+// since April), but the dog's own FP can stay under in a fast finish or a quiet
+// decision (9 of 116), so the pair cashed in 105 of 116 dog wins (91%): it pays like
+// the dog at about +144. Against the moneyline: shorter than +144 the pair pays
+// more; up to +165 (his line) it's close; past that the moneyline pays more. Blind,
+// the pair hit 111/334 (33%); with the two FP lines within 15 points 47/118 (40%).
+// Each card's pairs are saved and graded on Pick6's FP results. Display only.
+const DOG_PAIR_STATS = { all: [111, 334], dogWins: [105, 116], favOverInLoss: 2, dogUnderInWin: 9, close: [47, 118] } as const;
+const DOG_PAIR_CLOSE_ML = 165;
+const DOG_PAIR_LOG_KEY = 'dog_pair_log_v1';
+interface DogPairLogEntry { event: string; cardTs: number; at: number; pairs: Array<{ dog: string; fav: string; dl: number; fl: number; ml: number; flag: 'beats' | 'close' | 'ml' }> }
+type DogPairLive = { all: [number, number]; beats: [number, number] };
+let _dogLive: DogPairLive | null = null;
+interface DogPair { dog: AnalyzerFighter; fav: AnalyzerFighter; dl: number; fl: number; ml: number; favMl: number; pDog: number; flag: 'beats' | 'close' | 'ml'; edge: number; picks: string[] }
+function dogPairsOnCard(fighters: AnalyzerFighter[]): DogPair[] {
+  const seen = new Set<string>(), out: DogPair[] = [];
+  const mult = PICKEM_PAYOUTS['pick6']?.byLegs[2]?.[2] ?? 2.7;
+  const real = mult * DOG_PAIR_STATS.dogWins[0] / DOG_PAIR_STATS.dogWins[1];
+  const realAm = (real - 1) * 100;
+  const doc = (() => { try { return bdDoc(); } catch { return null; } })();
+  for (const a of fighters) {
+    const b = opponentEntryOf(a);
+    if (!b || b === a || !isUpcomingCardFighter(a.name)) continue;
+    const key = [a.name, b.name].sort().join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const mla = a.moneyline ?? resolveMoneylineFromMap(a.name), mlb = b.moneyline ?? resolveMoneylineFromMap(b.name);
+    if (mla == null || mlb == null || mla === mlb) continue;
+    const [dog, fav, ml, favMl] = mla > mlb ? [a, b, mla, mlb] : [b, a, mlb, mla];
+    if (!(ml >= 100) || ml > 250) continue;
+    const dl = dog.line_p6 ?? null, fl = fav.line_p6 ?? null;
+    if (dl == null || fl == null) continue;
+    if (!sideOfferedOnBook(fav, 'fp', 'under', 'pick6') || fav.fp_under_available === false || !sideOfferedOnBook(dog, 'fp', 'over', 'pick6')) continue;
+    const id = americanToImplied(ml), ifv = americanToImplied(favMl);
+    const pDog = id != null && ifv != null ? id / (id + ifv) : 0.4;
+    const flag: DogPair['flag'] = ml < realAm ? 'beats' : ml <= DOG_PAIR_CLOSE_ML ? 'close' : 'ml';
+    const picks: string[] = [];
+    try {
+      const f = bdFightFor(doc, dog.name);
+      if (f?.consensus && (normalizeName(f.consensus) || f.consensus).toLowerCase() === (normalizeName(dog.name) || dog.name).toLowerCase()) picks.push(`breakdowns ${f.agree ?? ''}${f.of ? `/${f.of}` : ''}`.trim());
+      const sd = bdScoutFor(doc, dog.name, 'fp'), sf = bdScoutFor(doc, fav.name, 'fp');
+      if (sd?.dir === 'over' || sf?.dir === 'under') picks.push('scout');
+    } catch { /* notes are optional */ }
+    if (dog.lean?.lean === 'over' || fav.lean?.lean === 'under') picks.push(`model ${dog.lean?.lean === 'over' ? '▲' : ''}${fav.lean?.lean === 'under' ? '▼' : ''}`.trim());
+    out.push({ dog, fav, dl, fl, ml, favMl, pDog, flag, edge: pDog * real - 1, picks });
+  }
+  const rank = { beats: 0, close: 1, ml: 2 } as const;
+  return out.sort((x, y) => (rank[x.flag] - rank[y.flag]) || (x.ml - y.ml));
+}
+async function persistDogPairLog(list: DogPair[]): Promise<void> {
+  try {
+    const cardTs = upcomingEventTs;
+    const event = (upcomingEventName || '').trim();
+    if (!list.length || !event || !Number.isFinite(cardTs) || cardTs <= 0 || Date.now() > cardTs + PE_LIVE_FREEZE_MS) return;
+    const pairs = list.map(p => ({ dog: p.dog.name, fav: p.fav.name, dl: p.dl, fl: p.fl, ml: p.ml, flag: p.flag }));
+    const payload = await storageGet<Record<string, unknown>>([DOG_PAIR_LOG_KEY]);
+    const cur = Array.isArray(payload[DOG_PAIR_LOG_KEY]) ? (payload[DOG_PAIR_LOG_KEY] as DogPairLogEntry[]) : [];
+    const mine = cur.find(e => e && e.event === event && e.cardTs === cardTs);
+    if (mine && JSON.stringify(mine.pairs) === JSON.stringify(pairs)) return;
+    const next = [{ event, cardTs, at: Date.now(), pairs }, ...cur.filter(e => !(e && e.event === event && e.cardTs === cardTs))].sort((x, y) => y.cardTs - x.cardTs).slice(0, 80);
+    await storageSet({ [DOG_PAIR_LOG_KEY]: next });
+  } catch (e) {
+    debugLog(`Dog pair log save failed: ${(e as Error).message}`);
+  }
+}
+function gradeDogPairLog(log: DogPairLogEntry[], rows: PropArchiveRecord[]): DogPairLive | null {
+  const norm = (n: unknown): string => (normalizeName(String(n || '')) || String(n || '')).toLowerCase();
+  const evNorm = (n: unknown): string => String(n || '').replace(/[.\-]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const fp = rows.filter(r => r && String(r.propType) === 'Fantasy' && String(r.platform || '') === 'pick6' && !r.dismissed && Number.isFinite(Number(r.result)));
+  const out: DogPairLive = { all: [0, 0], beats: [0, 0] };
+  for (const e of log) {
+    if (!e || !Array.isArray(e.pairs)) continue;
+    const full = evNorm(e.event), key = full.slice(0, 20);
+    let mine = fp.filter(r => evNorm(r.event) === full);
+    if (!mine.length) mine = fp.filter(r => evNorm(r.event).includes(key) && Math.abs(Date.parse(String(r.date || '')) - e.cardTs) < 3 * 86_400_000);
+    const res = (f: string): number | null => { const n = norm(f); const m = mine.find(r => norm(r.fighter) === n); return m ? Number(m.result) : null; };
+    for (const p of e.pairs) {
+      const rd = res(p.dog), rf = res(p.fav);
+      if (rd == null || rf == null || rd === p.dl || rf === p.fl) continue;
+      const hit = rd > p.dl && rf < p.fl ? 1 : 0;
+      out.all[0] += hit; out.all[1]++;
+      if (p.flag === 'beats') { out.beats[0] += hit; out.beats[1]++; }
+    }
+  }
+  return out.all[1] ? out : null;
+}
+function dogPairsHtml(fighters: AnalyzerFighter[]): string {
+  let list: DogPair[] = [];
+  try { list = dogPairsOnCard(fighters).slice(0, 6); } catch { list = []; }
+  if (!list.length) return '';
+  void persistDogPairLog(list);
+  bindStackSlipLoad();
+  const mult = PICKEM_PAYOUTS['pick6']?.byLegs[2]?.[2] ?? 2.7;
+  const real = mult * DOG_PAIR_STATS.dogWins[0] / DOG_PAIR_STATS.dogWins[1];
+  const am = (d: number): string => `+${Math.round((d - 1) * 100)}`;
+  const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
+  const pct = (v: number): string => `${Math.round(v * 100)}%`;
+  const need = 1 / real;
+  const FLAG = { beats: ['BEATS ML', 'pos'], close: ['CLOSE', 'mid'], ml: ['ML PAYS MORE', 'neg'] } as const;
+  const rows = list.map(p => {
+    const [txt, cls] = FLAG[p.flag];
+    const vsMl = Math.round((real / (1 + p.ml / 100) - 1) * 100);
+    const keys = [parlayLegKey(p.fav.name, 'fp', 'under', 'pick6'), parlayLegKey(p.dog.name, 'fp', 'over', 'pick6')];
+    const tip = `Backing ${prettyName(p.dog.name)} (+${p.ml}) through Pick6: ${prettyName(p.fav.name)} FP UNDER ${p.fl} + ${prettyName(p.dog.name)} FP OVER ${p.dl}, a 2-pick at ${mult}x (${am(mult)} if both hit; Pick6 doesn't cut same-fight pairs). When the underdog won on past Pick6 cards, both legs hit ${DOG_PAIR_STATS.dogWins[0]} of ${DOG_PAIR_STATS.dogWins[1]}: the favourite's FP went over in a loss only ${DOG_PAIR_STATS.favOverInLoss} times, the dog's own FP stayed under ${DOG_PAIR_STATS.dogUnderInWin} times (fast finishes, quiet decisions). So it pays like the dog at about ${am(real)}, ${vsMl >= 0 ? `${vsMl}% more than` : `${-vsMl}% less than`} his +${p.ml} moneyline on a win. It needs him to win about ${pct(need)}; the moneylines say ${pct(p.pDog)} (no vig). ${p.picks.length ? `Picking ${last(p.dog.name)}: ${p.picks.join(', ')}.` : 'No source here picks the underdog.'} Check the app before entering.`;
+    return `<div class="dgp-row ${cls}" title="${tip.replace(/"/g, '&quot;')}">`
+      + `<span class="dgp-dog"><b>${last(p.dog.name)}</b> <i>+${p.ml}</i></span>`
+      + `<span class="dgp-legs">▼ ${last(p.fav.name)} FP ${p.fl} + ▲ ${last(p.dog.name)} FP ${p.dl}</span>`
+      + `<span class="dgp-pay"><b>${am(real)}</b> <i>real · ${am(mult)} if both hit</i></span>`
+      + `<span class="dgp-need">needs ${pct(need)} · mkt ${pct(p.pDog)}</span>`
+      + `<span class="dgp-flag ${cls}">${txt}</span>`
+      + `${p.picks.length ? `<span class="dgp-picks">${p.picks.map(x => `<em>${x}</em>`).join('')}</span>` : '<span class="dgp-picks"></span>'}`
+      + `<button type="button" class="ssk-sload" data-ssk-load="${keys.map(x => x.replace(/"/g, '&quot;')).join(',')}" title="Load these two legs into Parlay Lab on Pick6's lines and open it.">+ LOAD</button></div>`;
+  }).join('');
+  const live = _dogLive ? ` · live ${_dogLive.all[0]}/${_dogLive.all[1]}${_dogLive.beats[1] ? `, beats-ML rows ${_dogLive.beats[0]}/${_dogLive.beats[1]}` : ''}` : '';
+  return `<div class="bp-ss-stacks bp-dgp">
+    <div class="ssk-label dgp-label" title="Each underdog from +100 to +250 with Pick6 FP lines on both fighters: the favourite's FP under plus the underdog's FP over, a Pick6 2-pick at ${mult}x with no same-fight tax. It cashed in ${DOG_PAIR_STATS.dogWins[0]} of ${DOG_PAIR_STATS.dogWins[1]} underdog wins on Pick6 lines since April, so it pays like the underdog at about ${am(real)}. BEATS ML: the moneyline is shorter than that, so the pair pays more for the same win. CLOSE: up to +${DOG_PAIR_CLOSE_ML}. ML PAYS MORE: past that. Blind, the pair hit ${DOG_PAIR_STATS.all[0]}/${DOG_PAIR_STATS.all[1]} (33%); with the two FP lines within 15 points ${DOG_PAIR_STATS.close[0]}/${DOG_PAIR_STATS.close[1]} (40%). Use it when you think the underdog wins.">🐾 DOG PAIRS · PICK6 <i>${list.length}</i><span class="ssk-sub">fav FP ▼ + dog FP ▲ at ${mult}x · real about ${am(real)} (${DOG_PAIR_STATS.dogWins[0]}/${DOG_PAIR_STATS.dogWins[1]} of dog wins)${live}</span></div>
+    <div class="dgp-rows">${rows}</div>
+  </div>`;
 }
 function correlatedFpPairsHtml(fighters: AnalyzerFighter[]): string {
   let pairs: CfpPair[] = [];
@@ -17681,7 +17810,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const verdict = onlyAll
         ? verdictHtml.replace('<span class="bpv-sep"></span>', `<span class="bpv-only" title="Every pick on this board (${bpOnlyAbbrs.length}) is placeable only on ${onlyAll} — no second book to shop or fall back to on any leg. The per-row ⚑ ${onlyAll} ONLY chips are hidden while that holds.">⚑ all ${onlyAll} only</span><span class="bpv-sep"></span>`)
         : verdictHtml;
-      return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${fpTargetsHtml(visibleFighters)}${statTargetsHtml(visibleFighters, 'ss_r1')}${statTargetsHtml(visibleFighters, 'td')}${correlatedFpPairsHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
+      return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${fpTargetsHtml(visibleFighters)}${statTargetsHtml(visibleFighters, 'ss_r1')}${statTargetsHtml(visibleFighters, 'td')}${correlatedFpPairsHtml(visibleFighters)}${dogPairsHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
     })()
     : hasAnyPicks
     ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
