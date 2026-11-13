@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '774', date: '2026-11-13', title: 'You vs the Board, You vs the Model and Same-Fight Scorecard in the board look',
+    text: 'The last plain sections in My Bets. Their tiles already matched, but the tables under them were flat rows of numbers. You vs the Board and You vs the Model are now plated tables with a gold header and a rail on the row under the pointer, and every record has a small meter under it: green from 58%, gold in between, red under 50%, faint when it holds fewer than 8 results. The gap column is a green or red chip, each stat and side in You vs the Model carries its side colour as a rail, and the verdicts are cut chips. Skip Regret is a ruled plate with its fighters as tags. In the Same-Fight Scorecard the four chances are readouts with a bar, and each group is a row with a green or red rail for how it went and a small bar under the deck and engine chances. Why I Took It has its how-to as a ruled brief and a dashed slot until the first tagged bet settles. Phone layouts for all. Display only, no numbers change.',
+    where: 'My Bets › You vs the Board · You vs the Model · Why I Took It · Same-Fight Scorecard',
+  },
+  {
     id: '773b', date: '2026-11-13', title: 'LINE FIT: how close the predicted lines land to the books',
     text: 'A LINE FIT strip in the Learning Summary shows, card by card, how far the predicted SS, TD and FP lines were from the line books opened at (the median across books). Shorter bars are closer; the number on the right is the newest card against the average of the ones before it. On the last 8 cards the newest read SS 5.0 against 6.4, TD 0.08 against 0.35 and FP 5.7 against 8.3. The Time Machine line model behind the predicted lines now retrains each week with the TRUST refit, and only replaces itself when the retrained one misses the books by no more than the current one on the newest cards. It now includes the Nov 7 card.',
     where: 'Archive › Learning Summary',
