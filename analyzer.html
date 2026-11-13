@@ -57718,6 +57718,117 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
   #cardContainer .plg-selection, #cardContainer .plg-breakdown { padding-right: 8px; }
   #cardContainer .plp-title { min-width: 46px; height: 22px; margin-left: 8px; }
 }
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 772 · BET CHECK
+   Bet Check had the board's rails but still read as one long list of flat rows
+   with a small text tally. Now:
+   · the head is a readout: the open-leg count large, and a strip with one lit
+     cell per leg in its warning colour, so the whole card reads at a glance
+   · rows sit under a divider per level (LOOK AGAIN, ONE AGAINST, NO READS,
+     BACKED) with its count and what it means; the per-row label folds away
+   · each row is a slim plate: name, then the bet as a readout with a green ▲ or
+     red ▼, then a ✓/✗ pip tally, then the chips
+   · chips are cut tags with a lit top edge; the MODEL chip holds a fixed width
+     so the chips after it line up down the column
+   Nothing loops. Display only.
+   ════════════════════════════════════════════════════════════════════════════ */
+#cardContainer .bc-wrap { gap: 4px; }
+/* ── head readout ── */
+#cardContainer .bc-head {
+  display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; margin: 0 0 6px; padding: 0;
+  font: inherit; color: var(--text2);
+  background: linear-gradient(90deg, rgba(248,198,74,.12), rgba(86,195,255,.04) 45%, transparent), rgba(6,10,22,.75);
+  box-shadow: inset 3px 0 0 var(--gold), inset 0 0 0 1px rgba(248,198,74,.2);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+#cardContainer .bc-hn {
+  flex: 0 0 auto; display: grid; place-content: center; justify-items: center; min-width: 108px; padding: 10px 16px 10px 18px;
+  background: linear-gradient(180deg, rgba(248,198,74,.14), rgba(248,198,74,.03)); box-shadow: inset -1px 0 0 rgba(248,198,74,.25);
+}
+#cardContainer .bc-hn b { font: 700 30px/1 'Orbitron', sans-serif; color: #fff; text-shadow: 0 0 14px rgba(248,198,74,.35); }
+#cardContainer .bc-hn span { margin-top: 5px; font: 600 7.5px 'Orbitron', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); }
+#cardContainer .bc-hmain { flex: 1 1 auto; min-width: 0; display: grid; gap: 7px; padding: 10px 18px 10px 16px; }
+#cardContainer .bc-hev { font: 600 13px 'Space Grotesk', sans-serif; color: var(--text); letter-spacing: .01em; }
+#cardContainer .bc-strip { display: flex; gap: 3px; height: 12px; padding: 0 3px; }
+#cardContainer .bc-strip i { flex: 1 1 0; min-width: 3px; max-width: 28px; transform: skewX(-18deg); background: rgba(140,180,255,.28); }
+#cardContainer .bc-strip i.bc-red { background: var(--red); box-shadow: 0 0 7px rgba(255,91,120,.6); }
+#cardContainer .bc-strip i.bc-amber { background: var(--gold); }
+#cardContainer .bc-strip i.bc-green { background: var(--green); }
+#cardContainer .bc-keys { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#cardContainer .bc-k { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; font: 500 11px 'Space Grotesk', sans-serif; color: var(--text2); }
+#cardContainer .bc-k::before { content: ''; width: 8px; height: 8px; transform: skewX(-18deg); background: rgba(140,180,255,.4); }
+#cardContainer .bc-k b { font: 700 12px 'Orbitron', sans-serif; color: #fff; }
+#cardContainer .bc-k.bc-red { color: #ff9db0; } #cardContainer .bc-k.bc-red::before { background: var(--red); box-shadow: 0 0 6px rgba(255,91,120,.6); }
+#cardContainer .bc-k.bc-amber { color: #f7d98c; } #cardContainer .bc-k.bc-amber::before { background: var(--gold); }
+#cardContainer .bc-k.bc-green { color: #7df0b8; } #cardContainer .bc-k.bc-green::before { background: var(--green); }
+/* ── level dividers ── */
+#cardContainer .bc-grp { --t: 140,180,255; display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
+#cardContainer .bc-head + .bc-grp { margin-top: 2px; }
+#cardContainer .bc-grp.bc-red { --t: 255,91,120; } #cardContainer .bc-grp.bc-amber { --t: 248,198,74; } #cardContainer .bc-grp.bc-green { --t: 0,232,122; }
+#cardContainer .bc-gl {
+  padding: 4px 16px 4px 10px; font: 700 8.5px 'Orbitron', sans-serif; letter-spacing: .2em; color: #0a0f1c;
+  background: rgb(var(--t)); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+#cardContainer .bc-grp.bc-red .bc-gl { color: #fff; }
+#cardContainer .bc-grp b { font: 700 14px 'Orbitron', sans-serif; color: #fff; }
+#cardContainer .bc-grp small { font: 500 11px 'Space Grotesk', sans-serif; color: var(--text2); white-space: nowrap; }
+#cardContainer .bc-grp::after { content: ''; flex: 1 1 auto; height: 1px; background: linear-gradient(90deg, rgba(var(--t), .5), transparent); }
+/* ── rows ── */
+#cardContainer .bc-row {
+  grid-template-columns: minmax(0, 260px) auto minmax(0, 1fr); gap: 6px 14px; padding: 7px 12px 7px 16px;
+  position: relative; border: 0; border-radius: 0; background: linear-gradient(90deg, rgba(140,180,255,.04), transparent 35%), rgba(6,10,22,.6);
+}
+#cardContainer .bc-row.bc-red { background: linear-gradient(90deg, rgba(255,91,120,.13), rgba(255,91,120,.03) 45%, transparent), rgba(6,10,22,.6); }
+#cardContainer .bc-row.bc-amber { background: linear-gradient(90deg, rgba(248,198,74,.06), transparent 35%), rgba(6,10,22,.6); }
+#cardContainer .bc-row.bc-green { background: linear-gradient(90deg, rgba(0,232,122,.06), transparent 35%), rgba(6,10,22,.6); }
+#cardContainer .bc-lv { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#cardContainer .bc-leg { display: grid; gap: 2px; }
+#cardContainer .bc-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; min-width: 0; }
+#cardContainer .bc-id b { font: 700 14px 'Space Grotesk', sans-serif; color: #fff; letter-spacing: .005em; }
+#cardContainer .bc-bet { font: 700 10.5px 'Orbitron', sans-serif; letter-spacing: .06em; color: var(--text2); }
+#cardContainer .bc-bet i { font-style: normal; font-size: 9px; }
+#cardContainer .bc-bet.bc-over i { color: var(--green); } #cardContainer .bc-bet.bc-under i { color: var(--red); }
+#cardContainer .bc-bet u { text-decoration: none; color: #fff; font-size: 11.5px; }
+#cardContainer .bc-leg small { font: 500 10.5px 'JetBrains Mono', monospace; color: var(--text2); opacity: .85; }
+/* ── chips ── */
+#cardContainer .bc-sigs { gap: 5px; align-items: center; }
+#cardContainer .bc-s {
+  --c: 140,180,255; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border: 0; border-radius: 0;
+  font: 700 10.5px 'JetBrains Mono', monospace; color: var(--text2);
+  background: rgba(var(--c), .06); box-shadow: inset 0 0 0 1px rgba(var(--c), .22), inset 0 1px 0 rgba(var(--c), .45);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+#cardContainer .bc-s.bc-for { --c: 0,232,122; color: #7df0b8; background: rgba(var(--c), .09); box-shadow: inset 0 0 0 1px rgba(var(--c), .4), inset 0 1px 0 rgba(var(--c), .8); }
+#cardContainer .bc-s.bc-against { --c: 255,91,120; color: #ffb0bf; background: rgba(var(--c), .16); box-shadow: inset 0 0 0 1px rgba(var(--c), .55), inset 0 1px 0 rgba(var(--c), .95); }
+#cardContainer .bc-s.bc-warn { --c: 248,198,74; color: #f7d98c; background: rgba(var(--c), .1); box-shadow: inset 0 0 0 1px rgba(var(--c), .45), inset 0 1px 0 rgba(var(--c), .85); }
+#cardContainer .bc-s.bc-info { color: var(--text2); }
+#cardContainer .bc-s[data-src="model"] { min-width: 196px; }
+#cardContainer .bc-s i { opacity: .7; }
+/* ── ✓/✗ pip tally ── */
+#cardContainer .bc-tally { grid-column: 2; grid-row: 1; display: grid; gap: 4px; padding: 2px 14px 2px 12px; box-shadow: inset 1px 0 0 rgba(140,180,255,.12), inset -1px 0 0 rgba(140,180,255,.12); }
+#cardContainer .bc-row > .bc-sigs { grid-column: 3; grid-row: 1; }
+#cardContainer .bc-tally > span { display: flex; align-items: center; gap: 3px; }
+#cardContainer .bc-tally i { width: 10px; font: 700 9px 'JetBrains Mono', monospace; font-style: normal; color: var(--text3); }
+#cardContainer .bc-tally b { width: 12px; margin-right: 2px; text-align: right; font: 700 10px 'Orbitron', sans-serif; color: var(--text3); }
+#cardContainer .bc-tally s { width: 9px; height: 5px; transform: skewX(-20deg); background: rgba(140,180,255,.14); }
+#cardContainer .bc-tf s.on { background: var(--green); box-shadow: 0 0 5px rgba(0,232,122,.5); }
+#cardContainer .bc-ta s.on { background: var(--red); box-shadow: 0 0 5px rgba(255,91,120,.55); }
+#cardContainer .bc-tf:has(s.on) :is(i, b) { color: #7df0b8; }
+#cardContainer .bc-ta:has(s.on) :is(i, b) { color: #ff9db0; }
+/* ── note ── */
+#cardContainer .bc-note { margin: 10px 0 0; padding: 8px 12px; max-width: 120ch; font: 400 11px/1.6 'Space Grotesk', sans-serif; color: var(--text2); background: linear-gradient(90deg, rgba(248,198,74,.06), transparent 60%); box-shadow: inset 2px 0 0 rgba(248,198,74,.45); }
+@media (max-width: 720px) {
+  #cardContainer .bc-head { flex-wrap: wrap; }
+  #cardContainer .bc-hn { min-width: 0; flex: 1 1 100%; display: flex; align-items: baseline; justify-content: flex-start; gap: 10px; padding: 9px 14px 7px; box-shadow: inset 0 -1px 0 rgba(248,198,74,.25); }
+  #cardContainer .bc-hn b { font-size: 24px; } #cardContainer .bc-hn span { margin: 0; }
+  #cardContainer .bc-hmain { padding: 8px 14px 10px; }
+  #cardContainer .bc-grp small { white-space: normal; }
+  #cardContainer .bc-row { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 10px 8px 14px; }
+  #cardContainer .bc-row > .bc-sigs { grid-column: 1 / -1; grid-row: 2; }
+  #cardContainer .bc-tally { grid-column: 2; grid-row: 1; padding-right: 2px; box-shadow: inset 1px 0 0 rgba(140,180,255,.12); }
+  #cardContainer .bc-s[data-src="model"] { min-width: 0; }
+  #cardContainer .bc-s { height: auto; min-height: 22px; white-space: normal; }
+}
 </style>
 </head>
 <body>

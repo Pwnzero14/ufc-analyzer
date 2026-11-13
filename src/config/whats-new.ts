@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '772', date: '2026-11-13', title: 'Bet Check in the board look',
+    text: 'Bet Check reads at a glance now. The top is a readout: the number of open legs large, and a strip with one lit cell per leg in its colour (red, gold, blue for no reads, green), so you see how the whole card stands before reading a row. The legs sit under a divider for each level (LOOK AGAIN, ONE AGAINST, NO READS, BACKED) with its count and what it means. Each row is a slim plate: the fighter, the bet with a green ▲ for an over or a red ▼ for an under, then a tally of how many sources back the leg and how many are against it as lit pips, then the chips. The chips are cut tags with a lit edge, and the MODEL chip keeps one width so the chips after it line up down the column. Phone layout too. Display only: nothing about the checks or your bets changes.',
+    where: 'My Bets › Bet Check',
+  },
+  {
     id: '771', date: '2026-11-12', title: 'Add Bet takes Winning Round of Either Fighter, and Round and Method',
     text: 'Add Bet has two new fight bets, the ones Fanatics lists as "Winning Round of Either Fighter" and "Winning Round and Method" (either fighter). FIGHT ROUND: pick R1 to R5, and the leg wins when the fight ends inside the distance in that round, whoever wins it. FIGHT RND + METHOD: pick a round and a method, like R1 KO/TKO/DQ or R2 SUB, and the leg wins when the fight ends that way in that round, whoever wins it. Choose either one on a leg and the fighter box turns into a list of the fights on the card. Both grade themselves after the card from the settled method and round; a decision is a loss. They work in slips and same game parlays, show in My Bets and on the fight night tracker, and count toward Exposure as bets on a short fight.',
     where: 'More › ＋ Add bet › leg › FIGHT ROUND / FIGHT RND + METHOD',
