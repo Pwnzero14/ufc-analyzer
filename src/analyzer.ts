@@ -2939,6 +2939,36 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
 // Small samples: shown as records, with the live log's record beside them once
 // cards are graded. Display only.
 const SS_SLIP_STATS = { p6one: [17, 27], p6two: [5, 27], udOne: [12, 26], udTwo: [5, 26] } as const;
+// 789: + LOAD on a stack slip row: replace Parlay Lab's slip with the row's legs and open
+// Parlay Lab. One delegated listener, bound the first time the strip draws. A leg Parlay
+// Lab has no line for on that app simply doesn't show in the slip, and the toast says so.
+let _sskLoadBound = false;
+let _sskLoadWant: string[] = [];
+function bindStackSlipLoad(): void {
+  if (_sskLoadBound) return;
+  _sskLoadBound = true;
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-ssk-load]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const keys = (btn.dataset['sskLoad'] || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (!keys.length) return;
+    parlaySelectedLegs.clear();
+    for (const key of keys) parlaySelectedLegs.add(key);
+    _sskLoadWant = keys;
+    const tab = document.querySelector<HTMLElement>('.tab-btn[data-view="parlaylab"]');
+    if (tab) tab.click();
+    else renderFighters();
+    requestAnimationFrame(() => {
+      const shown = document.querySelectorAll('.parlay-slip .parlay-slip-leg, .parlay-slip [data-leg-key]').length;
+      const missing = _sskLoadWant.length - Math.min(shown, _sskLoadWant.length);
+      const p6 = _sskLoadWant.every(x => x.endsWith('|pick6'));
+      showToast(`${missing > 0 ? `Loaded the stack slip; ${missing} leg${missing === 1 ? '' : 's'} had no line there in Parlay Lab` : `Loaded the ${_sskLoadWant.length}-leg stack slip into Parlay Lab`}${p6 ? '. Parlay Lab has no Pick6 payout table, so its prices are Underdog\u2019s and PrizePicks\u2019; Pick6 pays what the stack slip row says' : ''}`, p6 ? 7000 : undefined);
+      document.querySelector('.parlay-slip')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+  }, true);
+}
 function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
   const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
   const p6Line = (f: AnalyzerFighter): number | null =>
@@ -2952,7 +2982,9 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
     const c = [PICKEM_PAYOUTS.ud_standard?.byLegs[n]?.[n], PICKEM_PAYOUTS.pp_power?.byLegs[n]?.[n]].filter((x): x is number => typeof x === 'number');
     return { m: c.length ? Math.min(...c) : 3, src: 'assumed' };
   };
-  type Row = { label: string; legs: string; mult: number; rec: readonly [number, number]; live: [number, number] | null | undefined; payNote: string; assumed: boolean; what: string };
+  type Row = { label: string; legs: string; mult: number; rec: readonly [number, number]; live: [number, number] | null | undefined; payNote: string; assumed: boolean; what: string; keys: string[] };
+  // 789: each row's legs as Parlay Lab keys on that app's lines and sides, for its + LOAD.
+  const k = (f: AnalyzerFighter, dir: 'over' | 'under', book: string): string => parlayLegKey(f.name, 'ss', dir, book);
   const rows: Row[] = [];
   const srcNote = (src: string, book: string, n: number): string => src === 'yours' ? `what your own ${book} ${n}-picks paid` : src === 'table' ? `${book}'s ${n}-pick` : `assumed: no ${book} ${n}-picks in your ledger yet`;
   const [o1, o2] = list;
@@ -2964,24 +2996,24 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
   const l1 = p6(o1), l2 = p6(o2);
   if (o1 && l1) {
     const pay = paid('pick6', 2);
-    rows.push({ label: 'P6 2-pick', legs: `▲ ${last(o1.a.f.name)} ${l1.a} + ▲ ${last(o1.b.f.name)} ${l1.b}`, mult: pay.m, rec: SS_SLIP_STATS.p6one, live: _ssLive?.r1, payNote: `${srcNote(pay.src, 'Pick6', 2)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top over stack' });
+    rows.push({ label: 'P6 2-pick', legs: `▲ ${last(o1.a.f.name)} ${l1.a} + ▲ ${last(o1.b.f.name)} ${l1.b}`, mult: pay.m, rec: SS_SLIP_STATS.p6one, live: _ssLive?.r1, payNote: `${srcNote(pay.src, 'Pick6', 2)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top over stack', keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6')] });
   }
   if (o1 && o2 && l1 && l2) {
     const pay = paid('pick6', 4);
-    rows.push({ label: 'P6 4-pick', legs: `${last(o1.a.f.name)} + ${last(o1.b.f.name)} · ${last(o2.a.f.name)} + ${last(o2.b.f.name)}, all ▲`, mult: pay.m, rec: SS_SLIP_STATS.p6two, live: _ssLive?.pair, payNote: `${srcNote(pay.src, 'Pick6', 4)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top two over stacks' });
+    rows.push({ label: 'P6 4-pick', legs: `${last(o1.a.f.name)} + ${last(o1.b.f.name)} · ${last(o2.a.f.name)} + ${last(o2.b.f.name)}, all ▲`, mult: pay.m, rec: SS_SLIP_STATS.p6two, live: _ssLive?.pair, payNote: `${srcNote(pay.src, 'Pick6', 4)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top two over stacks', keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6'), k(o2.a.f, 'over', 'pick6'), k(o2.b.f, 'over', 'pick6')] });
   }
   const [u1, u2] = ulist;
   const ud = (s: SsUnderStack | undefined): SsUnderBook | undefined => s?.books.find(b => b.book === 'underdog');
   const b1 = ud(u1), b2 = ud(u2);
   if (u1 && b1) {
-    rows.push({ label: 'UD 2-pick', legs: `▼ ${last(u1.a.f.name)} ${b1.la} + ▼ ${last(u1.b.f.name)} ${b1.lb}`, mult: b1.mult, rec: SS_SLIP_STATS.udOne, live: _ssLive?.ur1, payNote: 'Underdog after the same-fight tax (seen in-app on both SS unders)', assumed: false, what: 'the top under stack' });
+    rows.push({ label: 'UD 2-pick', legs: `▼ ${last(u1.a.f.name)} ${b1.la} + ▼ ${last(u1.b.f.name)} ${b1.lb}`, mult: b1.mult, rec: SS_SLIP_STATS.udOne, live: _ssLive?.ur1, payNote: 'Underdog after the same-fight tax (seen in-app on both SS unders)', assumed: false, what: 'the top under stack', keys: [k(u1.a.f, 'under', 'underdog'), k(u1.b.f, 'under', 'underdog')] });
   }
   if (u1 && u2 && b1 && b2) {
     const base = paid('underdog', 4);
     const legs = [u1.a.f, u1.b.f, u2.a.f, u2.b.f].reduce((acc, f) => acc * (udSideMult(f, 'ss', 'under') ?? 1), 1);
     const tax = SAME_FIGHT_TAX['ud_standard'] ?? 1;
     const m = Math.round(base.m * tax * tax * legs * 100) / 100;
-    rows.push({ label: 'UD 4-pick', legs: `${last(u1.a.f.name)} + ${last(u1.b.f.name)} · ${last(u2.a.f.name)} + ${last(u2.b.f.name)}, all ▼`, mult: m, rec: SS_SLIP_STATS.udTwo, live: _ssLive?.upair, payNote: `Underdog's ${base.m}x 4-pick cut once per pair; the cut on a 4-pick hasn't been checked, so check the app`, assumed: true, what: 'the top two under stacks' });
+    rows.push({ label: 'UD 4-pick', legs: `${last(u1.a.f.name)} + ${last(u1.b.f.name)} · ${last(u2.a.f.name)} + ${last(u2.b.f.name)}, all ▼`, mult: m, rec: SS_SLIP_STATS.udTwo, live: _ssLive?.upair, payNote: `Underdog's ${base.m}x 4-pick cut once per pair; the cut on a 4-pick hasn't been checked, so check the app`, assumed: true, what: 'the top two under stacks', keys: [k(u1.a.f, 'under', 'underdog'), k(u1.b.f, 'under', 'underdog'), k(u2.a.f, 'under', 'underdog'), k(u2.b.f, 'under', 'underdog')] });
   }
   if (!rows.length) return '';
   const pct = (h: number, n: number): string => `${Math.round((100 * h) / n)}%`;
@@ -2994,8 +3026,10 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[]): string {
       + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}</span>`
       + `<span class="ssk-spay"><b>${r.assumed ? '~' : ''}${r.mult}x</b> needs ${need}%</span>`
       + `<span class="ssk-srec">past ${h}/${n} · ${pct(h, n)}${live}</span>`
-      + `<span class="ssk-sev ${ev >= 0 ? 'pos' : 'neg'}">${ev >= 0 ? '+' : ''}${ev}%</span></div>`;
+      + `<span class="ssk-sev ${ev >= 0 ? 'pos' : 'neg'}">${ev >= 0 ? '+' : ''}${ev}%</span>`
+      + `<button type="button" class="ssk-sload" data-ssk-load="${r.keys.map(x => x.replace(/"/g, '&quot;')).join(',')}" title="Load these ${r.keys.length} legs into Parlay Lab as your slip, on ${r.label.slice(0, 2) === 'P6' ? 'Pick6' : 'Underdog'}'s lines, and open it. Parlay Lab prices it with the same-fight tax.">+ LOAD</button></div>`;
   }).join('');
+  bindStackSlipLoad();
   return `
     <div class="ssk-label ssk-label-slips" title="Each stack as the slip you would enter. Over stacks go on Pick6, which doesn't cut same-fight pairs; under stacks go on Underdog, which does (about 2.55x for a 2-pick). Each row shows what the app pays, the rate that needs, and how often that slip cashed on past cards with each app's own lines. Fewer than 30 cards each, so these are records to weigh, not a model.">▣ STACK SLIPS<span class="ssk-sub">each stack as a slip · pays · needs · past record (under 30 cards)</span></div>
     <div class="ssk-slips">${html}</div>`;
