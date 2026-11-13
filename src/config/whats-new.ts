@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '789', date: '2026-11-13', title: 'Stack slips: one tap loads the slip into Parlay Lab',
+    text: 'Each row in ▣ STACK SLIPS (Best Picks \u203a SS stacks) now has a + LOAD button. It replaces Parlay Lab\u2019s slip with that row\u2019s legs, on that app\u2019s lines and sides (Pick6 for the over stacks, Underdog for the under stacks), and opens Parlay Lab, which prices it with the same-fight tax. A leg Parlay Lab has no line for on that app won\u2019t show in the slip, and the message says how many. Parlay Lab has no Pick6 payout table, so for a Pick6 stack slip its prices are Underdog\u2019s and PrizePicks\u2019: Pick6 pays what the row says (your own Pick6 slips\u2019 payout).',
+    where: 'AI Best Picks \u203a SS stacks \u203a STACK SLIPS',
+  },
+  {
     id: '788', date: '2026-11-13', title: 'Stack slips: each SS stack as the slip you\u2019d enter',
     text: 'Under the SS stacks in Best Picks, ▣ STACK SLIPS shows the card\u2019s stacks as slips, priced at what each app pays: the top over stack as a Pick6 2-pick, the top two over stacks as a Pick6 4-pick (Pick6 doesn\u2019t cut same-fight pairs, so they pay like any other: what your own Pick6 2- and 4-picks paid), the top under stack as an Underdog 2-pick (about 2.55x after the same-fight tax) and the top two under stacks as an Underdog 4-pick (the tax on a 4-pick is assumed, marked ~). Each row shows the payout, the rate it needs and how often that slip cashed on past cards with each app\u2019s own lines: the top over stack 17 of 27 (needs about 37% at 2.7x), the top two over stacks together 5 of 27 (needs 12.5% at 8x), the top under stack 12 of 26, the top two under stacks together 5 of 26. The #2 over stack on its own was weak (6 of 27), so the 4-pick leans on the #1. These are under 30 cards each: records to weigh, not a model. Once cards are graded, each row also shows its live record from the stack log.',
     where: 'AI Best Picks \u203a SS stacks \u203a STACK SLIPS',

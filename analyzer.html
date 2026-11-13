@@ -58174,7 +58174,7 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
 /* PASS 788 · stack slips: each stack as the slip you'd enter */
 .ssk-label.ssk-label-slips { margin-top: 12px; color: var(--blue); text-shadow: 0 0 8px rgba(86,195,255,0.35); }
 .ssk-slips { display: flex; flex-direction: column; gap: 5px; }
-.ssk-slip { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto auto 52px; gap: 10px; align-items: center; cursor: help;
+.ssk-slip { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto auto 52px auto; gap: 10px; align-items: center; cursor: help;
   padding: 5px 10px; border-radius: 5px; background: rgba(20,27,45,0.85); border: 1px solid var(--border);
   font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700; color: var(--text2); }
 .ssk-sbook { color: var(--blue); letter-spacing: .06em; }
@@ -58183,10 +58183,16 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
 .ssk-srec { color: var(--text3); font-weight: 600; }
 .ssk-sev { text-align: right; font-weight: 800; }
 .ssk-sev.pos { color: var(--green); } .ssk-sev.neg { color: var(--red); }
+/* PASS 789 · + LOAD a stack slip into Parlay Lab */
+.ssk-sload { cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 800; letter-spacing: .06em;
+  padding: 3px 8px; border-radius: 4px; color: var(--blue); background: rgba(86,195,255,0.08); border: 1px solid rgba(86,195,255,0.4); }
+.ssk-sload:hover { background: rgba(86,195,255,0.18); box-shadow: 0 0 10px rgba(86,195,255,0.25); }
+.ssk-sload:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 @media (max-width: 700px) {
   .ssk-slip { grid-template-columns: 1fr auto; row-gap: 3px; }
   .ssk-slegs { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
   .ssk-spay, .ssk-srec { grid-row: 3; } .ssk-sev { grid-row: 1; grid-column: 2; }
+  .ssk-sload { grid-row: 4; grid-column: 1 / -1; justify-self: start; min-height: 32px; }
 }
 </style>
 </head>
