@@ -1,7 +1,7 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
 import type { OppFightResult } from './types/index.js';
 import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatType } from './types/index.js';
-import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE } from './config/index.js';
+import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE, FT_SS_BLOCKED_BOOKS } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
@@ -40,7 +40,7 @@ import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from '
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
-import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, sameFightTaxFactor, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs } from './services/pickem-ev.js';
+import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, sameFightTaxFactor, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs, isFtSsPair, ftSsSameFightLegs } from './services/pickem-ev.js';
 import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
@@ -20376,7 +20376,11 @@ function renderParlayLab(container: HTMLElement): void {
     // isn't offered, e.g. a Pick6 SS under on an underdog). Such a row is shown, dimmed,
     // and never starred: the P6 row made it matter, since Pick6 pays most when it can.
     const bookOfKey = (key: string): SourcePlatformKey => (key === 'ud_standard' ? 'underdog' : key.startsWith('pp_') ? 'prizepicks' : key as SourcePlatformKey);
-    const offOn = (book: SourcePlatformKey): number => legs.filter((l) => {
+    // 795: a fight's FT leg and an SS leg from that fight don't go in one slip on these
+    // apps at standard lines (alt SS lines only), so both legs count as not on the book.
+    const ftSsIdx = ftSsSameFightLegs(taxLegs, legNorm);
+    const offOn = (book: SourcePlatformKey): number => legs.filter((l, i) => {
+      if (ftSsIdx.has(i) && FT_SS_BLOCKED_BOOKS.includes(book)) return true;
       const f = fighterForLeg(l);
       if (!f) return false;
       const src = l.stat as LeanSource;
@@ -20445,7 +20449,7 @@ function renderParlayLab(container: HTMLElement): void {
     // 1, which makes P(profit) identical to the combined all-hit number — so the
     // tile is gated on this rather than duplicating the tile beside it.
     const payingTiers = ladder ? ladder.filter(r => r.mult > 1).length : 0;
-    return { n: nn, combined, evRows, best: evRows.find(r => !r.off) || evRows[0] || null, anyCorr, maxPosCorr: maxPos, anyRecal, measured, pairs, taxPairs, taxUnchecked, taxGuess,
+    return { n: nn, combined, evRows, best: evRows.find(r => !r.off) || evRows[0] || null, anyCorr, maxPosCorr: maxPos, anyRecal, measured, pairs, taxPairs, taxUnchecked, taxGuess, ftSs: ftSsIdx.size > 0,
       byHits, ladder, payingTiers, ladderLabel, ladderEv,
       pProfit: pProfit == null ? null : Math.round(pProfit * 100), breakEvenHits };
   };
@@ -21267,7 +21271,7 @@ function renderParlayLab(container: HTMLElement): void {
     // GLOW-UP 191 (L4): shared analysis — the suggestion cards run the exact
     // same function, so a suggestion's EV can't disagree with the slip's.
     const A = analyzeSlipLegs(selectedLegs)!;
-    const { n, combined, evRows, best, anyCorr, maxPosCorr, anyRecal, measured, pairs, taxPairs, taxUnchecked, taxGuess, ladder, pProfit, breakEvenHits, payingTiers, ladderLabel, ladderEv } = A;
+    const { n, combined, evRows, best, anyCorr, maxPosCorr, anyRecal, measured, pairs, taxPairs, taxUnchecked, taxGuess, ftSs, ladder, pProfit, breakEvenHits, payingTiers, ladderLabel, ladderEv } = A;
     const weakest = selectedLegs.reduce((w, l) => (l.confidence < w.confidence ? l : w), selectedLegs[0]);
     const weakestKey = parlayLegKeyOf(weakest);
     const slipContradiction = selectedLegs.map((l) => conflictsWithSlip(l)).find((m): m is string => !!m) || null;
@@ -21329,7 +21333,7 @@ function renderParlayLab(container: HTMLElement): void {
 
     let payoutHtml = '';
     if (!slipContradiction && evRows.length) {
-      payoutHtml = `<span class="pss-payouts" title="Stake-inclusive payout tables × ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs (Gaussian copula)' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them.">${evRows.map((r, idx) => `<span class="pss-ev ${idx === 0 && !r.off ? 'best ' : ''}${r.off ? 'off ' : ''}${r.ev >= 0 ? 'pos' : 'neg'}"${r.off ? ` title="${r.off} of these legs ${r.off === 1 ? 'isn\'t' : 'aren\'t'} on ${r.label.split(' ')[0]} (no line for that stat there, or that side isn't offered), so this slip can't be entered there as built."` : ''}>${idx === 0 && !r.off ? '★ ' : ''}${r.label} ${r.mult}x${r.off ? ` <i class="pss-off">not on ${r.label.split(' ')[0]}</i>` : ''}${r.scaled ? `<i class="pss-scaled" title="Underdog multiplies the entry by each priced leg's own multiplier — this slip's legs combine to ×${Math.round(r.scaled * 100) / 100}, so the table's ${PICKEM_PAYOUTS['ud_standard'].byLegs[n]?.[n] ?? '?'}x pays ${r.mult}x here.">×${Math.round(r.scaled * 100) / 100}</i>` : ''} <b>${r.ev >= 0 ? '+' : ''}${r.ev}%</b></span>`).join('')}${taxPairs ? `<span class="pss-tax" title="${taxPairs === 1 ? 'Two SS legs here are' : `${taxPairs} pairs of SS legs here are`} on the two fighters of one fight going the same way (both over or both under). Underdog and PrizePicks cut the payout for that, because those legs land together, and the multipliers above are cut the way the apps cut them: Underdog about x0.73 per pair (2-pick 3.5x to 2.55x; 4-pick 12x to 8.76x, or 6.39x with two pairs), PrizePicks by slip size (2-pick 3x to 2x; 4-pick 10x to 8.75x, or 5.25x with two pairs). Pick6 doesn't cut: its row is the full payout.${taxGuess ? ' This slip size or pair count wasn\'t seen in-app, so at least one cut is the nearest measured one: check the app.' : ''} One SS over with the other under is not cut.">⚖ SAME-FIGHT TAX${taxPairs > 1 ? ` ×${taxPairs}` : ''}${taxGuess ? ' ≈' : ''}</span>` : ''}${taxUnchecked ? `<span class="pss-tax unchecked" title="${taxUnchecked === 1 ? 'Two legs here are' : `${taxUnchecked} pairs of legs here are`} on the two fighters of one fight going the same way with a prop other than SS. Underdog and PrizePicks cut the payout for both fighters' SS unders; whether they cut it for this kind of pair hasn't been checked, so these multipliers are the full ones. Check the payout in the app before trusting the EV.">⚖? TAX NOT CHECKED</span>` : ''}</span>`;
+      payoutHtml = `<span class="pss-payouts" title="Stake-inclusive payout tables × ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs (Gaussian copula)' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them.">${evRows.map((r, idx) => `<span class="pss-ev ${idx === 0 && !r.off ? 'best ' : ''}${r.off ? 'off ' : ''}${r.ev >= 0 ? 'pos' : 'neg'}"${r.off ? ` title="${r.off} of these legs ${r.off === 1 ? 'isn\'t' : 'aren\'t'} on ${r.label.split(' ')[0]} (no line for that stat there, that side isn't offered${ftSs ? ', or Fight Time sits with an SS line from its own fight' : ''}), so this slip can't be entered there as built."` : ''}>${idx === 0 && !r.off ? '★ ' : ''}${r.label} ${r.mult}x${r.off ? ` <i class="pss-off">not on ${r.label.split(' ')[0]}</i>` : ''}${r.scaled ? `<i class="pss-scaled" title="Underdog multiplies the entry by each priced leg's own multiplier — this slip's legs combine to ×${Math.round(r.scaled * 100) / 100}, so the table's ${PICKEM_PAYOUTS['ud_standard'].byLegs[n]?.[n] ?? '?'}x pays ${r.mult}x here.">×${Math.round(r.scaled * 100) / 100}</i>` : ''} <b>${r.ev >= 0 ? '+' : ''}${r.ev}%</b></span>`).join('')}${taxPairs ? `<span class="pss-tax" title="${taxPairs === 1 ? 'Two SS legs here are' : `${taxPairs} pairs of SS legs here are`} on the two fighters of one fight going the same way (both over or both under). Underdog and PrizePicks cut the payout for that, because those legs land together, and the multipliers above are cut the way the apps cut them: Underdog about x0.73 per pair (2-pick 3.5x to 2.55x; 4-pick 12x to 8.76x, or 6.39x with two pairs), PrizePicks by slip size (2-pick 3x to 2x; 4-pick 10x to 8.75x, or 5.25x with two pairs). Pick6 doesn't cut: its row is the full payout.${taxGuess ? ' This slip size or pair count wasn\'t seen in-app, so at least one cut is the nearest measured one: check the app.' : ''} One SS over with the other under is not cut.">⚖ SAME-FIGHT TAX${taxPairs > 1 ? ` ×${taxPairs}` : ''}${taxGuess ? ' ≈' : ''}</span>` : ''}${taxUnchecked ? `<span class="pss-tax unchecked" title="${taxUnchecked === 1 ? 'Two legs here are' : `${taxUnchecked} pairs of legs here are`} on the two fighters of one fight going the same way with a prop other than SS. Underdog and PrizePicks cut the payout for both fighters' SS unders; whether they cut it for this kind of pair hasn't been checked, so these multipliers are the full ones. Check the payout in the app before trusting the EV.">⚖? TAX NOT CHECKED</span>` : ''}${ftSs ? `<span class="pss-tax ftss" title="This slip has a fight's Fight Time leg with an SS leg from the same fight. Underdog, PrizePicks and Betr won't take those two together at standard lines; only an alt SS line goes with Fight Time, and alt lines aren't in this app. Swap one of them out, or enter the SS leg as an alt line in the app (its own payout).">⛔ FT + SS: ALT LINES ONLY</span>` : ''}</span>`;
     }
 
     // GLOW-UP 191 (L2): the headline numbers become a deck, and the missing one
@@ -21340,7 +21344,7 @@ function renderParlayLab(container: HTMLElement): void {
       ? `<div class="pss-deck">
           <div class="pss-tile"><span class="pss-t-label">LEGS</span><b class="pss-t-val">${n}</b></div>
           <div class="pss-tile pss-hero" title="${anyCorr ? 'Joint P(all hit) — correlation-adjusted for same-fight legs via a duration copula, not the independent product' : 'Product of independent leg probabilities'} (clamped 35-85)"><i class="pss-ring" style="--p:${Math.max(0, Math.min(100, combined))}" aria-hidden="true"></i><span class="pss-t-label">COMBINED</span><b class="pss-t-val">~${combined}%</b></div>
-          <div class="pss-tile" title="Highest-EV book for this ${n}-leg slip at ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them."><span class="pss-t-label">BEST BOOK</span><b class="pss-t-val">${best.label} <i class="pss-t-mult">${best.mult}x</i></b></div>
+          <div class="pss-tile" title="Highest-EV book for this ${n}-leg slip at ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them."><span class="pss-t-label">BEST BOOK</span><b class="pss-t-val">${best.label} <i class="pss-t-mult">${best.mult}x</i>${best.off ? ` <i class="pss-off" title="No book takes this slip as built, so this is the best price if one did.">not on ${best.label.split(' ')[0]}</i>` : ''}</b></div>
           <div class="pss-tile" title="What a $${STAKE} stake returns if ALL ${n} legs hit, at ${best.label}'s ${best.mult}x. This is the payout, not the expected value — the EV tile prices how likely that is."><span class="pss-t-label">$${STAKE} RETURNS</span><b class="pss-t-val money">$${(STAKE * best.mult) % 1 === 0 ? (STAKE * best.mult).toFixed(0) : (STAKE * best.mult).toFixed(2)}</b></div>
           <div class="pss-tile pss-hero pss-hero-ev ${best.ev >= 0 ? 'pos' : 'neg'}" title="Expected value at the best book — the payout table weighted by the calibrated chance of each hit-count. Negative means the price doesn't clear the model's probability."><span class="pss-t-label">EV</span><b class="pss-t-val ${best.ev >= 0 ? 'pos' : 'neg'}">${best.ev >= 0 ? '+' : ''}${best.ev}%</b></div>
         </div>`
@@ -21650,6 +21654,8 @@ function renderParlayLab(container: HTMLElement): void {
       const la = cands.filter(c => legNorm(c.f.name) === an), lb = cands.filter(c => legNorm(c.f.name) !== an);
       for (const a of la) for (const b of lb) {
         if (a.book !== b.book) continue;
+        // 795: FT with an SS line from its own fight isn't takeable at standard lines.
+        if (FT_SS_BLOCKED_BOOKS.includes(a.book) && isFtSsPair(String(a.leg.stat), String(b.leg.stat))) continue;
         const t = sfPairType(a.type, a.leg.direction === 'over' ? 'O' : 'U', b.type, b.leg.direction === 'over' ? 'O' : 'U');
         const h = t ? sameFightRate(_sfRates, a.book, t) : null;
         if (!h) continue;

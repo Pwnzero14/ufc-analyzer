@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '795', date: '2026-11-13', title: 'Fight Time and SS from the same fight: alt lines only',
+    text: 'Underdog, PrizePicks and Betr won\u2019t put a fight\u2019s Fight Time leg in a slip with a standard SS line from that fight; only an alt SS line goes with it, and alt lines aren\u2019t in the analyzer. The Same-Fight Finder no longer lists those pairs (on UFC 334 they filled up to five of its six rows, on Underdog and Betr), and a Parlay Lab slip holding one marks those books not on X with a \u26d4 FT + SS: ALT LINES ONLY chip, so the star goes to a book that takes the slip as built.',
+    where: 'Parlay Lab \u203a Same-Fight Finder \u00b7 slip payouts',
+  },
+  {
     id: '794', date: '2026-11-13', title: 'Line-move chips now say what moves like that did',
     text: 'The line-move chips on the SS stacks, stack slips and dog pairs used to color a move by the number alone, so a dropped SS line read as harder for an under. Your archive says the side a line moves toward has kept winning: SS unders at a dropped line hit 66% (70% after a big drop) against 59% when the line didn\u2019t move, and SS overs at a raised line 47% against 41%. FP lines that moved either way went over about 50% against 38%, and a dropped fight-time line went over 57% against 44%. Each chip is now green when that kind of move (stat, direction, size) helped the leg\u2019s side by 4 points or more on past cards, red when it hurt by 4 or more, and grey when there\u2019s no clear effect or too few past lines; hover it for the numbers. The rates are measured fresh from the archive each time it loads. So UFC 334\u2019s under-stack legs whose Underdog lines dropped now read green.',
     where: 'AI Best Picks \u203a SS stacks \u00b7 DOG PAIRS',

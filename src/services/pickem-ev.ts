@@ -291,9 +291,29 @@ export function sameFightUncheckedPairs(legs: TaxLeg[], norm: (s: string) => str
     const fa = norm(a.fighter), fb = norm(b.fighter);
     if (!fa || !fb || fa === fb || a.direction !== b.direction) continue;
     const sameFight = norm(String(a.opponent || '')) === fb || norm(String(b.opponent || '')) === fa;
-    if (sameFight && !isTaxedPair(String(a.stat || ''), a.direction, String(b.stat || ''), b.direction)) n++;
+    if (sameFight && !isTaxedPair(String(a.stat || ''), a.direction, String(b.stat || ''), b.direction) && !isFtSsPair(String(a.stat || ''), String(b.stat || ''))) n++;
   }
   return n;
+}
+
+/** 795: a fight's Fight Time leg with a full-fight SS leg. The apps in config FT_SS_BLOCKED_BOOKS
+ *  won't take the two together at standard lines (alt SS lines only). */
+export const isFtSsPair = (statA: string, statB: string): boolean =>
+  (statA === 'ft' && statB === 'ss') || (statA === 'ss' && statB === 'ft');
+
+/** 795: indexes of the legs that sit in a same-fight FT + SS pair. An FT leg belongs to the
+ *  fight, so it pairs with either fighter's SS (it may be filed under either name). */
+export function ftSsSameFightLegs(legs: TaxLeg[], norm: (s: string) => string): Set<number> {
+  const out = new Set<number>();
+  for (let i = 0; i < legs.length; i++) for (let j = i + 1; j < legs.length; j++) {
+    const a = legs[i]!, b = legs[j]!;
+    if (!isFtSsPair(String(a.stat || ''), String(b.stat || ''))) continue;
+    const fa = norm(a.fighter), fb = norm(b.fighter);
+    if (!fa || !fb) continue;
+    const sameFight = fa === fb || norm(String(a.opponent || '')) === fb || norm(String(b.opponent || '')) === fa;
+    if (sameFight) { out.add(i); out.add(j); }
+  }
+  return out;
 }
 
 /** 790: how a book's tax rule (config SAME_FIGHT_TAX) cuts an n-leg slip's all-hit payout
