@@ -36,6 +36,14 @@
 //   GET  /api/push/status?endpoint=   is this phone signed up                  (phone)
 //   POST /api/push/send         {messages: [{title, body, tag, url}], only?}   (laptop; the phone's test)
 // GLOW-UP 616: GET/PUT /api/bd    breakdown notes, status and leans (laptop puts, phone gets)
+//
+// PASS 787: the weekly cloud copy of the line archive (line_history_archive_v1,
+// which the snapshot leaves out). Its own parts; the newest ARCH_KEEP copies stay.
+//
+//   PUT  /api/archive/part?id=&i=   raw gzip bytes of part i                   (laptop)
+//   POST /api/archive/commit        {id, parts, bytes, exportedAt, cards, points} (laptop)
+//   GET  /api/archive/manifest      {copies: [...]}, newest first              (laptop, study key)
+//   GET  /api/archive/part?id=&i=   one part                                    (laptop, study key)
 
 import { vapidKeys, sendPush } from './push.js';
 
@@ -49,6 +57,8 @@ const OUTBOX_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1', 'breakd
 const OUTBOX_MAX = 300;
 // 589: parts expire after 30 days; the laptop commits a new snapshot far sooner.
 const PART_TTL_S = 30 * 86400;
+// 787: weekly line archive copies kept (about a month). Committed parts never expire.
+const ARCH_KEEP = 4;
 
 function sameKey(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -69,7 +79,7 @@ export default {
     // GLOW-UP 556e: STUDY_KEY (optional, set by npm run phone:study-key) can only
     // read the snapshot, so the cloud study loop never holds the phone's key.
     const given = req.headers.get('X-Sync-Key');
-    const readOnly = req.method === 'GET' && (url.pathname === '/api/manifest' || url.pathname === '/api/part');
+    const readOnly = req.method === 'GET' && ['/api/manifest', '/api/part', '/api/archive/manifest', '/api/archive/part'].includes(url.pathname);
     const studyOk = readOnly && !!env.STUDY_KEY && sameKey(given, env.STUDY_KEY);
     if (!studyOk && (!env.SYNC_KEY || !sameKey(given, env.SYNC_KEY))) {
       return json({ error: 'wrong key' }, 401);
@@ -99,6 +109,45 @@ export default {
         // Parts never change once written, so the phone may cache them.
         return new Response(buf, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, max-age=604800, immutable' } });
       }
+    }
+
+    // ── PASS 787 · line archive copies ──
+    if (url.pathname === '/api/archive/manifest' && req.method === 'GET') {
+      return json({ copies: (await kv.get('archive_copies', 'json')) || [] });
+    }
+    if (url.pathname === '/api/archive/part') {
+      const id = url.searchParams.get('id') || '';
+      const i = Number(url.searchParams.get('i'));
+      if (!ID_RE.test(id) || !Number.isInteger(i) || i < 0 || i > 50) return json({ error: 'bad part' }, 400);
+      const key = `arch:${id}:${i}`;
+      if (req.method === 'PUT') {
+        const buf = await req.arrayBuffer();
+        await kv.put(key, buf);
+        return json({ ok: true, bytes: buf.byteLength });
+      }
+      if (req.method === 'GET') {
+        const buf = await kv.get(key, 'arrayBuffer');
+        if (!buf) return json({ error: 'missing part' }, 404);
+        return new Response(buf, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, max-age=604800, immutable' } });
+      }
+    }
+    if (url.pathname === '/api/archive/commit' && req.method === 'POST') {
+      const m = await req.json().catch(() => null);
+      if (!m || !ID_RE.test(m.id) || !Number.isInteger(m.parts) || m.parts < 1 || m.parts > 50) return json({ error: 'bad commit' }, 400);
+      for (let i = 0; i < m.parts; i++) {
+        if (!(await kv.get(`arch:${m.id}:${i}`, 'arrayBuffer'))) return json({ error: `part ${i} missing` }, 409);
+      }
+      const copy = { id: m.id, parts: m.parts, bytes: Number(m.bytes) || 0, exportedAt: clip(m.exportedAt, 40), cards: Number(m.cards) || 0, points: Number(m.points) || 0, committedAt: new Date().toISOString() };
+      const list = ((await kv.get('archive_copies', 'json')) || []).filter((c) => c && c.id !== m.id);
+      list.unshift(copy);
+      list.sort((a, b) => String(b.exportedAt).localeCompare(String(a.exportedAt)));
+      const keep = list.slice(0, ARCH_KEEP);
+      await kv.put('archive_copies', JSON.stringify(keep));
+      for (const old of list.slice(ARCH_KEEP)) {
+        if (!ID_RE.test(String(old.id)) || !Number.isInteger(old.parts)) continue;
+        for (let i = 0; i < old.parts; i++) await kv.delete(`arch:${old.id}:${i}`);
+      }
+      return json({ ok: true, kept: keep.length });
     }
 
     if (url.pathname === '/api/outbox') {

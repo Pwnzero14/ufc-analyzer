@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '787', date: '2026-11-13', title: 'A weekly cloud copy of the line archive',
+    text: 'The line archive (every line each book posted on every card, openers to closes) lived only on this laptop: the phone snapshot leaves it out because it is big. Now once a week the laptop uploads a copy to your phone site, which keeps the last 4 weekly copies, and the 3-hourly snapshot drop carries the newest one into your private snapshots repo, so a wiped Chrome profile no longer loses it and the cloud can finally test ideas that need line movement (Market Ripple). The Archive tab has a ☁ Line archive button that says when it last copied and copies now on a click. To restore, ⇪ Import line history takes the copied file. Laptop only, nothing on the board changes. Needs this update to reach the phone site before the first copy works.',
+    where: 'Archive › ☁ Line archive (next to ⇪ Import line history)',
+  },
+  {
     id: '786', date: '2026-11-13', title: 'SS under stacks in Best Picks',
     text: 'Your SS stacks section now has a second list: ⇊ SS UNDER STACKS, the card’s best 3 fights for both fighters going under their SS lines. Both unders land together because a finish takes both: on 28 past cards both fighters went under together in 111 of 252 fights (44%), against 31% if the two had nothing to do with each other. It only lists pairs one app takes on one slip, Underdog or PrizePicks, with each app’s two lines, what it pays the pair after the same-fight tax (Underdog about 2.55x, PrizePicks 2x) and the hit rate that needs (39% and 50%). Fights are ranked by the higher of the two fighters’ finish rates over their last 8: the top three per card went both under 38 of 78 (49%). That ranking adds only a little over any fight, so most of the edge is the pair itself, and on PrizePicks at 2x only a strong pair clears. Fights where neither fighter finishes much went both under only 4 of 20 and are left out. Each card’s under stacks are saved and graded in Archive › SS Stack Scorecard, like the over stacks. And the board no longer warns “Lean ONE side” on two same-fight SS legs going the same way: the chip now says they land together.',
     where: 'AI Best Picks › SS stacks · Archive › SS Stack Scorecard',

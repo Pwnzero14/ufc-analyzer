@@ -10,7 +10,7 @@ Every Claude working on this repo shares one memory: the private repo `Pwnzero14
 
 ## Fresh data
 
-The laptop's auto-update copies the newest phone-site snapshot into the private repo `Pwnzero14/ufc-snapshots` every 3 hours and after each update (`scripts/snapshot-drop.mjs`). In a cloud session that needs his current board, ledgers or leans: attach it (read), clone it, `gunzip -c snapshot.json.gz > backup.json` (the same file as ⋯ More > Backup), and check `exportedAt` in `meta.json` for its age. Keep the backup in the session scratchpad: it holds his ledgers, so it never goes into this repo, the brain, a PR or a published page.
+The laptop's auto-update copies the newest phone-site snapshot into the private repo `Pwnzero14/ufc-snapshots` every 3 hours and after each update (`scripts/snapshot-drop.mjs`). In a cloud session that needs his current board, ledgers or leans: attach it (read), clone it, `gunzip -c snapshot.json.gz > backup.json` (the same file as ⋯ More > Backup), and check `exportedAt` in `meta.json` for its age. Since pass 787 it also holds `line-archive.json.gz`, the weekly copy of the line archive (`line_history_archive_v1`, every line each book posted per card, which the snapshot leaves out): `gunzip -c line-archive.json.gz > line-archive.json`; `meta.json` › `arch` says when it was copied. Keep the backup in the session scratchpad: it holds his ledgers, so it never goes into this repo, the brain, a PR or a published page.
 
 ## Model changes
 

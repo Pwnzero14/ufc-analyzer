@@ -32110,6 +32110,9 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       <button id="archiveLineImportBtn" class="btn btn-sm" title="Pick one or more backup files (ufc-storage-backup-*.json or ufc-auto-backup-*.json). The line movement each one holds is added to the permanent line archive, so past cards' openers and closes are kept. Safe to repeat: the same backup twice adds nothing." style="background:var(--surface2);color:var(--text);padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
         ⇪ Import line history
       </button>
+      <button id="archiveLineCloudBtn" class="btn btn-sm" hidden title="PASS 787: once a week the laptop uploads the line archive (every line each book posted, per card) to your phone site, which keeps the last 4 copies, and the 3-hourly snapshot drop carries the newest into the private snapshots repo. Click to copy it now." style="background:var(--surface2);color:var(--text);padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
+        ☁ Line archive copy
+      </button>
       <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
     ${benchBoard.html ? cSec('base-bench', '', '', 'Base Rate Benchmark', `<span style="font-size:10px;color:var(--text-muted)">${benchBoard.summary}</span>`, benchBoard.html, 'margin-bottom:12px') : ''}
@@ -32920,6 +32923,33 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     });
     input.click();
   });
+
+  // PASS 787: the line archive's weekly cloud copy. Laptop only (the phone has no background).
+  (() => {
+    const btn = document.getElementById('archiveLineCloudBtn') as HTMLButtonElement | null;
+    if (!btn || typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    type St = { on: boolean; at?: number; result?: string; bytes?: number; cards?: number; nextAt?: number };
+    const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const paint = (st: St | undefined) => {
+      if (!st?.on) { btn.hidden = true; return; }
+      btn.hidden = false;
+      const bad = st.result && st.result !== 'ok';
+      btn.textContent = st.at ? `☁ Line archive copied ${day(st.at)}${bad ? ' · ⚠ last try failed' : ''}` : (bad ? '☁ Line archive copy ⚠ failed' : '☁ Copy line archive');
+      btn.title = `${st.at ? `Last copy ${new Date(st.at).toLocaleString()}: ${st.cards ?? '?'} cards, ${((st.bytes || 0) / 1048576).toFixed(1)} MB. Next ${st.nextAt ? day(st.nextAt) : 'soon'}.` : 'Not copied yet.'}${bad ? ` Last try: ${st.result}.` : ''} Once a week the laptop uploads the line archive to your phone site (last 4 copies kept) and the snapshot drop carries the newest into the private snapshots repo. Click to copy it now.`;
+    };
+    const ask = (now: boolean) => new Promise<St | undefined>((res) => {
+      try { chrome.runtime.sendMessage({ type: 'LINE_ARCHIVE_COPY', now }, (r) => { void chrome.runtime.lastError; res(r?.status); }); } catch { res(undefined); }
+    });
+    void ask(false).then(paint);
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = '⏳ Copying line archive...';
+      const st = await ask(true);
+      btn.disabled = false;
+      paint(st);
+      showToast(st?.result === 'ok' ? `✓ Line archive copied: ${st.cards} cards, ${((st.bytes || 0) / 1048576).toFixed(1)} MB` : `Line archive copy failed${st?.result ? `: ${st.result}` : ''}`);
+    });
+  })();
 
   document.getElementById('archiveRepairBtn')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;

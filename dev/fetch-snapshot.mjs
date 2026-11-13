@@ -5,6 +5,8 @@
 // Backup (default out-dir /mnt/project-files/backups). The snapshot leaves out
 // keys with api_key/token/secret in the name and the 544 line archive
 // (line_history_archive_v1); prop_archive_v1 still holds every settled line.
+// PASS 787: the archive has its own weekly copy (GET /api/archive/manifest and
+// /api/archive/part, study key OK), carried to ufc-snapshots as line-archive.json.gz.
 import fs from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';

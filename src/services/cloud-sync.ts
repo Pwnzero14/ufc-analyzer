@@ -54,10 +54,15 @@ const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
 const EXCLUDE = /api_key|token|secret|auth|cookie|jwt|password|^cloud_sync_/i;
 // Laptop-only data the phone never reads (GLOW-UP 544 line archive grows every card).
+// PASS 787: it goes up on its own once a week instead (copyLineArchive below).
 const SKIP = /^line_history_archive_v1$/;
 
 interface SyncConfig { url: string; key: string }
-interface SyncState { lastPushTs?: number; lastResult?: string; lastBytes?: number; applied?: string[]; lastPull?: string; liveSig?: string; liveTs?: number }
+interface SyncState {
+  lastPushTs?: number; lastResult?: string; lastBytes?: number; applied?: string[]; lastPull?: string; liveSig?: string; liveTs?: number;
+  // 787: the weekly cloud copy of the line archive.
+  archTs?: number; archTryTs?: number; archResult?: string; archBytes?: number; archCards?: number; archPoints?: number;
+}
 interface PhoneOp { ev: string; id: string; arr?: boolean; del?: boolean; set?: Record<string, unknown>; unset?: string[]; whole?: boolean; value?: unknown; msg?: { type?: string } & Record<string, unknown> }
 interface OutboxEntry { oid: string; ts: number; key: string; ops: PhoneOp[] }
 
@@ -305,6 +310,81 @@ export async function sendPhoneAlerts(messages: Array<{ title: string; body: str
   }
 }
 
+// ── PASS 787 · weekly cloud copy of the line archive ────────────────────────
+// line_history_archive_v1 (GLOW-UP 544: every line each book posted, per card) is
+// the one big store the phone snapshot skips, so it lived only on this laptop: a
+// lost or wiped Chrome profile would take every past card's line movement with it,
+// and the cloud couldn't test anything that needs openers and closes (Market Ripple).
+// Once a week this uploads it gzipped to the Worker as its own copy (the Worker keeps
+// the newest ARCH_KEEP), and scripts/snapshot-drop.mjs carries the newest copy into
+// the private ufc-snapshots repo for cloud sessions. Restore: ⋯ Archive › ⇪ Import
+// line history takes the file dev/fetch-line-archive.mjs writes.
+const ARCH_ALARM = 'line_archive_cloud_copy';
+const ARCH_KEY = 'line_history_archive_v1';
+const ARCH_EVERY_MS = 7 * 86_400_000;
+const ARCH_CHECK_MIN = 6 * 60;
+// A failed try waits this long before the next, so a dead Worker isn't hit every check.
+const ARCH_RETRY_MS = 12 * 3_600_000;
+
+export interface LineArchiveCopyStatus { at?: number; result?: string; bytes?: number; cards?: number; points?: number; nextAt?: number; on: boolean }
+
+export async function lineArchiveCopyStatus(): Promise<LineArchiveCopyStatus> {
+  const cfg = await loadConfig();
+  const s = await getState();
+  return { on: !!cfg, at: s.archTs, result: s.archResult, bytes: s.archBytes, cards: s.archCards, points: s.archPoints, nextAt: s.archTs ? s.archTs + ARCH_EVERY_MS : undefined };
+}
+
+let _archBusy: Promise<LineArchiveCopyStatus> | null = null;
+/** Uploads the line archive now when `force`, else only when the last good copy is a week old. */
+export function copyLineArchive(force = false): Promise<LineArchiveCopyStatus> {
+  if (!_archBusy) _archBusy = copyLineArchiveOnce(force).finally(() => { _archBusy = null; });
+  return _archBusy;
+}
+
+async function copyLineArchiveOnce(force: boolean): Promise<LineArchiveCopyStatus> {
+  const cfg = await loadConfig();
+  if (!cfg) return lineArchiveCopyStatus();
+  const s = await getState();
+  const now = Date.now();
+  if (!force && s.archTs && now - s.archTs < ARCH_EVERY_MS) return lineArchiveCopyStatus();
+  if (!force && s.archTryTs && s.archResult && s.archResult !== 'ok' && now - s.archTryTs < ARCH_RETRY_MS) return lineArchiveCopyStatus();
+  const raw = await new Promise<Record<string, unknown>>((res) => chrome.storage.local.get([ARCH_KEY], (d) => res(d || {})));
+  const arch = raw[ARCH_KEY] as { cards?: Record<string, { series?: Record<string, Record<string, unknown[]>> }> } | undefined;
+  const cardMap = arch && arch.cards && typeof arch.cards === 'object' ? arch.cards : null;
+  if (!cardMap || !Object.keys(cardMap).length) {
+    await setState({ archTryTs: now, archResult: 'empty: no line archive yet' });
+    return lineArchiveCopyStatus();
+  }
+  let points = 0;
+  for (const c of Object.values(cardMap)) for (const books of Object.values(c?.series || {})) for (const pts of Object.values(books || {})) points += Array.isArray(pts) ? pts.length : 0;
+  const cards = Object.keys(cardMap).length;
+  const exportedAt = new Date(now).toISOString();
+  // The same shape as ⋯ More > Backup, so ⇪ Import line history reads it as is.
+  const body = await gzip(JSON.stringify({ __ufcBackup: true, version: 1, exportedAt, keyCount: 1, storage: { [ARCH_KEY]: arch } }));
+  const id = `${now.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const parts = Math.max(1, Math.ceil(body.byteLength / PART_BYTES));
+  const headers = { 'X-Sync-Key': cfg.key };
+  try {
+    for (let i = 0; i < parts; i++) {
+      const r = await fetch(`${cfg.url}/api/archive/part?id=${id}&i=${i}`, { method: 'PUT', headers, body: body.slice(i * PART_BYTES, (i + 1) * PART_BYTES) });
+      if (!r.ok) throw new Error(r.status === 404 ? 'the phone site is older than pass 787 (run npm run update)' : `part ${i}: http ${r.status}`);
+    }
+    const r = await fetch(`${cfg.url}/api/archive/commit`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, parts, bytes: body.byteLength, exportedAt, cards, points }),
+    });
+    if (!r.ok) throw new Error(`commit: http ${r.status}`);
+    await setState({ archTs: now, archTryTs: now, archResult: 'ok', archBytes: body.byteLength, archCards: cards, archPoints: points });
+    console.log(`[Line archive copy] ${cards} cards, ${points} points, ${(body.byteLength / 1048576).toFixed(1)} MB gzipped`);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await setState({ archTryTs: now, archResult: `error: ${msg}` });
+    console.warn('[Line archive copy] failed:', msg);
+  }
+  return lineArchiveCopyStatus();
+}
+
 export function initCloudSync(): void {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -313,11 +393,14 @@ export function initCloudSync(): void {
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === ALARM) void push();
     else if (alarm.name === PULL_ALARM) void pull();
+    else if (alarm.name === ARCH_ALARM) void copyLineArchive();
   });
   void loadConfig().then((cfg) => {
     if (!cfg) return;
     chrome.alarms.get(PULL_ALARM, (a) => { if (!a || a.periodInMinutes !== PULL_EVERY_MIN) chrome.alarms.create(PULL_ALARM, { periodInMinutes: PULL_EVERY_MIN }); });
     void pull();
+    // 787: checks every 6 hours; uploads when the last good copy is a week old.
+    chrome.alarms.get(ARCH_ALARM, (a) => { if (!a || a.periodInMinutes !== ARCH_CHECK_MIN) chrome.alarms.create(ARCH_ALARM, { delayInMinutes: 10, periodInMinutes: ARCH_CHECK_MIN }); });
   });
   // First run after setup: push what is already there.
   void getState().then((s) => { if (!s.lastPushTs) void armAlarm(); });
