@@ -26244,6 +26244,24 @@ button:focus-visible, .tab-btn:focus-visible, .sort-btn:focus-visible {
   box-shadow: 0 0 8px rgba(255,255,255,0.18);
 }
 
+/* 773b LINE FIT: predicted line vs books' opener, per card */
+.lfit { position: relative; margin: 0 0 12px; padding: 10px 12px 8px; border-radius: 10px;
+  background: linear-gradient(180deg, rgba(20,34,66,0.55), rgba(10,18,40,0.55));
+  border: 1px solid rgba(248,198,74,0.18); box-shadow: inset 0 1px 0 rgba(248,198,74,0.22); }
+.lfit-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.lfit-title { font: 700 10px/1 var(--font-mono, monospace); letter-spacing: .14em; color: var(--gold); text-shadow: 0 0 8px rgba(248,198,74,0.35); }
+.lfit-sub { font-size: 10px; color: var(--text-muted); }
+.lfit-row { display: grid; grid-template-columns: 26px 1fr auto; align-items: end; gap: 10px; padding: 3px 0; }
+.lfit-stat { font: 700 10px/1 var(--font-mono, monospace); color: #9fc3ff; letter-spacing: .08em; align-self: center; }
+.lfit-bars { display: flex; align-items: flex-end; gap: 3px; height: 26px; }
+.lfit-bars i { display: block; flex: 1; max-width: 22px; border-radius: 2px 2px 0 0; opacity: .55;
+  background: linear-gradient(180deg, var(--gold), rgba(248,198,74,0.25)); }
+.lfit-bars i.cur { opacity: 1; box-shadow: 0 0 8px rgba(248,198,74,0.45); }
+.lfit-bars i.none { height: 3px; opacity: .25; background: rgba(255,255,255,0.4); }
+.lfit-now { font: 700 12px/1 var(--font-mono, monospace); color: #fff; align-self: center; white-space: nowrap; min-width: 112px; text-align: right; }
+.lfit-now em { font-style: normal; font-weight: 600; font-size: 10px; margin-left: 4px; color: #9fc3ff; }
+.lfit-now em.down { color: var(--text-muted); }
+
 /* ── GLOW-UP 146: Per-Event Results — scoreboard chips ── */
 
 /* AI accuracy badge: the per-event scoreboard, graded and beside the name */

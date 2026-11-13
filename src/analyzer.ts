@@ -19,6 +19,7 @@ import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL,
 import type { BdNotes, BdNotesStore, BdLinks, BdStatuses, BdCard, BdFight, BdSignal, BdLean, BdLeanStore, BdScout } from './services/breakdowns.js';
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup, tapeLeanRead, tapeStandRatio } from './services/tape-index.js';
 import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
+import { LINE_RECORD } from './data/line-record.js';
 import type { TapeCard, TapeFighter, TapeRow, TapeSummary, TapeStats } from './services/tape-index.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
@@ -24640,6 +24641,39 @@ function renderPredictionsHtml(
       </div>`;
     }).join('');
 
+    // 773b · LINE FIT. How far the predicted lines landed from where books opened, card
+    // by card (median opening line across books, from the learning log's marketTarget).
+    // The Time Machine line model now refits weekly; this is where to see if it helps.
+    const lineFitHtml = ((): string => {
+      const byEv = new Map<string, (typeof log)[number]>();
+      for (const e of log) byEv.set(e.event, e); // a re-learned card keeps its last run
+      const cards = [...byEv.values()].slice(-8);
+      const STATS = [['ss', 'SS', 1], ['td', 'TD', 2], ['fp', 'FP', 1]] as const;
+      const miss = (e: (typeof log)[number], k: 'ss' | 'td' | 'fp'): { m: number; n: number } | null => {
+        const v = e.predictions.flatMap(r => {
+          const t = r.marketTarget?.[k], pr = r.predicted?.[k], kind = r.targetKind?.[k];
+          return kind && kind.startsWith('line') && Number.isFinite(t) && Number.isFinite(pr) ? [Math.abs(pr - t!)] : [];
+        });
+        return v.length >= 4 ? { m: v.reduce((a, b) => a + b, 0) / v.length, n: v.length } : null;
+      };
+      const rows = STATS.map(([k, label, dp]) => {
+        const vals = cards.map(e => ({ e, r: miss(e, k) }));
+        const got = vals.filter(v => v.r);
+        if (got.length < 2) return '';
+        const last = got[got.length - 1]!, prior = got.slice(0, -1);
+        const avg = prior.reduce((a, v) => a + v.r!.m, 0) / prior.length;
+        const max = Math.max(...got.map(v => v.r!.m));
+        const bars = vals.map(v => v.r
+          ? `<i class="${v === last ? 'cur' : ''}" style="height:${Math.max(12, Math.round((v.r.m / max) * 100))}%" title="${ctEsc(v.e.event)}: predicted ${label} lines missed the opening line by ${v.r.m.toFixed(dp)} on average (${v.r.n} fighters)"></i>`
+          : '<i class="none" title="No opening lines saved for this card"></i>').join('');
+        const better = last.r!.m <= avg;
+        return `<div class="lfit-row"><span class="lfit-stat">${label}</span><span class="lfit-bars">${bars}</span>
+          <span class="lfit-now" title="Newest card against the average of the ${prior.length} before it">${last.r!.m.toFixed(dp)} <em class="${better ? 'up' : 'down'}">${better ? '▼' : '▲'} avg ${avg.toFixed(dp)}</em></span></div>`;
+      }).filter(Boolean);
+      return rows.length ? `<div class="lfit" title="Average gap between the predicted line and the median line books opened at, per card (shorter bars = closer to the books)">
+        <div class="lfit-head"><span class="lfit-title">LINE FIT</span><span class="lfit-sub">predicted line vs books' opener · last ${cards.length} cards</span></div>${rows.join('')}</div>` : '';
+    })();
+
     learnBody = `${pendingBanner}
     <div class="learn-hero">
       <div class="learn-grade-ring" style="--grade-color:${overallColor}"><span class="learn-grade-letter">${overallGrade}</span></div>
@@ -24658,6 +24692,7 @@ function renderPredictionsHtml(
       ${statChip('TD', s.avgAbsDeltaTD, prevS?.avgAbsDeltaTD)}
       ${statChip('FP', s.avgAbsDeltaFP, prevS?.avgAbsDeltaFP)}
     </div>
+    ${lineFitHtml}
     <div class="learn-meta-row">
       <details class="weights-details"><summary>Weights — click to expand</summary><div class="weights-body">${wAdj}</div></details>
       <span class="learn-trend-label"><span class="learn-trend-tag">Trends</span> ${s.trendUpdates}</span>
@@ -25767,6 +25802,25 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'ss_r1');
       return [{ stat: 'ss_r1', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
+  // 773 (fighter bias memory, 11-13): a fighter who stayed under the line in his last
+  // 3-5 fights keeps going under, even though the line already counts his averages.
+  // Lines for his past fights are the Time Machine's rebuilt ones (src/data/line-record.ts).
+  ...([['ss', 'SS', 65, 'SS unders on these fighters hit 39 of 60 (65%) on 28 cards against 57% for any SS under, 70% and 60% in the two halves; in history (2007-26) 3-4 points above the base in every era'],
+      ['ss_r1', 'R1 SS', 65, 'R1 SS unders on these fighters hit 51 of 79 (65%) on 25 cards against 57%, 71% and 62% in the two halves'],
+      ['td', 'TD', 78, 'TD unders on these fighters hit 96 of 123 (78%) on 28 cards against 69%, 80% and 75% in the two halves; in history 27% overs against 33% (2017-24)'],
+    ] as const).map(([stat, label, built, note]): ShadowChallengerSpec => ({
+    id: `cold-${stat === 'ss_r1' ? 'r1' : stat}-under`, tag: label === 'R1 SS' ? 'R1' : label, title: `Under his line in his last fights → ${label} under`,
+    what: `A fighter who went over his ${label} line in at most 1 of his last 5 UFC fights (0 of 3 or 4 when he has fewer), with each past line rebuilt by the Time Machine, is called under on ${label}`,
+    built, builtNote: note,
+    calls: (f) => {
+      const rec = LINE_RECORD[tdConcededKey(normalizeName(f.name) || f.name)]?.[stat === 'ss_r1' ? 'r1' : stat];
+      if (!rec || rec[1] < 3 || rec[0] / rec[1] > 0.2) return [];
+      const leg = shadowLeanLeg(f, stat);
+      if (!leg || !statUnderBookOffered(f, stat, leg.book)) return [];
+      const l = leanForStat(f, stat);
+      return [{ stat, ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    },
+  })),
   { id: 'older-ss-under', tag: 'SS', title: '5+ years older → SS under',
     what: 'A fighter 5 or more years older than the opponent is called under on SS',
     built: 55, builtNote: 'Time Machine: these fighters went under their rebuilt SS line 55.1% vs 52.5% for everyone in the same years',
