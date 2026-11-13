@@ -259,13 +259,18 @@ export function pickemGoalpost(profile: PickemProfile): { pct: number; label: st
 }
 
 // ── 785 · the same-fight tax ────────────────────────────────────────────────
-// Underdog and PrizePicks cut the all-hit payout of a slip that holds both fighters
-// of one fight going the same way (config SAME_FIGHT_TAX has the measured cuts).
+// Underdog and PrizePicks cut the all-hit payout of a slip that holds both fighters'
+// SS of one fight going the same way (config SAME_FIGHT_TAX has the measured cuts).
+// Only SS: that is where it was seen; other props pay in full.
 
 /** Only what the tax reads from a leg. */
-export interface TaxLeg { fighter: string; opponent?: string | null; direction: string }
+export interface TaxLeg { fighter: string; opponent?: string | null; direction: string; stat?: string }
 
-/** Pairs of legs on the two fighters of one fight that go the same way. */
+/** A pair the apps tax: both legs full-fight SS, going the same way. */
+export const isTaxedPair = (statA: string, dirA: string, statB: string, dirB: string): boolean =>
+  statA === 'ss' && statB === 'ss' && dirA === dirB;
+
+/** Pairs of SS legs on the two fighters of one fight that go the same way. */
 export function sameFightSameSidePairs(legs: TaxLeg[], norm: (s: string) => string): number {
   let n = 0;
   for (let i = 0; i < legs.length; i++) for (let j = i + 1; j < legs.length; j++) {
@@ -273,7 +278,20 @@ export function sameFightSameSidePairs(legs: TaxLeg[], norm: (s: string) => stri
     const fa = norm(a.fighter), fb = norm(b.fighter);
     if (!fa || !fb || fa === fb) continue;
     const sameFight = norm(String(a.opponent || '')) === fb || norm(String(b.opponent || '')) === fa;
-    if (sameFight && a.direction === b.direction) n++;
+    if (sameFight && isTaxedPair(String(a.stat || ''), a.direction, String(b.stat || ''), b.direction)) n++;
+  }
+  return n;
+}
+
+/** Same-fight pairs going the same way that aren't both SS: whether the apps cut those hasn't been checked. */
+export function sameFightUncheckedPairs(legs: TaxLeg[], norm: (s: string) => string): number {
+  let n = 0;
+  for (let i = 0; i < legs.length; i++) for (let j = i + 1; j < legs.length; j++) {
+    const a = legs[i]!, b = legs[j]!;
+    const fa = norm(a.fighter), fb = norm(b.fighter);
+    if (!fa || !fb || fa === fb || a.direction !== b.direction) continue;
+    const sameFight = norm(String(a.opponent || '')) === fb || norm(String(b.opponent || '')) === fa;
+    if (sameFight && !isTaxedPair(String(a.stat || ''), a.direction, String(b.stat || ''), b.direction)) n++;
   }
   return n;
 }
@@ -294,18 +312,19 @@ export function twoPickPaid(slips: SlipLike[]): Partial<Record<PickemBook, numbe
   return out;
 }
 
-/** What one app pays a 2-pick of one leg on each fighter of a fight, or null when it won't take it. */
-export function sameFightPairPayout(book: string, sameSide: boolean, payouts: PayoutTables, tax: Record<string, number>, paid2: Partial<Record<PickemBook, number>>):
+/** What one app pays a 2-pick of one leg on each fighter of a fight, or null when it won't take it.
+ *  `taxed`: both legs SS going the same way (isTaxedPair). */
+export function sameFightPairPayout(book: string, taxed: boolean, payouts: PayoutTables, tax: Record<string, number>, paid2: Partial<Record<PickemBook, number>>):
   { mult: number; taxed: boolean; source: 'table' | 'yours' | 'assumed' } | null {
   const top = (key: string): number | null => payouts[key]?.byLegs[2]?.[2] ?? null;
   if (book === 'underdog' || book === 'prizepicks') {
     const key = book === 'underdog' ? 'ud_standard' : 'pp_power';
     const m = top(key);
     if (m == null) return null;
-    const f = sameSide ? tax[key] : undefined;
+    const f = taxed ? tax[key] : undefined;
     return { mult: Math.round(m * (f ?? 1) * 100) / 100, taxed: !!f, source: 'table' };
   }
-  if (book === 'betr' && sameSide) return null; // Betr's pick'em doesn't take the pair
+  if (book === 'betr' && taxed) return null; // Betr's pick'em doesn't take both fighters' SS
   if (book === 'pick6' || book === 'betr') {
     const m = paid2[book];
     return m != null ? { mult: m, taxed: false, source: 'yours' } : { mult: 3, taxed: false, source: 'assumed' };
