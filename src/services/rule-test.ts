@@ -49,12 +49,18 @@ export type RtSide = 'over' | 'under';
 export interface RtObs {
   card: string; event: string; date: string; fighter: string; opp: string; stat: string; line: number; open: number | null; result: number;
   own: Record<string, number>; oppLines: Record<string, number>; ft: number | null; model: RtSide | null; conf: number | null;
+  /** 784: this prop at each book that posted it (its own line, open and result: PrizePicks FP is on its own scale). */
+  books?: Record<string, { line: number; open: number | null; result: number | null }>;
   /** 659: the fighter fields (me:*, op:*, mx:*) as of the card (services/fighter-facts.ts). */
   fx?: Record<string, number>;
 }
 export type RtOp = '>=' | '<=';
 export interface RtCond { field: string; op: RtOp; value: number }
-export interface RtRule { stat: string; side: RtSide; conds: RtCond[]; model: 'any' | 'same' | 'against' | 'none'; minConf: number | null }
+export interface RtRule { stat: string; side: RtSide; conds: RtCond[]; model: 'any' | 'same' | 'against' | 'none'; minConf: number | null;
+  /** 784: only props this book posted, graded at its line (null = every book, the archive's preferred line). */
+  book?: string | null;
+  /** 784: only the newest cards ('last10'), or all of them. */
+  since?: 'all' | 'last10' | null }
 export type RtVerdict = 'beats' | 'loses' | 'unclear' | 'few';
 export interface RtPlay { o: RtObs; res: 'hit' | 'miss' | 'push' }
 /** 654: the rule against simply betting the side (the number a rule has to beat). */
@@ -82,7 +88,7 @@ export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string
   resolveOpp?: (fighter: string, card: string, date: string) => string | null): RtObs[] {
   const typeToStat = new Map<string, string>();
   for (const [st, ts] of Object.entries(RT_PROP_TYPES)) for (const t of ts) if (!typeToStat.has(t)) typeToStat.set(t, st);
-  type P = { line: number; open: number | null; result: number | null; rank: number };
+  type P = { line: number; open: number | null; result: number | null; rank: number; books: Record<string, { line: number; open: number | null; result: number | null }> };
   const oppScore = (s: string): number => (!s || /unknown/i.test(s) ? 0 : s.trim().includes(' ') ? 2 : 1);
   const cards = new Map<string, { event: string; date: string; f: Map<string, { name: string; opp: string; p: Map<string, P> }> }>();
   const rows = ((Array.isArray(archive) ? archive : []) as Row[]).filter(r => {
@@ -132,7 +138,10 @@ export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string
     const res = Number(r.result);
     const prev = f.p.get(stat);
     const open = r.openLine != null && Number.isFinite(Number(r.openLine)) ? Number(r.openLine) : null;
-    if (!prev || rank < prev.rank) f.p.set(stat, { line, open, result: r.result != null && Number.isFinite(res) ? res : null, rank });
+    const bk = String(r.platform || '').toLowerCase();
+    const books = prev?.books || {};
+    if (bk && !(bk in books)) books[bk] = { line, open, result: r.result != null && Number.isFinite(res) ? res : null };
+    if (!prev || rank < prev.rank) f.p.set(stat, { line, open, result: r.result != null && Number.isFinite(res) ? res : null, rank, books });
   }
   // The model's lean per card, fighter and stat (newest snapshot of each card).
   const snapBy = new Map<string, Snap>();
@@ -187,7 +196,7 @@ export function buildRuleObs(archive: unknown, snaps: unknown, keyOf: (e: string
         // FT is one prop per fight: keep it once, from the corner whose name sorts first.
         if (st === 'ft' && of && norm(f.opp) < fk) continue;
         const m = model.get(`${fk}|${st}`);
-        out.push({ card: ck, event: c.event, date: c.date, fighter: f.name, opp: f.opp, stat: st, line: p.line, open: p.open, result: p.result, own, oppLines, ft, model: m?.lean ?? null, conf: m?.conf ?? null, ...(fx ? { fx } : {}) });
+        out.push({ card: ck, event: c.event, date: c.date, fighter: f.name, opp: f.opp, stat: st, line: p.line, open: p.open, result: p.result, own, oppLines, ft, model: m?.lean ?? null, conf: m?.conf ?? null, books: p.books, ...(fx ? { fx } : {}) });
       }
     }
   }
@@ -261,6 +270,30 @@ export function runRule(obs: RtObs[], r: RtRule): RtResult {
   return { hit, miss, push: plays.length - hit - miss, cards: cards.size, verdict: rtVerdict(hit, miss), ...rtSideVerdict(hit, miss, base), base, plays, byCard: [...cards.values()].sort((a, b) => b.date.localeCompare(a.date)) };
 }
 
+/** 784: the observations a rule's book and card filters leave: the newest 10 cards,
+ *  and/or only props one book posted, regraded at that book's own line (and result:
+ *  PrizePicks FP is scored on its own scale). The side alone is read on the same view,
+ *  so the comparison stays fair. */
+export const RT_BOOKS: Array<[string, string]> = [['pick6', 'P6'], ['underdog', 'UD'], ['prizepicks', 'PP'], ['draftkings_sportsbook', 'DK'], ['betr', 'BTR']];
+export function rtView(obs: RtObs[], r: { book?: string | null; since?: string | null }): RtObs[] {
+  let out = obs;
+  if (r.since === 'last10') {
+    const days = new Set([...new Set(obs.map(o => o.date))].sort().slice(-10));
+    out = out.filter(o => days.has(o.date));
+  }
+  if (r.book) {
+    const b = r.book;
+    out = out.flatMap(o => { const x = o.books?.[b]; return x && x.result != null ? [{ ...o, line: x.line, open: x.open, result: x.result }] : []; });
+  }
+  return out;
+}
+export function rtFilterText(r: { book?: string | null; since?: string | null }): string {
+  const parts: string[] = [];
+  if (r.book) parts.push(`on ${RT_BOOKS.find(([k]) => k === r.book)?.[1] || r.book} lines`);
+  if (r.since === 'last10') parts.push('the last 10 cards');
+  return parts.join(', ');
+}
+
 /** 654b: the funnel — how many plays survive each step of the rule (the side alone,
  *  then each condition in turn, then the model and its confidence) and how often
  *  the survivors hit, so you see which condition is doing the work. */
@@ -311,6 +344,7 @@ export function ruleText(r: RtRule): string {
   if (r.model === 'against') parts.push('the model leans the other way');
   if (r.model === 'none') parts.push('the model has no lean');
   if (r.minConf != null) parts.push(`model confidence ${r.minConf} or over`);
-  const text = `${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}${parts.length ? ` when ${parts.join(' and ')}` : ''}`;
+  const filt = rtFilterText(r);
+  const text = `${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}${parts.length ? ` when ${parts.join(' and ')}` : ''}${filt ? ` (${filt})` : ''}`;
   return isWhatIf(r) ? `What if: ${text} (uses what happened in the fight)` : text;
 }

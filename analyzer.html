@@ -58139,6 +58139,12 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
   .rt-card-acts { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .rt-scan-row, .rt-card-btn { transition: none; } }
+
+/* PASS 784 · book and card switches in the Rule Tester */
+.rt-block-lines .rt-seg + .rt-seg { margin-top: 6px; }
+.rt-seg-book .rt-opt.on, .rt-seg-since .rt-opt.on { color: #04121a; background: linear-gradient(180deg, #9ad8ff, #56c3ff); box-shadow: 0 0 14px rgba(86,195,255,.45), inset 0 1px 0 rgba(255,255,255,.35); }
+.rt-tok.filt { color: #9ad8ff; border-color: rgba(86,195,255,.4); }
+.rt-pill.rt-pill-filt { border-color: rgba(86,195,255,.4); } .rt-pill.rt-pill-filt b { color: #9ad8ff; text-shadow: 0 0 8px rgba(86,195,255,.4); }
 </style>
 </head>
 <body>
