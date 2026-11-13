@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '780', date: '2026-11-13', title: 'Rule Tester: pick a fight and a prop from this card instead of typing',
+    text: 'The Rule Tester now opens with THIS CARD at the top: every fight on the upcoming card as a tab, main event first. Pick a fight and both fighters show their props as chips (FP, SS, R1 SS, TD and CTRL with the line, plus the fight\u2019s FT line), each with the model\u2019s lean as \u25b2 or \u25bc. Tap a chip and it loads that bet on the side the model leans (the under when it has no lean), fills the conditions with that fighter\u2019s own numbers, and runs it. So tapping Charles Radtke\u2019s SS 33.5 \u25bc tests SS unders on lines of 33.5 or less against opponents who absorb 3 strikes a minute or fewer, like Stephen Thompson. Each condition points the way the fighter sits from the typical prop, and one is left out when it would leave fewer than 25 settled plays or narrow nothing. Everything stays editable, and Quick Load and your saved rules work as before. The conditions now read OVER and UNDER instead of \u2265 and \u2264 (the number itself counts), and the results say \u201c33.5 or under\u201d.',
+    where: '\u22ef More \u203a Rule tester',
+  },
+  {
     id: '779', date: '2026-11-13', title: 'Model v86: Best Picks follows the FP over check, and Pick6 control unders count as unplaceable',
     text: 'Two fixes from today\u2019s audit of UFC 334. First, the v85 check (an FP over the learned model rates 65% or more under is called under) changed the fighter cards but never reached AI Best Picks, because Best Picks works out each book\u2019s FP lean on its own. So Bilal Hasan\u2019s card read FP UNDER 108.5 (the learned model gave the under 79%) while Best Picks still listed his over. Best Picks now runs the same check on every book\u2019s FP line and no longer lists an over it vetoes. The fighter card still shows the under. Second, Pick6 posts control time as over only, so a control under on Pick6 now counts as unplaceable everywhere the analyzer asks which books take an under (Challengers, the book breakdown). Best Picks already listed control overs only, and PrizePicks control unders still count.',
     where: 'AI Best Picks · Archive \u203a Challengers',

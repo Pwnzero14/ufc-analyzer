@@ -75,11 +75,11 @@ import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js
 import type { LtRow, LtCell, LtVerdict } from './services/line-timing.js';
 import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N } from './services/pair-corr.js';
 import type { CorrStat } from './services/pair-corr.js';
-import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup } from './services/rule-test.js';
+import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup, rtFieldValue } from './services/rule-test.js';
 import { factsAsOf, factFields, ageAt } from './services/fighter-facts.js';
 import type { Phys } from './services/fighter-facts.js';
 import type { FactFight } from './services/fighter-facts.js';
-import type { RtObs, RtRule, RtResult, RtVerdict, RtCond, RtStep } from './services/rule-test.js';
+import type { RtObs, RtRule, RtResult, RtVerdict, RtCond, RtStep, RtSide, RtOp } from './services/rule-test.js';
 import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './services/rule-miner.js';
 import type { MinedRule, MineResult } from './services/rule-miner.js';
 import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } from './services/brain-weights.js';
@@ -49926,6 +49926,7 @@ function minerSectionHtml(): string {
 // built when the window opens and again after a settle.
 let _rtObs: RtObs[] | null = null;
 let _rtLast: { rule: RtRule; res: RtResult } | null = null;
+let _rtHist: Map<string, { h: FactFight[]; stance: string | null; phys: Phys }> | null = null;
 const RT_PRESETS: Array<[string, RtRule]> = [
   ['SS under vs a TD threat', { stat: 'ss', side: 'under', conds: [{ field: 'opp:td', op: '>=', value: 1.5 }], model: 'any', minConf: null }],
   ['FT under, short FT line', { stat: 'ft', side: 'under', conds: [{ field: 'line', op: '<=', value: 9.5 }], model: 'any', minConf: null }],
@@ -49937,6 +49938,7 @@ async function rtObs(): Promise<RtObs[]> {
   // 659: every cached UFCStats history, for the fighter fields as of each card.
   const all = await storageGetAll<Record<string, unknown>>();
   const hist = new Map<string, { h: FactFight[]; stance: string | null; phys: Phys }>();
+  _rtHist = hist; // 780: the THIS CARD picker reads the same histories, as of today
   for (const [k, v] of Object.entries(all)) {
     if (!k.startsWith('ufcstats_v51_') || !v || typeof v !== 'object') continue;
     const d = v as { name?: string; fightHistory?: FactFight[]; careerStats?: { stance?: string } & Phys };
@@ -49979,15 +49981,164 @@ function rtFormHtml(r: RtRule): string {
   const seg = (name: string, items: Array<[string, string]>, cur: string, cls = ''): string =>
     `<div class="rt-seg ${cls}" data-rt-seg="${name}" role="radiogroup">${items.map(([v, l]) => `<button type="button" class="rt-opt${v === cur ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === cur}">${l}</button>`).join('')}</div>`;
   const cond = (i: number): string => rtSlotHtml(i, r.conds[i]);
-  return `<div class="rt-presets"><span class="rt-cap">QUICK LOAD</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">⚡ ${tpEsc(l)}</button>`).join('')}</div>
+  return `${rtCardHtml()}<div class="rt-presets"><span class="rt-cap">QUICK LOAD</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">⚡ ${tpEsc(l)}</button>`).join('')}</div>
     <div id="rtSavedRow">${rtSavedHtml()}</div>
     <div class="rt-console">
       <div class="rt-block"><span class="rt-cap">BET</span>${seg('stat', RT_SEG_STATS, r.stat, 'rt-seg-stat')}${seg('side', [['over', '▲ OVER'], ['under', '▼ UNDER']], r.side, 'rt-seg-side')}</div>
       <div class="rt-block rt-block-conds"><span class="rt-cap">WHEN</span><div class="rt-slots">${[0, 1, 2].map(cond).join('')}</div></div>
-      <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>CONF ≥</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
+      <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>MIN CONF</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
       <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>▶ RUN TEST</button><button type="button" class="rt-copy" data-rt-save${_rtLast ? '' : ' disabled'}>★ SAVE</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>
     </div>`;
 }
+// ── PASS 780 · THIS CARD ─────────────────────────────────────────────────────
+// Pick a fight on the upcoming card, then one of its props: the tester loads that bet
+// (the stat, and the side the model leans; the under when it has no lean) and fills the
+// conditions with that fighter's own numbers, so the result reads "props like this one".
+// Each condition points the way he sits from the middle of the archive's props on that
+// stat (a line or a pace above the typical one reads "≥ his", below it "≤ his"), and a
+// condition is left out when it would leave fewer than 25 settled plays or narrows nothing.
+let _rtCardSel: { fight: number; key: string | null } = { fight: 0, key: null };
+let _rtCardLoaded: string | null = null;
+type RtCardProp = { stat: string; line: number; book: string; lean: RtSide | null; conf: number | null };
+type RtCardCorner = { f: AnalyzerFighter; ml: number | null; props: RtCardProp[] };
+type RtCardFight = { a: RtCardCorner; b: RtCardCorner | null; ft: RtCardProp | null };
+/** The fields each stat's card load tries, in order (three at most). */
+const RT_CARD_FIELDS: Record<string, string[]> = {
+  fp: ['line', 'opp:fp', 'me:finish', 'op:finish'],
+  ss: ['line', 'opp:td', 'op:sapm', 'me:slpm'],
+  ss_r1: ['line', 'op:sapm', 'me:slpm', 'opp:td'],
+  td: ['line', 'me:td15', 'opp:td', 'op:td15'],
+  ft: ['line', 'me:finish', 'op:finish', 'me:avgmin'],
+  ctrl: ['line', 'me:td15', 'op:td15', 'opp:td'],
+};
+const RT_CARD_MIN_LEFT = 25;
+const RT_CARD_BOOKS = ['underdog', 'prizepicks', 'pick6', 'betr', 'draftkings_sportsbook'];
+const RT_BOOK_SHORT: Record<string, string> = { underdog: 'UD', prizepicks: 'PP', pick6: 'P6', betr: 'BTR', draftkings_sportsbook: 'DK' };
+const RT_INT_FIELD = /^(me|op):(ufc|finish|layoff|streak)$|^mx:exp$/;
+/** His prop on one stat as the board has it: the line the lean was made at (else the
+ *  books in the archive's order), the book, and the model's lean. FP uses the Pick6 /
+ *  Underdog / Betr scale the archive's FP lines are on (PrizePicks only when alone). */
+function rtLiveProp(f: AnalyzerFighter, stat: string): RtCardProp | null {
+  const all = getSourceLineEntries(f, stat as LeanSource).filter(e => Number.isFinite(e.value));
+  const pool = stat === 'fp' && all.some(e => e.platform !== 'prizepicks') ? all.filter(e => e.platform !== 'prizepicks') : all;
+  if (!pool.length) return null;
+  const l = leanForStat(f, stat);
+  const own = Number(l?.line);
+  const rank = (b: string): number => { const i = RT_CARD_BOOKS.indexOf(b); return i < 0 ? 99 : i; };
+  const e = pool.find(x => x.value === own) ?? pool.slice().sort((x, y) => rank(x.platform) - rank(y.platform))[0];
+  const lean = l && (l.lean === 'over' || l.lean === 'under') ? l.lean : null;
+  return { stat, line: e.value, book: e.platform, lean, conf: lean && Number.isFinite(Number(l?.conf)) ? Math.round(Number(l?.conf)) : null };
+}
+/** The upcoming card's fights in board order, each corner's props, and the fight's FT line. */
+function rtCardFights(): RtCardFight[] {
+  const seen = new Set<string>();
+  const out: RtCardFight[] = [];
+  const corner = (f: AnalyzerFighter): RtCardCorner => ({
+    f, ml: Number.isFinite(Number(f.moneyline ?? resolveMoneylineFromMap(f.name))) ? Number(f.moneyline ?? resolveMoneylineFromMap(f.name)) : null,
+    props: ['fp', 'ss', 'ss_r1', 'td', 'ctrl'].map(st => rtLiveProp(f, st)).filter((p): p is RtCardProp => !!p),
+  });
+  for (const f of allFighters) {
+    if (!isUpcomingCardFighter(f.name)) continue;
+    const k = frNorm(f.name);
+    if (seen.has(k)) continue;
+    const o = opponentEntryOf(f);
+    seen.add(k);
+    if (o) seen.add(frNorm(o.name));
+    out.push({ a: corner(f), b: o ? corner(o) : null, ft: rtLiveProp(f, 'ft') ?? (o ? rtLiveProp(o, 'ft') : null) });
+  }
+  // Card order: the main event, then the card as UFCStats lists it (unmatched fights last).
+  const hp = findHeadlinerPair();
+  const inPair = (name: string, pr: { f1: string; f2: string }): boolean => { const n = normalizeName(name) || name; return n === pr.f1 || n === pr.f2 || strictCardNameMatch(n, pr.f1) || strictCardNameMatch(n, pr.f2); };
+  const slot = (x: RtCardFight): number => {
+    const names = [x.a.f.name, x.b?.f.name].filter((n): n is string => !!n);
+    if (hp && names.some(n => inPair(n, hp))) return -1;
+    const k = upcomingCardPairs.findIndex(pr => names.some(n => inPair(n, pr)));
+    return k < 0 ? 999 : k;
+  };
+  return out.filter(x => x.a.props.length || x.b?.props.length || x.ft).map((x, i) => ({ x, i, s: slot(x) })).sort((p, q) => p.s - q.s || p.i - q.i).map(o => o.x);
+}
+/** Every field a rule reads, for him on this card: the prop's line, his and his
+ *  opponent's other lines, the FT line, and the fighter fields as of today. */
+function rtLiveFields(f: AnalyzerFighter, opp: AnalyzerFighter | null, prop: RtCardProp): Record<string, number> {
+  const out: Record<string, number> = { line: prop.line };
+  for (const st of ['fp', 'ss', 'ss_r1', 'td', 'ctrl']) {
+    const a = rtLiveProp(f, st); if (a) out[`own:${st}`] = a.line;
+    const b = opp ? rtLiveProp(opp, st) : null; if (b) out[`opp:${st}`] = b.line;
+  }
+  const ft = rtLiveProp(f, 'ft') ?? (opp ? rtLiveProp(opp, 'ft') : null);
+  if (ft) out['ftline'] = ft.line;
+  const now = Date.now();
+  const hist = (x: AnalyzerFighter | null) => (x ? _rtHist?.get(frNorm(x.name)) ?? (Array.isArray(x.db?.history) ? { h: x.db!.history as unknown as FactFight[], stance: null, phys: {} as Phys } : null) : null);
+  const a = hist(f), b = hist(opp);
+  Object.assign(out, factFields(a ? factsAsOf(a.h, now) : null, b ? factsAsOf(b.h, now) : null, a?.stance, b?.stance, { me: a?.phys, op: b?.phys, at: now }));
+  return out;
+}
+/** A condition's value: lines as posted; counts and percents whole; paces to 0.1,
+ *  rounded toward him so his own fight always passes. */
+function rtCardRound(field: string, v: number, op: RtOp): number {
+  if (field === 'line' || field === 'ftline' || field.startsWith('own:') || field.startsWith('opp:')) return v;
+  const k = RT_INT_FIELD.test(field) ? 1 : 10;
+  return op === '>=' ? Math.floor(v * k + 1e-9) / k : Math.ceil(v * k - 1e-9) / k;
+}
+async function rtRuleForProp(f: AnalyzerFighter, opp: AnalyzerFighter | null, prop: RtCardProp): Promise<RtRule> {
+  const mine = (await rtObs()).filter(o => o.stat === prop.stat);
+  const live = rtLiveFields(f, opp, prop);
+  const rule: RtRule = { stat: prop.stat, side: prop.lean ?? 'under', conds: [], model: 'any', minConf: null };
+  for (const field of RT_CARD_FIELDS[prop.stat] || ['line']) {
+    if (rule.conds.length >= 3) break;
+    const v = live[field];
+    if (v == null || !Number.isFinite(v)) continue;
+    const vals = mine.map(o => rtFieldValue(o, field)).filter((x): x is number => x != null && Number.isFinite(x)).sort((p, q) => p - q);
+    if (vals.length < RT_CARD_MIN_LEFT) continue;
+    const op: RtOp = v >= vals[vals.length >> 1] ? '>=' : '<=';
+    const conds = [...rule.conds, { field, op, value: rtCardRound(field, v, op) }];
+    const before = runRule(mine, rule), left = runRule(mine, { ...rule, conds });
+    const n0 = before.hit + before.miss, n1 = left.hit + left.miss;
+    // Leave it out when it leaves too few plays, or narrows nothing (TD line ≥ 0.5).
+    if (n1 < RT_CARD_MIN_LEFT || n1 >= n0 * 0.98) continue;
+    rule.conds = conds;
+  }
+  return rule;
+}
+function rtCardHtml(): string {
+  const fights = rtCardFights();
+  if (!fights.length) return '';
+  const i = Math.min(Math.max(0, _rtCardSel.fight), fights.length - 1);
+  const fx = fights[i];
+  const last = (n: string): string => prettyName(n).split(' ').slice(-1)[0] || n;
+  const tabs = fights.map((x, j) => `<button type="button" class="rt-ftab${j === i ? ' on' : ''}" data-rt-fight="${j}" role="tab" aria-selected="${j === i}">${tpEsc(last(x.a.f.name))}<i>·</i>${tpEsc(x.b ? last(x.b.f.name) : '—')}</button>`).join('');
+  const chip = (key: string, p: RtCardProp, who: string): string => {
+    const arrow = p.lean === 'over' ? '▲' : p.lean === 'under' ? '▼' : '·';
+    const side = (p.lean ?? 'under').toUpperCase();
+    const title = `Load ${who}: ${RT_LABEL[p.stat]} ${side} ${p.line} (${RT_BOOK_SHORT[p.book] || p.book})${p.lean ? `, the side the model leans${p.conf != null ? ` at ${p.conf}` : ''}` : '. The model has no lean, so it starts on the under'}`;
+    return `<button type="button" class="rt-prop ${p.lean ?? 'none'}${_rtCardSel.key === key ? ' on' : ''}" data-rt-prop="${key}" title="${tpEsc(title)}" aria-pressed="${_rtCardSel.key === key}"><b>${RT_LABEL[p.stat]}</b><span>${p.line}</span><i aria-hidden="true">${arrow}</i></button>`;
+  };
+  const corner = (c: RtCardCorner | null, side: 'a' | 'b'): string => (c
+    ? `<div class="rt-corner"><div class="rt-corner-name">${tpEsc(prettyName(c.f.name))}${c.ml != null ? `<em>${c.ml > 0 ? '+' : ''}${c.ml}</em>` : ''}</div><div class="rt-props">${c.props.length ? c.props.map(p => chip(`${i}|${side}|${p.stat}`, p, prettyName(c.f.name))).join('') : '<span class="rt-noprops">no lines posted yet</span>'}</div></div>`
+    : '<div class="rt-corner"><span class="rt-noprops">opponent not on the board</span></div>');
+  const ft = fx.ft ? `<div class="rt-ftrow"><span class="rt-cap">THE FIGHT</span>${chip(`${i}|ft|ft`, fx.ft, 'the fight')}</div>` : '';
+  const note = _rtCardLoaded
+    ? `<div class="rt-card-note">Loaded <b>${tpEsc(_rtCardLoaded)}</b>. Each condition is his number, pointing the way he sits from the typical prop. Change or clear any of them.</div>`
+    : '<div class="rt-card-note">Pick a fight, then a prop. It loads that bet with the fighter’s own numbers and runs it.</div>';
+  return `<div class="rt-card" id="rtCard"><div class="rt-card-head"><span class="rt-cap">THIS CARD</span><span class="rt-card-ev">${tpEsc(upcomingEventName || 'Upcoming card')}</span><span class="rt-card-n">${fights.length} fight${fights.length === 1 ? '' : 's'}</span></div><div class="rt-ftabs" role="tablist" aria-label="Fights on this card">${tabs}</div><div class="rt-fight">${corner(fx.a, 'a')}<span class="rt-vs" aria-hidden="true">VS</span>${corner(fx.b, 'b')}</div>${ft}${note}</div>`;
+}
+async function rtLoadProp(key: string): Promise<void> {
+  const [fi, side, stat] = key.split('|');
+  const fx = rtCardFights()[Number(fi)];
+  if (!fx) return;
+  const c = side === 'b' ? fx.b : fx.a;
+  const o = side === 'b' ? fx.a : fx.b;
+  const prop = side === 'ft' ? fx.ft : c?.props.find(p => p.stat === stat) ?? null;
+  if (!c || !prop) return;
+  const form = document.getElementById('ruleTestForm');
+  if (!form) return;
+  const rule = await rtRuleForProp(c.f, o?.f ?? null, prop);
+  _rtCardSel = { fight: Number(fi), key };
+  _rtCardLoaded = `${side === 'ft' ? `${prettyName(fx.a.f.name)} vs ${prettyName(fx.b?.f.name || '')}` : prettyName(c.f.name)} · ${RT_LABEL[prop.stat]} ${rule.side === 'over' ? '▲' : '▼'} ${prop.line}`;
+  form.innerHTML = rtFormHtml(rule);
+  void rtRun();
+}
+
 // 659: the condition fields in four groups (lines, him, the opponent, the matchup);
 // a yes/no field reads YES / NO instead of ≥ / ≤ and a value.
 const RT_GROUPS: Array<[ReturnType<typeof rtFieldGroup>, string]> = [['lines', 'Lines'], ['him', 'Him (as of the card)'], ['opp', 'His opponent'], ['matchup', 'Matchup']];
@@ -49997,7 +50148,7 @@ function rtSlotHtml(i: number, c: RtCond | undefined, fieldNow?: string): string
   const groups = RT_GROUPS.map(([g, label]) => `<optgroup label="${label}">${RT_FIELDS.filter(([v]) => rtFieldGroup(v) === g).map(([v, l]) => opt(v, l)).join('')}</optgroup>`).join('');
   const yn = RT_BOOL.has(field);
   const op = c?.op || '>=';
-  const segHtml = `<div class="rt-seg rt-seg-op${yn ? ' rt-seg-yn' : ''}" data-rt-seg="op${i}" role="radiogroup">${(yn ? [['>=', 'YES'], ['<=', 'NO']] : [['>=', '≥'], ['<=', '≤']]).map(([v, l]) => `<button type="button" class="rt-opt${v === op ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === op}">${l}</button>`).join('')}</div>`;
+  const segHtml = `<div class="rt-seg rt-seg-op${yn ? ' rt-seg-yn' : ''}" data-rt-seg="op${i}" role="radiogroup">${(yn ? [['>=', 'YES', ''], ['<=', 'NO', '']] : [['>=', 'OVER', 'This number or over'], ['<=', 'UNDER', 'This number or under']]).map(([v, l, tip]) => `<button type="button" class="rt-opt${v === op ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === op}"${tip ? ` title="${tip}"` : ''}>${l}</button>`).join('')}</div>`;
   const val = yn ? '' : `<input data-rt="value" type="number" inputmode="decimal" step="0.5" value="${c && c.field === field ? c.value : ''}" placeholder="value" aria-label="Value ${i + 1}">`;
   return `<div class="rt-slot${field ? ' set' : ''}${yn ? ' is-yn' : ''}" data-rt-cond="${i}"><span class="rt-idx">${String(i + 1).padStart(2, '0')}</span><select data-rt="field" aria-label="Condition ${i + 1}">${opt('', '+ add a condition')}${groups}</select>${segHtml}${val}<span class="rt-slot-n" data-rt-slot-n></span></div>`;
 }
@@ -50043,9 +50194,9 @@ function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = []): string {
   const fields = new Map(RT_FIELDS);
   const sideTok = `<span class="rt-tok side ${r.side}">${r.side === 'over' ? '▲' : '▼'} ${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}</span>`;
   const tokens = [
-    ...r.conds.map(c => RT_BOOL.has(c.field) ? `<span class="rt-tok"><b>${tpEsc(condText(c))}</b></span>` : `<span class="rt-tok">${tpEsc(fields.get(c.field) || c.field)} <b>${c.op === '>=' ? '≥' : '≤'} ${c.value}</b></span>`),
+    ...r.conds.map(c => RT_BOOL.has(c.field) ? `<span class="rt-tok"><b>${tpEsc(condText(c))}</b></span>` : `<span class="rt-tok">${tpEsc(fields.get(c.field) || c.field)} <b>${c.value} or ${c.op === '>=' ? 'over' : 'under'}</b></span>`),
     ...(r.model !== 'any' ? [`<span class="rt-tok model">model ${r.model === 'same' ? 'with it' : r.model === 'against' ? 'against it' : 'no lean'}</span>`] : []),
-    ...(r.minConf != null ? [`<span class="rt-tok model">conf ≥ ${r.minConf}</span>`] : []),
+    ...(r.minConf != null ? [`<span class="rt-tok model">conf ${r.minConf} or over</span>`] : []),
   ];
   const sv = RT_SIDE[x.side];
   const gapTxt = n && bn ? `${x.gap > 0 ? '+' : x.gap < 0 ? '−' : '±'}${Math.abs(x.gap).toFixed(1)}` : '—';
@@ -50064,7 +50215,7 @@ function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = []): string {
     if (k === 'side') return `${r.side === 'over' ? '▲' : '▼'} every ${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side}`;
     if (k.startsWith('cond')) { const c = r.conds[Number(k.slice(4))]; return c ? condText(c) : k; }
     if (k === 'model') return `model ${r.model === 'same' ? 'with it' : r.model === 'against' ? 'against it' : 'no lean'}`;
-    return `conf ≥ ${r.minConf}`;
+    return `conf ${r.minConf} or over`;
   };
   const sideN = steps[0] ? steps[0].hit + steps[0].miss : 0, sideP = sideN ? steps[0].hit / sideN : 0;
   const funnel = steps.length > 1 ? `<div class="rt-funnel"><div class="rt-cap">HOW IT NARROWS <i>plays left after each step, and how often they hit</i></div>${steps.map((st, i) => {
@@ -50168,8 +50319,13 @@ function bindRuleTester(): void {
   const runSoon = (): void => { if (soon) clearTimeout(soon); soon = setTimeout(() => { void rtRun(); }, 250); };
   form?.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
+    // 780: THIS CARD: a fight tab shows its props; a prop loads its bet.
+    const fTab = t.closest<HTMLElement>('[data-rt-fight]');
+    if (fTab) { _rtCardSel = { ..._rtCardSel, fight: Number(fTab.dataset['rtFight']) || 0 }; const card = document.getElementById('rtCard'); if (card) card.outerHTML = rtCardHtml(); return; }
+    const propB = t.closest<HTMLElement>('[data-rt-prop]');
+    if (propB) { void rtLoadProp(propB.dataset['rtProp'] || ''); return; }
     const pre = t.closest<HTMLElement>('[data-rt-preset]');
-    if (pre) { form.innerHTML = rtFormHtml(RT_PRESETS[Number(pre.dataset['rtPreset'])]?.[1] || RT_PRESETS[0][1]); void rtRun(); return; }
+    if (pre) { _rtCardLoaded = null; _rtCardSel = { ..._rtCardSel, key: null }; form.innerHTML = rtFormHtml(RT_PRESETS[Number(pre.dataset['rtPreset'])]?.[1] || RT_PRESETS[0][1]); void rtRun(); return; }
     const o = t.closest<HTMLElement>('.rt-opt');
     if (o) {
       o.parentElement?.querySelectorAll('.rt-opt').forEach(b => { b.classList.toggle('on', b === o); b.setAttribute('aria-checked', String(b === o)); });
@@ -50181,7 +50337,7 @@ function bindRuleTester(): void {
     const un = t.closest<HTMLElement>('[data-rt-unsave]');
     if (un) { const list = rtSavedList(); list.splice(Number(un.dataset['rtUnsave']), 1); rtSavedWrite(list); const row = document.getElementById('rtSavedRow'); if (row) row.innerHTML = rtSavedHtml(); return; }
     const sv = t.closest<HTMLElement>('[data-rt-saved]');
-    if (sv) { const x = rtSavedList()[Number(sv.dataset['rtSaved'])]; if (x) { form.innerHTML = rtFormHtml(x.rule); void rtRun(); } return; }
+    if (sv) { const x = rtSavedList()[Number(sv.dataset['rtSaved'])]; if (x) { _rtCardLoaded = null; _rtCardSel = { ..._rtCardSel, key: null }; form.innerHTML = rtFormHtml(x.rule); void rtRun(); } return; }
     const save = t.closest<HTMLButtonElement>('[data-rt-save]');
     if (save && _rtLast) {
       const { rule, res } = _rtLast;
