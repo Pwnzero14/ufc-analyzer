@@ -35,10 +35,13 @@ platform-specific reality, not theory.
 - **Same-fight tax** (MODEL v87, `SAME_FIGHT_TAX`): Underdog and PrizePicks cut a
   slip's payout when it holds both fighters' SS in one fight going the SAME way: both
   SS unders paid ~2.55x on UD (normally 3.5x) and 2x on PP Power (normally 3x; Flex
-  1.7x vs 2x). One over and one under pays in full. Seen only on SS unders (Abdi never
-  tested other props); both SS overs are assumed taxed too, other props are not. Pick6
-  doesn't tax; Betr's pick'em won't take both fighters' SS. Never price a taxed pair
-  at the full table payout. Underdog's normal 2/3/4-picks pay 3.5x / 6.5x / 12x.
+  1.7x vs 2x). One over and one under pays in full. Both SS overs are taxed too (MODEL
+  v88, his 4-pick screenshots); other props are untested and keep the full payout.
+  4-picks: Underdog x0.73 per pair (12x, 8.76x, 6.39x), PrizePicks Power by size (10x,
+  8.75x with one pair, 5.25x with two). Pick6 doesn't tax: 8x for every 4-pick shape.
+  Betr's pick'em won't take both fighters' SS. Never price a taxed pair at the full
+  table payout. Underdog's normal 2/3/4-picks pay 3.5x / 6.5x / 12x; Pick6's (in
+  PICKEM_PAYOUTS since v88, from his slips) 2.7x / 5x / 8x / 10x / 18x for 2-6 picks.
 - **CTRL (control time): Pick6 posts it More-only; PrizePicks takes both sides**
   (Abdi, 2026-11-13). A CTRL under is only placeable on PrizePicks, whose CTRL
   lines usually drop later in fight week than Pick6's. `statUnderBookOffered`
@@ -155,7 +158,7 @@ platform-specific reality, not theory.
   against `PICKEM_PAYOUTS` in `src/config/index.ts` (UD 2/3/4-pick 3.5x / 6.5x / 12x, PP Power 3x,
   PP Flex 2-pick 2x / 0.5x since v87, cut by the same-fight tax) — UD + PP Power/Flex only;
   Betr/Pick6 are absent on purpose until their multipliers are confirmed
-  in-app (adding a table entry under the key `pick6` / `betr` lights them up,
+  in-app (Pick6 has its table since v88; a `betr` entry would light Betr up,
   in Parlay Lab and in single-leg EV). Contradictory slips show ⛔
   instead of an EV number.
 - Weight-miss adjustments mutate sub-leans before effective-lean computation.
