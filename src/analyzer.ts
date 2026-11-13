@@ -49986,7 +49986,7 @@ function rtFormHtml(r: RtRule): string {
     <div class="rt-console">
       <div class="rt-block"><span class="rt-cap">BET</span>${seg('stat', RT_SEG_STATS, r.stat, 'rt-seg-stat')}${seg('side', [['over', '▲ OVER'], ['under', '▼ UNDER']], r.side, 'rt-seg-side')}</div>
       <div class="rt-block rt-block-conds"><span class="rt-cap">WHEN</span><div class="rt-slots">${[0, 1, 2].map(cond).join('')}</div></div>
-      <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>CONF ≥</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
+      <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>MIN CONF</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
       <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>▶ RUN TEST</button><button type="button" class="rt-copy" data-rt-save${_rtLast ? '' : ' disabled'}>★ SAVE</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>
     </div>`;
 }
@@ -50148,7 +50148,7 @@ function rtSlotHtml(i: number, c: RtCond | undefined, fieldNow?: string): string
   const groups = RT_GROUPS.map(([g, label]) => `<optgroup label="${label}">${RT_FIELDS.filter(([v]) => rtFieldGroup(v) === g).map(([v, l]) => opt(v, l)).join('')}</optgroup>`).join('');
   const yn = RT_BOOL.has(field);
   const op = c?.op || '>=';
-  const segHtml = `<div class="rt-seg rt-seg-op${yn ? ' rt-seg-yn' : ''}" data-rt-seg="op${i}" role="radiogroup">${(yn ? [['>=', 'YES'], ['<=', 'NO']] : [['>=', '≥'], ['<=', '≤']]).map(([v, l]) => `<button type="button" class="rt-opt${v === op ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === op}">${l}</button>`).join('')}</div>`;
+  const segHtml = `<div class="rt-seg rt-seg-op${yn ? ' rt-seg-yn' : ''}" data-rt-seg="op${i}" role="radiogroup">${(yn ? [['>=', 'YES', ''], ['<=', 'NO', '']] : [['>=', 'OVER', 'This number or over'], ['<=', 'UNDER', 'This number or under']]).map(([v, l, tip]) => `<button type="button" class="rt-opt${v === op ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === op}"${tip ? ` title="${tip}"` : ''}>${l}</button>`).join('')}</div>`;
   const val = yn ? '' : `<input data-rt="value" type="number" inputmode="decimal" step="0.5" value="${c && c.field === field ? c.value : ''}" placeholder="value" aria-label="Value ${i + 1}">`;
   return `<div class="rt-slot${field ? ' set' : ''}${yn ? ' is-yn' : ''}" data-rt-cond="${i}"><span class="rt-idx">${String(i + 1).padStart(2, '0')}</span><select data-rt="field" aria-label="Condition ${i + 1}">${opt('', '+ add a condition')}${groups}</select>${segHtml}${val}<span class="rt-slot-n" data-rt-slot-n></span></div>`;
 }
@@ -50194,9 +50194,9 @@ function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = []): string {
   const fields = new Map(RT_FIELDS);
   const sideTok = `<span class="rt-tok side ${r.side}">${r.side === 'over' ? '▲' : '▼'} ${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}</span>`;
   const tokens = [
-    ...r.conds.map(c => RT_BOOL.has(c.field) ? `<span class="rt-tok"><b>${tpEsc(condText(c))}</b></span>` : `<span class="rt-tok">${tpEsc(fields.get(c.field) || c.field)} <b>${c.op === '>=' ? '≥' : '≤'} ${c.value}</b></span>`),
+    ...r.conds.map(c => RT_BOOL.has(c.field) ? `<span class="rt-tok"><b>${tpEsc(condText(c))}</b></span>` : `<span class="rt-tok">${tpEsc(fields.get(c.field) || c.field)} <b>${c.value} or ${c.op === '>=' ? 'over' : 'under'}</b></span>`),
     ...(r.model !== 'any' ? [`<span class="rt-tok model">model ${r.model === 'same' ? 'with it' : r.model === 'against' ? 'against it' : 'no lean'}</span>`] : []),
-    ...(r.minConf != null ? [`<span class="rt-tok model">conf ≥ ${r.minConf}</span>`] : []),
+    ...(r.minConf != null ? [`<span class="rt-tok model">conf ${r.minConf} or over</span>`] : []),
   ];
   const sv = RT_SIDE[x.side];
   const gapTxt = n && bn ? `${x.gap > 0 ? '+' : x.gap < 0 ? '−' : '±'}${Math.abs(x.gap).toFixed(1)}` : '—';
@@ -50215,7 +50215,7 @@ function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = []): string {
     if (k === 'side') return `${r.side === 'over' ? '▲' : '▼'} every ${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side}`;
     if (k.startsWith('cond')) { const c = r.conds[Number(k.slice(4))]; return c ? condText(c) : k; }
     if (k === 'model') return `model ${r.model === 'same' ? 'with it' : r.model === 'against' ? 'against it' : 'no lean'}`;
-    return `conf ≥ ${r.minConf}`;
+    return `conf ${r.minConf} or over`;
   };
   const sideN = steps[0] ? steps[0].hit + steps[0].miss : 0, sideP = sideN ? steps[0].hit / sideN : 0;
   const funnel = steps.length > 1 ? `<div class="rt-funnel"><div class="rt-cap">HOW IT NARROWS <i>plays left after each step, and how often they hit</i></div>${steps.map((st, i) => {

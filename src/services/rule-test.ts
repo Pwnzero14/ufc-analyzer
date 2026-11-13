@@ -218,13 +218,14 @@ export function rtFieldGroup(field: string): 'lines' | 'him' | 'opp' | 'matchup'
 export function condText(c: RtCond): string {
   const b = FACT_BOOL.has(c.field) ? FACT_FIELDS.find(x => x.field === c.field) : undefined;
   if (b) return c.op === '>=' ? b.yes! : b.no!;
-  return `${RT_FIELDS.find(([k]) => k === c.field)?.[1] || c.field} ${c.op === '>=' ? '≥' : '≤'} ${c.value}`;
+  // 780: words, not symbols: "this prop's line 33.5 or under" (the number itself counts).
+  return `${RT_FIELDS.find(([k]) => k === c.field)?.[1] || c.field} ${c.value} or ${c.op === '>=' ? 'over' : 'under'}`;
 }
 export function ruleText(r: RtRule): string {
   const parts = r.conds.map(condText);
   if (r.model === 'same') parts.push('the model leans the same way');
   if (r.model === 'against') parts.push('the model leans the other way');
   if (r.model === 'none') parts.push('the model has no lean');
-  if (r.minConf != null) parts.push(`model confidence ≥ ${r.minConf}`);
+  if (r.minConf != null) parts.push(`model confidence ${r.minConf} or over`);
   return `${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}${parts.length ? ` when ${parts.join(' and ')}` : ''}`;
 }
