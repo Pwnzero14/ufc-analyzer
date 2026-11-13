@@ -58043,6 +58043,21 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
 .rt-card-note b { color: var(--rt-mint-hi); font-weight: 600; }
 @media (max-width: 600px) { .rt-fight { grid-template-columns: minmax(0, 1fr); } .rt-vs { justify-self: center; } .rt-card-n { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .rt-prop, .rt-ftab { transition: none; } .rt-prop:hover { transform: none; } }
+
+/* PASS 781 · the fight's numbers under a condition, and what-if conditions */
+.rt-slot { flex-wrap: wrap; }
+.rt-sugg { order: 9; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 2px 26px; } /* last in the slot, on the phone's reordered slot too */
+.rt-sugg-who { font: 600 9px 'JetBrains Mono', monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--rt-slate); margin-right: 2px; }
+.rt-sug { display: inline-flex; align-items: baseline; gap: 6px; min-height: 30px; font: 700 11.5px 'JetBrains Mono', monospace; color: var(--text); background: rgba(6,9,18,.85); border: 1px solid var(--rt-hair2); border-radius: 7px; padding: 5px 9px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.rt-sug i { font-style: normal; font-weight: 600; font-size: 9px; letter-spacing: .08em; color: var(--text3); }
+.rt-sug:hover { border-color: rgba(44,212,208,.55); }
+.rt-sug.on { border-color: var(--rt-mint); background: rgba(44,212,208,.12); box-shadow: 0 0 12px rgba(44,212,208,.28); }
+.rt-sug.on i { color: var(--rt-mint-hi); }
+.rt-sug:focus-visible { outline: 2px solid var(--rt-mint-hi); outline-offset: 2px; }
+.rt-slot.is-in { border-color: rgba(248,198,74,.35); background: rgba(248,198,74,.04); }
+.rt-slot.is-in .rt-idx { color: var(--rt-gold); text-shadow: 0 0 8px rgba(248,198,74,.4); }
+.rt-tok.whatif { color: #1a1204; background: linear-gradient(180deg, #ffe08a, var(--rt-gold)); border-color: transparent; font-weight: 700; letter-spacing: .1em; }
+@media (max-width: 600px) { .rt-sugg { padding-left: 0; } }
 </style>
 </head>
 <body>
