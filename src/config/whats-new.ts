@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '779', date: '2026-11-13', title: 'Model v86: Best Picks follows the FP over check, and Pick6 control unders count as unplaceable',
+    text: 'Two fixes from today\u2019s audit of UFC 334. First, the v85 check (an FP over the learned model rates 65% or more under is called under) changed the fighter cards but never reached AI Best Picks, because Best Picks works out each book\u2019s FP lean on its own. So Bilal Hasan\u2019s card read FP UNDER 108.5 (the learned model gave the under 79%) while Best Picks still listed his over. Best Picks now runs the same check on every book\u2019s FP line and no longer lists an over it vetoes. The fighter card still shows the under. Second, Pick6 posts control time as over only, so a control under on Pick6 now counts as unplaceable everywhere the analyzer asks which books take an under (Challengers, the book breakdown). Best Picks already listed control overs only, and PrizePicks control unders still count.',
+    where: 'AI Best Picks · Archive \u203a Challengers',
+  },
+  {
     id: '778', date: '2026-11-13', title: 'New Challenger: matchup control below the line \u2192 CTRL under',
     text: 'A new Challenger in the Archive tracks one idea from today\u2019s tests. It takes a fighter\u2019s control pace, scales it by how much control his opponent has given up, and stretches it over the posted fight-time line. When that comes out 0.3 minutes or more below his PrizePicks CTRL line, it calls the under. It only calls on PrizePicks, because Pick6 control lines are over only. On 155 Pick6 CTRL lines from April to October these unders hit 40 of 52 (77%), against 61% for any CTRL under, and where this read and the fighter\u2019s own pace disagreed it was right 31 times to 15, in both halves. It would have changed only 3 of the live model\u2019s CTRL picks on the last 7 cards, too few to call, so it is TRACK ONLY: it records its calls from this card on and changes no pick. Its record builds in Archive \u203a Challengers.',
     where: 'Archive \u203a Challengers',

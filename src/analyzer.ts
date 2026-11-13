@@ -12116,6 +12116,21 @@ function applyTrustVetoToFighter(fighter: AnalyzerFighter): void {
 }
 
 
+/** MODEL v86: the v85 check on one book's FP lean, for Best Picks. Best Picks re-runs
+ *  calcLean per book (PrizePicks scores FP on its own scale), so the check
+ *  applyTrustVetoToFighter makes on the board's FP lean never reached its FP rows: on
+ *  11-13 Bilal Hasan's card read FP UNDER 108.5 (the learned model gave the under 79%)
+ *  while Best Picks listed the over. Here a vetoed over is dropped as a candidate (the
+ *  book's own line and book, same 65% bar) and no FP under is added in its place: an FP
+ *  candidate holds its fight in a column, and adding one moved other fights' picks
+ *  (Thompson's new FP under at 62 pushed Radtke's SS under, the unders' #2, off the
+ *  board). The card keeps the full v85 lean; Best Picks just never lists that over. */
+function trustVetoFpLean(f: AnalyzerFighter, book: SourcePlatformKey, line: number, lean: LeanResult | null): LeanResult | null {
+  if (!lean || lean.lean !== 'over' || _rulesOff.has('v85')) return lean;
+  const under = leanTrustPct(f, 'fp', 'under', line, book);
+  return under != null && under >= TRUST_VETO_AT ? null : lean;
+}
+
 function applyWeightMissToFighter(fighter: AnalyzerFighter): void {
   const sig = _weightMissSignals.get(fighter.name.toLowerCase());
   const sigKey = sig ? `${sig.severity}:${sig.lbsOver ?? '?'}` : '';
@@ -15164,7 +15179,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     if (book == null) return null;
     if (!f.db?.loaded) return null;
     const opp = f.opponent ? allFighters.find(x => x.name === f.opponent) : null;
-    return calcLean(
+    return trustVetoFpLean(f, platform, book, calcLean(
       f.name, f.db,
       f.line_p6 ?? null, f.line_ud ?? null, f.line_pp ?? null, f.line_betr ?? null,
       f.moneyline ?? null,
@@ -15172,7 +15187,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       opp?.line_p6 ?? null, opp?.line_ud ?? null, opp?.line_pp ?? null, opp?.line_betr ?? null,
       opp?.moneyline ?? null,
       platform,
-    );
+    ));
   };
 
   // Chalk filter: reject sides priced > 0.667 implied probability (= worse than
@@ -35011,7 +35026,11 @@ function statUnderBookOffered(f: AnalyzerFighter, source: string, book: string):
   if (source === 'kd') return (f.kd_under_available ?? null) === true;      // PP demon/goblin = More-only
   if (source === 'ko')  return (f.ko_under_available ?? null) === true;     // Pick6 Knockouts = More-only
   if (source === 'sub') return (f.sub_under_available ?? null) === true;    // Pick6 Submissions = More-only
-  return true; // ft / ctrl / ss_r1: no per-book under gating modeled (matches Best Picks)
+  // MODEL v86: Pick6 posts control time More only; PrizePicks takes both sides (Abdi, 11-13).
+  // Best Picks already lists CTRL overs only; this is for every other reader (Challengers,
+  // the placement breakdown).
+  if (source === 'ctrl') return book !== 'pick6';
+  return true; // ft / ss_r1: no per-book under gating modeled (matches Best Picks)
 }
 
 // GLOW-UP 195 L3 — per-book placement breakdown for a lean's direction: which books
