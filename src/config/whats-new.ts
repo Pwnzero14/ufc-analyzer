@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '778', date: '2026-11-13', title: 'New Challenger: matchup control below the line \u2192 CTRL under',
+    text: 'A new Challenger in the Archive tracks one idea from today\u2019s tests. It takes a fighter\u2019s control pace, scales it by how much control his opponent has given up, and stretches it over the posted fight-time line. When that comes out 0.3 minutes or more below his PrizePicks CTRL line, it calls the under. It only calls on PrizePicks, because Pick6 control lines are over only. On 155 Pick6 CTRL lines from April to October these unders hit 40 of 52 (77%), against 61% for any CTRL under, and where this read and the fighter\u2019s own pace disagreed it was right 31 times to 15, in both halves. It would have changed only 3 of the live model\u2019s CTRL picks on the last 7 cards, too few to call, so it is TRACK ONLY: it records its calls from this card on and changes no pick. Its record builds in Archive \u203a Challengers.',
+    where: 'Archive \u203a Challengers',
+  },
+  {
     id: '777', date: '2026-11-13', title: 'Fresh data for Claude: the laptop now copies your latest snapshot to a private GitHub repo',
     text: 'Claude\u2019s cloud sessions can\u2019t reach the phone site, and the laptop link drops, so audits and tests kept running on backups a week old. Now the laptop\u2019s auto-update copies the newest phone-site snapshot (the same file as More \u203a Backup) into a private GitHub repo, Pwnzero14/ufc-snapshots, every 3 hours and right after each update. Any Claude session can then read it and work from data that is hours old, not days. The repo keeps one copy only, each new one replaces the last. Before anything goes up it is checked: if the phone-site address or sync key appears anywhere in it, or a saved setting looks like a password or key, nothing is sent. It never goes to the public analyzer repo or the brain. One step from you: on GitHub, create a new repository named ufc-snapshots, set it to Private, and leave it empty. Until it exists the laptop logs that once and carries on with updates as normal. npm run auto-update:status shows when the last copy went up.',
     where: 'Laptop auto-update (behind the scenes) · npm run auto-update:status',
