@@ -293,6 +293,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     void dkSgpProbe('asked', !!request.force).then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, note: String(e) }));
     return true;
   }
+  // 800 — the SGP Finder's DraftKings legs and prices.
+  if (request.type === 'DK_SGP_CATALOG') {
+    void dkSgpCatalog(!!request.force).then((c) => sendResponse({ ok: !!c, catalog: c })).catch((e) => sendResponse({ ok: false, note: String(e) }));
+    return true;
+  }
+  if (request.type === 'DK_SGP_PRICE') {
+    const sets = (Array.isArray(request.sets) ? request.sets : []).filter((x: unknown) => Array.isArray(x)).slice(0, 200) as string[][];
+    if (request.wanted) void chrome.storage.local.set({ [DK_SGP_WANTED_KEY]: { at: Date.now(), sets: sets.slice(0, DK_SGP_MAX_SETS) } });
+    void dkSgpPriceSets(sets, String(request.why || 'finder'), !!request.force).then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, note: String(e) }));
+    return true;
+  }
   // 639 — write the last card's recap now (the Breakdowns window's ↻ link).
   if (request.type === 'RECAP_RUN') {
     void recapPass(true);
@@ -6307,9 +6318,9 @@ async function runSettle(): Promise<{ busy?: true; settled: number }> {
 
 // Fire when the scheduled post-event or live alarm triggers
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === DK_SGP_PROBE_SOON_ALARM) { void dkSgpProbe('after update'); return; }
+  if (alarm.name === DK_SGP_PROBE_SOON_ALARM) { void dkSgpHourly().catch(() => {}); return; } // 800: the pricer, not the probe
   if (alarm.name === CARD_WEEK_AUTO_ALARM) {
-    void dkSgpProbe('hourly'); // 799: self-throttled
+    void dkSgpHourly().catch(() => {}); // 800
     cardWeekAutoCheck('auto').catch(e => console.warn('[Card week] autopilot check failed:', e));
     void recheckRecentCard('hourly'); // 667c
     roundSpreadScorecards().catch(e => console.warn('[Scorecards] check failed:', e));
@@ -7838,40 +7849,9 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
       const bDec = bSel.find((x) => /method of victory/.test(mN(x)) && /decision/i.test(String(x.label || '')));
       const bLegs = [bMl?.id, bRd?.id, bSs?.id].filter((x): x is string => !!x);
       page.bgLegs = [bMl, bRd, bSs, bDec].filter(Boolean).map((x) => ({ ...x, market: bName.get(x!.m) }));
-      const bg: unknown[] = [];
-      // 799i: Kentucky's bet slip answers the extension with Akamai's 403, so try Ohio's
-      // (it answers) after fetching its anonymous token the way the bet slip does.
-      // Only the status and length are kept: the token itself is never stored.
-      const OH = 'https://gaming-us-oh.draftkings.com/';
-      const jwt: Record<string, unknown> = {};
-      for (const h of [OH, bgHost]) {
-        try {
-          const r = await fetch(`${h}api/wager/v1/generateAnonymousEnterpriseJWT`, { credentials: 'include', signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json', 'Content-Type': 'application/json' } });
-          const t = await r.text();
-          jwt[h] = { status: r.status, length: t.length, looksLikeHtml: /^\s*</.test(t) };
-        } catch (e) { jwt[h] = { error: String((e as Error)?.message || e) }; }
-      }
-      page.jwt = jwt;
-      // From the page too (Ohio's slip answered the page's single-leg calls).
-      const pageOh: unknown[] = [];
-      if (bLegs.length >= 2) {
-        pageOh.push(await run(dkProbeCalc, [OH, ver, bLegs.slice(0, 2), true, 'prepack']));
-        pageOh.push(await run(dkProbeCalc, [OH, ver, bLegs.slice(0, 2), true, 'plain']));
-        if (bLegs.length >= 3) pageOh.push(await run(dkProbeCalc, [OH, ver, bLegs, true, 'prepack']));
-        if (bMl && bDec) pageOh.push(await run(dkProbeCalc, [OH, ver, [bMl.id, bDec.id], true, 'prepack']));
-      }
-      page.pageOhCalcs = pageOh;
-      page.steps.push(`Ohio from the page: ${pageOh.map((c) => (c as { status?: number; error?: string } | null)?.status ?? (c as { error?: string } | null)?.error ?? '?').join(', ') || 'no SGP legs'}`);
-      if (bLegs.length >= 2) {
-        bg.push(await dkCalcBg(OH, ver, bLegs.slice(0, 2), true));
-        bg.push(await dkCalcBg(OH, ver, bLegs.slice(0, 2), true, 'plain'));
-        if (bLegs.length >= 3) bg.push(await dkCalcBg(OH, ver, bLegs, true));
-        if (bMl && bDec) bg.push(await dkCalcBg(OH, ver, [bMl.id, bDec.id], true));
-      }
-      bg.push(await dkCalcBg(bgHost, ver, [ml], false));
-      if (bLegs.length >= 2) bg.push(await dkCalcBg(bgHost, ver, bLegs.slice(0, 2), true));
-      page.bgCalcs = bg;
-      page.steps.push(`from the extension: SGP feed ${bgFeed.status ?? bgFeed.error}; calculateBets ${bg.map((c) => (c as { status?: number; error?: string }).status ?? (c as { error?: string }).error).join(', ')}`);
+      // 800: no price calls from the extension (DK's edge answers 403 and then
+      // refuses the page's calls too); the SGP pricer asks from a DraftKings tab.
+      page.steps.push(`from the extension: SGP feed ${bgFeed.status ?? bgFeed.error}`);
       page.calcs = calcs;
       page.steps.push(`calculateBets: ${calcs.map((c) => (c as { status?: number; error?: string } | null)?.status ?? (c as { error?: string } | null)?.error ?? '?').join(', ')}`);
     } catch (e) { page.steps.push(`calc test failed: ${String((e as Error)?.message || e)}`); }
@@ -7925,7 +7905,8 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     }
     out.bundleApis = found;
     const caps = (page?.caps || []) as Array<{ m: string; status?: number; resp?: string }>;
-    const calcOk = ((out.page as { calcs?: Array<{ status?: number; sgp?: boolean; text?: string }> } | undefined)?.calcs || []).some((c) => c?.status === 200 && c?.sgp && /"bets":\[\{/.test(c?.text || ''));
+    const sgpBet = (t?: string): boolean => /"bets":\[\{/.test(t || '') && /"type":"(?!Single")[^"]+"/.test(t || '');
+    const calcOk = ((out.page as { calcs?: Array<{ status?: number; sgp?: boolean; text?: string }> } | undefined)?.calcs || []).some((c) => c?.status === 200 && c?.sgp && sgpBet(c?.text));
     out.ok = calcOk || caps.some((c) => c.m !== 'GET' && c.status === 200 && !!c.resp);
     out.steps.push(`captured ${caps.length} requests, ${caps.filter((c) => c.m !== 'GET').length} non-GET; ${found.length} API paths in DK's code`);
   } catch (e) {
@@ -7937,12 +7918,210 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     dkSgpProbeRunning = false;
   }
   { const pg = out.page as { calcs?: Array<{ status?: number; sgp?: boolean; text?: string }>; bgCalcs?: Array<{ status?: number; sgp?: boolean; text?: string }>; pageOhCalcs?: Array<{ status?: number; sgp?: boolean; text?: string }> } | undefined;
-    if ([...(pg?.calcs || []), ...(pg?.bgCalcs || []), ...(pg?.pageOhCalcs || [])].some((c) => c?.status === 200 && c?.sgp && /"bets":\[\{/.test(c?.text || ''))) { out.ok = true; out.err = undefined; } }
+    if ([...(pg?.calcs || []), ...(pg?.bgCalcs || []), ...(pg?.pageOhCalcs || [])].some((c) => c?.status === 200 && c?.sgp && /"bets":\[\{/.test(c?.text || '') && /"type":"(?!Single")[^"]+"/.test(c?.text || ''))) { out.ok = true; out.err = undefined; } }
   out.fails = out.ok ? 0 : (fresh ? 0 : prev?.fails || 0) + 1;
   await chrome.storage.local.set({ [DK_SGP_PROBE_KEY]: out });
-  await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-probe.json`, JSON.stringify(out, null, 1), 'application/json').catch(() => {});
+  await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-probe.json`, dkNoTokens(JSON.stringify(out, null, 1)), 'application/json').catch(() => {});
   notifyAnalyzerTabs({ type: 'DK_SGP_PROBE' });
   return { ok: !!out.ok, note: out.ok ? 'learned' : String(out.err || 'no pricing request seen') };
+}
+
+// ── PASS 800 · DK SGP PRICES ────────────────────────────────────────────────
+// DraftKings' own same-game-parlay prices for the SGP Finder. The catalog is each
+// card fight's SGP legs from DK's SGP builder feed (Ohio's site, so the leg ids
+// match his state's bet slip). Prices come from the bet slip's price check
+// (api/wager/v1/calculateBets), asked from a DraftKings tab the way the bet slip
+// asks, a few seconds apart. Both go in storage,
+// so the phone shows them too. Pricing only: placeBets is never called, and no
+// cookies, headers, tokens or login data are kept.
+const DK_SGP_CATALOG_KEY = 'dk_sgp_catalog_v1';
+const DK_SGP_PRICES_KEY = 'dk_sgp_prices_v1';
+const DK_SGP_WANTED_KEY = 'dk_sgp_wanted_v1';
+const DK_SGP_CAT_FRESH_MS = 30 * 60 * 1000;
+const DK_SGP_PRICE_FRESH_MS = 20 * 60 * 1000;
+const DK_SGP_PRICE_KEEP_MS = 36 * 60 * 60 * 1000;
+const DK_SGP_MAX_SETS = 60;
+const DK_SGP_SITE = 'US-KY-SB'; // his state's site; the leg ids match Ohio's too (11-14)
+type DkCatFight = { eid: string; names: string[]; start?: string | null; ml: Record<string, string>; method: Record<string, string>; mins: Record<string, string>; ss: Record<string, Record<string, string>>; most: Record<string, string>; dist: Record<string, string>; odds: Record<string, string> };
+type DkSgpPx = { am: number | null; dec: number | null; at: number; state?: string; err?: string; via?: string };
+let dkSgpPricing = false;
+let dkSgpCatBuilding: Promise<unknown> | null = null;
+
+/** One fight's SGP legs from DK's SGP builder feed ({data: {events, markets}},
+ *  each market holding its own selections). */
+function dkSgpCatalogFromFeed(eid: string, names: string[], d0: any): DkCatFight {
+  const d: any = d0?.data && typeof d0.data === 'object' ? d0.data : d0;
+  const cat: DkCatFight = { eid, names, start: d?.events?.[0]?.startEventDate ?? null, ml: {}, method: {}, mins: {}, ss: {}, most: {}, dist: {}, odds: {} };
+  for (const m of (Array.isArray(d?.markets) ? d.markets : [])) {
+    const mn = String(m?.name || '').trim();
+    const ml = mn.toLowerCase();
+    for (const x of (Array.isArray(m?.selections) ? m.selections : [])) {
+      const id = String(x?.id || '');
+      if (!id || x?.isDisabled) continue;
+      const nm = String(x?.name ?? x?.label ?? '').trim();
+      const who = String(x?.participants?.[0]?.name || '').trim();
+      const odds = x?.displayOdds?.american;
+      if (odds != null) cat.odds[id] = String(odds).replace(/\u2212/g, '-');
+      if (/^moneyline/.test(ml)) { if (!/^(draw|tie)$/i.test(nm)) cat.ml[who || nm] = id; }
+      else if (ml === 'exact method of victory') {
+        const k = /decision/i.test(nm) ? 'DEC' : /submission/i.test(nm) ? 'SUB' : /ko|tko/i.test(nm) ? 'KO/TKO' : '';
+        if (k) cat.method[k] = id;
+      } else if (ml === 'total minutes') {
+        const pts = Number(x?.points);
+        if (Number.isFinite(pts) && /^(over|under)/i.test(nm)) cat.mins[`${/^over/i.test(nm) ? 'o' : 'u'}${pts}`] = id;
+      } else if (/ total significant strikes$/.test(ml) && !/round/.test(ml)) {
+        const rung = /^(\d+)\+$/.exec(nm)?.[1];
+        const fighter = who || mn.replace(/ total significant strikes$/i, '').trim();
+        if (rung && fighter) (cat.ss[fighter] ??= {})[rung] = id;
+      } else if (ml === 'most significant strikes') { if (!/^(tie|draw)$/i.test(nm)) cat.most[who || nm] = id; }
+      else if (/go the distance/.test(ml)) { if (/^yes$/i.test(nm)) cat.dist.yes = id; else if (/^no$/i.test(nm)) cat.dist.no = id; }
+    }
+  }
+  return cat;
+}
+
+/** Each card fight's DK SGP legs, at most every 30 minutes. */
+async function dkSgpCatalog(force = false): Promise<{ v: number; at: number; site: string; fights: DkCatFight[]; err?: string } | null> {
+  const prev = (await chrome.storage.local.get([DK_SGP_CATALOG_KEY]))[DK_SGP_CATALOG_KEY] as { v: number; at: number; site: string; fights: DkCatFight[] } | undefined;
+  if (!force && prev?.at && Date.now() - prev.at < DK_SGP_CAT_FRESH_MS && prev.fights?.length) return prev;
+  if (dkSgpCatBuilding) { await dkSgpCatBuilding.catch(() => {}); return ((await chrome.storage.local.get([DK_SGP_CATALOG_KEY]))[DK_SGP_CATALOG_KEY] as typeof prev) ?? null; }
+  const job = (async () => {
+    const res = await fetch('https://sportsbook-nash.draftkings.com/api/sportscontent/dkusoh/v1/leagues/9034', { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
+    if (!res.ok) throw new Error(`league feed HTTP ${res.status}`);
+    const data: any = await res.json();
+    const markets: any[] = Array.isArray(data?.markets) ? data.markets : [];
+    const selections: any[] = Array.isArray(data?.selections) ? data.selections : [];
+    const mlIds = new Set(markets.filter((m: any) => /^moneyline$/i.test(String(m?.name || '').trim())).map((m: any) => m?.id));
+    const evOf = new Map(markets.map((m: any) => [m?.id, String(m?.eventId || '')]));
+    const byEvent = new Map<string, string[]>();
+    for (const sel of selections) {
+      if (!mlIds.has(sel?.marketId)) continue;
+      const eid = evOf.get(sel?.marketId) || String(sel?.eventId || '');
+      const nm = String(sel?.participants?.[0]?.name || sel?.label || '').trim();
+      if (eid && nm) byEvent.set(eid, [...(byEvent.get(eid) || []), nm]);
+    }
+    const onCard = new Set<string>();
+    try {
+      const card = await fetchUpcomingUFCCard(false);
+      for (const f of card?.fighters || []) for (const n of [f.f1, f.f2]) { const k = normalizeOddsName(n); if (k) onCard.add(k.toLowerCase()); }
+    } catch { /* every UFC fight DK lists */ }
+    const want = [...byEvent].filter(([, ns]) => ns.length >= 2 && (!onCard.size || ns.some((n) => onCard.has(String(normalizeOddsName(n) || '').toLowerCase())))).slice(0, 16);
+    const fights: DkCatFight[] = [];
+    for (const [eid, ns] of want) {
+      try {
+        const r = await fetch(`https://sportsbook-nash.draftkings.com/sites/${DK_SGP_SITE}/api/sportscontent/parlays/v1/sgp/events/${eid}`, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
+        if (!r.ok) continue;
+        const cat = dkSgpCatalogFromFeed(eid, ns.slice(0, 2), await r.json());
+        if (Object.keys(cat.ml).length || Object.keys(cat.ss).length) fights.push(cat);
+      } catch { /* next fight */ }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    const out = { v: 1, at: Date.now(), site: DK_SGP_SITE, fights };
+    await chrome.storage.local.set({ [DK_SGP_CATALOG_KEY]: out });
+    return out;
+  })();
+  dkSgpCatBuilding = job;
+  try { return await job; } catch (e) { return prev ? { ...prev, err: String((e as Error)?.message || e) } : null; } finally { dkSgpCatBuilding = null; }
+}
+
+/** The bet slip's answer for one SGP: DK's price, or why it gave none. */
+function dkSgpParse(text: string): Omit<DkSgpPx, 'at'> {
+  let j: any = null;
+  try { j = JSON.parse(text); } catch { return { am: null, dec: null, err: 'unreadable answer' }; }
+  const bets: any[] = Array.isArray(j?.bets) ? j.bets : [];
+  const b = bets.find((x) => x?.trueOdds != null && !/^single$/i.test(String(x?.type || ''))) || bets.find((x) => x?.trueOdds != null);
+  if (b) {
+    const dec = Number(b.trueOdds);
+    const shown = Number(String(b.displayOdds ?? '').replace(/\u2212/g, '-').replace(/[^\d+-]/g, ''));
+    const am = Number.isFinite(shown) && Math.abs(shown) >= 100 ? shown
+      : dec > 1 ? (dec >= 2 ? Math.round((dec - 1) * 100) : -Math.round(100 / (dec - 1))) : null;
+    return { am, dec: dec > 1 ? dec : null };
+  }
+  const st = [...(Array.isArray(j?.selectionsForYourBet) ? j.selectionsForYourBet : []), ...(Array.isArray(j?.selections) ? j.selections : [])].map((s: any) => s?.ignoredSelectionState).find(Boolean);
+  return { am: null, dec: null, state: st ? String(st) : 'no price' };
+}
+
+/** The state's bet slip host and DK's web version, read from a DraftKings page. */
+function dkPageSlip(): { host: string | null; ver: string | null } {
+  const host = performance.getEntriesByType('resource').map((e) => /^https:\/\/gaming-us-[a-z]{2}\.draftkings\.com\//i.exec(e.name)?.[0]).find(Boolean) || null;
+  const W = window as unknown as { sbwebversion?: string };
+  return { host, ver: W.sbwebversion ?? null };
+}
+/** Drops DK's per-bet tokens from an answer before anything is kept. */
+const dkNoTokens = (t: string): string => t.replace(/"token":"[^"]*"/g, '"token":"(dropped)"');
+
+/** Prices each set of legs (2+ ids each) that hasn't been priced in 20 minutes.
+ *  11-14 probe: DK's edge (Akamai) refuses the extension's own calls (403) and,
+ *  after a quick burst, the page's too, so every call goes from a DraftKings tab
+ *  to the state's bet slip, one every 2.5 s, stopping at the first refusal. */
+async function dkSgpPriceSets(sets: string[][], why: string, force = false): Promise<{ ok: boolean; priced: number; note?: string }> {
+  if (dkSgpPricing) return { ok: false, priced: 0, note: 'already pricing' };
+  dkSgpPricing = true;
+  let tabId: number | undefined;
+  try {
+    const st = await chrome.storage.local.get([DK_SGP_PRICES_KEY]);
+    const prev = st[DK_SGP_PRICES_KEY] as { byIds?: Record<string, DkSgpPx>; ver?: string; host?: string; pausedUntil?: number } | undefined;
+    const now = Date.now();
+    if (!force && (prev?.pausedUntil || 0) > now) return { ok: false, priced: 0, note: 'DK paused answers' };
+    const byIds: Record<string, DkSgpPx> = {};
+    for (const [k, v] of Object.entries(prev?.byIds || {})) if (v && now - (v.at || 0) < DK_SGP_PRICE_KEEP_MS) byIds[k] = v;
+    const fresh = force ? 60 * 1000 : DK_SGP_PRICE_FRESH_MS;
+    const seen = new Set<string>();
+    const todo: string[][] = [];
+    for (const s of sets) {
+      const ids = [...new Set((s || []).map(String).filter((x) => /^0[A-Z]{2}/.test(x)))].sort();
+      const k = ids.join(',');
+      if (ids.length < 2 || seen.has(k)) continue;
+      seen.add(k);
+      const e = byIds[k];
+      if (!e || now - e.at > fresh || ((e.err || e.am == null) && now - e.at > 5 * 60 * 1000)) todo.push(ids);
+    }
+    if (!todo.length) return { ok: true, priced: 0, note: 'all fresh' };
+    const cat = (await chrome.storage.local.get([DK_SGP_CATALOG_KEY]))[DK_SGP_CATALOG_KEY] as { fights?: DkCatFight[] } | undefined;
+    const eid = cat?.fights?.[0]?.eid;
+    const t = await chrome.tabs.create({ url: eid ? `https://sportsbook.draftkings.com/event/ufc/${eid}` : 'https://sportsbook.draftkings.com/leagues/mma/ufc', active: false });
+    tabId = t.id;
+    if (tabId == null) throw new Error('couldn\u2019t open a DraftKings tab');
+    await waitForTabLoad(tabId, 30000).catch(() => {});
+    let slip = null as { host: string | null; ver: string | null } | null;
+    for (let k = 0; k < 10 && !slip?.host; k++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const [x] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: dkPageSlip }).catch(() => [null]);
+      slip = ((x as { result?: unknown } | null)?.result ?? null) as typeof slip;
+    }
+    const host = slip?.host || prev?.host || 'https://gaming-us-ky.draftkings.com/';
+    const ver = String(slip?.ver || prev?.ver || '');
+    let priced = 0, paused = 0;
+    const samples: unknown[] = [];
+    for (const ids of todo.slice(0, DK_SGP_MAX_SETS)) {
+      const [x] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: dkProbeCalc, args: [host, ver, ids, true, 'prepack'] }).catch(() => [null]);
+      const r = ((x as { result?: unknown } | null)?.result ?? { error: 'page call failed' }) as { status?: number; text?: string; error?: string };
+      const px = r.status === 200 ? dkSgpParse(r.text || '') : { am: null, dec: null, err: r.error || `HTTP ${r.status ?? '?'}` };
+      byIds[ids.join(',')] = { ...px, at: Date.now(), via: 'page' };
+      if (samples.length < 6) samples.push({ ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 2500) });
+      if (px.am != null) priced++;
+      if (r.status !== 200) { paused = Date.now() + 30 * 60 * 1000; break; }
+      await new Promise((res) => setTimeout(res, 2500));
+    }
+    await chrome.storage.local.set({ [DK_SGP_PRICES_KEY]: { v: 1, at: Date.now(), via: 'page', host, ver, why, pausedUntil: paused || undefined, byIds } });
+    // What DK answered, for Claude's checks (no tokens, cookies or headers).
+    await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-prices.json`, JSON.stringify({ at: Date.now(), why, host, asked: todo.length, priced, paused: !!paused, samples }, null, 1), 'application/json').catch(() => {});
+    notifyAnalyzerTabs({ type: 'DK_SGP_PRICES' });
+    return { ok: priced > 0, priced, note: paused ? 'DK paused answers' : undefined };
+  } catch (e) {
+    return { ok: false, priced: 0, note: String((e as Error)?.message || e) };
+  } finally {
+    if (tabId != null) await chrome.tabs.remove(tabId).catch(() => {});
+    dkSgpPricing = false;
+  }
+}
+
+/** The hourly pass: refresh the catalog and reprice what the Finder last asked for. */
+async function dkSgpHourly(): Promise<void> {
+  const w = (await chrome.storage.local.get([DK_SGP_WANTED_KEY]))[DK_SGP_WANTED_KEY] as { at?: number; sets?: string[][] } | undefined;
+  if (!w?.sets?.length || Date.now() - (w.at || 0) > 2 * 24 * 60 * 60 * 1000) return;
+  await dkSgpCatalog(false);
+  await dkSgpPriceSets(w.sets, 'hourly');
 }
 
 chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void recheckRecentCard('startup').then(() => repairSharedSurnameCards()); void roundSpreadScorecards().catch(() => {}); void syncRoundTotalsArchive(); void syncFightOddsArchive(); });

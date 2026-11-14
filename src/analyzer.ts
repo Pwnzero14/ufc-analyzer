@@ -9637,10 +9637,14 @@ function sgpEvChip(p: number, raw: string): string {
 function sgpIdeaHtml(x: SgpFight, key: string, title: string, L: SgpLegs, p: number): string {
   const pk = `${x.key}|${key}`, raw = _sgpPrices.get(pk) ?? '';
   const fair = americanFair(p);
-  return `<div class="sgp-idea" data-sgp-p="${p.toFixed(5)}">
+  // 800: DraftKings' own price for these legs when the extension has it; one he types wins.
+  const dk = dkAutoFor(x, L);
+  const auto = dk.am != null ? fmtAmerican(dk.am) : '';
+  const shown = raw || auto;
+  return `<div class="sgp-idea" data-sgp-p="${p.toFixed(5)}" data-sgp-auto="${sgpAttr(auto)}">
       <div class="sgp-legs">${sgpLegChips(x, L)}</div>
       <div class="sgp-nums"><span class="sgp-title">${title}</span><span class="sgp-p"><b>${sgpPct(p)}</b> to hit</span><span class="sgp-fair">fair <b>${fmtAmerican(fair)}</b></span>
-        <label class="sgp-price">DK <input type="text" inputmode="numeric" data-sgp-price="${sgpAttr(pk)}" value="${sgpAttr(raw)}" placeholder="+${Math.max(100, fair)}" aria-label="DraftKings price for this parlay"></label>${sgpEvChip(p, raw)}</div>
+        <label class="sgp-price${!raw && auto ? ' auto' : ''}">DK <input type="text" inputmode="numeric" data-sgp-price="${sgpAttr(pk)}" value="${sgpAttr(shown)}" placeholder="+${Math.max(100, fair)}" aria-label="DraftKings price for this parlay"></label>${sgpEvChip(p, shown)}${dkTagHtml(dk, !!raw)}</div>
       <div class="sgp-fit">${sgpFitText(x, L)}</div>
     </div>`;
 }
@@ -9662,7 +9666,10 @@ function sgpCheckResultHtml(x: SgpFight, v: Record<string, string>): string {
   const L = sgpLegsFromForm(v);
   if (!Object.keys(L).length) return '<div class="sgp-check-out none">Pick the legs on your DraftKings slip.</div>';
   const p = sgpChance(x.sims, L);
-  return `<div class="sgp-check-out"><div class="sgp-legs">${sgpLegChips(x, L)}</div><div class="sgp-nums"><span class="sgp-p"><b>${sgpPct(p)}</b> to hit</span><span class="sgp-fair">fair <b>${fmtAmerican(americanFair(p))}</b></span>${sgpEvChip(p, v.price || '')}</div><div class="sgp-fit">${sgpFitText(x, L)}</div></div>`;
+  const dk = dkAutoFor(x, L);
+  if (dk.key && dk.key.includes(',') && !dk.px) dkPriceSoon(dk.key.split(','));
+  const shown = v.price || (dk.am != null ? fmtAmerican(dk.am) : '');
+  return `<div class="sgp-check-out"><div class="sgp-legs">${sgpLegChips(x, L)}</div><div class="sgp-nums"><span class="sgp-p"><b>${sgpPct(p)}</b> to hit</span><span class="sgp-fair">fair <b>${fmtAmerican(americanFair(p))}</b></span>${sgpEvChip(p, shown)}${dkTagHtml(dk, !!v.price)}</div><div class="sgp-fit">${sgpFitText(x, L)}</div></div>`;
 }
 function sgpCheckHtml(x: SgpFight): string {
   const v = _sgpCheck.get(x.key) || {};
@@ -9686,12 +9693,17 @@ function sgpCheckHtml(x: SgpFight): string {
       <div class="sgp-check-res">${sgpCheckResultHtml(x, v)}</div>
     </div>`;
 }
+/** Worked out once per simulation, not on every redraw. */
+function sgpEnsureView(x: SgpFight): NonNullable<SgpFight['view']> {
+  const s = x.sims;
+  x.view ??= { pA: sgpChance(s, { winner: 'A' }), pDist: sgpChance(s, { distance: true }), pU15: sgpChance(s, { roundsUnder: 1.5 }), ideas: sgpIdeas(s) };
+  return x.view;
+}
 function sgpFightBodyHtml(x: SgpFight): string {
   const A = sgpSur(x.a.name);
   const s = x.sims;
-  // Worked out once per simulation, not on every redraw.
-  x.view ??= { pA: sgpChance(s, { winner: 'A' }), pDist: sgpChance(s, { distance: true }), pU15: sgpChance(s, { roundsUnder: 1.5 }), ideas: sgpIdeas(s) };
-  const { pA, pDist, pU15, ideas } = x.view;
+  const { pA, pDist, pU15 } = sgpEnsureView(x);
+  const ideas = dkIdeasOf(x);
   const src = x.fmA.res.rmov ? 'DK round & method prices' : x.fmA.res.mov ? 'DK method prices' : 'records + moneyline';
   return `<div class="sgp-src">${A} wins ${sgpPct(pA)} · goes the distance ${sgpPct(pDist)} · over before 7:30 ${sgpPct(pU15)}. How it ends: ${src}; strikes: each man's line pace, the winner's edge and the finishing burst, scaled to what landed on past cards; ${s.n.toLocaleString()} fights played.</div>
       ${ideas.length ? ideas.map(i => sgpIdeaHtml(x, i.key, i.title, i.legs, i.p)).join('') : '<div class="sgp-none">No shape here whose legs win together often enough (6%+).</div>'}
@@ -9711,6 +9723,8 @@ type DkProbeStatus = { at?: number; ok?: boolean; err?: string; event?: { names?
 let _dkProbe: DkProbeStatus | undefined;
 let _dkProbeAsked = false;
 function dkProbeStatusHtml(): string {
+  const auto = dkAutoStatusHtml();
+  if (auto) return auto;
   const p = _dkProbe;
   if (p === undefined) return '';
   const when = (t?: number): string => (t ? new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '');
@@ -9734,7 +9748,8 @@ function sgpFinderSectionHtml(): string {
   if (!fights.length) return '';
   if (!_sgpOpenInit) { _sgpOpenInit = true; _sgpOpen.add(fights[0]!.key); }
   bindSgpFinder();
-  if (!_dkProbeAsked) { _dkProbeAsked = true; setTimeout(refreshDkProbeStatus, 0); }
+  if (!_dkProbeAsked) { _dkProbeAsked = true; setTimeout(refreshDkProbeStatus, 0); setTimeout(dkSgpLoad, 0); }
+  setTimeout(() => dkSgpEnsure(false), 400);
   return `<div class="synergy-pairs-section sgp-section">
       <div class="synergy-pairs-title">🎯 DK SGP FINDER</div>
       <div class="synergy-pairs-subtitle">DraftKings same-game parlays whose legs win the same way, priced by playing both fighters through the same fights. Open a fight to play it out; type DraftKings' price to see the edge. Each slip shows how many of both fighters' own UFC fights fit it. ${fights.length} fights.</div>
@@ -9756,7 +9771,8 @@ function bindSgpFinder(): void {
       const row = el.closest('.sgp-idea') as HTMLElement | null;
       const p = Number(row?.dataset.sgpP);
       const chip = row?.querySelector('.sgp-ev');
-      if (row && chip && Number.isFinite(p)) chip.outerHTML = sgpEvChip(p, val);
+      if (row && chip && Number.isFinite(p)) chip.outerHTML = sgpEvChip(p, val || row.dataset.sgpAuto || '');
+      el.closest('.sgp-price')?.classList.remove('auto');
       return;
     }
     sgpFormChanged(el);
@@ -9766,6 +9782,8 @@ function bindSgpFinder(): void {
     if (el && el.closest('.sgp-section') && el.hasAttribute('data-sgp-f')) sgpFormChanged(el);
   });
   document.addEventListener('click', (e) => {
+    const rf = (e.target as HTMLElement | null)?.closest('[data-sgp-dk-refresh]') as HTMLButtonElement | null;
+    if (rf) { rf.disabled = true; rf.textContent = 'Asking DraftKings…'; dkSgpEnsure(true); return; }
     const b = (e.target as HTMLElement | null)?.closest('[data-sgp-dk-try]') as HTMLButtonElement | null;
     if (!b) return;
     b.disabled = true; b.textContent = 'Learning…';
@@ -9801,6 +9819,203 @@ function sgpFormChanged(el: HTMLElement): void {
   _sgpCheck.set(key, v);
   const res = box.querySelector('.sgp-check-res');
   if (res) res.innerHTML = sgpCheckResultHtml(x, v);
+}
+// ── PASS 800 · DK SGP PRICES (automatic) ───────────────────────────────────
+// DraftKings' own SGP prices in the Finder. The extension reads each card fight's
+// SGP legs from DK's SGP builder (dk_sgp_catalog_v1) and asks DK's bet slip what
+// each slip pays (dk_sgp_prices_v1); both sync to the phone. Here each slip's legs
+// become DK leg ids: winner -> Moneyline (3 Way), method -> Exact Method of
+// Victory, rounds -> Total Minutes (over 1.5 rounds = over 7.5 minutes), ladders ->
+// "<Fighter> Total Significant Strikes" rungs, most SS -> Most Significant Strikes.
+// A suggested ladder rung DK doesn't post moves to DK's nearest rung at or below
+// it (or its lowest, when every rung is above), and the chance is worked out again
+// for that rung. A price he types always wins. Display only.
+type DkCatFight = { eid: string; names: string[]; start?: string | null; ml: Record<string, string>; method: Record<string, string>; mins: Record<string, string>; ss: Record<string, Record<string, string>>; most: Record<string, string>; dist: Record<string, string>; odds: Record<string, string> };
+type DkSgpPx = { am: number | null; dec: number | null; at: number; state?: string; err?: string; via?: string };
+type DkAuto = { key?: string; am?: number; px?: DkSgpPx; miss?: string; single?: boolean };
+const DK_CAT_KEY = 'dk_sgp_catalog_v1', DK_PX_KEY = 'dk_sgp_prices_v1';
+let _dkCat: { at: number; fights: DkCatFight[] } | null = null;
+let _dkPx: { at?: number; via?: string; byIds: Record<string, DkSgpPx> } = { byIds: {} };
+let _dkEnsureAt = 0, _dkEnsuring = false, _dkAsking = false;
+const dkIsExt = (): boolean => { try { return typeof chrome !== 'undefined' && !!chrome.runtime?.sendMessage && chrome.runtime.id !== 'ufc-phone'; } catch { return false; } };
+const dkFold = (n: string): string => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+const dkSurOf = (n: string): string => dkFold(sgpSur(n));
+function dkCatOf(x: SgpFight): DkCatFight | null {
+  if (!_dkCat?.fights?.length) return null;
+  const A = dkSurOf(x.a.name), B = dkSurOf(x.b.name);
+  return _dkCat.fights.find(f => { const w = dkFold((f.names || []).join(' ')).split(' '); return w.includes(A) && w.includes(B); }) ?? null;
+}
+/** The key in one of DK's per-fighter maps that names this fighter. */
+function dkKeyFor(map: Record<string, string> | Record<string, Record<string, string>>, name: string): string | undefined {
+  const full = dkFold(prettyName(name)), sur = dkSurOf(name), ks = Object.keys(map || {});
+  return ks.find(k => dkFold(k) === full) ?? ks.find(k => dkFold(k).split(' ').includes(sur));
+}
+function dkLadder(cat: DkCatFight, name: string): number[] {
+  const k = dkKeyFor(cat.ss, name);
+  return k ? Object.keys(cat.ss[k] || {}).map(Number).filter(Number.isFinite).sort((p, q) => p - q) : [];
+}
+/** A slip's legs as DK SGP leg ids, or what DK's SGP menu is missing. */
+function dkIdsFor(cat: DkCatFight, x: SgpFight, L: SgpLegs): { ids: string[]; miss?: undefined } | { ids?: undefined; miss: string } {
+  const ids: string[] = [];
+  if (L.winner) {
+    const n = L.winner === 'A' ? x.a.name : x.b.name, k = dkKeyFor(cat.ml, n);
+    if (!k) return { miss: `no ${sgpSur(n)} moneyline` };
+    ids.push(cat.ml[k]!);
+  }
+  if (L.method) { const id = cat.method[L.method]; if (!id) return { miss: 'no method of victory' }; ids.push(id); }
+  if (L.distance === true && L.method !== 'DEC') { const id = cat.dist.yes ?? cat.method.DEC; if (!id) return { miss: 'no distance leg' }; ids.push(id); }
+  if (L.distance === false) { const id = cat.dist.no; if (!id) return { miss: "no doesn't-go-the-distance leg" }; ids.push(id); }
+  if (L.roundsOver != null) { const m = L.roundsOver * 5, id = cat.mins[`o${m}`]; if (!id) return { miss: `no over ${m} minutes` }; ids.push(id); }
+  if (L.roundsUnder != null) { const m = L.roundsUnder * 5, id = cat.mins[`u${m}`]; if (!id) return { miss: `no under ${m} minutes` }; ids.push(id); }
+  for (const [n, rung] of [[x.a.name, L.aMin], [x.b.name, L.bMin]] as Array<[string, number | undefined]>) {
+    if (rung == null) continue;
+    const k = dkKeyFor(cat.ss, n), id = k ? cat.ss[k]?.[String(rung)] : undefined;
+    if (!id) { const lad = dkLadder(cat, n); return { miss: lad.length ? `${sgpSur(n)}'s ladder runs ${lad[0]}+ to ${lad[lad.length - 1]}+` : `no ${sgpSur(n)} strikes ladder` }; }
+    ids.push(id);
+  }
+  if (L.most) { const n = L.most === 'A' ? x.a.name : x.b.name, k = dkKeyFor(cat.most, n); if (!k) return { miss: 'no most strikes leg' }; ids.push(cat.most[k]!); }
+  return { ids: [...new Set(ids)] };
+}
+/** The suggested slips, with each ladder rung on one DK posts. */
+function dkIdeasOf(x: SgpFight): ReturnType<typeof sgpIdeas> {
+  const base = sgpEnsureView(x).ideas;
+  const cat = dkCatOf(x);
+  if (!cat || !_dkCat) return base;
+  const memo = (x as SgpFight & { dkIdeas?: { at: number; v: ReturnType<typeof sgpIdeas> } }).dkIdeas;
+  if (memo && memo.at === _dkCat.at) return memo.v;
+  const v = base.map(i => {
+    const L: SgpLegs = { ...i.legs };
+    let moved = false;
+    for (const [key, n] of [['aMin', x.a.name], ['bMin', x.b.name]] as Array<['aMin' | 'bMin', string]>) {
+      const r = L[key];
+      if (r == null) continue;
+      const lad = dkLadder(cat, n);
+      if (!lad.length || lad.includes(r)) continue;
+      const lo = lad.filter(k => k <= r);
+      L[key] = lo.length ? lo[lo.length - 1]! : lad[0]!;
+      moved = true;
+    }
+    if (!moved) return i;
+    const p = sgpChance(x.sims, L);
+    return { ...i, legs: L, p, fair: americanFair(p) };
+  });
+  (x as SgpFight & { dkIdeas?: { at: number; v: ReturnType<typeof sgpIdeas> } }).dkIdeas = { at: _dkCat.at, v };
+  return v;
+}
+function dkAutoFor(x: SgpFight, L: SgpLegs): DkAuto {
+  const cat = dkCatOf(x);
+  if (!cat || !Object.keys(L).length) return {};
+  const m = dkIdsFor(cat, x, L);
+  if (!m.ids) return { miss: m.miss };
+  if (m.ids.length === 1) { const o = Number(cat.odds[m.ids[0]!]); return { key: m.ids[0], am: Number.isFinite(o) && Math.abs(o) >= 100 ? o : undefined, single: true }; }
+  const key = [...m.ids].sort().join(',');
+  const px = _dkPx.byIds?.[key];
+  return { key, px, am: px?.am ?? undefined };
+}
+const dkWhen = (t?: number): string => (t ? new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+function dkTagHtml(a: DkAuto, typed: boolean): string {
+  if (!_dkCat) return '';
+  if (a.miss) return `<span class="sgp-dkt off">not on DK's SGP menu: ${sgpAttr(a.miss)}</span>`;
+  if (!a.key) return '<span class="sgp-dkt off">not in DK\u2019s SGP builder yet</span>';
+  if (a.am != null) return `<span class="sgp-dkt${typed ? '' : ' on'}">DK ${fmtAmerican(a.am)}${a.single ? ' (one leg)' : ''} \u00b7 ${dkWhen(a.px?.at ?? _dkCat.at)}${typed ? ', yours used' : ''}</span>`;
+  if (a.px?.state) return `<span class="sgp-dkt off">${/incorrect/i.test(a.px.state) ? 'DK won\u2019t put these legs together' : `DK gave no price (${sgpAttr(a.px.state)})`}</span>`;
+  if (a.px?.err) return `<span class="sgp-dkt off">DK price failed (${sgpAttr(a.px.err)})</span>`;
+  return dkIsExt() ? '<span class="sgp-dkt">asking DK\u2026</span>' : '<span class="sgp-dkt">no DK price yet (the laptop asks)</span>';
+}
+function dkAutoStatusHtml(): string {
+  const n = Object.values(_dkPx.byIds || {}).filter(p => p?.am != null).length;
+  const btn = dkIsExt() ? ' <button type="button" class="sgp-dk-try" data-sgp-dk-refresh>Refresh</button>' : '';
+  if (n && _dkPx.at) return `DK prices: automatic, from DraftKings' SGP builder and bet slip (Ohio's, the one that answers; usually the same price as Kentucky's), last asked ${dkWhen(_dkPx.at)}, ${n} slips priced. A price you type wins.${btn}`;
+  if (_dkPx.at) {
+    const errs = Object.values(_dkPx.byIds || {}).map(p => p?.err || p?.state).filter(Boolean);
+    return `DK prices: DraftKings didn't price the last ask (${dkWhen(_dkPx.at)}${errs.length ? `: ${sgpAttr(String(errs[0]))}` : ''}). Type the price for now.${btn}`;
+  }
+  if (_dkCat?.fights?.length && dkIsExt()) return `DK prices: DK's SGP legs read for ${_dkCat.fights.length} fights; asking DraftKings for prices\u2026`;
+  return '';
+}
+/** Reads what the extension stored (also what the phone got in its snapshot). */
+function dkSgpLoad(): void {
+  try {
+    if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+    chrome.storage.local.get([DK_CAT_KEY, DK_PX_KEY], (r?: Record<string, unknown>) => {
+      const c = r?.[DK_CAT_KEY] as typeof _dkCat | undefined;
+      const p = r?.[DK_PX_KEY] as typeof _dkPx | undefined;
+      if (c?.fights) _dkCat = c;
+      if (p?.byIds) _dkPx = p;
+      dkRefreshOpen();
+    });
+  } catch { /* no storage */ }
+}
+/** Redraws open fights (not one he's typing in) and the status line. */
+function dkRefreshOpen(): void {
+  document.querySelectorAll<HTMLDetailsElement>('details.sgp-fight[open]').forEach(d => {
+    const x = _sgpMemo.get(d.dataset.sgpKey || '');
+    const body = d.querySelector('.sgp-body') as HTMLElement | null;
+    if (!x || !body || !body.childElementCount) return;
+    const ae = document.activeElement;
+    if (ae && body.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) {
+      const res = body.querySelector('.sgp-check-res');
+      const v = _sgpCheck.get(x.key);
+      if (res && v && !res.contains(ae)) res.innerHTML = sgpCheckResultHtml(x, v);
+      return;
+    }
+    body.innerHTML = sgpFightBodyHtml(x);
+  });
+  const el = document.getElementById('sgpDkStatus');
+  if (el) el.innerHTML = dkProbeStatusHtml();
+}
+/** Laptop only: refresh DK's legs, play every card fight out, and ask DK to price
+ *  each suggested slip (and any slip in Check your slip). At most every 10 minutes. */
+function dkSgpEnsure(force: boolean): void {
+  if (!dkIsExt() || _dkEnsuring) return;
+  if (!force && Date.now() - _dkEnsureAt < 10 * 60 * 1000) return;
+  _dkEnsuring = true;
+  _dkEnsureAt = Date.now();
+  const done = (): void => { _dkEnsuring = false; dkSgpLoad(); };
+  try {
+    chrome.runtime.sendMessage({ type: 'DK_SGP_CATALOG', force }, (r?: { catalog?: typeof _dkCat }) => {
+      void chrome.runtime.lastError;
+      if (r?.catalog?.fights) _dkCat = r.catalog;
+      if (!_dkCat?.fights?.length) { done(); return; }
+      const pairs = sgpCardPairs();
+      const sets: string[][] = [];
+      let i = 0;
+      const step = (): void => {
+        const t0 = performance.now();
+        while (i < pairs.length && performance.now() - t0 < 40) {
+          const pr = pairs[i++]!;
+          const x = sgpFightOf(pr.a, pr.b);
+          const cat = x ? dkCatOf(x) : null;
+          if (!x || !cat) continue;
+          for (const idea of dkIdeasOf(x)) { const m = dkIdsFor(cat, x, idea.legs); if (m.ids && m.ids.length >= 2) sets.push(m.ids); }
+          const v = _sgpCheck.get(x.key);
+          if (v) { const m = dkIdsFor(cat, x, sgpLegsFromForm(v)); if (m.ids && m.ids.length >= 2) sets.push(m.ids); }
+        }
+        if (i < pairs.length) { setTimeout(step, 30); return; }
+        dkRefreshOpen();
+        if (!sets.length) { done(); return; }
+        chrome.runtime.sendMessage({ type: 'DK_SGP_PRICE', sets, wanted: true, force, why: 'finder' }, () => { void chrome.runtime.lastError; done(); });
+      };
+      setTimeout(step, 30);
+    });
+  } catch { done(); }
+}
+let _dkOneTimer: ReturnType<typeof setTimeout> | null = null;
+/** Check your slip: ask DK for this slip's price shortly after he stops changing it. */
+function dkPriceSoon(ids: string[], tries = 0): void {
+  if (!dkIsExt() || _dkAsking) return;
+  if (_dkOneTimer) clearTimeout(_dkOneTimer);
+  _dkOneTimer = setTimeout(() => {
+    _dkAsking = true;
+    try {
+      chrome.runtime.sendMessage({ type: 'DK_SGP_PRICE', sets: [ids], why: 'check' }, (r?: { note?: string }) => {
+        void chrome.runtime.lastError;
+        _dkAsking = false;
+        if (r?.note === 'already pricing' && tries < 8) { setTimeout(() => dkPriceSoon(ids, tries + 1), 4000); return; }
+        dkSgpLoad();
+      });
+    } catch { _dkAsking = false; }
+  }, tries ? 0 : 700);
 }
 // ── 670b · SCENARIO DIAL ────────────────────────────────────────────────────
 // Pick how the fight ends and every prop redraws for that script. The 🎲 engine's
@@ -45138,6 +45353,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
       return;
     }
     if ((msg as { type?: string }).type === 'DK_SGP_PROBE') { refreshDkProbeStatus(); sendResponse({ ok: true }); return; }
+    if ((msg as { type?: string }).type === 'DK_SGP_PRICES') { dkSgpLoad(); sendResponse({ ok: true }); return; }
     if (msg.type === 'CARD_WEEK_AUTO') {
       void runCardWeekAuto((msg as { by?: string }).by === 'phone' ? 'phone' : 'auto');
       sendResponse({ ok: true });

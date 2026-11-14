@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '800', date: '2026-11-14', title: 'DraftKings\u2019 SGP prices, filled in for you',
+    text: 'The SGP Finder now fills in DraftKings\u2019 own price for each suggested slip and for the slip in Check your slip, with the edge worked out from it. The extension reads every card fight\u2019s legs from DraftKings\u2019 SGP builder, then asks DraftKings\u2019 bet slip what each slip pays, from a DraftKings tab in the background, a few seconds apart. It only asks for prices and never places a bet. A ladder rung DraftKings doesn\u2019t post moves to its nearest rung at or below it (or its lowest), and the chance is worked out again for that rung. Each price shows when it was asked; a price you type always wins, and slips DraftKings won\u2019t put together say so. Prices refresh when Parlay Lab opens (at most every 10 minutes) and every hour, and the phone shows the laptop\u2019s.',
+    where: 'Parlay Lab \u203a DK SGP Finder',
+  },
+  {
     id: '799', date: '2026-11-13', title: 'Learning DraftKings\u2019 SGP prices',
     text: 'DraftKings prices a same-game parlay live, as legs go on the slip, and doesn\u2019t publish those prices. So the SGP Finder can price its slips without typing, the extension now learns how DraftKings\u2019 own site asks for that price: two minutes after an update (then hourly until it works) it opens one card fight\u2019s DraftKings page in a background tab, puts two legs on the slip, keeps what the page sent and got back, takes both legs off and closes the tab. While it watches, any place-bet request is refused, so nothing can be placed, and no cookies or login details are kept. The SGP Finder shows whether it has learned it yet; the next update uses it to fill in DraftKings\u2019 price on every suggested slip.',
     where: 'Parlay Lab \u203a DK SGP Finder (status line)',
