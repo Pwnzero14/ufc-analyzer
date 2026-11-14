@@ -16,8 +16,8 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '797', date: '2026-11-13', title: 'Same-Fight Finder: no both-under pairs',
-    text: 'The Finder no longer lists pairs where both legs are unders (one fighter\u2019s SS under with the other\u2019s R1 SS or TD under, and the like). They mostly cash only when the fight ends early: one such type hit 65% on first-round finishes but 24% when the fight went the distance, worse than two unrelated legs. It keeps the shapes that win a normal fight, like the winner\u2019s FP over with the loser\u2019s SS under.',
+    id: '797', date: '2026-11-13', title: 'Same-Fight Finder: both-under pairs have to make sense past R1',
+    text: 'A pair with both legs under now shows only when each under would still hold over a full fight at that fighter\u2019s normal pace (strikes or takedowns per minute over the scheduled rounds, within 1.2x the line). The rest mostly cash only when the fight ends early. On past cards the pairs that pass hit 25 of 41 (61%), and 12 of 27 (44%) when the fight got past R1; the others hit about 40%, and about 22% past R1. A fight time under below 7.5 minutes counts as an early finish; an FP under passes (a decision loss keeps it under).',
     where: 'Parlay Lab \u203a Same-Fight Finder',
   },
   {

@@ -42,7 +42,7 @@ import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
 import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, sameFightTaxFactor, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs, isFtSsPair, ftSsSameFightLegs } from './services/pickem-ev.js';
 import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
-import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
+import { buildSameFightRates, sameFightRate, sfPairType, sfLegType, sfUnderHoldsFullFight } from './services/same-fight-rates.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
 import type { LwState, LwEvent, LwBook, LwStat } from './services/line-watch.js';
 import type { SfRate, SfArchiveRow } from './services/same-fight-rates.js';
@@ -21656,9 +21656,14 @@ function renderParlayLab(container: HTMLElement): void {
         if (a.book !== b.book) continue;
         // 795: FT with an SS line from its own fight isn't takeable at standard lines.
         if (FT_SS_BLOCKED_BOOKS.includes(a.book) && isFtSsPair(String(a.leg.stat), String(b.leg.stat))) continue;
-        // 797 (his call, 11-13): no both-under pairs. They mostly cash only when the fight
-        // ends early, so they aren't a real correlation play.
-        if (a.leg.direction === 'under' && b.leg.direction === 'under') continue;
+        // 797 (his call, 11-13): a both-under pair has to make sense past R1. Each under must
+        // hold over the full fight at that fighter's normal pace, or the only real way it cashes
+        // is an early finish.
+        if (a.leg.direction === 'under' && b.leg.direction === 'under') {
+          const rounds = scheduledRoundsMap.get(normalizeName(a.f.name) || a.f.name) ?? 3;
+          const holds = (c: Cand): boolean => sfUnderHoldsFullFight(c.type, Number(c.leg.line), { slpm: c.f.db?.slpm ?? null, tdPer15: c.f.db?.avgTD ?? null }, rounds);
+          if (!holds(a) || !holds(b)) continue;
+        }
         const t = sfPairType(a.type, a.leg.direction === 'over' ? 'O' : 'U', b.type, b.leg.direction === 'over' ? 'O' : 'U');
         const h = t ? sameFightRate(_sfRates, a.book, t) : null;
         if (!h) continue;
