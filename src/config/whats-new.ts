@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '802', date: '2026-11-14', title: 'Best DK SGPs tonight',
+    text: 'The top of the SGP Finder now lists every slip DraftKings has priced, sorted by edge (the model\u2019s chance against DraftKings\u2019 price), with the legs, chance, fair odds, DK price and how many of both fighters\u2019 fights fit it. Tap a fight\u2019s name to open it below. Your own Check-your-slip combo shows there too once it has a price. The laptop also keeps a book of every suggested slip with its chance and DK price, saved up to each fight\u2019s start, so the morning after the card can grade the Finder: did the slips it called 20% land about 20%, and what would they have paid at DK\u2019s prices.',
+    where: 'Parlay Lab \u203a DK SGP Finder \u203a Best DK SGPs tonight',
+  },
+  {
     id: '801', date: '2026-11-14', title: 'Add bet: Fight Starts Round',
     text: 'Add bet has a new fight result: FIGHT STARTS, for FanDuel\u2019s "Fight To Start Round 3" (DraftKings\u2019 "Fight to Reach Round 3"). Pick the bout and the round (R2 to R5), then YES or NO. It settles on its own: YES when that round began, so a finish in an earlier round is a NO, a stoppage between rounds is a NO, and a decision is a YES. The model\u2019s chance for it is the fight running past that round\u2019s start, and a NO counts as a bet on an early finish when the ledger checks your slips for legs that need opposite fights.',
     where: 'Add bet \u203a Fight result \u203a FIGHT STARTS',

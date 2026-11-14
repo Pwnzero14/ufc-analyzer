@@ -58197,6 +58197,16 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
 .sgp-dkt { font: 500 10px 'JetBrains Mono', monospace; color: var(--text3); }
 .sgp-dkt.on { color: var(--green); }
 .sgp-dkt.off { color: var(--text3); opacity: .85; }
+/* PASS 802 — Best DK SGPs tonight */
+.sgp-best { margin: 10px 0 14px; border: 1px solid color-mix(in srgb, var(--green) 30%, var(--border)); border-radius: 10px; background: color-mix(in srgb, var(--green) 4%, transparent); overflow: hidden; }
+.sgp-best-h { padding: 9px 12px; font: 700 11px 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--green); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.sgp-best-h span { color: var(--text3); letter-spacing: .04em; font-weight: 500; }
+.sgp-best-row { border-top: 1px solid var(--border); padding: 9px 12px; display: grid; gap: 6px; min-width: 0; }
+.sgp-best-fight { font-weight: 700; font-size: 13px; color: var(--text); cursor: pointer; width: fit-content; }
+.sgp-best-fight:hover { text-decoration: underline; }
+.sgp-best-fight i { font-style: normal; font: 600 10px 'JetBrains Mono', monospace; color: var(--gold, #f8c64a); margin-left: 6px; }
+.sgp-best > .sgp-dk-try { margin: 8px 12px 0; }
+.sgp-best-empty, .sgp-best-note { padding: 8px 12px 10px; color: var(--text3); font-size: 11.5px; }
 /* PASS 792 · stack safety: line moves since open, shaky fights, fights left out */
 .ssk-mv { font-size: 8px; font-weight: 800; border-radius: 3px; padding: 0 4px; border: 1px solid var(--border); white-space: nowrap; }
 .ssk-mv.good { color: var(--green); border-color: rgba(32,223,143,0.4); }

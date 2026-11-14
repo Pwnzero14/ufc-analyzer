@@ -9750,10 +9750,12 @@ function sgpFinderSectionHtml(): string {
   bindSgpFinder();
   if (!_dkProbeAsked) { _dkProbeAsked = true; setTimeout(refreshDkProbeStatus, 0); setTimeout(dkSgpLoad, 0); }
   setTimeout(() => dkSgpEnsure(false), 400);
+  sgpBestSoon();
   return `<div class="synergy-pairs-section sgp-section">
       <div class="synergy-pairs-title">🎯 DK SGP FINDER</div>
       <div class="synergy-pairs-subtitle">DraftKings same-game parlays whose legs win the same way, priced by playing both fighters through the same fights. Open a fight to play it out; type DraftKings' price to see the edge. Each slip shows how many of both fighters' own UFC fights fit it. ${fights.length} fights.</div>
       <div class="sgp-dk" id="sgpDkStatus">${dkProbeStatusHtml()}</div>
+      <div id="sgpBest">${sgpBestHtml()}</div>
       ${fights.map(x => sgpFightHtml(x)).join('')}
     </div>`;
 }
@@ -9782,6 +9784,14 @@ function bindSgpFinder(): void {
     if (el && el.closest('.sgp-section') && el.hasAttribute('data-sgp-f')) sgpFormChanged(el);
   });
   document.addEventListener('click', (e) => {
+    const ba = (e.target as HTMLElement | null)?.closest('[data-sgp-best-all]');
+    if (ba) { _sgpBestAll = !_sgpBestAll; const el = document.getElementById('sgpBest'); if (el) el.innerHTML = sgpBestHtml(); return; }
+    const go = (e.target as HTMLElement | null)?.closest('.sgp-best-fight')?.closest<HTMLElement>('[data-sgp-goto]');
+    if (go) {
+      const d = Array.from(document.querySelectorAll<HTMLDetailsElement>('details.sgp-fight')).find(x => x.dataset.sgpKey === go.dataset.sgpGoto);
+      if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      return;
+    }
     const rf = (e.target as HTMLElement | null)?.closest('[data-sgp-dk-refresh]') as HTMLButtonElement | null;
     if (rf) { rf.disabled = true; rf.textContent = 'Asking DraftKings…'; dkSgpEnsure(true); return; }
     const b = (e.target as HTMLElement | null)?.closest('[data-sgp-dk-try]') as HTMLButtonElement | null;
@@ -9967,6 +9977,7 @@ function dkRefreshOpen(): void {
   });
   const el = document.getElementById('sgpDkStatus');
   if (el) el.innerHTML = dkProbeStatusHtml();
+  sgpBestSoon();
 }
 /** Laptop only: refresh DK's legs, play every card fight out, and ask DK to price
  *  each suggested slip (and any slip in Check your slip). At most every 10 minutes. */
@@ -10026,6 +10037,97 @@ function dkPriceSoon(ids: string[], tries = 0): void {
       });
     } catch { _dkAsking = false; }
   }, tries ? 0 : 700);
+}
+// ── PASS 802 · BEST DK SGPS TONIGHT + THE SGP BOOK ──────────────────────────
+// A shortlist at the top of the SGP Finder: every slip DraftKings has priced,
+// sorted by edge (the model's chance against DK's price). The laptop also keeps
+// a book of every suggested slip (dk_sgp_book_v1): legs, chance, fair odds and
+// DK's price, saved up to each fight's start and frozen after it, so the morning
+// after the card can grade the Finder against what happened. Display only.
+type SgpBookRow = { fight: string; a: string; b: string; start: string | null; day: string; title: string; legs: SgpLegs; p: number; fair: number; am: number | null; pricedAt: number | null; savedAt: number; mine?: boolean };
+const SGP_BOOK_KEY = 'dk_sgp_book_v1';
+const SGP_BOOK_KEEP_MS = 12 * 24 * 60 * 60 * 1000;
+let _sgpBestTimer: ReturnType<typeof setTimeout> | null = null;
+let _sgpBestRows: Array<{ x: SgpFight; title: string; legs: SgpLegs; p: number; am: number; ev: number; mine: boolean }> = [];
+let _sgpBestAll = false, _sgpBookSavedAt = 0, _sgpBookSig = '';
+/** Redraws the shortlist soon (after a price load or a redraw). */
+function sgpBestSoon(): void {
+  if (_sgpBestTimer) clearTimeout(_sgpBestTimer);
+  _sgpBestTimer = setTimeout(sgpBestRefresh, 250);
+}
+function sgpBestHtml(): string {
+  const rows = _sgpBestRows;
+  if (!_dkCat?.fights?.length) return '';
+  if (!rows.length) return '<div class="sgp-best"><div class="sgp-best-h">BEST DK SGPS TONIGHT</div><div class="sgp-best-empty">No slip has a DraftKings price yet; they fill in five at a time.</div></div>';
+  const shown = _sgpBestAll ? rows : rows.slice(0, 8);
+  const pos = rows.filter(r => r.ev >= 0.05).length;
+  return `<div class="sgp-best"><div class="sgp-best-h">BEST DK SGPS TONIGHT <span>${rows.length} priced · ${pos} at +5% edge or better · sorted by edge</span></div>
+    ${shown.map(r => `<div class="sgp-best-row" data-sgp-goto="${sgpAttr(r.x.key)}">
+      <div class="sgp-best-fight">${sgpAttr(sgpSur(r.x.a.name))} v ${sgpAttr(sgpSur(r.x.b.name))}${r.mine ? ' <i>your slip</i>' : ''}</div>
+      <div class="sgp-legs">${sgpLegChips(r.x, r.legs)}</div>
+      <div class="sgp-nums"><span class="sgp-p"><b>${sgpPct(r.p)}</b> to hit</span><span class="sgp-fair">fair <b>${fmtAmerican(americanFair(r.p))}</b></span><span class="sgp-fair">DK <b>${fmtAmerican(r.am)}</b></span>${sgpEvChip(r.p, fmtAmerican(r.am))}</div>
+      <div class="sgp-fit">${sgpFitText(r.x, r.legs)}</div>
+    </div>`).join('')}
+    ${rows.length > 8 ? `<button type="button" class="sgp-dk-try" data-sgp-best-all>${_sgpBestAll ? 'Show the top 8' : `Show all ${rows.length}`}</button>` : ''}
+    <div class="sgp-best-note">Edge is the model's chance against DraftKings' price. The model's SGP chances haven't been graded on DK prices yet; the first grading comes the morning after this card.</div>
+  </div>`;
+}
+/** Plays every card fight out (in small steps), lists the priced slips by edge,
+ *  and (laptop) saves the book of every suggested slip before each fight starts. */
+function sgpBestRefresh(): void {
+  const el = document.getElementById('sgpBest');
+  if (!el || !_dkCat?.fights?.length) return;
+  const pairs = sgpCardPairs();
+  const rows: typeof _sgpBestRows = [];
+  const book: SgpBookRow[] = [];
+  const now = Date.now();
+  let i = 0;
+  const step = (): void => {
+    const t0 = performance.now();
+    while (i < pairs.length && performance.now() - t0 < 40) {
+      const pr = pairs[i++]!;
+      const x = sgpFightOf(pr.a, pr.b);
+      const cat = x ? dkCatOf(x) : null;
+      if (!x || !cat) continue;
+      const startMs = cat.start ? Date.parse(cat.start) : NaN;
+      const open = !(startMs <= now);
+      const day = (cat.start && Number.isFinite(startMs) ? new Date(startMs) : new Date()).toISOString().slice(0, 10);
+      const slips: Array<{ title: string; legs: SgpLegs; p: number; mine: boolean }> = dkIdeasOf(x).map(d => ({ title: d.title, legs: d.legs, p: d.p, mine: false }));
+      const v = _sgpCheck.get(x.key);
+      if (v) { const L = sgpLegsFromForm(v); if (Object.keys(L).length >= 2) slips.push({ title: 'Your slip', legs: L, p: sgpChance(x.sims, L), mine: true }); }
+      for (const s of slips) {
+        const a = dkAutoFor(x, s.legs);
+        if (a.am != null && !a.single) { const ev = sgpEv(s.p, a.am); if (ev != null) rows.push({ x, title: s.title, legs: s.legs, p: s.p, am: a.am, ev, mine: s.mine }); }
+        if (open) book.push({ fight: x.key, a: x.a.name, b: x.b.name, start: cat.start ?? null, day, title: s.title, legs: s.legs, p: Math.round(s.p * 10000) / 10000, fair: americanFair(s.p), am: a.single ? null : a.am ?? null, pricedAt: a.px?.at ?? null, savedAt: now, ...(s.mine ? { mine: true } : {}) });
+      }
+    }
+    if (i < pairs.length) { setTimeout(step, 30); return; }
+    rows.sort((p, q) => q.ev - p.ev);
+    _sgpBestRows = rows;
+    const cur = document.getElementById('sgpBest');
+    if (cur) cur.innerHTML = sgpBestHtml();
+    if (dkIsExt() && book.length) sgpBookSave(book);
+  };
+  setTimeout(step, 0);
+}
+/** Laptop: merges this pass's slips into the book (a fight that started keeps
+ *  its last saved rows), at most every two minutes unless something changed. */
+function sgpBookSave(rows: SgpBookRow[]): void {
+  const sig = rows.map(r => `${r.fight}|${JSON.stringify(r.legs)}|${r.p}|${r.am}`).join(';');
+  if (sig === _sgpBookSig && Date.now() - _sgpBookSavedAt < 2 * 60 * 1000) return;
+  _sgpBookSig = sig;
+  _sgpBookSavedAt = Date.now();
+  try {
+    void new Promise<Record<string, any>>(res => chrome.storage.local.get([SGP_BOOK_KEY], res)).then((r) => {
+      const prev = (r?.[SGP_BOOK_KEY]?.rows || []) as SgpBookRow[];
+      const key = (x: SgpBookRow): string => `${x.day}|${x.fight}|${JSON.stringify(x.legs)}`;
+      const fresh = new Set(rows.map(key));
+      const openFights = new Set(rows.map(x => `${x.day}|${x.fight}`));
+      // A fight still open is replaced whole (its ideas can change with the lines); others stay as saved.
+      const kept = prev.filter(x => Date.now() - (x.savedAt || 0) < SGP_BOOK_KEEP_MS && !openFights.has(`${x.day}|${x.fight}`) && !fresh.has(key(x)));
+      void chrome.storage.local.set({ [SGP_BOOK_KEY]: { v: 1, at: Date.now(), rows: [...kept, ...rows] } });
+    });
+  } catch { /* no storage */ }
 }
 // ── 670b · SCENARIO DIAL ────────────────────────────────────────────────────
 // Pick how the fight ends and every prop redraws for that script. The 🎲 engine's
