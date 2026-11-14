@@ -7938,7 +7938,7 @@ const DK_SGP_CATALOG_KEY = 'dk_sgp_catalog_v1';
 const DK_SGP_PRICES_KEY = 'dk_sgp_prices_v1';
 const DK_SGP_WANTED_KEY = 'dk_sgp_wanted_v1';
 const DK_SGP_CAT_FRESH_MS = 30 * 60 * 1000;
-const DK_SGP_PRICE_FRESH_MS = 20 * 60 * 1000;
+const DK_SGP_PRICE_FRESH_MS = 45 * 60 * 1000; // 800f: five per 15 minutes, so a price stays good longer
 const DK_SGP_PRICE_KEEP_MS = 36 * 60 * 60 * 1000;
 const DK_SGP_MAX_SETS = 60;
 // 800e (3:00 PM): DK's edge allows only a handful of price checks in a short spell
@@ -8074,15 +8074,18 @@ async function dkSgpPriceSets(sets: string[][], why: string, force = false): Pro
     for (const [k, v] of Object.entries(prev?.byIds || {})) if (v && now - (v.at || 0) < DK_SGP_PRICE_KEEP_MS) byIds[k] = v;
     const fresh = force ? 60 * 1000 : DK_SGP_PRICE_FRESH_MS;
     const seen = new Set<string>();
-    const todo: string[][] = [];
+    const todo: string[][] = [], stale: string[][] = [];
     for (const s of sets) {
       const ids = [...new Set((s || []).map(String).filter((x) => /^0[A-Z]{2}/.test(x)))].sort();
       const k = ids.join(',');
       if (ids.length < 2 || seen.has(k)) continue;
       seen.add(k);
       const e = byIds[k];
-      if (!e || now - e.at > fresh || (e.err && now - e.at > 5 * 60 * 1000)) todo.push(ids);
+      // 800f: slips never priced (or that failed) go before re-checks of old prices.
+      if (!e || (e.err && now - e.at > 5 * 60 * 1000)) todo.push(ids);
+      else if (now - e.at > fresh) stale.push(ids);
     }
+    todo.push(...stale);
     if (!todo.length) return { ok: true, priced: 0, note: 'all fresh' };
     const cat = (await chrome.storage.local.get([DK_SGP_CATALOG_KEY]))[DK_SGP_CATALOG_KEY] as { fights?: DkCatFight[] } | undefined;
     const eid = cat?.fights?.[0]?.eid;
