@@ -8074,7 +8074,7 @@ async function dkSgpPriceSets(sets: string[][], why: string, force = false): Pro
       if (ids.length < 2 || seen.has(k)) continue;
       seen.add(k);
       const e = byIds[k];
-      if (!e || now - e.at > fresh || ((e.err || e.am == null) && now - e.at > 5 * 60 * 1000)) todo.push(ids);
+      if (!e || now - e.at > fresh || (e.err && now - e.at > 5 * 60 * 1000)) todo.push(ids);
     }
     if (!todo.length) return { ok: true, priced: 0, note: 'all fresh' };
     const cat = (await chrome.storage.local.get([DK_SGP_CATALOG_KEY]))[DK_SGP_CATALOG_KEY] as { fights?: DkCatFight[] } | undefined;
@@ -8114,15 +8114,22 @@ async function dkSgpPriceSets(sets: string[][], why: string, force = false): Pro
       await chrome.storage.local.set({ [DK_SGP_PRICES_KEY]: { v: 1, at: Date.now(), via: 'page', host, ver, why, byIds } });
       notifyAnalyzerTabs({ type: 'DK_SGP_PRICES' });
     };
+    // 800d (2:44 PM run): a 4xx with DK's own statusCode (422 SelectionsCannotBeCombined)
+    // is DK's answer for that slip, not a refusal: keep it and go on to the next slip.
+    const dkCode = (r: { status?: number; text?: string }): string | null => {
+      if (r.status == null || r.status < 400 || r.status >= 500 || r.status === 403 || r.status === 429) return null;
+      try { const j = JSON.parse(r.text || ''); return j?.statusCode ? String(j.statusCode) : null; } catch { return null; }
+    };
     for (const ids of todo.slice(0, DK_SGP_MAX_SETS)) {
       if (sinceLoad >= 5) { await save(); await reload(); }
       let r = await call(ids);
-      if (r.status !== 200) { await reload(); r = await call(ids); }
-      const px = r.status === 200 ? dkSgpParse(r.text || '') : { am: null, dec: null, err: r.error || `HTTP ${r.status ?? '?'}` };
+      if (r.status !== 200 && !dkCode(r)) { await reload(); r = await call(ids); }
+      const code = r.status === 200 ? null : dkCode(r);
+      const px = r.status === 200 ? dkSgpParse(r.text || '') : code ? { am: null, dec: null, state: code } : { am: null, dec: null, err: r.error || `HTTP ${r.status ?? '?'}` };
       byIds[ids.join(',')] = { ...px, at: Date.now(), via: 'page' };
       if (samples.length < 3) samples.push({ ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 1500) });
       if (px.am != null) priced++;
-      if (r.status !== 200) { failed = { ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 1500), afterPriced: priced }; paused = Date.now() + 10 * 60 * 1000; break; }
+      if (r.status !== 200 && !code) { failed = { ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 1500), afterPriced: priced }; paused = Date.now() + 10 * 60 * 1000; break; }
       await new Promise((res) => setTimeout(res, 2500));
     }
     await chrome.storage.local.set({ [DK_SGP_PRICES_KEY]: { v: 1, at: Date.now(), via: 'page', host, ver, why, pausedUntil: paused || undefined, byIds } });
