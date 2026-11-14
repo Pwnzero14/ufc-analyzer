@@ -7543,6 +7543,9 @@ function dkProbeWatch(): unknown {
     nodes: document.getElementsByTagName('*').length, buttons: document.getElementsByTagName('button').length,
     roleButtons: document.querySelectorAll('[role="button"]').length,
     scripts: Array.from(document.scripts).map((x) => x.src).filter(Boolean).slice(0, 40),
+    // 799f: every DK data address the page loaded (its SGP-mode feed among them).
+    feeds: Array.from(new Set(performance.getEntriesByType('resource').map((e) => e.name)
+      .filter((u) => /draftkings\.com/i.test(u) && !/\.(js|mjs|css|png|jpe?g|gif|svg|webp|woff2?|ttf|ico|mp4)(\?|$)/i.test(u) && !/(eventstreams|analytics|telemetry|log)/i.test(u)))).slice(0, 80),
   };
 }
 
@@ -7559,10 +7562,13 @@ function dkProbeConfig(): unknown {
  *  does (dkBetSlip.js: POST api/wager/v1/calculateBets, credentials included).
  *  `sgp` puts them in one same-game group; otherwise they go in as straight picks.
  *  Pricing only: placeBets is a different service and is never called. */
-async function dkProbeCalc(host: string, version: string, ids: string[], sgp: boolean): Promise<unknown> {
+async function dkProbeCalc(host: string, version: string, ids: string[], sgp: boolean, shape = 'plain'): Promise<unknown> {
   const url = `${host.replace(/\/?$/, '/')}api/wager/v1/calculateBets`;
+  // shape: plain {id, yourBetGroup}; prepack adds prePackId null (as dkBetSlip's QS builds
+  // it); both also lists the legs as straight selections.
+  const yb = ids.map((id) => (shape === 'plain' ? { id, yourBetGroup: 1 } : { id, prePackId: null, yourBetGroup: 1 }));
   const body = sgp
-    ? { selections: [], selectionsForYourBet: ids.map((id) => ({ id, yourBetGroup: 1 })), oddsStyle: 'american' }
+    ? { selections: shape === 'both' ? ids.map((id) => ({ id, prePackId: null })) : [], selectionsForYourBet: yb, oddsStyle: 'american' }
     : { selections: ids.map((id) => ({ id, prePackId: null })), selectionsForYourBet: [], oddsStyle: 'american' };
   try {
     const res = await fetch(url, {
@@ -7575,7 +7581,7 @@ async function dkProbeCalc(host: string, version: string, ids: string[], sgp: bo
       },
     });
     const text = await res.text();
-    return { url, sgp, ids, status: res.status, text: text.length > 30000 ? `${text.slice(0, 30000)}...(+${text.length - 30000})` : text };
+    return { url, sgp, shape, ids, status: res.status, text: text.length > 30000 ? `${text.slice(0, 30000)}...(+${text.length - 30000})` : text };
   } catch (e) {
     return { url, sgp, ids, error: String((e as Error)?.message || e) };
   }
@@ -7675,7 +7681,7 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     if (!chosen) throw new Error('No card fight with a DK moneyline');
     const names = chosen.sels.map(nameOf).slice(0, 2);
     const slug = names.join('-vs-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'fight';
-    const url = `https://sportsbook.draftkings.com/event/${slug}/${chosen.eid}?ufcprobe=1`;
+    const url = `https://sportsbook.draftkings.com/event/${slug}/${chosen.eid}?sgpmode=true&ufcprobe=1`;
     out.event = { id: chosen.eid, names, url, event: events.find((e: any) => String(e?.id) === chosen!.eid) ? brief(events.find((e: any) => String(e?.id) === chosen!.eid)) : null };
     out.mlSelections = chosen.sels;
     const tab = await chrome.tabs.create({ url, active: false });
@@ -7698,29 +7704,35 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
       const hostOf = (k: string): string | null => { const v = cfg?.hosts?.[k]; return typeof v === 'string' && /^https?:\/\//.test(v) ? v : null; };
       const hosts = [...new Set([hostOf('wagerBaseApiHost'), ...Object.keys(cfg?.hosts || {}).filter((k) => /wager/i.test(k)).map(hostOf),
         'https://gaming-us-oh.draftkings.com/', 'https://sportsbook-nash.draftkings.com/'].filter((x): x is string => !!x))].slice(0, 4);
-      // A second leg from the same fight: Fight to go the Distance, then Alternative Total Rounds.
+      // Legs from the same fight: Fight to go the Distance and Alternative Total Rounds.
       const legs: Array<{ id: string; label: string }> = [];
       for (const [cat, sub] of [[556, 17644], [491, 13179]] as const) {
-        if (legs.length) break;
         try {
           const r2 = await fetch(`https://sportsbook-nash.draftkings.com/api/sportscontent/dkusoh/v1/leagues/9034/categories/${cat}/subcategories/${sub}`, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
           const d2: any = r2.ok ? await r2.json() : null;
           const mk = new Set((d2?.markets || []).filter((m: any) => String(m?.eventId) === chosen!.eid).map((m: any) => m.id));
-          const sel = (d2?.selections || []).find((x: any) => mk.has(x?.marketId));
+          const sel = (d2?.selections || []).find((x: any) => mk.has(x?.marketId) && (sub !== 13179 || /over/i.test(String(x?.label || ''))));
           if (sel) legs.push({ id: String(sel.id), label: `${sub}: ${sel.label || ''} ${sel.points ?? ''}`.trim() });
         } catch { /* next */ }
       }
       const mlA = chosen.sels[0];
-      const ids = [String(mlA?.id), ...legs.map((l) => l.id)].filter(Boolean);
-      page.calcLegs = [{ id: String(mlA?.id), label: `moneyline ${nameOf(mlA)}` }, ...legs];
+      const ml = String(mlA?.id || '');
+      page.calcLegs = [{ id: ml, label: `moneyline ${nameOf(mlA)}` }, ...legs];
       const calcs: unknown[] = [];
+      const ver = String(cfg?.sbwebversion || '');
+      let host: string | null = null;
       for (const h of hosts) {
-        const one = (await run(dkProbeCalc, [h, String(cfg?.sbwebversion || ''), ids.slice(0, 1), false])) as { status?: number } | null;
+        const one = (await run(dkProbeCalc, [h, ver, [ml], false])) as { status?: number } | null;
         calcs.push(one);
-        if (one?.status === 200) {
-          if (ids.length > 1) calcs.push(await run(dkProbeCalc, [h, String(cfg?.sbwebversion || ''), ids, true]));
-          break;
-        }
+        if (one?.status === 200) { host = h; break; }
+      }
+      if (host) {
+        const tries: Array<[string[], string]> = [];
+        const d1 = legs[0]?.id, r1 = legs[1]?.id;
+        if (d1 && r1) tries.push([[d1, r1], 'plain'], [[d1, r1], 'prepack']);
+        if (r1) tries.push([[ml, r1], 'plain'], [[ml, r1], 'prepack'], [[ml, r1], 'both']);
+        if (d1) tries.push([[ml, d1], 'prepack'], [[ml, d1], 'both']);
+        for (const [ids, shape] of tries.slice(0, 7)) calcs.push(await run(dkProbeCalc, [host, ver, ids, true, shape]));
       }
       page.calcs = calcs;
       page.steps.push(`calculateBets: ${calcs.map((c) => (c as { status?: number; error?: string } | null)?.status ?? (c as { error?: string } | null)?.error ?? '?').join(', ')}`);
@@ -7775,7 +7787,7 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     }
     out.bundleApis = found;
     const caps = (page?.caps || []) as Array<{ m: string; status?: number; resp?: string }>;
-    const calcOk = ((out.page as { calcs?: Array<{ status?: number; sgp?: boolean }> } | undefined)?.calcs || []).some((c) => c?.status === 200 && c?.sgp);
+    const calcOk = ((out.page as { calcs?: Array<{ status?: number; sgp?: boolean; text?: string }> } | undefined)?.calcs || []).some((c) => c?.status === 200 && c?.sgp && /"bets":\[\{/.test(c?.text || ''));
     out.ok = calcOk || caps.some((c) => c.m !== 'GET' && c.status === 200 && !!c.resp);
     out.steps.push(`captured ${caps.length} requests, ${caps.filter((c) => c.m !== 'GET').length} non-GET; ${found.length} API paths in DK's code`);
   } catch (e) {
@@ -7786,7 +7798,7 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     if (tabId != null) await chrome.tabs.remove(tabId).catch(() => {});
     dkSgpProbeRunning = false;
   }
-  if (((out.page as { calcs?: Array<{ status?: number; sgp?: boolean }> } | undefined)?.calcs || []).some((c) => c?.status === 200 && c?.sgp)) { out.ok = true; out.err = undefined; }
+  if (((out.page as { calcs?: Array<{ status?: number; sgp?: boolean; text?: string }> } | undefined)?.calcs || []).some((c) => c?.status === 200 && c?.sgp && /"bets":\[\{/.test(c?.text || ''))) { out.ok = true; out.err = undefined; }
   out.fails = out.ok ? 0 : (fresh ? 0 : prev?.fails || 0) + 1;
   await chrome.storage.local.set({ [DK_SGP_PROBE_KEY]: out });
   await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-probe.json`, JSON.stringify(out, null, 1), 'application/json').catch(() => {});
