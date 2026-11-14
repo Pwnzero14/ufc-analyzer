@@ -7941,6 +7941,12 @@ const DK_SGP_CAT_FRESH_MS = 30 * 60 * 1000;
 const DK_SGP_PRICE_FRESH_MS = 20 * 60 * 1000;
 const DK_SGP_PRICE_KEEP_MS = 36 * 60 * 60 * 1000;
 const DK_SGP_MAX_SETS = 60;
+// 800e (3:00 PM): DK's edge allows only a handful of price checks in a short spell
+// (about 6-10), then refuses them all for a while. So each run asks at most five,
+// the next run comes 15 minutes later on its own, and a refusal waits 40 minutes.
+const DK_SGP_RUN_BUDGET = 5;
+const DK_SGP_GAP_MS = 15 * 60 * 1000;
+const DK_SGP_REFUSED_MS = 40 * 60 * 1000;
 const DK_SGP_SITE = 'US-KY-SB'; // his state's site; the leg ids match Ohio's too (11-14)
 type DkCatFight = { eid: string; names: string[]; start?: string | null; ml: Record<string, string>; method: Record<string, string>; mins: Record<string, string>; ss: Record<string, Record<string, string>>; most: Record<string, string>; dist: Record<string, string>; odds: Record<string, string> };
 type DkSgpPx = { am: number | null; dec: number | null; at: number; state?: string; err?: string; via?: string };
@@ -8060,9 +8066,10 @@ async function dkSgpPriceSets(sets: string[][], why: string, force = false): Pro
   let tabId: number | undefined;
   try {
     const st = await chrome.storage.local.get([DK_SGP_PRICES_KEY]);
-    const prev = st[DK_SGP_PRICES_KEY] as { byIds?: Record<string, DkSgpPx>; ver?: string; host?: string; pausedUntil?: number } | undefined;
+    const prev = st[DK_SGP_PRICES_KEY] as { byIds?: Record<string, DkSgpPx>; ver?: string; host?: string; pausedUntil?: number; pauseWhy?: string } | undefined;
     const now = Date.now();
-    if (!force && (prev?.pausedUntil || 0) > now) return { ok: false, priced: 0, note: 'DK paused answers' };
+    // Refresh and his own Check-your-slip ask skip the 15-minute gap, never a refusal's wait.
+    if ((prev?.pausedUntil || 0) > now && ((!force && why !== 'check') || prev?.pauseWhy === 'refused')) return { ok: false, priced: 0, note: 'DK paused answers' };
     const byIds: Record<string, DkSgpPx> = {};
     for (const [k, v] of Object.entries(prev?.byIds || {})) if (v && now - (v.at || 0) < DK_SGP_PRICE_KEEP_MS) byIds[k] = v;
     const fresh = force ? 60 * 1000 : DK_SGP_PRICE_FRESH_MS;
@@ -8120,23 +8127,26 @@ async function dkSgpPriceSets(sets: string[][], why: string, force = false): Pro
       if (r.status == null || r.status < 400 || r.status >= 500 || r.status === 403 || r.status === 429) return null;
       try { const j = JSON.parse(r.text || ''); return j?.statusCode ? String(j.statusCode) : null; } catch { return null; }
     };
-    for (const ids of todo.slice(0, DK_SGP_MAX_SETS)) {
-      if (sinceLoad >= 5) { await save(); await reload(); }
-      let r = await call(ids);
-      if (r.status !== 200 && !dkCode(r)) { await reload(); r = await call(ids); }
+    let pauseWhy: 'gap' | 'refused' | undefined;
+    void reload; void sinceLoad;
+    for (const ids of todo.slice(0, DK_SGP_RUN_BUDGET)) {
+      const r = await call(ids);
       const code = r.status === 200 ? null : dkCode(r);
       const px = r.status === 200 ? dkSgpParse(r.text || '') : code ? { am: null, dec: null, state: code } : { am: null, dec: null, err: r.error || `HTTP ${r.status ?? '?'}` };
       byIds[ids.join(',')] = { ...px, at: Date.now(), via: 'page' };
       if (samples.length < 3) samples.push({ ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 1500) });
       if (px.am != null) priced++;
-      if (r.status !== 200 && !code) { failed = { ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 1500), afterPriced: priced }; paused = Date.now() + 10 * 60 * 1000; break; }
+      if (r.status !== 200 && !code) { failed = { ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 1500), afterPriced: priced }; paused = Date.now() + DK_SGP_REFUSED_MS; pauseWhy = 'refused'; break; }
       await new Promise((res) => setTimeout(res, 2500));
     }
-    await chrome.storage.local.set({ [DK_SGP_PRICES_KEY]: { v: 1, at: Date.now(), via: 'page', host, ver, why, pausedUntil: paused || undefined, byIds } });
+    if (!paused && todo.length > DK_SGP_RUN_BUDGET) { paused = Date.now() + DK_SGP_GAP_MS; pauseWhy = 'gap'; }
+    // The next batch runs on its own (the hourly slot's alarm, used once).
+    if (paused) chrome.alarms.create(DK_SGP_PROBE_SOON_ALARM, { when: paused + 30 * 1000 });
+    await chrome.storage.local.set({ [DK_SGP_PRICES_KEY]: { v: 1, at: Date.now(), via: 'page', host, ver, why, pausedUntil: paused || undefined, pauseWhy, left: Math.max(0, todo.length - DK_SGP_RUN_BUDGET), byIds } });
     // What DK answered, for Claude's checks (no tokens, cookies or headers).
-    await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-prices.json`, JSON.stringify({ at: Date.now(), why, host, asked: todo.length, priced, paused: !!paused, failed, samples }, null, 1), 'application/json').catch(() => {});
+    await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-prices.json`, JSON.stringify({ at: Date.now(), why, host, asked: Math.min(todo.length, DK_SGP_RUN_BUDGET), waiting: Math.max(0, todo.length - DK_SGP_RUN_BUDGET), priced, paused: pauseWhy || false, failed, samples }, null, 1), 'application/json').catch(() => {});
     notifyAnalyzerTabs({ type: 'DK_SGP_PRICES' });
-    return { ok: priced > 0, priced, note: paused ? 'DK paused answers' : undefined };
+    return { ok: priced > 0, priced, note: pauseWhy === 'refused' ? 'DK paused answers' : undefined };
   } catch (e) {
     return { ok: false, priced: 0, note: String((e as Error)?.message || e) };
   } finally {
