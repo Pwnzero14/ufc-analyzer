@@ -287,6 +287,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     void (request.now ? copyLineArchive(true) : lineArchiveCopyStatus()).then((st) => sendResponse({ ok: true, status: st })).catch(() => sendResponse({ ok: false }));
     return true;
   }
+  // 799 — learn DK's SGP price request now (the SGP Finder's link), or read its status.
+  if (request.type === 'DK_SGP_PROBE') {
+    if (request.status) { void chrome.storage.local.get([DK_SGP_PROBE_KEY]).then((r: Record<string, unknown>) => sendResponse({ ok: true, probe: r[DK_SGP_PROBE_KEY] ?? null })); return true; }
+    void dkSgpProbe('asked', !!request.force).then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, note: String(e) }));
+    return true;
+  }
   // 639 — write the last card's recap now (the Breakdowns window's ↻ link).
   if (request.type === 'RECAP_RUN') {
     void recapPass(true);
@@ -6301,7 +6307,9 @@ async function runSettle(): Promise<{ busy?: true; settled: number }> {
 
 // Fire when the scheduled post-event or live alarm triggers
 chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === DK_SGP_PROBE_SOON_ALARM) { void dkSgpProbe('after update'); return; }
   if (alarm.name === CARD_WEEK_AUTO_ALARM) {
+    void dkSgpProbe('hourly'); // 799: self-throttled
     cardWeekAutoCheck('auto').catch(e => console.warn('[Card week] autopilot check failed:', e));
     void recheckRecentCard('hourly'); // 667c
     roundSpreadScorecards().catch(e => console.warn('[Scorecards] check failed:', e));
@@ -7448,8 +7456,226 @@ async function recordLoadedUpdateStamp(): Promise<void> {
 watchRoundTotals();
 // 686: the same for DK's method, distance and round-by-method prices.
 watchFightOdds();
+// ── PASS 799 · DK SGP PRICE PROBE ───────────────────────────────────────────
+// DraftKings prices a same-game parlay live, as legs go on the slip; there is no
+// public price feed. So the SGP Finder can price its slips without typing, this
+// learns how DK's own site asks for that price. It opens one card fight's DK page
+// in a background tab (?ufcprobe=1), watches the page's requests, puts two legs on
+// the slip (that fight's moneyline and one more), keeps what the page sent and
+// got back plus the slip's shown price, takes both legs off again and closes the
+// tab. While it watches, any place-bet request is refused, so nothing can be
+// placed. No cookies, headers or login data are kept: request addresses, request
+// bodies (selection ids) and responses (prices) only. It also keeps the feed's
+// shape and DK's UFC market list (category / subcategory names and ids), which
+// say where the ladder, rounds, method and most-strikes markets live. Written to
+// storage (dk_sgp_probe_v1) and beside the project (breakdowns/dk-sgp-probe.json)
+// for the next pass, which prices every suggested slip from it. Runs two minutes
+// after an update and then hourly until it works (every 12 hours after that);
+// six misses in a row stop the hourly tries until the next update or Try now.
+const DK_SGP_PROBE_KEY = 'dk_sgp_probe_v1';
+const DK_SGP_PROBE_SOON_ALARM = 'dk-sgp-probe-soon';
+const DK_SGP_PROBE_FRESH_MS = 12 * 60 * 60 * 1000;
+const DK_SGP_PROBE_RETRY_MS = 50 * 60 * 1000;
+const DK_SGP_PROBE_MAX_FAILS = 6;
+let dkSgpProbeRunning = false;
+
+/** Runs in the DK page (MAIN world). Self-contained: no outer variables. */
+function dkProbeStart(surnames: string[]): string {
+  type Cap = { m: string; u: string; via: string; at: number; status?: number; body?: string; resp?: string; blocked?: boolean };
+  type Res = { done: boolean; caps: Cap[]; clicked: string[]; buttons: string[]; steps: string[]; slipBefore?: string; slip?: string; resources?: string[]; scripts?: string[]; err?: string };
+  const box = window as unknown as { __ufcDk?: Res };
+  if (box.__ufcDk && !box.__ufcDk.done) return 'running';
+  const R: Res = { done: false, caps: [], clicked: [], buttons: [], steps: [] };
+  box.__ufcDk = R;
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  const cut = (x: string | undefined, n: number): string | undefined => (x != null && x.length > n ? `${x.slice(0, n)}…(+${x.length - n})` : x);
+  const isStatic = (u: string): boolean => /\.(js|mjs|css|png|jpe?g|gif|svg|webp|woff2?|ttf|ico|mp4|json\.map)(\?|$)/i.test(u);
+  const isNoise = (u: string): boolean => /(analytics|telemetry|metrics|beacon|tracking|\/track|\/log(s|ging)?\b|optimizely|launchdarkly|segment\.|sentry|datadog|newrelic|doubleclick|google|facebook|hotjar|geocomply|heartbeat|onetrust|cookielaw)/i.test(u);
+  const keep = (u: string): boolean => !!u && !isStatic(u) && !isNoise(u);
+  const wanted = (u: string, b?: string): boolean => /(bet|wager|parlay|sgp|price|calc|slip|combin|yourbet|odds)/i.test(`${u} ${(b || '').slice(0, 400)}`);
+  // Never let a bet go through while watching.
+  const isPlace = (u: string): boolean => /place|submit/i.test(u) && !/calculat/i.test(u);
+  const push = (c: Cap): void => { if (R.caps.length < 60) R.caps.push(c); };
+  const w = window as unknown as { fetch: typeof fetch };
+  const of = w.fetch;
+  w.fetch = async function (this: unknown, ...a: Parameters<typeof fetch>) {
+    const input = a[0] as unknown as { url?: string; method?: string };
+    const init = (a[1] || {}) as RequestInit;
+    const u = String(input?.url || a[0]);
+    const m = String(init.method || input?.method || 'GET').toUpperCase();
+    const body = typeof init.body === 'string' ? init.body : undefined;
+    if (isPlace(u)) { push({ m, u: cut(u, 300)!, via: 'fetch', at: Date.now(), blocked: true }); throw new TypeError('Blocked while the analyzer learns DK prices'); }
+    const res = await of.apply(this, a);
+    try {
+      if (keep(u)) {
+        const c: Cap = { m, u: cut(u, 400)!, via: 'fetch', at: Date.now(), status: res.status };
+        if (m !== 'GET' || wanted(u, body)) { c.body = cut(body, 20000); void res.clone().text().then((t) => { c.resp = cut(t, 30000); }).catch(() => {}); }
+        push(c);
+      }
+    } catch { /* not ours */ }
+    return res;
+  } as typeof fetch;
+  const XP = XMLHttpRequest.prototype;
+  const xo = XP.open, xs = XP.send;
+  XP.open = function (this: XMLHttpRequest & { __ufc?: { m: string; u: string } }, ...a: unknown[]) {
+    this.__ufc = { m: String(a[0] || 'GET').toUpperCase(), u: String(a[1] || '') };
+    return (xo as (...x: unknown[]) => void).apply(this, a);
+  } as typeof XP.open;
+  XP.send = function (this: XMLHttpRequest & { __ufc?: { m: string; u: string } }, body?: Document | XMLHttpRequestBodyInit | null) {
+    const meta = this.__ufc || { m: 'GET', u: '' };
+    if (isPlace(meta.u)) { push({ m: meta.m, u: cut(meta.u, 300)!, via: 'xhr', at: Date.now(), blocked: true }); try { this.abort(); } catch { /* gone */ } return; }
+    if (keep(meta.u)) {
+      const b = typeof body === 'string' ? body : undefined;
+      const c: Cap = { m: meta.m, u: cut(meta.u, 400)!, via: 'xhr', at: Date.now() };
+      const deep = meta.m !== 'GET' || wanted(meta.u, b);
+      if (deep) c.body = cut(b, 20000);
+      this.addEventListener('loadend', () => { c.status = this.status; if (deep) { try { c.resp = cut(String(this.responseText || ''), 30000); } catch { /* binary */ } } });
+      push(c);
+    }
+    return xs.call(this, body ?? null);
+  };
+  void (async () => {
+    try {
+      const odds = /(^|\s)[+−-]\d{3,5}(\s|$)|(^|\s)even(\s|$)/i;
+      const SLIP = '[class*="betslip" i],[data-testid*="betslip" i],[class*="bet-slip" i],[id*="betslip" i]';
+      const inSlip = (el: Element): boolean => !!el.closest(SLIP);
+      const label = (el: Element): string => `${el.getAttribute('aria-label') || ''} ${el.textContent || ''}`.replace(/\s+/g, ' ').trim().slice(0, 140);
+      const find = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('button,[role="button"]')]
+        .filter((el) => !inSlip(el) && el.offsetParent !== null && !(el as HTMLButtonElement).disabled && odds.test((el.textContent || '').replace(/\s+/g, ' ')));
+      let btns: HTMLElement[] = [];
+      for (let i = 0; i < 40 && btns.length < 2; i++) { btns = find(); if (btns.length < 2) await sleep(500); }
+      R.buttons = btns.slice(0, 40).map(label);
+      R.steps.push(`odds buttons ${btns.length}`);
+      if (btns.length < 2) throw new Error('No odds buttons on the page');
+      const slipText = (): string => { const el = document.querySelector<HTMLElement>(SLIP); return el ? el.innerText.replace(/\s+/g, ' ').slice(0, 3000) : ''; };
+      R.slipBefore = slipText();
+      const boxOf = (el: Element): Element | null => el.closest('[class*="market" i],[data-testid*="market" i],section');
+      const first = btns.find((b) => surnames.some((n) => n && label(b).toLowerCase().includes(n))) || btns[0];
+      const second = btns.find((b) => b !== first && /\b(over|under)\b/i.test(label(b)))
+        || btns.find((b) => b !== first && boxOf(b) !== boxOf(first))
+        || btns.find((b) => b !== first)!;
+      first.click(); R.clicked.push(label(first)); await sleep(3000);
+      second.click(); R.clicked.push(label(second)); await sleep(5000);
+      R.slip = slipText();
+      R.resources = performance.getEntriesByType('resource').map((e) => e.name).filter(keep).slice(-80).map((u) => cut(u, 300)!);
+      R.scripts = [...document.scripts].map((x) => x.src).filter(Boolean).slice(0, 40);
+      // Take both legs off again.
+      second.click(); await sleep(1200); first.click(); await sleep(1800);
+      R.steps.push(`slip after removing: ${slipText().slice(0, 240)}`);
+    } catch (e) { R.err = String((e as Error)?.message || e); }
+    R.done = true;
+  })();
+  return 'started';
+}
+function dkProbePoll(): unknown {
+  return (window as unknown as { __ufcDk?: unknown }).__ufcDk ?? null;
+}
+
+async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean; note: string }> {
+  if (dkSgpProbeRunning) return { ok: false, note: 'already running' };
+  const prev = (await chrome.storage.local.get([DK_SGP_PROBE_KEY]))[DK_SGP_PROBE_KEY] as { at?: number; ok?: boolean; fails?: number } | undefined;
+  // An update or Try now starts the count over; otherwise six misses in a row stop the hourly tries.
+  const fresh = force || reason === 'after update';
+  if (!fresh && prev?.at) {
+    const age = Date.now() - prev.at;
+    if (prev.ok && age < DK_SGP_PROBE_FRESH_MS) return { ok: true, note: 'learned recently' };
+    if (!prev.ok && age < DK_SGP_PROBE_RETRY_MS) return { ok: false, note: 'tried within the hour' };
+    if (!prev.ok && (prev.fails || 0) >= DK_SGP_PROBE_MAX_FAILS) return { ok: false, note: 'stopped after six misses' };
+  }
+  dkSgpProbeRunning = true;
+  const out: Record<string, unknown> & { steps: string[] } = { v: 1, at: Date.now(), reason, ok: false, steps: [] };
+  let tabId: number | undefined;
+  try {
+    const apiUrl = 'https://sportsbook-nash.draftkings.com/api/sportscontent/dkusoh/v1/leagues/9034';
+    const res = await fetch(apiUrl, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
+    out.steps.push(`league feed HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`league feed HTTP ${res.status}`);
+    const data: any = await res.json();
+    out.schema = Object.fromEntries(Object.entries(data || {}).map(([k, v]) => [k, Array.isArray(v) ? { n: v.length, keys: v[0] && typeof v[0] === 'object' ? Object.keys(v[0]).slice(0, 50) : typeof v[0] } : typeof v]));
+    const brief = (x: any): Record<string, unknown> => Object.fromEntries(Object.entries(x || {}).filter(([, v]) => v == null || typeof v !== 'object').slice(0, 20));
+    out.categories = (Array.isArray(data?.categories) ? data.categories : []).slice(0, 200).map(brief);
+    out.subcategories = (Array.isArray(data?.subcategories) ? data.subcategories : []).slice(0, 500).map(brief);
+    const events: any[] = Array.isArray(data?.events) ? data.events : [];
+    const markets: any[] = Array.isArray(data?.markets) ? data.markets : [];
+    const selections: any[] = Array.isArray(data?.selections) ? data.selections : [];
+    out.sampleMarket = markets[0] ?? null;
+    out.sampleSelection = selections[0] ?? null;
+    // The card's first fight with a moneyline.
+    const cardNames = new Set<string>();
+    try {
+      const card = await fetchUpcomingUFCCard(false);
+      for (const f of card?.fighters || []) for (const n of [f.f1, f.f2]) { const k = normalizeOddsName(n); if (k) cardNames.add(k.toLowerCase()); }
+    } catch { /* unfiltered */ }
+    const ml = new Set(markets.filter((m: any) => /^moneyline$/i.test(String(m?.name || '').trim())).map((m: any) => m?.id));
+    const byEvent = new Map<string, any[]>();
+    for (const sel of selections) {
+      if (!ml.has(sel?.marketId)) continue;
+      const eid = String(markets.find((m: any) => m?.id === sel?.marketId)?.eventId || sel?.eventId || '');
+      if (eid) byEvent.set(eid, [...(byEvent.get(eid) || []), sel]);
+    }
+    const nameOf = (sel: any): string => String(sel?.participants?.[0]?.name || sel?.label || '').trim();
+    let chosen: { eid: string; sels: any[] } | null = null;
+    for (const [eid, sels] of byEvent) {
+      if (sels.length < 2) continue;
+      const names = sels.map(nameOf);
+      if (!cardNames.size || names.some((n) => cardNames.has(String(normalizeOddsName(n) || '').toLowerCase()))) { chosen = { eid, sels }; break; }
+    }
+    if (!chosen) throw new Error('No card fight with a DK moneyline');
+    const names = chosen.sels.map(nameOf).slice(0, 2);
+    const slug = names.join('-vs-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'fight';
+    const url = `https://sportsbook.draftkings.com/event/${slug}/${chosen.eid}?ufcprobe=1`;
+    out.event = { id: chosen.eid, names, url, event: events.find((e: any) => String(e?.id) === chosen!.eid) ? brief(events.find((e: any) => String(e?.id) === chosen!.eid)) : null };
+    out.mlSelections = chosen.sels;
+    const tab = await chrome.tabs.create({ url, active: false });
+    tabId = tab.id;
+    if (tabId == null) throw new Error('Chrome didn’t open the tab');
+    await waitForTabLoad(tabId, 30000).catch(() => {});
+    await new Promise((r) => setTimeout(r, 4000));
+    const surnames = names.map((n) => n.split(/\s+/).pop()!.toLowerCase());
+    await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: dkProbeStart, args: [surnames] });
+    let page: any = null;
+    for (const end = Date.now() + 70_000; Date.now() < end;) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: dkProbePoll });
+      page = r?.result ?? null;
+      if (page?.done) break;
+    }
+    out.page = page;
+    // DK's front-end code: every /api/ address that looks like betting or pricing.
+    const found: Array<{ host: string; path: string; ctx: string }> = [];
+    const seen = new Set<string>();
+    for (const src of ((page?.scripts || []) as string[]).filter((x) => /draftkings\.com/i.test(x)).slice(0, 12)) {
+      try {
+        const js = await (await fetch(src, { signal: AbortSignal.timeout(15000) })).text();
+        const re = /["'`]((?:https?:)?\/\/[a-z0-9.-]*draftkings\.com)?(\/api\/[A-Za-z0-9_\-/.${}]{3,140})["'`]/g;
+        for (let m; (m = re.exec(js)) && found.length < 120;) {
+          const path = m[2];
+          if (!/(bet|wager|parlay|sgp|price|calc|slip|combin|yourbet)/i.test(path) || seen.has(path)) continue;
+          seen.add(path);
+          found.push({ host: m[1] || '', path, ctx: js.slice(Math.max(0, m.index - 160), m.index + 220) });
+        }
+      } catch { /* not readable */ }
+    }
+    out.bundleApis = found;
+    const caps = (page?.caps || []) as Array<{ m: string; status?: number; resp?: string }>;
+    out.ok = caps.some((c) => c.m !== 'GET' && c.status === 200 && !!c.resp);
+    out.steps.push(`captured ${caps.length} requests, ${caps.filter((c) => c.m !== 'GET').length} non-GET; ${found.length} API paths in DK's code`);
+  } catch (e) {
+    out.err = String((e as Error)?.message || e);
+  } finally {
+    if (tabId != null) await chrome.tabs.remove(tabId).catch(() => {});
+    dkSgpProbeRunning = false;
+  }
+  out.fails = out.ok ? 0 : (fresh ? 0 : prev?.fails || 0) + 1;
+  await chrome.storage.local.set({ [DK_SGP_PROBE_KEY]: out });
+  await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-probe.json`, JSON.stringify(out, null, 1), 'application/json').catch(() => {});
+  notifyAnalyzerTabs({ type: 'DK_SGP_PROBE' });
+  return { ok: !!out.ok, note: out.ok ? 'learned' : String(out.err || 'no pricing request seen') };
+}
+
 chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void recheckRecentCard('startup').then(() => repairSharedSurnameCards()); void roundSpreadScorecards().catch(() => {}); void syncRoundTotalsArchive(); void syncFightOddsArchive(); });
 chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms.create(DK_SGP_PROBE_SOON_ALARM, { delayInMinutes: 2 }); // 799
   void roundSpreadScorecards().catch(() => {});
   void recheckRecentCard('update').then(() => repairSharedSurnameCards()); // 667c, then 674
   void syncRoundTotalsArchive();

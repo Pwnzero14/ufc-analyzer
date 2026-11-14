@@ -9706,14 +9706,39 @@ function sgpFightHtml(pr: { key: string; a: AnalyzerFighter; b: AnalyzerFighter 
       <div class="sgp-body">${body}</div>
     </details>`;
 }
+// 799 — whether the extension has learned DK's SGP price request yet.
+type DkProbeStatus = { at?: number; ok?: boolean; err?: string; event?: { names?: string[] } } | null;
+let _dkProbe: DkProbeStatus | undefined;
+let _dkProbeAsked = false;
+function dkProbeStatusHtml(): string {
+  const p = _dkProbe;
+  if (p === undefined) return '';
+  const when = (t?: number): string => (t ? new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+  if (p === null) return 'DK prices: the extension learns how DraftKings prices a slip on its own, in a background tab two minutes after an update. Until then, type the price.';
+  if (p.ok) return `DK prices: learned ${when(p.at)} on ${(p.event?.names || []).join(' vs ')}. Automatic prices come with the next update; until then, type the price.`;
+  return `DK prices: the last try (${when(p.at)}) didn't get a price back${p.err ? ` (${p.err})` : ''}. ${((p as { fails?: number }).fails || 0) >= 6 ? 'Stopped after six tries; the next update tries again.' : 'It tries again every hour.'} <button type="button" class="sgp-dk-try" data-sgp-dk-try>Try now</button>`;
+}
+function refreshDkProbeStatus(): void {
+  try {
+    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    chrome.runtime.sendMessage({ type: 'DK_SGP_PROBE', status: true }, (r?: { probe?: DkProbeStatus }) => {
+      void chrome.runtime.lastError;
+      _dkProbe = r?.probe ?? null;
+      const el = document.getElementById('sgpDkStatus');
+      if (el) el.innerHTML = dkProbeStatusHtml();
+    });
+  } catch { /* not the extension (phone site) */ }
+}
 function sgpFinderSectionHtml(): string {
   const fights = sgpCardPairs();
   if (!fights.length) return '';
   if (!_sgpOpenInit) { _sgpOpenInit = true; _sgpOpen.add(fights[0]!.key); }
   bindSgpFinder();
+  if (!_dkProbeAsked) { _dkProbeAsked = true; setTimeout(refreshDkProbeStatus, 0); }
   return `<div class="synergy-pairs-section sgp-section">
       <div class="synergy-pairs-title">🎯 DK SGP FINDER</div>
       <div class="synergy-pairs-subtitle">DraftKings same-game parlays whose legs win the same way, priced by playing both fighters through the same fights. Open a fight to play it out; type DraftKings' price to see the edge. Each slip shows how many of both fighters' own UFC fights fit it. ${fights.length} fights.</div>
+      <div class="sgp-dk" id="sgpDkStatus">${dkProbeStatusHtml()}</div>
       ${fights.map(x => sgpFightHtml(x)).join('')}
     </div>`;
 }
@@ -9739,6 +9764,12 @@ function bindSgpFinder(): void {
   document.addEventListener('change', (e) => {
     const el = e.target as HTMLElement | null;
     if (el && el.closest('.sgp-section') && el.hasAttribute('data-sgp-f')) sgpFormChanged(el);
+  });
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement | null)?.closest('[data-sgp-dk-try]') as HTMLButtonElement | null;
+    if (!b) return;
+    b.disabled = true; b.textContent = 'Learning…';
+    try { chrome.runtime.sendMessage({ type: 'DK_SGP_PROBE', force: true }, () => { void chrome.runtime.lastError; refreshDkProbeStatus(); }); } catch { /* not the extension */ }
   });
   // toggle doesn't bubble: listen in the capture phase.
   document.addEventListener('toggle', (e) => {
@@ -45106,6 +45137,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
       sendResponse({ ok: true });
       return;
     }
+    if ((msg as { type?: string }).type === 'DK_SGP_PROBE') { refreshDkProbeStatus(); sendResponse({ ok: true }); return; }
     if (msg.type === 'CARD_WEEK_AUTO') {
       void runCardWeekAuto((msg as { by?: string }).by === 'phone' ? 'phone' : 'auto');
       sendResponse({ ok: true });
