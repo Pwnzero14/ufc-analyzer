@@ -58207,6 +58207,22 @@ html.is-phone-web #cardContainer .dg .dg-title em { letter-spacing: .06em; }
 .sgp-best-fight i { font-style: normal; font: 600 10px 'JetBrains Mono', monospace; color: var(--gold, #f8c64a); margin-left: 6px; }
 .sgp-best > .sgp-dk-try { margin: 8px 12px 0; }
 .sgp-best-empty, .sgp-best-note { padding: 8px 12px 10px; color: var(--text3); font-size: 11.5px; }
+/* PASS 803 — SGP Finder report card */
+.sgp-grade { margin: 0 0 14px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.sgp-grade > summary { cursor: pointer; list-style: none; }
+.sgp-grade > summary::-webkit-details-marker { display: none; }
+.sgp-grade .sgp-best-h { color: var(--blue, #56c3ff); }
+.sgp-g-tw { overflow-x: auto; padding: 0 12px; }
+.sgp-g-t { border-collapse: collapse; font: 500 12px 'JetBrains Mono', monospace; min-width: 320px; }
+.sgp-g-t th, .sgp-g-t td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--border); color: var(--text2); }
+.sgp-g-t th { color: var(--text3); font-size: 10px; letter-spacing: .1em; }
+.sgp-g-t b { color: var(--text); }
+.sgp-g-list { border-top: 1px solid var(--border); }
+.sgp-g-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--text2); }
+.sgp-g-row .sgp-g-legs { min-width: 0; }
+.sgp-g-row i { font-style: normal; font: 600 10px 'JetBrains Mono', monospace; color: var(--gold, #f8c64a); }
+.sgp-g-num { font: 500 11px 'JetBrains Mono', monospace; color: var(--text3); white-space: nowrap; }
+.sgp-g-hit { color: var(--green); } .sgp-g-miss { color: var(--red); } .sgp-g-pend { color: var(--text3); }
 /* PASS 792 · stack safety: line moves since open, shaky fights, fights left out */
 .ssk-mv { font-size: 8px; font-weight: 800; border-radius: 3px; padding: 0 4px; border: 1px solid var(--border); white-space: nowrap; }
 .ssk-mv.good { color: var(--green); border-color: rgba(32,223,143,0.4); }
