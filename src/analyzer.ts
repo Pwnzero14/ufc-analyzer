@@ -9918,7 +9918,7 @@ function dkTagHtml(a: DkAuto, typed: boolean): string {
   if (a.miss) return `<span class="sgp-dkt off">not on DK's SGP menu: ${sgpAttr(a.miss)}</span>`;
   if (!a.key) return '<span class="sgp-dkt off">not in DK\u2019s SGP builder yet</span>';
   if (a.am != null) return `<span class="sgp-dkt${typed ? '' : ' on'}">DK ${fmtAmerican(a.am)}${a.single ? ' (one leg)' : ''} \u00b7 ${dkWhen(a.px?.at ?? _dkCat.at)}${typed ? ', yours used' : ''}</span>`;
-  if (a.px?.state) return `<span class="sgp-dkt off">${/incorrect/i.test(a.px.state) ? 'DK won\u2019t put these legs together' : `DK gave no price (${sgpAttr(a.px.state)})`}</span>`;
+  if (a.px?.state) return `<span class="sgp-dkt off">${/incorrect|cannotbecombined|noncombinable/i.test(a.px.state) ? 'DK won\u2019t put these legs together' : `DK gave no price (${sgpAttr(a.px.state)})`}</span>`;
   if (a.px?.err) return `<span class="sgp-dkt off">DK price failed (${sgpAttr(a.px.err)})</span>`;
   return dkIsExt() ? '<span class="sgp-dkt">asking DK\u2026</span>' : '<span class="sgp-dkt">no DK price yet (the laptop asks)</span>';
 }
