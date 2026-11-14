@@ -9937,7 +9937,8 @@ function dkAutoStatusHtml(): string {
 function dkSgpLoad(): void {
   try {
     if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
-    chrome.storage.local.get([DK_CAT_KEY, DK_PX_KEY], (r?: Record<string, unknown>) => {
+    // The same call shape as the rest of the page (the laptop's chrome types reject a typed callback).
+    void new Promise<Record<string, any>>(res => chrome.storage.local.get([DK_CAT_KEY, DK_PX_KEY], res)).then((r) => {
       const c = r?.[DK_CAT_KEY] as typeof _dkCat | undefined;
       const p = r?.[DK_PX_KEY] as typeof _dkPx | undefined;
       if (c?.fights) _dkCat = c;
