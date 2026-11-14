@@ -33,6 +33,26 @@ export interface SfRate { n: number; both: number; cards: number }
 const key = (s: string | null | undefined): string => String(s || '').trim().toLowerCase();
 const isFt = (t: string): boolean => t.startsWith('FightTime');
 
+/** 797: how far past its line an under leg's normal-pace output over the full span may run
+ *  and still count as cashable without an early finish. Archive check (11-13, Underdog
+ *  lines, career pace): both-under pairs with each leg within 1.2x hit 25/41 (61%), 12/27
+ *  (44%) past R1; the rest hit about 40%, and about 22% past R1, mostly on R1 finishes. */
+export const SF_UNDER_PACE_MAX = 1.2;
+
+/** 797: can this under leg cash in a fight that goes the full scheduled distance, at the
+ *  fighter's normal pace? `slpm` is strikes landed per minute, `tdPer15` takedowns per 15
+ *  minutes. Fight time under 7.5 minutes is an early finish by definition; FP unders hold
+ *  in a decision loss. Missing pace answers false (can't show the pair makes sense). */
+export function sfUnderHoldsFullFight(type: string, line: number, pace: { slpm?: number | null; tdPer15?: number | null }, rounds: number): boolean {
+  if (!(line > 0)) return false;
+  const mins = (rounds === 5 ? 5 : 3) * 5;
+  if (type === 'SS') return pace.slpm != null && pace.slpm * mins <= SF_UNDER_PACE_MAX * line;
+  if (type === 'SS_R1') return pace.slpm != null && pace.slpm * 5 <= SF_UNDER_PACE_MAX * line;
+  if (type === 'TD') return pace.tdPer15 != null && pace.tdPer15 * (mins / 15) <= SF_UNDER_PACE_MAX * line;
+  if (type === 'FightTimeLo') return false;
+  return true;   // FightTimeMid / FightTimeHi / Fantasy
+}
+
 /** "SS:O" + "TD:U" in a fixed order, so A/B and B/A are one type. */
 export function sfPairType(a: string, aDir: 'O' | 'U', b: string, bDir: 'O' | 'U'): string | null {
   const x = `${a}:${aDir}`, y = `${b}:${bDir}`;

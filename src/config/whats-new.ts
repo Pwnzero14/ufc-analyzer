@@ -16,6 +16,21 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '797', date: '2026-11-13', title: 'Same-Fight Finder: both-under pairs have to make sense past R1',
+    text: 'A pair with both legs under now shows only when each under would still hold over a full fight at that fighter\u2019s normal pace (strikes or takedowns per minute over the scheduled rounds, within 1.2x the line). The rest mostly cash only when the fight ends early. On past cards the pairs that pass hit 25 of 41 (61%), and 12 of 27 (44%) when the fight got past R1; the others hit about 40%, and about 22% past R1. A fight time under below 7.5 minutes counts as an early finish; an FP under passes (a decision loss keeps it under).',
+    where: 'Parlay Lab \u203a Same-Fight Finder',
+  },
+  {
+    id: '796', date: '2026-11-13', title: 'Betr unders only where Betr posts them',
+    text: 'Betr posts the under on some lines only: Harrison\u2019s TD 2.5 has a Less button, Diaz\u2019s and Hokit\u2019s are More only, and tonight no Betr SS line has one. Best Picks already read Betr\u2019s side flags; the Same-Fight Finder, the board\u2019s lean book, Challengers, the placement breakdown, the line shop and the Rule Tester scan used an older check that let every Betr under through. They now use the same rules, so an under shows on a book that takes it (Gurule\u2019s SS under no longer shows Betr\u2019s 28.5).',
+    where: 'Parlay Lab \u203a Same-Fight Finder \u00b7 board \u00b7 Challengers \u00b7 line shop',
+  },
+  {
+    id: '795', date: '2026-11-13', title: 'Fight Time and SS from the same fight: alt lines only',
+    text: 'Underdog, PrizePicks and Betr won\u2019t put a fight\u2019s Fight Time leg in a slip with a standard SS line from that fight; only an alt SS line goes with it, and alt lines aren\u2019t in the analyzer. The Same-Fight Finder no longer lists those pairs (on UFC 334 they filled up to five of its six rows, on Underdog and Betr), and a Parlay Lab slip holding one marks those books not on X with a \u26d4 FT + SS: ALT LINES ONLY chip, so the star goes to a book that takes the slip as built.',
+    where: 'Parlay Lab \u203a Same-Fight Finder \u00b7 slip payouts',
+  },
+  {
     id: '794', date: '2026-11-13', title: 'Line-move chips now say what moves like that did',
     text: 'The line-move chips on the SS stacks, stack slips and dog pairs used to color a move by the number alone, so a dropped SS line read as harder for an under. Your archive says the side a line moves toward has kept winning: SS unders at a dropped line hit 66% (70% after a big drop) against 59% when the line didn\u2019t move, and SS overs at a raised line 47% against 41%. FP lines that moved either way went over about 50% against 38%, and a dropped fight-time line went over 57% against 44%. Each chip is now green when that kind of move (stat, direction, size) helped the leg\u2019s side by 4 points or more on past cards, red when it hurt by 4 or more, and grey when there\u2019s no clear effect or too few past lines; hover it for the numbers. The rates are measured fresh from the archive each time it loads. So UFC 334\u2019s under-stack legs whose Underdog lines dropped now read green.',
     where: 'AI Best Picks \u203a SS stacks \u00b7 DOG PAIRS',

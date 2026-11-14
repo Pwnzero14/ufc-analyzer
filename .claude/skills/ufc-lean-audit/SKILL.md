@@ -28,8 +28,15 @@ platform-specific reality, not theory.
 - Betr's dog FP OVER is inflated to +money — not true pick-em value. The user
   does not take those. (So a dog's Betr FP cell has NO takeable side: no under,
   and an over the user won't play.)
-- PrizePicks and Betr offer SS both sides to all fighters — SS picks are safe
-  on side availability. **Underdog takes SS unders for favourites too** (Abdi,
+- **Fight Time + SS from the same fight can't share a slip** on Underdog, PrizePicks or
+  Betr at standard lines; only an alt SS line goes with FT (his word, 2026-11-13), and the
+  analyzer carries no alt lines. `FT_SS_BLOCKED_BOOKS` in config; Parlay Lab marks those
+  books not on X and the Same-Fight Finder skips the pair. Pick6 posts no FT lines and
+  posts control time More only.
+- PrizePicks offers SS both sides to all fighters. **Betr posts unders on some lines
+  only** (SS and TD; boosted lines are More only): trust its feed's side flags
+  (`betr_ss_under_avail`, `betr_td_under_avail`). Every placeability reader goes through
+  `ssUnderBookOffered` / `tdUnderBookOffered` (pass 796). **Underdog takes SS unders for favourites too** (Abdi,
   2026-11-13, MODEL v87): `ssUnderBookOffered` reads its `ud_ss_under_avail` flag
   (it used to say underdogs only). Pick6 still takes SS unders for favourites only.
 - **Same-fight tax** (MODEL v87, `SAME_FIGHT_TAX`): Underdog and PrizePicks cut a

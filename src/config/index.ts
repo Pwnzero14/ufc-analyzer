@@ -1112,3 +1112,7 @@ export const SAME_FIGHT_TAX: Record<string, SameFightTaxRule> = {
   pp_power: { bySize: { 2: { 1: 2 / 3 }, 4: { 1: 0.875, 2: 0.525 } } },
   pp_flex: { bySize: { 2: { 1: 1.7 / 2 } } }, // bigger Flex slips: not measured (assumed from the 2-pick)
 };
+// PASS 795 (his word, 11-13): the pick'em apps won't put a fight's Fight Time leg in a
+// slip with a standard SS line from that fight; only alt SS lines go with it, and the
+// analyzer carries no alt lines. Pick6 posts no FT lines, so it isn't listed.
+export const FT_SS_BLOCKED_BOOKS: readonly string[] = ['underdog', 'prizepicks', 'betr'];
