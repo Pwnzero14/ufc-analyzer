@@ -8069,7 +8069,11 @@ async function dkSgpPriceSets(sets: string[][], why: string, force = false): Pro
     const prev = st[DK_SGP_PRICES_KEY] as { byIds?: Record<string, DkSgpPx>; ver?: string; host?: string; pausedUntil?: number; pauseWhy?: string } | undefined;
     const now = Date.now();
     // Refresh and his own Check-your-slip ask skip the 15-minute gap, never a refusal's wait.
-    if ((prev?.pausedUntil || 0) > now && ((!force && why !== 'check') || prev?.pauseWhy === 'refused')) return { ok: false, priced: 0, note: 'DK paused answers' };
+    if ((prev?.pausedUntil || 0) > now && ((!force && why !== 'check') || prev?.pauseWhy === 'refused')) {
+      // 800g: an update's after-install alarm can replace the next batch's alarm; set it again.
+      chrome.alarms.create(DK_SGP_PROBE_SOON_ALARM, { when: (prev?.pausedUntil || now) + 30 * 1000 });
+      return { ok: false, priced: 0, note: 'DK paused answers' };
+    }
     const byIds: Record<string, DkSgpPx> = {};
     for (const [k, v] of Object.entries(prev?.byIds || {})) if (v && now - (v.at || 0) < DK_SGP_PRICE_KEEP_MS) byIds[k] = v;
     const fresh = force ? 60 * 1000 : DK_SGP_PRICE_FRESH_MS;
