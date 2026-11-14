@@ -7651,6 +7651,38 @@ function dkProbeRead(): unknown {
   return { caps: (window as unknown as { __ufcDkCaps?: unknown[] }).__ufcDkCaps ?? [], slip: el ? el.innerText.replace(/\s+/g, ' ').slice(0, 3000) : '' };
 }
 
+/** 799h: the same SGP feed read and price call, sent from the extension (it may call any
+ *  DK address, and sees the real status when DK refuses one). */
+async function dkSgpFeedBg(url: string): Promise<{ status?: number; error?: string; text?: string; summary?: unknown; markets?: Array<{ id: string; name?: string }>; selections?: Array<{ id: string; m: string; label?: string; who?: string }> }> {
+  try {
+    const res = await fetch(url, { credentials: 'include', signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
+    const text = await res.text();
+    let d: any = null;
+    try { d = JSON.parse(text); } catch { return { status: res.status, text: text.slice(0, 2000) }; }
+    const markets = (Array.isArray(d?.markets) ? d.markets : []).map((m: any) => ({ id: String(m?.id), name: m?.name, sub: m?.subcategoryId, type: m?.marketType?.name }));
+    const selections = (Array.isArray(d?.selections) ? d.selections : []).map((x: any) => ({ id: String(x?.id), m: String(x?.marketId), label: x?.label, pts: x?.points, odds: x?.displayOdds?.american ?? x?.displayOdds, who: x?.participants?.[0]?.name }));
+    return { status: res.status, summary: { keys: Object.keys(d || {}), shapes: Object.fromEntries(Object.entries(d || {}).map(([k, v]) => [k, Array.isArray(v) ? { n: v.length, keys: v[0] && typeof v[0] === 'object' ? Object.keys(v[0]).slice(0, 30) : typeof v[0] } : typeof v])) }, markets: markets.slice(0, 150), selections: selections.slice(0, 500) };
+  } catch (e) { return { error: String((e as Error)?.message || e) }; }
+}
+async function dkCalcBg(host: string, version: string, ids: string[], sgp: boolean, shape = 'prepack'): Promise<{ url: string; sgp: boolean; shape: string; ids: string[]; status?: number; text?: string; error?: string }> {
+  const url = `${host.replace(/\/?$/, '/')}api/wager/v1/calculateBets`;
+  const yb = ids.map((id) => (shape === 'plain' ? { id, yourBetGroup: 1 } : { id, prePackId: null, yourBetGroup: 1 }));
+  const body = sgp ? { selections: [], selectionsForYourBet: yb, oddsStyle: 'american' } : { selections: ids.map((id) => ({ id, prePackId: null })), selectionsForYourBet: [], oddsStyle: 'american' };
+  try {
+    const res = await fetch(url, {
+      method: 'POST', credentials: 'include', signal: AbortSignal.timeout(15000), body: JSON.stringify(body),
+      headers: {
+        Accept: 'application/json', 'Content-Type': 'application/json', ClientType: 'Website',
+        'X-Client-Name': 'web', 'X-Client-Version': version || '0.0.0', 'X-Client-Feature': 'betslip',
+        'X-Client-Widget-Name': 'betslip', 'X-Client-Widget-Version': '0.0.0',
+        'X-Api-Features': JSON.stringify({ EnableFullSGPDrivenFlow: true }),
+      },
+    });
+    const text = await res.text();
+    return { url, sgp, shape, ids, status: res.status, text: text.length > 20000 ? `${text.slice(0, 20000)}...` : text };
+  } catch (e) { return { url, sgp, shape, ids, error: String((e as Error)?.message || e) }; }
+}
+
 async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean; note: string }> {
   if (dkSgpProbeRunning) return { ok: false, note: 'already running' };
   const prev = (await chrome.storage.local.get([DK_SGP_PROBE_KEY]))[DK_SGP_PROBE_KEY] as { at?: number; ok?: boolean; fails?: number } | undefined;
@@ -7776,6 +7808,24 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
         if (d1) tries.push([[ml, d1], 'prepack'], [[ml, d1], 'both']);
         for (const [ids, shape] of tries.slice(0, 6)) calcs.push(await run(dkProbeCalc, [host, ver, ids, true, shape]));
       }
+      // 799h: from the extension itself, on the state host, with the SGP feed's legs.
+      const bgSite = site || 'US-KY-SB';
+      const bgHost = stateHost || 'https://gaming-us-ky.draftkings.com/';
+      const bgFeed = await dkSgpFeedBg(`https://sportsbook-nash.draftkings.com/sites/${bgSite}/api/sportscontent/parlays/v1/sgp/events/${chosen.eid}`);
+      page.bgFeed = { status: bgFeed.status, error: bgFeed.error, text: bgFeed.text, summary: bgFeed.summary, markets: bgFeed.markets, selections: bgFeed.selections?.slice(0, 250) };
+      const bName = new Map((bgFeed.markets || []).map((m) => [m.id, String(m.name || '')]));
+      const bSel = bgFeed.selections || [];
+      const bMl = bSel.find((x) => /moneyline/i.test(bName.get(x.m) || '') && surnames.some((n) => String(x.label || x.who || '').toLowerCase().includes(n)));
+      const bRd = bSel.find((x) => /round/i.test(bName.get(x.m) || '') && /over/i.test(String(x.label || '')));
+      const bSs = bSel.find((x) => /significant/i.test(bName.get(x.m) || '') && /\+/.test(String(x.label || '')));
+      const bLegs = [bMl?.id, bRd?.id, bSs?.id].filter((x): x is string => !!x);
+      page.bgLegs = [bMl, bRd, bSs].filter(Boolean).map((x) => ({ ...x, market: bName.get(x!.m) }));
+      const bg: unknown[] = [];
+      bg.push(await dkCalcBg(bgHost, ver, [ml], false));
+      if (bLegs.length >= 2) { bg.push(await dkCalcBg(bgHost, ver, bLegs.slice(0, 2), true)); if (bLegs.length >= 3) bg.push(await dkCalcBg(bgHost, ver, bLegs, true)); }
+      if (legs[1]) bg.push(await dkCalcBg(bgHost, ver, [ml, legs[1].id], true));
+      page.bgCalcs = bg;
+      page.steps.push(`from the extension: SGP feed ${bgFeed.status ?? bgFeed.error}; calculateBets ${bg.map((c) => (c as { status?: number; error?: string }).status ?? (c as { error?: string }).error).join(', ')}`);
       page.calcs = calcs;
       page.steps.push(`calculateBets: ${calcs.map((c) => (c as { status?: number; error?: string } | null)?.status ?? (c as { error?: string } | null)?.error ?? '?').join(', ')}`);
     } catch (e) { page.steps.push(`calc test failed: ${String((e as Error)?.message || e)}`); }
@@ -7840,7 +7890,8 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     if (tabId != null) await chrome.tabs.remove(tabId).catch(() => {});
     dkSgpProbeRunning = false;
   }
-  if (((out.page as { calcs?: Array<{ status?: number; sgp?: boolean; text?: string }> } | undefined)?.calcs || []).some((c) => c?.status === 200 && c?.sgp && /"bets":\[\{/.test(c?.text || ''))) { out.ok = true; out.err = undefined; }
+  { const pg = out.page as { calcs?: Array<{ status?: number; sgp?: boolean; text?: string }>; bgCalcs?: Array<{ status?: number; sgp?: boolean; text?: string }> } | undefined;
+    if ([...(pg?.calcs || []), ...(pg?.bgCalcs || [])].some((c) => c?.status === 200 && c?.sgp && /"bets":\[\{/.test(c?.text || ''))) { out.ok = true; out.err = undefined; } }
   out.fails = out.ok ? 0 : (fresh ? 0 : prev?.fails || 0) + 1;
   await chrome.storage.local.set({ [DK_SGP_PROBE_KEY]: out });
   await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-probe.json`, JSON.stringify(out, null, 1), 'application/json').catch(() => {});
