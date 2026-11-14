@@ -8093,19 +8093,41 @@ async function dkSgpPriceSets(sets: string[][], why: string, force = false): Pro
     const ver = String(slip?.ver || prev?.ver || '');
     let priced = 0, paused = 0;
     const samples: unknown[] = [];
+    // 800c (11-14 run): DK answered six calls from one page load, then stopped. So the
+    // tab reloads after every five calls (a fresh load lets DK's page check itself
+    // again), and a refused call gets one more try after a reload before pricing pauses.
+    const tid = tabId;
+    let sinceLoad = 0, failed: unknown = null;
+    const call = async (ids: string[]): Promise<{ status?: number; text?: string; error?: string }> => {
+      const [x] = await chrome.scripting.executeScript({ target: { tabId: tid }, world: 'MAIN', func: dkProbeCalc, args: [host, ver, ids, true, 'prepack'] }).catch(() => [null]);
+      sinceLoad++;
+      return ((x as { result?: unknown } | null)?.result ?? { error: 'page call failed' }) as { status?: number; text?: string; error?: string };
+    };
+    const reload = async (): Promise<void> => {
+      await chrome.tabs.reload(tid).catch(() => {});
+      await new Promise((res) => setTimeout(res, 800));
+      await waitForTabLoad(tid, 30000).catch(() => {});
+      await new Promise((res) => setTimeout(res, 3000));
+      sinceLoad = 0;
+    };
+    const save = async (): Promise<void> => {
+      await chrome.storage.local.set({ [DK_SGP_PRICES_KEY]: { v: 1, at: Date.now(), via: 'page', host, ver, why, byIds } });
+      notifyAnalyzerTabs({ type: 'DK_SGP_PRICES' });
+    };
     for (const ids of todo.slice(0, DK_SGP_MAX_SETS)) {
-      const [x] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: dkProbeCalc, args: [host, ver, ids, true, 'prepack'] }).catch(() => [null]);
-      const r = ((x as { result?: unknown } | null)?.result ?? { error: 'page call failed' }) as { status?: number; text?: string; error?: string };
+      if (sinceLoad >= 5) { await save(); await reload(); }
+      let r = await call(ids);
+      if (r.status !== 200) { await reload(); r = await call(ids); }
       const px = r.status === 200 ? dkSgpParse(r.text || '') : { am: null, dec: null, err: r.error || `HTTP ${r.status ?? '?'}` };
       byIds[ids.join(',')] = { ...px, at: Date.now(), via: 'page' };
-      if (samples.length < 6) samples.push({ ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 2500) });
+      if (samples.length < 3) samples.push({ ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 1500) });
       if (px.am != null) priced++;
-      if (r.status !== 200) { paused = Date.now() + 30 * 60 * 1000; break; }
+      if (r.status !== 200) { failed = { ids, status: r.status, error: r.error, text: dkNoTokens(String(r.text || '')).slice(0, 1500), afterPriced: priced }; paused = Date.now() + 10 * 60 * 1000; break; }
       await new Promise((res) => setTimeout(res, 2500));
     }
     await chrome.storage.local.set({ [DK_SGP_PRICES_KEY]: { v: 1, at: Date.now(), via: 'page', host, ver, why, pausedUntil: paused || undefined, byIds } });
     // What DK answered, for Claude's checks (no tokens, cookies or headers).
-    await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-prices.json`, JSON.stringify({ at: Date.now(), why, host, asked: todo.length, priced, paused: !!paused, samples }, null, 1), 'application/json').catch(() => {});
+    await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-prices.json`, JSON.stringify({ at: Date.now(), why, host, asked: todo.length, priced, paused: !!paused, failed, samples }, null, 1), 'application/json').catch(() => {});
     notifyAnalyzerTabs({ type: 'DK_SGP_PRICES' });
     return { ok: priced > 0, priced, note: paused ? 'DK paused answers' : undefined };
   } catch (e) {
