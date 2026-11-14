@@ -113,6 +113,9 @@ export function legNeeds(leg: ExpLegIn): ExpNeed[] {
       len(over ? 'long' : 'short'); break;
     case 'fg60': case 'frnd': case 'frndm':
       if (over) len('short'); break;
+    case 'fsr':
+      // 801: a NO needs a finish before that round; a YES says little about the end.
+      if (!over) len('short'); break;
     case 'rnd': case 'altrnd':
       if (!over) break;
       win(me);
