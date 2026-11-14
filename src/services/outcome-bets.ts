@@ -104,6 +104,10 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
   { key: 'frnd', label: 'FIGHT ROUND', says: p => (p === '…' ? 'the fight ends inside the distance in that round, whoever wins' : `the fight ends inside the distance in R${p}, whoever wins (Winning Round of Either Fighter)`), picks: ROUND_ONE, fight: true },
   { key: 'frndm', label: 'FIGHT RND + METHOD', says: p => { const f = fightRoundMethodPick(p); return f ? `the fight ends by ${f.how === 'ko' ? 'KO/TKO or DQ' : 'submission'} in R${f.round}, whoever wins (Winning Round and Method)` : 'the fight ends in that round by that method, whoever wins'; }, picks: FIGHT_ROUND_METHOD, fight: true, pickHint: 'round and method' },
   { key: 'gtd', label: 'GOES THE DISTANCE', says: () => 'the fight goes the distance, whoever wins (a draw counts)', fight: true },
+  // 801: FanDuel's "Fight To Start Round 3" (DK: "Fight to Reach Round 3"): YES when that
+  // round begins, whoever wins. A finish in an earlier round, or a stoppage between
+  // rounds (UFCStats: the earlier round at 5:00), is a NO; a decision is a YES.
+  { key: 'fsr', label: 'FIGHT STARTS', says: p => (p === '\u2026' || !p ? 'the fight reaches the start of that round, whoever wins' : `the fight reaches the start of R${p}, whoever wins (no finish in R1${Number(p) > 2 ? `-R${Number(p) - 1}` : ''})`), picks: [['2', 'R2'], ['3', 'R3'], ['4', 'R4'], ['5', 'R5']], fight: true, pickHint: 'round' },
   { key: 'fsdec', label: 'FIGHT S/M-DEC', says: () => 'fight is won by split or majority decision (either fighter)', fight: true },
   { key: 'fudec', label: 'FIGHT U-DEC', says: () => 'fight is won by unanimous decision (either fighter)', fight: true },
   // 727: a point taken by the referee at any time in the fight (either fighter).
@@ -280,6 +284,13 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
         const howOk = want.how == null || (want.how === 'ko' ? mth === MTH.KO || mth === MTH.DQ : mth === MTH.SUB);
         yes = howOk && rnd === want.round;
       }
+    } else if (stat === 'fsr') {
+      // 801: the round the fight ended in is the last one that started (a decision
+      // ends in the last scheduled round), so the picked round began when it's at least that.
+      const want = Number(pick);
+      const rnd = roundEnded(get);
+      if (!(want >= 2) || rnd == null) return { outcome: 'pending', actual: null };
+      yes = rnd >= want;
     } else
     yes = stat === 'gtd' ? isDec(mth) : win !== 0.5 && (stat === 'fudec' ? mth === MTH.UDEC : mth === MTH.SDEC || mth === MTH.MDEC);
   } else {

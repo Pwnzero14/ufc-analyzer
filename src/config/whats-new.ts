@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '801', date: '2026-11-14', title: 'Add bet: Fight Starts Round',
+    text: 'Add bet has a new fight result: FIGHT STARTS, for FanDuel\u2019s "Fight To Start Round 3" (DraftKings\u2019 "Fight to Reach Round 3"). Pick the bout and the round (R2 to R5), then YES or NO. It settles on its own: YES when that round began, so a finish in an earlier round is a NO, a stoppage between rounds is a NO, and a decision is a YES. The model\u2019s chance for it is the fight running past that round\u2019s start, and a NO counts as a bet on an early finish when the ledger checks your slips for legs that need opposite fights.',
+    where: 'Add bet \u203a Fight result \u203a FIGHT STARTS',
+  },
+  {
     id: '800', date: '2026-11-14', title: 'DraftKings\u2019 SGP prices, filled in for you',
     text: 'The SGP Finder now fills in DraftKings\u2019 own price for each suggested slip and for the slip in Check your slip, with the edge worked out from it. The extension reads every card fight\u2019s legs from DraftKings\u2019 SGP builder, then asks DraftKings\u2019 bet slip what each slip pays, from a DraftKings tab in the background, a few seconds apart. It only asks for prices and never places a bet. A ladder rung DraftKings doesn\u2019t post moves to its nearest rung at or below it (or its lowest), and the chance is worked out again for that rung. Each price shows when it was asked; a price you type always wins, and slips DraftKings won\u2019t put together say so. Prices refresh when Parlay Lab opens (at most every 10 minutes) and every hour, and the phone shows the laptop\u2019s.',
     where: 'Parlay Lab \u203a DK SGP Finder',

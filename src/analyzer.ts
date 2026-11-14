@@ -10133,6 +10133,8 @@ function sdBetLeg(l: { stat: string; dir: 'OVER' | 'UNDER'; line: number | null;
     case 'frnd': { const r = Number(l.pick); return r >= 1 ? res({ kind: 'fend', rounds: [r] }) : null; }
     case 'frndm': { const f = fightRoundMethodPick(l.pick); return f ? res({ kind: 'fend', rounds: [f.round], how: f.how }) : null; }
     case 'gtd': return res({ kind: 'gtd' });
+    // 801: the fight reaching round X is the fight running past (X-1) x 5 minutes.
+    case 'fsr': { const r = Number(l.pick); return r >= 2 ? { who, stat: 'ft', dir, line: (r - 1) * 5 } : null; }
     case 'ss_most': return res({ kind: 'most_ss' });
     case 'td_most': return res({ kind: 'most_td' });
     default: return null;
@@ -52776,7 +52778,7 @@ function fnRootHtml(b: FnBout): string {
     const toDec = (yes && (l.stat === 'gtd' || l.stat === 'fudec' || l.stat === 'fsdec' || l.stat === 'udec' || l.stat === 'sdec' || (l.stat === 'rnd' && l.pick === 'D')))
       || (!yes && (l.stat === 'itd' || l.stat === 'g60')) || (l.stat === 'ft' && yes);
     const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'fg60' || l.stat === 'frnd' || l.stat === 'frndm' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D') || (l.stat === 'wrnd' && /^u/i.test(String(l.pick || '')))))
-      || (!yes && l.stat === 'gtd') || (l.stat === 'ft' && !yes);
+      || (!yes && (l.stat === 'gtd' || l.stat === 'fsr')) || (l.stat === 'ft' && !yes);
     if (toDec) long.push(what);
     if (finish) short.push(what);
     // Count props: whose numbers you need up, whose down.
