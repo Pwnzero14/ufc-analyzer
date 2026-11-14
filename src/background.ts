@@ -7587,6 +7587,28 @@ async function dkProbeCalc(host: string, version: string, ids: string[], sgp: bo
   }
 }
 
+/** DK's SGP builder feed for one fight, read from the page the way SGP mode reads it,
+ *  boiled down to markets and their legs. */
+async function dkProbeSgpFeed(url: string): Promise<unknown> {
+  try {
+    const res = await fetch(url, { credentials: 'include', headers: { accept: 'application/json' } });
+    const text = await res.text();
+    let d: any = null;
+    try { d = JSON.parse(text); } catch { return { url, status: res.status, text: text.slice(0, 3000) }; }
+    const markets: any[] = Array.isArray(d?.markets) ? d.markets : [];
+    const sels: any[] = Array.isArray(d?.selections) ? d.selections : [];
+    return {
+      url, status: res.status,
+      keys: Object.keys(d || {}),
+      shapes: Object.fromEntries(Object.entries(d || {}).map(([k, v]) => [k, Array.isArray(v) ? { n: v.length, keys: v[0] && typeof v[0] === 'object' ? Object.keys(v[0]).slice(0, 30) : typeof v[0] } : typeof v])),
+      markets: markets.slice(0, 120).map((m) => ({ id: m?.id, name: m?.name, sub: m?.subcategoryId, type: m?.marketType?.name, tags: m?.tags })),
+      selections: sels.slice(0, 400).map((x) => ({ id: x?.id, m: x?.marketId, label: x?.label, pts: x?.points, odds: x?.displayOdds?.american ?? x?.displayOdds, who: x?.participants?.[0]?.name })),
+    };
+  } catch (e) {
+    return { url, error: String((e as Error)?.message || e) };
+  }
+}
+
 /** Finds the price buttons: each leaf showing a price, up to its clickable box. */
 function dkProbeFind(): unknown {
   // DK runs the name and the price together ("Belgaroui+136", "Over1.5+120"), so no
@@ -7702,7 +7724,12 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
       const cfg = (await run(dkProbeConfig)) as { hosts?: Record<string, unknown>; sbwebversion?: string | null } | null;
       page.config = cfg;
       const hostOf = (k: string): string | null => { const v = cfg?.hosts?.[k]; return typeof v === 'string' && /^https?:\/\//.test(v) ? v : null; };
-      const hosts = [...new Set([hostOf('wagerBaseApiHost'), ...Object.keys(cfg?.hosts || {}).filter((k) => /wager/i.test(k)).map(hostOf),
+      // 799g: the page's own requests name its state: gaming-us-<st> for the bet slip, /sites/US-<ST>-SB/ for content.
+      const feeds = ((page.before as { feeds?: string[] } | null)?.feeds || []) as string[];
+      const stateHost = (feeds.map((u) => /^https:\/\/gaming-us-[a-z]{2}\.draftkings\.com\//i.exec(u)?.[0]).find(Boolean)) || null;
+      const site = (feeds.map((u) => /\/sites\/(US-[A-Z]{2}-SB)\//.exec(u)?.[1]).find(Boolean)) || null;
+      page.site = site; page.stateHost = stateHost;
+      const hosts = [...new Set([stateHost, hostOf('wagerBaseApiHost'), ...Object.keys(cfg?.hosts || {}).filter((k) => /wager/i.test(k)).map(hostOf),
         'https://gaming-us-oh.draftkings.com/', 'https://sportsbook-nash.draftkings.com/'].filter((x): x is string => !!x))].slice(0, 4);
       // Legs from the same fight: Fight to go the Distance and Alternative Total Rounds.
       const legs: Array<{ id: string; label: string }> = [];
@@ -7726,13 +7753,28 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
         calcs.push(one);
         if (one?.status === 200) { host = h; break; }
       }
+      // The SGP builder's own legs for this fight.
+      let sgpLegs: string[] = [];
+      if (site) {
+        const feed = (await run(dkProbeSgpFeed, [`https://sportsbook-nash.draftkings.com/sites/${site}/api/sportscontent/parlays/v1/sgp/events/${chosen.eid}`])) as { markets?: Array<{ id: string; name?: string }>; selections?: Array<{ id: string; m: string; label?: string; who?: string }> } | null;
+        page.sgpFeed = feed;
+        const mName = new Map((feed?.markets || []).map((m) => [m.id, String(m.name || '')]));
+        const sel = feed?.selections || [];
+        const mlS = sel.find((x) => /moneyline/i.test(mName.get(x.m) || '') && surnames.some((n) => String(x.label || x.who || '').toLowerCase().includes(n)));
+        const rdS = sel.find((x) => /round/i.test(mName.get(x.m) || '') && /over/i.test(String(x.label || '')));
+        const ssS = sel.find((x) => /significant/i.test(mName.get(x.m) || '') && /\+/.test(String(x.label || '')));
+        sgpLegs = [mlS?.id, rdS?.id, ssS?.id].filter((x): x is string => !!x);
+        page.sgpLegs = [mlS, rdS, ssS].filter(Boolean).map((x) => ({ ...x, market: mName.get(x!.m) }));
+      }
       if (host) {
         const tries: Array<[string[], string]> = [];
+        if (sgpLegs.length >= 2) tries.push([sgpLegs.slice(0, 2), 'prepack'], [sgpLegs.slice(0, 2), 'plain']);
+        if (sgpLegs.length >= 3) tries.push([sgpLegs, 'prepack']);
         const d1 = legs[0]?.id, r1 = legs[1]?.id;
         if (d1 && r1) tries.push([[d1, r1], 'plain'], [[d1, r1], 'prepack']);
         if (r1) tries.push([[ml, r1], 'plain'], [[ml, r1], 'prepack'], [[ml, r1], 'both']);
         if (d1) tries.push([[ml, d1], 'prepack'], [[ml, d1], 'both']);
-        for (const [ids, shape] of tries.slice(0, 7)) calcs.push(await run(dkProbeCalc, [host, ver, ids, true, shape]));
+        for (const [ids, shape] of tries.slice(0, 6)) calcs.push(await run(dkProbeCalc, [host, ver, ids, true, shape]));
       }
       page.calcs = calcs;
       page.steps.push(`calculateBets: ${calcs.map((c) => (c as { status?: number; error?: string } | null)?.status ?? (c as { error?: string } | null)?.error ?? '?').join(', ')}`);
