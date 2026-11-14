@@ -9835,7 +9835,7 @@ type DkSgpPx = { am: number | null; dec: number | null; at: number; state?: stri
 type DkAuto = { key?: string; am?: number; px?: DkSgpPx; miss?: string; single?: boolean };
 const DK_CAT_KEY = 'dk_sgp_catalog_v1', DK_PX_KEY = 'dk_sgp_prices_v1';
 let _dkCat: { at: number; fights: DkCatFight[] } | null = null;
-let _dkPx: { at?: number; via?: string; byIds: Record<string, DkSgpPx> } = { byIds: {} };
+let _dkPx: { at?: number; via?: string; pausedUntil?: number; pauseWhy?: string; left?: number; byIds: Record<string, DkSgpPx> } = { byIds: {} };
 let _dkEnsureAt = 0, _dkEnsuring = false, _dkAsking = false;
 const dkIsExt = (): boolean => { try { return typeof chrome !== 'undefined' && !!chrome.runtime?.sendMessage && chrome.runtime.id !== 'ufc-phone'; } catch { return false; } };
 const dkFold = (n: string): string => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -9925,10 +9925,13 @@ function dkTagHtml(a: DkAuto, typed: boolean): string {
 function dkAutoStatusHtml(): string {
   const n = Object.values(_dkPx.byIds || {}).filter(p => p?.am != null).length;
   const btn = dkIsExt() ? ' <button type="button" class="sgp-dk-try" data-sgp-dk-refresh>Refresh</button>' : '';
-  if (n && _dkPx.at) return `DK prices: automatic, from DraftKings' SGP builder and bet slip (Ohio's, the one that answers; usually the same price as Kentucky's), last asked ${dkWhen(_dkPx.at)}, ${n} slips priced. A price you type wins.${btn}`;
+  const waitTxt = (_dkPx.pausedUntil || 0) > Date.now()
+    ? (_dkPx.pauseWhy === 'refused' ? ` DraftKings is limiting price checks; next try about ${dkWhen(_dkPx.pausedUntil)}.` : ` ${_dkPx.left || 'More'} slips wait for the next batch, about ${dkWhen(_dkPx.pausedUntil)}.`)
+    : '';
+  if (n && _dkPx.at) return `DK prices: automatic, from DraftKings' SGP builder and bet slip, last asked ${dkWhen(_dkPx.at)}, ${n} slips priced (five at a time, DraftKings allows only a few checks at once).${waitTxt} A price you type wins.${btn}`;
   if (_dkPx.at) {
     const errs = Object.values(_dkPx.byIds || {}).map(p => p?.err || p?.state).filter(Boolean);
-    return `DK prices: DraftKings didn't price the last ask (${dkWhen(_dkPx.at)}${errs.length ? `: ${sgpAttr(String(errs[0]))}` : ''}). Type the price for now.${btn}`;
+    return `DK prices: DraftKings didn't price the last ask (${dkWhen(_dkPx.at)}${errs.length ? `: ${sgpAttr(String(errs[0]))}` : ''}).${waitTxt} Type the price for now.${btn}`;
   }
   if (_dkCat?.fights?.length && dkIsExt()) return `DK prices: DK's SGP legs read for ${_dkCat.fights.length} fights; asking DraftKings for prices\u2026`;
   return '';
@@ -9980,6 +9983,7 @@ function dkSgpEnsure(force: boolean): void {
       if (!_dkCat?.fights?.length) { done(); return; }
       const pairs = sgpCardPairs();
       const sets: string[][] = [];
+      const checks: string[][] = [], perFight: string[][][] = [];
       let i = 0;
       const step = (): void => {
         const t0 = performance.now();
@@ -9988,11 +9992,16 @@ function dkSgpEnsure(force: boolean): void {
           const x = sgpFightOf(pr.a, pr.b);
           const cat = x ? dkCatOf(x) : null;
           if (!x || !cat) continue;
-          for (const idea of dkIdeasOf(x)) { const m = dkIdsFor(cat, x, idea.legs); if (m.ids && m.ids.length >= 2) sets.push(m.ids); }
+          const mine: string[][] = [];
+          for (const idea of dkIdeasOf(x)) { const m = dkIdsFor(cat, x, idea.legs); if (m.ids && m.ids.length >= 2) mine.push(m.ids); }
+          perFight.push(mine);
           const v = _sgpCheck.get(x.key);
-          if (v) { const m = dkIdsFor(cat, x, sgpLegsFromForm(v)); if (m.ids && m.ids.length >= 2) sets.push(m.ids); }
+          if (v) { const m = dkIdsFor(cat, x, sgpLegsFromForm(v)); if (m.ids && m.ids.length >= 2) checks.push(m.ids); }
         }
         if (i < pairs.length) { setTimeout(step, 30); return; }
+        // DraftKings prices a few at a time: his own slips first, then every fight's first idea, then the seconds...
+        sets.push(...checks);
+        for (let r = 0; perFight.some(l => l.length > r); r++) for (const l of perFight) if (l[r]) sets.push(l[r]!);
         dkRefreshOpen();
         if (!sets.length) { done(); return; }
         chrome.runtime.sendMessage({ type: 'DK_SGP_PRICE', sets, wanted: true, force, why: 'finder' }, () => { void chrome.runtime.lastError; done(); });
