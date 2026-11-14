@@ -21656,6 +21656,9 @@ function renderParlayLab(container: HTMLElement): void {
         if (a.book !== b.book) continue;
         // 795: FT with an SS line from its own fight isn't takeable at standard lines.
         if (FT_SS_BLOCKED_BOOKS.includes(a.book) && isFtSsPair(String(a.leg.stat), String(b.leg.stat))) continue;
+        // 797 (his call, 11-13): no both-under pairs. They mostly cash only when the fight
+        // ends early, so they aren't a real correlation play.
+        if (a.leg.direction === 'under' && b.leg.direction === 'under') continue;
         const t = sfPairType(a.type, a.leg.direction === 'over' ? 'O' : 'U', b.type, b.leg.direction === 'over' ? 'O' : 'U');
         const h = t ? sameFightRate(_sfRates, a.book, t) : null;
         if (!h) continue;

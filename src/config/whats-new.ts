@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '797', date: '2026-11-13', title: 'Same-Fight Finder: no both-under pairs',
+    text: 'The Finder no longer lists pairs where both legs are unders (one fighter\u2019s SS under with the other\u2019s R1 SS or TD under, and the like). They mostly cash only when the fight ends early: one such type hit 65% on first-round finishes but 24% when the fight went the distance, worse than two unrelated legs. It keeps the shapes that win a normal fight, like the winner\u2019s FP over with the loser\u2019s SS under.',
+    where: 'Parlay Lab \u203a Same-Fight Finder',
+  },
+  {
     id: '796', date: '2026-11-13', title: 'Betr unders only where Betr posts them',
     text: 'Betr posts the under on some lines only: Harrison\u2019s TD 2.5 has a Less button, Diaz\u2019s and Hokit\u2019s are More only, and tonight no Betr SS line has one. Best Picks already read Betr\u2019s side flags; the Same-Fight Finder, the board\u2019s lean book, Challengers, the placement breakdown, the line shop and the Rule Tester scan used an older check that let every Betr under through. They now use the same rules, so an under shows on a book that takes it (Gurule\u2019s SS under no longer shows Betr\u2019s 28.5).',
     where: 'Parlay Lab \u203a Same-Fight Finder \u00b7 board \u00b7 Challengers \u00b7 line shop',
