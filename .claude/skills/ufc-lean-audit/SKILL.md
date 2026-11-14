@@ -169,6 +169,11 @@ platform-specific reality, not theory.
   in Parlay Lab and in single-leg EV). Contradictory slips show ⛔
   instead of an EV number.
 - Weight-miss adjustments mutate sub-leans before effective-lean computation.
+- **DK SGP Finder (pass 798, Parlay Lab)** is display-only: it plays both fighters
+  through the same simulated fights (`analyzer/sgp-sim.ts`) on top of each one's fantasy
+  predictor (DK Round and Method prices for the ending, line pace for strikes), with
+  strikes per ending scaled to what landed (`SGP_SS_ADJ`: decisions ×0.85, subs ×0.55;
+  `dev/sgp_backtest.mjs`). It never moves a lean. DK's SGP price is typed by him.
 - **Never propose Kelly or fractional-Kelly stake sizing.** Declined twice.
   Audits report edges and risks, not bet sizes.
 - Hit-rate score ladders use `shrunkHitRate` (Laplace: +1 phantom hit/+1 miss) —

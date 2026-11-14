@@ -123,7 +123,8 @@ import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import type { VenueFactorEntry } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
-import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K } from './analyzer/fantasy-predictor.js';
+import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K, FPX_CV_MUL } from './analyzer/fantasy-predictor.js';
+import { simulateSgp, sgpChance, sgpIdeas, sgpHistoryFit, americanFair, sgpEv, type SgpSims, type SgpLegs, type SgpMethod } from './analyzer/sgp-sim.js';
 import type { FpxLine, FpxLines, FpxPace, FpxScenario, FpxResult, FpxSim, FpxMov, FpxRoundMov, FpxEndHist, FpxNs } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor, WIN_PACE, winLossPace } from './analyzer/prob-engine.js';
 import type { LenDist, League, Rate, FighterRates, JointLeg, JointEnd, JointRes, EngineTune, ScenarioKey, ScenarioOut } from './analyzer/prob-engine.js';
@@ -9555,6 +9556,251 @@ function fpxModel(f: AnalyzerFighter, opp: AnalyzerFighter | null): FpxModel | n
   }
   _fpxMemo.set(f.name, { sig, at: Date.now(), v });
   return v;
+}
+// ── PASS 798 · DK SGP FINDER ────────────────────────────────────────────────
+// DraftKings same-game parlays on one fight (winner, method, total rounds, each
+// fighter's SS ladder, most SS), priced by playing both fighters through the same
+// simulated fights (analyzer/sgp-sim.ts) on top of each one's fantasy predictor:
+// DK's Round and Method prices for who wins, how and when, the length markets for
+// the minute, and each man's strikes per ending from his line pace, the winner's
+// extra output, the finishing burst and his decision history. Shapes are kept
+// only where the legs win the same way; each fighter's own record is shown
+// against the slip. DraftKings' SGP prices aren't in the feed, so his typed price
+// gives the edge. Display only: nothing here moves a pick.
+type SgpFight = { key: string; a: AnalyzerFighter; b: AnalyzerFighter; fmA: FpxModel; fmB: FpxModel; sims: SgpSims; view?: { pA: number; pDist: number; pU15: number; ideas: ReturnType<typeof sgpIdeas> } };
+const _sgpMemo = new Map<string, SgpFight>();
+/** Prices he typed, by fight and row, so a redraw keeps them. */
+const _sgpPrices = new Map<string, string>();
+const _sgpCheck = new Map<string, Record<string, string>>();
+function sgpFightOf(a: AnalyzerFighter, b: AnalyzerFighter): SgpFight | null {
+  const fmA = fpxModel(a, b), fmB = fpxModel(b, a);
+  if (!fmA || !fmB) return null;
+  const key = [normalizeName(a.name) || a.name, normalizeName(b.name) || b.name].join('|');
+  const hit = _sgpMemo.get(key);
+  if (hit && hit.fmA === fmA && hit.fmB === fmB) return hit;
+  const cv = (fm: FpxModel): number => Math.max(0.15, Math.min(1.2, (fm.m.r.ss.cv || 0.45) * FPX_CV_MUL));
+  const sims = simulateSgp({ res: fmA.res, cv: cv(fmA) }, { res: fmB.res, cv: cv(fmB) }, fmA.d, { seed: seedOf(`${a.name}|${b.name}|sgp`) });
+  if (!sims) return null;
+  const v: SgpFight = { key, a, b, fmA, fmB, sims };
+  _sgpMemo.set(key, v);
+  return v;
+}
+/** The card's fights, favourite first in each, in board order. Nothing is
+ *  simulated here: a fight plays out when its row is opened (first row open). */
+function sgpCardPairs(): Array<{ key: string; a: AnalyzerFighter; b: AnalyzerFighter }> {
+  const seen = new Set<string>(), out: Array<{ key: string; a: AnalyzerFighter; b: AnalyzerFighter }> = [];
+  for (const f of allFighters) {
+    const o = opponentEntryOf(f);
+    if (!o || !f.db?.history?.length || !o.db?.history?.length) continue;
+    const k = [normalizeName(f.name) || f.name, normalizeName(o.name) || o.name].sort().join('|');
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const fav = (f.moneyline ?? 0) <= (o.moneyline ?? 0) ? f : o, dog = fav === f ? o : f;
+    out.push({ key: [normalizeName(fav.name) || fav.name, normalizeName(dog.name) || dog.name].join('|'), a: fav, b: dog });
+  }
+  return out;
+}
+/** Which fights he has opened, so a redraw keeps them open. */
+const _sgpOpen = new Set<string>();
+let _sgpOpenInit = false;
+const sgpSur = (n: string): string => prettyName(n).split(' ').filter(t => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(t)).slice(-1)[0] || prettyName(n);
+const sgpAttr = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function sgpLegChips(x: SgpFight, L: SgpLegs): string {
+  const A = sgpSur(x.a.name), B = sgpSur(x.b.name);
+  const meth: Record<SgpMethod, string> = { 'KO/TKO': 'KO/TKO/DQ', SUB: 'Submission', DEC: 'Decision' };
+  const chips: string[] = [];
+  if (L.winner) chips.push(`${L.winner === 'A' ? A : B} ML`);
+  if (L.method) chips.push(meth[L.method]);
+  if (L.distance === true) chips.push('Goes the distance');
+  if (L.distance === false) chips.push("Doesn't go the distance");
+  if (L.roundsOver != null) chips.push(`Over ${L.roundsOver} rounds`);
+  if (L.roundsUnder != null) chips.push(`Under ${L.roundsUnder} rounds`);
+  if (L.aMin != null) chips.push(`${A} ${L.aMin}+ SS`);
+  if (L.bMin != null) chips.push(`${B} ${L.bMin}+ SS`);
+  if (L.most) chips.push(`${L.most === 'A' ? A : B} most SS`);
+  return chips.map(c => `<span class="sgp-leg">${c}</span>`).join('');
+}
+function sgpFitText(x: SgpFight, L: SgpLegs): string {
+  const h = sgpHistoryFit(L, x.a.db?.history, x.b.db?.history);
+  const one = (name: string, r: { fit: number; of: number } | null): string => (r ? `${sgpSur(name)}'s fights <b>${r.fit}/${r.of}</b>` : `${sgpSur(name)}: no UFC record`);
+  return `fit this slip: ${one(x.a.name, h.a)} · ${one(x.b.name, h.b)}`;
+}
+const sgpPct = (p: number): string => (p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
+/** The edge chip for a typed DraftKings price. */
+function sgpEvChip(p: number, raw: string): string {
+  const a = Number(String(raw || '').replace(/[^\d+-]/g, ''));
+  const ev = raw && Number.isFinite(a) ? sgpEv(p, a) : null;
+  if (ev == null) return '<span class="sgp-ev none">type DK’s price</span>';
+  const cls = ev >= 0.05 ? 'pos' : ev <= -0.05 ? 'neg' : 'flat';
+  return `<span class="sgp-ev ${cls}">${ev >= 0 ? '+' : ''}${Math.round(ev * 100)}% EV at ${a > 0 ? '+' : ''}${a}</span>`;
+}
+function sgpIdeaHtml(x: SgpFight, key: string, title: string, L: SgpLegs, p: number): string {
+  const pk = `${x.key}|${key}`, raw = _sgpPrices.get(pk) ?? '';
+  const fair = americanFair(p);
+  return `<div class="sgp-idea" data-sgp-p="${p.toFixed(5)}">
+      <div class="sgp-legs">${sgpLegChips(x, L)}</div>
+      <div class="sgp-nums"><span class="sgp-title">${title}</span><span class="sgp-p"><b>${sgpPct(p)}</b> to hit</span><span class="sgp-fair">fair <b>${fmtAmerican(fair)}</b></span>
+        <label class="sgp-price">DK <input type="text" inputmode="numeric" data-sgp-price="${sgpAttr(pk)}" value="${sgpAttr(raw)}" placeholder="+${Math.max(100, fair)}" aria-label="DraftKings price for this parlay"></label>${sgpEvChip(p, raw)}</div>
+      <div class="sgp-fit">${sgpFitText(x, L)}</div>
+    </div>`;
+}
+/** His own slip: legs from the form. */
+function sgpLegsFromForm(v: Record<string, string>): SgpLegs {
+  const L: SgpLegs = {};
+  if (v.winner === 'A' || v.winner === 'B') L.winner = v.winner;
+  if (v.method === 'KO/TKO' || v.method === 'SUB' || v.method === 'DEC') L.method = v.method;
+  const r = /^(over|under)-(\d\.5)$/.exec(v.rounds || '');
+  if (r) { if (r[1] === 'over') L.roundsOver = Number(r[2]); else L.roundsUnder = Number(r[2]); }
+  if (v.distance === 'yes') L.distance = true; else if (v.distance === 'no') L.distance = false;
+  const aMin = Number(v.aMin), bMin = Number(v.bMin);
+  if (v.aMin && Number.isFinite(aMin) && aMin > 0) L.aMin = Math.round(aMin);
+  if (v.bMin && Number.isFinite(bMin) && bMin > 0) L.bMin = Math.round(bMin);
+  if (v.most === 'A' || v.most === 'B') L.most = v.most;
+  return L;
+}
+function sgpCheckResultHtml(x: SgpFight, v: Record<string, string>): string {
+  const L = sgpLegsFromForm(v);
+  if (!Object.keys(L).length) return '<div class="sgp-check-out none">Pick the legs on your DraftKings slip.</div>';
+  const p = sgpChance(x.sims, L);
+  return `<div class="sgp-check-out"><div class="sgp-legs">${sgpLegChips(x, L)}</div><div class="sgp-nums"><span class="sgp-p"><b>${sgpPct(p)}</b> to hit</span><span class="sgp-fair">fair <b>${fmtAmerican(americanFair(p))}</b></span>${sgpEvChip(p, v.price || '')}</div><div class="sgp-fit">${sgpFitText(x, L)}</div></div>`;
+}
+function sgpCheckHtml(x: SgpFight): string {
+  const v = _sgpCheck.get(x.key) || {};
+  const A = sgpSur(x.a.name), B = sgpSur(x.b.name);
+  const sel = (name: string, opts: Array<[string, string]>): string => `<select data-sgp-f="${name}">${opts.map(([val, lab]) => `<option value="${val}"${(v[name] ?? '') === val ? ' selected' : ''}>${lab}</option>`).join('')}</select>`;
+  const rOpts: Array<[string, string]> = [['', 'Rounds: any']];
+  for (let r = 0; r < x.sims.rounds; r++) rOpts.push([`over-${r}.5`, `Over ${r}.5 rounds`], [`under-${r}.5`, `Under ${r}.5 rounds`]);
+  const num = (name: string, ph: string): string => `<input type="text" inputmode="numeric" data-sgp-f="${name}" value="${sgpAttr(v[name] ?? '')}" placeholder="${ph}" aria-label="${ph}">`;
+  return `<div class="sgp-check" data-sgp-fight="${sgpAttr(x.key)}">
+      <div class="sgp-check-h">CHECK YOUR SLIP</div>
+      <div class="sgp-check-form">
+        ${sel('winner', [['', 'Winner: any'], ['A', `${A} ML`], ['B', `${B} ML`]])}
+        ${sel('method', [['', 'Method: any'], ['KO/TKO', 'KO/TKO/DQ'], ['SUB', 'Submission'], ['DEC', 'Decision']])}
+        ${sel('rounds', rOpts)}
+        ${sel('distance', [['', 'Distance: any'], ['yes', 'Goes the distance'], ['no', "Doesn't go the distance"]])}
+        ${num('aMin', `${A} SS rung`)}
+        ${num('bMin', `${B} SS rung`)}
+        ${sel('most', [['', 'Most SS: any'], ['A', `${A} most SS`], ['B', `${B} most SS`]])}
+        ${num('price', 'DK price')}
+      </div>
+      <div class="sgp-check-res">${sgpCheckResultHtml(x, v)}</div>
+    </div>`;
+}
+function sgpFightBodyHtml(x: SgpFight): string {
+  const A = sgpSur(x.a.name);
+  const s = x.sims;
+  // Worked out once per simulation, not on every redraw.
+  x.view ??= { pA: sgpChance(s, { winner: 'A' }), pDist: sgpChance(s, { distance: true }), pU15: sgpChance(s, { roundsUnder: 1.5 }), ideas: sgpIdeas(s) };
+  const { pA, pDist, pU15, ideas } = x.view;
+  const src = x.fmA.res.rmov ? 'DK round & method prices' : x.fmA.res.mov ? 'DK method prices' : 'records + moneyline';
+  return `<div class="sgp-src">${A} wins ${sgpPct(pA)} · goes the distance ${sgpPct(pDist)} · over before 7:30 ${sgpPct(pU15)}. How it ends: ${src}; strikes: each man's line pace, the winner's edge and the finishing burst, scaled to what landed on past cards; ${s.n.toLocaleString()} fights played.</div>
+      ${ideas.length ? ideas.map(i => sgpIdeaHtml(x, i.key, i.title, i.legs, i.p)).join('') : '<div class="sgp-none">No shape here whose legs win together often enough (6%+).</div>'}
+      ${sgpCheckHtml(x)}`;
+}
+function sgpFightHtml(pr: { key: string; a: AnalyzerFighter; b: AnalyzerFighter }): string {
+  const open = _sgpOpen.has(pr.key);
+  const x = open ? sgpFightOf(pr.a, pr.b) : null;
+  const body = open ? (x ? sgpFightBodyHtml(x) : '<div class="sgp-none">Not enough to play this fight out (no record or no lines).</div>') : '';
+  return `<details class="sgp-fight" data-sgp-key="${sgpAttr(pr.key)}"${open ? ' open' : ''}>
+      <summary><span class="sgp-fh">${prettyName(pr.a.name)} <i>vs</i> ${prettyName(pr.b.name)}</span><span class="sgp-fm">${fmtAmerican(pr.a.moneyline ?? null) || '—'} / ${fmtAmerican(pr.b.moneyline ?? null) || '—'}</span></summary>
+      <div class="sgp-body">${body}</div>
+    </details>`;
+}
+// 799 — whether the extension has learned DK's SGP price request yet.
+type DkProbeStatus = { at?: number; ok?: boolean; err?: string; event?: { names?: string[] } } | null;
+let _dkProbe: DkProbeStatus | undefined;
+let _dkProbeAsked = false;
+function dkProbeStatusHtml(): string {
+  const p = _dkProbe;
+  if (p === undefined) return '';
+  const when = (t?: number): string => (t ? new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+  if (p === null) return 'DK prices: the extension learns how DraftKings prices a slip on its own, in a background tab two minutes after an update. Until then, type the price.';
+  if (p.ok) return `DK prices: learned ${when(p.at)} on ${(p.event?.names || []).join(' vs ')}. Automatic prices come with the next update; until then, type the price.`;
+  return `DK prices: the last try (${when(p.at)}) didn't get a price back${p.err ? ` (${p.err})` : ''}. ${((p as { fails?: number }).fails || 0) >= 6 ? 'Stopped after six tries; the next update tries again.' : 'It tries again every hour.'} <button type="button" class="sgp-dk-try" data-sgp-dk-try>Try now</button>`;
+}
+function refreshDkProbeStatus(): void {
+  try {
+    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    chrome.runtime.sendMessage({ type: 'DK_SGP_PROBE', status: true }, (r?: { probe?: DkProbeStatus }) => {
+      void chrome.runtime.lastError;
+      _dkProbe = r?.probe ?? null;
+      const el = document.getElementById('sgpDkStatus');
+      if (el) el.innerHTML = dkProbeStatusHtml();
+    });
+  } catch { /* not the extension (phone site) */ }
+}
+function sgpFinderSectionHtml(): string {
+  const fights = sgpCardPairs();
+  if (!fights.length) return '';
+  if (!_sgpOpenInit) { _sgpOpenInit = true; _sgpOpen.add(fights[0]!.key); }
+  bindSgpFinder();
+  if (!_dkProbeAsked) { _dkProbeAsked = true; setTimeout(refreshDkProbeStatus, 0); }
+  return `<div class="synergy-pairs-section sgp-section">
+      <div class="synergy-pairs-title">🎯 DK SGP FINDER</div>
+      <div class="synergy-pairs-subtitle">DraftKings same-game parlays whose legs win the same way, priced by playing both fighters through the same fights. Open a fight to play it out; type DraftKings' price to see the edge. Each slip shows how many of both fighters' own UFC fights fit it. ${fights.length} fights.</div>
+      <div class="sgp-dk" id="sgpDkStatus">${dkProbeStatusHtml()}</div>
+      ${fights.map(x => sgpFightHtml(x)).join('')}
+    </div>`;
+}
+let _sgpBound = false;
+function bindSgpFinder(): void {
+  if (_sgpBound) return;
+  _sgpBound = true;
+  document.addEventListener('input', (e) => {
+    const el = e.target as HTMLElement | null;
+    if (!el || !el.closest('.sgp-section')) return;
+    const pk = el.getAttribute('data-sgp-price');
+    if (pk != null) {
+      const val = (el as HTMLInputElement).value;
+      _sgpPrices.set(pk, val);
+      const row = el.closest('.sgp-idea') as HTMLElement | null;
+      const p = Number(row?.dataset.sgpP);
+      const chip = row?.querySelector('.sgp-ev');
+      if (row && chip && Number.isFinite(p)) chip.outerHTML = sgpEvChip(p, val);
+      return;
+    }
+    sgpFormChanged(el);
+  });
+  document.addEventListener('change', (e) => {
+    const el = e.target as HTMLElement | null;
+    if (el && el.closest('.sgp-section') && el.hasAttribute('data-sgp-f')) sgpFormChanged(el);
+  });
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement | null)?.closest('[data-sgp-dk-try]') as HTMLButtonElement | null;
+    if (!b) return;
+    b.disabled = true; b.textContent = 'Learning…';
+    try { chrome.runtime.sendMessage({ type: 'DK_SGP_PROBE', force: true }, () => { void chrome.runtime.lastError; refreshDkProbeStatus(); }); } catch { /* not the extension */ }
+  });
+  // toggle doesn't bubble: listen in the capture phase.
+  document.addEventListener('toggle', (e) => {
+    const d = e.target as HTMLDetailsElement | null;
+    if (!d || !d.classList?.contains('sgp-fight')) return;
+    const key = d.dataset.sgpKey || '';
+    if (!d.open) { _sgpOpen.delete(key); return; }
+    _sgpOpen.add(key);
+    const body = d.querySelector('.sgp-body');
+    if (!body || body.childElementCount) return;
+    const pr = sgpCardPairs().find(p => p.key === key);
+    if (!pr) return;
+    body.innerHTML = '<div class="sgp-none">Playing the fight out…</div>';
+    // Let the row open first, then simulate.
+    setTimeout(() => {
+      const x = sgpFightOf(pr.a, pr.b);
+      body.innerHTML = x ? sgpFightBodyHtml(x) : '<div class="sgp-none">Not enough to play this fight out (no record or no lines).</div>';
+    }, 0);
+  }, true);
+}
+function sgpFormChanged(el: HTMLElement): void {
+  const box = el.closest('.sgp-check') as HTMLElement | null;
+  const name = el.getAttribute('data-sgp-f');
+  if (!box || !name) return;
+  const key = box.dataset.sgpFight || '';
+  const x = _sgpMemo.get(key);
+  if (!x) return;
+  const v = { ...(_sgpCheck.get(key) || {}), [name]: (el as HTMLInputElement | HTMLSelectElement).value };
+  _sgpCheck.set(key, v);
+  const res = box.querySelector('.sgp-check-res');
+  if (res) res.innerHTML = sgpCheckResultHtml(x, v);
 }
 // ── 670b · SCENARIO DIAL ────────────────────────────────────────────────────
 // Pick how the fight ends and every prop redraws for that script. The 🎲 engine's
@@ -21800,6 +22046,7 @@ function renderParlayLab(container: HTMLElement): void {
         ${suggestHtml}
         ${synergyHtml}
         ${sameFightFinderHtml}
+        ${sgpFinderSectionHtml()}
       </div>
     </div>
   </div>`;
@@ -44890,6 +45137,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
       sendResponse({ ok: true });
       return;
     }
+    if ((msg as { type?: string }).type === 'DK_SGP_PROBE') { refreshDkProbeStatus(); sendResponse({ ok: true }); return; }
     if (msg.type === 'CARD_WEEK_AUTO') {
       void runCardWeekAuto((msg as { by?: string }).by === 'phone' ? 'phone' : 'auto');
       sendResponse({ ok: true });
