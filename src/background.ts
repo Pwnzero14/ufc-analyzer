@@ -7546,6 +7546,41 @@ function dkProbeWatch(): unknown {
   };
 }
 
+/** DK's own settings on the page: the hosts its bet slip calls and its version. */
+function dkProbeConfig(): unknown {
+  const W = window as unknown as { dkConfig?: Record<string, unknown>; sbwebversion?: string };
+  const cfg = W.dkConfig || {};
+  const hosts: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(cfg)) if (/host|url|site|region|state/i.test(k) && (typeof v === 'string' || typeof v === 'number')) hosts[k] = v;
+  return { hosts, keys: Object.keys(cfg).slice(0, 120), sbwebversion: W.sbwebversion ?? null };
+}
+
+/** Asks DK's bet slip service for the price of these legs, the way the bet slip
+ *  does (dkBetSlip.js: POST api/wager/v1/calculateBets, credentials included).
+ *  `sgp` puts them in one same-game group; otherwise they go in as straight picks.
+ *  Pricing only: placeBets is a different service and is never called. */
+async function dkProbeCalc(host: string, version: string, ids: string[], sgp: boolean): Promise<unknown> {
+  const url = `${host.replace(/\/?$/, '/')}api/wager/v1/calculateBets`;
+  const body = sgp
+    ? { selections: [], selectionsForYourBet: ids.map((id) => ({ id, yourBetGroup: 1 })), oddsStyle: 'american' }
+    : { selections: ids.map((id) => ({ id, prePackId: null })), selectionsForYourBet: [], oddsStyle: 'american' };
+  try {
+    const res = await fetch(url, {
+      method: 'POST', credentials: 'include', body: JSON.stringify(body),
+      headers: {
+        Accept: 'application/json', 'Content-Type': 'application/json', ClientType: 'Website',
+        'X-Client-Name': 'web', 'X-Client-Version': version || '0.0.0', 'X-Client-Feature': 'betslip',
+        'X-Client-Widget-Name': 'betslip', 'X-Client-Widget-Version': '0.0.0',
+        'X-Api-Features': JSON.stringify({ EnableFullSGPDrivenFlow: true }),
+      },
+    });
+    const text = await res.text();
+    return { url, sgp, ids, status: res.status, text: text.length > 30000 ? `${text.slice(0, 30000)}...(+${text.length - 30000})` : text };
+  } catch (e) {
+    return { url, sgp, ids, error: String((e as Error)?.message || e) };
+  }
+}
+
 /** Finds the price buttons: each leaf showing a price, up to its clickable box. */
 function dkProbeFind(): unknown {
   // DK runs the name and the price together ("Belgaroui+136", "Over1.5+120"), so no
@@ -7656,6 +7691,40 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const page: Record<string, unknown> & { steps: string[] } = { steps: [] };
     page.before = await run(dkProbeWatch);
+    // 799e: price the legs straight from DK's bet slip service (no clicking needed).
+    try {
+      const cfg = (await run(dkProbeConfig)) as { hosts?: Record<string, unknown>; sbwebversion?: string | null } | null;
+      page.config = cfg;
+      const hostOf = (k: string): string | null => { const v = cfg?.hosts?.[k]; return typeof v === 'string' && /^https?:\/\//.test(v) ? v : null; };
+      const hosts = [...new Set([hostOf('wagerBaseApiHost'), ...Object.keys(cfg?.hosts || {}).filter((k) => /wager/i.test(k)).map(hostOf),
+        'https://gaming-us-oh.draftkings.com/', 'https://sportsbook-nash.draftkings.com/'].filter((x): x is string => !!x))].slice(0, 4);
+      // A second leg from the same fight: Fight to go the Distance, then Alternative Total Rounds.
+      const legs: Array<{ id: string; label: string }> = [];
+      for (const [cat, sub] of [[556, 17644], [491, 13179]] as const) {
+        if (legs.length) break;
+        try {
+          const r2 = await fetch(`https://sportsbook-nash.draftkings.com/api/sportscontent/dkusoh/v1/leagues/9034/categories/${cat}/subcategories/${sub}`, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
+          const d2: any = r2.ok ? await r2.json() : null;
+          const mk = new Set((d2?.markets || []).filter((m: any) => String(m?.eventId) === chosen!.eid).map((m: any) => m.id));
+          const sel = (d2?.selections || []).find((x: any) => mk.has(x?.marketId));
+          if (sel) legs.push({ id: String(sel.id), label: `${sub}: ${sel.label || ''} ${sel.points ?? ''}`.trim() });
+        } catch { /* next */ }
+      }
+      const mlA = chosen.sels[0];
+      const ids = [String(mlA?.id), ...legs.map((l) => l.id)].filter(Boolean);
+      page.calcLegs = [{ id: String(mlA?.id), label: `moneyline ${nameOf(mlA)}` }, ...legs];
+      const calcs: unknown[] = [];
+      for (const h of hosts) {
+        const one = (await run(dkProbeCalc, [h, String(cfg?.sbwebversion || ''), ids.slice(0, 1), false])) as { status?: number } | null;
+        calcs.push(one);
+        if (one?.status === 200) {
+          if (ids.length > 1) calcs.push(await run(dkProbeCalc, [h, String(cfg?.sbwebversion || ''), ids, true]));
+          break;
+        }
+      }
+      page.calcs = calcs;
+      page.steps.push(`calculateBets: ${calcs.map((c) => (c as { status?: number; error?: string } | null)?.status ?? (c as { error?: string } | null)?.error ?? '?').join(', ')}`);
+    } catch (e) { page.steps.push(`calc test failed: ${String((e as Error)?.message || e)}`); }
     type Btn = { i: number; label: string; box: number };
     let btns: Btn[] = [];
     for (let k = 0; k < 8 && btns.length < 2; k++) {
@@ -7664,24 +7733,29 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     }
     page.buttons = btns.map((b) => `${b.label} [${b.box}]`);
     page.steps.push(`price buttons ${btns.length}`);
-    if (btns.length < 2) { page.after = await run(dkProbeWatch); throw Object.assign(new Error('No price buttons on the page'), { page }); }
-    const first = btns.find((b) => surnames.some((n) => n && b.label.toLowerCase().includes(n))) || btns[0];
-    const other = btns.filter((b) => b.i !== first.i && (b.box < 0 || b.box !== first.box));
-    const second = other.find((b) => /(over|under)/i.test(b.label)) || other[0];
-    if (!second) throw Object.assign(new Error('Only one market on the page'), { page });
-    page.clicked = [await run(dkProbeClick, [first.i]), null];
-    await wait(3500);
-    (page.clicked as unknown[])[1] = await run(dkProbeClick, [second.i]);
-    await wait(6000);
-    const read = (await run(dkProbeRead)) as { caps?: unknown[]; slip?: string } | null;
-    page.caps = read?.caps ?? [];
-    page.slip = read?.slip ?? '';
-    // Take both legs off again.
-    await run(dkProbeClick, [second.i]);
-    await wait(1500);
-    await run(dkProbeClick, [first.i]);
-    await wait(2000);
-    page.slipAfter = ((await run(dkProbeRead)) as { slip?: string } | null)?.slip?.slice(0, 300) ?? '';
+    const canClick = btns.length >= 2;
+    if (!canClick) { page.after = await run(dkProbeWatch); page.steps.push('no price buttons: skipped clicking (the calculateBets test above is what counts)'); }
+    if (canClick) {
+      const first = btns.find((b) => surnames.some((n) => n && b.label.toLowerCase().includes(n))) || btns[0];
+      const other = btns.filter((b) => b.i !== first.i && (b.box < 0 || b.box !== first.box));
+      const second = other.find((b) => /(over|under)/i.test(b.label)) || other[0];
+      if (!second) page.steps.push('only one market on the page');
+      else {
+      page.clicked = [await run(dkProbeClick, [first.i]), null];
+      await wait(3500);
+      (page.clicked as unknown[])[1] = await run(dkProbeClick, [second.i]);
+      await wait(6000);
+      const read = (await run(dkProbeRead)) as { caps?: unknown[]; slip?: string } | null;
+      page.caps = read?.caps ?? [];
+      page.slip = read?.slip ?? '';
+      // Take both legs off again.
+      await run(dkProbeClick, [second.i]);
+      await wait(1500);
+      await run(dkProbeClick, [first.i]);
+      await wait(2000);
+      page.slipAfter = ((await run(dkProbeRead)) as { slip?: string } | null)?.slip?.slice(0, 300) ?? '';
+      }
+    }
     page.scripts = (page.before as { scripts?: string[] } | null)?.scripts ?? [];
     out.page = page;
     // DK's front-end code: every /api/ address that looks like betting or pricing.
@@ -7701,7 +7775,8 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     }
     out.bundleApis = found;
     const caps = (page?.caps || []) as Array<{ m: string; status?: number; resp?: string }>;
-    out.ok = caps.some((c) => c.m !== 'GET' && c.status === 200 && !!c.resp);
+    const calcOk = ((out.page as { calcs?: Array<{ status?: number; sgp?: boolean }> } | undefined)?.calcs || []).some((c) => c?.status === 200 && c?.sgp);
+    out.ok = calcOk || caps.some((c) => c.m !== 'GET' && c.status === 200 && !!c.resp);
     out.steps.push(`captured ${caps.length} requests, ${caps.filter((c) => c.m !== 'GET').length} non-GET; ${found.length} API paths in DK's code`);
   } catch (e) {
     out.err = String((e as Error)?.message || e);
@@ -7711,6 +7786,7 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     if (tabId != null) await chrome.tabs.remove(tabId).catch(() => {});
     dkSgpProbeRunning = false;
   }
+  if (((out.page as { calcs?: Array<{ status?: number; sgp?: boolean }> } | undefined)?.calcs || []).some((c) => c?.status === 200 && c?.sgp)) { out.ok = true; out.err = undefined; }
   out.fails = out.ok ? 0 : (fresh ? 0 : prev?.fails || 0) + 1;
   await chrome.storage.local.set({ [DK_SGP_PROBE_KEY]: out });
   await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-probe.json`, JSON.stringify(out, null, 1), 'application/json').catch(() => {});
