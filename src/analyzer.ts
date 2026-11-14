@@ -9786,6 +9786,19 @@ function bindSgpFinder(): void {
     if (el && el.closest('.sgp-section') && el.hasAttribute('data-sgp-f')) sgpFormChanged(el);
   });
   document.addEventListener('click', (e) => {
+    const st = (e.target as HTMLElement | null)?.closest('[data-sgp-dk-start]') as HTMLButtonElement | null;
+    if (st) {
+      st.disabled = true; st.textContent = 'Starting\u2026';
+      try {
+        chrome.runtime.sendMessage({ type: 'DK_SGP_START_NOW' }, (r?: { window?: typeof _dkWin }) => {
+          void chrome.runtime.lastError;
+          if (r?.window) _dkWin = r.window;
+          dkSgpEnsure(true);
+          dkRefreshOpen();
+        });
+      } catch { /* no extension */ }
+      return;
+    }
     const ba = (e.target as HTMLElement | null)?.closest('[data-sgp-best-all]');
     if (ba) { _sgpBestAll = !_sgpBestAll; const el = document.getElementById('sgpBest'); if (el) el.innerHTML = sgpBestHtml(); return; }
     const go = (e.target as HTMLElement | null)?.closest('.sgp-best-fight')?.closest<HTMLElement>('[data-sgp-goto]');
@@ -9845,7 +9858,9 @@ function sgpFormChanged(el: HTMLElement): void {
 type DkCatFight = { eid: string; names: string[]; start?: string | null; ml: Record<string, string>; method: Record<string, string>; mins: Record<string, string>; ss: Record<string, Record<string, string>>; most: Record<string, string>; dist: Record<string, string>; odds: Record<string, string> };
 type DkSgpPx = { am: number | null; dec: number | null; at: number; state?: string; err?: string; via?: string };
 type DkAuto = { key?: string; am?: number; px?: DkSgpPx; miss?: string; single?: boolean };
-const DK_CAT_KEY = 'dk_sgp_catalog_v1', DK_PX_KEY = 'dk_sgp_prices_v1';
+const DK_CAT_KEY = 'dk_sgp_catalog_v1', DK_PX_KEY = 'dk_sgp_prices_v1', DK_WIN_KEY = 'dk_sgp_window_v1';
+/** 804: the background's fight-week window (DK SGPs are looked for from the Friday before the card). */
+let _dkWin: { open: boolean; opensAt: number | null; card: string | null; earlyCard?: string | null } | null = null;
 let _dkCat: { at: number; fights: DkCatFight[] } | null = null;
 let _dkPx: { at?: number; via?: string; pausedUntil?: number; pauseWhy?: string; left?: number; byIds: Record<string, DkSgpPx> } = { byIds: {} };
 let _dkEnsureAt = 0, _dkEnsuring = false, _dkAsking = false;
@@ -9935,6 +9950,11 @@ function dkTagHtml(a: DkAuto, typed: boolean): string {
   return dkIsExt() ? '<span class="sgp-dkt">asking DK\u2026</span>' : '<span class="sgp-dkt">no DK price yet (the laptop asks)</span>';
 }
 function dkAutoStatusHtml(): string {
+  if (_dkWin && !_dkWin.open && _dkWin.opensAt) {
+    const when = new Date(_dkWin.opensAt).toLocaleDateString([], { weekday: 'long', month: 'numeric', day: 'numeric' });
+    const btn = dkIsExt() ? ' <button type="button" class="sgp-dk-try" data-sgp-dk-start>DK props are up: start now</button>' : '';
+    return `DK prices: start on their own ${when}, the Friday of fight week, when every fight has DraftKings' SGP builder and fight props. If you see them up for every fight sooner, start them now. Until then, type DraftKings' price.${btn}`;
+  }
   const n = Object.values(_dkPx.byIds || {}).filter(p => p?.am != null).length;
   const btn = dkIsExt() ? ' <button type="button" class="sgp-dk-try" data-sgp-dk-refresh>Refresh</button>' : '';
   const waitTxt = (_dkPx.pausedUntil || 0) > Date.now()
@@ -9953,7 +9973,8 @@ function dkSgpLoad(): void {
   try {
     if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
     // The same call shape as the rest of the page (the laptop's chrome types reject a typed callback).
-    void new Promise<Record<string, any>>(res => chrome.storage.local.get([DK_CAT_KEY, DK_PX_KEY], res)).then((r) => {
+    void new Promise<Record<string, any>>(res => chrome.storage.local.get([DK_CAT_KEY, DK_PX_KEY, DK_WIN_KEY], res)).then((r) => {
+      if (r?.[DK_WIN_KEY]) _dkWin = r[DK_WIN_KEY] as typeof _dkWin;
       const c = r?.[DK_CAT_KEY] as typeof _dkCat | undefined;
       const p = r?.[DK_PX_KEY] as typeof _dkPx | undefined;
       if (c?.fights) _dkCat = c;
@@ -9990,8 +10011,10 @@ function dkSgpEnsure(force: boolean): void {
   _dkEnsureAt = Date.now();
   const done = (): void => { _dkEnsuring = false; dkSgpLoad(); };
   try {
-    chrome.runtime.sendMessage({ type: 'DK_SGP_CATALOG', force }, (r?: { catalog?: typeof _dkCat }) => {
+    chrome.runtime.sendMessage({ type: 'DK_SGP_CATALOG', force }, (r?: { catalog?: typeof _dkCat; window?: typeof _dkWin }) => {
       void chrome.runtime.lastError;
+      if (r?.window) _dkWin = r.window;
+      if (r?.window && !r.window.open) { done(); return; } // 804: before fight week's Friday
       if (r?.catalog?.fights) _dkCat = r.catalog;
       if (!_dkCat?.fights?.length) { done(); return; }
       const pairs = sgpCardPairs();

@@ -294,8 +294,18 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
   // 800 — the SGP Finder's DraftKings legs and prices.
+  if (request.type === 'DK_SGP_START_NOW') {
+    // 804: he saw DK's SGP fight props up for every fight; start this card's window now.
+    void (async () => {
+      const card = (await StorageService.getUpcomingCard().catch(() => null)) as { event?: string } | null;
+      const prev = (await chrome.storage.local.get([DK_SGP_WINDOW_KEY]))[DK_SGP_WINDOW_KEY] as Record<string, unknown> | undefined;
+      await chrome.storage.local.set({ [DK_SGP_WINDOW_KEY]: { ...(prev || {}), earlyCard: card?.event || null } });
+      sendResponse({ ok: true, window: await dkSgpWindow() });
+    })().catch((e) => sendResponse({ ok: false, note: String(e) }));
+    return true;
+  }
   if (request.type === 'DK_SGP_CATALOG') {
-    void dkSgpCatalog(!!request.force).then((c) => sendResponse({ ok: !!c, catalog: c })).catch((e) => sendResponse({ ok: false, note: String(e) }));
+    void dkSgpCatalog(!!request.force).then(async (c) => { const w = await dkSgpWindow(); sendResponse({ ok: !!c, catalog: w.open ? c : null, window: w }); }).catch((e) => sendResponse({ ok: false, note: String(e) }));
     return true;
   }
   if (request.type === 'DK_SGP_PRICE') {
@@ -7986,9 +7996,29 @@ function dkSgpCatalogFromFeed(eid: string, names: string[], d0: any): DkCatFight
   return cat;
 }
 
+// 804 (his rule, 11-14): don't look for DK SGPs until the Friday of fight week. Before
+// then most fights have no SGP builder or fight props yet, so opening DK finds nothing.
+// The window runs from 00:00 the day before the card (Friday for a Saturday card) to
+// 06:00 the day after it; it's stored for the Finder (and the phone) to say when it opens.
+const DK_SGP_WINDOW_KEY = 'dk_sgp_window_v1';
+async function dkSgpWindow(): Promise<{ open: boolean; opensAt: number | null; card: string | null; earlyCard?: string | null }> {
+  let card: { date?: string; event?: string } | null = null;
+  try { card = (await StorageService.getUpcomingCard()) as { date?: string; event?: string } | null; } catch { /* no card */ }
+  const day = parseEventDateMs(card?.date);
+  // His "DK props are up" tap (Start now) opens it early for this card.
+  const early = ((await chrome.storage.local.get([DK_SGP_WINDOW_KEY]))[DK_SGP_WINDOW_KEY] as { earlyCard?: string | null } | undefined)?.earlyCard;
+  const startedEarly = !!card?.event && early === card.event;
+  const w = Number.isFinite(day) && day > 0
+    ? { open: (startedEarly || Date.now() >= day - 24 * 3600 * 1000) && Date.now() <= day + 30 * 3600 * 1000, opensAt: day - 24 * 3600 * 1000, card: card?.event || null, earlyCard: early ?? null }
+    : { open: true, opensAt: null, card: card?.event || null, earlyCard: early ?? null }; // no card date: don't block
+  void chrome.storage.local.set({ [DK_SGP_WINDOW_KEY]: { ...w, at: Date.now() } });
+  return w;
+}
+
 /** Each card fight's DK SGP legs, at most every 30 minutes. */
 async function dkSgpCatalog(force = false): Promise<{ v: number; at: number; site: string; fights: DkCatFight[]; err?: string } | null> {
   const prev = (await chrome.storage.local.get([DK_SGP_CATALOG_KEY]))[DK_SGP_CATALOG_KEY] as { v: number; at: number; site: string; fights: DkCatFight[] } | undefined;
+  if (!(await dkSgpWindow()).open) return null; // 804: not fight week's Friday yet
   if (!force && prev?.at && Date.now() - prev.at < DK_SGP_CAT_FRESH_MS && prev.fights?.length) return prev;
   if (dkSgpCatBuilding) { await dkSgpCatBuilding.catch(() => {}); return ((await chrome.storage.local.get([DK_SGP_CATALOG_KEY]))[DK_SGP_CATALOG_KEY] as typeof prev) ?? null; }
   const job = (async () => {
@@ -8062,6 +8092,7 @@ const dkNoTokens = (t: string): string => t.replace(/"token":"[^"]*"/g, '"token"
  *  to the state's bet slip, one every 2.5 s, stopping at the first refusal. */
 async function dkSgpPriceSets(sets: string[][], why: string, force = false): Promise<{ ok: boolean; priced: number; note?: string }> {
   if (dkSgpPricing) return { ok: false, priced: 0, note: 'already pricing' };
+  if (!(await dkSgpWindow()).open) return { ok: false, priced: 0, note: 'before fight week Friday' }; // 804
   dkSgpPricing = true;
   let tabId: number | undefined;
   try {
