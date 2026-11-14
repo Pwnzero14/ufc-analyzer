@@ -7593,8 +7593,9 @@ async function dkProbeSgpFeed(url: string): Promise<unknown> {
   try {
     const res = await fetch(url, { credentials: 'include', headers: { accept: 'application/json' } });
     const text = await res.text();
-    let d: any = null;
-    try { d = JSON.parse(text); } catch { return { url, status: res.status, text: text.slice(0, 3000) }; }
+    let d0: any = null;
+    try { d0 = JSON.parse(text); } catch { return { url, status: res.status, text: text.slice(0, 3000) }; }
+    const d: any = d0?.data && typeof d0.data === 'object' ? d0.data : d0;
     const markets: any[] = Array.isArray(d?.markets) ? d.markets : [];
     const sels: any[] = Array.isArray(d?.selections) ? d.selections : [];
     return {
@@ -7657,11 +7658,18 @@ async function dkSgpFeedBg(url: string): Promise<{ status?: number; error?: stri
   try {
     const res = await fetch(url, { credentials: 'include', signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
     const text = await res.text();
-    let d: any = null;
-    try { d = JSON.parse(text); } catch { return { status: res.status, text: text.slice(0, 2000) }; }
-    const markets = (Array.isArray(d?.markets) ? d.markets : []).map((m: any) => ({ id: String(m?.id), name: m?.name, sub: m?.subcategoryId, type: m?.marketType?.name }));
-    const selections = (Array.isArray(d?.selections) ? d.selections : []).map((x: any) => ({ id: String(x?.id), m: String(x?.marketId), label: x?.label, pts: x?.points, odds: x?.displayOdds?.american ?? x?.displayOdds, who: x?.participants?.[0]?.name }));
-    return { status: res.status, summary: { keys: Object.keys(d || {}), shapes: Object.fromEntries(Object.entries(d || {}).map(([k, v]) => [k, Array.isArray(v) ? { n: v.length, keys: v[0] && typeof v[0] === 'object' ? Object.keys(v[0]).slice(0, 30) : typeof v[0] } : typeof v])) }, markets: markets.slice(0, 150), selections: selections.slice(0, 500) };
+    let d0: any = null;
+    try { d0 = JSON.parse(text); } catch { return { status: res.status, text: text.slice(0, 2000) }; }
+    // The SGP feed wraps everything in data (11-14: {data, subscriptionPartial}).
+    const d: any = d0?.data && typeof d0.data === 'object' ? d0.data : d0;
+    const shapeOf = (o: any): Record<string, unknown> => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, Array.isArray(v) ? { n: v.length, keys: v[0] && typeof v[0] === 'object' ? Object.keys(v[0]).slice(0, 30) : typeof v[0] } : v && typeof v === 'object' ? { keys: Object.keys(v).slice(0, 30) } : typeof v]));
+    // 11-14: each market carries its own selections (name, points, displayOdds, participants).
+    const rawM: any[] = Array.isArray(d?.markets) ? d.markets : [];
+    const markets = rawM.map((m: any) => ({ id: String(m?.id), name: m?.name, sub: m?.subcategoryId, type: m?.marketType?.name }));
+    const flat: any[] = [...rawM.flatMap((m: any) => (Array.isArray(m?.selections) ? m.selections.map((x: any) => ({ ...x, marketId: x?.marketId ?? m?.id })) : [])), ...(Array.isArray(d?.selections) ? d.selections : [])];
+    const selections = flat.map((x: any) => ({ id: String(x?.id), m: String(x?.marketId), label: x?.name ?? x?.label, pts: x?.points, odds: x?.displayOdds?.american ?? x?.displayOdds, who: x?.participants?.[0]?.name }));
+    const sample = { market: rawM[0] ? Object.fromEntries(Object.entries(rawM[0]).filter(([k]) => k !== 'selections')) : null, selection: flat[0] ?? null };
+    return { status: res.status, summary: { top: shapeOf(d0), data: shapeOf(d), sample }, markets: markets.slice(0, 150), selections: selections.slice(0, 500) };
   } catch (e) { return { error: String((e as Error)?.message || e) }; }
 }
 async function dkCalcBg(host: string, version: string, ids: string[], sgp: boolean, shape = 'prepack'): Promise<{ url: string; sgp: boolean; shape: string; ids: string[]; status?: number; text?: string; error?: string }> {
@@ -7811,19 +7819,57 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
       // 799h: from the extension itself, on the state host, with the SGP feed's legs.
       const bgSite = site || 'US-KY-SB';
       const bgHost = stateHost || 'https://gaming-us-ky.draftkings.com/';
-      const bgFeed = await dkSgpFeedBg(`https://sportsbook-nash.draftkings.com/sites/${bgSite}/api/sportscontent/parlays/v1/sgp/events/${chosen.eid}`);
-      page.bgFeed = { status: bgFeed.status, error: bgFeed.error, text: bgFeed.text, summary: bgFeed.summary, markets: bgFeed.markets, selections: bgFeed.selections?.slice(0, 250) };
+      const kyFeed = await dkSgpFeedBg(`https://sportsbook-nash.draftkings.com/sites/${bgSite}/api/sportscontent/parlays/v1/sgp/events/${chosen.eid}`);
+      // 799i: Ohio's copy of the same feed, so its legs match Ohio's bet slip.
+      const ohFeed = bgSite === 'US-OH-SB' ? kyFeed : await dkSgpFeedBg(`https://sportsbook-nash.draftkings.com/sites/US-OH-SB/api/sportscontent/parlays/v1/sgp/events/${chosen.eid}`);
+      const bgFeed = (ohFeed.selections?.length ? ohFeed : kyFeed);
+      page.bgFeed = { from: bgFeed === ohFeed ? 'US-OH-SB' : bgSite, status: bgFeed.status, error: bgFeed.error, text: bgFeed.text, summary: bgFeed.summary, markets: bgFeed.markets, selections: bgFeed.selections?.slice(0, 250) };
+      page.feedCounts = { [bgSite]: { status: kyFeed.status ?? kyFeed.error, markets: kyFeed.markets?.length ?? 0, selections: kyFeed.selections?.length ?? 0 }, 'US-OH-SB': { status: ohFeed.status ?? ohFeed.error, markets: ohFeed.markets?.length ?? 0, selections: ohFeed.selections?.length ?? 0 } };
       const bName = new Map((bgFeed.markets || []).map((m) => [m.id, String(m.name || '')]));
       const bSel = bgFeed.selections || [];
-      const bMl = bSel.find((x) => /moneyline/i.test(bName.get(x.m) || '') && surnames.some((n) => String(x.label || x.who || '').toLowerCase().includes(n)));
-      const bRd = bSel.find((x) => /round/i.test(bName.get(x.m) || '') && /over/i.test(String(x.label || '')));
-      const bSs = bSel.find((x) => /significant/i.test(bName.get(x.m) || '') && /\+/.test(String(x.label || '')));
+      // 799i: SGP feed names (11-14): "Moneyline (3 Way)", "Total Minutes" (Over 7.5 = past
+      // 1.5 rounds), "<Fighter> Total Significant Strikes" (45+ ...), "Exact Method of Victory".
+      const sur0 = surnames[0] || '';
+      const mN = (x: { m: string }): string => (bName.get(x.m) || '').toLowerCase();
+      const bMl = bSel.find((x) => /moneyline/.test(mN(x)) && String(x.who || x.label || '').toLowerCase().includes(sur0));
+      const mins = bSel.filter((x) => /total minutes/.test(mN(x)) && /^over/i.test(String(x.label || '')));
+      const bRd = mins.find((x) => Number((x as { pts?: number }).pts) === 7.5) || mins[Math.floor(mins.length / 2)];
+      const bSs = bSel.find((x) => mN(x).includes(sur0) && /total significant strikes$/.test(mN(x)) && /\+/.test(String(x.label || '')));
+      const bDec = bSel.find((x) => /method of victory/.test(mN(x)) && /decision/i.test(String(x.label || '')));
       const bLegs = [bMl?.id, bRd?.id, bSs?.id].filter((x): x is string => !!x);
-      page.bgLegs = [bMl, bRd, bSs].filter(Boolean).map((x) => ({ ...x, market: bName.get(x!.m) }));
+      page.bgLegs = [bMl, bRd, bSs, bDec].filter(Boolean).map((x) => ({ ...x, market: bName.get(x!.m) }));
       const bg: unknown[] = [];
+      // 799i: Kentucky's bet slip answers the extension with Akamai's 403, so try Ohio's
+      // (it answers) after fetching its anonymous token the way the bet slip does.
+      // Only the status and length are kept: the token itself is never stored.
+      const OH = 'https://gaming-us-oh.draftkings.com/';
+      const jwt: Record<string, unknown> = {};
+      for (const h of [OH, bgHost]) {
+        try {
+          const r = await fetch(`${h}api/wager/v1/generateAnonymousEnterpriseJWT`, { credentials: 'include', signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json', 'Content-Type': 'application/json' } });
+          const t = await r.text();
+          jwt[h] = { status: r.status, length: t.length, looksLikeHtml: /^\s*</.test(t) };
+        } catch (e) { jwt[h] = { error: String((e as Error)?.message || e) }; }
+      }
+      page.jwt = jwt;
+      // From the page too (Ohio's slip answered the page's single-leg calls).
+      const pageOh: unknown[] = [];
+      if (bLegs.length >= 2) {
+        pageOh.push(await run(dkProbeCalc, [OH, ver, bLegs.slice(0, 2), true, 'prepack']));
+        pageOh.push(await run(dkProbeCalc, [OH, ver, bLegs.slice(0, 2), true, 'plain']));
+        if (bLegs.length >= 3) pageOh.push(await run(dkProbeCalc, [OH, ver, bLegs, true, 'prepack']));
+        if (bMl && bDec) pageOh.push(await run(dkProbeCalc, [OH, ver, [bMl.id, bDec.id], true, 'prepack']));
+      }
+      page.pageOhCalcs = pageOh;
+      page.steps.push(`Ohio from the page: ${pageOh.map((c) => (c as { status?: number; error?: string } | null)?.status ?? (c as { error?: string } | null)?.error ?? '?').join(', ') || 'no SGP legs'}`);
+      if (bLegs.length >= 2) {
+        bg.push(await dkCalcBg(OH, ver, bLegs.slice(0, 2), true));
+        bg.push(await dkCalcBg(OH, ver, bLegs.slice(0, 2), true, 'plain'));
+        if (bLegs.length >= 3) bg.push(await dkCalcBg(OH, ver, bLegs, true));
+        if (bMl && bDec) bg.push(await dkCalcBg(OH, ver, [bMl.id, bDec.id], true));
+      }
       bg.push(await dkCalcBg(bgHost, ver, [ml], false));
-      if (bLegs.length >= 2) { bg.push(await dkCalcBg(bgHost, ver, bLegs.slice(0, 2), true)); if (bLegs.length >= 3) bg.push(await dkCalcBg(bgHost, ver, bLegs, true)); }
-      if (legs[1]) bg.push(await dkCalcBg(bgHost, ver, [ml, legs[1].id], true));
+      if (bLegs.length >= 2) bg.push(await dkCalcBg(bgHost, ver, bLegs.slice(0, 2), true));
       page.bgCalcs = bg;
       page.steps.push(`from the extension: SGP feed ${bgFeed.status ?? bgFeed.error}; calculateBets ${bg.map((c) => (c as { status?: number; error?: string }).status ?? (c as { error?: string }).error).join(', ')}`);
       page.calcs = calcs;
@@ -7890,8 +7936,8 @@ async function dkSgpProbe(reason: string, force = false): Promise<{ ok: boolean;
     if (tabId != null) await chrome.tabs.remove(tabId).catch(() => {});
     dkSgpProbeRunning = false;
   }
-  { const pg = out.page as { calcs?: Array<{ status?: number; sgp?: boolean; text?: string }>; bgCalcs?: Array<{ status?: number; sgp?: boolean; text?: string }> } | undefined;
-    if ([...(pg?.calcs || []), ...(pg?.bgCalcs || [])].some((c) => c?.status === 200 && c?.sgp && /"bets":\[\{/.test(c?.text || ''))) { out.ok = true; out.err = undefined; } }
+  { const pg = out.page as { calcs?: Array<{ status?: number; sgp?: boolean; text?: string }>; bgCalcs?: Array<{ status?: number; sgp?: boolean; text?: string }>; pageOhCalcs?: Array<{ status?: number; sgp?: boolean; text?: string }> } | undefined;
+    if ([...(pg?.calcs || []), ...(pg?.bgCalcs || []), ...(pg?.pageOhCalcs || [])].some((c) => c?.status === 200 && c?.sgp && /"bets":\[\{/.test(c?.text || ''))) { out.ok = true; out.err = undefined; } }
   out.fails = out.ok ? 0 : (fresh ? 0 : prev?.fails || 0) + 1;
   await chrome.storage.local.set({ [DK_SGP_PROBE_KEY]: out });
   await bdSaveFile(`${BD_DOWNLOAD_DIR}/dk-sgp-probe.json`, JSON.stringify(out, null, 1), 'application/json').catch(() => {});
