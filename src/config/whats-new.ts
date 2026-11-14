@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '798', date: '2026-11-13', title: 'DK SGP Finder',
+    text: 'Parlay Lab now finds DraftKings same-game parlays whose legs win the same way: winner, method, total rounds, each fighter\u2019s SS ladder (35+, 40+ \u2026) and most strikes. Each fight is played out 24,000 times with both fighters in the same fights: who wins, how and in which round from DK\u2019s round-and-method prices, the minute from the length markets, and each man\u2019s strikes from his line pace, the winner\u2019s extra output and the finishing burst, with the two paces moving together. Every slip shows its chance, fair odds and how many of both fighters\u2019 own UFC fights fit it; type DraftKings\u2019 price for the edge, or build your own slip in Check your slip.',
+    where: 'Parlay Lab \u203a DK SGP Finder',
+  },
+  {
     id: '797', date: '2026-11-13', title: 'Same-Fight Finder: both-under pairs have to make sense past R1',
     text: 'A pair with both legs under now shows only when each under would still hold over a full fight at that fighter\u2019s normal pace (strikes or takedowns per minute over the scheduled rounds, within 1.2x the line). The rest mostly cash only when the fight ends early. On past cards the pairs that pass hit 25 of 41 (61%), and 12 of 27 (44%) when the fight got past R1; the others hit about 40%, and about 22% past R1. A fight time under below 7.5 minutes counts as an early finish; an FP under passes (a decision loss keeps it under).',
     where: 'Parlay Lab \u203a Same-Fight Finder',
