@@ -124,7 +124,7 @@ import type { VenueFactorEntry } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
 import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K, FPX_CV_MUL } from './analyzer/fantasy-predictor.js';
-import { simulateSgp, sgpChance, sgpIdeas, sgpHistoryFit, americanFair, sgpEv, type SgpSims, type SgpLegs, type SgpMethod } from './analyzer/sgp-sim.js';
+import { simulateSgp, sgpChance, sgpIdeas, sgpHistoryFit, americanFair, sgpEv, sgpGradeActual, sgpReport, type SgpSims, type SgpLegs, type SgpMethod } from './analyzer/sgp-sim.js';
 import type { FpxLine, FpxLines, FpxPace, FpxScenario, FpxResult, FpxSim, FpxMov, FpxRoundMov, FpxEndHist, FpxNs } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor, WIN_PACE, winLossPace } from './analyzer/prob-engine.js';
 import type { LenDist, League, Rate, FighterRates, JointLeg, JointEnd, JointRes, EngineTune, ScenarioKey, ScenarioOut } from './analyzer/prob-engine.js';
@@ -9751,11 +9751,13 @@ function sgpFinderSectionHtml(): string {
   if (!_dkProbeAsked) { _dkProbeAsked = true; setTimeout(refreshDkProbeStatus, 0); setTimeout(dkSgpLoad, 0); }
   setTimeout(() => dkSgpEnsure(false), 400);
   sgpBestSoon();
+  setTimeout(() => sgpGradeRefresh(false), 600);
   return `<div class="synergy-pairs-section sgp-section">
       <div class="synergy-pairs-title">🎯 DK SGP FINDER</div>
       <div class="synergy-pairs-subtitle">DraftKings same-game parlays whose legs win the same way, priced by playing both fighters through the same fights. Open a fight to play it out; type DraftKings' price to see the edge. Each slip shows how many of both fighters' own UFC fights fit it. ${fights.length} fights.</div>
       <div class="sgp-dk" id="sgpDkStatus">${dkProbeStatusHtml()}</div>
       <div id="sgpBest">${sgpBestHtml()}</div>
+      <div id="sgpGrade">${_sgpGradeHtml}</div>
       ${fights.map(x => sgpFightHtml(x)).join('')}
     </div>`;
 }
@@ -9784,6 +9786,19 @@ function bindSgpFinder(): void {
     if (el && el.closest('.sgp-section') && el.hasAttribute('data-sgp-f')) sgpFormChanged(el);
   });
   document.addEventListener('click', (e) => {
+    const st = (e.target as HTMLElement | null)?.closest('[data-sgp-dk-start]') as HTMLButtonElement | null;
+    if (st) {
+      st.disabled = true; st.textContent = 'Starting\u2026';
+      try {
+        chrome.runtime.sendMessage({ type: 'DK_SGP_START_NOW' }, (r?: { window?: typeof _dkWin }) => {
+          void chrome.runtime.lastError;
+          if (r?.window) _dkWin = r.window;
+          dkSgpEnsure(true);
+          dkRefreshOpen();
+        });
+      } catch { /* no extension */ }
+      return;
+    }
     const ba = (e.target as HTMLElement | null)?.closest('[data-sgp-best-all]');
     if (ba) { _sgpBestAll = !_sgpBestAll; const el = document.getElementById('sgpBest'); if (el) el.innerHTML = sgpBestHtml(); return; }
     const go = (e.target as HTMLElement | null)?.closest('.sgp-best-fight')?.closest<HTMLElement>('[data-sgp-goto]');
@@ -9843,7 +9858,9 @@ function sgpFormChanged(el: HTMLElement): void {
 type DkCatFight = { eid: string; names: string[]; start?: string | null; ml: Record<string, string>; method: Record<string, string>; mins: Record<string, string>; ss: Record<string, Record<string, string>>; most: Record<string, string>; dist: Record<string, string>; odds: Record<string, string> };
 type DkSgpPx = { am: number | null; dec: number | null; at: number; state?: string; err?: string; via?: string };
 type DkAuto = { key?: string; am?: number; px?: DkSgpPx; miss?: string; single?: boolean };
-const DK_CAT_KEY = 'dk_sgp_catalog_v1', DK_PX_KEY = 'dk_sgp_prices_v1';
+const DK_CAT_KEY = 'dk_sgp_catalog_v1', DK_PX_KEY = 'dk_sgp_prices_v1', DK_WIN_KEY = 'dk_sgp_window_v1';
+/** 804: the background's fight-week window (DK SGPs are looked for from the Friday before the card). */
+let _dkWin: { open: boolean; opensAt: number | null; card: string | null; earlyCard?: string | null } | null = null;
 let _dkCat: { at: number; fights: DkCatFight[] } | null = null;
 let _dkPx: { at?: number; via?: string; pausedUntil?: number; pauseWhy?: string; left?: number; byIds: Record<string, DkSgpPx> } = { byIds: {} };
 let _dkEnsureAt = 0, _dkEnsuring = false, _dkAsking = false;
@@ -9933,6 +9950,11 @@ function dkTagHtml(a: DkAuto, typed: boolean): string {
   return dkIsExt() ? '<span class="sgp-dkt">asking DK\u2026</span>' : '<span class="sgp-dkt">no DK price yet (the laptop asks)</span>';
 }
 function dkAutoStatusHtml(): string {
+  if (_dkWin && !_dkWin.open && _dkWin.opensAt) {
+    const when = new Date(_dkWin.opensAt).toLocaleDateString([], { weekday: 'long', month: 'numeric', day: 'numeric' });
+    const btn = dkIsExt() ? ' <button type="button" class="sgp-dk-try" data-sgp-dk-start>DK props are up: start now</button>' : '';
+    return `DK prices: start on their own ${when}, the Friday of fight week, when every fight has DraftKings' SGP builder and fight props. If you see them up for every fight sooner, start them now. Until then, type DraftKings' price.${btn}`;
+  }
   const n = Object.values(_dkPx.byIds || {}).filter(p => p?.am != null).length;
   const btn = dkIsExt() ? ' <button type="button" class="sgp-dk-try" data-sgp-dk-refresh>Refresh</button>' : '';
   const waitTxt = (_dkPx.pausedUntil || 0) > Date.now()
@@ -9951,7 +9973,8 @@ function dkSgpLoad(): void {
   try {
     if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
     // The same call shape as the rest of the page (the laptop's chrome types reject a typed callback).
-    void new Promise<Record<string, any>>(res => chrome.storage.local.get([DK_CAT_KEY, DK_PX_KEY], res)).then((r) => {
+    void new Promise<Record<string, any>>(res => chrome.storage.local.get([DK_CAT_KEY, DK_PX_KEY, DK_WIN_KEY], res)).then((r) => {
+      if (r?.[DK_WIN_KEY]) _dkWin = r[DK_WIN_KEY] as typeof _dkWin;
       const c = r?.[DK_CAT_KEY] as typeof _dkCat | undefined;
       const p = r?.[DK_PX_KEY] as typeof _dkPx | undefined;
       if (c?.fights) _dkCat = c;
@@ -9988,8 +10011,10 @@ function dkSgpEnsure(force: boolean): void {
   _dkEnsureAt = Date.now();
   const done = (): void => { _dkEnsuring = false; dkSgpLoad(); };
   try {
-    chrome.runtime.sendMessage({ type: 'DK_SGP_CATALOG', force }, (r?: { catalog?: typeof _dkCat }) => {
+    chrome.runtime.sendMessage({ type: 'DK_SGP_CATALOG', force }, (r?: { catalog?: typeof _dkCat; window?: typeof _dkWin }) => {
       void chrome.runtime.lastError;
+      if (r?.window) _dkWin = r.window;
+      if (r?.window && !r.window.open) { done(); return; } // 804: before fight week's Friday
       if (r?.catalog?.fights) _dkCat = r.catalog;
       if (!_dkCat?.fights?.length) { done(); return; }
       const pairs = sgpCardPairs();
@@ -10128,6 +10153,92 @@ function sgpBookSave(rows: SgpBookRow[]): void {
       void chrome.storage.local.set({ [SGP_BOOK_KEY]: { v: 1, at: Date.now(), rows: [...kept, ...rows] } });
     });
   } catch { /* no storage */ }
+}
+// ── PASS 803 · SGP FINDER REPORT CARD ──────────────────────────────────────
+// Settles the SGP book (802) against the archive: each saved slip hit, missed,
+// void (no contest) or still pending, then called vs landed by chance band, the
+// Brier score against a flat call, and one unit on every slip DK priced at DK's
+// price. Shows the newest card in the book, and on the phone too. Display only.
+let _sgpGradeAt = 0, _sgpGradeHtml = '', _sgpGradeBusy = false;
+const sgpCardDay = (r: SgpBookRow): string => new Date((Date.parse(r.start || r.day) || Date.parse(r.day)) - 10 * 3600 * 1000).toISOString().slice(0, 10);
+function sgpLegsText(r: SgpBookRow): string {
+  const A = sgpSur(r.a), B = sgpSur(r.b), L = r.legs, out: string[] = [];
+  if (L.winner) out.push(`${L.winner === 'A' ? A : B} ML`);
+  if (L.method) out.push(L.method === 'KO/TKO' ? 'KO/TKO/DQ' : L.method === 'SUB' ? 'Submission' : 'Decision');
+  if (L.distance != null) out.push(L.distance ? 'Goes the distance' : "Doesn't go the distance");
+  if (L.roundsOver != null) out.push(`Over ${L.roundsOver} rounds`);
+  if (L.roundsUnder != null) out.push(`Under ${L.roundsUnder} rounds`);
+  if (L.aMin != null) out.push(`${A} ${L.aMin}+ SS`);
+  if (L.bMin != null) out.push(`${B} ${L.bMin}+ SS`);
+  if (L.most) out.push(`${L.most === 'A' ? A : B} most SS`);
+  return out.join(' · ');
+}
+/** Reads the book (and, once a fight in it has started, the archive) and redraws #sgpGrade. */
+function sgpGradeRefresh(force = false): void {
+  const el = document.getElementById('sgpGrade');
+  if (!el || _sgpGradeBusy) return;
+  if (!force && _sgpGradeHtml && Date.now() - _sgpGradeAt < 2 * 60 * 1000) { el.innerHTML = _sgpGradeHtml; return; }
+  _sgpGradeBusy = true;
+  const done = (html: string): void => { _sgpGradeHtml = html; _sgpGradeAt = Date.now(); _sgpGradeBusy = false; const cur = document.getElementById('sgpGrade'); if (cur) cur.innerHTML = html; };
+  void storageGet<Record<string, unknown>>([SGP_BOOK_KEY]).then(async (r) => {
+    const rows = ((r?.[SGP_BOOK_KEY] as { rows?: SgpBookRow[] } | undefined)?.rows || []).filter(x => x && x.legs && Number.isFinite(x.p));
+    if (!rows.length) { done(''); return; }
+    const days = [...new Set(rows.map(sgpCardDay))].sort();
+    const day = days[days.length - 1]!;
+    let card = rows.filter(x => sgpCardDay(x) === day);
+    const started = card.some(x => x.start && Date.parse(x.start) <= Date.now());
+    // Before the newest card starts, report the card before it (if any) and say tonight is saved.
+    let note = '';
+    if (!started) {
+      note = `${card.length} slips saved for ${day}; they grade as the fights settle.`;
+      const prevDay = days[days.length - 2];
+      if (!prevDay) { done(`<div class="sgp-grade"><div class="sgp-best-h">SGP FINDER REPORT CARD <span>${note}</span></div></div>`); return; }
+      card = rows.filter(x => sgpCardDay(x) === prevDay);
+    }
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const arch = (Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY]) ? payload[STORAGE_PROP_ARCHIVE_KEY] : []) as PropArchiveRecord[];
+    const want = new Set(card.flatMap(x => [normalizeName(x.a)?.toLowerCase() || x.a.toLowerCase(), normalizeName(x.b)?.toLowerCase() || x.b.toLowerCase()]));
+    const dayTs = Date.parse(sgpCardDay(card[0]!));
+    const idx = new Map<string, number>();
+    for (const a of arch) {
+      if (!['WIN', 'MTH', 'FightTime', 'SS'].includes(String(a.propType))) continue;
+      const f = normalizeName(a.fighter)?.toLowerCase() || '';
+      if (!want.has(f) || !Number.isFinite(Number(a.result))) continue;
+      const ts = Date.parse(a.date);
+      if (!Number.isFinite(ts) || Math.abs(ts - dayTs) > 1.6 * 86400000) continue;
+      const k = `${f}|${a.propType}`;
+      if (!idx.has(k)) idx.set(k, normalizeArchiveResult(String(a.propType), Number(a.result)));
+    }
+    const get = (n: string, pt: string): number | null => { const v = idx.get(`${normalizeName(n)?.toLowerCase() || n.toLowerCase()}|${pt}`); return v == null ? null : v; };
+    const graded = card.map(x => {
+      const winA = get(x.a, 'WIN'), winB = get(x.b, 'WIN');
+      const aWon = winA != null ? winA : winB != null ? (winB === 0.5 ? 0.5 : 1 - winB) : null;
+      let t = get(x.a, 'FightTime') ?? get(x.b, 'FightTime');
+      if (t != null && t > 25) t /= 60;
+      const out = sgpGradeActual(x.legs, { aWon, meth: get(x.a, 'MTH') ?? get(x.b, 'MTH'), t, ssA: get(x.a, 'SS'), ssB: get(x.b, 'SS') });
+      return { x, out };
+    });
+    const settled = graded.filter(g => g.out === 'hit' || g.out === 'miss') as Array<{ x: SgpBookRow; out: 'hit' | 'miss' }>;
+    const rep = sgpReport(settled.map(g => ({ p: g.x.p, am: g.x.am, out: g.out })));
+    const pend = graded.filter(g => g.out === 'pending').length, voids = graded.filter(g => g.out === 'void').length;
+    const pct = (v: number): string => `${Math.round(v * 100)}%`;
+    const shownDay = sgpCardDay(card[0]!);
+    const head = `${shownDay}: ${settled.length} of ${card.length} settled${pend ? `, ${pend} pending` : ''}${voids ? `, ${voids} void` : ''}`;
+    const summary = rep.n
+      ? `hit ${rep.hits} of ${rep.n} (${pct(rep.hits / rep.n)}) where it said ${pct(rep.said)}${rep.priced.n ? `; at DK's prices ${rep.priced.units >= 0 ? '+' : ''}${rep.priced.units} units on ${rep.priced.n} slips` : ''}`
+      : 'nothing settled yet';
+    const bands = rep.bands.map(b => `<tr><td>${pct(b.lo)}–${pct(b.hi)}</td><td>${b.n}</td><td>${pct(b.said)}</td><td><b>${pct(b.hit)}</b></td></tr>`).join('');
+    const list = graded.slice().sort((p, q) => (p.out === q.out ? q.x.p - p.x.p : p.out === 'hit' ? -1 : q.out === 'hit' ? 1 : p.out === 'miss' ? -1 : 1)).map(g => {
+      const mark = g.out === 'hit' ? '<b class="sgp-g-hit">✓</b>' : g.out === 'miss' ? '<b class="sgp-g-miss">✗</b>' : g.out === 'void' ? '<b>void</b>' : '<b class="sgp-g-pend">…</b>';
+      return `<div class="sgp-g-row">${mark}<span class="sgp-g-legs">${sgpAttr(sgpLegsText(g.x))}${g.x.mine ? ' <i>your slip</i>' : ''}</span><span class="sgp-g-num">${pct(g.x.p)} · ${g.x.am != null ? `DK ${fmtAmerican(g.x.am)}` : 'no DK price'}</span></div>`;
+    }).join('');
+    done(`<details class="sgp-grade"${rep.n ? ' open' : ''}><summary class="sgp-best-h">SGP FINDER REPORT CARD <span>${head} · ${summary}</span></summary>
+      ${note ? `<div class="sgp-best-note">${note} Showing the card before it.</div>` : ''}
+      ${rep.n ? `<div class="tw sgp-g-tw"><table class="sgp-g-t"><thead><tr><th>Said</th><th>Slips</th><th>Avg said</th><th>Landed</th></tr></thead><tbody>${bands}</tbody></table></div>
+      <div class="sgp-best-note">Brier ${rep.brier!.toFixed(3)} (calling every slip at the night's own hit rate scores ${rep.brierFlat!.toFixed(3)}; lower is better).${rep.priced.n ? ` One unit on each of the ${rep.priced.n} DK-priced slips: ${rep.priced.hits} won, ${rep.priced.units >= 0 ? '+' : ''}${rep.priced.units} units (${rep.priced.roi! >= 0 ? '+' : ''}${Math.round(rep.priced.roi! * 100)}% ROI).` : ''} One card is a small sample.</div>` : ''}
+      <div class="sgp-g-list">${list}</div>
+    </details>`);
+  }).catch(() => { _sgpGradeBusy = false; });
 }
 // ── 670b · SCENARIO DIAL ────────────────────────────────────────────────────
 // Pick how the fight ends and every prop redraws for that script. The 🎲 engine's

@@ -16,6 +16,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '804', date: '2026-11-14', title: 'DK SGP prices wait for fight week\u2019s Friday',
+    text: 'The extension no longer looks for DraftKings SGPs early in the week, when most fights have no SGP builder or fight props yet and opening DraftKings finds nothing. It starts on its own at midnight the day before the card (Friday for a Saturday card) and stops the morning after. Until then the SGP Finder\u2019s status line says when it starts, and typed prices work as before. If you see DraftKings\u2019 SGP fight props up for every fight sooner, tap DK props are up: start now on that line and it starts for this card right away.',
+    where: 'Parlay Lab \u203a DK SGP Finder (status line)',
+  },
+  {
+    id: '803', date: '2026-11-14', title: 'SGP Finder report card',
+    text: 'Under Best DK SGPs, the SGP Finder now grades itself. Every slip it suggested (saved with its chance and DraftKings\u2019 price before each fight) settles against the results: hit, miss, void for a no contest, or pending. The report card shows how often the slips it called 10-20%, 20-35% and so on actually landed, a Brier score against calling every slip at the night\u2019s own hit rate, and what one unit on each DraftKings-priced slip would have returned. It fills in as tonight\u2019s fights settle, and on the phone too. One card is a small sample; it gets useful over several.',
+    where: 'Parlay Lab \u203a DK SGP Finder \u203a SGP Finder report card',
+  },
+  {
     id: '802', date: '2026-11-14', title: 'Best DK SGPs tonight',
     text: 'The top of the SGP Finder now lists every slip DraftKings has priced, sorted by edge (the model\u2019s chance against DraftKings\u2019 price), with the legs, chance, fair odds, DK price and how many of both fighters\u2019 fights fit it. Tap a fight\u2019s name to open it below. Your own Check-your-slip combo shows there too once it has a price. The laptop also keeps a book of every suggested slip with its chance and DK price, saved up to each fight\u2019s start, so the morning after the card can grade the Finder: did the slips it called 20% land about 20%, and what would they have paid at DK\u2019s prices.',
     where: 'Parlay Lab \u203a DK SGP Finder \u203a Best DK SGPs tonight',

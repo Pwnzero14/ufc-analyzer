@@ -228,3 +228,57 @@ export function sgpHistoryFit(L: SgpLegs, histA: SgpHistFight[] | null | undefin
   };
   return { a: side(histA, true), b: side(histB, false) };
 }
+
+// ── PASS 803 · GRADING THE FINDER ───────────────────────────────────────────
+// What really happened in one fight, from the settled archive rows: A won (1, 0
+// or 0.5 for a draw), the method code (outcome-bets MTH: 1 KO, 2 SUB, 3-5 and 8
+// decisions, 6 DQ, 7 no contest), the minutes it ran and each man's SS.
+export type SgpActual = { aWon: number | null; meth: number | null; t: number | null; ssA: number | null; ssB: number | null };
+const SGP_DEC_CODES = [3, 4, 5, 8];
+/** One saved slip against the result, by the same rules as sgpHit: 'void' for a no
+ *  contest, 'pending' while a leg it needs hasn't settled (unless another leg
+ *  already lost). A draw loses a winner leg (DK's moneyline is 3-way). */
+export function sgpGradeActual(L: SgpLegs, x: SgpActual): 'hit' | 'miss' | 'pending' | 'void' {
+  if (x.meth === 7) return 'void';
+  const legs: Array<boolean | null> = [];
+  const dec = x.meth == null ? null : SGP_DEC_CODES.includes(x.meth);
+  if (L.winner) legs.push(x.aWon == null ? null : L.winner === 'A' ? x.aWon === 1 : x.aWon === 0);
+  if (L.method) legs.push(x.meth == null ? null : L.method === 'KO/TKO' ? x.meth === 1 || x.meth === 6 : L.method === 'SUB' ? x.meth === 2 : !!dec);
+  if (L.distance != null) legs.push(dec == null ? null : L.distance === dec);
+  if (L.roundsOver != null) legs.push(x.t == null ? null : x.t > L.roundsOver * 5);
+  if (L.roundsUnder != null) legs.push(x.t == null ? null : x.t < L.roundsUnder * 5);
+  if (L.aMin != null) legs.push(x.ssA == null ? null : x.ssA >= L.aMin);
+  if (L.bMin != null) legs.push(x.ssB == null ? null : x.ssB >= L.bMin);
+  if (L.most) legs.push(x.ssA == null || x.ssB == null ? null : L.most === 'A' ? x.ssA > x.ssB : x.ssB > x.ssA);
+  if (legs.some(v => v === false)) return 'miss';
+  if (!legs.length || legs.some(v => v == null)) return 'pending';
+  return 'hit';
+}
+export type SgpReport = {
+  n: number; hits: number; said: number;
+  bands: Array<{ lo: number; hi: number; n: number; said: number; hit: number }>;
+  priced: { n: number; hits: number; units: number; roi: number | null };
+  brier: number | null; brierFlat: number | null;
+};
+/** Settled slips (hit / miss only) as a report: called vs landed by chance band, and
+ *  one unit on every slip DK priced at DK's price. brierFlat is the score of calling
+ *  every slip at the night's own hit rate, the bar the chances have to beat. */
+export function sgpReport(rows: Array<{ p: number; am: number | null; out: 'hit' | 'miss' }>): SgpReport {
+  const n = rows.length, hits = rows.filter(r => r.out === 'hit').length;
+  const said = n ? rows.reduce((a, r) => a + r.p, 0) / n : 0;
+  const edges = [0, 0.1, 0.2, 0.35, 0.5, 1.01];
+  const bands = edges.slice(0, -1).map((lo, i) => {
+    const hi = edges[i + 1]!, inB = rows.filter(r => r.p >= lo && r.p < hi);
+    return { lo, hi: Math.min(hi, 1), n: inB.length, said: inB.length ? inB.reduce((a, r) => a + r.p, 0) / inB.length : 0, hit: inB.length ? inB.filter(r => r.out === 'hit').length / inB.length : 0 };
+  }).filter(b => b.n);
+  const pr = rows.filter(r => r.am != null && Math.abs(r.am) >= 100);
+  let units = 0;
+  for (const r of pr) { const d = decimalOf(r.am!); units += r.out === 'hit' && d ? d - 1 : -1; }
+  const rate = n ? hits / n : 0;
+  return {
+    n, hits, said, bands,
+    priced: { n: pr.length, hits: pr.filter(r => r.out === 'hit').length, units: Math.round(units * 100) / 100, roi: pr.length ? units / pr.length : null },
+    brier: n ? rows.reduce((a, r) => a + (r.p - (r.out === 'hit' ? 1 : 0)) ** 2, 0) / n : null,
+    brierFlat: n ? rows.reduce((a, r) => a + (rate - (r.out === 'hit' ? 1 : 0)) ** 2, 0) / n : null,
+  };
+}
