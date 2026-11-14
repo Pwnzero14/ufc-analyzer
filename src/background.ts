@@ -7488,7 +7488,7 @@ function dkProbeStart(surnames: string[]): string {
   const R: Res = { done: false, caps: [], clicked: [], buttons: [], steps: [] };
   box.__ufcDk = R;
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-  const cut = (x: string | undefined, n: number): string | undefined => (x != null && x.length > n ? `${x.slice(0, n)}…(+${x.length - n})` : x);
+  const cut = (x: string | undefined, n: number): string | undefined => (x != null && x.length > n ? `${x.slice(0, n)}...(+${x.length - n})` : x);
   const isStatic = (u: string): boolean => /\.(js|mjs|css|png|jpe?g|gif|svg|webp|woff2?|ttf|ico|mp4|json\.map)(\?|$)/i.test(u);
   const isNoise = (u: string): boolean => /(analytics|telemetry|metrics|beacon|tracking|\/track|\/log(s|ging)?\b|optimizely|launchdarkly|segment\.|sentry|datadog|newrelic|doubleclick|google|facebook|hotjar|geocomply|heartbeat|onetrust|cookielaw)/i.test(u);
   const keep = (u: string): boolean => !!u && !isStatic(u) && !isNoise(u);
@@ -7536,24 +7536,50 @@ function dkProbeStart(surnames: string[]): string {
   };
   void (async () => {
     try {
-      const odds = /(^|\s)[+−-]\d{3,5}(\s|$)|(^|\s)even(\s|$)/i;
+      // DK runs the name and the price together ("Belgaroui+136", "Over1.5+120"), so no
+      // space is needed before the sign; a spread ("-9.5") never matches. ASCII escapes only.
+      const odds = /(^|[^\d.]|\d\.\d)[+\u2212-]\d{3,5}(?![\d.])|\beven\b/i;
       const SLIP = '[class*="betslip" i],[data-testid*="betslip" i],[class*="bet-slip" i],[id*="betslip" i]';
       const inSlip = (el: Element): boolean => !!el.closest(SLIP);
       const label = (el: Element): string => `${el.getAttribute('aria-label') || ''} ${el.textContent || ''}`.replace(/\s+/g, ' ').trim().slice(0, 140);
-      const find = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('button,[role="button"]'))
-        .filter((el) => !inSlip(el) && el.offsetParent !== null && !(el as HTMLButtonElement).disabled && odds.test((el.textContent || '').replace(/\s+/g, ' ')));
+      const CLICK = 'button,[role="button"],[role="option"],[role="radio"],[tabindex]';
+      const find = (): HTMLElement[] => {
+        const out: HTMLElement[] = [];
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>(CLICK))) {
+          if (inSlip(el) || (el as HTMLButtonElement).disabled || !odds.test((el.textContent || '').replace(/\s+/g, ' '))) continue;
+          // The innermost clickable box that carries one price.
+          if (Array.from(el.querySelectorAll(CLICK)).some((c) => odds.test(c.textContent || ''))) continue;
+          if (el.getClientRects().length) out.push(el);
+        }
+        return out;
+      };
+      // What the page looked like, for when nothing is found.
+      const snap = (): Record<string, unknown> => {
+        const priced = Array.from(document.querySelectorAll<HTMLElement>('body *')).filter((el) => el.children.length === 0 && odds.test(el.textContent || '')).slice(0, 12);
+        return {
+          href: location.href, title: document.title,
+          text: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 1500),
+          buttons: document.querySelectorAll('button').length, roleButtons: document.querySelectorAll('[role="button"]').length,
+          priced: priced.map((el) => {
+            const c = el.closest(CLICK) as HTMLElement | null;
+            return { tag: el.tagName, cls: String(el.className || '').slice(0, 80), text: (el.textContent || '').trim().slice(0, 40), clickable: c ? `${c.tagName}.${String(c.className || '').slice(0, 60)}[role=${c.getAttribute('role') || ''}]` : null, html: (c || el.parentElement || el).outerHTML.slice(0, 300) };
+          }),
+        };
+      };
       let btns: HTMLElement[] = [];
-      for (let i = 0; i < 40 && btns.length < 2; i++) { btns = find(); if (btns.length < 2) await sleep(500); }
+      for (let i = 0; i < 60 && btns.length < 2; i++) { btns = find(); if (btns.length < 2) await sleep(500); }
       R.buttons = btns.slice(0, 40).map(label);
+      R.scripts = Array.from(document.scripts).map((x) => x.src).filter(Boolean).slice(0, 40);
       R.steps.push(`odds buttons ${btns.length}`);
+      (R as unknown as { page?: unknown }).page = snap();
       if (btns.length < 2) throw new Error('No odds buttons on the page');
       const slipText = (): string => { const el = document.querySelector<HTMLElement>(SLIP); return el ? el.innerText.replace(/\s+/g, ' ').slice(0, 3000) : ''; };
       R.slipBefore = slipText();
       const boxOf = (el: Element): Element | null => el.closest('[class*="market" i],[data-testid*="market" i],section');
       const first = btns.find((b) => surnames.some((n) => n && label(b).toLowerCase().includes(n))) || btns[0];
-      const second = btns.find((b) => b !== first && /\b(over|under)\b/i.test(label(b)))
-        || btns.find((b) => b !== first && boxOf(b) !== boxOf(first))
-        || btns.find((b) => b !== first)!;
+      const other = btns.filter((b) => b !== first && boxOf(b) !== boxOf(first));
+      const second = other.find((b) => /(over|under)/i.test(label(b))) || other[0];
+      if (!second) throw new Error('Only one market on the page');
       first.click(); R.clicked.push(label(first)); await sleep(3000);
       second.click(); R.clicked.push(label(second)); await sleep(5000);
       R.slip = slipText();
