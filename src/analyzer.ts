@@ -35560,16 +35560,15 @@ function getDisplayedConf(f: AnalyzerFighter): number {
 // unplaceable under (e.g. a Pick6 TD under, which is More/OVER-only unless a Less
 // button is confirmed, or a non-favorite's Pick6 SS under).
 function statUnderBookOffered(f: AnalyzerFighter, source: string, book: string): boolean {
-  if (source === 'ss') {
-    if (book === 'draftkings_sportsbook' || book === 'prizepicks' || book === 'betr') return true;
-    // 785: UD takes SS unders for favourites too; its feed's side flag says when it doesn't.
-    if (book === 'underdog') return (f.ud_ss_under_avail ?? null) !== false;
-    if (book === 'pick6') return !isMoneylineUnderdog(f);   // Pick6: under only for favorites
-    return true;
-  }
-  if (source === 'td') {
-    if (book === 'pick6') return (f.td_under_available ?? null) === true;   // More-only unless Less confirmed
-    if (book === 'underdog') return (f.ud_td_under_avail ?? null) !== false;
+  // 796: SS and TD use the same rules as Best Picks (ssUnderBookOffered / tdUnderBookOffered).
+  // This copy used to let every Betr under through; Betr posts the under on some lines
+  // only (Harrison's TD 2.5 has Less, Diaz's and Hokit's are More only), and its feed's
+  // side flag says which.
+  if (source === 'ss') return ssUnderBookOffered(f, book as SourcePlatformKey);
+  if (source === 'td') return tdUnderBookOffered(f, book as SourcePlatformKey);
+  if (source === 'ft') {
+    if (book === 'underdog') return (f.ud_ft_under_avail ?? null) !== false;
+    if (book === 'betr') return (f.betr_ft_under_avail ?? null) !== false;
     return true;
   }
   if (source === 'kd') return (f.kd_under_available ?? null) === true;      // PP demon/goblin = More-only
@@ -35579,7 +35578,7 @@ function statUnderBookOffered(f: AnalyzerFighter, source: string, book: string):
   // Best Picks already lists CTRL overs only; this is for every other reader (Challengers,
   // the placement breakdown).
   if (source === 'ctrl') return book !== 'pick6';
-  return true; // ft / ss_r1: no per-book under gating modeled (matches Best Picks)
+  return true; // ss_r1: no per-book under gating modeled (matches Best Picks)
 }
 
 // GLOW-UP 195 L3 — per-book placement breakdown for a lean's direction: which books

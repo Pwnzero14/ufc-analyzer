@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '796', date: '2026-11-13', title: 'Betr unders only where Betr posts them',
+    text: 'Betr posts the under on some lines only: Harrison\u2019s TD 2.5 has a Less button, Diaz\u2019s and Hokit\u2019s are More only, and tonight no Betr SS line has one. Best Picks already read Betr\u2019s side flags; the Same-Fight Finder, the board\u2019s lean book, Challengers, the placement breakdown, the line shop and the Rule Tester scan used an older check that let every Betr under through. They now use the same rules, so an under shows on a book that takes it (Gurule\u2019s SS under no longer shows Betr\u2019s 28.5).',
+    where: 'Parlay Lab \u203a Same-Fight Finder \u00b7 board \u00b7 Challengers \u00b7 line shop',
+  },
+  {
     id: '795', date: '2026-11-13', title: 'Fight Time and SS from the same fight: alt lines only',
     text: 'Underdog, PrizePicks and Betr won\u2019t put a fight\u2019s Fight Time leg in a slip with a standard SS line from that fight; only an alt SS line goes with it, and alt lines aren\u2019t in the analyzer. The Same-Fight Finder no longer lists those pairs (on UFC 334 they filled up to five of its six rows, on Underdog and Betr), and a Parlay Lab slip holding one marks those books not on X with a \u26d4 FT + SS: ALT LINES ONLY chip, so the star goes to a book that takes the slip as built.',
     where: 'Parlay Lab \u203a Same-Fight Finder \u00b7 slip payouts',
