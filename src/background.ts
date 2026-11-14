@@ -7540,7 +7540,7 @@ function dkProbeStart(surnames: string[]): string {
       const SLIP = '[class*="betslip" i],[data-testid*="betslip" i],[class*="bet-slip" i],[id*="betslip" i]';
       const inSlip = (el: Element): boolean => !!el.closest(SLIP);
       const label = (el: Element): string => `${el.getAttribute('aria-label') || ''} ${el.textContent || ''}`.replace(/\s+/g, ' ').trim().slice(0, 140);
-      const find = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('button,[role="button"]')]
+      const find = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('button,[role="button"]'))
         .filter((el) => !inSlip(el) && el.offsetParent !== null && !(el as HTMLButtonElement).disabled && odds.test((el.textContent || '').replace(/\s+/g, ' ')));
       let btns: HTMLElement[] = [];
       for (let i = 0; i < 40 && btns.length < 2; i++) { btns = find(); if (btns.length < 2) await sleep(500); }
@@ -7558,7 +7558,7 @@ function dkProbeStart(surnames: string[]): string {
       second.click(); R.clicked.push(label(second)); await sleep(5000);
       R.slip = slipText();
       R.resources = performance.getEntriesByType('resource').map((e) => e.name).filter(keep).slice(-80).map((u) => cut(u, 300)!);
-      R.scripts = [...document.scripts].map((x) => x.src).filter(Boolean).slice(0, 40);
+      R.scripts = Array.from(document.scripts).map((x) => x.src).filter(Boolean).slice(0, 40);
       // Take both legs off again.
       second.click(); await sleep(1200); first.click(); await sleep(1800);
       R.steps.push(`slip after removing: ${slipText().slice(0, 240)}`);

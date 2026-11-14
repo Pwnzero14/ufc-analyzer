@@ -134,6 +134,20 @@ if (!/"unlimitedStorage"/.test(read('manifest.json'))) {
   }
 }
 
+// The laptop's TypeScript (5.9) has no DOM iterators with lib ["ES2020","DOM"], so
+// spreading a NodeList or HTMLCollection fails its build, while TypeScript 6 (cloud
+// sessions) allows it (2026-11-13: pass 799 passed in the cloud and failed the
+// laptop's build twice). Use Array.from(...). content.ts is @ts-nocheck, so exempt.
+for (const f of srcFiles) {
+  if (/[\\/]content\.ts$/.test(f)) continue;
+  read(f).split('\n').forEach((line, i) => {
+    if (isComment(line) || line.includes('guard-ok')) return;
+    if (/\[\s*\.\.\.\s*[\w.$?()]*\.(querySelectorAll(<[^>]*>)?\(|getElementsBy\w+\(|scripts\b|children\b|childNodes\b)/.test(line)) {
+      failures.push(f + ':' + (i + 1) + '\n    ' + line.trim().slice(0, 140) + "\n    -> spread of a NodeList / HTMLCollection: the laptop's TypeScript 5.9 build fails on it. Use Array.from(...).");
+    }
+  });
+}
+
 if (failures.length) {
   console.error('\nX ' + failures.length + ' invariant violation(s) - each of these was a real bug once.\n');
   failures.forEach((f) => console.error('  ' + f + '\n'));
