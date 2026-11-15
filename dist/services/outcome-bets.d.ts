@@ -25,7 +25,21 @@ export interface OutcomeKind {
     hand?: boolean;
     /** Takes a points line beside the round (a round point spread). */
     spread?: boolean;
+    /** 751: the pick list's prompt and what a missing pick is called ("total rounds"). */
+    pickHint?: string;
 }
+/** A WIN + ROUNDS pick ("u0.5", "o2.5") as its side and Total Rounds point. */
+export declare function winRoundsPick(pick: string | null | undefined): {
+    under: boolean;
+    line: number;
+    mins: number;
+    mark: string;
+} | null;
+/** A FIGHT RND + METHOD pick ("1:ko") as its round and method. */
+export declare function fightRoundMethodPick(pick: string | null | undefined): {
+    round: number;
+    how: 'ko' | 'sub';
+} | null;
 export declare const OUTCOME_KINDS: OutcomeKind[];
 export declare const outcomeKind: (stat: string) => OutcomeKind | undefined;
 /** The leg's label on ledger rows: "KO + RND R1 or R2", "ML", "R3 SPREAD -1.5",
@@ -56,9 +70,54 @@ export declare function decimalOdds(american: unknown): number | null;
  *  the stake times their decimal odds; without them each leg is taken at the
  *  slip's average price. */
 export declare function voidReducedPayout(stake: number | null, payout: number | null, n: number, voids: number, keptOdds?: unknown[]): number | null;
+export type MostPropDef = {
+    base: 'ss' | 'td';
+    label: string;
+    says: string;
+    tie?: boolean;
+};
+export declare const MOST_PROPS: Record<string, MostPropDef>;
+export declare const mostProp: (stat: string) => MostPropDef | undefined;
+/** A MOST leg from the two fighters' counts. `manual` (a hand grade) wins. */
+export declare function gradeMost(mine: number | null, theirs: number | null, dir: string, manual?: 'hit' | 'miss' | null, tie?: boolean): {
+    outcome: 'hit' | 'miss' | 'pending';
+    actual: number | null;
+    oppActual: number | null;
+    note?: string;
+};
+/** One game of a same game parlay: its fight key, label, and the price the book
+ *  quoted for that game's legs together (American). FanDuel's SGP+ is several
+ *  of these multiplied together; a plain SGP is one. */
+export interface SgpGame {
+    key: string;
+    label: string;
+    odds?: number;
+}
+/** What an SGP slip pays once some legs are voided. A game whose legs are all
+ *  void drops out, and the rest pay at their own game prices, exactly. A game
+ *  with only some legs void is repriced by the book in a way we can't know, so
+ *  that falls back to voidReducedPayout's average-price estimate. */
+export declare function sgpVoidPayout(stake: number | null, payout: number | null, legs: Array<{
+    sgp?: string | null;
+    void?: boolean;
+}>, games: SgpGame[] | null | undefined): number | null;
+/** A slip's payout after its voided legs drop: by game for a same game parlay,
+ *  otherwise by each kept leg's own price (588) or the slip's average (587).
+ *  `voided[i]` is whether `legs[i]` was voided. */
+export declare function slipPayoutAfterVoids(stake: number | null, payout: number | null, legs: Array<{
+    odds?: unknown;
+    sgp?: string | null;
+}>, voided: boolean[], games?: SgpGame[] | null): number | null;
+/** The slip price the game prices give, decimal, or null if any game has none. */
+export declare function sgpDecimal(games: SgpGame[]): number | null;
 /** Grades one outcome leg. `get` returns the fighter's settled archive value for
  *  a prop type (WIN, MTH, RND, FightTime), or null. NO flips a YES. A no
- *  contest, or a draw on a bet that needs a winner named, stays pending so it
- *  can be graded by hand (books usually void those). */
-export declare function gradeOutcome(stat: string, pick: string | null | undefined, dir: string, get: (propType: string) => number | null, manual?: 'hit' | 'miss' | null, line?: number | null): OutcomeGrade;
+ *  contest stays pending so it can be graded by hand (books void those).
+ *  806: a draw settles. A 2-way moneyline is void (stake back); DK's same game
+ *  parlay moneyline is "Moneyline (3 Way)", where Draw is its own outcome, so
+ *  there (`threeWay`) it loses. Every other bet that names a winner (method,
+ *  round, win + rounds, inside the distance, Gone in 60) loses on a draw. */
+export declare function gradeOutcome(stat: string, pick: string | null | undefined, dir: string, get: (propType: string) => number | null, manual?: 'hit' | 'miss' | null, line?: number | null, opts?: {
+    threeWay?: boolean;
+}): OutcomeGrade;
 //# sourceMappingURL=outcome-bets.d.ts.map

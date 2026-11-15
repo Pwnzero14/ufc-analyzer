@@ -70,4 +70,47 @@ export declare function pickemGoalpost(profile: PickemProfile): {
     pct: number;
     label: string;
 };
+/** Only what the tax reads from a leg. */
+export interface TaxLeg {
+    fighter: string;
+    opponent?: string | null;
+    direction: string;
+    stat?: string;
+}
+/** A pair the apps tax: both legs full-fight SS, going the same way. */
+export declare const isTaxedPair: (statA: string, dirA: string, statB: string, dirB: string) => boolean;
+/** Pairs of SS legs on the two fighters of one fight that go the same way. */
+export declare function sameFightSameSidePairs(legs: TaxLeg[], norm: (s: string) => string): number;
+/** Same-fight pairs going the same way that aren't both SS: whether the apps cut those hasn't been checked. */
+export declare function sameFightUncheckedPairs(legs: TaxLeg[], norm: (s: string) => string): number;
+/** 795: a fight's Fight Time leg with a full-fight SS leg. The apps in config FT_SS_BLOCKED_BOOKS
+ *  won't take the two together at standard lines (alt SS lines only). */
+export declare const isFtSsPair: (statA: string, statB: string) => boolean;
+/** 795: indexes of the legs that sit in a same-fight FT + SS pair. An FT leg belongs to the
+ *  fight, so it pairs with either fighter's SS (it may be filed under either name). */
+export declare function ftSsSameFightLegs(legs: TaxLeg[], norm: (s: string) => string): Set<number>;
+/** 790: how a book's tax rule (config SAME_FIGHT_TAX) cuts an n-leg slip's all-hit payout
+ *  holding `pairs` taxed pairs, and whether that cut was measured in-app. */
+export interface TaxRule {
+    perPair?: number;
+    measuredSizes?: number[];
+    bySize?: Record<number, Record<number, number>>;
+}
+export declare function sameFightTaxFactor(rule: TaxRule | undefined, legs: number, pairs: number): {
+    factor: number;
+    measured: boolean;
+};
+/** A payout table with the all-hit tier cut by a tax factor (sameFightTaxFactor). */
+export declare function taxedTier(tier: PayoutTier, n: number, factor: number): PayoutTier;
+/** The median a book's 2-pick slips paid (TO WIN ÷ stake), 2+ slips; Pick6 and Betr have no table. */
+export declare function twoPickPaid(slips: SlipLike[]): Partial<Record<PickemBook, number>>;
+/** 788: the median each book's slips paid at each size (TO WIN ÷ stake), sizes with 2+ slips. */
+export declare function slipPaidBySize(slips: SlipLike[]): Partial<Record<PickemBook, Record<number, number>>>;
+/** What one app pays a 2-pick of one leg on each fighter of a fight, or null when it won't take it.
+ *  `taxed`: both legs SS going the same way (isTaxedPair). */
+export declare function sameFightPairPayout(book: string, taxed: boolean, payouts: PayoutTables, tax: Record<string, TaxRule>, paid2: Partial<Record<PickemBook, number>>): {
+    mult: number;
+    taxed: boolean;
+    source: 'table' | 'yours' | 'assumed';
+} | null;
 //# sourceMappingURL=pickem-ev.d.ts.map

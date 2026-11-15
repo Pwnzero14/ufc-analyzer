@@ -126,6 +126,19 @@ function normalizeRecord(record) {
         if (Number.isFinite(openLine))
             normalized.openLine = openLine;
     }
+    // PASS 747: UD payout multipliers. Absent on a write = keep what the row had
+    // (the merge spreads the old row first).
+    for (const k of ['overMult', 'underMult']) {
+        const v = Number(record[k]);
+        if (record[k] != null && Number.isFinite(v) && v > 0)
+            normalized[k] = v;
+    }
+    // PASS 762: DraftKings' side prices (American odds). Absent on a write = keep the row's.
+    for (const k of ['overOdds', 'underOdds']) {
+        const v = Number(record[k]);
+        if (record[k] != null && Number.isFinite(v) && Math.abs(v) >= 100)
+            normalized[k] = v;
+    }
     return normalized;
 }
 function recordKey(record) {

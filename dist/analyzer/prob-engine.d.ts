@@ -139,10 +139,22 @@ export declare function simulateFP(opts: {
 }): FpSim[];
 export type JointLeg = {
     who: 0 | 1;
-    stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' | 'ctrl' | 'ft' | 'ko' | 'sub';
+    stat: 'fp' | 'ss' | 'ss_r1' | 'td' | 'kd' | 'ctrl' | 'ft' | 'ko' | 'sub' | 'res';
     dir: 'over' | 'under';
     line: number;
     platform?: HistoricalScoringPlatform;
+    res?: JointRes;
+};
+/** 699: a result bet read straight off the simulated fight (1 = it cashes): his
+ *  win, a win inside the distance / by decision / by KO or SUB, in a set of rounds
+ *  (0 = the decision), inside 60 seconds, the fight going the distance, or him
+ *  out-landing (SS) / out-wrestling (TD) the other man. */
+export type JointRes = {
+    kind: 'win' | 'itd' | 'dec' | 'ko' | 'sub' | 'g60' | 'fg60' | 'fend' | 'gtd' | 'most_ss' | 'most_td';
+    rounds?: number[]; /** 751: the fight's minutes must be under `tMax` / over `tMin` (win + total rounds). */
+    tMax?: number;
+    tMin?: number; /** 771: a fight-level finish ('fend') by this method only. */
+    how?: 'ko' | 'sub';
 };
 type JointOpts = {
     d: LenDist;
@@ -150,6 +162,22 @@ type JointOpts = {
     pWinA: number;
     koShare: [number, number];
     hw?: [number, number];
+    fin?: {
+        boost?: number;
+        koTd?: number;
+        subSs?: number;
+    };
+    /** 694: a fixed table of endings (winner, method, round; DEC = the full length)
+     *  to draw from instead of length × win chance × KO share, so the Scenario dial
+     *  plays the same odds as the fantasy predictor (DK method / round prices, else
+     *  the fight-time line). A finish's minute comes from `d` inside that round. */
+    ends?: JointEnd[];
+};
+export type JointEnd = {
+    winner: 0 | 1;
+    method: 'KO/TKO' | 'SUB' | 'DEC';
+    round: number;
+    p: number;
 };
 export declare function simulateFightJoint(opts: JointOpts & {
     legs: JointLeg[];
@@ -167,6 +195,9 @@ export type ScenarioSide = {
     td: number;
     kd: number;
     ctrlMin: number;
+    /** 700: SS and TD in each round (index 0 = R1), averaged over the script's fights; a round not reached counts 0. */
+    ssByR: number[];
+    tdByR: number[];
 };
 export type ScenarioOut = {
     key: ScenarioKey;
@@ -176,6 +207,11 @@ export type ScenarioOut = {
     pOver: number[];
     /** Median of each leg's value inside the script (FP per its book). */
     median: number[];
+    /** 699: per group of legs (opts.groups), the share of the script's fights where
+     *  every leg in it lands on its own side (over above the line, under below). */
+    groupHit: number[];
+    /** 700: per leg, each of the script's fights in draw order: 1 over, 0 under, 2 on the line (pairs read joint chances from it). */
+    over: Uint8Array[];
     minutes: number;
     endRound: number[];
     side: [ScenarioSide, ScenarioSide];
@@ -184,6 +220,7 @@ export declare function simulateScenarios(opts: JointOpts & {
     legs: JointLeg[];
     seed: number;
     n?: number;
+    groups?: number[][];
 }): ScenarioOut[];
 export {};
 //# sourceMappingURL=prob-engine.d.ts.map

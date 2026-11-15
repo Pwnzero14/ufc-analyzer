@@ -19,6 +19,8 @@ export interface FnLeg {
     actual: number | null;
     /** 587: the book voided it (a round bet whose round never started). */
     void?: boolean;
+    /** 806: a moneyline inside a DraftKings same game parlay (DK's 3-way one: a draw loses). */
+    threeWay?: boolean;
     /** Slips holding this exact leg, and its own money when it is a straight bet. */
     slips: number;
     stake: number | null;
@@ -53,6 +55,8 @@ export interface FnSlip {
     stake: number | null;
     payout: number | null;
     returned: number | null;
+    /** 807: Pick6 paid `returned` as a purple (boosted) payout. */
+    purple?: boolean;
     state: 'cashed' | 'dead' | 'alive' | 'open' | 'void';
     /** Fighters still to land, and the legs that missed. */
     left: string[];
@@ -74,6 +78,8 @@ export interface FnSlip {
     nextNo?: number;
     lastNo?: number;
     decidedNo?: number;
+    /** 699: every leg on the slip, for the Scenario dial's YOUR BETS. */
+    legs?: Array<Pick<FnLeg, 'fighter' | 'stat' | 'label' | 'dir' | 'line' | 'book' | 'outcome' | 'pick' | 'void'>>;
 }
 /** 580f: one leg that missed by a hair. */
 export interface FnNear {
@@ -190,6 +196,17 @@ export interface FightNightState {
     /** 580f: once every fight has a result. */
     recap?: FnRecap;
 }
+/** 806: one leg's identity for matching a ledger leg to a Fight Night leg. */
+export declare function fnGradeKey(fighter: string, stat: string, dir: string, line: unknown, book: string | null | undefined, pick: unknown, threeWay?: boolean): string;
+export type FnLegGrade = {
+    outcome: 'hit' | 'miss' | 'pending';
+    actual: number | null;
+    void?: boolean;
+};
+/** 806: every graded (or voided) leg of a Fight Night state, by fnGradeKey. On the phone,
+ *  Bets reads the synced copy (up to a few hours old on card night) while Fight Night
+ *  reads the laptop's live summary; a leg the copy still has pending takes this grade. */
+export declare function fnLegGrades(st: FightNightState | null): Map<string, FnLegGrade>;
 /** 658: how long ago, in words: "just now", "4m", "3h 50m". */
 export declare function fnAgo(ms: number): string;
 /** 658: where the night is. 'pre' is card day before the first fight has a result
@@ -198,6 +215,8 @@ export type FnPhase = 'later' | 'pre' | 'on' | 'over';
 export declare function fnPhase(st: Pick<FightNightState, 'live' | 'done' | 'fights' | 'bouts' | 'recap'>): FnPhase;
 /** The analyzer's normalizeName (nameBaseForm, then NAME_ALIASES), lowercased. */
 export declare function fnNormName(name: string | null | undefined): string;
+/** Same person: exact, same surname and first initial, or a two-name swap ("Yan Xiaonan"). */
+export declare function sameFighter(a: string, b: string): boolean;
 /** The ledgers' propTypesFor: archive prop types for a bet's stat, in priority order. (616: exported for the breakdown leans.) */
 export declare function propTypesFor(stat: string, book: string | null): string[];
 /** The analyzer's normalizeArchiveResult: FT and CTRL rows once stored seconds. */

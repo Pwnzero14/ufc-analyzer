@@ -26,6 +26,8 @@ export interface SpreadFight {
     won: number | null;
     decision: boolean;
     rounds: number[];
+    /** 731: a POINT DEDUCTED leg on this fight waits for its PTD row. */
+    ptded?: boolean;
 }
 export interface ScorecardTry {
     at: number;
@@ -70,6 +72,11 @@ export interface SpreadRow {
 }
 /** RSD rows for one fight from its scorecard, both fighters, every round all
  *  three judges scored. Returns why not when it can't. */
+/** 731: whether the referee took a point, from the cards' Point Deduct. columns
+ *  (a judge crosses out the round score, writes the new one and marks the point
+ *  there). 1 when any judge's card has one, 0 when all three cards read with
+ *  every scored round's deduction cells empty, null when that can't be told. */
+export declare function deductionFromCard(read: ScorecardRead): number | null;
 export declare function rowsFromCard(f: SpreadFight, read: ScorecardRead, fighterRed: boolean | null): {
     rows: SpreadRow[];
     note: string;

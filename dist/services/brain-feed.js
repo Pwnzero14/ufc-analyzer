@@ -45,4 +45,45 @@ export function brainArcTone(arc) {
         return 'down';
     return 'flat';
 }
+// ── 680 · LAST CARD GRADED chip (audit S3) ──────────────────────────────────
+// The morning after a card the laptop writes its recap (639), and "grade the card"
+// (the grade-card skill, or the Sunday task when the laptop is on) turns it into the
+// brain's card note with `graded:` set. The brain's build lists each card note's date
+// and graded day in app.json, so the top bar can say whether the last card got there.
+const DAY = 86400000;
+/** The brain's note for the card fought on `day` (YYYY-MM-DD), a day either way. */
+export function brainCardFor(feed, day) {
+    const t = Date.parse(`${day}T12:00:00Z`);
+    if (!feed || !Array.isArray(feed.cards) || !Number.isFinite(t))
+        return null;
+    let best = null, gap = Infinity;
+    for (const c of feed.cards) {
+        const d = Math.abs(Date.parse(`${c?.date}T12:00:00Z`) - t);
+        if (Number.isFinite(d) && d <= DAY && d < gap) {
+            best = c;
+            gap = d;
+        }
+    }
+    return best;
+}
+/** What the chip says about the last finished card, or null to hide it: no brain
+ *  feed with card notes on this device, no finished card in the last 8 days, or a
+ *  card graded more than 3 days ago. `recap` is card_recap_v1 when it is this card's. */
+export function gradeChipFor(feed, card, recap, now = Date.now()) {
+    if (!feed || !Array.isArray(feed.cards) || !card || !Number.isFinite(card.ts) || now - card.ts > 8 * DAY)
+        return null;
+    const note = brainCardFor(feed, card.day);
+    if (note?.graded) {
+        const g = Date.parse(`${note.graded}T12:00:00Z`);
+        if (Number.isFinite(g) && now - g > 3 * DAY)
+            return null;
+        return { state: 'graded', text: `✓ GRADED ${note.graded.slice(5)}`, tip: `${card.event} is graded in the brain (Cards/${note.name}, ${note.graded}): its lessons, fighter reads and scout-read grades are in.` };
+    }
+    const sunday = 'The Sunday task (1:17 PM New York time) grades it when the laptop is on.';
+    if (!recap?.at) {
+        return { state: 'waiting', text: 'RECAP PENDING', tip: `${card.event} has no recap yet: the laptop writes it once the results settle, then it can be graded. ${sunday}` };
+    }
+    const settled = recap.settled != null && recap.fighters && recap.settled <= recap.fighters ? ` (${recap.settled} of ${recap.fighters} fighters settled)` : '';
+    return { state: 'todo', text: 'NOT GRADED', tip: `${card.event} is not graded yet. Its recap is in ${recap.file || 'breakdowns/recap/'}${settled}. Tell Claude "grade the card" to turn it into the brain's card note and lessons. ${sunday}` };
+}
 //# sourceMappingURL=brain-feed.js.map

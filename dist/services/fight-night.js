@@ -12,7 +12,7 @@
 // has nothing, and over hits only above the line, under only below it.
 import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
-import { outcomeKind, gradeOutcome, shownOutcomeLabel, voidReducedPayout } from './outcome-bets.js';
+import { outcomeKind, gradeOutcome, shownOutcomeLabel, mostProp, gradeMost, slipPayoutAfterVoids } from './outcome-bets.js';
 import { LIVE_ROUNDS_KEY, liveRead } from './live-pace.js';
 import { cardFirstBell } from './card-start.js';
 // 580e: card-start.ts imports fnNormName from here, so its key constants are
@@ -23,6 +23,24 @@ const CARD_START = 'card_start_v1';
 export const FIGHT_NIGHT_RECAP_KEY = 'fight_night_recap_v1';
 /** Storage keys buildFightNight reads. */
 export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', LIVE_ROUNDS_KEY, FIGHT_STARTS, CARD_START];
+/** 806: one leg's identity for matching a ledger leg to a Fight Night leg. */
+export function fnGradeKey(fighter, stat, dir, line, book, pick, threeWay) {
+    return `${fnNormName(fighter)}|${String(stat || '').toLowerCase()}|${String(dir || '').toUpperCase() === 'UNDER' ? 'UNDER' : 'OVER'}|${num(line) ?? ''}|${book ?? ''}|${pick == null ? '' : String(pick)}${threeWay ? '|3w' : ''}`;
+}
+/** 806: every graded (or voided) leg of a Fight Night state, by fnGradeKey. On the phone,
+ *  Bets reads the synced copy (up to a few hours old on card night) while Fight Night
+ *  reads the laptop's live summary; a leg the copy still has pending takes this grade. */
+export function fnLegGrades(st) {
+    const out = new Map();
+    if (!st)
+        return out;
+    for (const l of [...st.bouts.flatMap(b => b.legs || []), ...(st.off || [])]) {
+        if (!l || (l.outcome !== 'hit' && l.outcome !== 'miss' && !l.void))
+            continue;
+        out.set(fnGradeKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick, l.threeWay), { outcome: l.void ? 'pending' : l.outcome, actual: l.actual ?? null, ...(l.void ? { void: true } : {}) });
+    }
+    return out;
+}
 /** 658: how long ago, in words: "just now", "4m", "3h 50m". */
 export function fnAgo(ms) {
     const m = Math.max(0, Math.round(ms / 60000));
@@ -40,7 +58,7 @@ export function fnPhase(st) {
         return 'later';
     return st.done > 0 || st.bouts.some(b => b.onNow) ? 'on' : 'pre';
 }
-const STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
+const STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ss_most: 'MOST SS', td_tie: 'TD TIE', ss_tie: 'SS TIE', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
 const LIVE_AFTER_MS = 36 * 3600000;
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 /** The analyzer's normalizeName (nameBaseForm, then NAME_ALIASES), lowercased. */
@@ -55,7 +73,7 @@ export function fnNormName(name) {
     return (NAME_ALIASES[n] || n).toLowerCase();
 }
 /** Same person: exact, same surname and first initial, or a two-name swap ("Yan Xiaonan"). */
-function sameFighter(a, b) {
+export function sameFighter(a, b) {
     if (!a || !b)
         return false;
     if (a === b)
@@ -69,11 +87,11 @@ function sameFighter(a, b) {
 export function propTypesFor(stat, book) {
     if (stat === 'fp')
         return book === 'prizepicks' ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP'];
-    if (stat === 'ss')
+    if (stat === 'ss' || stat === 'ss_most' || stat === 'ss_tie')
         return ['SS'];
     if (stat === 'ss_r1')
         return ['SS_R1'];
-    if (stat === 'td' || stat === 'td_most')
+    if (stat === 'td' || stat === 'td_most' || stat === 'td_tie')
         return ['TD'];
     if (stat === 'ft')
         return ['FightTime'];
@@ -181,26 +199,27 @@ export function buildFightNight(raw, now = Date.now()) {
         // 557b: moneyline, method and round bets, the same grader the ledgers use.
         if (outcomeKind(l.stat)) {
             const who = fnNormName(l.fighter);
-            const g = gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line);
+            const g = gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line, { threeWay: !!l.threeWay });
             return { outcome: g.outcome, actual: g.actual, ...(g.void ? { void: true } : {}) };
+        }
+        // 692: MOST SS / MOST TD: whose count is higher; a tie loses. A hand grade stands.
+        const most = mostProp(l.stat);
+        if (most) {
+            const g = gradeMost(actualOf(l.fighter, most.base, l.book), l.opp ? actualOf(l.opp, most.base, l.book) : null, l.dir, manual, !!most.tie);
+            return { outcome: g.outcome, actual: g.actual };
         }
         const mine = actualOf(l.fighter, l.stat, l.book);
         if (mine == null)
             return { outcome: 'pending', actual: null };
-        // Most takedowns: whose count is higher; a tie loses.
-        if (l.stat === 'td_most') {
-            const theirs = l.opp ? actualOf(l.opp, 'td', l.book) : null;
-            return theirs == null ? { outcome: 'pending', actual: null } : { outcome: mine > theirs ? 'hit' : 'miss', actual: mine };
-        }
         if (l.line == null)
             return { outcome: 'pending', actual: null };
         return { outcome: (l.dir === 'OVER' ? mine > l.line : mine < l.line) ? 'hit' : 'miss', actual: mine };
     };
     // One row per bet: a straight bet and the same leg inside slips share it.
     const legs = new Map();
-    const legKey = (fighter, stat, dir, line, book, pick) => `${fnNormName(fighter)}|${stat}|${dir}|${line ?? ''}|${book ?? ''}${pick ? `|${pick}` : ''}`;
+    const legKey = (fighter, stat, dir, line, book, pick, threeWay) => `${fnNormName(fighter)}|${stat}|${dir}|${line ?? ''}|${book ?? ''}${pick ? `|${pick}` : ''}${threeWay ? '|3w' : ''}`;
     const addLeg = (l, manual) => {
-        const k = legKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick);
+        const k = legKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick, l.threeWay);
         let leg = legs.get(k);
         if (!leg) {
             leg = { ...l, ...grade(l, manual), slips: 0, stake: null, payout: null, returned: null };
@@ -216,7 +235,9 @@ export function buildFightNight(raw, now = Date.now()) {
     for (const s of onCard(raw['parlay_placed_v1'], card.key)) {
         const ls = (s.legs || []).filter(l => l && l.fighter).map(l => {
             const stat = String(l.stat || '').toLowerCase();
-            const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || ''), ...(l.pick != null ? { pick: String(l.pick) } : {}) }, l.result === 'hit' || l.result === 'miss' ? l.result : undefined);
+            // 806: a moneyline inside a DraftKings same game parlay is DK's 3-way one.
+            const threeWay = stat === 'ml' && !!l.sgp && /draftkings/i.test(String(l.book || l.bookLabel || ''));
+            const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || ''), ...(l.pick != null ? { pick: String(l.pick) } : {}), ...(threeWay ? { threeWay } : {}) }, l.result === 'hit' || l.result === 'miss' ? l.result : undefined);
             if (!s.voidedAt)
                 leg.slips++;
             return leg;
@@ -231,8 +252,10 @@ export function buildFightNight(raw, now = Date.now()) {
         const state = s.voidedAt || voids === ls.length ? 'void' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
         const slip = {
             id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,
-            stake: num(s.stake), payout: voidReducedPayout(num(s.stake), num(s.payout), ls.length, voids, (s.legs || []).filter(l => l && l.fighter).filter((_, i) => !ls[i].void).map(l => l.odds)), returned: num(s.returned), state,
+            stake: num(s.stake), payout: slipPayoutAfterVoids(num(s.stake), num(s.payout), (s.legs || []).filter(l => l && l.fighter), ls.map(l => !!l.void), s.sgp), returned: num(s.returned), state,
+            ...(s.purple && num(s.returned) != null ? { purple: true } : {}),
             left: [...new Set(left.map(l => l.fighter))], missed: missed.map(l => l.fighter),
+            legs: ls.map(l => ({ fighter: l.fighter, stat: l.stat, label: l.label, dir: l.dir, line: l.line, book: l.book, outcome: l.outcome, ...(l.pick != null ? { pick: l.pick } : {}), ...(l.void ? { void: true } : {}) })),
         };
         slips.push(slip);
         slipLegs.set(slip, ls);
@@ -391,7 +414,7 @@ export function buildFightNight(raw, now = Date.now()) {
         const net = back(slip.stake, slip.payout, slip.returned, slip.state === 'cashed');
         if (net == null)
             continue;
-        items.push({ i, net, what: `${slip.n}-leg ${book(slip.book, slip.bookLabel)} slip`.trim() });
+        items.push({ i, net, what: `${slip.n}-leg ${book(slip.book, slip.bookLabel)} slip${slip.purple ? ' (purple payout)' : ''}`.trim() });
     }
     const sur = (n) => n.split(' ').slice(-1)[0];
     for (const l of legs.values()) {
@@ -499,7 +522,7 @@ export function buildFightNight(raw, now = Date.now()) {
             const e = stats.get(lab) || { label: lab, hits: 0, misses: 0 };
             e[l.outcome === 'hit' ? 'hits' : 'misses']++;
             stats.set(lab, e);
-            if (!outcomeKind(l.stat) && l.stat !== 'td_most' && l.line != null)
+            if (!outcomeKind(l.stat) && !mostProp(l.stat) && l.line != null)
                 sides[l.dir === 'OVER' ? 'over' : 'under'][l.outcome === 'hit' ? 'hits' : 'misses']++;
         }
         const perFight = new Map();

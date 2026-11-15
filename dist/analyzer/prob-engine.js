@@ -305,18 +305,47 @@ export function simulateFP(opts) {
         return { platform: l.platform, line: l.line, pOver: s.filter(v => v > l.line).length / s.length, median: q(0.5), p10: q(0.1), p90: q(0.9) };
     });
 }
+function drawEnding(opts, rnd) {
+    const ends = opts.ends;
+    const tot = ends.reduce((a, e) => a + Math.max(0, e.p), 0);
+    let u = rnd() * tot, k = 0;
+    while (k < ends.length - 1 && u > Math.max(0, ends[k].p)) {
+        u -= Math.max(0, ends[k].p);
+        k++;
+    }
+    const e = ends[k], rounds = Math.max(1, Math.round(opts.d.maxMin / 5));
+    if (e.method === 'DEC')
+        return { pt: { t: opts.d.maxMin, dec: true }, winner: e.winner, method: 'U-DEC', round: rounds };
+    const pts = opts.d.pts.filter(x => !x.dec && Math.min(rounds, Math.max(1, Math.ceil(x.t / 5))) === e.round);
+    const pm = pts.reduce((a, x) => a + x.p, 0);
+    let t = (e.round - 1) * 5 + 2.5;
+    if (pm > 0) {
+        let v = rnd() * pm, j = 0;
+        while (j < pts.length - 1 && v > pts[j].p) {
+            v -= pts[j].p;
+            j++;
+        }
+        t = pts[j].t;
+    }
+    return { pt: { t, dec: false }, winner: e.winner, method: e.method, round: e.round };
+}
 /** One simulated fight of the joint model (shared by the same-fight check and
  *  the 670 scenario dial, so both read the same fights). */
 function drawJointFight(opts, rnd, cum, c) {
-    const u = rnd() * c;
-    let j = 0;
-    while (j < cum.length - 1 && cum[j] < u)
-        j++;
-    const pt = opts.d.pts[j];
+    let pt, winner, method, round;
+    if (opts.ends && opts.ends.length)
+        ({ pt, winner, method, round } = drawEnding(opts, rnd));
+    else {
+        const u = rnd() * c;
+        let j = 0;
+        while (j < cum.length - 1 && cum[j] < u)
+            j++;
+        pt = opts.d.pts[j];
+        winner = rnd() < opts.pWinA ? 0 : 1;
+        method = pt.dec ? 'U-DEC' : (rnd() < opts.koShare[winner] ? 'KO/TKO' : 'SUB');
+        round = pt.dec ? Math.round(opts.d.maxMin / 5) : Math.max(1, Math.ceil(pt.t / 5));
+    }
     const t = pt.t;
-    const winner = rnd() < opts.pWinA ? 0 : 1;
-    const method = pt.dec ? 'U-DEC' : (rnd() < opts.koShare[winner] ? 'KO/TKO' : 'SUB');
-    const round = pt.dec ? Math.round(opts.d.maxMin / 5) : Math.max(1, Math.ceil(t / 5));
     const z0 = gauss(rnd);
     const st = [0, 1].map(w => {
         const r = opts.r[w];
@@ -326,18 +355,43 @@ function drawJointFight(opts, rnd, cum, c) {
         // 528 — pace follows the result (see simulateFP).
         const wi = won ? 0 : 1, hw = opts.hw?.[w];
         const fS = hw != null ? winLossPace(WIN_PACE.ss, hw)[wi] : 1, fT = hw != null ? winLossPace(WIN_PACE.td, hw)[wi] : 1, fC = hw != null ? winLossPace(WIN_PACE.ctrl, hw)[wi] : 1;
-        const r1 = poissonDraw(r.ssR1.perMin * Math.min(5, t) * g * fS, rnd);
-        const ss = r1 + poissonDraw(r.ss.perMin * Math.max(0, t - 5) * g * fS, rnd);
+        // 694: a finishing win comes off a burst in the round he finishes in (the
+        // fantasy predictor's FPX_FIN_BOOST), a KO winner rarely shoots, and a sub
+        // winner strikes less. Off unless `fin` is passed (Scenario dial only).
+        const fx = won && !pt.dec && opts.fin ? opts.fin : null;
+        const fb = fx ? (fx.boost ?? 1) * (method === 'SUB' ? fx.subSs ?? 1 : 1) : 1;
+        const before = (round - 1) * 5;
+        const r1 = poissonDraw(r.ssR1.perMin * Math.min(5, t) * g * fS * (round === 1 ? fb : 1), rnd);
+        const late = t > 5 ? (before - 5 + (t - before) * fb) / (t - 5) : 1;
+        const ss = r1 + poissonDraw(r.ss.perMin * Math.max(0, t - 5) * g * fS * late, rnd);
         const nonSig = poissonDraw(r.nonSigPerMin * t * g * fS, rnd);
-        const td = poissonDraw(r.td.perMin * t * g * fT, rnd);
+        const td = poissonDraw(r.td.perMin * t * g * fT * (fx && method === 'KO/TKO' ? fx.koTd ?? 1 : 1), rnd);
         const kd = poissonDraw(r.kd.perMin * t * g, rnd) + (won && method === 'KO/TKO' && rnd() < 0.5 ? 1 : 0);
         const sub = poissonDraw(r.subPerMin * t * g, rnd);
         const ctrl = Math.max(0, r.ctrlSecPerMin * t * g * fC);
-        return { won, r1, ss, nonSig, td, kd, sub, ctrl };
+        return { won, r1, ss, nonSig, td, kd, sub, ctrl, fb };
     });
     return { t, dec: pt.dec, winner, method, round, st };
 }
+function jointResValue(r, who, f) {
+    const won = f.winner === who, inR = (!r.rounds || r.rounds.includes(f.dec ? 0 : f.round)) && (r.tMax == null || f.t < r.tMax) && (r.tMin == null || f.t > r.tMin);
+    const o = f.st[1 - who], m = f.st[who];
+    const v = r.kind === 'win' ? won && inR
+        : r.kind === 'itd' ? won && !f.dec && inR
+            : r.kind === 'dec' ? won && f.dec
+                : r.kind === 'ko' ? won && !f.dec && f.method === 'KO/TKO' && inR
+                    : r.kind === 'sub' ? won && !f.dec && f.method === 'SUB' && inR
+                        : r.kind === 'g60' ? won && !f.dec && f.t <= 1
+                            : r.kind === 'fg60' ? !f.dec && f.t <= 1
+                                : r.kind === 'fend' ? !f.dec && inR && (!r.how || f.method === (r.how === 'ko' ? 'KO/TKO' : 'SUB'))
+                                    : r.kind === 'gtd' ? f.dec
+                                        : r.kind === 'most_ss' ? m.ss > o.ss
+                                            : m.td > o.td;
+    return v ? 1 : 0;
+}
 function jointLegValue(l, f) {
+    if (l.stat === 'res')
+        return l.res ? jointResValue(l.res, l.who, f) : 0;
     const s = f.st[l.who];
     return l.stat === 'fp' ? calcFPForPlatform(l.platform ?? 'pick6', s.ss, s.ss + s.nonSig, s.ctrl, f.t * 60, s.kd, s.td, 0, s.sub, s.won, f.method, f.round)
         : l.stat === 'ss' ? s.ss : l.stat === 'ss_r1' ? s.r1 : l.stat === 'td' ? s.td : l.stat === 'kd' ? s.kd
@@ -382,7 +436,8 @@ export function simulateScenarios(opts) {
         cum.push(c);
     }
     const rounds = Math.max(1, Math.round(opts.d.maxMin / 5));
-    const mk = () => ({ n: 0, hits: opts.legs.map(() => 0), vals: opts.legs.map(() => []), mins: 0, endR: new Array(rounds + 1).fill(0), side: [0, 1].map(() => ({ ss: 0, ssR1: 0, td: 0, kd: 0, ctrlMin: 0 })) });
+    const groups = opts.groups ?? [];
+    const mk = () => ({ n: 0, hits: opts.legs.map(() => 0), gh: groups.map(() => 0), vals: opts.legs.map(() => []), mins: 0, endR: new Array(rounds + 1).fill(0), side: [0, 1].map(() => ({ ss: 0, ssR1: 0, td: 0, kd: 0, ctrlMin: 0, ssByR: new Array(rounds).fill(0), tdByR: new Array(rounds).fill(0) })), over: opts.legs.map(() => []) });
     const acc = new Map(SCENARIO_KEYS.map(k => [k, mk()]));
     for (let i = 0; i < n; i++) {
         const f = drawJointFight(opts, rnd, cum, c);
@@ -394,14 +449,37 @@ export function simulateScenarios(opts) {
         else if (f.t <= 5)
             keys.push('r1');
         const v = opts.legs.map(l => jointLegValue(l, f));
+        const gOk = groups.map(g => g.every(j => (opts.legs[j].dir === 'over' ? v[j] > opts.legs[j].line : v[j] < opts.legs[j].line)));
         for (const k of keys) {
             const a = acc.get(k);
+            gOk.forEach((ok, gi) => { if (ok)
+                a.gh[gi]++; });
             a.n++;
             a.mins += f.t;
             a.endR[f.dec ? 0 : Math.min(rounds, f.round)]++;
-            opts.legs.forEach((l, j) => { if (v[j] > l.line)
-                a.hits[j]++; a.vals[j].push(v[j]); });
-            f.st.forEach((s, w) => { const o = a.side[w]; o.ss += s.ss; o.ssR1 += s.r1; o.td += s.td; o.kd += s.kd; o.ctrlMin += s.ctrl / 60; });
+            opts.legs.forEach((l, j) => { const ov = v[j] > l.line; if (ov)
+                a.hits[j]++; a.vals[j].push(v[j]); a.over[j].push(ov ? 1 : v[j] < l.line ? 0 : 2); });
+            f.st.forEach((s, w) => {
+                const o = a.side[w];
+                o.ss += s.ss;
+                o.ssR1 += s.r1;
+                o.td += s.td;
+                o.kd += s.kd;
+                o.ctrlMin += s.ctrl / 60;
+                // 700: R1 keeps its own count; the rest is shared over the later rounds by
+                // minutes fought, the finishing round at the winner's burst. TD by minutes.
+                const last = f.dec ? rounds : Math.min(rounds, f.round);
+                const mins = Array.from({ length: last }, (_, k) => Math.max(0, Math.min(5, f.t - k * 5)));
+                const wts = mins.map((m, k) => (k === 0 ? 0 : m * (k === last - 1 ? s.fb : 1)));
+                const wSum = wts.reduce((x, y) => x + y, 0), mSum = mins.reduce((x, y) => x + y, 0);
+                o.ssByR[0] += s.r1;
+                if (wSum > 0)
+                    for (let k = 1; k < last; k++)
+                        o.ssByR[k] += (s.ss - s.r1) * wts[k] / wSum;
+                if (mSum > 0)
+                    for (let k = 0; k < last; k++)
+                        o.tdByR[k] += s.td * mins[k] / mSum;
+            });
         }
     }
     return SCENARIO_KEYS.map(key => {
@@ -412,10 +490,12 @@ export function simulateScenarios(opts) {
         return {
             key, p: a.n / n, n: a.n,
             pOver: a.hits.map(h => (a.n ? h / a.n : NaN)),
+            groupHit: a.gh.map(h => (a.n ? h / a.n : NaN)),
             median: a.vals.map(med),
             minutes: a.mins / d,
             endRound: a.endR.map(x => x / d),
-            side: a.side.map(o => ({ ss: o.ss / d, ssR1: o.ssR1 / d, td: o.td / d, kd: o.kd / d, ctrlMin: o.ctrlMin / d })),
+            side: a.side.map(o => ({ ss: o.ss / d, ssR1: o.ssR1 / d, td: o.td / d, kd: o.kd / d, ctrlMin: o.ctrlMin / d, ssByR: o.ssByR.map(x => x / d), tdByR: o.tdByR.map(x => x / d) })),
+            over: a.over.map(xs => Uint8Array.from(xs)),
         };
     });
 }

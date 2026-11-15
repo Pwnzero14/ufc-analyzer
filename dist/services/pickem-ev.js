@@ -17,9 +17,9 @@
 // Which slip: the size you play most on that book, from your Parlay Ledger (the last
 // 50 slips on it; a tie goes to the smaller slip, the stricter breakeven). No slips on
 // a book yet: 2 legs, the app's standard 2-pick.
-// Which payouts: PICKEM_PAYOUTS for Underdog and PrizePicks (Power, or Flex when your
-// PP slips' TO WIN says Flex). Pick6 and Betr aren't in that table until their
-// payouts are confirmed in-app, so they take what your own slips on that book paid
+// Which payouts: PICKEM_PAYOUTS for Underdog, PrizePicks (Power, or Flex when your
+// PP slips' TO WIN says Flex) and, since 790, Pick6. Betr isn't in that table until its
+// payouts are confirmed in-app, so it takes what your own slips there paid
 // (median TO WIN ÷ stake at that size, 2+ slips); with none, the lower of UD's and PP
 // Power's multiplier at that size, marked assumed.
 //
@@ -223,5 +223,138 @@ export function pickemGoalpost(profile) {
     const books = PICKEM_BOOKS.map(b => profile[b]).filter(s => s.seen > 0).sort((a, b) => b.seen - a.seen);
     const s = books[0] ?? profile.underdog;
     return { pct: Math.round(s.breakEven * 1000) / 10, label: s.long };
+}
+/** A pair the apps tax: both legs full-fight SS, going the same way. */
+export const isTaxedPair = (statA, dirA, statB, dirB) => statA === 'ss' && statB === 'ss' && dirA === dirB;
+/** Pairs of SS legs on the two fighters of one fight that go the same way. */
+export function sameFightSameSidePairs(legs, norm) {
+    let n = 0;
+    for (let i = 0; i < legs.length; i++)
+        for (let j = i + 1; j < legs.length; j++) {
+            const a = legs[i], b = legs[j];
+            const fa = norm(a.fighter), fb = norm(b.fighter);
+            if (!fa || !fb || fa === fb)
+                continue;
+            const sameFight = norm(String(a.opponent || '')) === fb || norm(String(b.opponent || '')) === fa;
+            if (sameFight && isTaxedPair(String(a.stat || ''), a.direction, String(b.stat || ''), b.direction))
+                n++;
+        }
+    return n;
+}
+/** Same-fight pairs going the same way that aren't both SS: whether the apps cut those hasn't been checked. */
+export function sameFightUncheckedPairs(legs, norm) {
+    let n = 0;
+    for (let i = 0; i < legs.length; i++)
+        for (let j = i + 1; j < legs.length; j++) {
+            const a = legs[i], b = legs[j];
+            const fa = norm(a.fighter), fb = norm(b.fighter);
+            if (!fa || !fb || fa === fb || a.direction !== b.direction)
+                continue;
+            const sameFight = norm(String(a.opponent || '')) === fb || norm(String(b.opponent || '')) === fa;
+            if (sameFight && !isTaxedPair(String(a.stat || ''), a.direction, String(b.stat || ''), b.direction) && !isFtSsPair(String(a.stat || ''), String(b.stat || '')))
+                n++;
+        }
+    return n;
+}
+/** 795: a fight's Fight Time leg with a full-fight SS leg. The apps in config FT_SS_BLOCKED_BOOKS
+ *  won't take the two together at standard lines (alt SS lines only). */
+export const isFtSsPair = (statA, statB) => (statA === 'ft' && statB === 'ss') || (statA === 'ss' && statB === 'ft');
+/** 795: indexes of the legs that sit in a same-fight FT + SS pair. An FT leg belongs to the
+ *  fight, so it pairs with either fighter's SS (it may be filed under either name). */
+export function ftSsSameFightLegs(legs, norm) {
+    const out = new Set();
+    for (let i = 0; i < legs.length; i++)
+        for (let j = i + 1; j < legs.length; j++) {
+            const a = legs[i], b = legs[j];
+            if (!isFtSsPair(String(a.stat || ''), String(b.stat || '')))
+                continue;
+            const fa = norm(a.fighter), fb = norm(b.fighter);
+            if (!fa || !fb)
+                continue;
+            const sameFight = fa === fb || norm(String(a.opponent || '')) === fb || norm(String(b.opponent || '')) === fa;
+            if (sameFight) {
+                out.add(i);
+                out.add(j);
+            }
+        }
+    return out;
+}
+export function sameFightTaxFactor(rule, legs, pairs) {
+    if (!rule || !(pairs > 0))
+        return { factor: 1, measured: true };
+    if (rule.perPair != null) {
+        const measured = (rule.measuredSizes || []).includes(legs) && pairs <= Math.floor(legs / 2);
+        return { factor: rule.perPair ** pairs, measured };
+    }
+    const by = rule.bySize || {};
+    const exact = by[legs]?.[pairs];
+    if (exact != null)
+        return { factor: exact, measured: true };
+    // The nearest measured size (the bigger on a tie); past its most pairs, each extra pair
+    // takes the same step as its last one.
+    const sizes = Object.keys(by).map(Number).sort((a, b) => Math.abs(a - legs) - Math.abs(b - legs) || b - a);
+    for (const s of sizes) {
+        const t = by[s];
+        if (t[pairs] != null)
+            return { factor: t[pairs], measured: false };
+        const ps = Object.keys(t).map(Number).sort((a, b) => a - b);
+        const top = ps[ps.length - 1];
+        if (top == null)
+            continue;
+        const step = ps.length > 1 ? t[top] / t[ps[ps.length - 2]] : t[top];
+        return { factor: t[top] * step ** Math.max(0, pairs - top), measured: false };
+    }
+    return { factor: 1, measured: false };
+}
+/** A payout table with the all-hit tier cut by a tax factor (sameFightTaxFactor). */
+export function taxedTier(tier, n, factor) {
+    if (!(factor > 0) || factor >= 1 || tier[n] == null)
+        return tier;
+    return { ...tier, [n]: Math.round(tier[n] * factor * 100) / 100 };
+}
+/** The median a book's 2-pick slips paid (TO WIN ÷ stake), 2+ slips; Pick6 and Betr have no table. */
+export function twoPickPaid(slips) {
+    const out = {};
+    for (const [b, by] of Object.entries(slipPaidBySize(slips)))
+        if (by[2] != null)
+            out[b] = by[2];
+    return out;
+}
+/** 788: the median each book's slips paid at each size (TO WIN ÷ stake), sizes with 2+ slips. */
+export function slipPaidBySize(slips) {
+    const out = {};
+    for (const b of PICKEM_BOOKS) {
+        const mine = (slips || []).filter(s => s && !s.voidedAt && Array.isArray(s.legs) && s.legs.length >= 2 && slipBook(s) === b);
+        for (const n of new Set(mine.map(s => s.legs.length))) {
+            const r = paidRatios(mine.filter(s => s.legs.length === n));
+            if (r.length >= 2)
+                (out[b] = out[b] || {})[n] = Math.round(median(r) * 100) / 100;
+        }
+    }
+    return out;
+}
+/** What one app pays a 2-pick of one leg on each fighter of a fight, or null when it won't take it.
+ *  `taxed`: both legs SS going the same way (isTaxedPair). */
+export function sameFightPairPayout(book, taxed, payouts, tax, paid2) {
+    const top = (key) => payouts[key]?.byLegs[2]?.[2] ?? null;
+    if (book === 'underdog' || book === 'prizepicks') {
+        const key = book === 'underdog' ? 'ud_standard' : 'pp_power';
+        const m = top(key);
+        if (m == null)
+            return null;
+        const f = taxed ? sameFightTaxFactor(tax[key], 2, 1).factor : 1;
+        return { mult: Math.round(m * f * 100) / 100, taxed: taxed && f < 1, source: 'table' };
+    }
+    if (book === 'betr' && taxed)
+        return null; // Betr's pick'em doesn't take both fighters' SS
+    if (book === 'pick6' || book === 'betr') {
+        // 790: Pick6 has a table now (no tax); Betr still goes by what its 2-picks paid.
+        const t = top(book);
+        if (t != null)
+            return { mult: t, taxed: false, source: 'table' };
+        const m = paid2[book];
+        return m != null ? { mult: m, taxed: false, source: 'yours' } : { mult: 3, taxed: false, source: 'assumed' };
+    }
+    return null;
 }
 //# sourceMappingURL=pickem-ev.js.map

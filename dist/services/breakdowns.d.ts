@@ -229,6 +229,11 @@ export interface BdLean {
     } | null;
     result?: 'hit' | 'miss' | 'void';
     actual?: number | null;
+    /** 674: what it read before the archive was corrected (set on a re-grade). */
+    regradedFrom?: {
+        result: 'hit' | 'miss' | 'void';
+        actual: number | null;
+    };
 }
 export interface BdLeanCard {
     v: 1;
@@ -261,7 +266,11 @@ export declare function bdAttachLines(doc: BdNotes | null | undefined, leans: Bd
 }): BdLean[];
 /** Locks a card's leans (once). Returns the next store, or null when nothing changed. */
 export declare function bdLockLeans(store: unknown, doc: BdNotes, leans: BdLean[], now: number): BdLeanStore | null;
-/** Grades the locked leans from the archive (settled rows of the card). Null when nothing changed. */
+export declare const BD_REGRADE_MS: number;
+/** What a store needs: 'open' (leans still waiting on a result), 'regrade' (a card inside its re-grade window), or null. */
+export declare function bdGradeNeed(store: unknown, now?: number): 'open' | 'regrade' | null;
+/** Grades the locked leans from the archive (settled rows of the card), and re-grades a
+ *  card's graded leans while it is inside BD_REGRADE_MS. Null when nothing changed. */
 export declare function bdGradeLeans(store: unknown, archive: unknown, keyOf: (event: string) => string, now?: number): BdLeanStore | null;
 export interface BdRecord {
     hits: number;

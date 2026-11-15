@@ -49870,6 +49870,18 @@ async function cardWeekCards(): Promise<{ finished: CardWeekCard | null; next: C
   return pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
 }
 
+/** 808: predictions saved for a card after the finished one, made after it ended
+ *  (a Generate run by hand counts; UFCStats may not list the next card in
+ *  upcoming_ufc_card yet even when Generate found it). */
+async function cardWeekLaterPredictions(fin: CardWeekCard, next: CardWeekCard | null): Promise<PredictionEvent | undefined> {
+  const preds = await PropLinePredictorService.getPredictions();
+  if (next) return preds.find(p => cardWeekKey(p.event) === next.key);
+  return preds
+    .filter(p => cardWeekKey(p.event) !== fin.key && Number(p.generatedAt) > fin.ts
+      && p.predictions.filter(x => cardWeekOnRoster(fin, x.fighter)).length < Math.max(4, Math.ceil(p.predictions.length / 2)))
+    .sort((a, b) => b.generatedAt - a.generatedAt)[0];
+}
+
 async function cardWeekState(c: CardWeekCard): Promise<CardWeekState> {
   const raw = await storageGet<Record<string, CardWeekState | undefined>>([CARD_WEEK_KEY]);
   const st = raw[CARD_WEEK_KEY];
@@ -49932,6 +49944,11 @@ async function loadCardWeekView(): Promise<void> {
     predict: next ? `Runs Generate Predictions for ${cardWeekShort(next)}, before its lines post.` : 'Runs Generate Predictions for the next card once UFCStats lists it.',
   };
   const state = finished ? await cardWeekState(finished) : null;
+  // 808: a Generate run by hand finishes the Predictions step too.
+  if (finished && state && !state.done.predict) {
+    const made = await cardWeekLaterPredictions(finished, next);
+    if (made) { state.done.predict = { at: made.generatedAt, note: `${made.predictions.length} fighters for ${cardWeekShort(next ?? { event: made.event, key: '', ts: 0, roster: [] })}` }; await storageSet({ [CARD_WEEK_KEY]: state }); }
+  }
   for (const s of CARD_WEEK_STEPS) {
     const d = state?.done[s.id];
     _cw.rows[s.id] = d ? { st: 'done', note: `${d.note} · ${cardWeekAgo(d.at)}` } : { st: 'idle', note: idle[s.id] };
@@ -50033,11 +50050,12 @@ async function cardWeekStepRun(id: CardWeekStep, fin: CardWeekCard, next: CardWe
     return { ok: true, note: `Cleared ${cleared.join(', ')}${keptNote ? `; ${keptNote}` : ''}` };
   }
   // predict
-  if (!next) return { ok: false, note: 'No next card yet', msg: `UFCStats doesn't list the card after ${short} yet. Run Card week again once it does. The steps above are kept.` };
-  const saved = async (): Promise<PredictionEvent | undefined> => (await PropLinePredictorService.getPredictions()).find(p => cardWeekKey(p.event) === next.key);
   // A Generate clicked by hand may still be running; let it finish and count it.
   if (_predGenRun) { setNote('Waiting for the Generate already running…'); await _predGenRun; }
-  if (await saved()) return { ok: true, note: `Already saved for ${cardWeekShort(next)}` };
+  const handMade = await cardWeekLaterPredictions(fin, next);
+  if (handMade) return { ok: true, note: `Already saved for ${cardWeekShort(next ?? { event: handMade.event, key: '', ts: 0, roster: [] })}` };
+  if (!next) return { ok: false, note: 'No next card yet', msg: `UFCStats doesn't list the card after ${short} yet. Run Card week again once it does. The steps above are kept.` };
+  const saved = async (): Promise<PredictionEvent | undefined> => (await PropLinePredictorService.getPredictions()).find(p => cardWeekKey(p.event) === next.key);
   const container = document.getElementById('cardContainer');
   if (!container) return { ok: false, note: 'Board not ready', msg: 'The board has not loaded yet. Wait for it, then run Card week again.' };
   startGeneratePredictions(container);

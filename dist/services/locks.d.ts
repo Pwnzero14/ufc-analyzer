@@ -9,7 +9,15 @@ export interface LockCand {
     line: number;
     book: string;
     conf: number;
+    /** 761: what the locks are ordered by, a chance to hit in percent: the learned
+     *  confidence where the model speaks (R1 SS, TD, FP), else the stat-and-side WIN %.
+     *  Absent on leans saved before 761, which keep the raw confidence order. */
+    score?: number;
+    /** 761: the learned confidence alone (percent), when the model spoke. */
+    trust?: number | null;
 }
+/** 761: the number a lock is ranked by. */
+export declare const lockRank: (c: LockCand) => number;
 /** A lock on a past card, with its result (null = void or not graded). */
 export interface LockLeg extends LockCand {
     hit: boolean | null;
@@ -46,7 +54,7 @@ export interface LockReceipts {
     /** stat|dir → past locks on it, newest first. */
     recent: Map<string, LockRecent[]>;
 }
-/** The top `n` by confidence, one per fight (two locks never ride on one bout). */
+/** The top `n` by rank (761: learned confidence where there is one), one per fight (two locks never ride on one bout). */
 export declare function pickLocks<T extends LockCand>(cands: T[], n?: number): T[];
 export declare function lockConfBand(c: number): '72+' | '62-71' | '<62';
 export declare const lockKindKey: (stat: string, dir: string, conf: number) => string;

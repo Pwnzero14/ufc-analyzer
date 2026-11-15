@@ -92,7 +92,8 @@ export function mineRules(obs, maxKeep = 8) {
         return out;
     const testSet = new Set(cards.slice(-nTest));
     const train = obs.filter(o => !testSet.has(o.card)), test = obs.filter(o => testSet.has(o.card));
-    const fields = RT_FIELDS.map(([f]) => f);
+    // 781: never the in-fight what-if fields: they are only known after the fight.
+    const fields = RT_FIELDS.map(([f]) => f).filter(f => !f.startsWith('in:'));
     const found = [];
     for (const stat of MINE_STATS) {
         const tr = train.filter(o => o.stat === stat), te = test.filter(o => o.stat === stat);
