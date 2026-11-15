@@ -1027,7 +1027,15 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      (2-pick 3.5x to 2.55x; 4-pick 12x to 8.76x to 6.39x), PrizePicks by size, not per
 //      pair (2-pick 3x to 2x; 4-pick 10x to 8.75x with one pair, 5.25x with two). Both SS
 //      overs are taxed the same as both unders (the all-overs 4-picks were cut).
-export const MODEL_VERSION = 88;
+//   89 — an FP over on the fight's fantasy underdog is called under (pass 816). Fantasy
+//      points are mostly the win (winners over 51 of 66, losers 3 of 63 on Pick6 lines),
+//      and where a fighter's FP line sat 8+ under the opponent's on the same book the over
+//      hit 45 of 144 on every settled Pick6 line since April (29 cards; 22%, 23%, 38% by
+//      third). The live leans called that over 8 times and hit 2. Best Picks drops those
+//      overs. It has a rule switch like v85. Same study: a fighter's own FP average against
+//      the line predicts nothing, and a walk-forward role rule on the other FP cells only
+//      moved FP 47.5% to 51%, so nothing else in FP changes.
+export const MODEL_VERSION = 89;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

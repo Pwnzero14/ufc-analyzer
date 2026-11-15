@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '816', date: '2026-11-15', title: 'Model v89: no FP overs on the fantasy underdog',
+    text: 'A lean accuracy study of every saved lean (536 graded, 14 cards) found the stat leans are doing their job (TD unders 76%, R1 SS unders 76%, SS unders 68%, FT 64%) and fantasy points are the weak spot at 47.5%. Fantasy points are mostly the win: winners cleared their FP line 51 of 66 times, losers 3 of 63. So when a fighter\u2019s FP line sits 8 or more under the opponent\u2019s on the same book, the book has him losing, and the over there hit only 45 of 144 on every Pick6 line since April. The model called that over 8 times and hit 2. From v89 that over is called under, Best Picks never lists it, and the rule has its own row on the Rule Scoreboard with a switch that turns it off if it stops winning. Nothing else in FP changed: a fighter\u2019s own FP average against the line turned out to predict nothing, and a bigger role rule didn\u2019t hold up on cards it hadn\u2019t seen.',
+    where: 'Fighter cards (FP lean), Best Picks, Archive \u203a Rule Scoreboard',
+  },
+  {
     id: '815', date: '2026-11-15', title: 'Archive: one row per group on the ALL tab',
     text: 'On the Archive\u2019s ALL tab the 40 section buttons used to run together in one wrapped strip. Each group (Scoreboards, Forecast, Results, My Bets, Hit Rates, Model) now has its own row behind a label in its colour, and the buttons are quieter until you point at one. Laptop only. Looks only.',
     where: 'Archive \u203a ALL',
