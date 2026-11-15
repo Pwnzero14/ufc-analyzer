@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '807', date: '2026-11-15', title: 'Pick6 purple payouts',
+    text: 'When you type in what a Pick6 slip paid back (tap its money chip in the Parlay Ledger, then RETURNED), the analyzer asks whether it was a purple payout. Say yes and the slip shows it the way Pick6 does: PURPLE with the real multiplier in the slip\u2019s header, and the money chip in purple with the TO WIN struck through and what Pick6 paid (say $100 \u2192 $250). The amount Pick6 paid counts everywhere money does: the ledger\u2019s P/L, Bankroll and the Fight Night recap. The slip\u2019s TO WIN stays its normal price, so the Pick6 payouts the model learns from your slips aren\u2019t thrown off by a boost. Say no and it\u2019s saved as a regular payout.',
+    where: 'Bets \u203a Parlays \u203a a Pick6 slip\u2019s money chip',
+  },
+  {
     id: '806', date: '2026-11-15', title: 'Draws settle, and the phone\u2019s Bets match Fight Night',
     text: 'A draw now settles your bets instead of leaving them pending. A moneyline at most books is void on a draw (stake back), but a moneyline inside a DraftKings same game parlay is DraftKings\u2019 Moneyline (3 Way), where Draw is its own outcome, so it loses and the slip loses with it. Every other bet that needs your fighter to win (decision, method, rounds, win + rounds, inside the distance) loses on a draw, and its NO side wins. Going the distance still wins. On the phone, Bets now takes Fight Night\u2019s newer grades for any leg its copy still has pending (that copy can be a few hours behind on card night), so a leg can\u2019t show \u2717 in the recap and \u25cb GRADE in Bets. Those grades aren\u2019t saved from the phone; the laptop saves its own.',
     where: 'Bets \u203a Placed / Parlays, and Fight Night',

@@ -59,6 +59,8 @@ export interface FnBout {
 export interface FnSlip {
   id: string; book: string | null; bookLabel: string; n: number; hits: number; misses: number;
   stake: number | null; payout: number | null; returned: number | null;
+  /** 807: Pick6 paid `returned` as a purple (boosted) payout. */
+  purple?: boolean;
   state: 'cashed' | 'dead' | 'alive' | 'open' | 'void';
   /** Fighters still to land, and the legs that missed. */
   left: string[]; missed: string[];
@@ -150,7 +152,7 @@ export function fnPhase(st: Pick<FightNightState, 'live' | 'done' | 'fights' | '
 
 type PlacedRec = { name?: string; pretty?: string; dir?: string; source?: string; pick?: string; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string; opponent?: string | null; stake?: number; payout?: number; returned?: number; outcome?: 'hit' | 'miss'; actual?: number | null };
 type SlipLeg = { odds?: number; /** 692: the game of a same game parlay. */ sgp?: string; fighter?: string; opponent?: string | null; dir?: string; stat?: string; pick?: string; result?: 'hit' | 'miss'; statLabel?: string; line?: number | null; book?: string | null; bookLabel?: string };
-type Slip = { id?: string; legs?: SlipLeg[]; stake?: number; payout?: number; returned?: number; voidedAt?: number; sgp?: SgpGame[] };
+type Slip = { id?: string; legs?: SlipLeg[]; stake?: number; payout?: number; returned?: number; purple?: boolean; voidedAt?: number; sgp?: SgpGame[] };
 type ArchiveRow = { event?: string; fighter?: string; propType?: string; result?: number | null; date?: string };
 type Card = { event: string; key: string; ts: number; date: string; bouts: Array<{ f1: string; f2: string; rounds: number }> };
 
@@ -323,6 +325,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     const slip: FnSlip = {
       id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,
       stake: num(s.stake), payout: slipPayoutAfterVoids(num(s.stake), num(s.payout), (s.legs || []).filter(l => l && l.fighter), ls.map(l => !!l.void), s.sgp), returned: num(s.returned), state,
+      ...(s.purple && num(s.returned) != null ? { purple: true } : {}),
       left: [...new Set(left.map(l => l.fighter))], missed: missed.map(l => l.fighter),
       legs: ls.map(l => ({ fighter: l.fighter, stat: l.stat, label: l.label, dir: l.dir, line: l.line, book: l.book, outcome: l.outcome, ...(l.pick != null ? { pick: l.pick } : {}), ...(l.void ? { void: true } : {}) })),
     };
@@ -442,7 +445,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     if (i < bouts.length) slip.decidedNo = bouts[i].no;
     const net = back(slip.stake, slip.payout, slip.returned, slip.state === 'cashed');
     if (net == null) continue;
-    items.push({ i, net, what: `${slip.n}-leg ${book(slip.book, slip.bookLabel)} slip`.trim() });
+    items.push({ i, net, what: `${slip.n}-leg ${book(slip.book, slip.bookLabel)} slip${slip.purple ? ' (purple payout)' : ''}`.trim() });
   }
   const sur = (n: string): string => n.split(' ').slice(-1)[0];
   for (const l of legs.values()) {
