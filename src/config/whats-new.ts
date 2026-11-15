@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '812', date: '2026-11-15', title: 'My Bets: no sideways scroll, past cards in columns, a clearer Bankroll',
+    text: 'My Bets and the Archive no longer slide sideways (the page was a little wider than the screen, which left an empty strip on the right). In the Parlay Ledger the past-card rows now line up in columns: legs, date, results strip, money and record sit in the same place on every row, so you can read down a column. Bankroll has brighter tiles with bigger numbers, and the chart is taller with a faint grid, a glowing line and the latest point marked. Looks only: no bet, grade or number changed.',
+    where: 'My Bets \u203a Parlay Ledger and Bankroll',
+  },
+  {
     id: '811', date: '2026-11-15', title: 'Phone: the fights start higher on the screen',
     text: 'On the phone, the bars above the Fight Board (title, books, search, sort, status, All / Over / Under and the slate line) are packed tighter, so the first fight starts about 95px higher. Nothing moved or changed colour; the bars and buttons are just a little shorter.',
     where: 'Phone \u203a Board',

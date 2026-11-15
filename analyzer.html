@@ -58617,6 +58617,44 @@ html:not(#_):not(#__) body #cardContainer .best-pick-meta > :is(.bp-timing, .bp-
   html:not(#_):not(#__) body #cardContainer .ssk-srec { align-self: end; text-align: right; }
   html:not(#_):not(#__) body #cardContainer .ssk-spay { align-self: end; white-space: nowrap; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 812 · MY BETS: NO SIDEWAYS SCROLL, PAST CARDS IN COLUMNS, BANKROLL
+   The Digest no longer makes My Bets and Archive scroll sideways on the laptop.
+   Past-card rows in the Parlay Ledger line their chips up in columns. The
+   Bankroll chart gets a grid, a lit line and a marked latest point. Looks only.
+   ════════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) body #cardContainer .dg { overflow-x: clip; }
+
+@media (min-width: 900px) {
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-legs { flex: none; min-width: 38px; text-align: center; justify-content: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-date { flex: none; min-width: 86px; text-align: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-settled { flex: none; min-width: 44px; text-align: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .lstrip { flex: none; width: 216px; justify-content: flex-end; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-money { flex: none; min-width: 158px; text-align: right; justify-content: flex-end; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-record { flex: none; min-width: 104px; text-align: center; justify-content: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-record.pend { min-width: 96px; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-settled { min-width: 52px; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-clv { flex: none; min-width: 75px; text-align: center; justify-content: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-conc { flex: none; min-width: 101px; text-align: center; justify-content: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head:not(:has(> .plg-ev-money)) > .lstrip { margin-right: 172px; }
+}
+
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-tile {
+  padding: 10px 12px 11px; box-shadow: inset 0 2px 0 rgba(86,195,255,.55), inset 0 20px 24px -22px rgba(86,195,255,.4);
+}
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-tile:first-child { box-shadow: inset 0 2px 0 rgba(248,198,74,.8), inset 0 20px 24px -22px rgba(248,198,74,.45); }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-tl { font-size: 10.5px; letter-spacing: .14em; color: var(--text2); }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-tv { font-size: 24px; line-height: 1.15; }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg {
+  height: 190px; margin-top: 10px; border: 1px solid rgba(86,195,255,.16);
+  background-color: rgba(4,8,20,.6);
+  background-image: linear-gradient(rgba(86,195,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(86,195,255,.05) 1px, transparent 1px);
+  background-size: 100% 25%, 12.5% 100%;
+}
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg path[fill="none"] { stroke-width: 2.2; filter: drop-shadow(0 0 5px rgba(110,231,168,.75)); }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg .bkr-zero { stroke: rgba(248,198,74,.55); stroke-dasharray: 4 5; }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg circle:last-of-type { r: 5; stroke: #fff; stroke-width: 1.4; filter: drop-shadow(0 0 6px rgba(110,231,168,.9)); }
 </style>
 </head>
 <body>
