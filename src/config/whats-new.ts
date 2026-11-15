@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '810', date: '2026-11-15', title: 'Best Picks: Stack Slips as tiles, and a clearer pick readout',
+    text: 'Stack Slips are now tiles like the Parlay Lab slips: the book and size on top, the EV in big numbers, the legs and any moved lines underneath, what it pays and needs, its past record, and a full-width LOAD button. In Best Overs and Best Unders the number plate on each row now names the pick (\u25b2 FT, \u25bc SS) above a brighter line, and the housekeeping chips (timing, price, line age, your record) are quiet grey so the edge and the warning chips stand out. FP Targets already matched, so it is unchanged. Looks only: no pick, price or grade changed.',
+    where: 'AI Best Picks \u203a Stack Slips, Best Overs, Best Unders',
+    open: '[data-view="bestpicks"]',
+  },
+  {
     id: '809', date: '2026-11-15', title: 'Parlay Lab\u2019s lower half in the board look',
     text: 'The bottom of Parlay Lab got the same look as the rest of the analyzer. The three suggested parlays sit side by side as slips with a big score and a LOAD button. Synergy Pairs and the Same-Fight Finder are two across instead of full-width strips. In the DK SGP Finder each fight is a console row, the open fight shows its slips as tiles with the chance to hit in big gold numbers, and the price boxes and Check your slip menus match the app. Small grey text is bigger and brighter. Looks only: no pick, price or grade changed.',
     where: 'Parlay Lab \u203a below Ranked Legs',
