@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '817', date: '2026-11-15', title: 'Fit and finish: narrow windows, More menu, Ranked Legs',
+    text: 'Five touch-ups. On a narrow laptop window (about 1440px or less) the top bar now stays on one line and the lean column on the fight cards stays inside the card instead of being cut off. The row of line tiles on a fight card shows a gold \u203a on its right edge while there are more tiles to scroll to. The More menu is two columns in four groups: Card day, Study, Upkeep and Backups. In Parlay Lab\u2019s Ranked Legs the pick now sits next to the fighter and the confidence is a full-width bar, so the list reads like a ranking. In Best Picks the reason text no longer loses its last letters where it wraps. Looks only: nothing moved between menus and no pick changed.',
+    where: 'Board, \u22ef More, Parlay Lab \u203a Ranked Legs, AI Best Picks',
+  },
+  {
     id: '816', date: '2026-11-15', title: 'Model v89: no FP overs on the fantasy underdog',
     text: 'A lean accuracy study of every saved lean (536 graded, 14 cards) found the stat leans are doing their job (TD unders 76%, R1 SS unders 76%, SS unders 68%, FT 64%) and fantasy points are the weak spot at 47.5%. Fantasy points are mostly the win: winners cleared their FP line 51 of 66 times, losers 3 of 63. So when a fighter\u2019s FP line sits 8 or more under the opponent\u2019s on the same book, the book has him losing, and the over there hit only 45 of 144 on every Pick6 line since April. The model called that over 8 times and hit 2. From v89 that over is called under, Best Picks never lists it, and the rule has its own row on the Rule Scoreboard with a switch that turns it off if it stops winning. Nothing else in FP changed: a fighter\u2019s own FP average against the line turned out to predict nothing, and a bigger role rule didn\u2019t hold up on cards it hadn\u2019t seen.',
     where: 'Fighter cards (FP lean), Best Picks, Archive \u203a Rule Scoreboard',
