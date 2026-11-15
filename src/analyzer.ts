@@ -18783,7 +18783,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   };
   container.innerHTML = hasAnyPicks
     ? locksHtml + bpControlsHtml + gridHtml + buildSlateTray()
-    : '<div class="inline-empty-msg">No leans calculated yet — wait for UFCStats to finish loading</div>';
+    : '<div class="inline-empty-msg ies"><b>NO BEST PICKS YET</b><span>Best Picks fill in once lines are loaded and the fighter stats finish loading.</span></div>';
 
   // Hydrate Best Picks avatars from the cached headshot pipeline
   container.querySelectorAll<HTMLImageElement>('.bp-avatar-img[data-name]').forEach(img => {
@@ -38146,7 +38146,10 @@ function _renderFightersImpl(): void {
   }
 
   if (fighters.length === 0) {
-    container.innerHTML = '<div class="inline-empty-msg">No fighters match this filter</div>';
+    // 814: say which list is empty and when it fills.
+    container.innerHTML = currentView === 'over' || currentView === 'under'
+      ? `<div class="inline-empty-msg ies"><b>NO ${currentView.toUpperCase()} LEANS RIGHT NOW</b><span>No fighter leans ${currentView === 'over' ? 'Over' : 'Under'} at the moment. This list fills once lines are loaded and the fighter stats finish. A search or filter can also hide them.</span></div>`
+      : '<div class="inline-empty-msg ies"><b>NO FIGHTERS MATCH</b><span>Nothing matches the search or filter. Clear it to see the whole card.</span></div>';
     _boardUnits = null;
     container.dataset['boardView'] = currentView;
     releaseBoardHold(container);
@@ -50389,12 +50392,21 @@ function bdLeanChipHtml(l: BdLean, name: string): string {
   return `<button type="button" class="bd-lean bd-lr-${l.result || 'open'}" data-bd-open="${bdEsc(name)}" title="${bdEsc(tip)}">🎙 LEAN ${bdEsc(bdLeanBet(l))}${res ? ` <b>${res}</b>` : ''}</button>`;
 }
 
+/** 813: the record line as stat tiles (first tile is the overall record, lit gold). Looks only. */
+function bdRecTilesHtml(cards: number, tiles: Array<[string, [number, number]]>, byStat: Record<string, [number, number]>): string {
+  const tile = ([label, x]: [string, [number, number]], i: number): string => {
+    const n = x[0] + x[1];
+    const p = n ? Math.round((x[0] / n) * 100) : 0;
+    return `<div class="bd-rt${i === 0 ? ' lead' : ''}${n ? '' : ' none'}"><span class="bd-rt-l">${bdEsc(label)}</span><b class="bd-rt-v">${x[0]}–${x[1]}</b><em class="bd-rt-p">${n ? `${p}%` : 'none yet'}</em><i class="bd-rt-m"><i style="width:${p}%"></i></i></div>`;
+  };
+  const by = Object.entries(byStat).map(([k, v]) => `<span class="bd-rb"><i>${bdEsc(k)}</i> ${v[0]}–${v[1]}</span>`).join('');
+  return `<div class="bd-rtiles" title="Record over ${cards} card${cards === 1 ? '' : 's'}">${tiles.map(tile).join('')}</div>${by ? `<div class="bd-rby">${by}</div>` : ''}`;
+}
+
 /** 616: the window's leans list and the record across cards. */
 function bdLeansHtml(): string {
   const leans = _bdLeans;
   const rec = bdLeanRecord(_bdLeanStore);
-  const pct = (h: number, m: number): string => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
-  const wl = (x: [number, number]): string => `${x[0]}–${x[1]}${pct(x[0], x[1])}`;
   const graded = leans.filter(l => l.result === 'hit' || l.result === 'miss');
   const hits = graded.filter(l => l.result === 'hit').length;
   const state = !leans.length ? '' : graded.length ? `This card: ${hits}–${graded.length - hits}` : _bdLeansLocked
@@ -50409,9 +50421,8 @@ function bdLeansHtml(): string {
     return `<li class="bd-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span><span class="bd-ln">${l.n}/${l.of}</span>${model}${res}</li>`;
   }).join('');
   const total = rec.hits + rec.misses;
-  const by = Object.entries(rec.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
   const record = total
-    ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${pct(rec.hits, rec.misses)}</b> · every source agreeing ${wl(rec.unanimous)} · model agreed ${wl(rec.modelAgree)} · model read it the other way ${wl(rec.modelAgainst)}${by ? ` · ${by}` : ''}</p>`
+    ? bdRecTilesHtml(rec.cards, [[`Record · ${rec.cards} card${rec.cards === 1 ? '' : 's'}`, [rec.hits, rec.misses]], ['Every source agreed', rec.unanimous], ['Model agreed', rec.modelAgree], ['Model the other way', rec.modelAgainst]], rec.byStat)
     : '<p class="bd-rec">No graded leans yet. The record starts after this card.</p>';
   // The record sits under the heading: it's the point of the list, and a card can carry 25+ leans.
   return `<section class="bd-leans"><div class="bd-lh"><span>🎙 BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}</section>`;
@@ -50463,9 +50474,8 @@ function scoutLeansHtml(): string {
     return `<li class="bd-lrow sc-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}" title="${bdEsc(l.why || '')}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span>${eff(l)}${res}</li>`;
   }).join('');
   const total = rec.hits + rec.misses;
-  const by = Object.entries(rec.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
   const record = total
-    ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${scPct(rec.hits, rec.misses)}</b> · backed the model (+${SCOUT_AGREE_CONF}) ${scWl(rec.agree)} · went against it (−${SCOUT_AGAINST_CONF}) ${scWl(rec.against)} · no model lean ${scWl(rec.none)}${by ? ` · ${by}` : ''}</p>
+    ? `${bdRecTilesHtml(rec.cards, [[`Record · ${rec.cards} card${rec.cards === 1 ? '' : 's'}`, [rec.hits, rec.misses]], [`Backed the model (+${SCOUT_AGREE_CONF})`, rec.agree], [`Went against it (−${SCOUT_AGAINST_CONF})`, rec.against], ['No model lean', rec.none]], rec.byStat)}
        <p class="bd-rec sc-read">${rec.against[0] + rec.against[1] ? `When a read went against the model, the read's side won ${scWl(rec.against)}${rec.against[0] > rec.against[1] ? ', so taking confidence off was right more often than not' : rec.against[0] < rec.against[1] ? ', so the model’s side won more often: those −' + SCOUT_AGAINST_CONF + 's cost it' : ''}. ` : ''}${rec.agree[0] + rec.agree[1] ? `When it backed the model, that shared side won ${scWl(rec.agree)}.` : ''}</p>`
     : '<p class="bd-rec">No graded scout reads yet. The record starts after this card.</p>';
   return `<section class="bd-leans sc-leans"><div class="bd-lh"><span>🔎 SCOUT READS · ${bdEsc(scoutSourceName(bdDoc()))}</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : ''}</section>`;
@@ -53360,7 +53370,7 @@ function paintFightNight(): void {
   const short = (ev: string): string => ev.match(/^UFC\s+\d+/i)?.[0] || ev.split(':').slice(1).join(':').trim() || ev;
   if (!st) {
     if (sub) sub.textContent = 'No card yet';
-    body.innerHTML = '<div class="fn-empty">No card found yet. Once UFCStats lists the next card, your bets on it show up here in fight order.</div>';
+    body.innerHTML = '<div class="fn-empty ies"><b>NO CARD YET</b><span>Once UFCStats lists the next card, your bets on it show up here in fight order.</span></div>';
     if (msg) msg.textContent = '';
     if (grade) grade.hidden = true;
     return;
@@ -53377,7 +53387,7 @@ function paintFightNight(): void {
   if (msg) { msg.textContent = foot.text; msg.classList.toggle('fn-msg-warn', foot.warn); }
   if (grade) grade.hidden = !(phase === 'pre' || phase === 'on') || !bets;
   if (!bets) {
-    body.innerHTML = `<div class="fn-empty">No bets on ${esc(short(st.event))} yet. Bets you place, or add with ＋ Add bet, show up here in fight order.</div>`;
+    body.innerHTML = `<div class="fn-empty ies"><b>NO BETS ON THIS CARD YET</b><span>Nothing on ${esc(short(st.event))} so far. Bets you place, or add with ＋ Add bet, show up here in fight order.</span></div>`;
     return;
   }
   const m = st.money;

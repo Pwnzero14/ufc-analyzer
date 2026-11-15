@@ -58617,6 +58617,111 @@ html:not(#_):not(#__) body #cardContainer .best-pick-meta > :is(.bp-timing, .bp-
   html:not(#_):not(#__) body #cardContainer .ssk-srec { align-self: end; text-align: right; }
   html:not(#_):not(#__) body #cardContainer .ssk-spay { align-self: end; white-space: nowrap; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 812 · MY BETS: NO SIDEWAYS SCROLL, PAST CARDS IN COLUMNS, BANKROLL
+   The Digest no longer makes My Bets and Archive scroll sideways on the laptop.
+   Past-card rows in the Parlay Ledger line their chips up in columns. The
+   Bankroll chart gets a grid, a lit line and a marked latest point. Looks only.
+   ════════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) body #cardContainer .dg { overflow-x: clip; }
+
+@media (min-width: 900px) {
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-legs { flex: none; min-width: 38px; text-align: center; justify-content: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-date { flex: none; min-width: 86px; text-align: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-settled { flex: none; min-width: 44px; text-align: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .lstrip { flex: none; width: 216px; justify-content: flex-end; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-money { flex: none; min-width: 158px; text-align: right; justify-content: flex-end; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-record { flex: none; min-width: 104px; text-align: center; justify-content: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-record.pend { min-width: 96px; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-settled { min-width: 52px; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-clv { flex: none; min-width: 75px; text-align: center; justify-content: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head > .plg-ev-conc { flex: none; min-width: 101px; text-align: center; justify-content: center; }
+  html:not(#_):not(#__) body #cardContainer .plg-ev-head:not(:has(> .plg-ev-money)) > .lstrip { margin-right: 172px; }
+}
+
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-tile {
+  padding: 10px 12px 11px; box-shadow: inset 0 2px 0 rgba(86,195,255,.55), inset 0 20px 24px -22px rgba(86,195,255,.4);
+}
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-tile:first-child { box-shadow: inset 0 2px 0 rgba(248,198,74,.8), inset 0 20px 24px -22px rgba(248,198,74,.45); }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-tl { font-size: 10.5px; letter-spacing: .14em; color: var(--text2); }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-tv { font-size: 24px; line-height: 1.15; }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg {
+  height: 190px; margin-top: 10px; border: 1px solid rgba(86,195,255,.16);
+  background-color: rgba(4,8,20,.6);
+  background-image: linear-gradient(rgba(86,195,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(86,195,255,.05) 1px, transparent 1px);
+  background-size: 100% 25%, 12.5% 100%;
+}
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg path[fill="none"] { stroke-width: 2.2; filter: drop-shadow(0 0 5px rgba(110,231,168,.75)); }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg .bkr-zero { stroke: rgba(248,198,74,.55); stroke-dasharray: 4 5; }
+html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg circle:last-of-type { r: 5; stroke: #fff; stroke-width: 1.4; filter: drop-shadow(0 0 6px rgba(110,231,168,.9)); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 813 · BREAKDOWNS: THE RECORD AS STAT TILES
+   The record sentence above Breakdown Leans and Scout Reads becomes four tiles
+   (overall in gold, then the splits) with a meter, and the by-stat records sit
+   underneath as chips. Looks only.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) body .bd-leans .bd-rtiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 2px; }
+html:not(#_):not(#__) body .bd-leans .bd-rt {
+  --rt: 86,195,255; position: relative; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 3px 8px; padding: 9px 11px 12px;
+  background: linear-gradient(180deg, rgba(var(--rt), .1), rgba(8,12,26,.6) 70%), rgba(10,15,32,.9);
+  box-shadow: inset 0 2px 0 rgba(var(--rt), .7), inset 0 0 0 1px rgba(var(--rt), .2);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+html:not(#_):not(#__) body .bd-leans .bd-rt.lead { --rt: 248,198,74; }
+html:not(#_):not(#__) body .bd-leans .bd-rt.none { opacity: .55; }
+html:not(#_):not(#__) body .bd-leans .bd-rt-l { grid-column: 1 / -1; font: 700 9px/1.25 'Orbitron', sans-serif; letter-spacing: .13em; text-transform: uppercase; color: var(--text2); min-height: 2.5em; }
+html:not(#_):not(#__) body .bd-leans.sc-leans .bd-rby { border-bottom: 0; padding-bottom: 0; }
+html:not(#_):not(#__) body .bd-leans .bd-rt-v { font: 800 21px/1 'JetBrains Mono', monospace; color: #f4f7ff; letter-spacing: -.01em; }
+html:not(#_):not(#__) body .bd-leans .bd-rt.lead .bd-rt-v { color: var(--gold); text-shadow: 0 0 14px rgba(248,198,74,.45); }
+html:not(#_):not(#__) body .bd-leans .bd-rt-p { font: 700 12px/1 'JetBrains Mono', monospace; font-style: normal; color: rgb(var(--rt)); }
+html:not(#_):not(#__) body .bd-leans .bd-rt-m { position: absolute; left: 11px; right: 11px; bottom: 5px; height: 3px; background: rgba(140,180,255,.12); }
+html:not(#_):not(#__) body .bd-leans .bd-rt-m > i { display: block; height: 100%; background: rgb(var(--rt)); box-shadow: 0 0 8px rgba(var(--rt), .8); }
+html:not(#_):not(#__) body .bd-leans .bd-rby { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+html:not(#_):not(#__) body .bd-leans .bd-rb { padding: 3px 8px; font: 600 11px/1.2 'JetBrains Mono', monospace; color: var(--text); background: rgba(140,180,255,.07); box-shadow: inset 0 0 0 1px rgba(140,180,255,.16); }
+html:not(#_):not(#__) body .bd-leans .bd-rb > i { font-style: normal; color: var(--text2); letter-spacing: .06em; text-transform: uppercase; margin-right: 4px; }
+@media (max-width: 700px) { html:not(#_):not(#__) body .bd-leans .bd-rtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 814 · EMPTY STATES: A STANDING-BY PLATE INSTEAD OF ONE GREY LINE
+   Lean Over / Lean Under / Best Picks with nothing in them and Fight Night
+   with no card show a small glass plate: a gold standing-by label, then why
+   it is empty and when it fills. Looks and wording only.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) body .ies {
+  position: relative; display: grid; gap: 7px; justify-items: center; text-align: center; max-width: 560px; margin: 28px auto; padding: 22px 26px 20px;
+  border: 0; border-radius: 0; backdrop-filter: none;
+  background: repeating-linear-gradient(0deg, rgba(160,200,255,.025) 0 1px, transparent 1px 4px), linear-gradient(180deg, rgba(248,198,74,.07), rgba(10,15,32,.9) 60%);
+  box-shadow: inset 0 2px 0 rgba(248,198,74,.7), inset 0 0 0 1px rgba(140,180,255,.16);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+html:not(#_):not(#__) body .ies > b { display: inline-flex; align-items: center; gap: 9px; font: 800 11.5px/1.3 'Orbitron', sans-serif; letter-spacing: .18em; color: var(--gold); }
+html:not(#_):not(#__) body .ies > b::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 9px rgba(248,198,74,.9); }
+html:not(#_):not(#__) body .ies > span { font: 400 12.5px/1.55 'Space Grotesk', system-ui, sans-serif; color: var(--text2); letter-spacing: 0; text-transform: none; }
+html:not(#_):not(#__) body .fn-empty.ies { margin: 14px auto; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 815 · ARCHIVE NAV: ONE ROW PER GROUP ON THE ALL TAB
+   On the ALL tab the 40 section chips ran together in one wrapped strip. Each
+   group now sits on its own row behind a fixed label column in its colour,
+   and chips are quieter until hovered or active. Laptop only. Looks only.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-rail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-group {
+    position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 0 5px 130px; border-left: 0; min-height: 30px;
+    box-shadow: inset 0 1px 0 rgba(140,180,255,.07);
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-group:first-child { box-shadow: none; }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-group-label {
+    position: absolute; left: 12px; top: 5px; width: 106px; height: 20px; display: flex; align-items: center; padding-left: 9px; margin: 0;
+    font: 700 9px/1 'Orbitron', sans-serif; letter-spacing: .14em; color: rgb(var(--grp, 248,198,74));
+    background: linear-gradient(90deg, rgba(var(--grp, 248,198,74), .16), transparent); box-shadow: inset 2px 0 0 rgb(var(--grp, 248,198,74));
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-chip:not(.active) { color: var(--text2); background: rgba(140,180,255,.04); border-color: rgba(140,180,255,.12); }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-chip:not(.active):hover { color: var(--text); }
+}
 </style>
 </head>
 <body>

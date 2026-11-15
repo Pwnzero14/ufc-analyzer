@@ -16,6 +16,33 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '815', date: '2026-11-15', title: 'Archive: one row per group on the ALL tab',
+    text: 'On the Archive\u2019s ALL tab the 40 section buttons used to run together in one wrapped strip. Each group (Scoreboards, Forecast, Results, My Bets, Hit Rates, Model) now has its own row behind a label in its colour, and the buttons are quieter until you point at one. Laptop only. Looks only.',
+    where: 'Archive \u203a ALL',
+    open: '[data-view="archive"]',
+  },
+  {
+    id: '814', date: '2026-11-15', title: 'Empty screens say why they are empty',
+    text: 'When Lean Over, Lean Under or AI Best Picks has nothing to show, and when Fight Night has no card or no bets yet, you now get a small gold-edged plate that says what is missing and when it fills, instead of one grey line. Looks and wording only.',
+    where: 'Lean Over, Lean Under, AI Best Picks, \u22ef More \u203a Fight night',
+  },
+  {
+    id: '813', date: '2026-11-15', title: 'Breakdowns: the record as tiles',
+    text: 'In the Breakdowns window, the long record sentence above Breakdown Leans and Scout Reads is now four tiles: the overall record in gold, then the splits (every source agreed, model agreed, model the other way; for scout reads: backed the model, went against it, no model lean), each with its hit rate and a meter. The record by stat sits underneath as small chips. Looks only: the same numbers as before.',
+    where: '\u22ef More \u203a \ud83c\udf99 Breakdowns',
+    open: '#breakdownsBtn',
+  },
+  {
+    id: '812', date: '2026-11-15', title: 'My Bets: no sideways scroll, past cards in columns, a clearer Bankroll',
+    text: 'My Bets and the Archive no longer slide sideways (the page was a little wider than the screen, which left an empty strip on the right). In the Parlay Ledger the past-card rows now line up in columns: legs, date, results strip, money and record sit in the same place on every row, so you can read down a column. Bankroll has brighter tiles with bigger numbers, and the chart is taller with a faint grid, a glowing line and the latest point marked. Looks only: no bet, grade or number changed.',
+    where: 'My Bets \u203a Parlay Ledger and Bankroll',
+  },
+  {
+    id: '811', date: '2026-11-15', title: 'Phone: the fights start higher on the screen',
+    text: 'On the phone, the bars above the Fight Board (title, books, search, sort, status, All / Over / Under and the slate line) are packed tighter, so the first fight starts about 95px higher. Nothing moved or changed colour; the bars and buttons are just a little shorter.',
+    where: 'Phone \u203a Board',
+  },
+  {
     id: '810', date: '2026-11-15', title: 'Best Picks: Stack Slips as tiles, and a clearer pick readout',
     text: 'Stack Slips are now tiles like the Parlay Lab slips: the book and size on top, the EV in big numbers, the legs and any moved lines underneath, what it pays and needs, its past record, and a full-width LOAD button. In Best Overs and Best Unders the number plate on each row now names the pick (\u25b2 FT, \u25bc SS) above a brighter line, and the housekeeping chips (timing, price, line age, your record) are quiet grey so the edge and the warning chips stand out. FP Targets already matched, so it is unchanged. Looks only: no pick, price or grade changed.',
     where: 'AI Best Picks \u203a Stack Slips, Best Overs, Best Unders',
