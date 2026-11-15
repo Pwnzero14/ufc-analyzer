@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '805', date: '2026-11-14', title: 'Add bet: Most Takedowns Tie',
+    text: 'Add bet has two new head-to-head legs for DraftKings\u2019 Tie outcome: TD TIE (Most Takedowns: Tie) and SS TIE (Most Significant Strikes: Tie). Pick either fighter in the bout (that names the fight); it wins when both fighters land the same number of takedowns (or significant strikes), 0-0 included, and settles on its own from both fighters\u2019 numbers. The ledgers show it as TIE.',
+    where: 'Add bet \u203a TD TIE / SS TIE',
+  },
+  {
     id: '804', date: '2026-11-14', title: 'DK SGP prices wait for fight week\u2019s Friday',
     text: 'The extension no longer looks for DraftKings SGPs early in the week, when most fights have no SGP builder or fight props yet and opening DraftKings finds nothing. It starts on its own at midnight the day before the card (Friday for a Saturday card) and stops the morning after. Until then the SGP Finder\u2019s status line says when it starts, and typed prices work as before. If you see DraftKings\u2019 SGP fight props up for every fight sooner, tap DK props are up: start now on that line and it starts for this card right away.',
     where: 'Parlay Lab \u203a DK SGP Finder (status line)',

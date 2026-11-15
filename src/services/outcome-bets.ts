@@ -183,19 +183,25 @@ export function voidReducedPayout(stake: number | null, payout: number | null, n
 // Takedowns"): no line, the named fighter just has to out-land his opponent on
 // the stat. Graded from both fighters' settled rows. A tie loses, as at DK,
 // where Tie is its own outcome; a book that voids a tie is graded by hand.
-export const MOST_PROPS: Record<string, { base: 'ss' | 'td'; label: string; says: string }> = {
+// 805: DK's Tie outcome on Most Takedowns / Most Significant Strikes is its own leg:
+// both fighters land the same number. Either fighter names the fight.
+export type MostPropDef = { base: 'ss' | 'td'; label: string; says: string; tie?: boolean };
+export const MOST_PROPS: Record<string, MostPropDef> = {
   ss_most: { base: 'ss', label: 'MOST SS', says: 'lands more significant strikes than' },
   td_most: { base: 'td', label: 'MOST TD', says: 'lands more takedowns than' },
+  ss_tie: { base: 'ss', label: 'SS TIE', says: 'lands the same number of significant strikes as', tie: true },
+  td_tie: { base: 'td', label: 'TD TIE', says: 'lands the same number of takedowns as', tie: true },
 };
-export const mostProp = (stat: string): { base: 'ss' | 'td'; label: string; says: string } | undefined => MOST_PROPS[String(stat || '').toLowerCase()];
+export const mostProp = (stat: string): MostPropDef | undefined => MOST_PROPS[String(stat || '').toLowerCase()];
 
 /** A MOST leg from the two fighters' counts. `manual` (a hand grade) wins. */
-export function gradeMost(mine: number | null, theirs: number | null, dir: string, manual?: 'hit' | 'miss' | null): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; oppActual: number | null; note?: string } {
+export function gradeMost(mine: number | null, theirs: number | null, dir: string, manual?: 'hit' | 'miss' | null, tie = false): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; oppActual: number | null; note?: string } {
   if (manual === 'hit' || manual === 'miss') return { outcome: manual, actual: mine, oppActual: theirs };
   if (mine == null || theirs == null) return { outcome: 'pending', actual: null, oppActual: null };
-  const yes = mine > theirs;
+  // 805: a TIE leg wins only on equal counts (0-0 included).
+  const yes = tie ? mine === theirs : mine > theirs;
   const hit = String(dir).toUpperCase() === 'UNDER' ? !yes : yes;
-  return { outcome: hit ? 'hit' : 'miss', actual: mine, oppActual: theirs, ...(mine === theirs ? { note: `a ${mine}-${theirs} tie, which loses here (as at DK); if your book voided it, grade it by hand` } : {}) };
+  return { outcome: hit ? 'hit' : 'miss', actual: mine, oppActual: theirs, ...(!tie && mine === theirs ? { note: `a ${mine}-${theirs} tie, which loses here (as at DK); if your book voided it, grade it by hand` } : {}) };
 }
 
 /** One game of a same game parlay: its fight key, label, and the price the book
