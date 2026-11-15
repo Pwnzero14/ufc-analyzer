@@ -58722,6 +58722,77 @@ html:not(#_):not(#__) body .fn-empty.ies { margin: 14px auto; }
   html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-chip:not(.active) { color: var(--text2); background: rgba(140,180,255,.04); border-color: rgba(140,180,255,.12); }
   html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-chip:not(.active):hover { color: var(--text); }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 817 · FIT AND FINISH ROUND 3
+   1 Narrow laptop windows (1440px and under): the top bar stays on one line
+     and the lean column on the fight cards stays inside the card.
+   2 Line tiles row on fight cards: a lit chevron on the cut edge while there
+     are more tiles to scroll to.
+   3 More menu: two columns in four labelled groups.
+   4 Parlay Lab Ranked Legs: the pick sits next to the name and the freed
+     space becomes a full-width confidence bar.
+   5 Best Picks: the reason text no longer fades out mid-word when it wraps.
+   Looks only.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 1 ── narrow laptop windows */
+@media (min-width: 1101px) and (max-width: 1440px) {
+  html:not(.is-phone-web):not(#_) body .header .logo-text { font-size: 17px; letter-spacing: .12em; }
+  html:not(.is-phone-web):not(#_) body .header .header-right { gap: 8px; }
+  html:not(.is-phone-web):not(#_) body .header :is(#extLabel, .gc-label, .gc-v, .auto-fetch-btn, .refresh-btn, .overflow-trigger, .due-light) { white-space: nowrap; }
+  html:not(.is-phone-web):not(#_) body .header :is(.auto-fetch-btn, .refresh-btn, .overflow-trigger, .grade-chip, .due-wrap) { flex: none; }
+  html:not(.is-phone-web):not(#_) body .header .ext-status { min-width: 0; flex: 0 1 auto; }
+  html:not(.is-phone-web):not(#_) body .header #openingLinesCount .status-chunk:nth-child(3) { display: none; }
+  html:not(.is-phone-web):not(#_) body .platform-pills-row .platform-pill { white-space: nowrap; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair .fighter-main {
+    grid-template-columns: minmax(176px, 1.15fr) minmax(144px, 1.2fr) minmax(162px, 1fr) 14px;
+    column-gap: 8px; padding-left: 14px; padding-right: 10px;
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main { grid-template-columns: minmax(176px, 1.15fr) minmax(144px, 1.2fr) minmax(162px, 1fr); }
+}
+@media (min-width: 1101px) and (max-width: 1340px) {
+  html:not(.is-phone-web):not(#_) body .header .grade-chip .gc-label { display: none; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair .fighter-main {
+    grid-template-columns: minmax(160px, 1.15fr) minmax(136px, 1.2fr) minmax(160px, 1fr) 12px;
+    column-gap: 7px; padding-left: 12px; padding-right: 8px;
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main { grid-template-columns: minmax(160px, 1.15fr) minmax(136px, 1.2fr) minmax(160px, 1fr); }
+}
+
+/* 2 ── line tiles row: more-to-the-right hint */
+@keyframes pl817-more { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
+html:not(.is-phone-web):not(#_) body .fight-pair .platform-lines::after {
+  content: '\203A'; position: sticky; right: 0; flex: none; align-self: stretch; width: 30px; margin-left: -30px;
+  display: flex; align-items: center; justify-content: flex-end; padding-right: 5px; pointer-events: none;
+  font: 800 20px/1 'Orbitron', sans-serif; color: var(--gold); text-shadow: 0 0 10px rgba(248,198,74,.8);
+  background: linear-gradient(90deg, transparent, rgba(7,10,20,.94) 62%);
+  opacity: 0; animation: pl817-more linear both; animation-timeline: scroll(nearest inline);
+}
+
+/* 3 ── More menu: two columns, four groups */
+html:not(.is-phone-web):not(#_) body .header-overflow-panel:not([hidden]) { display: grid; grid-template-columns: 196px 196px; column-gap: 0; width: auto; align-items: start; }
+html:not(.is-phone-web):not(#_) body .header-overflow-panel > .ovf-col { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+html:not(.is-phone-web):not(#_) body .header-overflow-panel > .ovf-col + .ovf-col { box-shadow: inset 1px 0 0 rgba(140,180,255,.12); }
+html:not(.is-phone-web):not(#_) body .header-overflow-panel > .overflow-item-danger { grid-column: 1 / -1; }
+html:not(.is-phone-web):not(#_) body .header-overflow-panel .overflow-sep { margin: 10px 0 4px; font-size: 8.5px; letter-spacing: .22em; color: var(--gold); }
+html:not(.is-phone-web):not(#_) body .header-overflow-panel .ovf-col > .overflow-sep:first-child { margin-top: 6px; }
+html.is-phone-web .header-overflow-panel > .ovf-col { display: contents; }
+
+/* 4 ── Parlay Lab Ranked Legs: pick beside the name, confidence as a full bar */
+@media (min-width: 1101px) {
+  html:not(.is-phone-web):not(#_) body .parlay-lab { --plr-tracks: 20px minmax(180px, 290px) 52px 48px minmax(var(--plr-mk, 210px), .3fr) 50px 44px 48px minmax(170px, 1fr); }
+  html:not(.is-phone-web):not(#_) body .parlay-lab.no-delta { --plr-tracks: 20px minmax(180px, 290px) 52px 48px minmax(var(--plr-mk, 210px), .3fr) 50px 44px minmax(170px, 1fr); }
+  html:not(.is-phone-web):not(#_) body .parlay-lab .parlay-leg-row:not(.is-paired) > .parlay-leg-conf {
+    justify-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) 40px 54px; align-items: center; column-gap: 10px; padding-left: 14px; text-align: right;
+    font: 800 14px/1 'JetBrains Mono', monospace;
+  }
+  html:not(.is-phone-web):not(#_) body .parlay-lab .parlay-leg-row:not(.is-paired) > .parlay-leg-conf > .plc-bar { grid-column: 1; grid-row: 1; width: 100%; height: 7px; background-size: 10% 100%, auto; }
+  html:not(.is-phone-web):not(#_) body .parlay-lab .parlay-leg-row:not(.is-paired) > .parlay-leg-conf > .plc-win { grid-column: 3; grid-row: 1; white-space: nowrap; }
+}
+
+/* 5 ── Best Picks: wrapped reason text keeps its last letters */
+html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-grid .best-pick-reason { -webkit-mask: none; mask: none; }
 </style>
 </head>
 <body>
@@ -58775,59 +58846,66 @@ html:not(#_):not(#__) body .fn-empty.ies { margin: 14px auto; }
         <span>⋯</span> More
       </button>
       <div class="header-overflow-panel" id="headerOverflowPanel" role="menu" hidden>
-        <!-- GLOW-UP 570: the actions you use every card first, upkeep under a divider -->
-        <button class="overflow-item" id="addBetBtn" title="Save a bet you placed on any book (DK, FanDuel, Fanatics, Kalshi, Pick6…) into your ledgers so it grades on settle">
+        <!-- GLOW-UP 817: two columns in four labelled groups (570 put card actions first) -->
+        <div class="ovf-col">
+          <div class="overflow-sep" role="separator">Card day</div>
+          <button class="overflow-item" id="addBetBtn" title="Save a bet you placed on any book (DK, FanDuel, Fanatics, Kalshi, Pick6…) into your ledgers so it grades on settle">
           <span>＋</span> Add bet
         </button>
-        <button class="overflow-item" id="fightNightBtn" title="Your bets on the card in fight order, each graded as UFCStats posts its fight">
+          <button class="overflow-item" id="fightNightBtn" title="Your bets on the card in fight order, each graded as UFCStats posts its fight">
           <span>📺</span> Fight night
         </button>
-        <button class="overflow-item" id="tapeIndexBtn" title="The whole FightingStats tape index for the card: every bout of every fighter, searchable and sortable, with film (GLOW-UP 632)">
-          <span>🎞</span> Tape index
-        </button>
-        <button class="overflow-item" id="ruleTestBtn" title="Test a rule on every settled card in the archive before it goes in the playbook (GLOW-UP 648)">
-          <span>🧪</span> Rule tester
-        </button>
-        <button class="overflow-item" id="breakdownsBtn" title="YouTube breakdowns of the card: paste a link, and notes per fight show on the fighter cards and in Best Picks (GLOW-UP 615)">
-          <span>🎙</span> Breakdowns
-        </button>
-        <button class="overflow-item" id="lineShopBtn" title="Compare lines across all platforms — biggest discrepancies first">
-          <span>🛒</span> Shop
-        </button>
-        <button class="overflow-item" id="reportCardBtn" title="Generate pre-event report card with all leans, lines, and matchup summaries">
-          <span>📊</span> Report
-        </button>
-        <button class="overflow-item" id="cardWeekBtn" title="After a card: backup, settle, learning cycle, clear lines, then predictions for the next card, in one go">
+          <button class="overflow-item" id="cardWeekBtn" title="After a card: backup, settle, learning cycle, clear lines, then predictions for the next card, in one go">
           <span>🗓</span> Card week
         </button>
-        <div class="overflow-sep" role="separator">Upkeep</div>
-        <button class="overflow-item" id="nameFixBtn" title="A book spells a fighter differently? Mark both spellings as the same fighter so his lines join the card and his bets grade">
+          <button class="overflow-item" id="breakdownsBtn" title="YouTube breakdowns of the card: paste a link, and notes per fight show on the fighter cards and in Best Picks (GLOW-UP 615)">
+          <span>🎙</span> Breakdowns
+        </button>
+          <div class="overflow-sep" role="separator">Study</div>
+          <button class="overflow-item" id="tapeIndexBtn" title="The whole FightingStats tape index for the card: every bout of every fighter, searchable and sortable, with film (GLOW-UP 632)">
+          <span>🎞</span> Tape index
+        </button>
+          <button class="overflow-item" id="ruleTestBtn" title="Test a rule on every settled card in the archive before it goes in the playbook (GLOW-UP 648)">
+          <span>🧪</span> Rule tester
+        </button>
+          <button class="overflow-item" id="lineShopBtn" title="Compare lines across all platforms — biggest discrepancies first">
+          <span>🛒</span> Shop
+        </button>
+          <button class="overflow-item" id="reportCardBtn" title="Generate pre-event report card with all leans, lines, and matchup summaries">
+          <span>📊</span> Report
+        </button>
+        </div>
+        <div class="ovf-col">
+          <div class="overflow-sep" role="separator">Upkeep</div>
+          <button class="overflow-item" id="nameFixBtn" title="A book spells a fighter differently? Mark both spellings as the same fighter so his lines join the card and his bets grade">
           <span>🔗</span> Name fixes
         </button>
-        <button class="overflow-item" id="whatsNewBtn" title="What each update brought, newest first">
+          <button class="overflow-item" id="whatsNewBtn" title="What each update brought, newest first">
           <span>📝</span> What's new
         </button>
-        <button class="overflow-item" id="reloadLaptopBtn" title="Reload the extension on your laptop so it runs the code the last update pulled">
+          <button class="overflow-item" id="reloadLaptopBtn" title="Reload the extension on your laptop so it runs the code the last update pulled">
           <span>↻</span> Reload laptop
         </button>
-        <button class="overflow-item" id="exportBtn" title="Export current leans to CSV">
+          <button class="overflow-item" id="exportBtn" title="Export current leans to CSV">
           <span>📄</span> Export
         </button>
-        <button class="overflow-item" id="backupStorageBtn" title="Download a JSON backup of all extension storage (archive, snapshots, lines). Run before removing the extension in Opera.">
+          <div class="overflow-sep" role="separator">Backups</div>
+          <button class="overflow-item" id="backupStorageBtn" title="Download a JSON backup of all extension storage (archive, snapshots, lines). Run before removing the extension in Opera.">
           <span>💾</span> Backup
         </button>
-        <button class="overflow-item" id="backupTidyBtn" title="See the backups in Downloads and delete the old ones (keeps the newest, the last two days, and one per card)">
+          <button class="overflow-item" id="backupTidyBtn" title="See the backups in Downloads and delete the old ones (keeps the newest, the last two days, and one per card)">
           <span>🧹</span> Tidy backups
         </button>
-        <button class="overflow-item" id="cardCaptureBtn" title="Save the UFCStats and ufc.com scorecard pages the laptop read around the card to Downloads/ufc_project_v2/captures, so a fix can be tested against exactly what it saw">
-          <span>🎬</span> Save card capture
-        </button>
-        <button class="overflow-item" id="restoreStorageBtn" title="Restore extension storage from a JSON backup file">
+          <button class="overflow-item" id="restoreStorageBtn" title="Restore extension storage from a JSON backup file">
           <span>📥</span> Restore
         </button>
-        <button class="overflow-item" id="debugToggleBtn" title="Toggle debug panel">
+          <button class="overflow-item" id="cardCaptureBtn" title="Save the UFCStats and ufc.com scorecard pages the laptop read around the card to Downloads/ufc_project_v2/captures, so a fix can be tested against exactly what it saw">
+          <span>🎬</span> Save card capture
+        </button>
+          <button class="overflow-item" id="debugToggleBtn" title="Toggle debug panel">
           <span class="debug-icon">⚡</span> Debug
         </button>
+        </div>
         <button class="overflow-item overflow-item-danger" id="resetBaselinesBtn" title="Clear all movement baselines and bias tips" style="display:none">
           <span>⚠</span> <span class="overflow-item-label">RESET LINES</span>
         </button>
