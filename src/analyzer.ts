@@ -28382,9 +28382,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // panel scope (GLOW-UP 181) so the Parlay Ledger resolves legs identically.
   const propTypesFor = (source: string, book: string | null): string[] => {
     if (source === 'fp') return book === 'prizepicks' ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP'];
-    if (source === 'ss' || source === 'ss_most') return ['SS'];
+    if (source === 'ss' || source === 'ss_most' || source === 'ss_tie') return ['SS'];
     if (source === 'ss_r1') return ['SS_R1'];
-    if (source === 'td' || source === 'td_most') return ['TD'];
+    if (source === 'td' || source === 'td_most' || source === 'td_tie') return ['TD'];
     if (source === 'ft') return ['FightTime'];
     // Both spellings, because CTRL is archived under two of them. A live CTRL
     // LINE lands as 'ctrl': toArchivePropTypeFromLineKey has no case for
@@ -28506,7 +28506,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const base = mostProp(stat)!.base;
       const mine = resolveVsArchive(evDk, fighterRaw, propTypesFor(base, book), -1, 'over').actual;
       const theirs = opponentRaw ? resolveVsArchive(evDk, opponentRaw, propTypesFor(base, book), -1, 'over').actual : null;
-      const g = gradeMost(mine, theirs, dir, manual);
+      const g = gradeMost(mine, theirs, dir, manual, !!mostProp(stat)!.tie);
       return { outcome: g.outcome, actual: g.actual, ...(g.note ? { note: g.note } : {}) };
     }
     if (!outcomeKind(stat)) return resolveVsArchive(evDk, fighterRaw, propTypesFor(stat, book), line, dir);
@@ -29310,7 +29310,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // 557b: graded by hand, like a slip's outcome leg.
           ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="${'note' in l && l.note ? `${String(l.note).replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
           : (okP || mostProp(r.source)) && l.outcome !== 'pending'
-          ? `<span class="plg-status ${l.outcome}" title="${okP ? 'Settled from the fight result' : `Settled from both fighters' ${mostProp(r.source)!.base === 'ss' ? 'significant strikes' : 'takedowns'}${l.actual != null ? ` (${prettyName(String(r.name))} ${l.actual})` : ''}. A tie loses.`}">${l.outcome === 'hit' ? '✓ HIT' : '✗ MISS'}</span>`
+          ? `<span class="plg-status ${l.outcome}" title="${okP ? 'Settled from the fight result' : `Settled from both fighters' ${mostProp(r.source)!.base === 'ss' ? 'significant strikes' : 'takedowns'}${l.actual != null ? ` (${prettyName(String(r.name))} ${l.actual})` : ''}. ${mostProp(r.source)!.tie ? 'Wins on equal counts.' : 'A tie loses.'}`}">${l.outcome === 'hit' ? '✓ HIT' : '✗ MISS'}</span>`
           : l.outcome === 'hit'
           ? `<span class="plg-status hit" title="Settled: actual ${l.actual}${unit} vs line ${r.line} — your ${r.dir} hit">✓ HIT</span>`
           : l.outcome === 'miss'
@@ -29461,7 +29461,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
         return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}</span>
-          <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : mostProp(r.source) ? `<b class="bps-dir ov" title="${mostProp(r.source)!.label}: ${prettyName(String(r.name))} ${mostProp(r.source)!.says} ${prettyName(String(r.opponent || 'his opponent')).replace(/"/g, '&quot;')}. A tie loses.">MOST</b>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, null, 'OVER', false, l.outcome === 'pending' ? null : l.actual)}` : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
+          <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : mostProp(r.source) ? `<b class="bps-dir ov" title="${mostProp(r.source)!.label}: ${prettyName(String(r.name))} ${mostProp(r.source)!.says} ${prettyName(String(r.opponent || 'his opponent')).replace(/"/g, '&quot;')}. ${mostProp(r.source)!.tie ? 'Wins on equal counts.' : 'A tie loses.'}">${mostProp(r.source)!.tie ? 'TIE' : 'MOST'}</b>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, null, 'OVER', false, l.outcome === 'pending' ? null : l.actual)}` : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
           <span class="plc-tag">${groupTag}${hedgeTag}</span>
@@ -29854,7 +29854,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // 692: a same game parlay shows each game's legs under its own price.
           const game = p.sgp?.length && x.l.sgp && (li === 0 || legs[li - 1].l.sgp !== x.l.sgp) ? p.sgp.find(g => g.key === x.l.sgp) : null;
           const gameHead = game ? `<span class="plp-sgp-game" title="Same game parlay on ${abEsc(game.label)}: the book prices this game's legs together${game.odds != null ? ` at ${game.odds > 0 ? '+' : ''}${game.odds}` : ''}.">SGP · ${abEsc(game.label)}${game.odds != null ? `<b>${game.odds > 0 ? '+' : ''}${game.odds}</b>` : ''}</span>` : '';
-          return `${gameHead}<span class="plp-leg${shared > 1 ? ' is-shared' : ''}${p.sgp?.length && x.l.sgp ? ' in-sgp' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet">${ok ? outcomeBetHtml(x.l.stat, x.l.dir, x.l.statLabel, x.l.fighter) : mostProp(x.l.stat) ? `<b class="bps-dir ov" title="${mostProp(x.l.stat)!.label}: ${prettyName(String(x.l.fighter))} ${mostProp(x.l.stat)!.says} ${prettyName(String(x.l.opponent || 'his opponent')).replace(/"/g, '&quot;')}. A tie loses.">MOST</b>` : `<b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>`}${ok ? '' : statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
+          return `${gameHead}<span class="plp-leg${shared > 1 ? ' is-shared' : ''}${p.sgp?.length && x.l.sgp ? ' in-sgp' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet">${ok ? outcomeBetHtml(x.l.stat, x.l.dir, x.l.statLabel, x.l.fighter) : mostProp(x.l.stat) ? `<b class="bps-dir ov" title="${mostProp(x.l.stat)!.label}: ${prettyName(String(x.l.fighter))} ${mostProp(x.l.stat)!.says} ${prettyName(String(x.l.opponent || 'his opponent')).replace(/"/g, '&quot;')}. ${mostProp(x.l.stat)!.tie ? 'Wins on equal counts.' : 'A tie loses.'}">${mostProp(x.l.stat)!.tie ? 'TIE' : 'MOST'}</b>` : `<b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>`}${ok ? '' : statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
         }).join('');
         // Plain-text summary for the confirm dialog — the user should see exactly
         // which slip they are about to drop, not just "this parlay".
@@ -52883,7 +52883,7 @@ function fnLegHtml(l: FnLeg): string {
   const most = !!mostProp(l.stat);
   // 557b: a fight-result bet reads YES / NO and its label (ML, KO + RND R1 or R2).
   const yn = !!outcomeKind(l.stat);
-  const side = most ? '<b class="fn-side ov">MOST</b>' : yn ? `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'NO' : 'YES'}</b>` : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
+  const side = most ? `<b class="fn-side ov">${mostProp(l.stat)!.tie ? 'TIE' : 'MOST'}</b>` : yn ? `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'NO' : 'YES'}</b>` : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
   const what = most ? (mostProp(l.stat)!.base === 'ss' ? 'SS' : 'TD') : yn ? esc(l.label) : `${l.line ?? '—'} ${esc(l.label)}`;
   // 566: a fight still running reads from the rounds UFCStats has posted (services/live-pace.ts).
   const lv = l.outcome === 'pending' ? l.live : undefined;
@@ -52950,7 +52950,7 @@ function fnSlipHtml(x: FnSlip): string {
 function fnOtherSide(l: NonNullable<FnSlip['last']>): string {
   const who = surnameOf(l.fighter);
   if (l.stat === 'ml') return l.dir === 'OVER' ? `against ${who}` : `${who} ML`;
-  if (mostProp(l.stat)) return `${who}'s opponent most ${mostProp(l.stat)!.base.toUpperCase()}`;
+  if (mostProp(l.stat)) return mostProp(l.stat)!.tie ? `no tie on most ${mostProp(l.stat)!.base.toUpperCase()}` : `${who}'s opponent most ${mostProp(l.stat)!.base.toUpperCase()}`;
   if (outcomeKind(l.stat)) return `${l.dir === 'OVER' ? 'NO' : 'YES'} on ${who} ${l.label}`;
   return `${who} ${l.dir === 'OVER' ? 'Under' : 'Over'} ${l.line ?? ''} ${l.label}`;
 }
@@ -52987,7 +52987,7 @@ function fnRootHtml(b: FnBout): string {
     const what = `${sur(l.fighter)} ${l.label}`;
     if (yes && k && !k.fight && !k.hand && l.stat !== 'rsprd') winners.add(sur(l.fighter));
     if (!yes && l.stat === 'ml') winners.add(sur(other(l.fighter)));
-    if (mostProp(l.stat)) winners.add(`${sur(l.fighter)} (most ${mostProp(l.stat)!.base.toUpperCase()})`);
+    if (mostProp(l.stat) && !mostProp(l.stat)!.tie) winners.add(`${sur(l.fighter)} (most ${mostProp(l.stat)!.base.toUpperCase()})`);
     const toDec = (yes && (l.stat === 'gtd' || l.stat === 'fudec' || l.stat === 'fsdec' || l.stat === 'udec' || l.stat === 'sdec' || (l.stat === 'rnd' && l.pick === 'D')))
       || (!yes && (l.stat === 'itd' || l.stat === 'g60')) || (l.stat === 'ft' && yes);
     const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'fg60' || l.stat === 'frnd' || l.stat === 'frndm' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D') || (l.stat === 'wrnd' && /^u/i.test(String(l.pick || '')))))
@@ -53625,6 +53625,8 @@ const ADD_BET_STATS: Array<[source: string, hint: string]> = [
   // 692: head-to-head, no line: the fighter out-lands his opponent (FanDuel's
   // Most Significant Strikes, DK's Most Takedowns).
   ['ss_most', ''], ['td_most', ''],
+  // 805: DK's Tie on Most SS / Most Takedowns: both land the same number.
+  ['ss_tie', ''], ['td_tie', ''],
 ];
 // A blank line on these means 0.5.
 const ADD_BET_HALF = ['ko', 'sub', 'dec', 'kd'];
@@ -53830,9 +53832,10 @@ function addBetNote(card: AddBetCard | undefined, l: AddBetLeg): string {
   // 692: MOST SS / MOST TD need the opponent, so the fighter has to be on the card.
   const most = mostProp(l.stat);
   if (most) {
-    if (!l.who.trim()) return `<span class="ab-vs">${most.says.replace(' than', '')} his opponent · a tie loses</span>`;
+    const tail = most.tie ? ' \u00b7 DK\u2019s Tie: either fighter names the fight' : ' \u00b7 a tie loses';
+    if (!l.who.trim()) return `<span class="ab-vs">${most.tie ? most.says : most.says.replace(' than', '')} his opponent${tail}</span>`;
     const m = addBetResolve(card, l.who);
-    return m ? `<span class="ab-vs">${most.says} ${abEsc(prettyName(m.opp))} · a tie loses</span>` : '<span class="ab-warn">not on this card · MOST needs his opponent, so pick a fighter on the card</span>';
+    return m ? `<span class="ab-vs">${most.says} ${abEsc(prettyName(m.opp))}${tail}</span>` : `<span class="ab-warn">not on this card \u00b7 ${most.tie ? 'TIE' : 'MOST'} needs his opponent, so pick a fighter on the card</span>`;
   }
   const how = ADD_BET_METHOD_SAYS[l.stat];
   const kind = outcomeKind(l.stat);
@@ -53865,7 +53868,7 @@ function paintAddBet(): void {
         <span class="ab-n">${i + 1}</span>
         ${addBetWhoHtml(card, l)}
         <select class="ab-stat">${addBetStatOptions(l.stat)}</select>
-        ${most ? `<span class="ab-dir is-most" title="${most.label}: no line, he just has to out-land his opponent">✓ MOST</span>` : `<button type="button" class="ab-dir" data-dir="${l.dir}">${yn ? (l.dir === 'OVER' ? '✓ YES' : '✗ NO') : l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>`}
+        ${most ? `<span class="ab-dir is-most" title="${most.tie ? `${most.label}: no line, both fighters land the same number` : `${most.label}: no line, he just has to out-land his opponent`}">${most.tie ? '\u2713 TIE' : '\u2713 MOST'}</span>` : `<button type="button" class="ab-dir" data-dir="${l.dir}">${yn ? (l.dir === 'OVER' ? '✓ YES' : '✗ NO') : l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>`}
         ${most ? '<span class="ab-noline">no line</span>' : yn ? addBetPickHtml(l) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
         <button type="button" class="ab-del" title="Remove this leg"${_ab.legs.length === 1 ? ' hidden' : ''}>✕</button>
         <div class="ab-note">${addBetNote(card, l)}</div>

@@ -134,7 +134,7 @@ type Slip = { id?: string; legs?: SlipLeg[]; stake?: number; payout?: number; re
 type ArchiveRow = { event?: string; fighter?: string; propType?: string; result?: number | null; date?: string };
 type Card = { event: string; key: string; ts: number; date: string; bouts: Array<{ f1: string; f2: string; rounds: number }> };
 
-const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ss_most: 'MOST SS', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
+const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', td_most: 'MOST TD', ss_most: 'MOST SS', td_tie: 'TD TIE', ss_tie: 'SS TIE', ft: 'FT', ctrl: 'CTRL', kd: 'KD', ko: 'KO', sub: 'SUB', dec: 'DEC' };
 const LIVE_AFTER_MS = 36 * 3_600_000;
 const num = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -161,9 +161,9 @@ export function sameFighter(a: string, b: string): boolean {
 /** The ledgers' propTypesFor: archive prop types for a bet's stat, in priority order. (616: exported for the breakdown leans.) */
 export function propTypesFor(stat: string, book: string | null): string[] {
   if (stat === 'fp') return book === 'prizepicks' ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP'];
-  if (stat === 'ss' || stat === 'ss_most') return ['SS'];
+  if (stat === 'ss' || stat === 'ss_most' || stat === 'ss_tie') return ['SS'];
   if (stat === 'ss_r1') return ['SS_R1'];
-  if (stat === 'td' || stat === 'td_most') return ['TD'];
+  if (stat === 'td' || stat === 'td_most' || stat === 'td_tie') return ['TD'];
   if (stat === 'ft') return ['FightTime'];
   if (stat === 'ctrl') return ['ctrl', 'Control'];
   if (stat === 'kd') return ['KD'];
@@ -258,7 +258,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     // 692: MOST SS / MOST TD: whose count is higher; a tie loses. A hand grade stands.
     const most = mostProp(l.stat);
     if (most) {
-      const g = gradeMost(actualOf(l.fighter, most.base, l.book), l.opp ? actualOf(l.opp, most.base, l.book) : null, l.dir, manual);
+      const g = gradeMost(actualOf(l.fighter, most.base, l.book), l.opp ? actualOf(l.opp, most.base, l.book) : null, l.dir, manual, !!most.tie);
       return { outcome: g.outcome, actual: g.actual };
     }
     const mine = actualOf(l.fighter, l.stat, l.book);
