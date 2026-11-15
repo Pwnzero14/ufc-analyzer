@@ -22229,7 +22229,7 @@ function renderParlayLab(container: HTMLElement): void {
         ? `Every leg here is on the model's side, and two or more of your breakdowns lean the same way on each. Ranked like the suggestions above. ${bdBackedRecordText()} `
         : '';
       return `<div class="parlay-suggest-card grade-${sv.grade}${sNeg ? ' psg-negev' : ''}${backedCard ? ' psg-backed' : ''}" data-suggest-legs="${legsDataAttr}" title="${bdEsc(`${backedWhy}Click to load these ${legKeys.length} legs into your slip (replaces the current selection)`)}">
-        <div class="parlay-suggest-label">${label} — Score: ${sv.score} (${sv.grade}${sNeg ? '' : ' structure'})${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
+        <div class="parlay-suggest-label"><span class="psg-rk">${label}</span><span class="psg-dash"> — </span><span class="psg-sc"><i>Score: </i><b>${sv.score}</b></span><span class="psg-gr"> (${sv.grade}${sNeg ? '' : ' structure'})</span>${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
         <div class="parlay-suggest-legs">${legsText}</div>
         <div class="parlay-suggest-meta">${combChip}${evChip}${diffChip}</div>
         <div class="parlay-suggest-score">Avg win: ${Math.round(sv.priced)}% · model conf ${Math.round(s.health.avgConfidence)}%${tags ? ` · ${tags}` : ''}</div>

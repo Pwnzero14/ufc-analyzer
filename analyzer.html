@@ -58354,6 +58354,201 @@ html.is-phone-web .plp-money.purple .plp-mult.purple { display: none; }
 .pur-ask .pur-yes { color: #fff; background: linear-gradient(100deg, #9a3cff, #4a22e6); border: 1px solid rgba(200, 175, 255, 0.6); }
 .pur-ask .pur-no { color: var(--text, #e6ecf7); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); }
 .pur-ask button:focus-visible { outline: 2px solid #c9b8ff; outline-offset: 2px; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 809 · PARLAY LAB'S LOWER DECK
+   Suggested parlays, Synergy Pairs, the Same-Fight Finder and the DK SGP Finder
+   in the board look: slips side by side instead of full-width strips, lit top
+   edges, bright numbers over quiet labels, nothing under 11px. Looks only.
+   ════════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) body .parlay-lab :is(.parlay-suggest-title, .synergy-pairs-title) {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 6px;
+  font-size: 13px; letter-spacing: .16em; text-transform: uppercase;
+}
+html:not(#_):not(#__) body .parlay-lab :is(.parlay-suggest-title, .synergy-pairs-title)::after {
+  content: ''; position: static; flex: 1 1 auto; width: auto; height: 1px; margin: 0; opacity: .5;
+  background: linear-gradient(90deg, currentColor, transparent 85%);
+}
+html:not(#_):not(#__) body .parlay-lab .synergy-pairs-subtitle {
+  font: 500 12px/1.5 'Space Grotesk', sans-serif; color: var(--text2); max-width: 132ch; margin: 0 0 12px;
+}
+html:not(#_):not(#__) body .parlay-lab :is(.parlay-suggest-section, .synergy-pairs-section) { margin-top: 26px; }
+
+/* ── suggested parlays: three slips side by side ── */
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-section {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: stretch;
+}
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-section > :not(.parlay-suggest-card) { grid-column: 1 / -1; }
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-card {
+  --hx: 248,198,74;
+  position: relative; margin: 0 !important; padding: 14px 16px 58px !important;
+  display: flex; flex-direction: column; gap: 8px;
+  border: 1px solid rgba(var(--hx), .26) !important; border-left: 1px solid rgba(var(--hx), .26) !important;
+  background: linear-gradient(180deg, rgba(var(--hx), .09), rgba(12,18,38,.72) 46%, rgba(8,12,28,.82)) !important;
+  box-shadow: inset 0 2px 0 rgba(var(--hx), .85), inset 0 26px 30px -26px rgba(var(--hx), .55) !important;
+  transform: none !important;
+}
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-card:is(.grade-excellent, .grade-good) { --hx: 86,195,255; }
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-section > .parlay-suggest-title + .parlay-suggest-card { --hx: 248,198,74; }
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-card:is(.psg-negev, .grade-poor) { --hx: 255,91,120; }
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-card::before,
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-card::after { display: none !important; }
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-card:hover { border-color: rgba(var(--hx), .6) !important; }
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-label {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0 0 9px;
+  border-bottom: 1px solid rgba(var(--hx), .18);
+  font: 700 13px 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .08em; color: rgb(var(--hx)) !important;
+}
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-label::before { display: none !important; }
+html:not(#_):not(#__) body .parlay-lab .psg-dash { display: none; }
+html:not(#_):not(#__) body .parlay-lab .psg-gr {
+  font: 600 11px 'Space Grotesk', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--text2);
+}
+html:not(#_):not(#__) body .parlay-lab .psg-sc { margin-left: auto; display: inline-flex; align-items: baseline; gap: 6px; order: 9; }
+html:not(#_):not(#__) body .parlay-lab .psg-sc i {
+  font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--text3); font-style: normal; font-size: 0;
+}
+html:not(#_):not(#__) body .parlay-lab .psg-sc i::after { content: 'SCORE'; font-size: 10px; }
+html:not(#_):not(#__) body .parlay-lab .psg-sc b {
+  font: 800 24px/1 'Orbitron', 'Space Grotesk', sans-serif; color: #fff; text-shadow: 0 0 14px rgba(var(--hx), .65);
+}
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-legs {
+  font: 600 12.5px/2 'Space Grotesk', sans-serif; color: var(--text) !important; flex: 1 1 auto;
+}
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-meta { margin: 0; gap: 6px; }
+html:not(#_):not(#__) body .parlay-lab :is(.psg-comb, .psg-ev, .psg-diff) { font-size: 11px; padding: 3px 8px; }
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-score {
+  font: 500 11px 'JetBrains Mono', monospace; color: var(--text2) !important; margin: 0; opacity: 1;
+}
+html:not(#_):not(#__) body .parlay-lab .psg-load {
+  position: absolute !important; left: 16px !important; right: 16px !important; bottom: 14px !important; top: auto !important; float: none; opacity: 1 !important; margin: 0 !important;
+  padding: 9px 0; text-align: center; cursor: pointer; -webkit-text-fill-color: currentColor !important;
+  font: 700 11px 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .18em; color: rgb(var(--hx)) !important;
+  border: 1px solid rgba(var(--hx), .45); background: rgba(var(--hx), .07);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-card:hover .psg-load { background: rgba(var(--hx), .2); color: #fff !important; }
+html:not(#_):not(#__) body .parlay-lab .parlay-suggest-label { padding-right: 0; position: static !important; filter: none !important; }
+
+/* ── synergy pairs and the Same-Fight Finder: two up ── */
+html:not(#_):not(#__) body .parlay-lab .synergy-pairs-section:not(.sgp-section) {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 10px; align-items: stretch;
+}
+html:not(#_):not(#__) body .parlay-lab .synergy-pairs-section:not(.sgp-section) > :not(.synergy-pair-card) { grid-column: 1 / -1; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pairs-section:not(.sgp-section) > :is(.synergy-pairs-title, .synergy-pairs-subtitle) { margin-bottom: 0; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-card {
+  --hx: 86,195,255;
+  position: relative; margin: 0 !important; padding: 12px 14px 12px !important; display: flex; flex-direction: column; gap: 8px;
+  border: 1px solid rgba(var(--hx), .22) !important;
+  background: linear-gradient(180deg, rgba(var(--hx), .07), rgba(12,18,38,.7) 50%, rgba(8,12,28,.8)) !important;
+  box-shadow: inset 0 2px 0 rgba(var(--hx), .7), inset 0 22px 26px -24px rgba(var(--hx), .5) !important;
+  transform: none !important;
+}
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-card.sff-card { --hx: 248,198,74; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-card::before,
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-card::after { display: none !important; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-card:hover { border-color: rgba(var(--hx), .55) !important; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-card.synergy-active {
+  --hx: 248,198,74; border-color: rgba(var(--hx), .7) !important;
+  background: linear-gradient(180deg, rgba(var(--hx), .16), rgba(12,18,38,.7) 60%) !important;
+}
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-legs { gap: 6px 10px; align-items: center; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-leg { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 12px; color: var(--text) !important; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-leg .parlay-leg-name { font: 700 13px 'Space Grotesk', sans-serif; color: var(--text) !important; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-plus {
+  width: 18px; height: 18px; display: inline-grid; place-items: center; font: 700 12px 'JetBrains Mono', monospace;
+  color: rgb(var(--hx)) !important; border: 1px solid rgba(var(--hx), .45); background: rgba(var(--hx), .08); animation: none !important; text-shadow: none;
+}
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-scope { position: absolute; right: 14px; bottom: 12px; margin: 0; font-size: 10px; padding: 2px 7px; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-reason {
+  font: 500 12px/1.45 'Space Grotesk', sans-serif; color: var(--text2) !important; margin: 0; flex: 1 1 auto;
+}
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-meta { margin: 0; padding-right: 96px; min-height: 20px; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 11px; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-meta > * { font-size: 11px; }
+html:not(#_):not(#__) body .parlay-lab .synergy-pair-conf { color: var(--text2) !important; }
+
+/* ── DK SGP Finder: fights as console rows, slips as tiles ── */
+html:not(#_):not(#__) body .parlay-lab .sgp-dk {
+  font: 500 12px/1.5 'Space Grotesk', sans-serif; color: var(--text2); margin: 0 0 12px; padding: 8px 12px;
+  border-left: 2px solid rgba(86,195,255,.7); background: linear-gradient(90deg, rgba(86,195,255,.08), transparent 70%);
+}
+html:not(#_):not(#__) body .parlay-lab :is(.sgp-fight, .sgp-best, .sgp-grade) {
+  border-radius: 0; border: 1px solid rgba(86,195,255,.2);
+  background: linear-gradient(180deg, rgba(86,195,255,.05), rgba(10,15,32,.72) 60px, rgba(8,12,28,.8));
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-fight { margin: 0 0 6px; }
+html:not(#_):not(#__) body .parlay-lab .sgp-fight[open] {
+  border-color: rgba(248,198,74,.45); box-shadow: inset 0 2px 0 rgba(248,198,74,.85), inset 0 26px 30px -26px rgba(248,198,74,.45); margin: 4px 0 12px;
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-fight > summary { padding: 12px 16px; align-items: center; gap: 6px 14px; min-height: 44px; }
+html:not(#_):not(#__) body .parlay-lab .sgp-fight > summary:hover { background: rgba(86,195,255,.06); }
+html:not(#_):not(#__) body .parlay-lab .sgp-fight > summary::before { color: rgba(86,195,255,.9); font-size: 11px; margin-right: -4px; }
+html:not(#_):not(#__) body .parlay-lab .sgp-fight[open] > summary::before { color: var(--gold); }
+html:not(#_):not(#__) body .parlay-lab .sgp-fh { font-size: 14px; letter-spacing: .01em; }
+html:not(#_):not(#__) body .parlay-lab .sgp-fh i { color: var(--text3); font-size: 11px; margin: 0 4px; text-transform: uppercase; letter-spacing: .1em; }
+html:not(#_):not(#__) body .parlay-lab .sgp-fm {
+  margin-left: auto; font-size: 11px; font-weight: 600; color: var(--text); padding: 3px 9px;
+  border: 1px solid rgba(86,195,255,.28); background: rgba(86,195,255,.06);
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-body:not(:empty) {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 10px; padding: 2px 14px 14px;
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-body > :not(.sgp-idea) { grid-column: 1 / -1; }
+html:not(#_):not(#__) body .parlay-lab .sgp-src { font: 500 12px/1.5 'Space Grotesk', sans-serif; color: var(--text2); padding: 0 2px 2px; max-width: 110ch; }
+html:not(#_):not(#__) body .parlay-lab .sgp-idea {
+  border: 1px solid rgba(86,195,255,.18); border-top: 1px solid rgba(86,195,255,.18); padding: 12px 14px; gap: 9px;
+  background: rgba(6,10,24,.55); align-content: start;
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-leg {
+  font-size: 12px; padding: 3px 9px; border-radius: 0; color: var(--text);
+  background: rgba(86,195,255,.09); border: 1px solid rgba(86,195,255,.34);
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-nums { gap: 6px 14px; align-items: baseline; font-size: 12px; }
+html:not(#_):not(#__) body .parlay-lab .sgp-title { flex: 1 0 100%; font: 500 12px/1.4 'Space Grotesk', sans-serif; color: var(--text2); }
+html:not(#_):not(#__) body .parlay-lab .sgp-p { color: var(--text3); font-size: 11px; }
+html:not(#_):not(#__) body .parlay-lab .sgp-p b {
+  font: 800 22px/1 'Orbitron', 'Space Grotesk', sans-serif; color: var(--gold); text-shadow: 0 0 14px rgba(248,198,74,.45); margin-right: 3px;
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-fair { color: var(--text3); font-size: 11px; }
+html:not(#_):not(#__) body .parlay-lab .sgp-fair b { font: 700 15px 'JetBrains Mono', monospace; color: var(--text); }
+html:not(#_):not(#__) body .parlay-lab .sgp-price { font-size: 11px; color: var(--text2); align-self: center; }
+html:not(#_):not(#__) body .parlay-lab :is(.sgp-price input, .sgp-check-form input, .sgp-check-form select) {
+  border-radius: 0; background-color: rgba(4,8,20,.85); border: 1px solid rgba(86,195,255,.26); border-bottom: 2px solid rgba(86,195,255,.6);
+  padding: 8px 10px; min-height: 36px; font-size: 12px; color: var(--text);
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-check-form select {
+  appearance: none; -webkit-appearance: none; padding-right: 28px;
+  background-image: linear-gradient(45deg, transparent 50%, rgba(86,195,255,.9) 50%), linear-gradient(135deg, rgba(86,195,255,.9) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+}
+html:not(#_):not(#__) body .parlay-lab :is(.sgp-price input, .sgp-check-form input, .sgp-check-form select):focus-visible {
+  outline: none; border-color: rgba(248,198,74,.6); border-bottom-color: var(--gold); box-shadow: 0 6px 14px -8px rgba(248,198,74,.7);
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-price.auto input { color: var(--gold); border-color: rgba(248,198,74,.35); border-bottom-color: rgba(248,198,74,.8); }
+html:not(#_):not(#__) body .parlay-lab .sgp-ev { font-size: 12px; border-radius: 0; }
+html:not(#_):not(#__) body .parlay-lab .sgp-ev.none { color: var(--text3); font-size: 11px; }
+html:not(#_):not(#__) body .parlay-lab .sgp-fit { font-size: 11px; color: var(--text3); padding-top: 8px; border-top: 1px dashed rgba(86,195,255,.16); }
+html:not(#_):not(#__) body .parlay-lab .sgp-fit b { color: var(--text); }
+html:not(#_):not(#__) body .parlay-lab .sgp-check {
+  border: 1px solid rgba(248,198,74,.24); border-top: 1px solid rgba(248,198,74,.24); padding: 12px 14px; gap: 10px;
+  background: linear-gradient(180deg, rgba(248,198,74,.06), rgba(6,10,24,.5) 70%);
+}
+html:not(#_):not(#__) body .parlay-lab .sgp-check-h { font: 700 11px 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .18em; color: var(--gold); }
+html:not(#_):not(#__) body .parlay-lab .sgp-check-form { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+html:not(#_):not(#__) body .parlay-lab .sgp-check-out.none { font-size: 12px; color: var(--text2); }
+html:not(#_):not(#__) body .parlay-lab .sgp-none { font-size: 12px; color: var(--text2); border-top: 0; padding: 4px 2px; }
+html:not(#_):not(#__) body .parlay-lab :is(.sgp-best-row, .sgp-g-row) { font-size: 12px; }
+html:not(#_):not(#__) body .parlay-lab .sgp-best-h { font-family: 'Orbitron', 'Space Grotesk', sans-serif; }
+
+/* ── the empty slip dock ── */
+html:not(#_):not(#__) body .parlay-lab .parlay-slip-empty {
+  font: 500 12px 'Space Grotesk', sans-serif; color: var(--text2); border: 1px dashed rgba(248,198,74,.3); background: rgba(248,198,74,.03);
+}
+@media (max-width: 720px) {
+  html:not(#_):not(#__) body .parlay-lab .sgp-fm { margin-left: 0; }
+  html:not(#_):not(#__) body .parlay-lab .sgp-body:not(:empty) { padding: 2px 10px 12px; }
+}
 </style>
 </head>
 <body>
