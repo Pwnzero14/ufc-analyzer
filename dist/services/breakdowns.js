@@ -448,10 +448,25 @@ export function bdLockLeans(store, doc, leans, now) {
     const keep = Object.entries(next).sort((a, b) => (b[1].lockedAt || 0) - (a[1].lockedAt || 0)).slice(0, BD_KEEP_LEAN_CARDS);
     return Object.fromEntries(keep);
 }
-/** Grades the locked leans from the archive (settled rows of the card). Null when nothing changed. */
+// 674: a lean was graded once, from whatever the archive held at that moment, and
+// never again. On 10-31 that froze fight-night reads the settle later put right:
+// Alencar vs. Rodriguez read after R2, F8's zeros, Erosa vs. Lee at 15 minutes, the
+// Santos swap. Now a card's graded leans follow the archive for BD_REGRADE_MS after
+// they lock (the settle's own corrections land within 60 hours, Card week the
+// morning after).
+export const BD_REGRADE_MS = 7 * 24 * 3600000;
+/** What a store needs: 'open' (leans still waiting on a result), 'regrade' (a card inside its re-grade window), or null. */
+export function bdGradeNeed(store, now = Date.now()) {
+    const cards = Object.values((store && typeof store === 'object' ? store : {})).filter(c => c.lockedAt);
+    if (cards.some(c => c.leans.some(l => !l.result)))
+        return 'open';
+    return cards.some(c => now - c.lockedAt < BD_REGRADE_MS) ? 'regrade' : null;
+}
+/** Grades the locked leans from the archive (settled rows of the card), and re-grades a
+ *  card's graded leans while it is inside BD_REGRADE_MS. Null when nothing changed. */
 export function bdGradeLeans(store, archive, keyOf, now = Date.now()) {
     const cur = (store && typeof store === 'object' ? store : {});
-    const open = Object.values(cur).filter(c => c.lockedAt && c.leans.some(l => !l.result));
+    const open = Object.values(cur).filter(c => c.lockedAt && (c.leans.some(l => !l.result) || now - c.lockedAt < BD_REGRADE_MS));
     if (!open.length)
         return null;
     const rows = Array.isArray(archive) ? archive : [];
@@ -492,17 +507,15 @@ export function bdGradeLeans(store, archive, keyOf, now = Date.now()) {
     const next = { ...cur };
     for (const c of open) {
         const k = c.card.key;
-        const leans = c.leans.map((l) => {
-            if (l.result)
-                return l;
+        // The lean graded from the archive as it stands, or null when the archive can't say yet.
+        const grade = (l) => {
             // Nothing until the fight has a result row.
             if (!valsFor(k, l.f1) && !valsFor(k, l.f2))
-                return l;
+                return null;
             if (l.stat === ML_STAT) {
                 const win = valsFor(k, l.fighter || '')?.get('WIN');
                 if (win == null)
-                    return l;
-                changed = true;
+                    return null;
                 return { ...l, result: win === 0.5 ? 'void' : win === 1 ? 'hit' : 'miss', actual: null };
             }
             let actual = null;
@@ -518,19 +531,32 @@ export function bdGradeLeans(store, archive, keyOf, now = Date.now()) {
                 if (actual != null)
                     break;
             }
-            if (actual == null) {
+            if (actual == null)
+                return null;
+            // No line to grade at, or exactly on it: no result.
+            if (l.line == null || actual === l.line)
+                return { ...l, result: 'void', actual };
+            return { ...l, result: (l.dir === 'over' ? actual > l.line : actual < l.line) ? 'hit' : 'miss', actual };
+        };
+        const leans = c.leans.map((l) => {
+            const g = grade(l);
+            if (l.result) {
+                // Already graded: follow the archive when it now says something else.
+                if (!g || (g.result === l.result && (g.actual ?? null) === (l.actual ?? null)))
+                    return l;
+                changed = true;
+                return { ...g, regradedFrom: { result: l.result, actual: l.actual ?? null } };
+            }
+            if (!g) {
                 // The fight is graded but the archive never got this stat: after two days, call it no result.
-                if (c.lockedAt && now - c.lockedAt > 48 * 3600000) {
+                if ((valsFor(k, l.f1) || valsFor(k, l.f2)) && c.lockedAt && now - c.lockedAt > 48 * 3600000) {
                     changed = true;
                     return { ...l, result: 'void', actual: null };
                 }
                 return l;
             }
             changed = true;
-            // No line to grade at, or exactly on it: no result.
-            if (l.line == null || actual === l.line)
-                return { ...l, result: 'void', actual };
-            return { ...l, result: (l.dir === 'over' ? actual > l.line : actual < l.line) ? 'hit' : 'miss', actual };
+            return g;
         });
         next[k] = { ...c, leans };
     }

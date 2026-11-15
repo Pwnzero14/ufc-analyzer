@@ -340,8 +340,28 @@ function readJudge(j, b, glyphs, g, lab, width, thin) {
         card.problems.push(`judge ${j + 1}: totals don't match ${sumR}-${sumB}`);
     return card;
 }
+/** 731: the "POINT DEDUCTIONS" box sits under the first judge's card, left of
+ *  the second card ("NOTES" is under that one, RESULT under the third). Its
+ *  label is the first line of text there; anything on a line below it is a
+ *  deduction written in. */
+function deductionNoteOf(boxes, comps, boxSet, height) {
+    const below = Math.max(...boxes.map(b => b.y1));
+    const left = boxes[0].x0 - 4, right = boxes[1].x0 - 4;
+    const ink = comps.filter(c => !boxSet.has(c.id) && c.y0 > below + 2 && c.x0 >= left && c.x1 < right && c.h >= 4 && c.h <= 18 && c.w <= 40 && c.n >= 4);
+    if (!ink.length)
+        return null;
+    const labelTop = Math.min(...ink.map(c => c.y0));
+    // The label: the marks on the first line, a word's worth of letters at least.
+    const label = ink.filter(c => c.y0 <= labelTop + 4);
+    if (label.length < 6)
+        return null;
+    const labelBottom = Math.max(...label.map(c => c.y1));
+    // A written line starts a little under the label and within the box's depth.
+    const lines = ink.filter(c => c.y0 > labelBottom + 3 && c.y0 < labelBottom + Math.max(40, height * 0.08));
+    return lines.length >= 2;
+}
 export function readScorecard(px, width, height) {
-    const out = { rounds: 0, judges: [], margins: [], problems: [] };
+    const out = { rounds: 0, judges: [], margins: [], deductionNote: null, problems: [] };
     const g = grayOf(px, width, height);
     const { comps, lab } = components(g, width, height);
     const boxes = comps.filter(c => c.w > width * 0.2 && c.h > height * 0.3).sort((a, b) => a.x0 - b.x0);
@@ -373,6 +393,7 @@ export function readScorecard(px, width, height) {
     }
     for (const c of out.judges)
         out.problems.push(...c.problems);
+    out.deductionNote = deductionNoteOf(boxes, comps, boxSet, height);
     for (let r = 0; r < out.rounds; r++) {
         let m = 0, ok = out.judges.length === 3;
         for (const c of out.judges) {

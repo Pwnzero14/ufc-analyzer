@@ -36,18 +36,24 @@ const MIN_GAP_MIN = 15;
 // phone can say how recently the laptop checked.
 const LIVE_BEAT_MIN = 10;
 const PULL_ALARM = 'cloud_sync_pull';
-const PULL_EVERY_MIN = 2;
+// 729: every minute (was 2), so ⚡ GRADE NOW and the phone's other taps reach the
+// laptop sooner. One small KV read a minute, far under the free reads.
+const PULL_EVERY_MIN = 1;
+// 729: a fight graded live pushes the full snapshot at once, but never closer than this.
+const LIVE_PUSH_GAP_MIN = 2;
 // 615: breakdown_links_v1 (YouTube breakdown links per card) merges item by item like the ledgers.
 const BET_KEYS = new Set(['parlay_placed_v1', 'best_picks_placed_v1', 'breakdown_links_v1']);
 // 614: phone_alert_prefs_v1, the phone alerts sheet's Fight night live switch.
 const SETTING_KEYS = new Set(['cancelled_fighters', 'qa_acked_v1', 'name_aliases_user_v1', 'card_week_autopilot_v1', 'phone_alert_prefs_v1']);
 // 658: GRADE_LIVE, the Fight night window's ⚡ GRADE NOW.
-const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD', 'GRADE_LIVE']);
+// 721: RUN_PREDICTIONS, the phone's ⚡ GENERATE ON LAPTOP.
+const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD', 'GRADE_LIVE', 'RUN_PREDICTIONS']);
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
 const EXCLUDE = /api_key|token|secret|auth|cookie|jwt|password|^cloud_sync_/i;
 // Laptop-only data the phone never reads (GLOW-UP 544 line archive grows every card).
+// PASS 787: it goes up on its own once a week instead (copyLineArchive below).
 const SKIP = /^line_history_archive_v1$/;
 let _configPromise = null;
 let _phoneMsgHandler = null;
@@ -270,6 +276,21 @@ async function pushOnce() {
         console.warn('[Phone sync] push failed:', msg);
     }
 }
+/** 729: a fight just graded on card night: push the full snapshot now (its ledgers
+ *  and slips) instead of at the next 15-minute push, at most every LIVE_PUSH_GAP_MIN. */
+export async function requestPhonePush(why) {
+    if (!(await loadConfig()))
+        return;
+    const { lastPushTs = 0 } = await getState();
+    const sinceMin = (Date.now() - lastPushTs) / 60000;
+    await new Promise((res) => chrome.alarms.clear(ALARM, res));
+    if (sinceMin >= LIVE_PUSH_GAP_MIN) {
+        console.log(`[Phone sync] pushing now (${why})`);
+        await push();
+    }
+    else
+        chrome.alarms.create(ALARM, { delayInMinutes: Math.max(0.5, LIVE_PUSH_GAP_MIN - sinceMin) });
+}
 /** 556h: the fight night tracker's summary for the phone (one small KV value). */
 export async function pushLive(state, force = false) {
     const cfg = await loadConfig();
@@ -343,6 +364,85 @@ export async function sendPhoneAlerts(messages) {
         return false;
     }
 }
+// ── PASS 787 · weekly cloud copy of the line archive ────────────────────────
+// line_history_archive_v1 (GLOW-UP 544: every line each book posted, per card) is
+// the one big store the phone snapshot skips, so it lived only on this laptop: a
+// lost or wiped Chrome profile would take every past card's line movement with it,
+// and the cloud couldn't test anything that needs openers and closes (Market Ripple).
+// Once a week this uploads it gzipped to the Worker as its own copy (the Worker keeps
+// the newest ARCH_KEEP), and scripts/snapshot-drop.mjs carries the newest copy into
+// the private ufc-snapshots repo for cloud sessions. Restore: ⋯ Archive › ⇪ Import
+// line history takes the file dev/fetch-line-archive.mjs writes.
+const ARCH_ALARM = 'line_archive_cloud_copy';
+const ARCH_KEY = 'line_history_archive_v1';
+const ARCH_EVERY_MS = 7 * 86400000;
+const ARCH_CHECK_MIN = 6 * 60;
+// A failed try waits this long before the next, so a dead Worker isn't hit every check.
+const ARCH_RETRY_MS = 12 * 3600000;
+export async function lineArchiveCopyStatus() {
+    const cfg = await loadConfig();
+    const s = await getState();
+    return { on: !!cfg, at: s.archTs, result: s.archResult, bytes: s.archBytes, cards: s.archCards, points: s.archPoints, nextAt: s.archTs ? s.archTs + ARCH_EVERY_MS : undefined };
+}
+let _archBusy = null;
+/** Uploads the line archive now when `force`, else only when the last good copy is a week old. */
+export function copyLineArchive(force = false) {
+    if (!_archBusy)
+        _archBusy = copyLineArchiveOnce(force).finally(() => { _archBusy = null; });
+    return _archBusy;
+}
+async function copyLineArchiveOnce(force) {
+    const cfg = await loadConfig();
+    if (!cfg)
+        return lineArchiveCopyStatus();
+    const s = await getState();
+    const now = Date.now();
+    if (!force && s.archTs && now - s.archTs < ARCH_EVERY_MS)
+        return lineArchiveCopyStatus();
+    if (!force && s.archTryTs && s.archResult && s.archResult !== 'ok' && now - s.archTryTs < ARCH_RETRY_MS)
+        return lineArchiveCopyStatus();
+    const raw = await new Promise((res) => chrome.storage.local.get([ARCH_KEY], (d) => res(d || {})));
+    const arch = raw[ARCH_KEY];
+    const cardMap = arch && arch.cards && typeof arch.cards === 'object' ? arch.cards : null;
+    if (!cardMap || !Object.keys(cardMap).length) {
+        await setState({ archTryTs: now, archResult: 'empty: no line archive yet' });
+        return lineArchiveCopyStatus();
+    }
+    let points = 0;
+    for (const c of Object.values(cardMap))
+        for (const books of Object.values(c?.series || {}))
+            for (const pts of Object.values(books || {}))
+                points += Array.isArray(pts) ? pts.length : 0;
+    const cards = Object.keys(cardMap).length;
+    const exportedAt = new Date(now).toISOString();
+    // The same shape as ⋯ More > Backup, so ⇪ Import line history reads it as is.
+    const body = await gzip(JSON.stringify({ __ufcBackup: true, version: 1, exportedAt, keyCount: 1, storage: { [ARCH_KEY]: arch } }));
+    const id = `${now.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const parts = Math.max(1, Math.ceil(body.byteLength / PART_BYTES));
+    const headers = { 'X-Sync-Key': cfg.key };
+    try {
+        for (let i = 0; i < parts; i++) {
+            const r = await fetch(`${cfg.url}/api/archive/part?id=${id}&i=${i}`, { method: 'PUT', headers, body: body.slice(i * PART_BYTES, (i + 1) * PART_BYTES) });
+            if (!r.ok)
+                throw new Error(r.status === 404 ? 'the phone site is older than pass 787 (run npm run update)' : `part ${i}: http ${r.status}`);
+        }
+        const r = await fetch(`${cfg.url}/api/archive/commit`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, parts, bytes: body.byteLength, exportedAt, cards, points }),
+        });
+        if (!r.ok)
+            throw new Error(`commit: http ${r.status}`);
+        await setState({ archTs: now, archTryTs: now, archResult: 'ok', archBytes: body.byteLength, archCards: cards, archPoints: points });
+        console.log(`[Line archive copy] ${cards} cards, ${points} points, ${(body.byteLength / 1048576).toFixed(1)} MB gzipped`);
+    }
+    catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        await setState({ archTryTs: now, archResult: `error: ${msg}` });
+        console.warn('[Line archive copy] failed:', msg);
+    }
+    return lineArchiveCopyStatus();
+}
 export function initCloudSync() {
     chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local')
@@ -355,13 +455,18 @@ export function initCloudSync() {
             void push();
         else if (alarm.name === PULL_ALARM)
             void pull();
+        else if (alarm.name === ARCH_ALARM)
+            void copyLineArchive();
     });
     void loadConfig().then((cfg) => {
         if (!cfg)
             return;
-        chrome.alarms.get(PULL_ALARM, (a) => { if (!a)
+        chrome.alarms.get(PULL_ALARM, (a) => { if (!a || a.periodInMinutes !== PULL_EVERY_MIN)
             chrome.alarms.create(PULL_ALARM, { periodInMinutes: PULL_EVERY_MIN }); });
         void pull();
+        // 787: checks every 6 hours; uploads when the last good copy is a week old.
+        chrome.alarms.get(ARCH_ALARM, (a) => { if (!a || a.periodInMinutes !== ARCH_CHECK_MIN)
+            chrome.alarms.create(ARCH_ALARM, { delayInMinutes: 10, periodInMinutes: ARCH_CHECK_MIN }); });
     });
     // First run after setup: push what is already there.
     void getState().then((s) => { if (!s.lastPushTs)

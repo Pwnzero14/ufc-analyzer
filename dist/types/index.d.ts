@@ -70,6 +70,7 @@ export interface FightResult {
     result?: string;
     date?: string;
     round?: number;
+    event?: string;
     oppStats?: FightStats | null;
 }
 export interface FightStats {
@@ -261,6 +262,8 @@ export interface UFCFight {
     f1: string;
     f2: string;
     scheduledRounds?: number;
+    /** 757: set when the rounds are known (a title fight, or his own choice), not guessed. */
+    roundsBy?: 'title' | 'override';
     weightClass?: WeightClass;
 }
 export interface UpcomingCard {
@@ -270,6 +273,9 @@ export interface UpcomingCard {
     fighters: UFCFight[];
     fetchedAt: number;
     location?: string;
+    /** 702: the UFCStats "Location:" line ("Las Vegas, Nevada, USA"). Display and the
+     *  🏟 APEX chip only: `location` (the model's venue factors) is left unset. */
+    place?: string;
 }
 export interface ScraperResult {
     platform: string;
@@ -297,6 +303,23 @@ export interface PropArchiveRecord {
     propType: PropType;
     line?: number;
     openLine?: number;
+    /**
+     * PASS 747: Underdog's per-side payout multipliers for this line (latest fetch;
+     * 1 = standard, 0.83 / 1.08 = priced). UD pays less on the side it thinks is
+     * likelier, so these are a free read of the book's own lean. Logged only, so a
+     * later test can ask whether the discounted side hits more often. UD rows only.
+     */
+    overMult?: number;
+    underMult?: number;
+    /**
+     * PASS 762 (Price Truth): DraftKings' American odds on each side of this line at the
+     * latest fetch (e.g. -150 / +120). The price is the book's own read of which side
+     * wins, where the pick'em books hang the same line flat. Logged only, so
+     * dev/price_truth_diag.mjs can grade "follow the priced side" once cards settle.
+     * DraftKings rows only.
+     */
+    overOdds?: number;
+    underOdds?: number;
     result: number;
     /**
      * TRUE when `result` was SYNTHESISED by the ✕ DISMISS button rather than
@@ -329,6 +352,13 @@ export interface StatPrediction {
      *  line. Present only when the +/-15 cap actually bit, so the UI can mark the
      *  row and show what the model wanted to say. See applyMarketAnchor. */
     anchoredFrom?: number;
+    /** 732 - the line after each named stage of the predictor (first entry = the base
+     *  number), for the Predictions board's breakdown bar. Missing on boards generated
+     *  before pass 732. */
+    steps?: Array<{
+        k: string;
+        v: number;
+    }>;
 }
 export interface PropPrediction {
     fighter: string;
@@ -351,6 +381,10 @@ export interface PropPrediction {
         ss?: number | null;
         td?: number | null;
     };
+    /** 720 — Time Machine line model projections for props the predictor has no number
+     *  for: Pick6 Control minutes and PrizePicks FP. Raw model output, no calibration. */
+    ctrl?: number | null;
+    ppFp?: number | null;
 }
 export interface PredictionEvent {
     event: string;

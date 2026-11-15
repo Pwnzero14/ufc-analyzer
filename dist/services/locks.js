@@ -13,12 +13,14 @@
 // Pure: the analyzer reads the snapshots and the archive and hands in graded
 // leans and cards.
 export const LOCK_COUNT = 5;
+/** 761: the number a lock is ranked by. */
+export const lockRank = (c) => (c.score != null && Number.isFinite(c.score) ? c.score : c.conf);
 const sortedPair = (a, b) => [a, b].map(s => String(s || '').toLowerCase().trim()).sort().join('|');
-/** The top `n` by confidence, one per fight (two locks never ride on one bout). */
+/** The top `n` by rank (761: learned confidence where there is one), one per fight (two locks never ride on one bout). */
 export function pickLocks(cands, n = LOCK_COUNT) {
     const seen = new Set();
     const out = [];
-    for (const c of cands.slice().sort((a, b) => b.conf - a.conf)) {
+    for (const c of cands.slice().sort((a, b) => lockRank(b) - lockRank(a) || b.conf - a.conf)) {
         const k = sortedPair(c.fighter, c.opp || c.fighter);
         if (seen.has(k))
             continue;

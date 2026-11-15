@@ -16,6 +16,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '808', date: '2026-11-15', title: 'Card week counts a Generate you ran by hand',
+    text: 'If you run \u26a1 Generate Predictions yourself, the Predictions step in 🗓 Card week now shows DONE for that card, even when UFCStats hasn\u2019t listed the next card yet. Before, the step only counted a run Card week did itself, so it stayed on READY.',
+  },
+  {
     id: '807', date: '2026-11-15', title: 'Pick6 purple payouts',
     text: 'When you type in what a Pick6 slip paid back (tap its money chip in the Parlay Ledger, then RETURNED), the analyzer asks whether it was a purple payout. Say yes and the slip shows it the way Pick6 does: PURPLE with the real multiplier in the slip\u2019s header, and the money chip in purple with the TO WIN struck through and what Pick6 paid (say $100 \u2192 $250). The amount Pick6 paid counts everywhere money does: the ledger\u2019s P/L, Bankroll and the Fight Night recap. The slip\u2019s TO WIN stays its normal price, so the Pick6 payouts the model learns from your slips aren\u2019t thrown off by a boost. Say no and it\u2019s saved as a regular payout.',
     where: 'Bets \u203a Parlays \u203a a Pick6 slip\u2019s money chip',

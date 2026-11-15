@@ -285,6 +285,10 @@ export declare class PropLinePredictorService {
         median: number;
         sampleCount: number;
     } | null, marketFtMin?: number | null, marketExpectedMin?: number | null, marketMinSource?: string | null): PropPrediction;
+    /** 732 · add a named stage to a stat's line breakdown (skipped when it moved the line < 0.05). */
+    static stamp<T extends StatPrediction | undefined>(sp: T, k: string): T;
+    /** 732 · stamp all four stats of a prediction. */
+    static stampAll(p: PropPrediction, k: string): PropPrediction;
     /**
      * Median OPENING line across books for one fighter+prop, with the closing line as
      * fallback. This is the quantity the predictor is actually trying to forecast: the

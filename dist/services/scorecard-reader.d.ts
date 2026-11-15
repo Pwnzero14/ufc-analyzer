@@ -21,6 +21,10 @@ export interface ScorecardRead {
     /** Per round (index 0 = R1): red's summed score minus blue's, when all three
      *  judges scored it and every check passed; null otherwise. */
     margins: Array<number | null>;
+    /** 731: the "POINT DEDUCTIONS" box under the first judge's card: true when a
+     *  line is written under its label ("R2 Brown 1pt Other"), false when it's
+     *  empty, null when the label wasn't found. */
+    deductionNote: boolean | null;
     problems: string[];
 }
 export declare function readScorecard(px: ArrayLike<number>, width: number, height: number): ScorecardRead;
