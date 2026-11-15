@@ -828,7 +828,7 @@ const stampLeg = (l: PlacedParlayLeg): PlacedParlayLeg => (l.atPlace ? l : { ...
 type SameFightSnap = { keys: string[]; deck: number; engine: number; indep: number; late?: boolean };
 // GLOW-UP 544g — `modelVersion`: the model that priced the slip's legs, so the Rule
 // Scoreboard can grade v63's leg prices on slips placed since it shipped.
-interface PlacedParlay { id: string; placedAt: number; legs: PlacedParlayLeg[]; stake?: number; payout?: number; returned?: number; voidedAt?: number; voidReason?: string; sameFight?: SameFightSnap[]; modelVersion?: number; /** 664: why he took it, for every leg of the slip. */ why?: string[]; whyLate?: string[]; whyAt?: number; /** 692: a same game parlay (FanDuel SGP / SGP+): its games and each game's price. */ sgp?: SgpGame[]; }
+interface PlacedParlay { id: string; placedAt: number; legs: PlacedParlayLeg[]; stake?: number; payout?: number; returned?: number; /** 807: Pick6 paid RETURNED as a purple (boosted) payout, above the slip's TO WIN. */ purple?: boolean; voidedAt?: number; voidReason?: string; sameFight?: SameFightSnap[]; modelVersion?: number; /** 664: why he took it, for every leg of the slip. */ why?: string[]; whyLate?: string[]; whyAt?: number; /** 692: a same game parlay (FanDuel SGP / SGP+): its games and each game's price. */ sgp?: SgpGame[]; }
 /**
  * Set (or clear) a single placed LEG's stake and payout — for straight bets.
  *
@@ -923,7 +923,7 @@ async function getPlacedParlay(evKey: string, id: string): Promise<PlacedParlay 
  * stake is excluded from staked/P&L entirely, whereas a $0 stake would drag a
  * realised return toward zero.
  */
-async function setPlacedParlayMoney(evKey: string, id: string, stake: number | null, payout: number | null, returned?: number | null): Promise<boolean> {
+async function setPlacedParlayMoney(evKey: string, id: string, stake: number | null, payout: number | null, returned?: number | null, purple?: boolean): Promise<boolean> {
   try {
     const payload = await storageGet<Record<string, unknown>>([STORAGE_PARLAY_PLACED_KEY]);
     const raw = payload[STORAGE_PARLAY_PLACED_KEY];
@@ -938,11 +938,48 @@ async function setPlacedParlayMoney(evKey: string, id: string, stake: number | n
     // 0 is a REAL value here — an outright loss returns nothing — so this can
     // never be a falsy test.
     if (returned !== undefined) { if (returned == null) delete next.returned; else next.returned = returned; }
+    // 807: purple rides on RETURNED; with no RETURNED there's no purple payout to show.
+    if (purple === true && next.returned != null) next.purple = true;
+    else if (purple === false || next.returned == null) delete next.purple;
     list[i] = next;
     all[evKey] = list;
     await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: all });
     return true;
   } catch { return false; }
+}
+
+// ── 807 · Pick6 purple payouts ───────────────────────────────────────────────
+// Pick6 sometimes pays a slip more than its TO WIN, shown in purple ("$100 →
+// $250"). When a Pick6 slip's RETURNED is typed in, this asks whether it was
+// one, and a yes marks the slip purple in the Parlay Ledger and Fight Night. The
+// money is the RETURNED figure, which the ledger, Bankroll and the recap already
+// read. TO WIN stays the slip's normal price, so the Pick6 payout the EV math learns
+// from his slips (TO WIN ÷ stake) isn't inflated by a boost.
+function isPick6Slip(p: { legs?: Array<{ book?: string | null; bookLabel?: string | null }> }): boolean {
+  return (p.legs || []).some(l => String(l?.book || '').toLowerCase() === 'pick6' || /pick\s?6/i.test(String(l?.bookLabel || '')));
+}
+/** A two-button question in the page (a native confirm() only offers OK / Cancel). Null when closed. */
+function askPurplePayout(stake: number | null, payout: number | null, returned: number, was: boolean): Promise<boolean | null> {
+  return new Promise(resolve => {
+    const box = document.createElement('div');
+    box.className = 'pur-ask';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'purAskT');
+    const x = stake != null && stake > 0 ? returned / stake : null;
+    box.innerHTML = `<div class="pur-ask-card"><b id="purAskT" class="pur-ask-t">Pick6 purple payout?</b>`
+      + `<p>Pick6 paid back <b>$${fmtMoney(returned)}</b>${stake != null ? ` on your $${fmtMoney(stake)} slip` : ''}${x != null ? ` (${x.toFixed(x >= 10 ? 1 : 2)}x)` : ''}${payout != null ? `. Its TO WIN was $${fmtMoney(payout)}` : ''}. Was this a purple payout?</p>`
+      + `<div class="pur-ask-btns"><button type="button" class="pur-yes">\u{1F4B0} Yes, purple</button><button type="button" class="pur-no">No, regular payout</button></div></div>`;
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); done(null); } };
+    const done = (v: boolean | null): void => { box.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+    box.addEventListener('click', (e) => { if (e.target === box) done(null); });
+    box.querySelector('.pur-yes')?.addEventListener('click', () => done(true));
+    box.querySelector('.pur-no')?.addEventListener('click', () => done(false));
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(box);
+    // A keyboard on the laptop lands on the current answer; the phone gets no focus ring.
+    if (!document.documentElement.classList.contains('is-phone-web')) box.querySelector<HTMLButtonElement>(was ? '.pur-yes' : '.pur-no')?.focus();
+  });
 }
 
 async function persistPlacedParlay(legs: PlacedParlayLeg[], stake?: number | null, payout?: number | null, sameFight?: SameFightSnap[], allowRepeat = false): Promise<'placed' | 'dup' | 'err'> {
@@ -30048,9 +30085,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const condNote = conditional ? ` — CONDITIONAL: ${settledN} leg${settledN === 1 ? ' has' : 's have'} already landed, so this is the chance the remaining ${remaining.length} do` : '';
           return `<i class="plp-odds${odds.assumed ? ' assumed' : ''}${conditional ? ' cond' : ''}" style="--p:${pct}" title="${esc(`Model's chance every ${conditional ? 'remaining ' : ''}leg hits: ${pct}%${condNote}.\n\n${perLeg}${assumedNote}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${odds.assumed ? '~' : ''}${pct}%</i>`;
         })();
-        const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${done ? '1' : ''}" title="${pStake == null
+        // 807: a Pick6 purple payout: the TO WIN struck through and what Pick6 paid, in purple.
+        const isPurple = !!p.purple && pReturned != null && !isVoid;
+        const purX = isPurple && pStake != null && pStake > 0 ? pReturned! / pStake : null;
+        const purXTxt = purX != null ? `${purX.toFixed(purX >= 10 ? 1 : 2)}x` : '';
+        const purpleTag = isPurple ? `<span class="plp-purple" title="Pick6 purple payout: Pick6 paid back $${fmtMoney(pReturned!)}${pStake != null ? ` on a $${fmtMoney(pStake)} stake` : ''}${pPayout != null ? `, above the slip's TO WIN of $${fmtMoney(pPayout)}` : ''}. The ledger, Bankroll and the recap count the $${fmtMoney(pReturned!)}.">PURPLE${purXTxt ? ` ${purXTxt}` : ''}</span>` : '';
+        const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}${isPurple ? ' purple' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${done ? '1' : ''}" title="${pStake == null
           ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
-          : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add' : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${multChip}${plTag}</button>`;
+          : isPurple ? `Pick6 purple payout. Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)}` : ''}; Pick6 paid back $${fmtMoney(pReturned!)}${purXTxt ? ` (${purXTxt})` : ''}. Click to edit.`
+          : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add'
+          : isPurple ? `$${fmtMoney(pStake)} → ${pPayout != null ? `<s class="plp-pur-was">$${fmtMoney(pPayout)}</s> ` : ''}<b class="plp-pur-amt">\u{1F4B0} $${fmtMoney(pReturned!)}</b>`
+          : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${isPurple ? (purXTxt ? `<i class="plp-mult purple">${purXTxt}</i>` : '') : multChip}${plTag}</button>`;
         // TWO controls, because the old single ✕ conflated two different things.
         // ⊘ VOID  — the BOOK killed it. You did place it; keep the history, stop
         //           counting it. Reversible.
@@ -30097,7 +30142,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             + `<span class="hd-out">${hedgeReadout(pPayout, pStake, price)}</span>`
             + `</div>`;
         })();
-        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
+        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -34249,6 +34294,12 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
         const t = String(rIn).replace(/[$,\s]/g, '');
         returned = t === '' ? null : (Number.isFinite(parseFloat(t)) && parseFloat(t) >= 0 ? parseFloat(t) : null);
       }
+      // 807: a Pick6 slip that paid back money: was it a purple payout?
+      let purple: boolean | undefined;
+      if (returned != null && returned > 0 && isPick6Slip(cur)) {
+        const ans = await askPurplePayout(stake, payout, returned, !!cur.purple);
+        if (ans != null) purple = ans;
+      } else if (returned !== undefined) purple = false;
       if (payout != null && stake != null && payout < stake) {
         if (!confirm(`TO WIN ($${payout}) is less than the stake ($${stake}).
 
@@ -34256,9 +34307,10 @@ That is a losing price. If you meant the PROFIT rather than the total return, ca
 
 Save anyway?`)) return;
       }
-      const ok = await setPlacedParlayMoney(evKey, id, stake, payout, returned);
+      const ok = await setPlacedParlayMoney(evKey, id, stake, payout, returned, purple);
       showToast(ok
         ? (stake == null ? '✓ Stake cleared'
+          : returned != null && (purple === true || (purple === undefined && cur.purple)) ? `\u{1F4B0} Purple payout: $${fmtMoney(stake)} → $${fmtMoney(returned)} (${returned - stake >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(returned - stake))})`
           : returned != null ? `✓ $${fmtMoney(stake)} → returned $${fmtMoney(returned)} (${returned - stake >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(returned - stake))})`
           : `✓ $${fmtMoney(stake)}${payout != null ? ` → $${fmtMoney(payout)}` : ''} saved`)
         : 'Could not save');
@@ -52975,12 +53027,17 @@ function fnSlipHtml(x: FnSlip): string {
   const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const book = FN_BOOK_SHORT[String(x.book || '')] || (x.bookLabel || '—').split(' ')[0];
   const names = (a: string[]): string => a.map(n => esc(surnameOf(n))).join(', ');
-  const money = x.stake == null ? '' : `<span class="fn-slip-money">${x.stake === 0 ? 'bonus' : `$${fmtMoney(x.stake)}`}${x.payout != null ? ` → $${fmtMoney(x.payout)}` : ''}</span>`;
+  // 807: a Pick6 purple payout shows the TO WIN struck through and what Pick6 paid.
+  const pur = !!x.purple && x.returned != null;
+  const purX = pur && x.stake ? x.returned! / x.stake : null;
+  const money = x.stake == null ? '' : pur
+    ? `<span class="fn-slip-money purple">$${fmtMoney(x.stake)} → ${x.payout != null ? `<s>$${fmtMoney(x.payout)}</s> ` : ''}<b>$${fmtMoney(x.returned!)}</b></span>`
+    : `<span class="fn-slip-money">${x.stake === 0 ? 'bonus' : `$${fmtMoney(x.stake)}`}${x.payout != null ? ` → $${fmtMoney(x.payout)}` : ''}</span>`;
   const pips = Array.from({ length: x.n }, (_, i) => `<i class="${i < x.hits ? 'hit' : i < x.hits + x.misses ? 'miss' : ''}"></i>`).join('');
   const net = x.stake == null ? null : (x.returned ?? (x.state === 'cashed' ? x.payout : 0)) ?? null;
   const status = x.state === 'alive' ? `<u class="fn-st alive">ALIVE</u><span class="fn-note">needs ${names(x.left)}</span>`
     : x.state === 'open' ? `<u class="fn-st open">${x.n} TO GO</u><span class="fn-note">${names(x.left)}</span>`
-    : x.state === 'cashed' ? `<u class="fn-st cashed">CASHED</u><span class="fn-note">${net != null && x.stake != null ? fnMoney(net - x.stake) : ''}</span>`
+    : x.state === 'cashed' ? `<u class="fn-st cashed">CASHED</u>${pur ? `<u class="fn-st purple" title="Pick6 purple payout">PURPLE${purX != null ? ` ${purX.toFixed(purX >= 10 ? 1 : 2)}x` : ''}</u>` : ''}<span class="fn-note">${net != null && x.stake != null ? fnMoney(net - x.stake) : ''}</span>`
     : x.state === 'dead' ? `<u class="fn-st dead">BUSTED</u><span class="fn-note">✗ ${names(x.missed)}</span>`
     : '<u class="fn-st void">VOID</u><span class="fn-note">the book voided it</span>';
   // 580b: the chance it cashes from here.
