@@ -58682,6 +58682,24 @@ html:not(#_):not(#__) body .bd-leans .bd-rby { display: flex; flex-wrap: wrap; g
 html:not(#_):not(#__) body .bd-leans .bd-rb { padding: 3px 8px; font: 600 11px/1.2 'JetBrains Mono', monospace; color: var(--text); background: rgba(140,180,255,.07); box-shadow: inset 0 0 0 1px rgba(140,180,255,.16); }
 html:not(#_):not(#__) body .bd-leans .bd-rb > i { font-style: normal; color: var(--text2); letter-spacing: .06em; text-transform: uppercase; margin-right: 4px; }
 @media (max-width: 700px) { html:not(#_):not(#__) body .bd-leans .bd-rtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 814 · EMPTY STATES: A STANDING-BY PLATE INSTEAD OF ONE GREY LINE
+   Lean Over / Lean Under / Best Picks with nothing in them and Fight Night
+   with no card show a small glass plate: a gold standing-by label, then why
+   it is empty and when it fills. Looks and wording only.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) body .ies {
+  position: relative; display: grid; gap: 7px; justify-items: center; text-align: center; max-width: 560px; margin: 28px auto; padding: 22px 26px 20px;
+  border: 0; border-radius: 0; backdrop-filter: none;
+  background: repeating-linear-gradient(0deg, rgba(160,200,255,.025) 0 1px, transparent 1px 4px), linear-gradient(180deg, rgba(248,198,74,.07), rgba(10,15,32,.9) 60%);
+  box-shadow: inset 0 2px 0 rgba(248,198,74,.7), inset 0 0 0 1px rgba(140,180,255,.16);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+html:not(#_):not(#__) body .ies > b { display: inline-flex; align-items: center; gap: 9px; font: 800 11.5px/1.3 'Orbitron', sans-serif; letter-spacing: .18em; color: var(--gold); }
+html:not(#_):not(#__) body .ies > b::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 9px rgba(248,198,74,.9); }
+html:not(#_):not(#__) body .ies > span { font: 400 12.5px/1.55 'Space Grotesk', system-ui, sans-serif; color: var(--text2); letter-spacing: 0; text-transform: none; }
+html:not(#_):not(#__) body .fn-empty.ies { margin: 14px auto; }
 </style>
 </head>
 <body>

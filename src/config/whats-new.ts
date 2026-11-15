@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '814', date: '2026-11-15', title: 'Empty screens say why they are empty',
+    text: 'When Lean Over, Lean Under or AI Best Picks has nothing to show, and when Fight Night has no card or no bets yet, you now get a small gold-edged plate that says what is missing and when it fills, instead of one grey line. Looks and wording only.',
+    where: 'Lean Over, Lean Under, AI Best Picks, \u22ef More \u203a Fight night',
+  },
+  {
     id: '813', date: '2026-11-15', title: 'Breakdowns: the record as tiles',
     text: 'In the Breakdowns window, the long record sentence above Breakdown Leans and Scout Reads is now four tiles: the overall record in gold, then the splits (every source agreed, model agreed, model the other way; for scout reads: backed the model, went against it, no model lean), each with its hit rate and a meter. The record by stat sits underneath as small chips. Looks only: the same numbers as before.',
     where: '\u22ef More \u203a \ud83c\udf99 Breakdowns',

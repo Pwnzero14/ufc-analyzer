@@ -18783,7 +18783,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   };
   container.innerHTML = hasAnyPicks
     ? locksHtml + bpControlsHtml + gridHtml + buildSlateTray()
-    : '<div class="inline-empty-msg">No leans calculated yet — wait for UFCStats to finish loading</div>';
+    : '<div class="inline-empty-msg ies"><b>NO BEST PICKS YET</b><span>Best Picks fill in once lines are loaded and the fighter stats finish loading.</span></div>';
 
   // Hydrate Best Picks avatars from the cached headshot pipeline
   container.querySelectorAll<HTMLImageElement>('.bp-avatar-img[data-name]').forEach(img => {
@@ -38146,7 +38146,10 @@ function _renderFightersImpl(): void {
   }
 
   if (fighters.length === 0) {
-    container.innerHTML = '<div class="inline-empty-msg">No fighters match this filter</div>';
+    // 814: say which list is empty and when it fills.
+    container.innerHTML = currentView === 'over' || currentView === 'under'
+      ? `<div class="inline-empty-msg ies"><b>NO ${currentView.toUpperCase()} LEANS RIGHT NOW</b><span>No fighter leans ${currentView === 'over' ? 'Over' : 'Under'} at the moment. This list fills once lines are loaded and the fighter stats finish. A search or filter can also hide them.</span></div>`
+      : '<div class="inline-empty-msg ies"><b>NO FIGHTERS MATCH</b><span>Nothing matches the search or filter. Clear it to see the whole card.</span></div>';
     _boardUnits = null;
     container.dataset['boardView'] = currentView;
     releaseBoardHold(container);
@@ -53367,7 +53370,7 @@ function paintFightNight(): void {
   const short = (ev: string): string => ev.match(/^UFC\s+\d+/i)?.[0] || ev.split(':').slice(1).join(':').trim() || ev;
   if (!st) {
     if (sub) sub.textContent = 'No card yet';
-    body.innerHTML = '<div class="fn-empty">No card found yet. Once UFCStats lists the next card, your bets on it show up here in fight order.</div>';
+    body.innerHTML = '<div class="fn-empty ies"><b>NO CARD YET</b><span>Once UFCStats lists the next card, your bets on it show up here in fight order.</span></div>';
     if (msg) msg.textContent = '';
     if (grade) grade.hidden = true;
     return;
@@ -53384,7 +53387,7 @@ function paintFightNight(): void {
   if (msg) { msg.textContent = foot.text; msg.classList.toggle('fn-msg-warn', foot.warn); }
   if (grade) grade.hidden = !(phase === 'pre' || phase === 'on') || !bets;
   if (!bets) {
-    body.innerHTML = `<div class="fn-empty">No bets on ${esc(short(st.event))} yet. Bets you place, or add with ＋ Add bet, show up here in fight order.</div>`;
+    body.innerHTML = `<div class="fn-empty ies"><b>NO BETS ON THIS CARD YET</b><span>Nothing on ${esc(short(st.event))} so far. Bets you place, or add with ＋ Add bet, show up here in fight order.</span></div>`;
     return;
   }
   const m = st.money;
