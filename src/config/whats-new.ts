@@ -20,6 +20,8 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     text: 'The bottom of Parlay Lab got the same look as the rest of the analyzer. The three suggested parlays sit side by side as slips with a big score and a LOAD button. Synergy Pairs and the Same-Fight Finder are two across instead of full-width strips. In the DK SGP Finder each fight is a console row, the open fight shows its slips as tiles with the chance to hit in big gold numbers, and the price boxes and Check your slip menus match the app. Small grey text is bigger and brighter. Looks only: no pick, price or grade changed.',
     where: 'Parlay Lab \u203a below Ranked Legs',
     open: '[data-view="parlaylab"]',
+  },
+  {
     id: '808', date: '2026-11-15', title: 'Card week counts a Generate you ran by hand',
     text: 'If you run \u26a1 Generate Predictions yourself, the Predictions step in 🗓 Card week now shows DONE for that card, even when UFCStats hasn\u2019t listed the next card yet. Before, the step only counted a run Card week did itself, so it stayed on READY.',
   },
