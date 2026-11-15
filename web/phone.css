@@ -3271,3 +3271,24 @@ html.is-phone-web #cardContainer.cc-calib .calib-recal-delta { min-width: 34px !
 html.is-phone-web #cardContainer.cc-calib .calib-recal-table td:nth-child(5) { font-size: 12px !important; }
 /* C · 757 follow-up: the digest's tools wrap on the phone instead of running off the right edge */
 html.is-phone-web #cardContainer .dg .dg-tools { flex-wrap: wrap !important; row-gap: 6px; }
+
+/* ═══ GLOW-UP 811 · THE PHONE TOP STACK, TIGHTER ═══
+   Seven bars filled about 520px before the first fight. Same bars, same order, same colours:
+   only padding, gaps and bar heights come down, so the fights start about 95px higher. */
+html.is-phone-web:not(#_) .header { padding-top: 6px !important; padding-bottom: 6px !important; gap: 4px !important; min-height: 0 !important; }
+html.is-phone-web:not(#_) .logo-text { font-size: 15px !important; }
+html.is-phone-web:not(#_) .header-right { min-height: 0 !important; }
+html.is-phone-web:not(#_) .header-right > * , html.is-phone-web:not(#_) #gradeChip, html.is-phone-web:not(#_) #phoneSyncPill { min-height: 30px !important; height: 30px !important; }
+html.is-phone-web:not(#_) .filter-bar-top { margin-top: 4px !important; padding: 6px 10px 6px !important; gap: 6px !important; }
+html.is-phone-web:not(#_) .filter-bar-top .platform-pill { height: 28px !important; min-height: 28px !important; }
+html.is-phone-web:not(#_) .filter-bar-top #fighterSearch { height: 34px !important; min-height: 34px !important; }
+html.is-phone-web:not(#_) .filter-bar.filter-bar-top + .filter-bar-bottom { margin-top: 4px !important; }
+html.is-phone-web:not(#_) .filter-bar-bottom { padding: 4px !important; }
+html.is-phone-web:not(#_) .filter-bar-bottom :is(#sortTrendTrigger, #densityTrigger, #qaMiniVerdict) { min-height: 36px !important; height: 36px !important; }
+html.is-phone-web:not(#_) #statusDock { margin-top: 4px !important; }
+html.is-phone-web:not(#_) #statusStrip { padding-top: 4px !important; padding-bottom: 4px !important; min-height: 0 !important; }
+html.is-phone-web:not(#_) #statusStrip .ss-chip { min-height: 40px !important; height: 40px !important; padding-top: 3px !important; padding-bottom: 3px !important; }
+html.is-phone-web:not(#_) #phoneBoardSeg { margin-top: 4px !important; padding-top: 3px !important; padding-bottom: 3px !important; }
+html.is-phone-web:not(#_) #phoneBoardSeg button { min-height: 34px !important; height: 34px !important; }
+html.is-phone-web:not(#_) .slate-cmd-header.pf-closed { padding-top: 6px !important; padding-bottom: 6px !important; margin-top: 4px !important; }
+html.is-phone-web:not(#_) .fight-group-header { padding: 8px 0 6px !important; }

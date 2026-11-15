@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '811', date: '2026-11-15', title: 'Phone: the fights start higher on the screen',
+    text: 'On the phone, the bars above the Fight Board (title, books, search, sort, status, All / Over / Under and the slate line) are packed tighter, so the first fight starts about 95px higher. Nothing moved or changed colour; the bars and buttons are just a little shorter.',
+    where: 'Phone \u203a Board',
+  },
+  {
     id: '810', date: '2026-11-15', title: 'Best Picks: Stack Slips as tiles, and a clearer pick readout',
     text: 'Stack Slips are now tiles like the Parlay Lab slips: the book and size on top, the EV in big numbers, the legs and any moved lines underneath, what it pays and needs, its past record, and a full-width LOAD button. In Best Overs and Best Unders the number plate on each row now names the pick (\u25b2 FT, \u25bc SS) above a brighter line, and the housekeeping chips (timing, price, line age, your record) are quiet grey so the edge and the warning chips stand out. FP Targets already matched, so it is unchanged. Looks only: no pick, price or grade changed.',
     where: 'AI Best Picks \u203a Stack Slips, Best Overs, Best Unders',
