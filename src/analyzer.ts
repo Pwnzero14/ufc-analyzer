@@ -32,9 +32,9 @@ import type { BcLeg, BcSignal, BcLevel, BcRead } from './services/bet-check.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
-import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase, sameFighter as fnSameFighter } from './services/fight-night.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase, sameFighter as fnSameFighter, fnGradeKey, fnLegGrades } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, winRoundsPick, fightRoundMethodPick, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal, type SgpGame } from './services/outcome-bets.js';
-import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase, FnOutcome } from './services/fight-night.js';
+import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase, FnOutcome, FnLegGrade } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
@@ -28208,6 +28208,22 @@ function openJudgesModal(fighter: string, round: number, line: number | null, on
   document.body.appendChild(wrap);
 }
 
+// 806: on the phone, Bets grades from the synced copy, which on card night can be a few
+// hours behind Fight Night (that reads the laptop's live summary). The live summary's
+// grades, for the legs the copy still has pending, so the two can't disagree.
+async function phoneLiveGrades(): Promise<Map<string, FnLegGrade> | null> {
+  if (!fnIsPhone()) return null;
+  const phone = fnPhone();
+  if (!phone?.live) return null;
+  try {
+    const live = await phone.live() as FightNightState | null;
+    const synced = Date.parse(phone.syncedAt?.() || '') || 0;
+    if (!live || live.v !== 1 || !Array.isArray(live.bouts) || !(live.at > synced)) return null;
+    const m = fnLegGrades(live);
+    return m.size ? m : null;
+  } catch { return null; }
+}
+
 async function renderArchivePanel(container: HTMLElement): Promise<void> {
   container.innerHTML = loadingSkeleton('Loading prop archive…');
   // PERF laps — window.__archivePerf after a render says where the skeleton time went.
@@ -28236,10 +28252,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // the market shift); a second read of storage is cheap.
   const memoRows = _archiveMemoOn ? _archiveRowsMemo : null;
   const memoGen = _archiveRowsGen;
-  const [result, linesPayload, predsEarly] = await Promise.all([
+  const [result, linesPayload, predsEarly, liveGrades] = await Promise.all([
     storageGet<Record<string, unknown>>([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY]),
     storageGet<Record<string, unknown>>(STORAGE_LINE_KEYS as unknown as string[]),
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
+    phoneLiveGrades(),
   ]);
   _cachedPredictions = predsEarly;
   __lap('storage');
@@ -28496,7 +28513,42 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // grade from the WIN / MTH / RND rows settle writes per fighter, through the
   // same gradeOutcome the fight night tracker calls. Anything else is a count
   // prop and goes to resolveVsArchive as before.
-  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss', opponentRaw?: string | null): { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string; void?: boolean } => {
+  // 806: the fight-result rows (WIN, MTH, RND, FightTime, PTD, RSD*) by fighter, for an
+  // outcome leg whose event-keyed row is missing (a row written under another event
+  // name): the same fighter's row from within 1.5 days of this event's other rows,
+  // which is how the Fight Night recap reads them, so the two can't disagree.
+  let _fightRows: Map<string, Array<{ ts: number; r: typeof allRows[number] }>> | null = null;
+  let _evDate: Map<string, number> | null = null;
+  const fightRowNear = (evDk: string, fighterNorm: string, pt: string): typeof allRows[number] | null => {
+    if (!_fightRows || !_evDate) {
+      _fightRows = new Map(); _evDate = new Map();
+      for (const r of allRows) {
+        const ts = Date.parse(r.date);
+        if (!Number.isFinite(ts) || ts > nowTs) continue;
+        const k = eventDedupeKey(r.event || '');
+        if (ts > (_evDate.get(k) ?? -Infinity)) _evDate.set(k, ts);
+        const t = String(r.propType);
+        if (!Number.isFinite(Number(r.result)) || !(['WIN', 'MTH', 'RND', 'FightTime', 'PTD'].includes(t) || t.startsWith('RSD'))) continue;
+        const fk = `${normalizeName(r.fighter)?.toLowerCase() || ''}|${t}`;
+        const list = _fightRows.get(fk) || [];
+        list.push({ ts, r });
+        _fightRows.set(fk, list);
+      }
+    }
+    const evTs = _evDate.get(evDk);
+    if (evTs == null) return null;
+    const near = (_fightRows.get(`${fighterNorm}|${pt}`) || []).filter(x => Math.abs(x.ts - evTs) <= 1.5 * 86400000).sort((a, b) => b.ts - a.ts);
+    return near[0]?.r ?? null;
+  };
+  type LegRes = { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string; void?: boolean; fromLive?: boolean };
+  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss', opponentRaw?: string | null, threeWay?: boolean): LegRes => {
+    const res = resolveLegHere(evDk, fighterRaw, stat, book, line, dir, pick, manual, opponentRaw, threeWay);
+    if (res.outcome !== 'pending' || res.void || !liveGrades) return res;
+    // 806: on the phone, Fight Night's newer grade for a leg this copy has pending.
+    const g = liveGrades.get(fnGradeKey(fighterRaw, stat, dir, line, book, pick, threeWay));
+    return g ? { outcome: g.outcome, actual: g.actual, ...(g.void ? { void: true } : {}), note: 'graded by Fight Night tonight; this copy catches up on the laptop\u2019s next sync', fromLive: true } : res;
+  };
+  const resolveLegHere = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss', opponentRaw?: string | null, threeWay?: boolean): LegRes => {
     // "Most" props (DK's Most Takedowns, FanDuel's Most Significant Strikes,
     // 692): no line, whose count is higher, from the same settled rows as every
     // other SS / TD leg, one per fighter. A tie loses (DK lists Tie as its own
@@ -28513,10 +28565,13 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const fighterNorm = normalizeName(fighterRaw)?.toLowerCase() || fighterRaw.toLowerCase();
     const idx = archiveIdx();
     return gradeOutcome(stat, pick, dir, pt => {
-      const m = idx.get(`${evDk}|${fighterNorm}|${pt}`);
+      const m = idx.get(`${evDk}|${fighterNorm}|${pt}`) ?? fightRowNear(evDk, fighterNorm, pt);
       return m ? normalizeArchiveResult(pt, Number(m.result)) : null;
-    }, manual, line);
+    }, manual, line, { threeWay: !!threeWay });
   };
+  /** 806: a moneyline inside a DraftKings same game parlay is DK's 3-way one. */
+  const dkThreeWay = (l: { stat?: string; sgp?: string | null; book?: string | null; bookLabel?: string | null }): boolean =>
+    String(l.stat || '').toLowerCase() === 'ml' && !!l.sgp && /draftkings/i.test(String(l.book || l.bookLabel || ''));
   // `moneyByEvent` is RETURNED rather than recomputed by the bankroll section:
   // every figure in it depends on a leg's settled outcome, which this render has
   // already resolved against the archive. Recomputing would mean a second
@@ -28681,7 +28736,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // evidence alone - that is exactly the reasoning that produced it.
           // O(1) per leg against the existing index, so it costs nothing.
           const frozenDir = rec.dir === 'OVER' ? 'over' as const : 'under' as const;
-          const now = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, frozenDir, rec.pick, undefined, rec.opponent);
+          const now = resolveLegHere(evDk, rec.name, rec.source, rec.book, rec.line, frozenDir, rec.pick, undefined, rec.opponent);
           const stored = Number(rec.actual);
           const haveFresh = now.outcome !== 'pending' && now.actual != null;
           const moved = haveFresh
@@ -28714,7 +28769,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         }
         const dir = rec.dir === 'OVER' ? 'over' as const : 'under' as const;
         const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, dir, rec.pick, undefined, rec.opponent);
-        if (res.outcome !== 'pending') updates.push({ evKey, legKey, outcome: res.outcome, actual: res.actual });
+        // 806: a grade borrowed from Fight Night's live summary isn't saved; the laptop grades it.
+        if (res.outcome !== 'pending' && !res.fromLive) updates.push({ evKey, legKey, outcome: res.outcome, actual: res.actual });
         // Freshly resolved this render — it cannot be stale, so never marked.
         return { rec, legKey, outcome: res.outcome, actual: res.actual, drift: null, note: res.note };
       });
@@ -29746,7 +29802,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const cardI = Math.min(pi, 20);
         const legs = (p.legs || []).map(l => {
           const dir = l.dir === 'OVER' ? 'over' as const : 'under' as const;
-          const res = resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result, l.opponent);
+          const res = resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result, l.opponent, dkThreeWay(l));
           return { l, outcome: res.outcome, actual: res.actual, note: 'note' in res ? res.note : undefined, void: 'void' in res && !!res.void };
         });
         // 587: a leg the book voided (its round never started) drops out of the
@@ -30354,7 +30410,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const slips = Array.isArray(slipAll[evKey]) ? slipAll[evKey]! : [];
       for (const p of slips) {
         if (!p || p.voidedAt || p.returned != null || !(p.legs || []).length) continue;
-        const oc = p.legs.map(l => resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result, l.opponent).outcome);
+        const oc = p.legs.map(l => resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result, l.opponent, dkThreeWay(l)).outcome);
         if (oc.includes('miss') || oc.every(o => o === 'hit')) continue;
         for (const l of p.legs) inSlips.add(sig(l.fighter, l.dir, l.stat));
         const books = [...new Set(p.legs.map(l => l.bookLabel).filter(Boolean))];

@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '806', date: '2026-11-15', title: 'Draws settle, and the phone\u2019s Bets match Fight Night',
+    text: 'A draw now settles your bets instead of leaving them pending. A moneyline at most books is void on a draw (stake back), but a moneyline inside a DraftKings same game parlay is DraftKings\u2019 Moneyline (3 Way), where Draw is its own outcome, so it loses and the slip loses with it. Every other bet that needs your fighter to win (decision, method, rounds, win + rounds, inside the distance) loses on a draw, and its NO side wins. Going the distance still wins. On the phone, Bets now takes Fight Night\u2019s newer grades for any leg its copy still has pending (that copy can be a few hours behind on card night), so a leg can\u2019t show \u2717 in the recap and \u25cb GRADE in Bets. Those grades aren\u2019t saved from the phone; the laptop saves its own.',
+    where: 'Bets \u203a Placed / Parlays, and Fight Night',
+  },
+  {
     id: '805', date: '2026-11-14', title: 'Add bet: Most Takedowns Tie',
     text: 'Add bet has two new head-to-head legs for DraftKings\u2019 Tie outcome: TD TIE (Most Takedowns: Tie) and SS TIE (Most Significant Strikes: Tie). Pick either fighter in the bout (that names the fight); it wins when both fighters land the same number of takedowns (or significant strikes), 0-0 included, and settles on its own from both fighters\u2019 numbers. The ledgers show it as TIE.',
     where: 'Add bet \u203a TD TIE / SS TIE',
