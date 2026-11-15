@@ -58655,6 +58655,33 @@ html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg 
 html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg path[fill="none"] { stroke-width: 2.2; filter: drop-shadow(0 0 5px rgba(110,231,168,.75)); }
 html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg .bkr-zero { stroke: rgba(248,198,74,.55); stroke-dasharray: 4 5; }
 html:not(#_):not(#__) body #cardContainer [data-section-id="bankroll"] .bkr-svg circle:last-of-type { r: 5; stroke: #fff; stroke-width: 1.4; filter: drop-shadow(0 0 6px rgba(110,231,168,.9)); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 813 · BREAKDOWNS: THE RECORD AS STAT TILES
+   The record sentence above Breakdown Leans and Scout Reads becomes four tiles
+   (overall in gold, then the splits) with a meter, and the by-stat records sit
+   underneath as chips. Looks only.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) body .bd-leans .bd-rtiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 2px; }
+html:not(#_):not(#__) body .bd-leans .bd-rt {
+  --rt: 86,195,255; position: relative; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 3px 8px; padding: 9px 11px 12px;
+  background: linear-gradient(180deg, rgba(var(--rt), .1), rgba(8,12,26,.6) 70%), rgba(10,15,32,.9);
+  box-shadow: inset 0 2px 0 rgba(var(--rt), .7), inset 0 0 0 1px rgba(var(--rt), .2);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+html:not(#_):not(#__) body .bd-leans .bd-rt.lead { --rt: 248,198,74; }
+html:not(#_):not(#__) body .bd-leans .bd-rt.none { opacity: .55; }
+html:not(#_):not(#__) body .bd-leans .bd-rt-l { grid-column: 1 / -1; font: 700 9px/1.25 'Orbitron', sans-serif; letter-spacing: .13em; text-transform: uppercase; color: var(--text2); min-height: 2.5em; }
+html:not(#_):not(#__) body .bd-leans.sc-leans .bd-rby { border-bottom: 0; padding-bottom: 0; }
+html:not(#_):not(#__) body .bd-leans .bd-rt-v { font: 800 21px/1 'JetBrains Mono', monospace; color: #f4f7ff; letter-spacing: -.01em; }
+html:not(#_):not(#__) body .bd-leans .bd-rt.lead .bd-rt-v { color: var(--gold); text-shadow: 0 0 14px rgba(248,198,74,.45); }
+html:not(#_):not(#__) body .bd-leans .bd-rt-p { font: 700 12px/1 'JetBrains Mono', monospace; font-style: normal; color: rgb(var(--rt)); }
+html:not(#_):not(#__) body .bd-leans .bd-rt-m { position: absolute; left: 11px; right: 11px; bottom: 5px; height: 3px; background: rgba(140,180,255,.12); }
+html:not(#_):not(#__) body .bd-leans .bd-rt-m > i { display: block; height: 100%; background: rgb(var(--rt)); box-shadow: 0 0 8px rgba(var(--rt), .8); }
+html:not(#_):not(#__) body .bd-leans .bd-rby { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+html:not(#_):not(#__) body .bd-leans .bd-rb { padding: 3px 8px; font: 600 11px/1.2 'JetBrains Mono', monospace; color: var(--text); background: rgba(140,180,255,.07); box-shadow: inset 0 0 0 1px rgba(140,180,255,.16); }
+html:not(#_):not(#__) body .bd-leans .bd-rb > i { font-style: normal; color: var(--text2); letter-spacing: .06em; text-transform: uppercase; margin-right: 4px; }
+@media (max-width: 700px) { html:not(#_):not(#__) body .bd-leans .bd-rtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 </head>
 <body>

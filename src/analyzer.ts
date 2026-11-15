@@ -50389,12 +50389,21 @@ function bdLeanChipHtml(l: BdLean, name: string): string {
   return `<button type="button" class="bd-lean bd-lr-${l.result || 'open'}" data-bd-open="${bdEsc(name)}" title="${bdEsc(tip)}">🎙 LEAN ${bdEsc(bdLeanBet(l))}${res ? ` <b>${res}</b>` : ''}</button>`;
 }
 
+/** 813: the record line as stat tiles (first tile is the overall record, lit gold). Looks only. */
+function bdRecTilesHtml(cards: number, tiles: Array<[string, [number, number]]>, byStat: Record<string, [number, number]>): string {
+  const tile = ([label, x]: [string, [number, number]], i: number): string => {
+    const n = x[0] + x[1];
+    const p = n ? Math.round((x[0] / n) * 100) : 0;
+    return `<div class="bd-rt${i === 0 ? ' lead' : ''}${n ? '' : ' none'}"><span class="bd-rt-l">${bdEsc(label)}</span><b class="bd-rt-v">${x[0]}–${x[1]}</b><em class="bd-rt-p">${n ? `${p}%` : 'none yet'}</em><i class="bd-rt-m"><i style="width:${p}%"></i></i></div>`;
+  };
+  const by = Object.entries(byStat).map(([k, v]) => `<span class="bd-rb"><i>${bdEsc(k)}</i> ${v[0]}–${v[1]}</span>`).join('');
+  return `<div class="bd-rtiles" title="Record over ${cards} card${cards === 1 ? '' : 's'}">${tiles.map(tile).join('')}</div>${by ? `<div class="bd-rby">${by}</div>` : ''}`;
+}
+
 /** 616: the window's leans list and the record across cards. */
 function bdLeansHtml(): string {
   const leans = _bdLeans;
   const rec = bdLeanRecord(_bdLeanStore);
-  const pct = (h: number, m: number): string => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
-  const wl = (x: [number, number]): string => `${x[0]}–${x[1]}${pct(x[0], x[1])}`;
   const graded = leans.filter(l => l.result === 'hit' || l.result === 'miss');
   const hits = graded.filter(l => l.result === 'hit').length;
   const state = !leans.length ? '' : graded.length ? `This card: ${hits}–${graded.length - hits}` : _bdLeansLocked
@@ -50409,9 +50418,8 @@ function bdLeansHtml(): string {
     return `<li class="bd-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span><span class="bd-ln">${l.n}/${l.of}</span>${model}${res}</li>`;
   }).join('');
   const total = rec.hits + rec.misses;
-  const by = Object.entries(rec.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
   const record = total
-    ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${pct(rec.hits, rec.misses)}</b> · every source agreeing ${wl(rec.unanimous)} · model agreed ${wl(rec.modelAgree)} · model read it the other way ${wl(rec.modelAgainst)}${by ? ` · ${by}` : ''}</p>`
+    ? bdRecTilesHtml(rec.cards, [[`Record · ${rec.cards} card${rec.cards === 1 ? '' : 's'}`, [rec.hits, rec.misses]], ['Every source agreed', rec.unanimous], ['Model agreed', rec.modelAgree], ['Model the other way', rec.modelAgainst]], rec.byStat)
     : '<p class="bd-rec">No graded leans yet. The record starts after this card.</p>';
   // The record sits under the heading: it's the point of the list, and a card can carry 25+ leans.
   return `<section class="bd-leans"><div class="bd-lh"><span>🎙 BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}</section>`;
@@ -50463,9 +50471,8 @@ function scoutLeansHtml(): string {
     return `<li class="bd-lrow sc-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}" title="${bdEsc(l.why || '')}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span>${eff(l)}${res}</li>`;
   }).join('');
   const total = rec.hits + rec.misses;
-  const by = Object.entries(rec.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
   const record = total
-    ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${scPct(rec.hits, rec.misses)}</b> · backed the model (+${SCOUT_AGREE_CONF}) ${scWl(rec.agree)} · went against it (−${SCOUT_AGAINST_CONF}) ${scWl(rec.against)} · no model lean ${scWl(rec.none)}${by ? ` · ${by}` : ''}</p>
+    ? `${bdRecTilesHtml(rec.cards, [[`Record · ${rec.cards} card${rec.cards === 1 ? '' : 's'}`, [rec.hits, rec.misses]], [`Backed the model (+${SCOUT_AGREE_CONF})`, rec.agree], [`Went against it (−${SCOUT_AGAINST_CONF})`, rec.against], ['No model lean', rec.none]], rec.byStat)}
        <p class="bd-rec sc-read">${rec.against[0] + rec.against[1] ? `When a read went against the model, the read's side won ${scWl(rec.against)}${rec.against[0] > rec.against[1] ? ', so taking confidence off was right more often than not' : rec.against[0] < rec.against[1] ? ', so the model’s side won more often: those −' + SCOUT_AGAINST_CONF + 's cost it' : ''}. ` : ''}${rec.agree[0] + rec.agree[1] ? `When it backed the model, that shared side won ${scWl(rec.agree)}.` : ''}</p>`
     : '<p class="bd-rec">No graded scout reads yet. The record starts after this card.</p>';
   return `<section class="bd-leans sc-leans"><div class="bd-lh"><span>🔎 SCOUT READS · ${bdEsc(scoutSourceName(bdDoc()))}</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : ''}</section>`;
