@@ -251,9 +251,12 @@ export function sgpDecimal(games: SgpGame[]): number | null {
 
 /** Grades one outcome leg. `get` returns the fighter's settled archive value for
  *  a prop type (WIN, MTH, RND, FightTime), or null. NO flips a YES. A no
- *  contest, or a draw on a bet that needs a winner named, stays pending so it
- *  can be graded by hand (books usually void those). */
-export function gradeOutcome(stat: string, pick: string | null | undefined, dir: string, get: (propType: string) => number | null, manual?: 'hit' | 'miss' | null, line?: number | null): OutcomeGrade {
+ *  contest stays pending so it can be graded by hand (books void those).
+ *  806: a draw settles. A 2-way moneyline is void (stake back); DK's same game
+ *  parlay moneyline is "Moneyline (3 Way)", where Draw is its own outcome, so
+ *  there (`threeWay`) it loses. Every other bet that names a winner (method,
+ *  round, win + rounds, inside the distance, Gone in 60) loses on a draw. */
+export function gradeOutcome(stat: string, pick: string | null | undefined, dir: string, get: (propType: string) => number | null, manual?: 'hit' | 'miss' | null, line?: number | null, opts?: { threeWay?: boolean }): OutcomeGrade {
   if (manual === 'hit' || manual === 'miss') return { outcome: manual, actual: null };
   const k = outcomeKind(stat);
   if (!k || k.hand) return { outcome: 'pending', actual: null };
@@ -301,7 +304,12 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
     yes = stat === 'gtd' ? isDec(mth) : win !== 0.5 && (stat === 'fudec' ? mth === MTH.UDEC : mth === MTH.SDEC || mth === MTH.MDEC);
   } else {
     if (win == null) return { outcome: 'pending', actual: null };
-    if (win === 0.5) return { outcome: 'pending', actual: null };
+    // A round spread is the judges' round scores, whoever won; everything else on a draw:
+    if (win === 0.5 && stat !== 'rsprd') {
+      if (stat === 'ml' && !opts?.threeWay) return { outcome: 'pending', actual: null, void: true, note: 'a draw: a 2-way moneyline is void (stake back); a 3-way one (DK\u2019s SGP moneyline) loses, so grade it \u2717 if yours was 3-way' };
+      const hitDraw = String(dir).toUpperCase() === 'UNDER';
+      return { outcome: hitDraw ? 'hit' : 'miss', actual: null, note: hitDraw ? 'a draw: he didn\u2019t win, so NO wins' : stat === 'ml' ? 'a draw: Moneyline (3 Way) loses' : 'a draw: he didn\u2019t win, so this loses' };
+    }
     if (stat === 'rsprd') {
       const round = Number(pick);
       const rnd = roundEnded(get);

@@ -38,6 +38,8 @@ export interface FnLeg {
   outcome: FnOutcome; actual: number | null;
   /** 587: the book voided it (a round bet whose round never started). */
   void?: boolean;
+  /** 806: a moneyline inside a DraftKings same game parlay (DK's 3-way one: a draw loses). */
+  threeWay?: boolean;
   /** Slips holding this exact leg, and its own money when it is a straight bet. */
   slips: number; stake: number | null; payout: number | null; returned: number | null;
   /** 614: of those slips, the ones still alive or open (a pending leg only). */
@@ -108,6 +110,24 @@ export interface FightNightState {
   timeline: Array<{ no: number; net: number }>;
   /** 580f: once every fight has a result. */
   recap?: FnRecap;
+}
+
+/** 806: one leg's identity for matching a ledger leg to a Fight Night leg. */
+export function fnGradeKey(fighter: string, stat: string, dir: string, line: unknown, book: string | null | undefined, pick: unknown, threeWay?: boolean): string {
+  return `${fnNormName(fighter)}|${String(stat || '').toLowerCase()}|${String(dir || '').toUpperCase() === 'UNDER' ? 'UNDER' : 'OVER'}|${num(line) ?? ''}|${book ?? ''}|${pick == null ? '' : String(pick)}${threeWay ? '|3w' : ''}`;
+}
+export type FnLegGrade = { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; void?: boolean };
+/** 806: every graded (or voided) leg of a Fight Night state, by fnGradeKey. On the phone,
+ *  Bets reads the synced copy (up to a few hours old on card night) while Fight Night
+ *  reads the laptop's live summary; a leg the copy still has pending takes this grade. */
+export function fnLegGrades(st: FightNightState | null): Map<string, FnLegGrade> {
+  const out = new Map<string, FnLegGrade>();
+  if (!st) return out;
+  for (const l of [...st.bouts.flatMap(b => b.legs || []), ...(st.off || [])]) {
+    if (!l || (l.outcome !== 'hit' && l.outcome !== 'miss' && !l.void)) continue;
+    out.set(fnGradeKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick, l.threeWay), { outcome: l.void ? 'pending' : l.outcome as 'hit' | 'miss', actual: l.actual ?? null, ...(l.void ? { void: true } : {}) });
+  }
+  return out;
 }
 
 /** 658: how long ago, in words: "just now", "4m", "3h 50m". */
@@ -248,11 +268,11 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     }
     return null;
   };
-  const grade = (l: { fighter: string; opp: string | null; stat: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; pick?: string }, manual?: 'hit' | 'miss'): { outcome: FnOutcome; actual: number | null; void?: boolean } => {
+  const grade = (l: { fighter: string; opp: string | null; stat: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; pick?: string; threeWay?: boolean }, manual?: 'hit' | 'miss'): { outcome: FnOutcome; actual: number | null; void?: boolean } => {
     // 557b: moneyline, method and round bets, the same grader the ledgers use.
     if (outcomeKind(l.stat)) {
       const who = fnNormName(l.fighter);
-      const g = gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line);
+      const g = gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line, { threeWay: !!l.threeWay });
       return { outcome: g.outcome, actual: g.actual, ...(g.void ? { void: true } : {}) };
     }
     // 692: MOST SS / MOST TD: whose count is higher; a tie loses. A hand grade stands.
@@ -269,10 +289,10 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
 
   // One row per bet: a straight bet and the same leg inside slips share it.
   const legs = new Map<string, FnLeg>();
-  const legKey = (fighter: string, stat: string, dir: string, line: number | null, book: string | null, pick?: string): string =>
-    `${fnNormName(fighter)}|${stat}|${dir}|${line ?? ''}|${book ?? ''}${pick ? `|${pick}` : ''}`;
-  const addLeg = (l: { fighter: string; opp: string | null; stat: string; label: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; bookLabel: string; pick?: string }, manual?: 'hit' | 'miss'): FnLeg => {
-    const k = legKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick);
+  const legKey = (fighter: string, stat: string, dir: string, line: number | null, book: string | null, pick?: string, threeWay?: boolean): string =>
+    `${fnNormName(fighter)}|${stat}|${dir}|${line ?? ''}|${book ?? ''}${pick ? `|${pick}` : ''}${threeWay ? '|3w' : ''}`;
+  const addLeg = (l: { fighter: string; opp: string | null; stat: string; label: string; dir: 'OVER' | 'UNDER'; line: number | null; book: string | null; bookLabel: string; pick?: string; threeWay?: boolean }, manual?: 'hit' | 'miss'): FnLeg => {
+    const k = legKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick, l.threeWay);
     let leg = legs.get(k);
     if (!leg) {
       leg = { ...l, ...grade(l, manual), slips: 0, stake: null, payout: null, returned: null };
@@ -287,7 +307,9 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
   for (const s of onCard<Slip>(raw['parlay_placed_v1'], card.key)) {
     const ls = (s.legs || []).filter(l => l && l.fighter).map(l => {
       const stat = String(l.stat || '').toLowerCase();
-      const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || ''), ...(l.pick != null ? { pick: String(l.pick) } : {}) }, l.result === 'hit' || l.result === 'miss' ? l.result : undefined);
+      // 806: a moneyline inside a DraftKings same game parlay is DK's 3-way one.
+      const threeWay = stat === 'ml' && !!l.sgp && /draftkings/i.test(String(l.book || l.bookLabel || ''));
+      const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || ''), ...(l.pick != null ? { pick: String(l.pick) } : {}), ...(threeWay ? { threeWay } : {}) }, l.result === 'hit' || l.result === 'miss' ? l.result : undefined);
       if (!s.voidedAt) leg.slips++;
       return leg;
     });
