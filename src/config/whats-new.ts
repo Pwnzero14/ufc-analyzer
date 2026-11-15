@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '815', date: '2026-11-15', title: 'Archive: one row per group on the ALL tab',
+    text: 'On the Archive\u2019s ALL tab the 40 section buttons used to run together in one wrapped strip. Each group (Scoreboards, Forecast, Results, My Bets, Hit Rates, Model) now has its own row behind a label in its colour, and the buttons are quieter until you point at one. Laptop only. Looks only.',
+    where: 'Archive \u203a ALL',
+    open: '[data-view="archive"]',
+  },
+  {
     id: '814', date: '2026-11-15', title: 'Empty screens say why they are empty',
     text: 'When Lean Over, Lean Under or AI Best Picks has nothing to show, and when Fight Night has no card or no bets yet, you now get a small gold-edged plate that says what is missing and when it fills, instead of one grey line. Looks and wording only.',
     where: 'Lean Over, Lean Under, AI Best Picks, \u22ef More \u203a Fight night',

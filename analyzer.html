@@ -58700,6 +58700,28 @@ html:not(#_):not(#__) body .ies > b { display: inline-flex; align-items: center;
 html:not(#_):not(#__) body .ies > b::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 9px rgba(248,198,74,.9); }
 html:not(#_):not(#__) body .ies > span { font: 400 12.5px/1.55 'Space Grotesk', system-ui, sans-serif; color: var(--text2); letter-spacing: 0; text-transform: none; }
 html:not(#_):not(#__) body .fn-empty.ies { margin: 14px auto; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOW-UP 815 · ARCHIVE NAV: ONE ROW PER GROUP ON THE ALL TAB
+   On the ALL tab the 40 section chips ran together in one wrapped strip. Each
+   group now sits on its own row behind a fixed label column in its colour,
+   and chips are quieter until hovered or active. Laptop only. Looks only.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-rail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-group {
+    position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 0 5px 130px; border-left: 0; min-height: 30px;
+    box-shadow: inset 0 1px 0 rgba(140,180,255,.07);
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-group:first-child { box-shadow: none; }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-group-label {
+    position: absolute; left: 12px; top: 5px; width: 106px; height: 20px; display: flex; align-items: center; padding-left: 9px; margin: 0;
+    font: 700 9px/1 'Orbitron', sans-serif; letter-spacing: .14em; color: rgb(var(--grp, 248,198,74));
+    background: linear-gradient(90deg, rgba(var(--grp, 248,198,74), .16), transparent); box-shadow: inset 2px 0 0 rgb(var(--grp, 248,198,74));
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-chip:not(.active) { color: var(--text2); background: rgba(140,180,255,.04); border-color: rgba(140,180,255,.12); }
+  html:not(.is-phone-web):not(#_):not(#__) body .data-subnav.dsn-tabbed[data-dtab="all"] .dsn-chip:not(.active):hover { color: var(--text); }
+}
 </style>
 </head>
 <body>
