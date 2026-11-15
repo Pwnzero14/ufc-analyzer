@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '808', date: '2026-11-15', title: 'Parlay Lab\u2019s lower half in the board look',
+    text: 'The bottom of Parlay Lab got the same look as the rest of the analyzer. The three suggested parlays sit side by side as slips with a big score and a LOAD button. Synergy Pairs and the Same-Fight Finder are two across instead of full-width strips. In the DK SGP Finder each fight is a console row, the open fight shows its slips as tiles with the chance to hit in big gold numbers, and the price boxes and Check your slip menus match the app. Small grey text is bigger and brighter. Looks only: no pick, price or grade changed.',
+    where: 'Parlay Lab \u203a below Ranked Legs',
+    open: '[data-view="parlaylab"]',
+  },
+  {
     id: '807', date: '2026-11-15', title: 'Pick6 purple payouts',
     text: 'When you type in what a Pick6 slip paid back (tap its money chip in the Parlay Ledger, then RETURNED), the analyzer asks whether it was a purple payout. Say yes and the slip shows it the way Pick6 does: PURPLE with the real multiplier in the slip\u2019s header, and the money chip in purple with the TO WIN struck through and what Pick6 paid (say $100 \u2192 $250). The amount Pick6 paid counts everywhere money does: the ledger\u2019s P/L, Bankroll and the Fight Night recap. The slip\u2019s TO WIN stays its normal price, so the Pick6 payouts the model learns from your slips aren\u2019t thrown off by a boost. Say no and it\u2019s saved as a regular payout.',
     where: 'Bets \u203a Parlays \u203a a Pick6 slip\u2019s money chip',
